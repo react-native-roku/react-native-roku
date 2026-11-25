@@ -90,17 +90,13 @@ jobs:
       - run: pnpm run doctor
         env:
           ROKU_TEST_CHROMIUM: ${{ steps.browser.outputs.path }}
-      - run: pnpm check
+      - run: pnpm check --archive="$PWD/.local/ci-qualification/runtime.tgz" --output="$PWD/.local/ci-qualification/evidence"
         env:
           ROKU_TEST_CHROMIUM: ${{ steps.browser.outputs.path }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qualification-${{ matrix.os }}
-          path: |
-            .local/package-check-*/evidence/*.json
-            .local/*proof.json
-            .local/*build.log
-            dist/*.zip
+          path: .local/ci-qualification/
           if-no-files-found: warn
           include-hidden-files: true

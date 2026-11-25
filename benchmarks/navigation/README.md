@@ -77,3 +77,7 @@ Use `device holdout-timing` with `--rk` and `--processor` for the seven paced Do
 ## Deep scrolling and lab setup
 
 See [standalone testing](../../docs/standalone-testing.md) for leased cold launches, the packaged catalog, gallery and settings routes, two-key and nine-key replays, marked field attribution and exact rollback.
+
+## Deep and sustained routes
+
+See the [standalone test guide](../../docs/standalone-testing.md) for device setup, build, capture and scoring. When generating a marked ZIP for a three- or nine-direction run, pass `--sustained` to `deep/mark-directions.py`. The default probe watches the three destinations used in the two-key schedule. Diagnostic runs with trace errors retain their files and return `UNMEASURED`.

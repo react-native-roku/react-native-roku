@@ -77,8 +77,7 @@ sub probeDeepPosition(event as Object)
 end sub
 
 sub attachDeepFocusObservers(grid as Object)
-    for index = 0 to 71
-        id = "catalog-card-" + index.toStr()
+    for each id in ["catalog-card-27", "catalog-card-31", "catalog-card-35"]
         current = grid.findNode(id)
         previous = m.deepFocusCards[id]
         if current = invalid

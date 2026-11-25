@@ -185,14 +185,19 @@ if __name__ == "__main__":
     parser.add_argument("run", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    run = Run(args.run)
-    if "trials" in run.replay:
-        data = analyze_frozen(run, json.loads((HERE / "plan.json").read_text()))
-    else:
-        data = analyze_stress(run)
-    passed = bool(run.replay["complete"] and assess(data, run.marked))
-    report = {"passed": passed, "sha256": run.replay["sha256"], "marked": run.marked,
-              "firstVisibleHighlight": None, "results": data}
+    try:
+        run = Run(args.run)
+        if "trials" in run.replay:
+            data = analyze_frozen(run, json.loads((HERE / "plan.json").read_text()))
+        else:
+            data = analyze_stress(run)
+        passed = bool(run.replay["complete"] and assess(data, run.marked))
+        report = {"passed": passed, "status": "PASS" if passed else "FAIL",
+                  "sha256": run.replay["sha256"], "marked": run.marked,
+                  "firstVisibleHighlight": None, "results": data}
+    except (ValueError, OSError, KeyError, IndexError, StopIteration) as error:
+        passed = False
+        report = {"passed": False, "status": "UNMEASURED", "reason": str(error)}
     if args.output:
         with args.output.open("x") as stream:
             json.dump(report, stream, indent=2)

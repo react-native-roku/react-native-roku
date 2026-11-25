@@ -19,6 +19,18 @@ test("CI qualifies both supported hosts and release workflow defaults to prepara
       step.uses?.startsWith("browser-actions/setup-chrome@"),
     ),
   );
+  assert.ok(
+    ci.jobs.qualification.steps.some((step) =>
+      step.run?.includes('pnpm check --archive="$PWD/.local/ci-qualification/runtime.tgz"'),
+    ),
+  );
+  assert.ok(
+    ci.jobs.qualification.steps.some(
+      (step) =>
+        step.uses?.startsWith("actions/upload-artifact@") &&
+        step.with.path === ".local/ci-qualification/",
+    ),
+  );
   const { prepare, stage } = release.jobs;
   assert.equal(release.on.workflow_dispatch.inputs["preparation-run"].required, false);
   assert.equal(prepare.if, "inputs.preparation-run == ''");

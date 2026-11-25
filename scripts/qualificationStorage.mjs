@@ -43,7 +43,8 @@ export async function ensureQualificationStorage({
           .digest("hex")
       : "working-tree";
   const store =
-    process.env.RNR_QUALIFICATION_STORAGE_ROOT ?? resolve(projectRoot, "../.qualification-storage");
+    process.env.RNR_QUALIFICATION_STORAGE_ROOT ??
+    resolve(projectRoot, "../.react-native-roku-qualification");
   const args = [
     backend,
     "run",

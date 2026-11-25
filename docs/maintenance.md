@@ -81,9 +81,9 @@ configuration fails closed. Configure only an explicitly approved ceiling, while
 the heavy lock is free and all prior owners are terminal:
 
 ```sh
-python3 scripts/qualification_storage.py configure --store=/absolute/workspace/.qualification-storage --workspace=/absolute/workspace --history-limit-gib=64 --authorization='Owner-approved qualification capacity'
-python3 scripts/qualification_storage.py status --store=/absolute/workspace/.qualification-storage
-python3 scripts/qualification_storage.py admit --project="$PWD" --store=/absolute/workspace/.qualification-storage --run-limit-gib=12 --retained-headroom-gib=2
+python3 scripts/qualification_storage.py configure --store=/absolute/workspace/.react-native-roku-qualification --workspace=/absolute/workspace --history-limit-gib=64 --authorization='Owner-approved qualification capacity'
+python3 scripts/qualification_storage.py status --store=/absolute/workspace/.react-native-roku-qualification
+python3 scripts/qualification_storage.py admit --project="$PWD" --store=/absolute/workspace/.react-native-roku-qualification --run-limit-gib=12 --retained-headroom-gib=2
 ```
 
 The configuration ceiling is **80 GiB total retained**, with **12 GiB maximum
@@ -105,7 +105,7 @@ retained headroom outside the run reservation. `admit` is a read-only locked
 snapshot, not a reservation; `run` rechecks while acquiring the actual owner:
 
 ```sh
-python3 scripts/qualification_storage.py run --project="$PWD" --store=/absolute/workspace/.qualification-storage --run-limit-gib=12 --retained-headroom-gib=2 --kind=benchmark --dynamic="$PWD/.local/benchmarks" -- COMMAND ARGUMENTS
+python3 scripts/qualification_storage.py run --project="$PWD" --store=/absolute/workspace/.react-native-roku-qualification --run-limit-gib=12 --retained-headroom-gib=2 --kind=benchmark --dynamic="$PWD/.local/benchmarks" -- COMMAND ARGUMENTS
 ```
 
 Allocation is measured freshly; no cross-run usage cache authorizes admission.
@@ -132,7 +132,7 @@ checks nonce, terminal status, canonical paths, live process ancestry and lock
 ownership. The JavaScript bootstrap uses that validator too. Never construct
 session credentials. Configuration is captured as an immutable run input.
 
-The owned store defaults to `../.qualification-storage`, outside both producer
+The owned store defaults to `../.react-native-roku-qualification`, outside both producer
 and consumer checkouts; `RNR_QUALIFICATION_STORAGE_ROOT` can select another
 owned location. Temporary consumers and browser profiles use its `workspaces`
 directory. Successful sealed cohorts retain their evidence and retire their
@@ -163,8 +163,8 @@ available for final sealing; each retirement has a record in the cohort.
 Inspect usage and compact a terminal, superseded private evidence directory:
 
 ```sh
-python3 scripts/qualification_storage.py status --store=../.qualification-storage
-python3 scripts/qualification_storage.py archive --root=/absolute/.local/old-evidence --store=../.qualification-storage --manifest-sha256=RECORDED_FILES_JSON_SHA256 --retire
+python3 scripts/qualification_storage.py status --store=../.react-native-roku-qualification
+python3 scripts/qualification_storage.py archive --root=/absolute/.local/old-evidence --store=../.react-native-roku-qualification --manifest-sha256=RECORDED_FILES_JSON_SHA256 --retire
 python3 scripts/qualification_storage.py restore --archive=/absolute/history/ARCHIVE.zip --sha256=RECORDED_ARCHIVE_SHA256 --destination=/absolute/fresh-restored-evidence
 ```
 

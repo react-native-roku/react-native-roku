@@ -1,16 +1,28 @@
-"""Add BRS-only visible-state observations to an exact public catalog ZIP."""
+"""Instrument native focus, paint and activation for the selected public catalog route."""
 
 from copy import copy
 from hashlib import sha256
 import json
-import sys
+import argparse
 from pathlib import Path
 from zipfile import ZipFile
 
 
-source, output = map(Path, sys.argv[1:])
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("source", type=Path)
+parser.add_argument("output", type=Path)
+parser.add_argument("--sustained", action="store_true", help="observe the nine-direction destinations")
+args = parser.parse_args()
+source, output = args.source, args.output
 component = "components/HelloRokuScene.brs"
 probe = Path(__file__).with_name("direction-probe.brs").read_text()
+if args.sustained:
+    plan = json.loads(Path(__file__).with_name("plan.json").read_text())
+    ids = [plan["start"]["id"]] + [plan["first"]["id"] + 4*i for i in range(9)]
+    initial = '["catalog-card-27", "catalog-card-31", "catalog-card-35"]'
+    if probe.count(initial) != 1:
+        raise ValueError("Native focus instrumentation anchor changed")
+    probe = probe.replace(initial, json.dumps(["catalog-card-" + str(i) for i in ids]))
 assert not output.exists()
 with ZipFile(source) as exact, ZipFile(output, "x") as marked:
     original = exact.read(component).decode()
@@ -33,5 +45,6 @@ with Path(str(output) + ".json").open("x") as evidence:
     json.dump({
         "exactZipSha256": sha256(source.read_bytes()).hexdigest(),
         "markedZipSha256": sha256(output.read_bytes()).hexdigest(),
+        "sustained": args.sustained,
         "changed": [component, bundle],
     }, evidence, indent=2)
