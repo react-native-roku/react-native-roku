@@ -18,7 +18,7 @@ function publicSelection(xml, card) {
   );
 }
 
-export async function coldLaunch(client, save, delay = wait, publicCatalog = false) {
+export async function restartDevChannel(client, save, delay = wait) {
   const lifecycle = { terminationPolls: [] };
   let origin;
   try {
@@ -36,7 +36,9 @@ export async function coldLaunch(client, save, delay = wait, publicCatalog = fal
         if (/<(state|channel-state)>\s*inactive\s*<\/\1>/.test(xml)) {
           const foreground = await client.query("active-app");
           lifecycle.terminationPolls.push(foreground);
-          if (parseActiveApp(foreground)?.id !== "dev") {
+          const active = parseActiveApp(foreground);
+          // Roku Home can be reported as <app>Roku</app> without an ID.
+          if ((active.id || active.name) && active.id !== "dev") {
             inactive = true;
             break;
           }
@@ -57,6 +59,11 @@ export async function coldLaunch(client, save, delay = wait, publicCatalog = fal
   } finally {
     save("lifecycle", JSON.stringify(lifecycle));
   }
+  return origin;
+}
+
+export async function coldLaunch(client, save, delay = wait, publicCatalog = false) {
+  const origin = await restartDevChannel(client, save, delay);
   const samples = [];
   async function observe(card) {
     const deadline = performance.now() + 25000;

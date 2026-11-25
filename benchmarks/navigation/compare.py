@@ -18,14 +18,21 @@ def describe(values):
             "p95": values[math.ceil(.95 * len(values)) - 1], "worst": values[-1]}
 
 
-def launch(path, post_apply):
+def metrics_for(post_apply, attributed):
+    if attributed:
+        return METRICS + ("keyToRequiredApplyEndMs",) + AFTER_APPLY[1:]
+    return METRICS + AFTER_APPLY if post_apply else METRICS
+
+
+def launch(path, post_apply, attributions=None):
     replay = read_json(path / "replay/summary.json")
     require(replay["pass"] and replay["cohort"] == "trace" and not replay["failedInputs"]
             and not replay["unattemptedInputs"], "incomplete or failed warm replay")
     trace_clean(path / "trace-stats.csv")
     summary = read_json(path / "device-summary.json")
-    samples = measure(path)["samples"] if post_apply else summary["samples"]
-    metrics = METRICS + AFTER_APPLY if post_apply else METRICS
+    proof = attributions[replay["artifact"]["sha256"]] if attributions is not None else None
+    samples = measure(path, attribution=proof)["samples"] if post_apply else summary["samples"]
+    metrics = metrics_for(post_apply, attributions is not None)
     schedule = replay["schedule"]
     require(not summary["missingTailMoves"] and len(samples) == len(schedule) > 0,
             "missing trace endpoints")
@@ -49,8 +56,8 @@ def launch(path, post_apply):
                            for s, rows in strata.items() if rows}
 
 
-def compare(manifest_path, post_apply=False):
-    metrics = METRICS + AFTER_APPLY if post_apply else METRICS
+def compare(manifest_path, post_apply=False, attributions=None):
+    metrics = metrics_for(post_apply, attributions is not None)
     spec = read_json(manifest_path)
     blocks = spec["blocks"]
     require(len(blocks) >= 2, "need both run orders")
@@ -72,7 +79,7 @@ def compare(manifest_path, post_apply=False):
             path = (manifest_path.parent / block[role]).resolve()
             require(path not in paths, "a launch was reused")
             paths.add(path)
-            sha, metadata, strata = launch(path, post_apply)
+            sha, metadata, strata = launch(path, post_apply, attributions)
             if reference is None:
                 reference = metadata
             require(metadata == reference, "different device configuration, schedule or clock")
@@ -81,7 +88,10 @@ def compare(manifest_path, post_apply=False):
             repeated[role].append((str(path), strata))
             stats = {s: {m: describe(v) for m, v in ms.items()} for s, ms in strata.items()}
             by_role[role].append(stats)
-            launches.append({"role": role, "path": str(path), "sha256": sha, "metricsMs": stats})
+            launch_result = {"role": role, "path": str(path), "sha256": sha, "metricsMs": stats}
+            if attributions is not None:
+                launch_result["postApplySwapMs"] = strata["overall"]["keyToPostApplySwapMs"]
+            launches.append(launch_result)
         a, b = current["control"], current["candidate"]
         savings = {s: {m: describe([x-y for x, y in zip(a[s][m], b[s][m])])
                        for m in metrics} for s in a}

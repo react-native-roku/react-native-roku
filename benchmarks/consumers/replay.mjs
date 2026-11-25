@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fixture } from "../navigation/device-fixture.mjs";
 
+import { verifySavedLayout } from "./settings-storage.mjs";
+
 const [mode, zip, receipt, output] = process.argv.slice(2);
-assert.ok(["images", "settings"].includes(mode));
+assert.ok(["images", "settings", "settings-storage"].includes(mode));
 mkdirSync(output, { mode: 0o700 });
 const { client, sha256 } = await fixture(zip, receipt, process.env.ROKU_BENCHMARK_HOST);
 const steps = [];
@@ -13,11 +15,19 @@ async function expect(name, predicate) {
   const deadline = Date.now() + 12000;
   let xml = "";
   do {
-    xml = await client.query("app-ui");
+    try {
+      xml = await client.query("app-ui");
+    } catch (error) {
+      // A cold launch can temporarily lose the ECP tree. Preserve the last error.
+      xml = "";
+      if (Date.now() >= deadline) throw error;
+      await wait(100);
+      continue;
+    }
     if (predicate(xml)) {
       writeFileSync(join(output, name + ".xml"), xml, { flag: "wx" });
       steps.push(name);
-      return;
+      return xml;
     }
     await wait(100);
   } while (Date.now() < deadline);
@@ -42,6 +52,10 @@ try {
       await client.keypress("Select");
       await expect(name, image(label, status));
     }
+  } else if (mode === "settings-storage") {
+    await verifySavedLayout(client, expect, (name, value) =>
+      writeFileSync(join(output, name + ".json"), value, { flag: "wx" }),
+    );
   } else {
     const closed = (xml) =>
       focus(xml, "settings-edit") && text(xml, "Guest") && !text(xml, "Profile name");

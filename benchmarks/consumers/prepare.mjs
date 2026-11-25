@@ -45,6 +45,7 @@ if (screen === "clipping") {
 }
 const config = join(app, "roku.config.json");
 const manifest = JSON.parse(readFileSync(config));
+if (screen === "settings") manifest.storageNamespace = "rnr_settings_fixture";
 manifest.entry = "src/" + entry;
 writeFileSync(config, JSON.stringify(manifest, null, 2) + "\n");
 const lock = readFileSync(join(import.meta.dirname, "pnpm-lock.yaml"), "utf8");

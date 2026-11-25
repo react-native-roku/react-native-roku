@@ -64,4 +64,4 @@ See [maintenance](docs/maintenance.md) for the executable compatibility register
 CI, packed consumer updates, development cleanup, device capture and
 release preparation. This developer preview uses the [MIT License](LICENSE).
 
-For maintainer benchmarks, device setup and coverage, see the [standalone test guide](docs/standalone-testing.md).
+See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.
