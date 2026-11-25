@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync, cpSync, rmSync } from "node:fs";
-import { resolve, basename } from "node:path";
+import { resolve, basename, relative, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { supportedNode, toolchain, rokuBuildProfile } from "../build/environment.mjs";
 if (!supportedNode())
@@ -52,14 +52,13 @@ if (command === "--help" || !command) {
     "esbuild";
   if (!["esbuild", "metro"].includes(bundler)) throw Error("Choose Roku bundler esbuild or metro");
   if (!packageSpecifier.trim()) throw Error("The package specifier must not be empty.");
-  cpSync(resolve(root, "examples/hello-roku"), target, {
+  const starter = resolve(root, "examples/hello-roku");
+  const excluded = new Set(["node_modules", "dist", ".roku", join("src", "generated")]);
+  cpSync(starter, target, {
     recursive: true,
     errorOnExist: true,
     force: false,
-    filter: (path) =>
-      !path.includes("/node_modules/") &&
-      !path.includes("/src/generated/") &&
-      !path.includes("/dist/"),
+    filter: (path) => !excluded.has(relative(starter, path)),
   });
   const template = resolve(target, "package.template.json");
   const manifest = JSON.parse(readFileSync(template));

@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  cpSync,
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { packageRoot } from "./index.mjs";
@@ -86,4 +94,34 @@ test("project initialization keeps existing files intact and creates an app with
     }),
   );
   assert.ok(!existsSync(resolve(root, "bad")));
+});
+
+test("an installed CLI copies the starter and skips generated starter directories", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-installed-init-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const installed = resolve(root, "node_modules/react-native-roku");
+  for (const file of [
+    "package.json",
+    "bin",
+    "config",
+    "build/environment.mjs",
+    "examples/hello-roku",
+  ]) {
+    cpSync(resolve(packageRoot, file), resolve(installed, file), { recursive: true });
+  }
+  const generated = ["node_modules", "dist", ".roku", "src/generated"];
+  for (const directory of generated) {
+    const path = resolve(installed, "examples/hello-roku", directory);
+    mkdirSync(path, { recursive: true });
+    writeFileSync(resolve(path, "fixture"), "generated");
+  }
+  const app = resolve(root, "my-app");
+  execFileSync(process.execPath, [resolve(installed, "bin/react-native-roku.mjs"), "init", app]);
+  assert.ok(existsSync(resolve(app, "src/App.tsx")));
+  const manifest = JSON.parse(readFileSync(resolve(app, "package.json")));
+  assert.equal(
+    manifest.dependencies["react-native-roku"],
+    JSON.parse(readFileSync(resolve(installed, "package.json"))).version,
+  );
+  for (const directory of generated) assert.ok(!existsSync(resolve(app, directory)), directory);
 });
