@@ -27,7 +27,7 @@ def complete_state(snapshot, destination):
     return True
 
 
-def measure_holdout(path, marked=False, attribution=None):
+def measure_holdout(path, marked=False, attribution=None, *, phases=False):
     check(not (marked and attribution), "choose directly marked or separately attributed evidence")
     attributed = read_json(attribution)["samples"] if attribution else None
     trace_clean(path / "trace-stats.csv")
@@ -85,14 +85,23 @@ def measure_holdout(path, marked=False, attribution=None):
         first = next((s for r, s in pairs if zero <= r <= s < limit), None)
         post = next((s for r, s in pairs if needed <= r <= s < limit), None)
         check(first is not None and post is not None, "missing completed holdout render")
-        results.append({"route": steps[i + 1]["id"],
+        result = {"route": steps[i + 1]["id"],
                         "scrolling": steps[i + 1]["card"]["y"] <= steps[i]["card"]["y"],
                         "keyToFirstSwapMs": (first - zero) / 1e6,
                         "requiredApplyOrdinal": required_apply,
                         "keyToRequiredApplyMs": (needed - zero) / 1e6 if required_apply else None,
                         "keyToLastApplyMs": (latest - zero) / 1e6,
                         "keyToPostApplySwapMs": (post - zero) / 1e6,
-                        "nativeApplies": len(tails)})
+                        "nativeApplies": len(tails)}
+        if phases:
+            first_apply = end(tails[0])
+            result["keyToFirstApplyMs"] = (first_apply - zero) / 1e6
+            if required_apply and required_apply > 1:
+                required_apply_id = tails[required_apply - 1]["flow_from"]
+                submission_id = next(r["flow_from"] for r in applies if r["id"] == required_apply_id)
+                submission = next(r for r in submits if r["id"] == submission_id)
+                result["firstApplyToRequiredSubmitMs"] = (start(submission) - first_apply) / 1e6
+        results.append(result)
     return {"sha256": replay["sha256"], "samples": results,
             "basis": ("native visible row state and SDK flow" if marked else
                       "SDK flow with separate marked attribution" if attributed else

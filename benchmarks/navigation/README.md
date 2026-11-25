@@ -98,6 +98,12 @@ The holdout equivalent of the launch comparison is `holdout-compare.py`.
 Use the same ordered blocks and add an `attribution` object keyed by role.
 Each role supplies the paths `exactZip`, `markedZip` and `journey` for its
 field-attribution run. The comparator rechecks the ZIP pairing and rescoring.
+It reports matched savings per Down, together with the device key-to-first
+native apply and first-apply-to-required-submit intervals. To score Select
+transport after Route 8, export `deep/transport.sql` from each exact trace
+as `<launch-directory-name>.csv` and pass that directory with
+`--transport-dir`. The Select transport measures delivery to the SDK.
+The separate settled replay still verifies activation.
 
 ## Deep scrolling and lab setup
 
