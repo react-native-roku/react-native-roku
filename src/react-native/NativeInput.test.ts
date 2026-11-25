@@ -12,6 +12,39 @@ function target() {
   };
 }
 describe("observed native focus and activation", () => {
+  it("keeps queued directions through an SDK timer that fires before the observation deadline", async () => {
+    vi.useFakeTimers();
+    const realSchedule = globalThis.setTimeout;
+    const schedule = vi
+      .spyOn(globalThis, "setTimeout")
+      .mockImplementationOnce((callback, _delay, ...args) => realSchedule(callback, 1, ...args));
+    const input = new NativeInput();
+    const destinations: string[] = [];
+    for (const id of ["first", "second", "third"]) input.register(id, target());
+    input.bindNavigation(() => {
+      const next = input.focusedID === "first" ? "second" : "third";
+      destinations.push(next);
+      input.requestFocus(next, "directional");
+      return true;
+    });
+    try {
+      input.observeFocus("first", true);
+      input.dispatch({ key: "down", phase: "down" });
+      input.dispatch({ key: "down", phase: "down" });
+      await vi.advanceTimersByTimeAsync(1);
+      expect(input.focusedID).toBe("first");
+      expect(destinations).toEqual(["second"]);
+      input.observeFocus("second", true);
+      expect(destinations).toEqual(["second", "third"]);
+      input.observeFocus("third", true);
+      expect(input.focusedID).toBe("third");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      input.dispose();
+      schedule.mockRestore();
+    }
+  });
+
   it("requires an observed owner and activates once after key release", () => {
     const input = new NativeInput(),
       button = target();

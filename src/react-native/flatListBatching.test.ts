@@ -335,6 +335,54 @@ describe("incremental keyed collection rendering", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("keeps the next focusable row mounted during successive scrolls before the overscan timer", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const f = fixture();
+    const find = (index: number) => f.rows().find((node) => node.fields.id === `row-${index}`);
+    try {
+      f.root.render(
+        createElement(FlatList<string>, {
+          ref: f.list,
+          data: f.items,
+          keyExtractor: (item) => item,
+          renderItem: ({ item, index }) =>
+            createElement(Pressable, {
+              nativeID: `row-${item}`,
+              onFocus() {
+                if (index > 1)
+                  f.list.current!.scrollToOffset({ offset: (index - 1) * 20, animated: false });
+              },
+              style: { width: 40, height: 20 },
+            }),
+          getItemLayout: (_data, index) => ({ length: 20, offset: index * 20 }),
+          initialNumToRender: 2,
+          maxToRenderPerBatch: 2,
+          updateCellsBatchingPeriod: 50,
+          showsVerticalScrollIndicator: false,
+          style: { width: 400, height: 40 },
+        }),
+      );
+      await settle(f.root);
+      await vi.advanceTimersByTimeAsync(51);
+      await settle(f.root);
+      expect(f.rows()).toHaveLength(4);
+      f.scene.emit(find(0)!, "focusedChild", "row-0");
+      for (let index = 1; index <= 6; index++) {
+        const next = find(index);
+        expect(next, `destination ${index} should already be mounted`).toBeDefined();
+        expect(f.input.dispatch({ key: "down", phase: "down" })).toBe(true);
+        expect(next!.fields.gainFocus).toBe(true);
+        f.scene.emit(next!, "focusedChild", `row-${index}`);
+        await settle(f.root);
+        expect(f.input.focusedID).toBe(`row-${index}`);
+      }
+    } finally {
+      f.root.unmount();
+      f.input.dispose();
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("prioritizes a distant visible destination and retires batches for an obsolete data window", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const f = fixture();

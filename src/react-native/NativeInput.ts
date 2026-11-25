@@ -103,15 +103,25 @@ export class NativeInput {
     if (origin === "imperative") this.clearQueuedInput();
     this.clearFocusRequest();
     const from = this.navigationFocusID;
-    const timer = setTimeout(() => {
+    const deadline = performance.now() + FOCUS_OBSERVATION_TIMEOUT_MS;
+    const expire = () => {
       if (this.requestedFocus?.timer !== timer) return;
+      // A native timer scheduled during a delayed SDK turn can fire before
+      // this request has had its full observation interval.
+      const remaining = deadline - performance.now();
+      if (remaining > 0) {
+        timer = setTimeout(expire, Math.ceil(remaining));
+        this.requestedFocus.timer = timer;
+        return;
+      }
       this.abandonFocusRequest();
       const recovery = this.recovery;
       sample?.(from, (observedID) => {
         if (this.recovery === recovery && this.active && !this.requestedFocus)
           this.observeFocus(observedID, true);
       });
-    }, FOCUS_OBSERVATION_TIMEOUT_MS);
+    };
+    let timer = setTimeout(expire, FOCUS_OBSERVATION_TIMEOUT_MS);
     this.requestedFocus = { id, origin, from, timer };
     this.blockedSelect ||= this.selectDown;
     this.cancelHeld(true);

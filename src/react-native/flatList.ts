@@ -212,29 +212,48 @@ function useBatchedWindow(
   const host = useNativeHost();
   const [retained, setRetained] = useState(target);
   const committedKeys = useRef(keys);
+  const committedVisible = useRef<CollectionWindow | undefined>(undefined);
   const trimFirst = Math.max(retained.first, target.first);
   const trimLast = Math.min(retained.last, target.last);
   const surplus = trimFirst - retained.first + retained.last - trimLast;
   // A nearby scroll can reuse the mounted window for its visible update. One
   // retiring edge row can go with the next offscreen batch instead of forcing
   // two structural commits. Larger jumps and changed keys use the usual window.
-  const mayDeferTrim =
-    surplus === 1 &&
-    retained.last <= keys.length &&
-    (keys === committedKeys.current ||
-      (keys.length === committedKeys.current.length &&
-        keys.every((key, index) => key === committedKeys.current[index])));
+  const sameKeys =
+    keys === committedKeys.current ||
+    (keys.length === committedKeys.current.length &&
+      keys.every((key, index) => key === committedKeys.current[index]));
+  const mayDeferTrim = surplus === 1 && retained.last <= keys.length && sameKeys;
+  const previous = committedVisible.current;
+  const nearby =
+    previous &&
+    sameKeys &&
+    (visible.first !== previous.first || visible.last !== previous.last) &&
+    visible.first < trimLast &&
+    trimFirst < visible.last;
+  // Directional focus can only choose mounted controls. Keep the adjacent
+  // rows available when scrolling within the existing window, even if
+  // repeated scroll commits postpone the background overscan batch.
+  const adjacent = nearby
+    ? {
+        first: Math.max(target.first, visible.first - 1),
+        last: Math.min(target.last, visible.last + 1),
+      }
+    : visible;
   const window = !measured
     ? target
-    : retained.first > visible.first || retained.last < visible.last
-      ? visible
-      : mayDeferTrim
-        ? retained
-        : { first: trimFirst, last: trimLast };
+    : nearby && (adjacent.first < trimFirst || adjacent.last > trimLast)
+      ? { first: Math.min(trimFirst, adjacent.first), last: Math.max(trimLast, adjacent.last) }
+      : retained.first > visible.first || retained.last < visible.last
+        ? visible
+        : mayDeferTrim
+          ? retained
+          : { first: trimFirst, last: trimLast };
   const { first, last } = window;
   useLayoutEffect(() => {
     committedKeys.current = keys;
-  }, [keys]);
+    committedVisible.current = measured ? visible : undefined;
+  });
   useLayoutEffect(() => {
     if (retained.first !== first || retained.last !== last) {
       setRetained({ first, last });
