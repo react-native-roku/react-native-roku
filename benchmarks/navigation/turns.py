@@ -37,7 +37,7 @@ with args.markers.open() as source:
             check(len(times) == len(time_keys), "truncated marker payload")
             markers[ts].update({name: int(value) / 1000 for name, value in zip(time_keys, times)
                                 if value})
-        elif key == "font":
+        elif key in ("font", "fiber"):
             values = row["display_value"]
             markers[ts][key] = [int(value) for value in values.split(",")] if values else None
         else:
@@ -77,7 +77,7 @@ for index, (sample, (zero, limit, applies, _, frame)) in enumerate(zip(timing["s
     # The JS clock's origin is local to the channel. Align its submit sample
     # to the trace emission in the same turn, a few instructions later.
     device = {key: ts + round((value - p["submit"]) * 1e6) for key, value in p.items()
-              if key not in ("id", "detach", "attach", "font")}
+              if key not in ("id", "detach", "attach", "font", "fiber")}
     clock_delta = (device["delivery"] - delivery) / 1e6
     check(applies[0][0] <= delivery <= ts <= submit <= apply2 <= frame[0] <= frame[1],
           f'invalid native ordering for {move}')
@@ -126,6 +126,18 @@ for index, (sample, (zero, limit, applies, _, frame)) in enumerate(zip(timing["s
         phases["nativeFontHeight"] = height_time / 1000
         move["nativeFontWidthCalls"] = width_calls
         move["nativeFontHeightCalls"] = height_calls
+    if js_aligned and receipt.get("fiberProbe"):
+        buckets = p.get("fiber")
+        check(buckets is not None and len(buckets) == 6, f"missing fiber markers for {move}")
+        summed = 0
+        for slot, name in enumerate(("componentExecution", "childReconciliation", "fiberCompletion")):
+            move[name + "Calls"] = buckets[slot * 2]
+            duration = buckets[slot * 2 + 1] / 1000
+            phases[name] = duration
+            summed += duration
+        elapsed = phases["renderAndReconcile"]
+        check(summed <= elapsed + 0.01, f"overlapping fiber spans for {move}")
+        phases["otherReactRender"] = elapsed - summed
     if baseline:
         check({key: move[key] for key in ("from", "to", "key")} == {key: baseline[index][key] for key in ("from", "to", "key")}, "unmatched exact move")
         phases["markedMinusExactSwap"] = phases["keyToSwap"] - baseline[index]["keyToPostApplySwapMs"]

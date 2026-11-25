@@ -87,6 +87,10 @@ async function main() {
   const [scenario, renderer, zip, rollback, output, ...extra] = process.argv.slice(2);
   const restoreDev = extra.includes("--restore-dev");
   const homeBeforeLaunch = extra.includes("--home-before-launch");
+  const captureCpuProfile = extra.includes("--cpu-profile");
+  const captureHeap = extra.includes("--heap-snapshot");
+  assert.ok(!captureCpuProfile || scenario === "warm", "--cpu-profile applies to warm replays");
+  assert.ok(!captureHeap || scenario === "catalog", "--heap-snapshot applies to catalog replays");
   const host = process.env.ROKU_BENCHMARK_HOST,
     directory = process.env.ROKU_LEASE_DIR;
   assert.ok(
@@ -129,6 +133,7 @@ async function main() {
   const save = (name, content) =>
     writeFileSync(join(folder, name), content, { flag: "wx", mode: 0o600 });
   const release = lease(directory, serial);
+  let profiler;
   const matches = async (want) =>
     installed(await (await installer.fetchRoute("plugin_install")).text(), want);
   const active = async () => parseActiveApp(await client.query("active-app"));
@@ -275,6 +280,30 @@ async function main() {
       }),
     );
     if (interrupted) throw Error("Interrupted");
+    async function attachInspector() {
+      const { CdpSession } = await import(new URL("./server/services/cdp-session-manager.ts", sdk));
+      profiler = new CdpSession({
+        sessionId: "navigation-hermes",
+        projectRoot: process.cwd(),
+        deviceIp: host,
+        port: 9999,
+        connectionMode: "manual",
+        createdAt: Date.now(),
+        attached: true,
+      });
+      await profiler.initialize();
+    }
+    let profile;
+    if (captureCpuProfile) {
+      await attachInspector();
+      profile = await profiler.startCpuProfile({
+        samplingHz: 1000,
+        streamIntervalMs: 30000,
+        stopTimeoutMs: 15000,
+        outputPath: join(folder, "focus.cpuprofile"),
+      });
+      save("profile-start.json", JSON.stringify(profile));
+    }
     child = spawn(
       "python3",
       [
@@ -286,7 +315,14 @@ async function main() {
         receipt,
         join(folder, "journey"),
         ...extra.filter(
-          (arg) => !["--restore-dev", "--reboot-before", "--home-before-launch"].includes(arg),
+          (arg) =>
+            ![
+              "--restore-dev",
+              "--reboot-before",
+              "--home-before-launch",
+              "--cpu-profile",
+              "--heap-snapshot",
+            ].includes(arg),
         ),
       ],
       { stdio: "inherit", detached: true },
@@ -295,9 +331,34 @@ async function main() {
       child.once("error", rej);
       child.once("close", res);
     });
+    if (profile) {
+      const capture = await profiler.stopCpuProfile(profile.captureId);
+      save("profile-finished.json", JSON.stringify(capture));
+    }
     assert.equal(code, 0, "Journey failed");
+    if (captureHeap && !interrupted) {
+      async function captureInventory(stage) {
+        for (const path of ["app-ui", "chanperf", "sgnodes/all", "sgnodes/roots"]) {
+          const resource = path.replaceAll("/", "-");
+          const query = path.startsWith("sgnodes/") ? path + "?count_only=true&sizes=true" : path;
+          save(stage + "-" + resource + ".xml", await client.query(query));
+        }
+      }
+      await captureInventory("before-inspector");
+      await attachInspector();
+      await captureInventory("before-heap");
+      try {
+        const snapshot = await profiler.takeHeapSnapshot({
+          outputPath: join(folder, "catalog.heapsnapshot"),
+        });
+        save("heap-finished.json", JSON.stringify(snapshot));
+      } finally {
+        await captureInventory("after-heap");
+      }
+    }
   } finally {
     try {
+      await profiler?.end().catch((error) => console.error("CPU profiler cleanup:", error.message));
       if (touched) {
         await put(original);
         if (initial.id === "dev" || restoreDev) {

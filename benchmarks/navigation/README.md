@@ -76,7 +76,26 @@ Generate a separate diagnostic copy of the same shelf ZIP with
 to align delivery, React scheduling and reconciliation, renderer field
 preparation, native writes, publication, ref effects, and the SDK submit/apply
 and swap. Font-call attribution uses a separate diagnostic copy with
-`--font`. Use unmarked traces for latency comparisons.
+`--font`. The separate `--fiber` probe records aggregate nonoverlapping
+component, direct-child reconciliation and Fiber completion spans in the
+same measured turn. Compare `--fiber` with its matching unmarked launch
+before interpreting its finer timings. Use unmarked traces for latency
+comparisons.
+
+Use the original ZIP with `lab.mjs warm ... --cpu-profile` for a separate
+Hermes diagnostic on devices that expose the SDK inspector. This attaches
+to the installed build under the lab lease and requests 1 kHz sampling.
+The lab records whether the device accepted the requested frequency.
+Run `shelf-profile.py PROFILE_RUN --exact UNPROFILED_RUN/journey` to align
+its samples with the first native apply to second SDK submission on each
+move. Pressable stack samples are a subset of the React render count.
+Keep profiled launches separate from scored launch pairs.
+
+Use `lab.mjs catalog ... --heap-snapshot` for a separate reachability
+diagnostic on an inspector-capable device. The snapshot starts after the
+replay finishes. The lab records the settled native tree and resource
+inventory before attachment, before the snapshot, and after the attempt.
+Use the unmarked replay without the inspector for process RSS comparisons.
 
 ## Exercise the independent screen
 
@@ -111,6 +130,14 @@ The separate settled replay still verifies activation.
 ## Deep scrolling and lab setup
 
 See [standalone testing](../../docs/standalone-testing.md) for leased cold launches, the packaged catalog, gallery and settings routes, two-key and nine-key replays, marked field attribution and exact rollback.
+
+With the original developer channel in the foreground, independently verify
+the installation digest and byte count, closed playback, and the released
+lease after the last replay.
+
+```sh
+node benchmarks/navigation/verify-restoration.mjs "$ROLLBACK_ZIP" "$RUN/final-restoration.json"
+```
 
 ## Deep and sustained routes
 

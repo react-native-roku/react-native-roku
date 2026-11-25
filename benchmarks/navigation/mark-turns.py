@@ -11,8 +11,9 @@ parser.add_argument("output", type=Path)
 parser.add_argument("renderer", choices=("react", "solid"))
 parser.add_argument("--font", action="store_true", help="separately time native width and height calls")
 parser.add_argument("--retained", action="store_true", help="time retained layout validation")
+parser.add_argument("--fiber", action="store_true", help="separately time React render internals")
 args = parser.parse_args()
-if (args.font or args.retained) and args.renderer != "react":
+if (args.font or args.retained or args.fiber) and args.renderer != "react":
     parser.error("The detailed probes apply to the React shelf")
 member = "source/compiled/index.js"
 with ZipFile(args.source) as source:
@@ -85,6 +86,25 @@ if args.renderer == "react":
         else ref(null);
       };''')
 
+if args.fiber:
+    font_payload = 'font: rnrTurn.font?.map((value, i) => i % 2 ? Math.round(value * 1000) : value).join(",") ?? ""'
+    replace(font_payload, font_payload + ''',
+          fiber: rnrTurn.fiber?.map((value, i) => i % 2 ? Math.round(value * 1000) : value).join(",") ?? ""''')
+
+    def span(anchor, index):
+        before(anchor, "const rnrStarted = rnrTurn?.fiber && performance.now();")
+        after(anchor, f"""if (rnrStarted !== undefined) {{
+          rnrTurn.fiber[{index}]++;
+          rnrTurn.fiber[{index + 1}] += performance.now() - rnrStarted;
+        }}""")
+
+    after("function renderRootSync(root, lanes, shouldYieldForPrerendering) {",
+          "if (rnrTurn) rnrTurn.fiber = [0, 0, 0, 0, 0, 0];")
+    span("nextRenderLanes = Component(props, secondArg);", 0)
+    span("children2 = Component(props, secondArg);", 0)
+    span("workInProgress2.child = null === current3 ? mountChildFibers(workInProgress2, null, nextChildren, renderLanes2) : reconcileChildFibers(workInProgress2, current3.child, nextChildren, renderLanes2);", 2)
+    span("var next = completeWork(completedWork.alternate, completedWork, entangledRenderLanes);", 4)
+
 if args.retained:
     before("const settled = retainedLayout();", stamp("reuseStart"))
     after("const settled = retainedLayout();", stamp("reuseEnd"))
@@ -121,4 +141,5 @@ with args.output.with_suffix(".zip.json").open("x") as receipt:
         "changed": [member],
         "timeKeys": time_keys,
         "fontProbe": args.font,
+        **({"fiberProbe": True} if args.fiber else {}),
     }, receipt, indent=2)
