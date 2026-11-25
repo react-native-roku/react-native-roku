@@ -118,6 +118,8 @@ for index, (sample, (zero, limit, applies, _, frame)) in enumerate(zip(timing["s
             ("rendererToDeliveryReturn", "renderer", "deliveryReturn"),
         ]:
             phases[name] = p[finish] - p[begin]
+    if js_aligned and "reuseStart" in p and "reuseEnd" in p:
+        phases["retainedLayoutValidation"] = p["reuseEnd"] - p["reuseStart"]
     if js_aligned and receipt.get("fontProbe"):
         width_calls, width_time, height_calls, height_time = p.get("font") or [0, 0, 0, 0]
         phases["nativeFontWidth"] = width_time / 1000

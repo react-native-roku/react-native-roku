@@ -25,16 +25,20 @@ replace("this.nativeNodes.set(ref, node);", """this.nativeNodes.set(ref, node);
           rnrResourceLive = this.nativeNodes;
           void getAppMemoryMonitor().then(monitor => {
             setInterval(() => {
-              const weakAvailable = typeof WeakRef === "function";
-              const last = rnrRetired.filter(ref => ref.deref() !== undefined);
-              rnrRetired = last;
-              console.log("RNR_RESOURCES " + JSON.stringify({
-                live: rnrResourceLive.size,
-                retired: rnrRetiredCount,
-                retiredTracked: last.length,
-                weakAvailable,
-                hermes: monitor.getTSHeapInfo()
-              }));
+              try {
+                const weakAvailable = typeof WeakRef === "function";
+                const last = rnrRetired.filter(ref => ref.deref() !== undefined);
+                rnrRetired = last;
+                console.log("RNR_RESOURCES " + JSON.stringify({
+                  live: rnrResourceLive.size,
+                  retired: rnrRetiredCount,
+                  retiredTracked: last.length,
+                  weakAvailable,
+                  hermes: monitor.getTSHeapInfo()
+                }, (_key, value) => typeof value === "bigint" ? String(value) : value));
+              } catch (error) {
+                console.log("RNR_RESOURCES_ERROR " + String(error));
+              }
             }, 12000);
           });
         }""")

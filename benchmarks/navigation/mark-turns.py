@@ -10,9 +10,10 @@ parser.add_argument("source", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("renderer", choices=("react", "solid"))
 parser.add_argument("--font", action="store_true", help="separately time native width and height calls")
+parser.add_argument("--retained", action="store_true", help="time retained layout validation")
 args = parser.parse_args()
-if args.font and args.renderer != "react":
-    parser.error("The native font probe applies to the React shelf")
+if (args.font or args.retained) and args.renderer != "react":
+    parser.error("The detailed probes apply to the React shelf")
 member = "source/compiled/index.js"
 with ZipFile(args.source) as source:
     js = source.read(member).decode()
@@ -84,6 +85,10 @@ if args.renderer == "react":
         else ref(null);
       };''')
 
+if args.retained:
+    before("const settled = retainedLayout();", stamp("reuseStart"))
+    after("const settled = retainedLayout();", stamp("reuseEnd"))
+
 if args.font:
     for index, expr in enumerate(("api.getOneLineWidth(ref, text, 2147483647)", "api.getOneLineHeight(ref)")):
         replace(expr, f"rnrFont({index * 2}, () => {expr})")
@@ -101,7 +106,7 @@ time_keys = (
     "observe", "callback", "appSchedule", "appScheduled", "callbackEnd", "render",
     "mutation", "renderer", "prepare", "prepared", "fields", "publish", "published",
     "effects", "effectsEnd", "deliveryReturn", "submit",
-)
+) + (("reuseStart", "reuseEnd") if args.retained else ())
 js = f"let rnrTurn; const rnrTurnKeys = {json.dumps(time_keys)};\n" + js
 with ZipFile(args.source) as source, ZipFile(args.output, "x") as marked:
     for info in source.infolist():
