@@ -66,7 +66,9 @@ before the loop and once per period. Each ends at the first card and adds a
 The detail loop verifies the restored card's bounds on each Back.
 
 Run `python3 benchmarks/catalog/resource-inventory.py RUN/journey ...` to count
-native node classes and detached subtrees in the retained XML. For the ordinary
+native node classes and detached subtrees in the retained XML.
+The same report includes anonymous, file-backed, shared and swap bytes
+when the development channel reports them. For the ordinary
 mixed soak, omit the loop selector, use `--rounds 18`, and set
 `ROKU_CATALOG_CHECKPOINT_EVERY=3` and `ROKU_CATALOG_MIDPOINT_IDLE_ROUND=9` with
 the 30-second idle sample. Keep live-tree counts, detached native inventories

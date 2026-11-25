@@ -18,6 +18,18 @@ def inventory(path, kind):
     return int(nodes.get("node-count")), nodes
 
 
+
+def resident_memory(path):
+    if not path.is_file():
+        return {}
+    memory = ElementTree.parse(path).find(".//plugin[id='dev']/memory")
+    if memory is None:
+        return {}
+    return {field: int(value)
+            for field in ("anon", "file", "shared", "swap")
+            if (value := memory.findtext(field)) is not None and value.isdecimal()}
+
+
 def summarize(path):
     replay = json.loads((path / "summary.json").read_text())
     samples = []
@@ -30,7 +42,9 @@ def summarize(path):
         detached = [node for node in nodes if node.tag not in ("Default", "HelloRokuScene")]
         detached_types = Counter(node.tag for subtree in detached for node in subtree.iter())
         assert total == sum(types.values()) and unparented == len(roots)
+        memory = resident_memory(path / f"{stem}-chanperf.xml")
         samples.append(dict(checkpoint, nativeTypes=dict(types), detachedTypes=dict(detached_types),
+                            **({"residentMemoryByKindBytes": memory} if memory else {}),
                             detachedNames=dict(Counter(node.get("name") for node in detached
                                                        if node.get("name"))),
                             detachedReferenceCounts=dict(Counter(
