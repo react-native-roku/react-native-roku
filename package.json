@@ -146,7 +146,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/alexmichaelkeith/react-native-roku.git"
+    "url": "https://github.com/react-native-roku/react-native-roku.git"
+  },
+  "homepage": "https://github.com/react-native-roku/react-native-roku#readme",
+  "bugs": {
+    "url": "https://github.com/react-native-roku/react-native-roku/issues"
   },
   "files": [
     "src",
@@ -165,6 +169,7 @@
     "compatibility",
     "CHANGELOG.md",
     "docs/maintenance.md",
+    "docs/qualification.md",
     "docs/standalone-testing.md"
   ],
   "engines": {

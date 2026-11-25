@@ -18,7 +18,7 @@ node benchmarks/consumers/prepare.mjs "$RUN/runtime.tgz" "$RUN/images" images
 node benchmarks/consumers/prepare.mjs "$RUN/runtime.tgz" "$RUN/settings" settings
 ```
 
-Set `RUN` to an existing, private experiment directory first. Each consumer runs the initializer from the selected archive, installs its pinned dependency graph, typechecks, and builds a ZIP. Its input receipt records the archive, ZIP, entry and lock hashes. To compare with full-title Solid, use `ROKU_SHELF_WORKLOAD=catalog node benchmarks/shelf/prepare.mjs "$RUN/runtime.tgz" "$RUN/shelf" solid-full`. The frozen 24-card React and 48-row image holdout have their own recipes in [navigation](../benchmarks/navigation/README.md). Use ordinary default rendering for the primary React cohort.
+Set `RUN` to an existing, private experiment directory first. Each consumer runs the initializer from the selected archive, installs its pinned dependency graph, typechecks, and builds a ZIP. Its input receipt records the archive, ZIP, entry and lock hashes. To compare with full-title Solid, use `ROKU_SHELF_WORKLOAD=catalog node benchmarks/shelf/prepare.mjs "$RUN/runtime.tgz" "$RUN/shelf" solid-full`. The frozen 24-card React and 48-row image holdout have their own recipes in [navigation](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md). Use ordinary default rendering for the primary React cohort.
 
 ## Physical runs
 

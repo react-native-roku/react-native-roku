@@ -6,7 +6,20 @@ TypeScript source and public build adapters and requires only its declared depen
 
 ## Create and run
 
-After npm publication, download the developer-preview archive into an empty
+With the published preview, create a project directly from the registry.
+
+```sh
+npx --yes react-native-roku@preview init my-roku-app
+cd my-roku-app
+pnpm install
+pnpm run doctor
+pnpm typecheck
+pnpm dev
+```
+
+### Test a specific archive
+
+To verify the exact package used in a release, download the developer-preview archive into an empty
 directory. Compare its SHA-256 with the release record, then use the same steps
 as for an archive supplied for review.
 

@@ -201,7 +201,7 @@ Run the package-owned catalog workload on the exact archive.
 node scripts/host-performance.mjs --archive=/path/to/runtime.tgz --output=/path/to/new-directory
 ```
 
-The runner installs a frozen independent consumer and verifies the renderer inputs against the tarball. For physical workloads see [navigation](../benchmarks/navigation/README.md).
+The runner installs a frozen independent consumer and verifies the renderer inputs against the tarball. For physical workloads see [navigation](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md).
 
 ## Compatibility ownership
 
@@ -359,4 +359,4 @@ or reports. It follows the installed SDK's public developer-installer behavior;
 retail devices need not expose the privileged ECP screenshot endpoint. See
 [Roku ECP](https://developer.roku.com/dev/docs/external-control-api).
 
-Use the [standalone navigation suite](../benchmarks/navigation/README.md) for physical runs. Supply device credentials locally. Store receipts outside the checkout. Score SDK swaps, settled pixels, and physical presentation separately.
+Use the [standalone navigation suite](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md) for physical runs. Supply device credentials locally. Store receipts outside the checkout. Score SDK swaps, settled pixels, and physical presentation separately.

@@ -53,6 +53,7 @@ assert.deepEqual(
 const template = JSON.parse(
   readFileSync(resolve(packageRoot, "examples/hello-roku/package.template.json")),
 );
+assert.equal(template.dependencies[manifest.name], manifest.version);
 assert.equal(
   template.dependencies.react,
   manifest.peerDependencies.react,
