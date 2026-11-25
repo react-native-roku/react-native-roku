@@ -72,6 +72,13 @@ mixed soak, omit the loop selector, use `--rounds 18`, and set
 the 30-second idle sample. Keep live-tree counts, detached native inventories
 and process RSS as separate observations.
 
+For several consecutive equal-sized blocks in one launch, set
+`ROKU_CATALOG_IDLE_EVERY_ROUNDS=9` in place of the midpoint option.
+With `--rounds 72`, the same 24-input route repeats eight blocks of
+216 inputs and captures eight 30-second idle checkpoints. Compare
+SceneGraph counts and RSS only after confirming the same settled scene
+at each checkpoint.
+
 The optional `mark-resource.py EXACT.zip MARKED.zip` probe reports the live
 SDK handle map and retired-handle observations from the marked channel. Replay
 that ZIP with `ROKU_CATALOG_RESOURCE_DIAGNOSTICS=1` to retain its console and

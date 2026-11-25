@@ -18,6 +18,7 @@ const rounds = Number(repeats);
 const checkpointEvery = Number(process.env.ROKU_CATALOG_CHECKPOINT_EVERY ?? 25);
 const idleSampleMs = Number(process.env.ROKU_CATALOG_IDLE_SAMPLE_MS ?? 0);
 const midpointIdleRound = Number(process.env.ROKU_CATALOG_MIDPOINT_IDLE_ROUND ?? 0);
+const idleEveryRounds = Number(process.env.ROKU_CATALOG_IDLE_EVERY_ROUNDS ?? 0);
 const resourceLoop = process.env.ROKU_CATALOG_RESOURCE_LOOP;
 const samplePeriodMs = Number(process.env.ROKU_CATALOG_SAMPLE_PERIOD_MS ?? 0);
 const verifyFocusRetention = process.env.ROKU_CATALOG_VERIFY_FOCUS_RETENTION === "1";
@@ -30,6 +31,10 @@ assert.ok(Number.isSafeInteger(idleSampleMs) && idleSampleMs >= 0 && idleSampleM
 assert.ok(
   Number.isSafeInteger(midpointIdleRound) && midpointIdleRound >= 0 && midpointIdleRound < rounds,
 );
+assert.ok(
+  Number.isSafeInteger(idleEveryRounds) && idleEveryRounds >= 0 && idleEveryRounds <= rounds,
+);
+assert.ok(!idleEveryRounds || (idleSampleMs > 0 && !midpointIdleRound && !resourceLoop));
 assert.ok(Number.isSafeInteger(samplePeriodMs) && samplePeriodMs >= 0 && samplePeriodMs <= 300000);
 assert.ok(!resourceLoop || ["idle", "focus", "eviction", "detail"].includes(resourceLoop));
 assert.ok(!resourceLoop || (samplePeriodMs > 0 && !verifyFocusRetention));
@@ -316,7 +321,13 @@ try {
       (rounds > 1 && completedRounds === rounds)
     )
       await checkpoint(completedRounds);
-    if (idleSampleMs && completedRounds === midpointIdleRound) await idleCheckpoint();
+    if (
+      idleSampleMs &&
+      completedRounds < rounds &&
+      (completedRounds === midpointIdleRound ||
+        (idleEveryRounds && completedRounds % idleEveryRounds === 0))
+    )
+      await idleCheckpoint();
   }
   if (idleSampleMs) await idleCheckpoint();
 } catch (error) {
@@ -334,6 +345,7 @@ try {
     completedRounds,
     checkpoints,
     ...(resourceLoop && { resourceLoop, samplePeriodMs }),
+    ...(idleEveryRounds && { idleEveryRounds }),
     completedInputs: rows.length,
     initialTreeMs,
     ...(verifyFocusRetention && { focusRetentionChecks }),
