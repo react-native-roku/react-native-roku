@@ -86,6 +86,7 @@ async function until(operation, timeout = 30000) {
 async function main() {
   const [scenario, renderer, zip, rollback, output, ...extra] = process.argv.slice(2);
   const restoreDev = extra.includes("--restore-dev");
+  const homeBeforeLaunch = extra.includes("--home-before-launch");
   const host = process.env.ROKU_BENCHMARK_HOST,
     directory = process.env.ROKU_LEASE_DIR;
   assert.ok(
@@ -131,6 +132,7 @@ async function main() {
   const matches = async (want) =>
     installed(await (await installer.fetchRoute("plugin_install")).text(), want);
   const active = async () => parseActiveApp(await client.query("active-app"));
+  const home = async () => /<app\b[^>]*\btype="home"/i.test(await client.query("active-app"));
   const idle = async () =>
     ["close", "none"].includes(parseMediaPlayer(await client.query("media-player")).state);
   const put = async (want) => {
@@ -225,9 +227,13 @@ async function main() {
       );
       save("perfetto-enable.log", result);
     }
+    if (homeBeforeLaunch && !(await home()))
+      await transition("Home before fixture installation", () => client.keypress("Home"), home);
     await stopChannel();
     await put(fixture);
     console.log("Fixture installation verified");
+    if (homeBeforeLaunch && !(await home()))
+      await transition("Home after fixture installation", () => client.keypress("Home"), home);
     await stopChannel();
     const diagnostics =
       process.env.ROKU_STARTUP_DIAGNOSTICS === "1" ? captureRokuDiagnostics(host) : null;
@@ -279,7 +285,9 @@ async function main() {
         resolve(zip),
         receipt,
         join(folder, "journey"),
-        ...extra.filter((arg) => !["--restore-dev", "--reboot-before"].includes(arg)),
+        ...extra.filter(
+          (arg) => !["--restore-dev", "--reboot-before", "--home-before-launch"].includes(arg),
+        ),
       ],
       { stdio: "inherit", detached: true },
     );

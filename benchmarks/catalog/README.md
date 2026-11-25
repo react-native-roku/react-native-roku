@@ -53,3 +53,26 @@ Build `Shelves.tsx` in the same isolated consumer. Start at New routes, Route
 Up. The route checks six shelves with 12 cards each, along with the bottom
 edge and vertical alignment between rows. Verify that High passes, Route 3
 has native focus and that one Select increments Opened to 1.
+
+## Isolate native resource growth
+
+Use the same catalog ZIP for four fresh launches under the shared device lease.
+Set `ROKU_CATALOG_RESOURCE_LOOP` to `idle`, `focus`, `eviction` or `detail`, set
+`ROKU_CATALOG_SAMPLE_PERIOD_MS=12000` and `ROKU_CATALOG_IDLE_SAMPLE_MS=30000`, and
+run the navigation lab's `catalog` replay with `--rounds 4`. Each launch samples
+the settled tree, development-channel RSS and both SceneGraph inventories once
+before the loop and once per period. Each ends at the first card and adds a
+30-second idle checkpoint. The eviction loop verifies both ends of the window.
+The detail loop verifies the restored card's bounds on each Back.
+
+Run `python3 benchmarks/catalog/resource-inventory.py RUN/journey ...` to count
+native node classes and detached subtrees in the retained XML. For the ordinary
+mixed soak, omit the loop selector, use `--rounds 18`, and set
+`ROKU_CATALOG_CHECKPOINT_EVERY=3` and `ROKU_CATALOG_MIDPOINT_IDLE_ROUND=9` with
+the 30-second idle sample. Keep live-tree counts, detached native inventories
+and process RSS as separate observations.
+
+The optional `mark-resource.py EXACT.zip MARKED.zip` probe reports the live
+SDK handle map and retired-handle observations from the marked channel. Replay
+that ZIP with `ROKU_CATALOG_RESOURCE_DIAGNOSTICS=1` to retain its console and
+Hermes heap samples beside the native inventories.

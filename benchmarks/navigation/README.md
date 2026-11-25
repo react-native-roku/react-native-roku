@@ -62,6 +62,19 @@ Use fresh launches in both orders. Here the directory names reflect collection o
 
 For an excluded attempt retain its directory and add an object with `path` and `reason`. The report checks artifact identity within each role, distinct launches, firmware, resolution, schedule, input completion, endpoint completeness and trace quality. It reports per-launch median, p95 and worst, matched savings in each order, the range of same-build launch medians, and median absolute matched-move differences between same-build launches. Run identical artifacts in both roles for an A/A noise check. Additional moves within a launch share that launch's conditions. Repeat fresh blocks if a result is close to the observed noise. Freeze the screen, data, SDK, configuration and physical device across a comparison and check semantic eligibility before interpreting differences between frameworks.
 
+## Inspect the paced shelf focus turn
+
+Use the standard native-field attribution to identify the qualifying apply.
+Generate a separate diagnostic copy of the same shelf ZIP with
+`python3 benchmarks/navigation/mark-turns.py EXACT.zip MARKED.zip react` (or
+`solid`). Run it through the ordinary `warm` scenario. Extract
+`turns.sql` with the same trace processor. Run
+`python3 benchmarks/navigation/turns.py MARKED_RUN/journey TURNS.csv MARKED.zip.json --exact EXACT_RUN/journey`
+to align delivery, React scheduling and reconciliation, renderer field
+preparation, native writes, publication, ref effects, and the SDK submit/apply
+and swap. Font-call attribution uses a separate diagnostic copy with
+`--font`. Use unmarked traces for latency comparisons.
+
 ## Exercise the independent screen
 
 ```sh
@@ -73,6 +86,11 @@ python3 benchmarks/navigation/suite.py device holdout react NEW_FIXTURES/react.z
 Pass `react` to the preparation command to reuse an already-frozen Solid ZIP. Both implementations consume the same 48 stable route IDs, long and short titles, viewport, row dimensions and bundled image. React Native uses its public FlatList and Pressable. Solid renders a window of rows in a clipped group. The same replay scrolls to Route 8, opens Detail, narrows its title from 720 to 320, verifies Back restoration at the same vertical position, removes Route 8, and activates its successor. It requires a native poster with a URI under the focused row and records the settled trees. Pixel fidelity and image decode time require separate evidence.
 
 Use `device holdout-timing` with `--rk` and `--processor` for the seven paced Down inputs. It retains the full correctness replay and reports device key-down to first swap, last linked apply and first completed swap after that apply for each move. For the visible-state endpoint, create a marked copy with `probe.py ... --holdout` and run `device holdout-fields`. The marked trace verifies focus, paint, the scroll position, titles and packaged image geometry on the three visible rows. Retain its `holdout-timing.json` with the original and marked ZIP identities. Pass that file to `suite.py holdout-timing UNMARKED_RUN --attribution MARKED_TIMING_JSON`. A different native apply sequence needs a fresh marked run. Use the holdout as a correctness check after a win on the frozen screen. Promote a renderer change only after its gains repeat across launch orders and both screens preserve focus, text, activation and geometry on hardware. Keep the opted-in shelf and ordinary consumer results separate.
+
+The holdout equivalent of the launch comparison is `holdout-compare.py`.
+Use the same ordered blocks and add an `attribution` object keyed by role.
+Each role supplies the paths `exactZip`, `markedZip` and `journey` for its
+field-attribution run. The comparator rechecks the ZIP pairing and rescoring.
 
 ## Deep scrolling and lab setup
 
