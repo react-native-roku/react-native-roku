@@ -37,11 +37,15 @@ export function installed(html, expected) {
       explicit[1].toLowerCase() === expected.md5 &&
       Number(explicit[2].replaceAll(",", "")) === expected.bytes.length
     );
-  // Some firmware places checksum and size in distinct table cells.
-  return (
-    plain.toLowerCase().includes(expected.md5) &&
-    new RegExp("\\b" + expected.bytes.length + "\\b").test(plain.replace(/(\d),(?=\d{3}\b)/g, "$1"))
-  );
+  // Other firmware renders the installed values as adjacent table cells.
+  const digestValues = plain.match(/\b[a-f\d]{32}\b/gi) ?? [];
+  if (
+    new Set(digestValues.map((value) => value.toLowerCase())).size !== 1 ||
+    digestValues[0]?.toLowerCase() !== expected.md5
+  )
+    return false;
+  const normalized = plain.replace(/\d[\d,]*/g, (value) => value.replaceAll(",", ""));
+  return new RegExp("\\b" + expected.bytes.length + "\\b").test(normalized);
 }
 
 export function lease(directory, serial) {
@@ -175,7 +179,14 @@ async function main() {
     initial;
   const stop = () => {
     interrupted = true;
-    child?.kill("SIGTERM");
+    if (child?.pid) {
+      // Stop the Python replay, its Node runner and the SDK recorder together.
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch (error) {
+        if (error.code !== "ESRCH") throw error;
+      }
+    }
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
@@ -203,6 +214,16 @@ async function main() {
       await until(async () => uptime(await client.query("device-info")) < previous, 180000);
       await until(() => matches(original), 60000);
       save("reboot.json", JSON.stringify({ confirmed: true }));
+    }
+    const toolIndex = extra.indexOf("--rk");
+    if (toolIndex !== -1) {
+      assert.ok(extra[toolIndex + 1], "Missing rk executable");
+      const result = execFileSync(
+        resolve(extra[toolIndex + 1]),
+        ["perfetto", "enable", "--local", "--host", host, "--channel-id", "dev"],
+        { encoding: "utf8", timeout: 30000 },
+      );
+      save("perfetto-enable.log", result);
     }
     await stopChannel();
     await put(fixture);
@@ -260,7 +281,7 @@ async function main() {
         join(folder, "journey"),
         ...extra.filter((arg) => !["--restore-dev", "--reboot-before"].includes(arg)),
       ],
-      { stdio: "inherit" },
+      { stdio: "inherit", detached: true },
     );
     const code = await new Promise((res, rej) => {
       child.once("error", rej);

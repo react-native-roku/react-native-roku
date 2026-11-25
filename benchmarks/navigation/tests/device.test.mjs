@@ -154,6 +154,7 @@ test("installer receipt binds both checksum and byte count", () => {
   assert.equal(installed(receipt, want), true);
   assert.equal(installed(receipt.replace("1,234", "4,321"), want), false);
   assert.equal(installed(receipt.replace(want.md5, "b".repeat(32)), want), false);
+  assert.equal(installed("Files: " + "a".repeat(32) + " " + "b".repeat(32) + " 1234", want), false);
 });
 
 test("independent lab clients contend for the same physical device", () => {

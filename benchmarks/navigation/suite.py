@@ -125,11 +125,15 @@ def main():
     env.update(ROKU_CATALOG_BURST_ROUTE=args.scenario, ROKU_BENCHMARK_COHORT="trace")
     captured = subprocess.run(["node", str(SHELF / "trace.mjs"), args.rk, args.renderer, *paths,
                     trace_scenario], env=env)
+    if not (args.output / "device.perfetto-trace").is_file():
+        return captured.returncode or 1
     extract(args, args.output, "burst" if burst else trace_scenario)
+    if args.scenario in DEEP and not args.scenario.startswith("deep-window"):
+        result = subprocess.run([sys.executable, str(HERE / "deep/directions.py"),
+                                 str(args.output), "--output", str(args.output / "direction-score.json")])
+        return captured.returncode or result.returncode
     if captured.returncode:
         return captured.returncode
-    if args.scenario in DEEP and not args.scenario.startswith("deep-window"):
-        return subprocess.run([sys.executable, str(HERE / "deep/directions.py"), str(args.output)]).returncode
     if trace_scenario.startswith("holdout"):
         with (args.output / "holdout-timing.json").open("x") as output:
             json.dump(measure_holdout(args.output, trace_scenario == "holdout-fields"), output, indent=2)
