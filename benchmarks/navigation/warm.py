@@ -62,6 +62,7 @@ def measure(path, marked=False):
         groups = epochs(rows, read_json(path / "native-probe.json"), (moves[0][0], moves[-1][1]))
         check(any(b <= moves[0][0] for _, b, _ in groups), "field observers absent during warmup")
 
+    commits = [r for r in rows if r["name"] == "transaction.commit" and r["track"] == "ts_event_dev"]
     data = []
     for sample, (zero, deadline, applies, first, after) in zip(samples, moves):
         offset = offset_for(sample["to"], offset)
@@ -80,7 +81,11 @@ def measure(path, marked=False):
                           "first apply already carries the complete state")
             check(observed_focus == [sample["to"]] and all(state.get(k) == v for k, v in target.items()),
                   "second apply failed to carry the required state")
+        first_apply = applies[0][1]
+        second_submit = start([row for row in commits if zero <= start(row) < deadline][1])
         data.append(dict(sample,
+                         keyToFirstApplyMs=(first_apply - zero) / 1e6,
+                         firstApplyToSecondSubmitMs=(second_submit - first_apply) / 1e6,
                          keyToPostApplySwapMs=(after[1] - zero) / 1e6,
                          keyToPostApplyRenderMs=(after[0] - zero) / 1e6,
                          keyToSecondApplyEndMs=(applies[1][1] - zero) / 1e6,

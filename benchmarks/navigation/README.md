@@ -60,7 +60,10 @@ Use fresh launches in both orders. Here the directory names reflect collection o
 }
 ```
 
-For an excluded attempt retain its directory and add an object with `path` and `reason`. The report checks artifact identity within each role, distinct launches, firmware, resolution, schedule, input completion, endpoint completeness and trace quality. It reports per-launch median, p95 and worst, matched savings in each order, the range of same-build launch medians, and median absolute matched-move differences between same-build launches. Run identical artifacts in both roles for an A/A noise check. Additional moves within a launch share that launch's conditions. Repeat fresh blocks if a result is close to the observed noise. Freeze the screen, data, SDK, configuration and physical device across a comparison and check semantic eligibility before interpreting differences between frameworks.
+For an excluded attempt retain its directory and add an object with `path` and `reason`. The report checks artifact identity within each role, distinct launches, firmware, resolution, schedule, input completion, endpoint completeness and trace quality. It reports per-launch median, p95 and worst, matched savings in each order, the range of same-build launch medians, and median absolute matched-move differences between same-build launches. Run identical artifacts in both roles for an A/A noise check. Additional moves within a launch share that launch's conditions. Repeat fresh blocks if a result is close to the observed noise.
+The shelf comparison splits stationary single-line and wrapping titles from
+scrolling moves. With `--post-apply` it also reports the end of the first
+native apply to the second submission. Freeze the screen, data, SDK, configuration and physical device across a comparison and check semantic eligibility before interpreting differences between frameworks.
 
 ## Inspect the paced shelf focus turn
 
