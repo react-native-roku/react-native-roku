@@ -60,7 +60,7 @@ def main():
     process.add_argument("run", type=Path)
     process.add_argument("--processor", required=True)
     live = commands.add_parser("device", help="run a journey on an already-installed fixture")
-    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "cold", "catalog-cold", "recovery", "images", "settings") + DEEP)
+    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "cold", "catalog-cold", "recovery", "images", "settings", "clipping") + DEEP)
     live.add_argument("renderer", choices=("react", "solid"))
     live.add_argument("zip", type=Path)
     live.add_argument("receipt", type=Path)
@@ -98,10 +98,13 @@ def main():
     paths = [str(p.resolve()) for p in (args.zip, args.receipt, args.output)]
     if args.rounds is not None and (args.scenario != "catalog" or not 1 <= args.rounds <= 2000):
         parser.error("--rounds applies to catalog and must be between 1 and 2000")
-    if args.scenario in ("images", "settings"):
+    if args.scenario in ("images", "settings", "clipping"):
         if args.renderer != "react":
             parser.error("the public fixture requires React")
-        subprocess.run(["node", str(HERE.parent / "consumers/replay.mjs"), args.scenario, *paths], env=env, check=True)
+        if args.scenario == "clipping":
+            subprocess.run(["node", str(HERE.parent / "clipping/replay.mjs"), *paths], env=env, check=True)
+        else:
+            subprocess.run(["node", str(HERE.parent / "consumers/replay.mjs"), args.scenario, *paths], env=env, check=True)
         return 0
     if args.scenario in ("held", "catalog", "holdout", "cold", "catalog-cold", "recovery"):
         if args.scenario in ("catalog", "catalog-cold") and args.renderer != "react":

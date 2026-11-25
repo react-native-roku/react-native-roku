@@ -18,10 +18,12 @@ export function CoreUiFixture({
   left = 0,
   top = 0,
   onEvent = ignore,
+  clipRadius = 18,
 }: {
   left?: number;
   top?: number;
   onEvent?: (event: string) => void;
+  clipRadius?: number;
 }) {
   const [step, setStep] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -73,7 +75,7 @@ export function CoreUiFixture({
           top: 40,
           width: 64,
           height: 64,
-          borderRadius: 18,
+          borderRadius: clipRadius,
           overflow: "hidden",
         }}
       >

@@ -281,7 +281,13 @@ async function main() {
         join(folder, "journey"),
         ...extra.filter((arg) => !["--restore-dev", "--reboot-before"].includes(arg)),
       ],
-      { stdio: "inherit", detached: true },
+      {
+        stdio: "inherit",
+        detached: true,
+        ...(scenario === "clipping" && {
+          env: { ...process.env, ROKU_DEV_PASSWORD: target.password },
+        }),
+      },
     );
     const code = await new Promise((res, rej) => {
       child.once("error", rej);

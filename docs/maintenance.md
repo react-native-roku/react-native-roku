@@ -340,8 +340,8 @@ public `0.0.0-stage` placeholder. The owner can configure
 repository, `release.yml`, and `npm-release` once the package exists, then remove
 the bootstrap secret and revoke the token.
 
-After the fresh Ultra journey and the unchanged strict rounded-child clipping
-scorer pass on ZIPs built from that archive, obtain owner authorization. Dispatch the same workflow
+After the fresh Ultra journey and [physical Roku clipping check](qualification.md#physical-roku-clipping)
+pass on ZIPs built from that archive, obtain owner authorization. Supply the compact verified JSON as the staging input `clipping-receipt`. Dispatch the same workflow
 on `v<version>` with `preparation-run`, `tarball-sha256` and `seal-sha256` from
 the original run. The job checks the run's source commit and both digests,
 downloads and verifies the sealed files, and stages the tarball with public
