@@ -87,6 +87,13 @@ Pass `react` to the preparation command to reuse an already-frozen Solid ZIP. Bo
 
 Use `device holdout-timing` with `--rk` and `--processor` for the seven paced Down inputs. It retains the full correctness replay and reports device key-down to first swap, last linked apply and first completed swap after that apply for each move. For the visible-state endpoint, create a marked copy with `probe.py ... --holdout` and run `device holdout-fields`. The marked trace verifies focus, paint, the scroll position, titles and packaged image geometry on the three visible rows. Retain its `holdout-timing.json` with the original and marked ZIP identities. Pass that file to `suite.py holdout-timing UNMARKED_RUN --attribution MARKED_TIMING_JSON`. A different native apply sequence needs a fresh marked run. Use the holdout as a correctness check after a win on the frozen screen. Promote a renderer change only after its gains repeat across launch orders and both screens preserve focus, text, activation and geometry on hardware. Keep the opted-in shelf and ordinary consumer results separate.
 
+Use `holdout/mark-start.py` on a disposable React holdout ZIP to trace key
+delivery, directional search, focus requests, and React commit boundaries.
+Pass `--input-detail` for the finer input-batch markers on the baseline.
+Run the ordinary timed holdout lane on that ZIP and extract
+`holdout/startup.sql` from its device trace. Compare its key-down with the
+unmarked launch before interpreting the measured spans.
+
 The holdout equivalent of the launch comparison is `holdout-compare.py`.
 Use the same ordered blocks and add an `attribution` object keyed by role.
 Each role supplies the paths `exactZip`, `markedZip` and `journey` for its
