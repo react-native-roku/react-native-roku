@@ -1,0 +1,1402 @@
+{
+  "renderAndMutation": {
+    "pairs": [
+      {
+        "order": [
+          "retained",
+          "direction"
+        ],
+        "retained": {
+          "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "markedZipSha256": "6b9a96483793bb6b7678ea6027e6629c42305f6dea4b9110cee5e6bac5bbbf8c",
+          "perMove": [
+            {
+              "destination": "route-2",
+              "focusApplyToRender": 0.562482,
+              "render": 13.219629,
+              "renderReturnToCommit": 0.044223,
+              "commitEntryToMutation": 0.170444,
+              "mutation": 0.677889,
+              "mutationReturnToPrepare": 0.075296,
+              "prepareToSubmission": 7.660223,
+              "keyToEligibleSwap": 55.287741
+            },
+            {
+              "destination": "route-3",
+              "focusApplyToRender": 0.721814,
+              "render": 15.022371,
+              "renderReturnToCommit": 0.043037,
+              "commitEntryToMutation": 0.176222,
+              "mutation": 0.668741,
+              "mutationReturnToPrepare": 0.070778,
+              "prepareToSubmission": 4.105111,
+              "keyToEligibleSwap": 25.616186
+            },
+            {
+              "destination": "route-4",
+              "focusApplyToRender": 1.240703,
+              "render": 15.896815,
+              "renderReturnToCommit": 0.040111,
+              "commitEntryToMutation": 0.214148,
+              "mutation": 0.730593,
+              "mutationReturnToPrepare": 0.074296,
+              "prepareToSubmission": 6.412445,
+              "keyToEligibleSwap": 29.420667
+            },
+            {
+              "destination": "route-5",
+              "focusApplyToRender": 0.707259,
+              "render": 19.290185,
+              "renderReturnToCommit": 0.059333,
+              "commitEntryToMutation": 0.330445,
+              "mutation": 1.292407,
+              "mutationReturnToPrepare": 0.110926,
+              "prepareToSubmission": 7.495741,
+              "keyToEligibleSwap": 33.013704
+            },
+            {
+              "destination": "route-6",
+              "focusApplyToRender": 0.762333,
+              "render": 15.084889,
+              "renderReturnToCommit": 0.041593,
+              "commitEntryToMutation": 0.250333,
+              "mutation": 1.270963,
+              "mutationReturnToPrepare": 0.073815,
+              "prepareToSubmission": 7.262667,
+              "keyToEligibleSwap": 28.273519
+            },
+            {
+              "destination": "route-7",
+              "focusApplyToRender": 0.752444,
+              "render": 15.642371,
+              "renderReturnToCommit": 0.037259,
+              "commitEntryToMutation": 0.250593,
+              "mutation": 0.925963,
+              "mutationReturnToPrepare": 0.074333,
+              "prepareToSubmission": 9.780037,
+              "keyToEligibleSwap": 30.894518
+            },
+            {
+              "destination": "route-8",
+              "focusApplyToRender": 0.730408,
+              "render": 17.141111,
+              "renderReturnToCommit": 0.039111,
+              "commitEntryToMutation": 0.284778,
+              "mutation": 1.006185,
+              "mutationReturnToPrepare": 0.074555,
+              "prepareToSubmission": 8.240704,
+              "keyToEligibleSwap": 31.050408
+            }
+          ],
+          "laterMedianMs": {
+            "focusApplyToRender": 0.7414259999999999,
+            "render": 15.769593,
+            "renderReturnToCommit": 0.040852,
+            "commitEntryToMutation": 0.250463,
+            "mutation": 0.9660740000000001,
+            "mutationReturnToPrepare": 0.0743145,
+            "prepareToSubmission": 7.379204,
+            "keyToEligibleSwap": 30.1575925
+          },
+          "firstVisibleHighlight": "UNMEASURED"
+        },
+        "direction": {
+          "exactZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "markedZipSha256": "1243d38e272ea4b67e34c40a9bc58dae9f05a7069f702edfb6dcdd45faabba83",
+          "perMove": [
+            {
+              "destination": "route-2",
+              "focusApplyToRender": 0.606259,
+              "render": 13.412704,
+              "renderReturnToCommit": 0.044333,
+              "commitEntryToMutation": 0.195,
+              "mutation": 0.667926,
+              "mutationReturnToPrepare": 0.075259,
+              "prepareToSubmission": 7.905889,
+              "keyToEligibleSwap": 50.228963
+            },
+            {
+              "destination": "route-3",
+              "focusApplyToRender": 0.838629,
+              "render": 19.160852,
+              "renderReturnToCommit": 0.040667,
+              "commitEntryToMutation": 0.17474,
+              "mutation": 0.707075,
+              "mutationReturnToPrepare": 0.077259,
+              "prepareToSubmission": 4.249444,
+              "keyToEligibleSwap": 30.228778
+            },
+            {
+              "destination": "route-4",
+              "focusApplyToRender": 1.249704,
+              "render": 19.162852,
+              "renderReturnToCommit": 0.076222,
+              "commitEntryToMutation": 0.307778,
+              "mutation": 1.165815,
+              "mutationReturnToPrepare": 0.114889,
+              "prepareToSubmission": 7.954185,
+              "keyToEligibleSwap": 34.777963
+            },
+            {
+              "destination": "route-5",
+              "focusApplyToRender": 1.126777,
+              "render": 19.71726,
+              "renderReturnToCommit": 0.052222,
+              "commitEntryToMutation": 0.307074,
+              "mutation": 1.105852,
+              "mutationReturnToPrepare": 0.102703,
+              "prepareToSubmission": 7.942667,
+              "keyToEligibleSwap": 35.429074
+            },
+            {
+              "destination": "route-6",
+              "focusApplyToRender": 0.746334,
+              "render": 14.975259,
+              "renderReturnToCommit": 0.039592,
+              "commitEntryToMutation": 0.232371,
+              "mutation": 0.843963,
+              "mutationReturnToPrepare": 0.074111,
+              "prepareToSubmission": 7.196963,
+              "keyToEligibleSwap": 27.90763
+            },
+            {
+              "destination": "route-7",
+              "focusApplyToRender": 0.72563,
+              "render": 15.982629,
+              "renderReturnToCommit": 0.037074,
+              "commitEntryToMutation": 0.249,
+              "mutation": 0.923038,
+              "mutationReturnToPrepare": 0.073703,
+              "prepareToSubmission": 9.865667,
+              "keyToEligibleSwap": 31.480667
+            },
+            {
+              "destination": "route-8",
+              "focusApplyToRender": 0.686037,
+              "render": 16.963852,
+              "renderReturnToCommit": 0.043296,
+              "commitEntryToMutation": 0.278593,
+              "mutation": 0.981185,
+              "mutationReturnToPrepare": 0.07374,
+              "prepareToSubmission": 7.960926,
+              "keyToEligibleSwap": 30.666407
+            }
+          ],
+          "laterMedianMs": {
+            "focusApplyToRender": 0.7924815000000001,
+            "render": 18.062351999999997,
+            "renderReturnToCommit": 0.041981500000000005,
+            "commitEntryToMutation": 0.2637965,
+            "mutation": 0.9521115,
+            "mutationReturnToPrepare": 0.075685,
+            "prepareToSubmission": 7.9484259999999995,
+            "keyToEligibleSwap": 31.073537
+          },
+          "firstVisibleHighlight": "UNMEASURED"
+        },
+        "laterMatchedSavingsMedianMs": {
+          "focusApplyToRender": 0.0034989999999999744,
+          "render": -0.3836664999999986,
+          "renderReturnToCommit": 0.0010929999999999968,
+          "commitEntryToMutation": 0.0038890000000000036,
+          "mutation": 0.013962500000000044,
+          "mutationReturnToPrepare": 0.00016700000000000048,
+          "prepareToSubmission": -0.11498150000000029,
+          "keyToEligibleSwap": -1.500759500000001
+        }
+      },
+      {
+        "order": [
+          "direction",
+          "retained"
+        ],
+        "retained": {
+          "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "markedZipSha256": "6b9a96483793bb6b7678ea6027e6629c42305f6dea4b9110cee5e6bac5bbbf8c",
+          "perMove": [
+            {
+              "destination": "route-2",
+              "focusApplyToRender": 0.589518,
+              "render": 13.432593,
+              "renderReturnToCommit": 0.036592,
+              "commitEntryToMutation": 0.171778,
+              "mutation": 0.678333,
+              "mutationReturnToPrepare": 0.075482,
+              "prepareToSubmission": 8.046407,
+              "keyToEligibleSwap": 61.291666
+            },
+            {
+              "destination": "route-3",
+              "focusApplyToRender": 0.802926,
+              "render": 16.83237,
+              "renderReturnToCommit": 0.063889,
+              "commitEntryToMutation": 0.212704,
+              "mutation": 0.812592,
+              "mutationReturnToPrepare": 0.083963,
+              "prepareToSubmission": 5.374148,
+              "keyToEligibleSwap": 29.862704
+            },
+            {
+              "destination": "route-4",
+              "focusApplyToRender": 1.209704,
+              "render": 18.941815,
+              "renderReturnToCommit": 0.038667,
+              "commitEntryToMutation": 0.218518,
+              "mutation": 0.718482,
+              "mutationReturnToPrepare": 0.077222,
+              "prepareToSubmission": 7.024704,
+              "keyToEligibleSwap": 34.334482
+            },
+            {
+              "destination": "route-5",
+              "focusApplyToRender": 1.194962,
+              "render": 16.096556,
+              "renderReturnToCommit": 0.036667,
+              "commitEntryToMutation": 0.221,
+              "mutation": 0.770555,
+              "mutationReturnToPrepare": 0.071741,
+              "prepareToSubmission": 6.734926,
+              "keyToEligibleSwap": 29.946334
+            },
+            {
+              "destination": "route-6",
+              "focusApplyToRender": 0.713111,
+              "render": 14.648075,
+              "renderReturnToCommit": 0.038407,
+              "commitEntryToMutation": 0.247852,
+              "mutation": 0.81837,
+              "mutationReturnToPrepare": 0.073222,
+              "prepareToSubmission": 7.075741,
+              "keyToEligibleSwap": 27.126741
+            },
+            {
+              "destination": "route-7",
+              "focusApplyToRender": 0.675444,
+              "render": 17.44026,
+              "renderReturnToCommit": 0.045666,
+              "commitEntryToMutation": 0.281371,
+              "mutation": 1.029777,
+              "mutationReturnToPrepare": 0.082408,
+              "prepareToSubmission": 10.628592,
+              "keyToEligibleSwap": 33.969741
+            },
+            {
+              "destination": "route-8",
+              "focusApplyToRender": 0.670519,
+              "render": 16.857629,
+              "renderReturnToCommit": 0.042148,
+              "commitEntryToMutation": 0.261482,
+              "mutation": 0.986074,
+              "mutationReturnToPrepare": 0.074481,
+              "prepareToSubmission": 8.125889,
+              "keyToEligibleSwap": 30.601296
+            }
+          ],
+          "laterMedianMs": {
+            "focusApplyToRender": 0.7580185,
+            "render": 16.8449995,
+            "renderReturnToCommit": 0.0404075,
+            "commitEntryToMutation": 0.234426,
+            "mutation": 0.815481,
+            "mutationReturnToPrepare": 0.0758515,
+            "prepareToSubmission": 7.0502225,
+            "keyToEligibleSwap": 30.273815
+          },
+          "firstVisibleHighlight": "UNMEASURED"
+        },
+        "direction": {
+          "exactZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "markedZipSha256": "1243d38e272ea4b67e34c40a9bc58dae9f05a7069f702edfb6dcdd45faabba83",
+          "perMove": [
+            {
+              "destination": "route-2",
+              "focusApplyToRender": 0.535444,
+              "render": 13.301667,
+              "renderReturnToCommit": 0.044259,
+              "commitEntryToMutation": 0.17537,
+              "mutation": 0.67526,
+              "mutationReturnToPrepare": 0.077592,
+              "prepareToSubmission": 7.764148,
+              "keyToEligibleSwap": 52.532408
+            },
+            {
+              "destination": "route-3",
+              "focusApplyToRender": 0.489629,
+              "render": 12.729556,
+              "renderReturnToCommit": 0.035333,
+              "commitEntryToMutation": 0.172111,
+              "mutation": 0.685408,
+              "mutationReturnToPrepare": 0.071481,
+              "prepareToSubmission": 4.165593,
+              "keyToEligibleSwap": 21.900037
+            },
+            {
+              "destination": "route-4",
+              "focusApplyToRender": 1.174481,
+              "render": 20.242371,
+              "renderReturnToCommit": 0.039222,
+              "commitEntryToMutation": 0.234889,
+              "mutation": 0.686778,
+              "mutationReturnToPrepare": 0.075333,
+              "prepareToSubmission": 6.792741,
+              "keyToEligibleSwap": 34.022519
+            },
+            {
+              "destination": "route-5",
+              "focusApplyToRender": 1.567703,
+              "render": 18.894815,
+              "renderReturnToCommit": 0.042074,
+              "commitEntryToMutation": 0.24063,
+              "mutation": 0.83363,
+              "mutationReturnToPrepare": 0.081333,
+              "prepareToSubmission": 6.845481,
+              "keyToEligibleSwap": 33.303037
+            },
+            {
+              "destination": "route-6",
+              "focusApplyToRender": 1.138852,
+              "render": 22.432111,
+              "renderReturnToCommit": 0.040297,
+              "commitEntryToMutation": 0.244037,
+              "mutation": 0.845629,
+              "mutationReturnToPrepare": 0.075297,
+              "prepareToSubmission": 7.161074,
+              "keyToEligibleSwap": 37.473407
+            },
+            {
+              "destination": "route-7",
+              "focusApplyToRender": 1.153778,
+              "render": 21.748222,
+              "renderReturnToCommit": 0.038556,
+              "commitEntryToMutation": 0.261259,
+              "mutation": 0.938926,
+              "mutationReturnToPrepare": 0.077889,
+              "prepareToSubmission": 10.41574,
+              "keyToEligibleSwap": 39.518556
+            },
+            {
+              "destination": "route-8",
+              "focusApplyToRender": 1.136666,
+              "render": 24.058667,
+              "renderReturnToCommit": 0.041481,
+              "commitEntryToMutation": 0.282778,
+              "mutation": 1.037963,
+              "mutationReturnToPrepare": 0.082926,
+              "prepareToSubmission": 8.300926,
+              "keyToEligibleSwap": 40.595888
+            }
+          ],
+          "laterMedianMs": {
+            "focusApplyToRender": 1.146315,
+            "render": 20.9952965,
+            "renderReturnToCommit": 0.0397595,
+            "commitEntryToMutation": 0.2423335,
+            "mutation": 0.8396295,
+            "mutationReturnToPrepare": 0.076611,
+            "prepareToSubmission": 7.0032775,
+            "keyToEligibleSwap": 35.747963
+          },
+          "firstVisibleHighlight": "UNMEASURED"
+        },
+        "laterMatchedSavingsMedianMs": {
+          "focusApplyToRender": -0.39924099999999996,
+          "render": -3.5531105000000007,
+          "renderReturnToCommit": 5.6000000000000494e-05,
+          "commitEntryToMutation": -0.006278000000000006,
+          "mutation": 0.002222500000000016,
+          "mutationReturnToPrepare": -9.30000000000028e-05,
+          "prepareToSubmission": 0.06375949999999975,
+          "keyToEligibleSwap": -4.452759
+        }
+      }
+    ],
+    "firstVisibleHighlight": "UNMEASURED"
+  },
+  "pressable": {
+    "blocks": [
+      {
+        "order": [
+          "retained",
+          "trial"
+        ],
+        "launches": {
+          "retained": {
+            "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+            "markedZipSha256": "06af4e50d512c69ba5d05b723d5a8919ec370575088674febce8852f8abee3bc",
+            "matchedMoves": 7,
+            "missing": [],
+            "perMove": [
+              {
+                "destination": "route-2",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.316,
+                  "nativeIdentity": 0.351,
+                  "nativeDescriptors": 0.148,
+                  "registration": 0.113,
+                  "preferredFocus": 0.13,
+                  "visualEquality": 0.024,
+                  "visualConstruction": 0.525
+                },
+                "functionStyles": 7,
+                "totalMs": 1.6070000000000002,
+                "applyToRequiredSubmitMs": 22.682
+              },
+              {
+                "destination": "route-3",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.303,
+                  "nativeIdentity": 0.346,
+                  "nativeDescriptors": 0.148,
+                  "registration": 0.112,
+                  "preferredFocus": 0.13,
+                  "visualEquality": 0.025,
+                  "visualConstruction": 0.45
+                },
+                "functionStyles": 7,
+                "totalMs": 1.514,
+                "applyToRequiredSubmitMs": 18.428852
+              },
+              {
+                "destination": "route-4",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.512,
+                  "nativeIdentity": 0.602,
+                  "nativeDescriptors": 0.279,
+                  "registration": 0.188,
+                  "preferredFocus": 0.223,
+                  "visualEquality": 0.042,
+                  "visualConstruction": 0.8
+                },
+                "functionStyles": 7,
+                "totalMs": 2.646,
+                "applyToRequiredSubmitMs": 31.650926
+              },
+              {
+                "destination": "route-5",
+                "calls": {
+                  "contextAndState": 8,
+                  "nativeIdentity": 8,
+                  "nativeDescriptors": 8,
+                  "registration": 8,
+                  "preferredFocus": 8,
+                  "visualEquality": 8,
+                  "visualConstruction": 8
+                },
+                "timesMs": {
+                  "contextAndState": 0.429,
+                  "nativeIdentity": 0.528,
+                  "nativeDescriptors": 0.219,
+                  "registration": 0.158,
+                  "preferredFocus": 0.185,
+                  "visualEquality": 0.035,
+                  "visualConstruction": 0.711
+                },
+                "functionStyles": 8,
+                "totalMs": 2.265,
+                "applyToRequiredSubmitMs": 27.988185
+              },
+              {
+                "destination": "route-6",
+                "calls": {
+                  "contextAndState": 9,
+                  "nativeIdentity": 9,
+                  "nativeDescriptors": 9,
+                  "registration": 9,
+                  "preferredFocus": 9,
+                  "visualEquality": 9,
+                  "visualConstruction": 9
+                },
+                "timesMs": {
+                  "contextAndState": 0.517,
+                  "nativeIdentity": 0.59,
+                  "nativeDescriptors": 0.251,
+                  "registration": 0.189,
+                  "preferredFocus": 0.241,
+                  "visualEquality": 0.055,
+                  "visualConstruction": 0.771
+                },
+                "functionStyles": 9,
+                "totalMs": 2.6140000000000003,
+                "applyToRequiredSubmitMs": 29.865852
+              },
+              {
+                "destination": "route-7",
+                "calls": {
+                  "contextAndState": 10,
+                  "nativeIdentity": 10,
+                  "nativeDescriptors": 10,
+                  "registration": 10,
+                  "preferredFocus": 10,
+                  "visualEquality": 10,
+                  "visualConstruction": 10
+                },
+                "timesMs": {
+                  "contextAndState": 0.419,
+                  "nativeIdentity": 0.497,
+                  "nativeDescriptors": 0.211,
+                  "registration": 0.162,
+                  "preferredFocus": 0.185,
+                  "visualEquality": 0.036,
+                  "visualConstruction": 0.65
+                },
+                "functionStyles": 10,
+                "totalMs": 2.16,
+                "applyToRequiredSubmitMs": 25.883519
+              },
+              {
+                "destination": "route-8",
+                "calls": {
+                  "contextAndState": 11,
+                  "nativeIdentity": 11,
+                  "nativeDescriptors": 11,
+                  "registration": 11,
+                  "preferredFocus": 11,
+                  "visualEquality": 11,
+                  "visualConstruction": 11
+                },
+                "timesMs": {
+                  "contextAndState": 0.487,
+                  "nativeIdentity": 0.591,
+                  "nativeDescriptors": 0.274,
+                  "registration": 0.178,
+                  "preferredFocus": 0.203,
+                  "visualEquality": 0.039,
+                  "visualConstruction": 0.722
+                },
+                "functionStyles": 11,
+                "totalMs": 2.4939999999999998,
+                "applyToRequiredSubmitMs": 27.27663
+              }
+            ],
+            "phaseMedianMs": {
+              "contextAndState": 0.429,
+              "nativeIdentity": 0.528,
+              "nativeDescriptors": 0.219,
+              "registration": 0.162,
+              "preferredFocus": 0.185,
+              "visualEquality": 0.036,
+              "visualConstruction": 0.711
+            },
+            "medianTotalMs": 2.265,
+            "firstVisibleHighlight": "UNMEASURED"
+          },
+          "trial": {
+            "exactZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+            "markedZipSha256": "006e5286153ef66582052aae929b0ea05154b424c4df0f602179117ccc9b2285",
+            "matchedMoves": 7,
+            "missing": [],
+            "perMove": [
+              {
+                "destination": "route-2",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.298,
+                  "nativeIdentity": 0.351,
+                  "nativeDescriptors": 0.163,
+                  "registration": 0.138,
+                  "preferredFocus": 0.183,
+                  "visualEquality": 0.027,
+                  "visualConstruction": 0.492
+                },
+                "functionStyles": 7,
+                "totalMs": 1.652,
+                "applyToRequiredSubmitMs": 22.879556
+              },
+              {
+                "destination": "route-3",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.392,
+                  "nativeIdentity": 0.463,
+                  "nativeDescriptors": 0.184,
+                  "registration": 0.134,
+                  "preferredFocus": 0.158,
+                  "visualEquality": 0.031,
+                  "visualConstruction": 0.591
+                },
+                "functionStyles": 7,
+                "totalMs": 1.9529999999999998,
+                "applyToRequiredSubmitMs": 24.485556
+              },
+              {
+                "destination": "route-4",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.455,
+                  "nativeIdentity": 0.549,
+                  "nativeDescriptors": 0.225,
+                  "registration": 0.163,
+                  "preferredFocus": 0.192,
+                  "visualEquality": 0.037,
+                  "visualConstruction": 0.68
+                },
+                "functionStyles": 7,
+                "totalMs": 2.301,
+                "applyToRequiredSubmitMs": 28.976519
+              },
+              {
+                "destination": "route-5",
+                "calls": {
+                  "contextAndState": 8,
+                  "nativeIdentity": 8,
+                  "nativeDescriptors": 8,
+                  "registration": 8,
+                  "preferredFocus": 8,
+                  "visualEquality": 8,
+                  "visualConstruction": 8
+                },
+                "timesMs": {
+                  "contextAndState": 0.407,
+                  "nativeIdentity": 0.475,
+                  "nativeDescriptors": 0.203,
+                  "registration": 0.179,
+                  "preferredFocus": 0.173,
+                  "visualEquality": 0.034,
+                  "visualConstruction": 0.645
+                },
+                "functionStyles": 8,
+                "totalMs": 2.116,
+                "applyToRequiredSubmitMs": 26.669112
+              },
+              {
+                "destination": "route-6",
+                "calls": {
+                  "contextAndState": 9,
+                  "nativeIdentity": 9,
+                  "nativeDescriptors": 9,
+                  "registration": 9,
+                  "preferredFocus": 9,
+                  "visualEquality": 9,
+                  "visualConstruction": 9
+                },
+                "timesMs": {
+                  "contextAndState": 0.466,
+                  "nativeIdentity": 0.554,
+                  "nativeDescriptors": 0.236,
+                  "registration": 0.175,
+                  "preferredFocus": 0.233,
+                  "visualEquality": 0.042,
+                  "visualConstruction": 0.732
+                },
+                "functionStyles": 9,
+                "totalMs": 2.438,
+                "applyToRequiredSubmitMs": 28.829592
+              },
+              {
+                "destination": "route-7",
+                "calls": {
+                  "contextAndState": 10,
+                  "nativeIdentity": 10,
+                  "nativeDescriptors": 10,
+                  "registration": 10,
+                  "preferredFocus": 10,
+                  "visualEquality": 10,
+                  "visualConstruction": 10
+                },
+                "timesMs": {
+                  "contextAndState": 0.416,
+                  "nativeIdentity": 0.5,
+                  "nativeDescriptors": 0.212,
+                  "registration": 0.16,
+                  "preferredFocus": 0.182,
+                  "visualEquality": 0.036,
+                  "visualConstruction": 0.709
+                },
+                "functionStyles": 10,
+                "totalMs": 2.215,
+                "applyToRequiredSubmitMs": 25.799333
+              },
+              {
+                "destination": "route-8",
+                "calls": {
+                  "contextAndState": 11,
+                  "nativeIdentity": 11,
+                  "nativeDescriptors": 11,
+                  "registration": 11,
+                  "preferredFocus": 11,
+                  "visualEquality": 11,
+                  "visualConstruction": 11
+                },
+                "timesMs": {
+                  "contextAndState": 0.481,
+                  "nativeIdentity": 0.559,
+                  "nativeDescriptors": 0.237,
+                  "registration": 0.174,
+                  "preferredFocus": 0.203,
+                  "visualEquality": 0.039,
+                  "visualConstruction": 0.72
+                },
+                "functionStyles": 11,
+                "totalMs": 2.4130000000000003,
+                "applyToRequiredSubmitMs": 27.403296
+              }
+            ],
+            "phaseMedianMs": {
+              "contextAndState": 0.416,
+              "nativeIdentity": 0.5,
+              "nativeDescriptors": 0.212,
+              "registration": 0.163,
+              "preferredFocus": 0.183,
+              "visualEquality": 0.036,
+              "visualConstruction": 0.68
+            },
+            "medianTotalMs": 2.215,
+            "firstVisibleHighlight": "UNMEASURED"
+          }
+        },
+        "perMove": [
+          {
+            "destination": "route-2",
+            "pressableCount": 7,
+            "totalSavedMs": -0.04499999999999971,
+            "phaseSavedMs": {
+              "contextAndState": 0.018000000000000016,
+              "nativeIdentity": 0.0,
+              "nativeDescriptors": -0.015000000000000013,
+              "registration": -0.02500000000000001,
+              "preferredFocus": -0.05299999999999999,
+              "visualEquality": -0.002999999999999999,
+              "visualConstruction": 0.03300000000000003
+            },
+            "applyToRequiredSubmitSavedMs": -0.19755600000000229
+          },
+          {
+            "destination": "route-3",
+            "pressableCount": 7,
+            "totalSavedMs": -0.43899999999999983,
+            "phaseSavedMs": {
+              "contextAndState": -0.08900000000000002,
+              "nativeIdentity": -0.11700000000000005,
+              "nativeDescriptors": -0.036000000000000004,
+              "registration": -0.022000000000000006,
+              "preferredFocus": -0.027999999999999997,
+              "visualEquality": -0.005999999999999998,
+              "visualConstruction": -0.14099999999999996
+            },
+            "applyToRequiredSubmitSavedMs": -6.056704
+          },
+          {
+            "destination": "route-4",
+            "pressableCount": 7,
+            "totalSavedMs": 0.34499999999999975,
+            "phaseSavedMs": {
+              "contextAndState": 0.056999999999999995,
+              "nativeIdentity": 0.052999999999999936,
+              "nativeDescriptors": 0.05400000000000002,
+              "registration": 0.024999999999999994,
+              "preferredFocus": 0.031,
+              "visualEquality": 0.0050000000000000044,
+              "visualConstruction": 0.12
+            },
+            "applyToRequiredSubmitSavedMs": 2.6744069999999986
+          },
+          {
+            "destination": "route-5",
+            "pressableCount": 8,
+            "totalSavedMs": 0.14900000000000002,
+            "phaseSavedMs": {
+              "contextAndState": 0.02200000000000002,
+              "nativeIdentity": 0.05300000000000005,
+              "nativeDescriptors": 0.015999999999999986,
+              "registration": -0.02099999999999999,
+              "preferredFocus": 0.01200000000000001,
+              "visualEquality": 0.0010000000000000009,
+              "visualConstruction": 0.06599999999999995
+            },
+            "applyToRequiredSubmitSavedMs": 1.319073000000003
+          },
+          {
+            "destination": "route-6",
+            "pressableCount": 9,
+            "totalSavedMs": 0.17600000000000016,
+            "phaseSavedMs": {
+              "contextAndState": 0.05099999999999999,
+              "nativeIdentity": 0.03599999999999992,
+              "nativeDescriptors": 0.015000000000000013,
+              "registration": 0.014000000000000012,
+              "preferredFocus": 0.00799999999999998,
+              "visualEquality": 0.012999999999999998,
+              "visualConstruction": 0.039000000000000035
+            },
+            "applyToRequiredSubmitSavedMs": 1.0362599999999986
+          },
+          {
+            "destination": "route-7",
+            "pressableCount": 10,
+            "totalSavedMs": -0.054999999999999716,
+            "phaseSavedMs": {
+              "contextAndState": 0.0030000000000000027,
+              "nativeIdentity": -0.0030000000000000027,
+              "nativeDescriptors": -0.0010000000000000009,
+              "registration": 0.0020000000000000018,
+              "preferredFocus": 0.0030000000000000027,
+              "visualEquality": 0.0,
+              "visualConstruction": -0.05899999999999994
+            },
+            "applyToRequiredSubmitSavedMs": 0.08418599999999898
+          },
+          {
+            "destination": "route-8",
+            "pressableCount": 11,
+            "totalSavedMs": 0.08099999999999952,
+            "phaseSavedMs": {
+              "contextAndState": 0.006000000000000005,
+              "nativeIdentity": 0.03199999999999992,
+              "nativeDescriptors": 0.03700000000000003,
+              "registration": 0.0040000000000000036,
+              "preferredFocus": 0.0,
+              "visualEquality": 0.0,
+              "visualConstruction": 0.0020000000000000018
+            },
+            "applyToRequiredSubmitSavedMs": -0.12666600000000017
+          }
+        ],
+        "laterPressableMedianSavedMs": 0.11499999999999977,
+        "laterApplyToRequiredSubmitMedianSavedMs": 0.5602229999999988
+      },
+      {
+        "order": [
+          "trial",
+          "retained"
+        ],
+        "launches": {
+          "retained": {
+            "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+            "markedZipSha256": "06af4e50d512c69ba5d05b723d5a8919ec370575088674febce8852f8abee3bc",
+            "matchedMoves": 7,
+            "missing": [],
+            "perMove": [
+              {
+                "destination": "route-2",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.377,
+                  "nativeIdentity": 0.352,
+                  "nativeDescriptors": 0.169,
+                  "registration": 0.115,
+                  "preferredFocus": 0.183,
+                  "visualEquality": 0.043,
+                  "visualConstruction": 0.475
+                },
+                "functionStyles": 7,
+                "totalMs": 1.714,
+                "applyToRequiredSubmitMs": 22.836222
+              },
+              {
+                "destination": "route-3",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.314,
+                  "nativeIdentity": 0.354,
+                  "nativeDescriptors": 0.165,
+                  "registration": 0.116,
+                  "preferredFocus": 0.135,
+                  "visualEquality": 0.026,
+                  "visualConstruction": 0.533
+                },
+                "functionStyles": 7,
+                "totalMs": 1.6430000000000002,
+                "applyToRequiredSubmitMs": 19.011223
+              },
+              {
+                "destination": "route-4",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.443,
+                  "nativeIdentity": 0.506,
+                  "nativeDescriptors": 0.232,
+                  "registration": 0.155,
+                  "preferredFocus": 0.18,
+                  "visualEquality": 0.034,
+                  "visualConstruction": 0.632
+                },
+                "functionStyles": 7,
+                "totalMs": 2.182,
+                "applyToRequiredSubmitMs": 27.004297
+              },
+              {
+                "destination": "route-5",
+                "calls": {
+                  "contextAndState": 8,
+                  "nativeIdentity": 8,
+                  "nativeDescriptors": 8,
+                  "registration": 8,
+                  "preferredFocus": 8,
+                  "visualEquality": 8,
+                  "visualConstruction": 8
+                },
+                "timesMs": {
+                  "contextAndState": 0.541,
+                  "nativeIdentity": 0.58,
+                  "nativeDescriptors": 0.248,
+                  "registration": 0.18,
+                  "preferredFocus": 0.21,
+                  "visualEquality": 0.041,
+                  "visualConstruction": 0.8
+                },
+                "functionStyles": 8,
+                "totalMs": 2.5999999999999996,
+                "applyToRequiredSubmitMs": 29.98263
+              },
+              {
+                "destination": "route-6",
+                "calls": {
+                  "contextAndState": 9,
+                  "nativeIdentity": 9,
+                  "nativeDescriptors": 9,
+                  "registration": 9,
+                  "preferredFocus": 9,
+                  "visualEquality": 9,
+                  "visualConstruction": 9
+                },
+                "timesMs": {
+                  "contextAndState": 0.534,
+                  "nativeIdentity": 0.672,
+                  "nativeDescriptors": 0.283,
+                  "registration": 0.237,
+                  "preferredFocus": 0.238,
+                  "visualEquality": 0.046,
+                  "visualConstruction": 0.829
+                },
+                "functionStyles": 9,
+                "totalMs": 2.8389999999999995,
+                "applyToRequiredSubmitMs": 31.642963
+              },
+              {
+                "destination": "route-7",
+                "calls": {
+                  "contextAndState": 10,
+                  "nativeIdentity": 10,
+                  "nativeDescriptors": 10,
+                  "registration": 10,
+                  "preferredFocus": 10,
+                  "visualEquality": 10,
+                  "visualConstruction": 10
+                },
+                "timesMs": {
+                  "contextAndState": 0.419,
+                  "nativeIdentity": 0.569,
+                  "nativeDescriptors": 0.252,
+                  "registration": 0.179,
+                  "preferredFocus": 0.221,
+                  "visualEquality": 0.036,
+                  "visualConstruction": 0.674
+                },
+                "functionStyles": 10,
+                "totalMs": 2.35,
+                "applyToRequiredSubmitMs": 28.462333
+              },
+              {
+                "destination": "route-8",
+                "calls": {
+                  "contextAndState": 11,
+                  "nativeIdentity": 11,
+                  "nativeDescriptors": 11,
+                  "registration": 11,
+                  "preferredFocus": 11,
+                  "visualEquality": 11,
+                  "visualConstruction": 11
+                },
+                "timesMs": {
+                  "contextAndState": 0.728,
+                  "nativeIdentity": 0.854,
+                  "nativeDescriptors": 0.349,
+                  "registration": 0.243,
+                  "preferredFocus": 0.283,
+                  "visualEquality": 0.054,
+                  "visualConstruction": 1.038
+                },
+                "functionStyles": 11,
+                "totalMs": 3.5489999999999995,
+                "applyToRequiredSubmitMs": 35.709777
+              }
+            ],
+            "phaseMedianMs": {
+              "contextAndState": 0.443,
+              "nativeIdentity": 0.569,
+              "nativeDescriptors": 0.248,
+              "registration": 0.179,
+              "preferredFocus": 0.21,
+              "visualEquality": 0.041,
+              "visualConstruction": 0.674
+            },
+            "medianTotalMs": 2.35,
+            "firstVisibleHighlight": "UNMEASURED"
+          },
+          "trial": {
+            "exactZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+            "markedZipSha256": "006e5286153ef66582052aae929b0ea05154b424c4df0f602179117ccc9b2285",
+            "matchedMoves": 7,
+            "missing": [],
+            "perMove": [
+              {
+                "destination": "route-2",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.311,
+                  "nativeIdentity": 0.354,
+                  "nativeDescriptors": 0.152,
+                  "registration": 0.116,
+                  "preferredFocus": 0.132,
+                  "visualEquality": 0.026,
+                  "visualConstruction": 0.469
+                },
+                "functionStyles": 7,
+                "totalMs": 1.56,
+                "applyToRequiredSubmitMs": 23.395074
+              },
+              {
+                "destination": "route-3",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.518,
+                  "nativeIdentity": 0.58,
+                  "nativeDescriptors": 0.24,
+                  "registration": 0.179,
+                  "preferredFocus": 0.231,
+                  "visualEquality": 0.04,
+                  "visualConstruction": 0.769
+                },
+                "functionStyles": 7,
+                "totalMs": 2.557,
+                "applyToRequiredSubmitMs": 27.110074
+              },
+              {
+                "destination": "route-4",
+                "calls": {
+                  "contextAndState": 7,
+                  "nativeIdentity": 7,
+                  "nativeDescriptors": 7,
+                  "registration": 7,
+                  "preferredFocus": 7,
+                  "visualEquality": 7,
+                  "visualConstruction": 7
+                },
+                "timesMs": {
+                  "contextAndState": 0.519,
+                  "nativeIdentity": 0.617,
+                  "nativeDescriptors": 0.26,
+                  "registration": 0.214,
+                  "preferredFocus": 0.225,
+                  "visualEquality": 0.043,
+                  "visualConstruction": 0.784
+                },
+                "functionStyles": 7,
+                "totalMs": 2.662,
+                "applyToRequiredSubmitMs": 32.125815
+              },
+              {
+                "destination": "route-5",
+                "calls": {
+                  "contextAndState": 8,
+                  "nativeIdentity": 8,
+                  "nativeDescriptors": 8,
+                  "registration": 8,
+                  "preferredFocus": 8,
+                  "visualEquality": 8,
+                  "visualConstruction": 8
+                },
+                "timesMs": {
+                  "contextAndState": 0.591,
+                  "nativeIdentity": 0.696,
+                  "nativeDescriptors": 0.299,
+                  "registration": 0.215,
+                  "preferredFocus": 0.253,
+                  "visualEquality": 0.048,
+                  "visualConstruction": 0.927
+                },
+                "functionStyles": 8,
+                "totalMs": 3.029,
+                "applyToRequiredSubmitMs": 32.456852
+              },
+              {
+                "destination": "route-6",
+                "calls": {
+                  "contextAndState": 9,
+                  "nativeIdentity": 9,
+                  "nativeDescriptors": 9,
+                  "registration": 9,
+                  "preferredFocus": 9,
+                  "visualEquality": 9,
+                  "visualConstruction": 9
+                },
+                "timesMs": {
+                  "contextAndState": 0.385,
+                  "nativeIdentity": 0.453,
+                  "nativeDescriptors": 0.195,
+                  "registration": 0.144,
+                  "preferredFocus": 0.169,
+                  "visualEquality": 0.032,
+                  "visualConstruction": 0.59
+                },
+                "functionStyles": 9,
+                "totalMs": 1.968,
+                "applyToRequiredSubmitMs": 24.298889
+              },
+              {
+                "destination": "route-7",
+                "calls": {
+                  "contextAndState": 10,
+                  "nativeIdentity": 10,
+                  "nativeDescriptors": 10,
+                  "registration": 10,
+                  "preferredFocus": 10,
+                  "visualEquality": 10,
+                  "visualConstruction": 10
+                },
+                "timesMs": {
+                  "contextAndState": 0.421,
+                  "nativeIdentity": 0.499,
+                  "nativeDescriptors": 0.214,
+                  "registration": 0.161,
+                  "preferredFocus": 0.189,
+                  "visualEquality": 0.037,
+                  "visualConstruction": 0.648
+                },
+                "functionStyles": 10,
+                "totalMs": 2.169,
+                "applyToRequiredSubmitMs": 26.186592
+              },
+              {
+                "destination": "route-8",
+                "calls": {
+                  "contextAndState": 11,
+                  "nativeIdentity": 11,
+                  "nativeDescriptors": 11,
+                  "registration": 11,
+                  "preferredFocus": 11,
+                  "visualEquality": 11,
+                  "visualConstruction": 11
+                },
+                "timesMs": {
+                  "contextAndState": 0.48,
+                  "nativeIdentity": 0.556,
+                  "nativeDescriptors": 0.239,
+                  "registration": 0.225,
+                  "preferredFocus": 0.224,
+                  "visualEquality": 0.058,
+                  "visualConstruction": 0.797
+                },
+                "functionStyles": 11,
+                "totalMs": 2.579,
+                "applyToRequiredSubmitMs": 27.962963
+              }
+            ],
+            "phaseMedianMs": {
+              "contextAndState": 0.48,
+              "nativeIdentity": 0.556,
+              "nativeDescriptors": 0.239,
+              "registration": 0.179,
+              "preferredFocus": 0.224,
+              "visualEquality": 0.04,
+              "visualConstruction": 0.769
+            },
+            "medianTotalMs": 2.557,
+            "firstVisibleHighlight": "UNMEASURED"
+          }
+        },
+        "perMove": [
+          {
+            "destination": "route-2",
+            "pressableCount": 7,
+            "totalSavedMs": 0.15399999999999991,
+            "phaseSavedMs": {
+              "contextAndState": 0.066,
+              "nativeIdentity": -0.0020000000000000018,
+              "nativeDescriptors": 0.017000000000000015,
+              "registration": -0.0010000000000000009,
+              "preferredFocus": 0.05099999999999999,
+              "visualEquality": 0.016999999999999998,
+              "visualConstruction": 0.006000000000000005
+            },
+            "applyToRequiredSubmitSavedMs": -0.5588520000000017
+          },
+          {
+            "destination": "route-3",
+            "pressableCount": 7,
+            "totalSavedMs": -0.9139999999999997,
+            "phaseSavedMs": {
+              "contextAndState": -0.20400000000000001,
+              "nativeIdentity": -0.22599999999999998,
+              "nativeDescriptors": -0.07499999999999998,
+              "registration": -0.06299999999999999,
+              "preferredFocus": -0.096,
+              "visualEquality": -0.014000000000000002,
+              "visualConstruction": -0.236
+            },
+            "applyToRequiredSubmitSavedMs": -8.098851
+          },
+          {
+            "destination": "route-4",
+            "pressableCount": 7,
+            "totalSavedMs": -0.48,
+            "phaseSavedMs": {
+              "contextAndState": -0.07600000000000001,
+              "nativeIdentity": -0.11099999999999999,
+              "nativeDescriptors": -0.027999999999999997,
+              "registration": -0.059,
+              "preferredFocus": -0.04500000000000001,
+              "visualEquality": -0.008999999999999994,
+              "visualConstruction": -0.15200000000000002
+            },
+            "applyToRequiredSubmitSavedMs": -5.121518000000002
+          },
+          {
+            "destination": "route-5",
+            "pressableCount": 8,
+            "totalSavedMs": -0.42900000000000027,
+            "phaseSavedMs": {
+              "contextAndState": -0.04999999999999993,
+              "nativeIdentity": -0.11599999999999999,
+              "nativeDescriptors": -0.05099999999999999,
+              "registration": -0.035,
+              "preferredFocus": -0.04300000000000001,
+              "visualEquality": -0.006999999999999999,
+              "visualConstruction": -0.127
+            },
+            "applyToRequiredSubmitSavedMs": -2.4742219999999975
+          },
+          {
+            "destination": "route-6",
+            "pressableCount": 9,
+            "totalSavedMs": 0.8709999999999996,
+            "phaseSavedMs": {
+              "contextAndState": 0.14900000000000002,
+              "nativeIdentity": 0.21900000000000003,
+              "nativeDescriptors": 0.08799999999999997,
+              "registration": 0.093,
+              "preferredFocus": 0.06899999999999998,
+              "visualEquality": 0.013999999999999999,
+              "visualConstruction": 0.239
+            },
+            "applyToRequiredSubmitSavedMs": 7.344074000000003
+          },
+          {
+            "destination": "route-7",
+            "pressableCount": 10,
+            "totalSavedMs": 0.18100000000000005,
+            "phaseSavedMs": {
+              "contextAndState": -0.0020000000000000018,
+              "nativeIdentity": 0.06999999999999995,
+              "nativeDescriptors": 0.038000000000000006,
+              "registration": 0.017999999999999988,
+              "preferredFocus": 0.032,
+              "visualEquality": -0.0010000000000000009,
+              "visualConstruction": 0.026000000000000023
+            },
+            "applyToRequiredSubmitSavedMs": 2.275741
+          },
+          {
+            "destination": "route-8",
+            "pressableCount": 11,
+            "totalSavedMs": 0.9699999999999993,
+            "phaseSavedMs": {
+              "contextAndState": 0.248,
+              "nativeIdentity": 0.29799999999999993,
+              "nativeDescriptors": 0.10999999999999999,
+              "registration": 0.017999999999999988,
+              "preferredFocus": 0.05899999999999997,
+              "visualEquality": -0.0040000000000000036,
+              "visualConstruction": 0.241
+            },
+            "applyToRequiredSubmitSavedMs": 7.746814000000004
+          }
+        ],
+        "laterPressableMedianSavedMs": -0.12400000000000011,
+        "laterApplyToRequiredSubmitMedianSavedMs": -0.09924049999999873
+      }
+    ],
+    "firstVisibleHighlight": "UNMEASURED"
+  }
+}

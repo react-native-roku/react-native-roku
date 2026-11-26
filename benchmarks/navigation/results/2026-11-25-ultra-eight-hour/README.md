@@ -370,3 +370,10 @@ The unmarked directional shelf and catalog settled to the same native trees and 
 ## Later-Down spacing diagnostic
 
 The same retained catalog waited 750 ms before the six later Downs in a separate diagnostic. First Down stayed at 240 ms. The later within-launch focus-apply-to-next-submission median improved by 3.54 ms in one order and regressed by 0.31 ms in reverse. Post-apply young GC stack counts rose by one and six. There was no repeatable reduction in that interval or in GC samples. Both longer-wait runs changed the observed apply sequence at Route 5. Their linked CPU and delivery intervals remain available, while a field-attributed swap comparison with the 240 ms route is unmeasured. An earlier run lost ECP and the profiler at Route 5 and its entire pair was replaced. [Longer-wait diagnostic](holdout-spacing-diagnostic.json)
+
+
+## Retained React render and mutation budget
+
+Four additional phase-marked captures separated synchronous render return, React commit entry, mutation and field preparation. The retained later-turn render median was 15.77 ms in one order and 16.84 ms in reverse. Corresponding mutation medians were 0.97 and 0.82 ms. Preparation through the required SDK submission took 7.38 and 7.05 ms. In this probe the directional trial took 0.38 and 3.55 ms longer in the matched later render interval, and its later qualifying swaps were 1.50 and 4.45 ms slower. The earlier marked savings did not reproduce when the probe changed. The retained render interval remains a measured cost, and its response to the trial remains unresolved.
+
+Four separate Pressable probes observed the same 7–11 Pressables per turn, the same function-style invocation counts, and all seven native endpoints. The marked later-turn median savings attributable to the timed Pressable phases were +0.12 ms and −0.12 ms. The selected per-launch Pressable timings had medians of 2.22–2.56 ms. These probes support investigating the broader React render work for the next later-turn improvement. [Render, mutation and Pressable probes](holdout-render-and-mutation.json)
