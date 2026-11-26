@@ -8,7 +8,7 @@ import { transformSync as lower } from "esbuild";
 import { nativeTextMemo } from "./nativeTextMemo.mjs";
 import { usesReactJsxRuntime } from "./reactCompiler.mjs";
 
-function compile(source, evaluate = true) {
+function compile(source, evaluate = true, modules = {}) {
   let sites = 0;
   const { code } = transformSync(source, {
     configFile: false,
@@ -26,6 +26,7 @@ function compile(source, evaluate = true) {
   const module = { exports: {} };
   const element = (type, props, ...children) => ({ type, props, children });
   const require = (module) => {
+    if (Object.hasOwn(modules, module)) return modules[module];
     if (module === "roku-compiler:pressable") {
       return {
         markPressableStyle: Object.freeze,
@@ -33,7 +34,7 @@ function compile(source, evaluate = true) {
       };
     }
     assert.equal(module, "react-native");
-    return { Text: "label", View: "group", Pressable: "button" };
+    return { Text: "label", Image: "image", View: "group", Pressable: "button" };
   };
   new Function("module", "require", "element", script)(module, require, element);
   return { sites, exports: module.exports };
@@ -169,4 +170,105 @@ test("marks literal Pressable props and scalar returned styles without touching 
   assert.equal(exports.multiple(read, "label").prepared, undefined);
   assert.equal(exports.spread({ a: 1, b: 2 }).prepared, undefined);
   assert.equal(exports.extended().prepared, undefined);
+});
+
+test("reuses ref-free image elements by scalar URI and dimensions in authored evaluation order", () => {
+  const { sites, exports } = compile(`
+    import { Image as Artwork, Pressable } from "react-native";
+    export function screen(read, source, width, height) {
+      return <Pressable><Artwork source={read("source", source)}
+        style={{ height: read("height", height), width: read("width", width) }} />
+      </Pressable>;
+    }
+  `);
+  assert.equal(sites, 1);
+  const calls = [];
+  const render = (source, width) =>
+    exports.screen(
+      (key, value) => {
+        calls.push(key);
+        return value;
+      },
+      source,
+      width,
+      20,
+    ).children[0];
+  const image = render("pkg:/images/logo.png", 40);
+  assert.equal(render("pkg:/images/logo.png", 40), image);
+  assert.deepEqual(calls, ["source", "height", "width", "source", "height", "width"]);
+  const resized = render("pkg:/images/logo.png", 80);
+  assert.notEqual(resized, image);
+  assert.deepEqual(resized.props.style, { width: 80, height: 20 });
+  assert.notEqual(render("pkg:/images/new.png", 80), resized);
+  const mutable = { uri: "one" };
+  const first = render(mutable, 80);
+  mutable.uri = "two";
+  const second = render(mutable, 80);
+  assert.notEqual(first, second);
+  assert.equal(second.props.source.uri, "two");
+});
+
+test("leaves image lifetimes, mutable style and compiler opt-outs authored", () => {
+  const { sites, exports } = compile(`
+    import { Image, View } from "react-native";
+    export function managed(source, ready, ref, key) {
+      return <View><Image source={source} style={{ width: 40, height: 20 }}
+        recyclingKey={key} onLoad={ready} ref={ref} /></View>;
+    }
+    export function outside(source, style) { return <View><Image source={source} style={style} /></View>; }
+    export function ignored(source) { "use no memo"; return <View><Image source={source} style={{ width: 40, height: 20 }} /></View>; }
+    export function shadowed(Image, source) { return <View><Image source={source} style={{ width: 40, height: 20 }} /></View>; }
+  `);
+  assert.equal(sites, 0);
+  const ref = () => {};
+  const ready = () => {};
+  const style = { width: 20, height: 10 };
+  assert.deepEqual(exports.managed("pkg:/asset", ready, ref, "next").children[0].props, {
+    source: "pkg:/asset",
+    style: { width: 40, height: 20 },
+    recyclingKey: "next",
+    onLoad: ready,
+    ref,
+  });
+  assert.equal(exports.outside("pkg:/asset", style).children[0].props.style, style);
+  assert.notEqual(
+    exports.ignored("pkg:/asset").children[0],
+    exports.ignored("pkg:/asset").children[0],
+  );
+  assert.equal(exports.shadowed("other", "pkg:/asset").children[0].type, "other");
+});
+
+test("reuses a packaged raster but honors current URI, headers and accessors", () => {
+  const source = { uri: "pkg:/images/logo.png", width: 200, height: 100 };
+  const { sites, exports } = compile(
+    `
+    import { Image, View } from "react-native";
+    import cover from "./cover.png";
+    export function screen(width) { return <View><Image source={cover}
+      style={{ width, height: 20 }} /></View>; }
+  `,
+    true,
+    { "./cover.png": source },
+  );
+  assert.equal(sites, 1);
+  const picture = (width) => exports.screen(width).children[0];
+  const original = picture(40);
+  assert.equal(picture(40), original);
+  source.uri = "pkg:/images/new.png";
+  const changed = picture(40);
+  assert.notEqual(changed, original);
+  assert.equal(picture(40), changed);
+  assert.notEqual(picture(80), changed);
+  source.headers = { Authorization: "fixture" };
+  assert.notEqual(picture(80), picture(80));
+  delete source.headers;
+  let reads = 0;
+  Object.defineProperty(source, "uri", {
+    get() {
+      reads++;
+      return "pkg:/images/accessor.png";
+    },
+  });
+  assert.notEqual(picture(80), picture(80));
+  assert.equal(reads, 0);
 });
