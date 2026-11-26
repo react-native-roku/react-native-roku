@@ -1,0 +1,75 @@
+{
+  "preflight": [
+    {
+      "label": "preflight-gate-triple-retained",
+      "fixtureSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+      "strictTraceStatus": "PASS",
+      "completed": true,
+      "moveCount": 3,
+      "timedMoves": 3,
+      "nativeFocusOrderMatched": null,
+      "observedActivations": null,
+      "selectPressAndRelease": true,
+      "detailTitle": "Mountain route 40",
+      "returnFocus": "catalog-card-39",
+      "returnOffset": 1320,
+      "restoredOriginal": true
+    },
+    {
+      "label": "preflight-gate-triple-direction",
+      "fixtureSha256": "6c908bb5e875b720575bdb007606f0185c7306f6b0152c652f7f1dc15d16cf22",
+      "strictTraceStatus": "PASS",
+      "completed": true,
+      "moveCount": 3,
+      "timedMoves": 3,
+      "nativeFocusOrderMatched": null,
+      "observedActivations": null,
+      "selectPressAndRelease": true,
+      "detailTitle": "Mountain route 40",
+      "returnFocus": "catalog-card-39",
+      "returnOffset": 1320,
+      "restoredOriginal": true
+    },
+    {
+      "label": "preflight-gate-long-direction",
+      "fixtureSha256": "7325dff24672855bb2591b4bd2716f4f8b84dc6a682e6ed6d75f379afd336f59",
+      "strictTraceStatus": "FAIL",
+      "completed": true,
+      "moveCount": 9,
+      "timedMoves": 2,
+      "nativeFocusOrderMatched": true,
+      "observedActivations": [
+        {
+          "id": 63,
+          "offset": 2520
+        }
+      ],
+      "selectPressAndRelease": true,
+      "detailTitle": "Mountain route 64",
+      "returnFocus": "catalog-card-63",
+      "returnOffset": 2520,
+      "restoredOriginal": true
+    },
+    {
+      "label": "preflight-gate-long-retained",
+      "fixtureSha256": "bbd84bd5ddfbe1ed60633ab5cc4c962a7113a984e94362b3feb39a2098691a7a",
+      "strictTraceStatus": "FAIL",
+      "completed": true,
+      "moveCount": 9,
+      "timedMoves": 2,
+      "nativeFocusOrderMatched": true,
+      "observedActivations": [
+        {
+          "id": 63,
+          "offset": 2520
+        }
+      ],
+      "selectPressAndRelease": true,
+      "detailTitle": "Mountain route 64",
+      "returnFocus": "catalog-card-63",
+      "returnOffset": 2520,
+      "restoredOriginal": true
+    }
+  ],
+  "firstVisibleHighlight": "UNMEASURED"
+}
