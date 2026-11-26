@@ -1,0 +1,3671 @@
+{
+  "sameBuildMatchedNoise": [
+    {
+      "role": "control",
+      "runs": [
+        "device/direction-call-fusion-shelf-01-control/journey",
+        "device/direction-call-fusion-shelf-04-control/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 3.2563520000000015,
+          "keyToSwapCompleteMs": 3.300166499999998,
+          "keyToFirstApplyMs": 0.7654255000000003,
+          "firstApplyToSecondSubmitMs": 2.831203500000001,
+          "keyToSecondApplyEndMs": 3.3246299999999973,
+          "keyToPostApplyRenderMs": 3.2563520000000015,
+          "keyToPostApplySwapMs": 3.300166499999998
+        },
+        "scrolling": {
+          "keyToRenderMs": 2.9856669999999994,
+          "keyToSwapCompleteMs": 3.0578889999999994,
+          "keyToFirstApplyMs": 0.8510555,
+          "firstApplyToSecondSubmitMs": 3.6357584999999997,
+          "keyToSecondApplyEndMs": 2.980369999999999,
+          "keyToPostApplyRenderMs": 2.9856669999999994,
+          "keyToPostApplySwapMs": 3.0578889999999994
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 3.2563520000000015,
+          "keyToSwapCompleteMs": 3.300166499999998,
+          "keyToFirstApplyMs": 0.6144820000000002,
+          "firstApplyToSecondSubmitMs": 2.587555,
+          "keyToSecondApplyEndMs": 3.3246299999999973,
+          "keyToPostApplyRenderMs": 3.2563520000000015,
+          "keyToPostApplySwapMs": 3.300166499999998
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 4.160035999999998,
+          "keyToSwapCompleteMs": 4.045221999999999,
+          "keyToFirstApplyMs": 0.642112,
+          "firstApplyToSecondSubmitMs": 4.521518,
+          "keyToSecondApplyEndMs": 4.181443999999999,
+          "keyToPostApplyRenderMs": 4.160035999999998,
+          "keyToPostApplySwapMs": 4.045221999999999
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 2.9935919999999996,
+          "keyToSwapCompleteMs": 3.090443999999998,
+          "keyToFirstApplyMs": 0.5868520000000004,
+          "firstApplyToSecondSubmitMs": 2.3201469999999986,
+          "keyToSecondApplyEndMs": 2.9919619999999973,
+          "keyToPostApplyRenderMs": 2.9935919999999996,
+          "keyToPostApplySwapMs": 3.090443999999998
+        }
+      }
+    },
+    {
+      "role": "control",
+      "runs": [
+        "device/direction-call-fusion-shelf-01-control/journey",
+        "device/direction-call-fusion-shelf-05-control/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 2.937370500000002,
+          "keyToSwapCompleteMs": 2.9199075000000008,
+          "keyToFirstApplyMs": 0.5747774999999999,
+          "firstApplyToSecondSubmitMs": 2.600999999999999,
+          "keyToSecondApplyEndMs": 3.1075,
+          "keyToPostApplyRenderMs": 2.937370500000002,
+          "keyToPostApplySwapMs": 2.9199075000000008
+        },
+        "scrolling": {
+          "keyToRenderMs": 2.6626485000000013,
+          "keyToSwapCompleteMs": 2.6205184999999993,
+          "keyToFirstApplyMs": 0.49138899999999985,
+          "firstApplyToSecondSubmitMs": 1.6861665000000006,
+          "keyToSecondApplyEndMs": 2.677408,
+          "keyToPostApplyRenderMs": 2.6626485000000013,
+          "keyToPostApplySwapMs": 2.6205184999999993
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 3.0302404999999997,
+          "keyToSwapCompleteMs": 3.0291479999999993,
+          "keyToFirstApplyMs": 0.5747774999999999,
+          "firstApplyToSecondSubmitMs": 2.6356664999999992,
+          "keyToSecondApplyEndMs": 3.296425499999998,
+          "keyToPostApplyRenderMs": 3.0302404999999997,
+          "keyToPostApplySwapMs": 3.0291479999999993
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 2.8848149999999997,
+          "keyToSwapCompleteMs": 2.851852000000001,
+          "keyToFirstApplyMs": 0.3288150000000001,
+          "firstApplyToSecondSubmitMs": 2.6143329999999985,
+          "keyToSecondApplyEndMs": 3.1891110000000005,
+          "keyToPostApplyRenderMs": 2.8848149999999997,
+          "keyToPostApplySwapMs": 2.851852000000001
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 3.408702999999999,
+          "keyToSwapCompleteMs": 3.3131109999999993,
+          "keyToFirstApplyMs": 0.6742590000000002,
+          "firstApplyToSecondSubmitMs": 2.657,
+          "keyToSecondApplyEndMs": 3.4037399999999955,
+          "keyToPostApplyRenderMs": 3.408702999999999,
+          "keyToPostApplySwapMs": 3.3131109999999993
+        }
+      }
+    },
+    {
+      "role": "control",
+      "runs": [
+        "device/direction-call-fusion-shelf-01-control/journey",
+        "device/direction-call-fusion-shelf-08-control/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 5.1125735,
+          "keyToSwapCompleteMs": 5.150055499999999,
+          "keyToFirstApplyMs": 0.6982965000000003,
+          "firstApplyToSecondSubmitMs": 3.6297774999999994,
+          "keyToSecondApplyEndMs": 5.1016855,
+          "keyToPostApplyRenderMs": 5.1125735,
+          "keyToPostApplySwapMs": 5.150055499999999
+        },
+        "scrolling": {
+          "keyToRenderMs": 4.205463000000002,
+          "keyToSwapCompleteMs": 4.265536999999998,
+          "keyToFirstApplyMs": 0.5996854999999999,
+          "firstApplyToSecondSubmitMs": 4.390943499999999,
+          "keyToSecondApplyEndMs": 4.214240499999999,
+          "keyToPostApplyRenderMs": 4.205463000000002,
+          "keyToPostApplySwapMs": 4.265536999999998
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 5.1125735,
+          "keyToSwapCompleteMs": 5.150055499999999,
+          "keyToFirstApplyMs": 0.6982965000000003,
+          "firstApplyToSecondSubmitMs": 3.6297774999999994,
+          "keyToSecondApplyEndMs": 5.1016855,
+          "keyToPostApplyRenderMs": 5.1125735,
+          "keyToPostApplySwapMs": 5.150055499999999
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 5.6695930000000025,
+          "keyToSwapCompleteMs": 5.611333999999999,
+          "keyToFirstApplyMs": 0.8536670000000002,
+          "firstApplyToSecondSubmitMs": 4.658480999999998,
+          "keyToSecondApplyEndMs": 5.68037,
+          "keyToPostApplyRenderMs": 5.6695930000000025,
+          "keyToPostApplySwapMs": 5.611333999999999
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 4.894407000000005,
+          "keyToSwapCompleteMs": 4.910703000000005,
+          "keyToFirstApplyMs": 0.5866659999999997,
+          "firstApplyToSecondSubmitMs": 3.4982229999999994,
+          "keyToSecondApplyEndMs": 4.873369999999998,
+          "keyToPostApplyRenderMs": 4.894407000000005,
+          "keyToPostApplySwapMs": 4.910703000000005
+        }
+      }
+    },
+    {
+      "role": "control",
+      "runs": [
+        "device/direction-call-fusion-shelf-04-control/journey",
+        "device/direction-call-fusion-shelf-05-control/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 3.1006660000000004,
+          "keyToSwapCompleteMs": 2.996314,
+          "keyToFirstApplyMs": 0.7159260000000001,
+          "firstApplyToSecondSubmitMs": 2.9337219999999995,
+          "keyToSecondApplyEndMs": 3.1077215000000002,
+          "keyToPostApplyRenderMs": 3.1006660000000004,
+          "keyToPostApplySwapMs": 2.996314
+        },
+        "scrolling": {
+          "keyToRenderMs": 3.5667410000000004,
+          "keyToSwapCompleteMs": 3.5500009999999964,
+          "keyToFirstApplyMs": 0.8101295,
+          "firstApplyToSecondSubmitMs": 3.5211115,
+          "keyToSecondApplyEndMs": 3.6531664999999993,
+          "keyToPostApplyRenderMs": 3.5667410000000004,
+          "keyToPostApplySwapMs": 3.5500009999999964
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 3.1006660000000004,
+          "keyToSwapCompleteMs": 2.996314,
+          "keyToFirstApplyMs": 0.6737219999999999,
+          "firstApplyToSecondSubmitMs": 2.8897214999999985,
+          "keyToSecondApplyEndMs": 3.1077215000000002,
+          "keyToPostApplyRenderMs": 3.1006660000000004,
+          "keyToPostApplySwapMs": 2.996314
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 2.6960739999999994,
+          "keyToSwapCompleteMs": 2.6499999999999986,
+          "keyToFirstApplyMs": 0.9349989999999999,
+          "firstApplyToSecondSubmitMs": 2.171555999999999,
+          "keyToSecondApplyEndMs": 2.737925999999998,
+          "keyToPostApplyRenderMs": 2.6960739999999994,
+          "keyToPostApplySwapMs": 2.6499999999999986
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 3.4651110000000003,
+          "keyToSwapCompleteMs": 3.5550369999999987,
+          "keyToFirstApplyMs": 0.6361479999999999,
+          "firstApplyToSecondSubmitMs": 3.875667,
+          "keyToSecondApplyEndMs": 3.419111000000001,
+          "keyToPostApplyRenderMs": 3.4651110000000003,
+          "keyToPostApplySwapMs": 3.5550369999999987
+        }
+      }
+    },
+    {
+      "role": "control",
+      "runs": [
+        "device/direction-call-fusion-shelf-04-control/journey",
+        "device/direction-call-fusion-shelf-08-control/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 3.289351999999999,
+          "keyToSwapCompleteMs": 3.3917779999999986,
+          "keyToFirstApplyMs": 0.7613514999999997,
+          "firstApplyToSecondSubmitMs": 2.5990555000000004,
+          "keyToSecondApplyEndMs": 3.2996669999999995,
+          "keyToPostApplyRenderMs": 3.289351999999999,
+          "keyToPostApplySwapMs": 3.3917779999999986
+        },
+        "scrolling": {
+          "keyToRenderMs": 5.4079444999999975,
+          "keyToSwapCompleteMs": 5.3694255,
+          "keyToFirstApplyMs": 0.8057405000000002,
+          "firstApplyToSecondSubmitMs": 3.982000000000001,
+          "keyToSecondApplyEndMs": 5.425277999999999,
+          "keyToPostApplyRenderMs": 5.4079444999999975,
+          "keyToPostApplySwapMs": 5.3694255
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 3.2747220000000006,
+          "keyToSwapCompleteMs": 3.3917779999999986,
+          "keyToFirstApplyMs": 0.672148,
+          "firstApplyToSecondSubmitMs": 2.586926,
+          "keyToSecondApplyEndMs": 3.2323705,
+          "keyToPostApplyRenderMs": 3.2747220000000006,
+          "keyToPostApplySwapMs": 3.3917779999999986
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 1.9974810000000005,
+          "keyToSwapCompleteMs": 1.9326669999999986,
+          "keyToFirstApplyMs": 0.6929629999999998,
+          "firstApplyToSecondSubmitMs": 2.3528149999999997,
+          "keyToSecondApplyEndMs": 2.379999999999999,
+          "keyToPostApplyRenderMs": 1.9974810000000005,
+          "keyToPostApplySwapMs": 1.9326669999999986
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 3.280259000000001,
+          "keyToSwapCompleteMs": 3.860776999999999,
+          "keyToFirstApplyMs": 0.6513330000000002,
+          "firstApplyToSecondSubmitMs": 3.059111999999999,
+          "keyToSecondApplyEndMs": 3.276147999999999,
+          "keyToPostApplyRenderMs": 3.280259000000001,
+          "keyToPostApplySwapMs": 3.860776999999999
+        }
+      }
+    },
+    {
+      "role": "control",
+      "runs": [
+        "device/direction-call-fusion-shelf-05-control/journey",
+        "device/direction-call-fusion-shelf-08-control/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 2.938592999999999,
+          "keyToSwapCompleteMs": 3.193407500000001,
+          "keyToFirstApplyMs": 0.650148,
+          "firstApplyToSecondSubmitMs": 2.100111499999999,
+          "keyToSecondApplyEndMs": 2.968185499999999,
+          "keyToPostApplyRenderMs": 2.938592999999999,
+          "keyToPostApplySwapMs": 3.193407500000001
+        },
+        "scrolling": {
+          "keyToRenderMs": 6.844148499999999,
+          "keyToSwapCompleteMs": 6.8394449999999996,
+          "keyToFirstApplyMs": 1.067056,
+          "firstApplyToSecondSubmitMs": 5.4811665000000005,
+          "keyToSecondApplyEndMs": 7.280536999999999,
+          "keyToPostApplyRenderMs": 6.844148499999999,
+          "keyToPostApplySwapMs": 6.8394449999999996
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 2.0034994999999984,
+          "keyToSwapCompleteMs": 2.124221499999999,
+          "keyToFirstApplyMs": 0.5629259999999996,
+          "firstApplyToSecondSubmitMs": 1.6192220000000006,
+          "keyToSecondApplyEndMs": 2.3550735000000014,
+          "keyToPostApplyRenderMs": 2.0034994999999984,
+          "keyToPostApplySwapMs": 2.124221499999999
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 1.9208890000000025,
+          "keyToSwapCompleteMs": 1.9086299999999987,
+          "keyToFirstApplyMs": 0.5186669999999998,
+          "firstApplyToSecondSubmitMs": 1.4432960000000001,
+          "keyToSecondApplyEndMs": 1.924741000000001,
+          "keyToPostApplyRenderMs": 1.9208890000000025,
+          "keyToPostApplySwapMs": 1.9086299999999987
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 2.717147999999998,
+          "keyToSwapCompleteMs": 3.094148999999998,
+          "keyToFirstApplyMs": 0.6905549999999998,
+          "firstApplyToSecondSubmitMs": 1.9490750000000006,
+          "keyToSecondApplyEndMs": 2.6946660000000016,
+          "keyToPostApplyRenderMs": 2.717147999999998,
+          "keyToPostApplySwapMs": 3.094148999999998
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "runs": [
+        "device/direction-call-fusion-shelf-02-candidate/journey",
+        "device/direction-call-fusion-shelf-03-candidate/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 3.1518890000000006,
+          "keyToSwapCompleteMs": 3.090407000000001,
+          "keyToFirstApplyMs": 0.41898100000000005,
+          "firstApplyToSecondSubmitMs": 2.3709815000000027,
+          "keyToSecondApplyEndMs": 3.2883144999999985,
+          "keyToPostApplyRenderMs": 3.1518890000000006,
+          "keyToPostApplySwapMs": 3.090407000000001
+        },
+        "scrolling": {
+          "keyToRenderMs": 0.8481670000000019,
+          "keyToSwapCompleteMs": 0.8829450000000012,
+          "keyToFirstApplyMs": 0.26935200000000004,
+          "firstApplyToSecondSubmitMs": 0.511056,
+          "keyToSecondApplyEndMs": 0.8614999999999977,
+          "keyToPostApplyRenderMs": 0.8481670000000019,
+          "keyToPostApplySwapMs": 0.8829450000000012
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 3.6666479999999986,
+          "keyToSwapCompleteMs": 3.588258999999997,
+          "keyToFirstApplyMs": 0.41898100000000005,
+          "firstApplyToSecondSubmitMs": 2.8420000000000005,
+          "keyToSecondApplyEndMs": 3.5924625000000017,
+          "keyToPostApplyRenderMs": 3.6666479999999986,
+          "keyToPostApplySwapMs": 3.588258999999997
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 3.6000000000000014,
+          "keyToSwapCompleteMs": 3.530147999999997,
+          "keyToFirstApplyMs": 0.38911099999999976,
+          "firstApplyToSecondSubmitMs": 1.920777000000001,
+          "keyToSecondApplyEndMs": 3.603111000000002,
+          "keyToPostApplyRenderMs": 3.6000000000000014,
+          "keyToPostApplySwapMs": 3.530147999999997
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 3.7332959999999957,
+          "keyToSwapCompleteMs": 3.6463699999999974,
+          "keyToFirstApplyMs": 0.4457040000000001,
+          "firstApplyToSecondSubmitMs": 3.1212219999999995,
+          "keyToSecondApplyEndMs": 3.5818140000000014,
+          "keyToPostApplyRenderMs": 3.7332959999999957,
+          "keyToPostApplySwapMs": 3.6463699999999974
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "runs": [
+        "device/direction-call-fusion-shelf-02-candidate/journey",
+        "device/direction-call-fusion-shelf-06-candidate/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 2.2525189999999995,
+          "keyToSwapCompleteMs": 2.1652415000000005,
+          "keyToFirstApplyMs": 0.5439999999999998,
+          "firstApplyToSecondSubmitMs": 2.1416664999999995,
+          "keyToSecondApplyEndMs": 2.2522409999999997,
+          "keyToPostApplyRenderMs": 2.2525189999999995,
+          "keyToPostApplySwapMs": 2.1652415000000005
+        },
+        "scrolling": {
+          "keyToRenderMs": 2.8629634999999993,
+          "keyToSwapCompleteMs": 2.909815499999999,
+          "keyToFirstApplyMs": 0.7818710000000002,
+          "firstApplyToSecondSubmitMs": 2.5581109999999985,
+          "keyToSecondApplyEndMs": 2.8580375,
+          "keyToPostApplyRenderMs": 2.8629634999999993,
+          "keyToPostApplySwapMs": 2.909815499999999
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 2.107889499999999,
+          "keyToSwapCompleteMs": 2.0630374999999983,
+          "keyToFirstApplyMs": 0.530816,
+          "firstApplyToSecondSubmitMs": 2.0373704999999998,
+          "keyToSecondApplyEndMs": 2.214500000000001,
+          "keyToPostApplyRenderMs": 2.107889499999999,
+          "keyToPostApplySwapMs": 2.0630374999999983
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 4.578184999999998,
+          "keyToSwapCompleteMs": 4.533629999999999,
+          "keyToFirstApplyMs": 0.6615169999999999,
+          "firstApplyToSecondSubmitMs": 4.039259000000001,
+          "keyToSecondApplyEndMs": 4.5848150000000025,
+          "keyToPostApplyRenderMs": 4.578184999999998,
+          "keyToPostApplySwapMs": 4.533629999999999
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 0.9942959999999985,
+          "keyToSwapCompleteMs": 1.044629999999998,
+          "keyToFirstApplyMs": 0.26411099999999976,
+          "firstApplyToSecondSubmitMs": 1.421962999999998,
+          "keyToSecondApplyEndMs": 1.5210729999999977,
+          "keyToPostApplyRenderMs": 0.9942959999999985,
+          "keyToPostApplySwapMs": 1.044629999999998
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "runs": [
+        "device/direction-call-fusion-shelf-02-candidate/journey",
+        "device/direction-call-fusion-shelf-07-candidate/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 4.445463,
+          "keyToSwapCompleteMs": 4.3105544999999985,
+          "keyToFirstApplyMs": 0.8169635,
+          "firstApplyToSecondSubmitMs": 3.6520185000000005,
+          "keyToSecondApplyEndMs": 4.457777500000001,
+          "keyToPostApplyRenderMs": 4.445463,
+          "keyToPostApplySwapMs": 4.3105544999999985
+        },
+        "scrolling": {
+          "keyToRenderMs": 4.776389000000002,
+          "keyToSwapCompleteMs": 4.5855555,
+          "keyToFirstApplyMs": 0.8884445000000001,
+          "firstApplyToSecondSubmitMs": 4.3641845,
+          "keyToSecondApplyEndMs": 4.787462499999998,
+          "keyToPostApplyRenderMs": 4.776389000000002,
+          "keyToPostApplySwapMs": 4.5855555
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 3.957981,
+          "keyToSwapCompleteMs": 3.988072999999998,
+          "keyToFirstApplyMs": 0.6999630000000001,
+          "firstApplyToSecondSubmitMs": 3.1628705000000004,
+          "keyToSecondApplyEndMs": 3.9324624999999997,
+          "keyToPostApplyRenderMs": 3.957981,
+          "keyToPostApplySwapMs": 3.988072999999998
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 5.081814999999999,
+          "keyToSwapCompleteMs": 5.036630000000002,
+          "keyToFirstApplyMs": 0.7772600000000001,
+          "firstApplyToSecondSubmitMs": 3.3775189999999995,
+          "keyToSecondApplyEndMs": 5.085742,
+          "keyToPostApplyRenderMs": 5.081814999999999,
+          "keyToPostApplySwapMs": 5.036630000000002
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 3.0706670000000003,
+          "keyToSwapCompleteMs": 3.0667040000000014,
+          "keyToFirstApplyMs": 0.5255179999999999,
+          "firstApplyToSecondSubmitMs": 2.9482220000000012,
+          "keyToSecondApplyEndMs": 3.8191479999999984,
+          "keyToPostApplyRenderMs": 3.0706670000000003,
+          "keyToPostApplySwapMs": 3.0667040000000014
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "runs": [
+        "device/direction-call-fusion-shelf-03-candidate/journey",
+        "device/direction-call-fusion-shelf-06-candidate/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 4.906574000000001,
+          "keyToSwapCompleteMs": 4.917055499999998,
+          "keyToFirstApplyMs": 0.6276479999999995,
+          "firstApplyToSecondSubmitMs": 4.0439074999999995,
+          "keyToSecondApplyEndMs": 4.883259000000001,
+          "keyToPostApplyRenderMs": 4.906574000000001,
+          "keyToPostApplySwapMs": 4.917055499999998
+        },
+        "scrolling": {
+          "keyToRenderMs": 4.244186000000003,
+          "keyToSwapCompleteMs": 4.2688714999999995,
+          "keyToFirstApplyMs": 0.23944450000000006,
+          "firstApplyToSecondSubmitMs": 3.4149259999999995,
+          "keyToSecondApplyEndMs": 4.422352499999997,
+          "keyToPostApplyRenderMs": 4.244186000000003,
+          "keyToPostApplySwapMs": 4.2688714999999995
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 4.906574000000001,
+          "keyToSwapCompleteMs": 4.917055499999998,
+          "keyToFirstApplyMs": 0.7435549999999993,
+          "firstApplyToSecondSubmitMs": 4.0439074999999995,
+          "keyToSecondApplyEndMs": 4.883259000000001,
+          "keyToPostApplyRenderMs": 4.906574000000001,
+          "keyToPostApplySwapMs": 4.917055499999998
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 5.135408000000002,
+          "keyToSwapCompleteMs": 5.068332999999999,
+          "keyToFirstApplyMs": 0.7886660000000001,
+          "firstApplyToSecondSubmitMs": 4.251702999999999,
+          "keyToSecondApplyEndMs": 5.191112,
+          "keyToPostApplyRenderMs": 5.135408000000002,
+          "keyToPostApplySwapMs": 5.068332999999999
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 4.160926,
+          "keyToSwapCompleteMs": 4.168778000000003,
+          "keyToFirstApplyMs": 0.5354069999999997,
+          "firstApplyToSecondSubmitMs": 3.740925999999998,
+          "keyToSecondApplyEndMs": 4.247333999999999,
+          "keyToPostApplyRenderMs": 4.160926,
+          "keyToPostApplySwapMs": 4.168778000000003
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "runs": [
+        "device/direction-call-fusion-shelf-03-candidate/journey",
+        "device/direction-call-fusion-shelf-07-candidate/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 4.411814999999999,
+          "keyToSwapCompleteMs": 4.458740999999998,
+          "keyToFirstApplyMs": 0.8520369999999997,
+          "firstApplyToSecondSubmitMs": 3.3024249999999995,
+          "keyToSecondApplyEndMs": 4.0460924999999985,
+          "keyToPostApplyRenderMs": 4.411814999999999,
+          "keyToPostApplySwapMs": 4.458740999999998
+        },
+        "scrolling": {
+          "keyToRenderMs": 3.6872780000000027,
+          "keyToSwapCompleteMs": 3.6055375000000005,
+          "keyToFirstApplyMs": 0.992148,
+          "firstApplyToSecondSubmitMs": 3.1755190000000013,
+          "keyToSecondApplyEndMs": 3.6949444999999983,
+          "keyToPostApplyRenderMs": 3.6872780000000027,
+          "keyToPostApplySwapMs": 3.6055375000000005
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 4.411814999999999,
+          "keyToSwapCompleteMs": 4.458740999999998,
+          "keyToFirstApplyMs": 0.8520369999999997,
+          "firstApplyToSecondSubmitMs": 3.3024249999999995,
+          "keyToSecondApplyEndMs": 4.0460924999999985,
+          "keyToPostApplyRenderMs": 4.411814999999999,
+          "keyToPostApplySwapMs": 4.458740999999998
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 5.309370999999999,
+          "keyToSwapCompleteMs": 5.286037,
+          "keyToFirstApplyMs": 1.011777,
+          "firstApplyToSecondSubmitMs": 3.0902209999999997,
+          "keyToSecondApplyEndMs": 5.317518999999997,
+          "keyToPostApplyRenderMs": 5.309370999999999,
+          "keyToPostApplySwapMs": 5.286037
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 4.339592999999997,
+          "keyToSwapCompleteMs": 4.428258999999997,
+          "keyToFirstApplyMs": 0.7845179999999998,
+          "firstApplyToSecondSubmitMs": 3.5146289999999993,
+          "keyToSecondApplyEndMs": 3.648778,
+          "keyToPostApplyRenderMs": 4.339592999999997,
+          "keyToPostApplySwapMs": 4.428258999999997
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "runs": [
+        "device/direction-call-fusion-shelf-06-candidate/journey",
+        "device/direction-call-fusion-shelf-07-candidate/journey"
+      ],
+      "medianAbsMatchedMs": {
+        "overall": {
+          "keyToRenderMs": 3.6411479999999994,
+          "keyToSwapCompleteMs": 3.6832404999999984,
+          "keyToFirstApplyMs": 0.5806305000000003,
+          "firstApplyToSecondSubmitMs": 3.0827045,
+          "keyToSecondApplyEndMs": 3.3531484999999996,
+          "keyToPostApplyRenderMs": 3.6411479999999994,
+          "keyToPostApplySwapMs": 3.6832404999999984
+        },
+        "scrolling": {
+          "keyToRenderMs": 4.735019500000002,
+          "keyToSwapCompleteMs": 4.7480005,
+          "keyToFirstApplyMs": 0.865815,
+          "firstApplyToSecondSubmitMs": 3.6549999999999994,
+          "keyToSecondApplyEndMs": 4.9520935,
+          "keyToPostApplyRenderMs": 4.735019500000002,
+          "keyToPostApplySwapMs": 4.7480005
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 3.380148499999999,
+          "keyToSwapCompleteMs": 3.408074499999998,
+          "keyToFirstApplyMs": 0.5254079999999999,
+          "firstApplyToSecondSubmitMs": 3.0827045,
+          "keyToSecondApplyEndMs": 3.1329825000000007,
+          "keyToPostApplyRenderMs": 3.380148499999999,
+          "keyToPostApplySwapMs": 3.408074499999998
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 2.7974449999999997,
+          "keyToSwapCompleteMs": 2.936408,
+          "keyToFirstApplyMs": 0.47122300000000017,
+          "firstApplyToSecondSubmitMs": 2.711926000000002,
+          "keyToSecondApplyEndMs": 2.7835929999999998,
+          "keyToPostApplyRenderMs": 2.7974449999999997,
+          "keyToPostApplySwapMs": 2.936408
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 3.7141850000000005,
+          "keyToSwapCompleteMs": 3.772444,
+          "keyToFirstApplyMs": 0.6301120000000004,
+          "firstApplyToSecondSubmitMs": 3.3160740000000004,
+          "keyToSecondApplyEndMs": 3.5349259999999987,
+          "keyToPostApplyRenderMs": 3.7141850000000005,
+          "keyToPostApplySwapMs": 3.772444
+        }
+      }
+    }
+  ],
+  "launches": [
+    {
+      "role": "control",
+      "path": "device/direction-call-fusion-shelf-01-control/journey",
+      "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+      "metricsMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 29.233408,
+            "p95": 35.493481,
+            "worst": 36.821148
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 30.9376485,
+            "p95": 37.713333,
+            "worst": 38.98737
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 3.886833,
+            "p95": 4.850074,
+            "worst": 6.924074
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 24.345314000000002,
+            "p95": 31.291518,
+            "worst": 31.947222
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 29.184352,
+            "p95": 35.478111,
+            "worst": 36.763555
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 29.233408,
+            "p95": 35.493481,
+            "worst": 36.821148
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 30.9376485,
+            "p95": 37.713333,
+            "worst": 38.98737
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 31.285629,
+            "p95": 35.493481,
+            "worst": 35.493481
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 33.3985735,
+            "p95": 37.713333,
+            "worst": 37.713333
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 3.8379624999999997,
+            "p95": 4.791592,
+            "worst": 4.791592
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 27.232704,
+            "p95": 31.291518,
+            "worst": 31.291518
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 31.226574,
+            "p95": 35.478111,
+            "worst": 35.478111
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 31.285629,
+            "p95": 35.493481,
+            "worst": 35.493481
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 33.3985735,
+            "p95": 37.713333,
+            "worst": 37.713333
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 28.437573999999998,
+            "p95": 34.815222,
+            "worst": 36.821148
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 30.139352000000002,
+            "p95": 37.019852,
+            "worst": 38.98737
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 3.938074,
+            "p95": 4.850074,
+            "worst": 6.924074
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 23.606741,
+            "p95": 30.16937,
+            "worst": 31.947222
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 28.3850185,
+            "p95": 34.800148,
+            "worst": 36.763555
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 28.437573999999998,
+            "p95": 34.815222,
+            "worst": 36.821148
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 30.139352000000002,
+            "p95": 37.019852,
+            "worst": 38.98737
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 25.018334,
+            "p95": 29.227112,
+            "worst": 29.227112
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 26.229667,
+            "p95": 30.414371,
+            "worst": 30.414371
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 3.878963,
+            "p95": 6.924074,
+            "worst": 6.924074
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 20.995407,
+            "p95": 24.690148,
+            "worst": 24.690148
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 24.951185,
+            "p95": 29.175889,
+            "worst": 29.175889
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 25.018334,
+            "p95": 29.227112,
+            "worst": 29.227112
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 26.229667,
+            "p95": 30.414371,
+            "worst": 30.414371
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 29.383778,
+            "p95": 36.821148,
+            "worst": 36.821148
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 31.599518,
+            "p95": 38.98737,
+            "worst": 38.98737
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 3.939593,
+            "p95": 4.850074,
+            "worst": 4.850074
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 25.137889,
+            "p95": 31.947222,
+            "worst": 31.947222
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 29.333222,
+            "p95": 36.763555,
+            "worst": 36.763555
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 29.383778,
+            "p95": 36.821148,
+            "worst": 36.821148
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 31.599518,
+            "p95": 38.98737,
+            "worst": 38.98737
+          }
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "path": "device/direction-call-fusion-shelf-02-candidate/journey",
+      "sha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+      "metricsMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 27.111018,
+            "p95": 36.536259,
+            "worst": 38.473778
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 28.486739999999998,
+            "p95": 38.80363,
+            "worst": 40.765445
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 3.8286670000000003,
+            "p95": 5.304518,
+            "worst": 7.015223
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 22.51613,
+            "p95": 32.512815,
+            "worst": 34.438481
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 27.0623515,
+            "p95": 36.478148,
+            "worst": 38.412334
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 27.111018,
+            "p95": 36.536259,
+            "worst": 38.473778
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 28.486739999999998,
+            "p95": 38.80363,
+            "worst": 40.765445
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 31.639055499999998,
+            "p95": 35.702556,
+            "worst": 35.702556
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 33.8393705,
+            "p95": 37.936741,
+            "worst": 37.936741
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 3.842574,
+            "p95": 4.540482,
+            "worst": 4.540482
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 27.256870499999998,
+            "p95": 31.798666,
+            "worst": 31.798666
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 31.586129999999997,
+            "p95": 35.651815,
+            "worst": 35.651815
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 31.639055499999998,
+            "p95": 35.702556,
+            "worst": 35.702556
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 33.8393705,
+            "p95": 37.936741,
+            "worst": 37.936741
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 25.979518,
+            "p95": 36.536259,
+            "worst": 38.473778
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 28.147222,
+            "p95": 38.80363,
+            "worst": 40.765445
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 3.8286670000000003,
+            "p95": 5.304518,
+            "worst": 7.015223
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 21.030667,
+            "p95": 32.512815,
+            "worst": 34.438481
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 25.626222,
+            "p95": 36.478148,
+            "worst": 38.412334
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 25.979518,
+            "p95": 36.536259,
+            "worst": 38.473778
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 28.147222,
+            "p95": 38.80363,
+            "worst": 40.765445
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 24.452482,
+            "p95": 28.258259,
+            "worst": 28.258259
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 26.039852,
+            "p95": 29.422741,
+            "worst": 29.422741
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 4.116778,
+            "p95": 7.015223,
+            "worst": 7.015223
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 20.520815,
+            "p95": 23.953889,
+            "worst": 23.953889
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 24.43526,
+            "p95": 28.198222,
+            "worst": 28.198222
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 24.452482,
+            "p95": 28.258259,
+            "worst": 28.258259
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 26.039852,
+            "p95": 29.422741,
+            "worst": 29.422741
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 27.889222,
+            "p95": 38.473778,
+            "worst": 38.473778
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 30.195259,
+            "p95": 40.765445,
+            "worst": 40.765445
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 3.807074,
+            "p95": 4.116259,
+            "worst": 4.116259
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 24.225259,
+            "p95": 34.438481,
+            "worst": 34.438481
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 27.784592,
+            "p95": 38.412334,
+            "worst": 38.412334
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 27.889222,
+            "p95": 38.473778,
+            "worst": 38.473778
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 30.195259,
+            "p95": 40.765445,
+            "worst": 40.765445
+          }
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "path": "device/direction-call-fusion-shelf-03-candidate/journey",
+      "sha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+      "metricsMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 27.348259,
+            "p95": 35.91963,
+            "worst": 36.624926
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 29.1565375,
+            "p95": 38.190815,
+            "worst": 38.879556
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 3.8071479999999998,
+            "p95": 4.809778,
+            "worst": 6.909519
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 22.8336855,
+            "p95": 31.425148,
+            "worst": 31.517778
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 27.316611,
+            "p95": 35.857963,
+            "worst": 36.608926
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 27.348259,
+            "p95": 35.91963,
+            "worst": 36.624926
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 29.1565375,
+            "p95": 38.190815,
+            "worst": 38.879556
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 30.5580735,
+            "p95": 36.624926,
+            "worst": 36.624926
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 32.785592,
+            "p95": 38.879556,
+            "worst": 38.879556
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 3.853333,
+            "p95": 4.521963,
+            "worst": 4.521963
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 26.509037,
+            "p95": 31.517778,
+            "worst": 31.517778
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 30.452222,
+            "p95": 36.608926,
+            "worst": 36.608926
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 30.5580735,
+            "p95": 36.624926,
+            "worst": 36.624926
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 32.785592,
+            "p95": 38.879556,
+            "worst": 38.879556
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 27.078740500000002,
+            "p95": 35.512889,
+            "worst": 35.91963
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 28.605518500000002,
+            "p95": 37.681741,
+            "worst": 38.190815
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 3.743074,
+            "p95": 4.809778,
+            "worst": 6.909519
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 22.564759000000002,
+            "p95": 30.33363,
+            "worst": 31.425148
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 27.033907499999998,
+            "p95": 33.422407,
+            "worst": 35.857963
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 27.078740500000002,
+            "p95": 35.512889,
+            "worst": 35.91963
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 28.605518500000002,
+            "p95": 37.681741,
+            "worst": 38.190815
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 24.019259,
+            "p95": 29.638926,
+            "worst": 29.638926
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 25.29937,
+            "p95": 30.833629,
+            "worst": 30.833629
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 3.824185,
+            "p95": 6.909519,
+            "worst": 6.909519
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 19.963852,
+            "p95": 25.307333,
+            "worst": 25.307333
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 23.955333,
+            "p95": 29.587111,
+            "worst": 29.587111
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 24.019259,
+            "p95": 29.638926,
+            "worst": 29.638926
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 25.29937,
+            "p95": 30.833629,
+            "worst": 30.833629
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 29.250556,
+            "p95": 35.91963,
+            "worst": 35.91963
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 31.420185,
+            "p95": 38.190815,
+            "worst": 38.190815
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 3.684407,
+            "p95": 4.809778,
+            "worst": 4.809778
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 25.524593,
+            "p95": 31.425148,
+            "worst": 31.425148
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 29.176222,
+            "p95": 35.857963,
+            "worst": 35.857963
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 29.250556,
+            "p95": 35.91963,
+            "worst": 35.91963
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 31.420185,
+            "p95": 38.190815,
+            "worst": 38.190815
+          }
+        }
+      }
+    },
+    {
+      "role": "control",
+      "path": "device/direction-call-fusion-shelf-04-control/journey",
+      "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+      "metricsMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 27.451999999999998,
+            "p95": 35.669926,
+            "worst": 39.26226
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 29.072815,
+            "p95": 37.826667,
+            "worst": 41.524
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 3.8411295,
+            "p95": 4.648926,
+            "worst": 4.782482
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 23.4483515,
+            "p95": 30.969852,
+            "worst": 34.802185
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 27.420352,
+            "p95": 35.652,
+            "worst": 39.200408
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 27.451999999999998,
+            "p95": 35.669926,
+            "worst": 39.26226
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 29.072815,
+            "p95": 37.826667,
+            "worst": 41.524
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 31.235499500000003,
+            "p95": 32.799407,
+            "worst": 32.799407
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 33.1808145,
+            "p95": 35.067815,
+            "worst": 35.067815
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 4.4234075,
+            "p95": 4.643111,
+            "worst": 4.643111
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 26.5275185,
+            "p95": 28.755296,
+            "worst": 28.755296
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 31.133926000000002,
+            "p95": 32.741667,
+            "worst": 32.741667
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 31.235499500000003,
+            "p95": 32.799407,
+            "worst": 32.799407
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 33.1808145,
+            "p95": 35.067815,
+            "worst": 35.067815
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 25.5038145,
+            "p95": 35.669926,
+            "worst": 39.26226
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 26.9674075,
+            "p95": 37.826667,
+            "worst": 41.524
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 3.8319254999999997,
+            "p95": 4.648926,
+            "worst": 4.782482
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 21.454425999999998,
+            "p95": 30.969852,
+            "worst": 34.802185
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 25.4524815,
+            "p95": 35.652,
+            "worst": 39.200408
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 25.5038145,
+            "p95": 35.669926,
+            "worst": 39.26226
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 26.9674075,
+            "p95": 37.826667,
+            "worst": 41.524
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 24.026704,
+            "p95": 28.152926,
+            "worst": 28.152926
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 25.307,
+            "p95": 29.324556,
+            "worst": 29.324556
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 3.831222,
+            "p95": 4.782482,
+            "worst": 4.782482
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 20.591852,
+            "p95": 23.716074,
+            "worst": 23.716074
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 23.934556,
+            "p95": 28.097445,
+            "worst": 28.097445
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 24.026704,
+            "p95": 28.152926,
+            "worst": 28.152926
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 25.307,
+            "p95": 29.324556,
+            "worst": 29.324556
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 28.85363,
+            "p95": 39.26226,
+            "worst": 39.26226
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 31.030371,
+            "p95": 41.524,
+            "worst": 41.524
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 3.832629,
+            "p95": 4.648926,
+            "worst": 4.648926
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 24.960074,
+            "p95": 34.802185,
+            "worst": 34.802185
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 28.799,
+            "p95": 39.200408,
+            "worst": 39.200408
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 28.85363,
+            "p95": 39.26226,
+            "worst": 39.26226
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 31.030371,
+            "p95": 41.524,
+            "worst": 41.524
+          }
+        }
+      }
+    },
+    {
+      "role": "control",
+      "path": "device/direction-call-fusion-shelf-05-control/journey",
+      "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+      "metricsMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 26.711648500000003,
+            "p95": 35.373296,
+            "worst": 35.999481
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 28.903815,
+            "p95": 37.566482,
+            "worst": 38.235926
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 3.8342035,
+            "p95": 4.957889,
+            "worst": 6.789185
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 23.107295999999998,
+            "p95": 30.365629,
+            "worst": 31.969037
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 26.6607225,
+            "p95": 35.358333,
+            "worst": 35.935926
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 26.711648500000003,
+            "p95": 35.373296,
+            "worst": 35.999481
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 28.903815,
+            "p95": 37.566482,
+            "worst": 38.235926
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 31.4596115,
+            "p95": 34.514481,
+            "worst": 34.514481
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 33.2281485,
+            "p95": 36.745555,
+            "worst": 36.745555
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 3.7434814999999997,
+            "p95": 4.598037,
+            "worst": 4.598037
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 27.076593,
+            "p95": 30.365629,
+            "worst": 30.365629
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 31.4005375,
+            "p95": 34.499481,
+            "worst": 34.499481
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 31.4596115,
+            "p95": 34.514481,
+            "worst": 34.514481
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 33.2281485,
+            "p95": 36.745555,
+            "worst": 36.745555
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 26.371703500000002,
+            "p95": 35.373296,
+            "worst": 35.999481
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 28.071148,
+            "p95": 37.566482,
+            "worst": 38.235926
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 3.8495925,
+            "p95": 4.957889,
+            "worst": 6.789185
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 21.8970185,
+            "p95": 29.290222,
+            "worst": 31.969037
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 26.3409075,
+            "p95": 35.358333,
+            "worst": 35.935926
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 26.371703500000002,
+            "p95": 35.373296,
+            "worst": 35.999481
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 28.071148,
+            "p95": 37.566482,
+            "worst": 38.235926
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 24.481481,
+            "p95": 26.051444,
+            "worst": 26.051444
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 25.772037,
+            "p95": 27.241259,
+            "worst": 27.241259
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 3.835667,
+            "p95": 6.789185,
+            "worst": 6.789185
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 19.324667,
+            "p95": 21.282852,
+            "worst": 21.282852
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 24.417555,
+            "p95": 26.034778,
+            "worst": 26.034778
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 24.481481,
+            "p95": 26.051444,
+            "worst": 26.051444
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 25.772037,
+            "p95": 27.241259,
+            "worst": 27.241259
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 29.823259,
+            "p95": 35.999481,
+            "worst": 35.999481
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 32.202852,
+            "p95": 38.235926,
+            "worst": 38.235926
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 3.863518,
+            "p95": 4.957889,
+            "worst": 4.957889
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 25.701148,
+            "p95": 31.969037,
+            "worst": 31.969037
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 29.80863,
+            "p95": 35.935926,
+            "worst": 35.935926
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 29.823259,
+            "p95": 35.999481,
+            "worst": 35.999481
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 32.202852,
+            "p95": 38.235926,
+            "worst": 38.235926
+          }
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "path": "device/direction-call-fusion-shelf-06-candidate/journey",
+      "sha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+      "metricsMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 27.256759000000002,
+            "p95": 35.554074,
+            "worst": 35.818407
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 28.9688145,
+            "p95": 37.759,
+            "worst": 38.020037
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 3.76637,
+            "p95": 4.897037,
+            "worst": 7.67674
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 23.160074,
+            "p95": 31.542,
+            "worst": 31.863703
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 27.227722,
+            "p95": 35.50226,
+            "worst": 35.760185
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 27.256759000000002,
+            "p95": 35.554074,
+            "worst": 35.818407
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 28.9688145,
+            "p95": 37.759,
+            "worst": 38.020037
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 30.640315,
+            "p95": 33.648704,
+            "worst": 33.648704
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 32.349295999999995,
+            "p95": 35.926297,
+            "worst": 35.926297
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 3.768148,
+            "p95": 4.493667,
+            "worst": 4.493667
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 26.5383705,
+            "p95": 29.567222,
+            "worst": 29.567222
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 30.5699815,
+            "p95": 33.435815,
+            "worst": 33.435815
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 30.640315,
+            "p95": 33.648704,
+            "worst": 33.648704
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 32.349295999999995,
+            "p95": 35.926297,
+            "worst": 35.926297
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 24.4042965,
+            "p95": 35.554074,
+            "worst": 35.818407
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 26.650074,
+            "p95": 37.759,
+            "worst": 38.020037
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 3.76637,
+            "p95": 4.897037,
+            "worst": 7.67674
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 20.849093500000002,
+            "p95": 31.542,
+            "worst": 31.863703
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 24.1279815,
+            "p95": 35.50226,
+            "worst": 35.760185
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 24.4042965,
+            "p95": 35.554074,
+            "worst": 35.818407
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 26.650074,
+            "p95": 37.759,
+            "worst": 38.020037
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 22.917074,
+            "p95": 29.048519,
+            "worst": 29.048519
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 24.353111,
+            "p95": 30.364519,
+            "worst": 30.364519
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 3.340407,
+            "p95": 7.67674,
+            "worst": 7.67674
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 19.333556,
+            "p95": 24.720815,
+            "worst": 24.720815
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 22.847259,
+            "p95": 29.00163,
+            "worst": 29.00163
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 22.917074,
+            "p95": 29.048519,
+            "worst": 29.048519
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 24.353111,
+            "p95": 30.364519,
+            "worst": 30.364519
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 27.186074,
+            "p95": 35.818407,
+            "worst": 35.818407
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 29.390778,
+            "p95": 38.020037,
+            "worst": 38.020037
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 3.81526,
+            "p95": 4.897037,
+            "worst": 4.897037
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 24.179444,
+            "p95": 31.863703,
+            "worst": 31.863703
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 27.172,
+            "p95": 35.760185,
+            "worst": 35.760185
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 27.186074,
+            "p95": 35.818407,
+            "worst": 35.818407
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 29.390778,
+            "p95": 38.020037,
+            "worst": 38.020037
+          }
+        }
+      }
+    },
+    {
+      "role": "candidate",
+      "path": "device/direction-call-fusion-shelf-07-candidate/journey",
+      "sha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+      "metricsMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 29.1860925,
+            "p95": 35.213778,
+            "worst": 37.062519
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 30.826056,
+            "p95": 37.396222,
+            "worst": 39.225667
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 3.7725745,
+            "p95": 4.675815,
+            "worst": 4.713703
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 25.1157775,
+            "p95": 29.318778,
+            "worst": 32.176741
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 29.140852000000002,
+            "p95": 34.14763,
+            "worst": 37.006593
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 29.1860925,
+            "p95": 35.213778,
+            "worst": 37.062519
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 30.826056,
+            "p95": 37.396222,
+            "worst": 39.225667
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 30.143481,
+            "p95": 37.062519,
+            "worst": 37.062519
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 31.862629,
+            "p95": 39.225667,
+            "worst": 39.225667
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 3.7346475000000003,
+            "p95": 4.675815,
+            "worst": 4.675815
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 26.2179635,
+            "p95": 32.176741,
+            "worst": 32.176741
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 30.096074,
+            "p95": 37.006593,
+            "worst": 37.006593
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 30.143481,
+            "p95": 37.062519,
+            "worst": 37.062519
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 31.862629,
+            "p95": 39.225667,
+            "worst": 39.225667
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 29.030092500000002,
+            "p95": 33.406963,
+            "worst": 35.213778
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 30.826056,
+            "p95": 35.649037,
+            "worst": 37.396222
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 3.8103705,
+            "p95": 4.503889,
+            "worst": 4.713703
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 24.916315,
+            "p95": 28.625667,
+            "worst": 29.103222
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 28.9846665,
+            "p95": 32.985815,
+            "worst": 33.391629
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 29.030092500000002,
+            "p95": 33.406963,
+            "worst": 35.213778
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 30.826056,
+            "p95": 35.649037,
+            "worst": 37.396222
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 21.708222,
+            "p95": 29.294519,
+            "worst": 29.294519
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 22.948703,
+            "p95": 30.575186,
+            "worst": 30.575186
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 4.096,
+            "p95": 4.713703,
+            "worst": 4.713703
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 17.134444,
+            "p95": 24.85263,
+            "worst": 24.85263
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 21.645074,
+            "p95": 29.249741,
+            "worst": 29.249741
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 21.708222,
+            "p95": 29.294519,
+            "worst": 29.294519
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 22.948703,
+            "p95": 30.575186,
+            "worst": 30.575186
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 29.496556,
+            "p95": 35.213778,
+            "worst": 35.213778
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 31.631112,
+            "p95": 37.396222,
+            "worst": 37.396222
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 3.753371,
+            "p95": 4.266925,
+            "worst": 4.266925
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 26.135444,
+            "p95": 29.103222,
+            "worst": 29.103222
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 29.448815,
+            "p95": 33.391629,
+            "worst": 33.391629
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 29.496556,
+            "p95": 35.213778,
+            "worst": 35.213778
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 31.631112,
+            "p95": 37.396222,
+            "worst": 37.396222
+          }
+        }
+      }
+    },
+    {
+      "role": "control",
+      "path": "device/direction-call-fusion-shelf-08-control/journey",
+      "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+      "metricsMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 28.1034075,
+            "p95": 34.773703,
+            "worst": 37.96837
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 30.519333,
+            "p95": 37.043074,
+            "worst": 40.334185
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 4.026185,
+            "p95": 4.707111,
+            "worst": 6.182
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 23.5414625,
+            "p95": 29.562667,
+            "worst": 31.902371
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 28.0497595,
+            "p95": 34.758074,
+            "worst": 35.892222
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 28.1034075,
+            "p95": 34.773703,
+            "worst": 37.96837
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 30.519333,
+            "p95": 37.043074,
+            "worst": 40.334185
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 30.850851499999997,
+            "p95": 34.773703,
+            "worst": 34.773703
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 32.578481499999995,
+            "p95": 37.043074,
+            "worst": 37.043074
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 3.678889,
+            "p95": 4.591,
+            "worst": 4.591
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 26.0739255,
+            "p95": 29.562667,
+            "worst": 29.562667
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 30.797518,
+            "p95": 34.758074,
+            "worst": 34.758074
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 30.850851499999997,
+            "p95": 34.773703,
+            "worst": 34.773703
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 32.578481499999995,
+            "p95": 37.043074,
+            "worst": 37.043074
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 27.8042965,
+            "p95": 34.54,
+            "worst": 37.96837
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 29.926851499999998,
+            "p95": 36.735519,
+            "worst": 40.334185
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 4.156833,
+            "p95": 4.707111,
+            "worst": 6.182
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 23.214962999999997,
+            "p95": 29.402185,
+            "worst": 31.902371
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 27.760240500000002,
+            "p95": 34.524704,
+            "worst": 35.892222
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 27.8042965,
+            "p95": 34.54,
+            "worst": 37.96837
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 29.926851499999998,
+            "p95": 36.735519,
+            "worst": 40.334185
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 24.953556,
+            "p95": 28.234222,
+            "worst": 28.234222
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 26.166,
+            "p95": 29.43137,
+            "worst": 29.43137
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 4.133926,
+            "p95": 6.182,
+            "worst": 6.182
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 20.733963,
+            "p95": 23.80237,
+            "worst": 23.80237
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 24.932371,
+            "p95": 28.189778,
+            "worst": 28.189778
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 24.953556,
+            "p95": 28.234222,
+            "worst": 28.234222
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 26.166,
+            "p95": 29.43137,
+            "worst": 29.43137
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 30.364,
+            "p95": 37.96837,
+            "worst": 37.96837
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 32.572704,
+            "p95": 40.334185,
+            "worst": 40.334185
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 4.17974,
+            "p95": 4.707111,
+            "worst": 4.707111
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 25.891556,
+            "p95": 31.902371,
+            "worst": 31.902371
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 30.314,
+            "p95": 35.892222,
+            "worst": 35.892222
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 30.364,
+            "p95": 37.96837,
+            "worst": 37.96837
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 32.572704,
+            "p95": 40.334185,
+            "worst": 40.334185
+          }
+        }
+      }
+    }
+  ],
+  "blocks": [
+    {
+      "order": [
+        "control",
+        "candidate"
+      ],
+      "matchedSavedMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 0.9213145000000011,
+            "p95": 5.237185,
+            "worst": 9.679072999999999
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 1.100036499999998,
+            "p95": 5.154147999999999,
+            "worst": 9.586851
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 0.023055499999999896,
+            "p95": 1.138407,
+            "worst": 1.9452590000000005
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 0.6251290000000012,
+            "p95": 5.358481999999999,
+            "worst": 7.76774
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 0.9037780000000009,
+            "p95": 5.248035999999999,
+            "worst": 9.690998999999998
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 0.9213145000000011,
+            "p95": 5.237185,
+            "worst": 9.679072999999999
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 1.100036499999998,
+            "p95": 5.154147999999999,
+            "worst": 9.586851
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 1.5013330000000007,
+            "p95": 3.7607409999999994,
+            "worst": 3.7607409999999994
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 1.5618144999999988,
+            "p95": 3.795666999999998,
+            "worst": 3.795666999999998
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 0.014351999999999698,
+            "p95": 1.138407,
+            "worst": 1.138407
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 1.272019000000002,
+            "p95": 3.807851999999997,
+            "worst": 3.807851999999997
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 1.495685,
+            "p95": 3.741408,
+            "worst": 3.741408
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 1.5013330000000007,
+            "p95": 3.7607409999999994,
+            "worst": 3.7607409999999994
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 1.5618144999999988,
+            "p95": 3.795666999999998,
+            "worst": 3.795666999999998
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 0.800259500000001,
+            "p95": 5.237185,
+            "worst": 9.679072999999999
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 0.9573699999999992,
+            "p95": 5.154147999999999,
+            "worst": 9.586851
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 0.06040800000000002,
+            "p95": 1.1204069999999997,
+            "worst": 1.9452590000000005
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 0.39005500000000204,
+            "p95": 5.358481999999999,
+            "worst": 7.76774
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 0.7896485000000002,
+            "p95": 5.248035999999999,
+            "worst": 9.690998999999998
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 0.800259500000001,
+            "p95": 5.237185,
+            "worst": 9.679072999999999
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 0.9573699999999992,
+            "p95": 5.154147999999999,
+            "worst": 9.586851
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": -1.9332229999999981,
+            "p95": 5.237185,
+            "worst": 5.237185
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": -2.5154080000000008,
+            "p95": 5.154147999999999,
+            "worst": 5.154147999999999
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": -0.3173330000000001,
+            "p95": 0.8406659999999997,
+            "worst": 0.8406659999999997
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": -1.5539260000000006,
+            "p95": 5.358481999999999,
+            "worst": 5.358481999999999
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": -1.9227409999999985,
+            "p95": 5.248035999999999,
+            "worst": 5.248035999999999
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": -1.9332229999999981,
+            "p95": 5.237185,
+            "worst": 5.237185
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": -2.5154080000000008,
+            "p95": 5.154147999999999,
+            "worst": 5.154147999999999
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 0.8258520000000011,
+            "p95": 9.679072999999999,
+            "worst": 9.679072999999999
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 1.106628999999998,
+            "p95": 9.586851,
+            "worst": 9.586851
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 0.19755600000000006,
+            "p95": 1.9452590000000005,
+            "worst": 1.9452590000000005
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 0.5788880000000027,
+            "p95": 7.76774,
+            "worst": 7.76774
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 0.7985560000000014,
+            "p95": 9.690998999999998,
+            "worst": 9.690998999999998
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 0.8258520000000011,
+            "p95": 9.679072999999999,
+            "worst": 9.679072999999999
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 1.106628999999998,
+            "p95": 9.586851,
+            "worst": 9.586851
+          }
+        }
+      },
+      "matchedMedianSavedMs": {
+        "overall": {
+          "keyToRenderMs": 0.9213145000000011,
+          "keyToSwapCompleteMs": 1.100036499999998,
+          "keyToFirstApplyMs": 0.023055499999999896,
+          "firstApplyToSecondSubmitMs": 0.6251290000000012,
+          "keyToSecondApplyEndMs": 0.9037780000000009,
+          "keyToPostApplyRenderMs": 0.9213145000000011,
+          "keyToPostApplySwapMs": 1.100036499999998
+        },
+        "scrolling": {
+          "keyToRenderMs": 1.5013330000000007,
+          "keyToSwapCompleteMs": 1.5618144999999988,
+          "keyToFirstApplyMs": 0.014351999999999698,
+          "firstApplyToSecondSubmitMs": 1.272019000000002,
+          "keyToSecondApplyEndMs": 1.495685,
+          "keyToPostApplyRenderMs": 1.5013330000000007,
+          "keyToPostApplySwapMs": 1.5618144999999988
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 0.800259500000001,
+          "keyToSwapCompleteMs": 0.9573699999999992,
+          "keyToFirstApplyMs": 0.06040800000000002,
+          "firstApplyToSecondSubmitMs": 0.39005500000000204,
+          "keyToSecondApplyEndMs": 0.7896485000000002,
+          "keyToPostApplyRenderMs": 0.800259500000001,
+          "keyToPostApplySwapMs": 0.9573699999999992
+        },
+        "stationaryShort": {
+          "keyToRenderMs": -1.9332229999999981,
+          "keyToSwapCompleteMs": -2.5154080000000008,
+          "keyToFirstApplyMs": -0.3173330000000001,
+          "firstApplyToSecondSubmitMs": -1.5539260000000006,
+          "keyToSecondApplyEndMs": -1.9227409999999985,
+          "keyToPostApplyRenderMs": -1.9332229999999981,
+          "keyToPostApplySwapMs": -2.5154080000000008
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 0.8258520000000011,
+          "keyToSwapCompleteMs": 1.106628999999998,
+          "keyToFirstApplyMs": 0.19755600000000006,
+          "firstApplyToSecondSubmitMs": 0.5788880000000027,
+          "keyToSecondApplyEndMs": 0.7985560000000014,
+          "keyToPostApplyRenderMs": 0.8258520000000011,
+          "keyToPostApplySwapMs": 1.106628999999998
+        }
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "control"
+      ],
+      "matchedSavedMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": -0.3229445000000002,
+            "p95": 10.988445000000002,
+            "worst": 11.782776999999996
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": -0.34609249999999925,
+            "p95": 10.982000000000003,
+            "worst": 11.769333
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 0.20468499999999978,
+            "p95": 1.376,
+            "worst": 2.067334
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": -0.5289819999999992,
+            "p95": 8.894925,
+            "worst": 9.134630000000001
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 0.7259814999999996,
+            "p95": 10.953223000000001,
+            "worst": 11.824296
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": -0.3229445000000002,
+            "p95": 10.988445000000002,
+            "worst": 11.782776999999996
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": -0.34609249999999925,
+            "p95": 10.982000000000003,
+            "worst": 11.769333
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 1.425963000000003,
+            "p95": 10.988445000000002,
+            "worst": 10.988445000000002
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 1.4571300000000011,
+            "p95": 10.982000000000003,
+            "worst": 10.982000000000003
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": 0.3171849999999996,
+            "p95": 2.067334,
+            "worst": 2.067334
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 0.9824070000000003,
+            "p95": 8.894925,
+            "worst": 8.894925
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 1.4271484999999995,
+            "p95": 10.953223000000001,
+            "worst": 10.953223000000001
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 1.425963000000003,
+            "p95": 10.988445000000002,
+            "worst": 10.988445000000002
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 1.4571300000000011,
+            "p95": 10.982000000000003,
+            "worst": 10.982000000000003
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": -0.8651480000000014,
+            "p95": 7.054666000000001,
+            "worst": 11.782776999999996
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": -0.872481999999998,
+            "p95": 7.0451479999999975,
+            "worst": 11.769333
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 0.009888499999999967,
+            "p95": 1.3424069999999997,
+            "worst": 1.376
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": -0.7421670000000002,
+            "p95": 5.9842960000000005,
+            "worst": 9.134630000000001
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": -0.35964799999999997,
+            "p95": 7.079037000000003,
+            "worst": 11.824296
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": -0.8651480000000014,
+            "p95": 7.054666000000001,
+            "worst": 11.782776999999996
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": -0.872481999999998,
+            "p95": 7.0451479999999975,
+            "worst": 11.769333
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": -1.4860000000000007,
+            "p95": 7.054666000000001,
+            "worst": 7.054666000000001
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": -1.5090729999999972,
+            "p95": 7.0451479999999975,
+            "worst": 7.0451479999999975
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": -0.35959399999999997,
+            "p95": 1.376,
+            "worst": 1.376
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": -1.7392210000000006,
+            "p95": 5.794925000000001,
+            "worst": 5.794925000000001
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": -1.4896659999999997,
+            "p95": 7.079037000000003,
+            "worst": 7.079037000000003
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": -1.4860000000000007,
+            "p95": 7.054666000000001,
+            "worst": 7.054666000000001
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": -1.5090729999999972,
+            "p95": 7.0451479999999975,
+            "worst": 7.0451479999999975
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 0.16781500000000094,
+            "p95": 11.782776999999996,
+            "worst": 11.782776999999996
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 0.13703800000000044,
+            "p95": 11.769333,
+            "worst": 11.769333
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 0.15822199999999986,
+            "p95": 1.3424069999999997,
+            "worst": 1.3424069999999997
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": -0.3458149999999982,
+            "p95": 9.134630000000001,
+            "worst": 9.134630000000001
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 1.2564439999999983,
+            "p95": 11.824296,
+            "worst": 11.824296
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 0.16781500000000094,
+            "p95": 11.782776999999996,
+            "worst": 11.782776999999996
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 0.13703800000000044,
+            "p95": 11.769333,
+            "worst": 11.769333
+          }
+        }
+      },
+      "matchedMedianSavedMs": {
+        "overall": {
+          "keyToRenderMs": -0.3229445000000002,
+          "keyToSwapCompleteMs": -0.34609249999999925,
+          "keyToFirstApplyMs": 0.20468499999999978,
+          "firstApplyToSecondSubmitMs": -0.5289819999999992,
+          "keyToSecondApplyEndMs": 0.7259814999999996,
+          "keyToPostApplyRenderMs": -0.3229445000000002,
+          "keyToPostApplySwapMs": -0.34609249999999925
+        },
+        "scrolling": {
+          "keyToRenderMs": 1.425963000000003,
+          "keyToSwapCompleteMs": 1.4571300000000011,
+          "keyToFirstApplyMs": 0.3171849999999996,
+          "firstApplyToSecondSubmitMs": 0.9824070000000003,
+          "keyToSecondApplyEndMs": 1.4271484999999995,
+          "keyToPostApplyRenderMs": 1.425963000000003,
+          "keyToPostApplySwapMs": 1.4571300000000011
+        },
+        "nonScrolling": {
+          "keyToRenderMs": -0.8651480000000014,
+          "keyToSwapCompleteMs": -0.872481999999998,
+          "keyToFirstApplyMs": 0.009888499999999967,
+          "firstApplyToSecondSubmitMs": -0.7421670000000002,
+          "keyToSecondApplyEndMs": -0.35964799999999997,
+          "keyToPostApplyRenderMs": -0.8651480000000014,
+          "keyToPostApplySwapMs": -0.872481999999998
+        },
+        "stationaryShort": {
+          "keyToRenderMs": -1.4860000000000007,
+          "keyToSwapCompleteMs": -1.5090729999999972,
+          "keyToFirstApplyMs": -0.35959399999999997,
+          "firstApplyToSecondSubmitMs": -1.7392210000000006,
+          "keyToSecondApplyEndMs": -1.4896659999999997,
+          "keyToPostApplyRenderMs": -1.4860000000000007,
+          "keyToPostApplySwapMs": -1.5090729999999972
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 0.16781500000000094,
+          "keyToSwapCompleteMs": 0.13703800000000044,
+          "keyToFirstApplyMs": 0.15822199999999986,
+          "firstApplyToSecondSubmitMs": -0.3458149999999982,
+          "keyToSecondApplyEndMs": 1.2564439999999983,
+          "keyToPostApplyRenderMs": 0.16781500000000094,
+          "keyToPostApplySwapMs": 0.13703800000000044
+        }
+      }
+    },
+    {
+      "order": [
+        "control",
+        "candidate"
+      ],
+      "matchedSavedMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 0.6555920000000022,
+            "p95": 6.534778000000003,
+            "worst": 8.844704000000004
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 0.6480920000000019,
+            "p95": 6.490371,
+            "worst": 8.799591999999997
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 0.06753650000000011,
+            "p95": 1.3934449999999998,
+            "worst": 1.6601479999999995
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 0.6834254999999985,
+            "p95": 5.975481000000002,
+            "worst": 7.421257999999998
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 0.7486660000000036,
+            "p95": 6.702220999999998,
+            "worst": 8.841443999999996
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 0.6555920000000022,
+            "p95": 6.534778000000003,
+            "worst": 8.844704000000004
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 0.6480920000000019,
+            "p95": 6.490371,
+            "worst": 8.799591999999997
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 0.643240500000001,
+            "p95": 3.4635940000000005,
+            "worst": 3.4635940000000005
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 0.589259000000002,
+            "p95": 3.602853000000003,
+            "worst": 3.602853000000003
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": -0.1343890000000001,
+            "p95": 1.1339259999999998,
+            "worst": 1.1339259999999998
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": 0.982073999999999,
+            "p95": 2.314705,
+            "worst": 2.314705
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 0.739018500000002,
+            "p95": 3.4549270000000014,
+            "worst": 3.4549270000000014
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 0.643240500000001,
+            "p95": 3.4635940000000005,
+            "worst": 3.4635940000000005
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 0.589259000000002,
+            "p95": 3.602853000000003,
+            "worst": 3.602853000000003
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 0.7338700000000014,
+            "p95": 6.534778000000003,
+            "worst": 8.844704000000004
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 0.7614444999999996,
+            "p95": 6.490371,
+            "worst": 8.799591999999997
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 0.06753650000000011,
+            "p95": 1.3934449999999998,
+            "worst": 1.6601479999999995
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 0.49774049999999903,
+            "p95": 5.975481000000002,
+            "worst": 7.421257999999998
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 0.7542405000000016,
+            "p95": 6.702220999999998,
+            "worst": 8.841443999999996
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 0.7338700000000014,
+            "p95": 6.534778000000003,
+            "worst": 8.844704000000004
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 0.7614444999999996,
+            "p95": 6.490371,
+            "worst": 8.799591999999997
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 2.3032970000000006,
+            "p95": 4.954815,
+            "worst": 4.954815
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 2.2823710000000013,
+            "p95": 5.011185000000001,
+            "worst": 5.011185000000001
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 0.059480999999999895,
+            "p95": 1.6601479999999995,
+            "worst": 1.6601479999999995
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 1.2215179999999997,
+            "p95": 3.2898520000000033,
+            "worst": 3.2898520000000033
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 1.5067040000000027,
+            "p95": 4.951556,
+            "worst": 4.951556
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 2.3032970000000006,
+            "p95": 4.954815,
+            "worst": 4.954815
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 2.2823710000000013,
+            "p95": 5.011185000000001,
+            "worst": 5.011185000000001
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 0.445407000000003,
+            "p95": 8.844704000000004,
+            "worst": 8.844704000000004
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 0.47692599999999885,
+            "p95": 8.799591999999997,
+            "worst": 8.799591999999997
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 0.07559200000000033,
+            "p95": 1.3934449999999998,
+            "worst": 1.3934449999999998
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 0.42703699999999856,
+            "p95": 7.421257999999998,
+            "worst": 7.421257999999998
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 0.4336660000000023,
+            "p95": 8.841443999999996,
+            "worst": 8.841443999999996
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 0.445407000000003,
+            "p95": 8.844704000000004,
+            "worst": 8.844704000000004
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 0.47692599999999885,
+            "p95": 8.799591999999997,
+            "worst": 8.799591999999997
+          }
+        }
+      },
+      "matchedMedianSavedMs": {
+        "overall": {
+          "keyToRenderMs": 0.6555920000000022,
+          "keyToSwapCompleteMs": 0.6480920000000019,
+          "keyToFirstApplyMs": 0.06753650000000011,
+          "firstApplyToSecondSubmitMs": 0.6834254999999985,
+          "keyToSecondApplyEndMs": 0.7486660000000036,
+          "keyToPostApplyRenderMs": 0.6555920000000022,
+          "keyToPostApplySwapMs": 0.6480920000000019
+        },
+        "scrolling": {
+          "keyToRenderMs": 0.643240500000001,
+          "keyToSwapCompleteMs": 0.589259000000002,
+          "keyToFirstApplyMs": -0.1343890000000001,
+          "firstApplyToSecondSubmitMs": 0.982073999999999,
+          "keyToSecondApplyEndMs": 0.739018500000002,
+          "keyToPostApplyRenderMs": 0.643240500000001,
+          "keyToPostApplySwapMs": 0.589259000000002
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 0.7338700000000014,
+          "keyToSwapCompleteMs": 0.7614444999999996,
+          "keyToFirstApplyMs": 0.06753650000000011,
+          "firstApplyToSecondSubmitMs": 0.49774049999999903,
+          "keyToSecondApplyEndMs": 0.7542405000000016,
+          "keyToPostApplyRenderMs": 0.7338700000000014,
+          "keyToPostApplySwapMs": 0.7614444999999996
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 2.3032970000000006,
+          "keyToSwapCompleteMs": 2.2823710000000013,
+          "keyToFirstApplyMs": 0.059480999999999895,
+          "firstApplyToSecondSubmitMs": 1.2215179999999997,
+          "keyToSecondApplyEndMs": 1.5067040000000027,
+          "keyToPostApplyRenderMs": 2.3032970000000006,
+          "keyToPostApplySwapMs": 2.2823710000000013
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 0.445407000000003,
+          "keyToSwapCompleteMs": 0.47692599999999885,
+          "keyToFirstApplyMs": 0.07559200000000033,
+          "firstApplyToSecondSubmitMs": 0.42703699999999856,
+          "keyToSecondApplyEndMs": 0.4336660000000023,
+          "keyToPostApplyRenderMs": 0.445407000000003,
+          "keyToPostApplySwapMs": 0.47692599999999885
+        }
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "control"
+      ],
+      "matchedSavedMs": {
+        "overall": {
+          "keyToRenderMs": {
+            "n": 30,
+            "median": 1.1163150000000002,
+            "p95": 8.767185000000001,
+            "worst": 9.754777999999998
+          },
+          "keyToSwapCompleteMs": {
+            "n": 30,
+            "median": 1.0607039999999994,
+            "p95": 8.842628999999999,
+            "worst": 9.620037
+          },
+          "keyToFirstApplyMs": {
+            "n": 30,
+            "median": 0.34946299999999986,
+            "p95": 1.4682970000000006,
+            "worst": 1.6878159999999998
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 30,
+            "median": 0.260092000000002,
+            "p95": 5.943556000000001,
+            "worst": 8.123851
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 30,
+            "median": 1.256814499999999,
+            "p95": 6.736443999999995,
+            "worst": 9.775038000000002
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 30,
+            "median": 1.1163150000000002,
+            "p95": 8.767185000000001,
+            "worst": 9.754777999999998
+          },
+          "keyToPostApplySwapMs": {
+            "n": 30,
+            "median": 1.0607039999999994,
+            "p95": 8.842628999999999,
+            "worst": 9.620037
+          }
+        },
+        "scrolling": {
+          "keyToRenderMs": {
+            "n": 6,
+            "median": 0.038629499999998984,
+            "p95": 1.1234450000000002,
+            "worst": 1.1234450000000002
+          },
+          "keyToSwapCompleteMs": {
+            "n": 6,
+            "median": 0.018444999999999823,
+            "p95": 1.1681489999999997,
+            "worst": 1.1681489999999997
+          },
+          "keyToFirstApplyMs": {
+            "n": 6,
+            "median": -0.16701900000000003,
+            "p95": 0.8506670000000001,
+            "worst": 0.8506670000000001
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 6,
+            "median": -0.42329600000000056,
+            "p95": 0.27629500000000107,
+            "worst": 0.27629500000000107
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 6,
+            "median": 0.003166500000000738,
+            "p95": 1.1212959999999974,
+            "worst": 1.1212959999999974
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 6,
+            "median": 0.038629499999998984,
+            "p95": 1.1234450000000002,
+            "worst": 1.1234450000000002
+          },
+          "keyToPostApplySwapMs": {
+            "n": 6,
+            "median": 0.018444999999999823,
+            "p95": 1.1681489999999997,
+            "worst": 1.1681489999999997
+          }
+        },
+        "nonScrolling": {
+          "keyToRenderMs": {
+            "n": 24,
+            "median": 1.7631479999999993,
+            "p95": 8.767185000000001,
+            "worst": 9.754777999999998
+          },
+          "keyToSwapCompleteMs": {
+            "n": 24,
+            "median": 1.7924439999999997,
+            "p95": 8.842628999999999,
+            "worst": 9.620037
+          },
+          "keyToFirstApplyMs": {
+            "n": 24,
+            "median": 0.4296849999999999,
+            "p95": 1.4682970000000006,
+            "worst": 1.6878159999999998
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 24,
+            "median": 1.1357410000000003,
+            "p95": 5.943556000000001,
+            "worst": 8.123851
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 24,
+            "median": 1.846295999999997,
+            "p95": 6.736443999999995,
+            "worst": 9.775038000000002
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 24,
+            "median": 1.7631479999999993,
+            "p95": 8.767185000000001,
+            "worst": 9.754777999999998
+          },
+          "keyToPostApplySwapMs": {
+            "n": 24,
+            "median": 1.7924439999999997,
+            "p95": 8.842628999999999,
+            "worst": 9.620037
+          }
+        },
+        "stationaryShort": {
+          "keyToRenderMs": {
+            "n": 9,
+            "median": 2.250259,
+            "p95": 9.754777999999998,
+            "worst": 9.754777999999998
+          },
+          "keyToSwapCompleteMs": {
+            "n": 9,
+            "median": 2.127296000000001,
+            "p95": 9.620037,
+            "worst": 9.620037
+          },
+          "keyToFirstApplyMs": {
+            "n": 9,
+            "median": 0.3049629999999999,
+            "p95": 1.6878159999999998,
+            "worst": 1.6878159999999998
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 9,
+            "median": 1.3553699999999989,
+            "p95": 8.123851,
+            "worst": 8.123851
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 9,
+            "median": 2.2684819999999988,
+            "p95": 9.775038000000002,
+            "worst": 9.775038000000002
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 9,
+            "median": 2.250259,
+            "p95": 9.754777999999998,
+            "worst": 9.754777999999998
+          },
+          "keyToPostApplySwapMs": {
+            "n": 9,
+            "median": 2.127296000000001,
+            "p95": 9.620037,
+            "worst": 9.620037
+          }
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": {
+            "n": 15,
+            "median": 1.3998889999999982,
+            "p95": 8.767185000000001,
+            "worst": 8.767185000000001
+          },
+          "keyToSwapCompleteMs": {
+            "n": 15,
+            "median": 1.5329999999999977,
+            "p95": 8.842628999999999,
+            "worst": 8.842628999999999
+          },
+          "keyToFirstApplyMs": {
+            "n": 15,
+            "median": 0.4654069999999999,
+            "p95": 1.3880359999999996,
+            "worst": 1.3880359999999996
+          },
+          "firstApplyToSecondSubmitMs": {
+            "n": 15,
+            "median": 0.9161120000000018,
+            "p95": 5.323297,
+            "worst": 5.323297
+          },
+          "keyToSecondApplyEndMs": {
+            "n": 15,
+            "median": 1.4503710000000005,
+            "p95": 6.736443999999995,
+            "worst": 6.736443999999995
+          },
+          "keyToPostApplyRenderMs": {
+            "n": 15,
+            "median": 1.3998889999999982,
+            "p95": 8.767185000000001,
+            "worst": 8.767185000000001
+          },
+          "keyToPostApplySwapMs": {
+            "n": 15,
+            "median": 1.5329999999999977,
+            "p95": 8.842628999999999,
+            "worst": 8.842628999999999
+          }
+        }
+      },
+      "matchedMedianSavedMs": {
+        "overall": {
+          "keyToRenderMs": 1.1163150000000002,
+          "keyToSwapCompleteMs": 1.0607039999999994,
+          "keyToFirstApplyMs": 0.34946299999999986,
+          "firstApplyToSecondSubmitMs": 0.260092000000002,
+          "keyToSecondApplyEndMs": 1.256814499999999,
+          "keyToPostApplyRenderMs": 1.1163150000000002,
+          "keyToPostApplySwapMs": 1.0607039999999994
+        },
+        "scrolling": {
+          "keyToRenderMs": 0.038629499999998984,
+          "keyToSwapCompleteMs": 0.018444999999999823,
+          "keyToFirstApplyMs": -0.16701900000000003,
+          "firstApplyToSecondSubmitMs": -0.42329600000000056,
+          "keyToSecondApplyEndMs": 0.003166500000000738,
+          "keyToPostApplyRenderMs": 0.038629499999998984,
+          "keyToPostApplySwapMs": 0.018444999999999823
+        },
+        "nonScrolling": {
+          "keyToRenderMs": 1.7631479999999993,
+          "keyToSwapCompleteMs": 1.7924439999999997,
+          "keyToFirstApplyMs": 0.4296849999999999,
+          "firstApplyToSecondSubmitMs": 1.1357410000000003,
+          "keyToSecondApplyEndMs": 1.846295999999997,
+          "keyToPostApplyRenderMs": 1.7631479999999993,
+          "keyToPostApplySwapMs": 1.7924439999999997
+        },
+        "stationaryShort": {
+          "keyToRenderMs": 2.250259,
+          "keyToSwapCompleteMs": 2.127296000000001,
+          "keyToFirstApplyMs": 0.3049629999999999,
+          "firstApplyToSecondSubmitMs": 1.3553699999999989,
+          "keyToSecondApplyEndMs": 2.2684819999999988,
+          "keyToPostApplyRenderMs": 2.250259,
+          "keyToPostApplySwapMs": 2.127296000000001
+        },
+        "stationaryWrapping": {
+          "keyToRenderMs": 1.3998889999999982,
+          "keyToSwapCompleteMs": 1.5329999999999977,
+          "keyToFirstApplyMs": 0.4654069999999999,
+          "firstApplyToSecondSubmitMs": 0.9161120000000018,
+          "keyToSecondApplyEndMs": 1.4503710000000005,
+          "keyToPostApplyRenderMs": 1.3998889999999982,
+          "keyToPostApplySwapMs": 1.5329999999999977
+        }
+      }
+    }
+  ],
+  "withinBuildLaunchMedianRangeMs": {
+    "control": {
+      "overall": {
+        "keyToRenderMs": 2.521759499999998,
+        "keyToSwapCompleteMs": 2.0338335,
+        "keyToFirstApplyMs": 0.1919814999999998,
+        "firstApplyToSecondSubmitMs": 1.2380180000000038,
+        "keyToSecondApplyEndMs": 2.523629500000002,
+        "keyToPostApplyRenderMs": 2.521759499999998,
+        "keyToPostApplySwapMs": 2.0338335
+      },
+      "scrolling": {
+        "keyToRenderMs": 0.6087600000000037,
+        "keyToSwapCompleteMs": 0.8200920000000025,
+        "keyToFirstApplyMs": 0.7445184999999999,
+        "firstApplyToSecondSubmitMs": 1.1587784999999968,
+        "keyToSecondApplyEndMs": 0.6030194999999985,
+        "keyToPostApplyRenderMs": 0.6087600000000037,
+        "keyToPostApplySwapMs": 0.8200920000000025
+      },
+      "nonScrolling": {
+        "keyToRenderMs": 2.933759499999997,
+        "keyToSwapCompleteMs": 3.171944500000002,
+        "keyToFirstApplyMs": 0.3249075000000001,
+        "firstApplyToSecondSubmitMs": 2.1523150000000015,
+        "keyToSecondApplyEndMs": 2.932537,
+        "keyToPostApplyRenderMs": 2.933759499999997,
+        "keyToPostApplySwapMs": 3.171944500000002
+      },
+      "stationaryShort": {
+        "keyToRenderMs": 0.9916300000000007,
+        "keyToSwapCompleteMs": 0.9226670000000006,
+        "keyToFirstApplyMs": 0.30270399999999986,
+        "firstApplyToSecondSubmitMs": 1.6707399999999986,
+        "keyToSecondApplyEndMs": 1.0166289999999982,
+        "keyToPostApplyRenderMs": 0.9916300000000007,
+        "keyToPostApplySwapMs": 0.9226670000000006
+      },
+      "stationaryWrapping": {
+        "keyToRenderMs": 1.5103700000000018,
+        "keyToSwapCompleteMs": 1.5423330000000028,
+        "keyToFirstApplyMs": 0.34711099999999995,
+        "firstApplyToSecondSubmitMs": 0.9314820000000026,
+        "keyToSecondApplyEndMs": 1.5150000000000006,
+        "keyToPostApplyRenderMs": 1.5103700000000018,
+        "keyToPostApplySwapMs": 1.5423330000000028
+      }
+    },
+    "candidate": {
+      "overall": {
+        "keyToRenderMs": 2.0750744999999995,
+        "keyToSwapCompleteMs": 2.3393160000000037,
+        "keyToFirstApplyMs": 0.06229700000000005,
+        "firstApplyToSecondSubmitMs": 2.5996474999999997,
+        "keyToSecondApplyEndMs": 2.078500500000004,
+        "keyToPostApplyRenderMs": 2.0750744999999995,
+        "keyToPostApplySwapMs": 2.3393160000000037
+      },
+      "scrolling": {
+        "keyToRenderMs": 1.4955744999999965,
+        "keyToSwapCompleteMs": 1.9767415000000028,
+        "keyToFirstApplyMs": 0.11868549999999978,
+        "firstApplyToSecondSubmitMs": 1.0389069999999982,
+        "keyToSecondApplyEndMs": 1.4900559999999956,
+        "keyToPostApplyRenderMs": 1.4955744999999965,
+        "keyToPostApplySwapMs": 1.9767415000000028
+      },
+      "nonScrolling": {
+        "keyToRenderMs": 4.625796000000001,
+        "keyToSwapCompleteMs": 4.175982000000001,
+        "keyToFirstApplyMs": 0.08559300000000025,
+        "firstApplyToSecondSubmitMs": 4.067221499999999,
+        "keyToSecondApplyEndMs": 4.856684999999999,
+        "keyToPostApplyRenderMs": 4.625796000000001,
+        "keyToPostApplySwapMs": 4.175982000000001
+      },
+      "stationaryShort": {
+        "keyToRenderMs": 2.7442600000000006,
+        "keyToSwapCompleteMs": 3.0911490000000015,
+        "keyToFirstApplyMs": 0.7763710000000001,
+        "firstApplyToSecondSubmitMs": 3.3863710000000005,
+        "keyToSecondApplyEndMs": 2.7901859999999985,
+        "keyToPostApplyRenderMs": 2.7442600000000006,
+        "keyToPostApplySwapMs": 3.0911490000000015
+      },
+      "stationaryWrapping": {
+        "keyToRenderMs": 2.3104820000000004,
+        "keyToSwapCompleteMs": 2.2403340000000007,
+        "keyToFirstApplyMs": 0.13085299999999966,
+        "firstApplyToSecondSubmitMs": 1.9559999999999995,
+        "keyToSecondApplyEndMs": 2.276814999999999,
+        "keyToPostApplyRenderMs": 2.3104820000000004,
+        "keyToPostApplySwapMs": 2.2403340000000007
+      }
+    }
+  },
+  "identicalArtifacts": false,
+  "excludedAttempts": [],
+  "firstVisibleHighlight": "UNMEASURED"
+}

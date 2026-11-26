@@ -1,0 +1,780 @@
+{
+  "publicCatalog": {
+    "blocks": [
+      {
+        "launches": {
+          "candidate": {
+            "deepRouteStatus": "PASS",
+            "deepRoutes": 6,
+            "firstTwoRights": [
+              {
+                "additionalEarlierCommits": 1,
+                "deviceKeyToFocusApplyMs": 222.4838,
+                "deviceKeyToProgramReceiveMs": 204.0418,
+                "keyOrdinal": 1,
+                "keyToLinkedContentApplyMs": 284.1845,
+                "linkedContentSwapDiagnosticMs": 285.8611,
+                "programReceiveToFocusSubmitMs": 18.1799
+              },
+              {
+                "additionalEarlierCommits": 0,
+                "deviceKeyToFocusApplyMs": 2.7972,
+                "deviceKeyToProgramReceiveMs": 1.1843,
+                "keyOrdinal": 2,
+                "keyToLinkedContentApplyMs": 56.8898,
+                "linkedContentSwapDiagnosticMs": 58.6748,
+                "programReceiveToFocusSubmitMs": 1.3918
+              }
+            ],
+            "firstVisibleHighlight": "UNMEASURED",
+            "path": "direction-call-fusion-public-02-candidate",
+            "zipSha256": "6c908bb5e875b720575bdb007606f0185c7306f6b0152c652f7f1dc15d16cf22"
+          },
+          "control": {
+            "missingEndpoint": "Developer channel termination did not settle before input",
+            "path": "direction-call-fusion-public-01-control"
+          }
+        },
+        "order": [
+          "control",
+          "candidate"
+        ]
+      },
+      {
+        "firstRightSavedMs": {
+          "deviceKeyToFocusApplyMs": -67.23000000000002,
+          "deviceKeyToProgramReceiveMs": -71.17429999999999,
+          "programReceiveToFocusSubmitMs": 3.9299
+        },
+        "launches": {
+          "candidate": {
+            "deepRouteStatus": "PASS",
+            "deepRoutes": 6,
+            "firstTwoRights": [
+              {
+                "additionalEarlierCommits": 1,
+                "deviceKeyToFocusApplyMs": 323.8206,
+                "deviceKeyToProgramReceiveMs": 305.4147,
+                "keyOrdinal": 1,
+                "linkedContentEndpoint": "No linked content swap before next key",
+                "programReceiveToFocusSubmitMs": 18.1538
+              },
+              {
+                "additionalEarlierCommits": 1,
+                "deviceKeyToFocusApplyMs": 31.3365,
+                "deviceKeyToProgramReceiveMs": 29.7751,
+                "keyOrdinal": 2,
+                "keyToLinkedContentApplyMs": 85.4913,
+                "linkedContentSwapDiagnosticMs": 87.1815,
+                "programReceiveToFocusSubmitMs": 1.3086
+              }
+            ],
+            "firstVisibleHighlight": "UNMEASURED",
+            "path": "direction-call-fusion-public-03-candidate",
+            "zipSha256": "6c908bb5e875b720575bdb007606f0185c7306f6b0152c652f7f1dc15d16cf22"
+          },
+          "control": {
+            "deepRouteStatus": "PASS",
+            "deepRoutes": 6,
+            "firstTwoRights": [
+              {
+                "additionalEarlierCommits": 1,
+                "deviceKeyToFocusApplyMs": 256.5906,
+                "deviceKeyToProgramReceiveMs": 234.2404,
+                "keyOrdinal": 1,
+                "keyToLinkedContentApplyMs": 318.7218,
+                "linkedContentSwapDiagnosticMs": 320.4544,
+                "programReceiveToFocusSubmitMs": 22.0837
+              },
+              {
+                "additionalEarlierCommits": 0,
+                "deviceKeyToFocusApplyMs": 2.8773,
+                "deviceKeyToProgramReceiveMs": 1.2744,
+                "keyOrdinal": 2,
+                "keyToLinkedContentApplyMs": 56.3841,
+                "linkedContentSwapDiagnosticMs": 58.0454,
+                "programReceiveToFocusSubmitMs": 1.3856
+              }
+            ],
+            "firstVisibleHighlight": "UNMEASURED",
+            "path": "direction-call-fusion-public-04-control",
+            "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b"
+          }
+        },
+        "order": [
+          "candidate",
+          "control"
+        ]
+      },
+      {
+        "firstRightSavedMs": {
+          "deviceKeyToFocusApplyMs": 22.866999999999962,
+          "deviceKeyToProgramReceiveMs": 19.295300000000026,
+          "programReceiveToFocusSubmitMs": 3.5516000000000005
+        },
+        "launches": {
+          "candidate": {
+            "deepRouteStatus": "PASS",
+            "deepRoutes": 6,
+            "firstTwoRights": [
+              {
+                "additionalEarlierCommits": 1,
+                "deviceKeyToFocusApplyMs": 274.7769,
+                "deviceKeyToProgramReceiveMs": 255.9863,
+                "keyOrdinal": 1,
+                "keyToLinkedContentApplyMs": 337.4624,
+                "linkedContentSwapDiagnosticMs": 339.2317,
+                "programReceiveToFocusSubmitMs": 18.535
+              },
+              {
+                "additionalEarlierCommits": 0,
+                "deviceKeyToFocusApplyMs": 3.0002,
+                "deviceKeyToProgramReceiveMs": 1.3288,
+                "keyOrdinal": 2,
+                "keyToLinkedContentApplyMs": 58.7185,
+                "linkedContentSwapDiagnosticMs": 60.463,
+                "programReceiveToFocusSubmitMs": 1.4531
+              }
+            ],
+            "firstVisibleHighlight": "UNMEASURED",
+            "path": "direction-call-fusion-public-06-candidate",
+            "zipSha256": "6c908bb5e875b720575bdb007606f0185c7306f6b0152c652f7f1dc15d16cf22"
+          },
+          "control": {
+            "deepRouteStatus": "PASS",
+            "deepRoutes": 6,
+            "firstTwoRights": [
+              {
+                "additionalEarlierCommits": 1,
+                "deviceKeyToFocusApplyMs": 297.6439,
+                "deviceKeyToProgramReceiveMs": 275.2816,
+                "keyOrdinal": 1,
+                "linkedContentEndpoint": "No linked content swap before next key",
+                "programReceiveToFocusSubmitMs": 22.0866
+              },
+              {
+                "additionalEarlierCommits": 1,
+                "deviceKeyToFocusApplyMs": 5.2016,
+                "deviceKeyToProgramReceiveMs": 3.7536,
+                "keyOrdinal": 2,
+                "keyToLinkedContentApplyMs": 59.7929,
+                "linkedContentSwapDiagnosticMs": 61.4559,
+                "programReceiveToFocusSubmitMs": 1.2503
+              }
+            ],
+            "firstVisibleHighlight": "UNMEASURED",
+            "path": "direction-call-fusion-public-05-control",
+            "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b"
+          }
+        },
+        "order": [
+          "control",
+          "candidate"
+        ]
+      }
+    ],
+    "endpoint": "Regular public catalog. SDK transport and entry; linked content swap is diagnostic.",
+    "firstVisibleHighlight": "UNMEASURED"
+  },
+  "markedFirstDown": [
+    {
+      "identity": {
+        "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "markedZipSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
+        "changed": [
+          "source/compiled/index.js"
+        ]
+      },
+      "moves": [
+        {
+          "key": "down",
+          "deviceKeyToJsDeliveryMs": 8.7038,
+          "sdkReceiptToJsDeliveryMs": 6.5242,
+          "phaseDurationsMs": {
+            "key.delivery -> key.session": 4.8466,
+            "key.session -> key.normalized": 0.0916,
+            "key.normalized -> key.adapter": 0.0441,
+            "key.adapter -> key.application": 0.0412,
+            "key.application -> input.dispatch": 4.3651,
+            "input.dispatch -> input.direction": 3.9336,
+            "input.direction -> react.sync.enter": 0.0348,
+            "react.sync.enter -> react.sync.batch": 0.0254,
+            "react.sync.batch -> input.observers": 2.9961,
+            "input.observers -> input.afterObservers": 0.0407,
+            "input.afterObservers -> focus.search": 3.1663,
+            "focus.search -> focus.request": 5.2474,
+            "focus.request -> key.return": 0.3147
+          }
+        },
+        {
+          "key": "down",
+          "deviceKeyToJsDeliveryMs": 2.0592,
+          "sdkReceiptToJsDeliveryMs": 0.232,
+          "phaseDurationsMs": {
+            "key.delivery -> key.session": 0.0507,
+            "key.session -> key.normalized": 0.0429,
+            "key.normalized -> key.adapter": 0.0413,
+            "key.adapter -> key.application": 0.0341,
+            "key.application -> input.dispatch": 0.0347,
+            "input.dispatch -> input.direction": 0.0442,
+            "input.direction -> react.sync.enter": 0.1112,
+            "react.sync.enter -> react.sync.batch": 0.0446,
+            "react.sync.batch -> input.observers": 0.0434,
+            "input.observers -> input.afterObservers": 0.0378,
+            "input.afterObservers -> focus.search": 0.046,
+            "focus.search -> focus.request": 0.5648,
+            "focus.request -> key.return": 0.3467
+          }
+        }
+      ]
+    },
+    {
+      "identity": {
+        "exactZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+        "markedZipSha256": "36aff0195dd8817eab696d3be24ba14d5c3236a773466fd7bc748dc03887bde6",
+        "changed": [
+          "source/compiled/index.js"
+        ]
+      },
+      "moves": [
+        {
+          "key": "down",
+          "deviceKeyToJsDeliveryMs": 7.8815,
+          "sdkReceiptToJsDeliveryMs": 5.775,
+          "phaseDurationsMs": {
+            "key.delivery -> key.session": 4.8435,
+            "key.session -> key.normalized": 0.0641,
+            "key.normalized -> key.adapter": 0.0432,
+            "key.adapter -> key.application": 0.0408,
+            "key.application -> input.dispatch": 6.4596,
+            "input.dispatch -> input.direction": 0.0689,
+            "input.direction -> react.sync.enter": 0.0431,
+            "react.sync.enter -> react.sync.batch": 0.0399,
+            "react.sync.batch -> input.observers": 5.1447,
+            "input.observers -> input.afterObservers": 0.0426,
+            "input.afterObservers -> focus.search": 0.0344,
+            "focus.search -> focus.request": 5.4075,
+            "focus.request -> key.return": 0.2878
+          }
+        },
+        {
+          "key": "down",
+          "deviceKeyToJsDeliveryMs": 2.0646,
+          "sdkReceiptToJsDeliveryMs": 0.1945,
+          "phaseDurationsMs": {
+            "key.delivery -> key.session": 0.0816,
+            "key.session -> key.normalized": 0.0474,
+            "key.normalized -> key.adapter": 0.0403,
+            "key.adapter -> key.application": 0.0335,
+            "key.application -> input.dispatch": 0.0347,
+            "input.dispatch -> input.direction": 0.0406,
+            "input.direction -> react.sync.enter": 0.0376,
+            "react.sync.enter -> react.sync.batch": 0.0402,
+            "react.sync.batch -> input.observers": 0.0422,
+            "input.observers -> input.afterObservers": 0.0373,
+            "input.afterObservers -> focus.search": 0.0441,
+            "focus.search -> focus.request": 0.5411,
+            "focus.request -> key.return": 0.3466
+          }
+        }
+      ]
+    },
+    {
+      "identity": {
+        "exactZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+        "markedZipSha256": "36aff0195dd8817eab696d3be24ba14d5c3236a773466fd7bc748dc03887bde6",
+        "changed": [
+          "source/compiled/index.js"
+        ]
+      },
+      "moves": [
+        {
+          "key": "down",
+          "deviceKeyToJsDeliveryMs": 7.8777,
+          "sdkReceiptToJsDeliveryMs": 5.7097,
+          "phaseDurationsMs": {
+            "key.delivery -> key.session": 4.8023,
+            "key.session -> key.normalized": 0.0659,
+            "key.normalized -> key.adapter": 0.0439,
+            "key.adapter -> key.application": 0.0411,
+            "key.application -> input.dispatch": 6.4293,
+            "input.dispatch -> input.direction": 0.0689,
+            "input.direction -> react.sync.enter": 0.0427,
+            "react.sync.enter -> react.sync.batch": 0.0393,
+            "react.sync.batch -> input.observers": 4.2953,
+            "input.observers -> input.afterObservers": 0.037,
+            "input.afterObservers -> focus.search": 0.0335,
+            "focus.search -> focus.request": 5.2681,
+            "focus.request -> key.return": 0.2601
+          }
+        },
+        {
+          "key": "down",
+          "deviceKeyToJsDeliveryMs": 1.4727,
+          "sdkReceiptToJsDeliveryMs": 0.1548,
+          "phaseDurationsMs": {
+            "key.delivery -> key.session": 0.031,
+            "key.session -> key.normalized": 0.0285,
+            "key.normalized -> key.adapter": 0.0249,
+            "key.adapter -> key.application": 0.0206,
+            "key.application -> input.dispatch": 0.0229,
+            "input.dispatch -> input.direction": 0.0267,
+            "input.direction -> react.sync.enter": 0.023,
+            "react.sync.enter -> react.sync.batch": 0.0264,
+            "react.sync.batch -> input.observers": 0.0269,
+            "input.observers -> input.afterObservers": 0.0227,
+            "input.afterObservers -> focus.search": 0.0278,
+            "focus.search -> focus.request": 0.3568,
+            "focus.request -> key.return": 0.2269
+          }
+        }
+      ]
+    },
+    {
+      "identity": {
+        "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "markedZipSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
+        "changed": [
+          "source/compiled/index.js"
+        ]
+      },
+      "moves": [
+        {
+          "key": "down",
+          "deviceKeyToJsDeliveryMs": 5.185,
+          "sdkReceiptToJsDeliveryMs": 3.7787,
+          "phaseDurationsMs": {
+            "key.delivery -> key.session": 2.8992,
+            "key.session -> key.normalized": 0.0409,
+            "key.normalized -> key.adapter": 0.0267,
+            "key.adapter -> key.application": 0.026,
+            "key.application -> input.dispatch": 2.6219,
+            "input.dispatch -> input.direction": 3.0669,
+            "input.direction -> react.sync.enter": 0.0318,
+            "react.sync.enter -> react.sync.batch": 0.0243,
+            "react.sync.batch -> input.observers": 2.997,
+            "input.observers -> input.afterObservers": 0.0372,
+            "input.afterObservers -> focus.search": 2.9554,
+            "focus.search -> focus.request": 4.8002,
+            "focus.request -> key.return": 0.2775
+          }
+        },
+        {
+          "key": "down",
+          "deviceKeyToJsDeliveryMs": 1.4287,
+          "sdkReceiptToJsDeliveryMs": 0.1473,
+          "phaseDurationsMs": {
+            "key.delivery -> key.session": 0.0544,
+            "key.session -> key.normalized": 0.0277,
+            "key.normalized -> key.adapter": 0.0269,
+            "key.adapter -> key.application": 0.0206,
+            "key.application -> input.dispatch": 0.0216,
+            "input.dispatch -> input.direction": 0.0284,
+            "input.direction -> react.sync.enter": 0.0227,
+            "react.sync.enter -> react.sync.batch": 0.0253,
+            "react.sync.batch -> input.observers": 0.027,
+            "input.observers -> input.afterObservers": 0.0234,
+            "input.afterObservers -> focus.search": 0.0299,
+            "focus.search -> focus.request": 0.3357,
+            "focus.request -> key.return": 0.236
+          }
+        }
+      ]
+    }
+  ],
+  "pacedPhaseDifferences": [
+    {
+      "order": [
+        "control",
+        "candidate"
+      ],
+      "firstDown": {
+        "route": "route-2",
+        "keyToFirstApplyMs": 5.077148999999999,
+        "firstApplyToRequiredSubmitMs": -0.7129999999999974,
+        "requiredSubmitToApplyEndMs": -0.002926000000000012,
+        "requiredApplyToRenderStartMs": 0.026888999999999996,
+        "eligibleRenderToSwapCompleteMs": -0.01733399999999996,
+        "keyToPostApplySwapMs": 4.370778000000001
+      },
+      "laterDownMatchedMedian": {
+        "keyToFirstApplyMs": 0.11779550000000016,
+        "firstApplyToRequiredSubmitMs": 1.5920930000000002,
+        "requiredSubmitToApplyEndMs": -0.0006665000000000004,
+        "requiredApplyToRenderStartMs": 0.017259000000000004,
+        "eligibleRenderToSwapCompleteMs": -0.05466650000000001,
+        "keyToPostApplySwapMs": 2.372981000000001
+      },
+      "eachMove": [
+        {
+          "route": "route-2",
+          "keyToFirstApplyMs": 5.077148999999999,
+          "firstApplyToRequiredSubmitMs": -0.7129999999999974,
+          "requiredSubmitToApplyEndMs": -0.002926000000000012,
+          "requiredApplyToRenderStartMs": 0.026888999999999996,
+          "eligibleRenderToSwapCompleteMs": -0.01733399999999996,
+          "keyToPostApplySwapMs": 4.370778000000001
+        },
+        {
+          "route": "route-3",
+          "keyToFirstApplyMs": 0.7311849999999995,
+          "firstApplyToRequiredSubmitMs": 3.834333000000001,
+          "requiredSubmitToApplyEndMs": -0.011518,
+          "requiredApplyToRenderStartMs": -0.016036999999999996,
+          "eligibleRenderToSwapCompleteMs": -0.06096299999999999,
+          "keyToPostApplySwapMs": 4.477
+        },
+        {
+          "route": "route-4",
+          "keyToFirstApplyMs": 0.17144499999999985,
+          "firstApplyToRequiredSubmitMs": 5.770630000000001,
+          "requiredSubmitToApplyEndMs": 0.018221999999999988,
+          "requiredApplyToRenderStartMs": 0.07203699999999999,
+          "eligibleRenderToSwapCompleteMs": 0.006518000000000024,
+          "keyToPostApplySwapMs": 6.038852000000002
+        },
+        {
+          "route": "route-5",
+          "keyToFirstApplyMs": 0.12203600000000003,
+          "firstApplyToRequiredSubmitMs": 2.443593,
+          "requiredSubmitToApplyEndMs": 0.0015189999999999926,
+          "requiredApplyToRenderStartMs": 1.547703,
+          "eligibleRenderToSwapCompleteMs": -0.10740700000000003,
+          "keyToPostApplySwapMs": 4.007444000000003
+        },
+        {
+          "route": "route-6",
+          "keyToFirstApplyMs": 0.10422300000000018,
+          "firstApplyToRequiredSubmitMs": -0.49496400000000307,
+          "requiredSubmitToApplyEndMs": 0.378371,
+          "requiredApplyToRenderStartMs": -0.001629000000000002,
+          "eligibleRenderToSwapCompleteMs": -0.048370000000000024,
+          "keyToPostApplySwapMs": -0.06236900000000034
+        },
+        {
+          "route": "route-7",
+          "keyToFirstApplyMs": 0.05999999999999961,
+          "firstApplyToRequiredSubmitMs": 0.7405930000000005,
+          "requiredSubmitToApplyEndMs": -0.032740000000000005,
+          "requiredApplyToRenderStartMs": 0.032740000000000005,
+          "eligibleRenderToSwapCompleteMs": -0.06207499999999999,
+          "keyToPostApplySwapMs": 0.7385179999999991
+        },
+        {
+          "route": "route-8",
+          "keyToFirstApplyMs": 0.1135550000000003,
+          "firstApplyToRequiredSubmitMs": 0.16477799999999831,
+          "requiredSubmitToApplyEndMs": -0.0028519999999999934,
+          "requiredApplyToRenderStartMs": 0.0017780000000000018,
+          "eligibleRenderToSwapCompleteMs": 0.0009259999999999824,
+          "keyToPostApplySwapMs": 0.27818500000000057
+        }
+      ]
+    },
+    {
+      "order": [
+        "candidate",
+        "control"
+      ],
+      "firstDown": {
+        "route": "route-2",
+        "keyToFirstApplyMs": 9.290592999999998,
+        "firstApplyToRequiredSubmitMs": 0.04963000000000051,
+        "requiredSubmitToApplyEndMs": -0.0040000000000000036,
+        "requiredApplyToRenderStartMs": 0.0011849999999999916,
+        "eligibleRenderToSwapCompleteMs": -0.005148000000000041,
+        "keyToPostApplySwapMs": 9.332260000000005
+      },
+      "laterDownMatchedMedian": {
+        "keyToFirstApplyMs": 0.3843884999999998,
+        "firstApplyToRequiredSubmitMs": 2.4675189999999994,
+        "requiredSubmitToApplyEndMs": -0.017203999999999997,
+        "requiredApplyToRenderStartMs": -0.0041479999999999954,
+        "eligibleRenderToSwapCompleteMs": -0.013739999999999974,
+        "keyToPostApplySwapMs": 2.821536
+      },
+      "eachMove": [
+        {
+          "route": "route-2",
+          "keyToFirstApplyMs": 9.290592999999998,
+          "firstApplyToRequiredSubmitMs": 0.04963000000000051,
+          "requiredSubmitToApplyEndMs": -0.0040000000000000036,
+          "requiredApplyToRenderStartMs": 0.0011849999999999916,
+          "eligibleRenderToSwapCompleteMs": -0.005148000000000041,
+          "keyToPostApplySwapMs": 9.332260000000005
+        },
+        {
+          "route": "route-3",
+          "keyToFirstApplyMs": 0.5089989999999998,
+          "firstApplyToRequiredSubmitMs": 3.354852000000001,
+          "requiredSubmitToApplyEndMs": -0.027480999999999978,
+          "requiredApplyToRenderStartMs": -0.015593000000000003,
+          "eligibleRenderToSwapCompleteMs": -0.04463000000000006,
+          "keyToPostApplySwapMs": 3.776146999999998
+        },
+        {
+          "route": "route-4",
+          "keyToFirstApplyMs": 0.024480999999999753,
+          "firstApplyToRequiredSubmitMs": 0.32470400000000055,
+          "requiredSubmitToApplyEndMs": -0.0008140000000000092,
+          "requiredApplyToRenderStartMs": -0.0036299999999999943,
+          "eligibleRenderToSwapCompleteMs": -0.045962999999999976,
+          "keyToPostApplySwapMs": 0.29877799999999866
+        },
+        {
+          "route": "route-5",
+          "keyToFirstApplyMs": 1.1867779999999999,
+          "firstApplyToRequiredSubmitMs": 4.009222000000001,
+          "requiredSubmitToApplyEndMs": -0.012741000000000002,
+          "requiredApplyToRenderStartMs": 0.030370999999999995,
+          "eligibleRenderToSwapCompleteMs": -0.020332999999999934,
+          "keyToPostApplySwapMs": 5.193297000000001
+        },
+        {
+          "route": "route-6",
+          "keyToFirstApplyMs": 1.486777,
+          "firstApplyToRequiredSubmitMs": 6.848593000000001,
+          "requiredSubmitToApplyEndMs": -0.028741000000000017,
+          "requiredApplyToRenderStartMs": 0.040185,
+          "eligibleRenderToSwapCompleteMs": -0.0071470000000000145,
+          "keyToPostApplySwapMs": 8.339666999999999
+        },
+        {
+          "route": "route-7",
+          "keyToFirstApplyMs": 0.1143329999999998,
+          "firstApplyToRequiredSubmitMs": 1.5801859999999976,
+          "requiredSubmitToApplyEndMs": 0.011554999999999996,
+          "requiredApplyToRenderStartMs": -0.0046659999999999965,
+          "eligibleRenderToSwapCompleteMs": 0.16551699999999991,
+          "keyToPostApplySwapMs": 1.866925000000002
+        },
+        {
+          "route": "route-8",
+          "keyToFirstApplyMs": 0.25977799999999984,
+          "firstApplyToRequiredSubmitMs": -5.442739999999997,
+          "requiredSubmitToApplyEndMs": -0.021666999999999992,
+          "requiredApplyToRenderStartMs": -0.013741000000000003,
+          "eligibleRenderToSwapCompleteMs": 0.08418599999999998,
+          "keyToPostApplySwapMs": -5.134184000000001
+        }
+      ]
+    },
+    {
+      "order": [
+        "control",
+        "candidate"
+      ],
+      "firstDown": {
+        "route": "route-2",
+        "keyToFirstApplyMs": 1.4724819999999994,
+        "firstApplyToRequiredSubmitMs": 0.243703,
+        "requiredSubmitToApplyEndMs": 0.0015560000000000018,
+        "requiredApplyToRenderStartMs": -0.019739999999999994,
+        "eligibleRenderToSwapCompleteMs": 0.022850999999999955,
+        "keyToPostApplySwapMs": 1.7208520000000007
+      },
+      "laterDownMatchedMedian": {
+        "keyToFirstApplyMs": -0.01163000000000003,
+        "firstApplyToRequiredSubmitMs": 0.6504635000000007,
+        "requiredSubmitToApplyEndMs": -0.0035924999999999985,
+        "requiredApplyToRenderStartMs": -0.023481500000000006,
+        "eligibleRenderToSwapCompleteMs": 0.02805550000000001,
+        "keyToPostApplySwapMs": 0.6679445000000008
+      },
+      "eachMove": [
+        {
+          "route": "route-2",
+          "keyToFirstApplyMs": 1.4724819999999994,
+          "firstApplyToRequiredSubmitMs": 0.243703,
+          "requiredSubmitToApplyEndMs": 0.0015560000000000018,
+          "requiredApplyToRenderStartMs": -0.019739999999999994,
+          "eligibleRenderToSwapCompleteMs": 0.022850999999999955,
+          "keyToPostApplySwapMs": 1.7208520000000007
+        },
+        {
+          "route": "route-3",
+          "keyToFirstApplyMs": -0.23829699999999976,
+          "firstApplyToRequiredSubmitMs": 0.21014900000000125,
+          "requiredSubmitToApplyEndMs": -0.00881499999999999,
+          "requiredApplyToRenderStartMs": -0.0033340000000000036,
+          "eligibleRenderToSwapCompleteMs": 0.0024450000000000305,
+          "keyToPostApplySwapMs": -0.037852000000000885
+        },
+        {
+          "route": "route-4",
+          "keyToFirstApplyMs": -0.07699999999999996,
+          "firstApplyToRequiredSubmitMs": 3.734815000000001,
+          "requiredSubmitToApplyEndMs": 0.032445,
+          "requiredApplyToRenderStartMs": -0.032185000000000005,
+          "eligibleRenderToSwapCompleteMs": -0.070222,
+          "keyToPostApplySwapMs": 3.587852999999999
+        },
+        {
+          "route": "route-5",
+          "keyToFirstApplyMs": 0.6815190000000002,
+          "firstApplyToRequiredSubmitMs": 7.854998999999999,
+          "requiredSubmitToApplyEndMs": -0.056887999999999994,
+          "requiredApplyToRenderStartMs": -0.122593,
+          "eligibleRenderToSwapCompleteMs": 0.41825899999999994,
+          "keyToPostApplySwapMs": 8.775296
+        },
+        {
+          "route": "route-6",
+          "keyToFirstApplyMs": -0.12385199999999985,
+          "firstApplyToRequiredSubmitMs": 0.9925940000000004,
+          "requiredSubmitToApplyEndMs": -0.0004820000000000102,
+          "requiredApplyToRenderStartMs": 0.009223000000000002,
+          "eligibleRenderToSwapCompleteMs": 0.05366599999999999,
+          "keyToPostApplySwapMs": 0.9311490000000013
+        },
+        {
+          "route": "route-7",
+          "keyToFirstApplyMs": 0.07418499999999995,
+          "firstApplyToRequiredSubmitMs": 0.3083330000000011,
+          "requiredSubmitToApplyEndMs": -0.005333000000000004,
+          "requiredApplyToRenderStartMs": -0.034519,
+          "eligibleRenderToSwapCompleteMs": 0.062074000000000074,
+          "keyToPostApplySwapMs": 0.4047400000000003
+        },
+        {
+          "route": "route-8",
+          "keyToFirstApplyMs": 0.0537399999999999,
+          "firstApplyToRequiredSubmitMs": -0.17133300000000062,
+          "requiredSubmitToApplyEndMs": -0.0018519999999999925,
+          "requiredApplyToRenderStartMs": -0.014778000000000006,
+          "eligibleRenderToSwapCompleteMs": -0.02785099999999996,
+          "keyToPostApplySwapMs": -0.1620740000000005
+        }
+      ]
+    },
+    {
+      "order": [
+        "candidate",
+        "control"
+      ],
+      "firstDown": {
+        "route": "route-2",
+        "keyToFirstApplyMs": 5.959887999999999,
+        "firstApplyToRequiredSubmitMs": -1.30837,
+        "requiredSubmitToApplyEndMs": -0.008740999999999999,
+        "requiredApplyToRenderStartMs": -0.0027770000000000017,
+        "eligibleRenderToSwapCompleteMs": 0.006518000000000024,
+        "keyToPostApplySwapMs": 4.646518
+      },
+      "laterDownMatchedMedian": {
+        "keyToFirstApplyMs": 0.15237049999999996,
+        "firstApplyToRequiredSubmitMs": 3.009313999999998,
+        "requiredSubmitToApplyEndMs": 0.011519000000000001,
+        "requiredApplyToRenderStartMs": -0.002777500000000002,
+        "eligibleRenderToSwapCompleteMs": -0.0014624999999999777,
+        "keyToPostApplySwapMs": 3.7539265000000004
+      },
+      "eachMove": [
+        {
+          "route": "route-2",
+          "keyToFirstApplyMs": 5.959887999999999,
+          "firstApplyToRequiredSubmitMs": -1.30837,
+          "requiredSubmitToApplyEndMs": -0.008740999999999999,
+          "requiredApplyToRenderStartMs": -0.0027770000000000017,
+          "eligibleRenderToSwapCompleteMs": 0.006518000000000024,
+          "keyToPostApplySwapMs": 4.646518
+        },
+        {
+          "route": "route-3",
+          "keyToFirstApplyMs": 0.24396299999999993,
+          "firstApplyToRequiredSubmitMs": -0.0683700000000016,
+          "requiredSubmitToApplyEndMs": -0.008482000000000003,
+          "requiredApplyToRenderStartMs": -0.0008150000000000032,
+          "eligibleRenderToSwapCompleteMs": -0.07940800000000003,
+          "keyToPostApplySwapMs": 0.08688800000000185
+        },
+        {
+          "route": "route-4",
+          "keyToFirstApplyMs": 0.15455700000000006,
+          "firstApplyToRequiredSubmitMs": 0.11033199999999965,
+          "requiredSubmitToApplyEndMs": 0.008964,
+          "requiredApplyToRenderStartMs": 0.007332000000000005,
+          "eligibleRenderToSwapCompleteMs": 1.4022230000000002,
+          "keyToPostApplySwapMs": 1.683408
+        },
+        {
+          "route": "route-5",
+          "keyToFirstApplyMs": 0.15018399999999987,
+          "firstApplyToRequiredSubmitMs": -1.709741000000001,
+          "requiredSubmitToApplyEndMs": 0.6545190000000001,
+          "requiredApplyToRenderStartMs": -0.004740000000000001,
+          "eligibleRenderToSwapCompleteMs": 0.04174,
+          "keyToPostApplySwapMs": -0.8680379999999985
+        },
+        {
+          "route": "route-6",
+          "keyToFirstApplyMs": -0.14988899999999994,
+          "firstApplyToRequiredSubmitMs": 7.253038,
+          "requiredSubmitToApplyEndMs": 1.052221,
+          "requiredApplyToRenderStartMs": -0.027852000000000002,
+          "eligibleRenderToSwapCompleteMs": -0.021961999999999926,
+          "keyToPostApplySwapMs": 8.105556
+        },
+        {
+          "route": "route-7",
+          "keyToFirstApplyMs": 1.043482,
+          "firstApplyToRequiredSubmitMs": 7.430184999999998,
+          "requiredSubmitToApplyEndMs": 0.014074000000000003,
+          "requiredApplyToRenderStartMs": 0.012258999999999999,
+          "eligibleRenderToSwapCompleteMs": -0.111518,
+          "keyToPostApplySwapMs": 8.388482
+        },
+        {
+          "route": "route-8",
+          "keyToFirstApplyMs": -0.10055499999999995,
+          "firstApplyToRequiredSubmitMs": 5.908295999999996,
+          "requiredSubmitToApplyEndMs": 0.0027409999999999934,
+          "requiredApplyToRenderStartMs": -0.005074000000000002,
+          "eligibleRenderToSwapCompleteMs": 0.01903699999999997,
+          "keyToPostApplySwapMs": 5.824445000000001
+        }
+      ]
+    }
+  ],
+  "consumerIdentities": {
+    "shelf": {
+      "retainedZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+      "trialZipSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+      "unchangedImageAndFontMembers": 12,
+      "differentSameNamedMembers": [
+        "manifest",
+        "metafile.json",
+        "source/compiled/index.js",
+        "source/compiled/index.js.map"
+      ],
+      "retainedOnly": [],
+      "trialOnly": []
+    },
+    "holdout": {
+      "retainedZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "trialZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+      "unchangedImageAndFontMembers": 13,
+      "differentSameNamedMembers": [
+        "manifest",
+        "metafile.json",
+        "source/compiled/index.js",
+        "source/compiled/index.js.map"
+      ],
+      "retainedOnly": [],
+      "trialOnly": []
+    },
+    "public-catalog": {
+      "retainedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+      "trialZipSha256": "6c908bb5e875b720575bdb007606f0185c7306f6b0152c652f7f1dc15d16cf22",
+      "unchangedImageAndFontMembers": 13,
+      "differentSameNamedMembers": [
+        "manifest",
+        "metafile.json",
+        "source/compiled/index.js",
+        "source/compiled/index.js.map"
+      ],
+      "retainedOnly": [],
+      "trialOnly": []
+    }
+  }
+}

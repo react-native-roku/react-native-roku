@@ -1,0 +1,204 @@
+{
+  "delayMs": 0,
+  "blocks": [
+    {
+      "order": [
+        "control",
+        "candidate"
+      ],
+      "savedMs": {
+        "hostLaunchToReadyObservationMs": 57.395000999999866,
+        "hostLaunchToFirstDestinationObservationMs": -24.187041000000136,
+        "hostReadyToFirstDestinationObservationMs": -81.582042,
+        "firstKeyToProgramReceiveMs": 75.1122,
+        "firstProgramReceiveToFocusSubmitMs": -126.9791,
+        "firstKeyToLinkedFocusApplyMs": -53.32639999999999,
+        "secondKeyToLinkedFocusApplyMs": 0.03589999999999982,
+        "firstDiagnosticLastApplySwapMs": -53.244
+      },
+      "launches": {
+        "control": {
+          "path": "../device/direction-call-fusion-immediate-01-control",
+          "observations": {
+            "hostLaunchToReadyObservationMs": 7468.185084,
+            "hostLaunchToFirstDestinationObservationMs": 7601.69,
+            "hostReadyToFirstDestinationObservationMs": 133.50491599999987,
+            "firstKeyToProgramReceiveMs": 88.2001,
+            "firstProgramReceiveToFocusSubmitMs": 22.6289,
+            "firstKeyToLinkedFocusApplyMs": 111.081,
+            "secondKeyToLinkedFocusApplyMs": 3.3546,
+            "firstDiagnosticLastApplySwapMs": 133.2942
+          }
+        },
+        "candidate": {
+          "path": "../device/direction-call-fusion-immediate-02-candidate",
+          "observations": {
+            "hostLaunchToReadyObservationMs": 7410.790083,
+            "hostLaunchToFirstDestinationObservationMs": 7625.877041,
+            "hostReadyToFirstDestinationObservationMs": 215.08695799999987,
+            "firstKeyToProgramReceiveMs": 13.0879,
+            "firstProgramReceiveToFocusSubmitMs": 149.608,
+            "firstKeyToLinkedFocusApplyMs": 164.4074,
+            "secondKeyToLinkedFocusApplyMs": 3.3187,
+            "firstDiagnosticLastApplySwapMs": 186.5382
+          }
+        }
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "control"
+      ],
+      "savedMs": {
+        "hostLaunchToReadyObservationMs": 240.46958300000006,
+        "hostLaunchToFirstDestinationObservationMs": 238.97287499999948,
+        "hostReadyToFirstDestinationObservationMs": -1.4967080000005808,
+        "firstKeyToProgramReceiveMs": -32.80970000000001,
+        "firstProgramReceiveToFocusSubmitMs": 5.294499999999999,
+        "firstKeyToLinkedFocusApplyMs": -27.523200000000003,
+        "secondKeyToLinkedFocusApplyMs": 1.2457000000000003,
+        "firstDiagnosticLastApplySwapMs": -27.622600000000006
+      },
+      "launches": {
+        "candidate": {
+          "path": "../device/direction-call-fusion-immediate-03-candidate",
+          "observations": {
+            "hostLaunchToReadyObservationMs": 7612.387417,
+            "hostLaunchToFirstDestinationObservationMs": 7835.663709,
+            "hostReadyToFirstDestinationObservationMs": 223.27629200000047,
+            "firstKeyToProgramReceiveMs": 130.3257,
+            "firstProgramReceiveToFocusSubmitMs": 19.4128,
+            "firstKeyToLinkedFocusApplyMs": 149.9848,
+            "secondKeyToLinkedFocusApplyMs": 2.1757,
+            "firstDiagnosticLastApplySwapMs": 172.2075
+          }
+        },
+        "control": {
+          "path": "../device/direction-call-fusion-immediate-04-control",
+          "observations": {
+            "hostLaunchToReadyObservationMs": 7852.857,
+            "hostLaunchToFirstDestinationObservationMs": 8074.636584,
+            "hostReadyToFirstDestinationObservationMs": 221.7795839999999,
+            "firstKeyToProgramReceiveMs": 97.516,
+            "firstProgramReceiveToFocusSubmitMs": 24.7073,
+            "firstKeyToLinkedFocusApplyMs": 122.4616,
+            "secondKeyToLinkedFocusApplyMs": 3.4214,
+            "firstDiagnosticLastApplySwapMs": 144.5849
+          }
+        }
+      }
+    },
+    {
+      "order": [
+        "control",
+        "candidate"
+      ],
+      "savedMs": {
+        "hostLaunchToReadyObservationMs": -57.146333000000595,
+        "hostLaunchToFirstDestinationObservationMs": -59.042875000000095,
+        "hostReadyToFirstDestinationObservationMs": -1.8965419999994992,
+        "firstKeyToProgramReceiveMs": 1.9098000000000042,
+        "firstProgramReceiveToFocusSubmitMs": 4.676300000000001,
+        "firstKeyToLinkedFocusApplyMs": 6.580500000000001,
+        "secondKeyToLinkedFocusApplyMs": -1.0811000000000002,
+        "firstDiagnosticLastApplySwapMs": 6.438299999999998
+      },
+      "launches": {
+        "control": {
+          "path": "../device/direction-call-fusion-immediate-05-control",
+          "observations": {
+            "hostLaunchToReadyObservationMs": 7573.017583,
+            "hostLaunchToFirstDestinationObservationMs": 7793.542083,
+            "hostReadyToFirstDestinationObservationMs": 220.52450000000044,
+            "firstKeyToProgramReceiveMs": 113.2885,
+            "firstProgramReceiveToFocusSubmitMs": 23.963,
+            "firstKeyToLinkedFocusApplyMs": 137.497,
+            "secondKeyToLinkedFocusApplyMs": 2.2007,
+            "firstDiagnosticLastApplySwapMs": 159.4089
+          }
+        },
+        "candidate": {
+          "path": "../device/direction-call-fusion-immediate-06-candidate",
+          "observations": {
+            "hostLaunchToReadyObservationMs": 7630.163916,
+            "hostLaunchToFirstDestinationObservationMs": 7852.584958,
+            "hostReadyToFirstDestinationObservationMs": 222.42104199999994,
+            "firstKeyToProgramReceiveMs": 111.3787,
+            "firstProgramReceiveToFocusSubmitMs": 19.2867,
+            "firstKeyToLinkedFocusApplyMs": 130.9165,
+            "secondKeyToLinkedFocusApplyMs": 3.2818,
+            "firstDiagnosticLastApplySwapMs": 152.9706
+          }
+        }
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "control"
+      ],
+      "savedMs": {
+        "hostLaunchToReadyObservationMs": -6.033916999999747,
+        "hostLaunchToFirstDestinationObservationMs": -6.7436250000000655,
+        "hostReadyToFirstDestinationObservationMs": -0.7097080000003189,
+        "firstKeyToProgramReceiveMs": -6.3932,
+        "firstProgramReceiveToFocusSubmitMs": 4.251000000000005,
+        "firstKeyToLinkedFocusApplyMs": -1.9639999999999986,
+        "secondKeyToLinkedFocusApplyMs": -0.014799999999999702,
+        "firstDiagnosticLastApplySwapMs": -2.8078999999999894
+      },
+      "launches": {
+        "candidate": {
+          "path": "../device/direction-call-fusion-immediate-07-candidate",
+          "observations": {
+            "hostLaunchToReadyObservationMs": 7423.765834,
+            "hostLaunchToFirstDestinationObservationMs": 7644.77125,
+            "hostReadyToFirstDestinationObservationMs": 221.00541599999997,
+            "firstKeyToProgramReceiveMs": 29.7612,
+            "firstProgramReceiveToFocusSubmitMs": 149.9384,
+            "firstKeyToLinkedFocusApplyMs": 181.4891,
+            "secondKeyToLinkedFocusApplyMs": 3.3667,
+            "firstDiagnosticLastApplySwapMs": 204.5674
+          }
+        },
+        "control": {
+          "path": "../device/direction-call-fusion-immediate-08-control",
+          "observations": {
+            "hostLaunchToReadyObservationMs": 7417.731917,
+            "hostLaunchToFirstDestinationObservationMs": 7638.027625,
+            "hostReadyToFirstDestinationObservationMs": 220.29570799999965,
+            "firstKeyToProgramReceiveMs": 23.368,
+            "firstProgramReceiveToFocusSubmitMs": 154.1894,
+            "firstKeyToLinkedFocusApplyMs": 179.5251,
+            "secondKeyToLinkedFocusApplyMs": 3.3519,
+            "firstDiagnosticLastApplySwapMs": 201.7595
+          }
+        }
+      }
+    }
+  ],
+  "sameBuildAbsoluteVariationMs": {
+    "control": {
+      "hostLaunchToReadyObservationMs": 217.56254149999995,
+      "hostLaunchToFirstDestinationObservationMs": 236.47329200000013,
+      "hostReadyToFirstDestinationObservationMs": 44.13733400000001,
+      "firstKeyToProgramReceiveMs": 44.96025,
+      "firstProgramReceiveToFocusSubmitMs": 65.78025,
+      "firstKeyToLinkedFocusApplyMs": 34.22205,
+      "secondKeyToLinkedFocusApplyMs": 0.6103500000000002,
+      "firstDiagnosticLastApplySwapMs": 34.23265000000001
+    },
+    "candidate": {
+      "hostLaunchToReadyObservationMs": 195.10945850000007,
+      "hostLaunchToFirstDestinationObservationMs": 199.3530835000006,
+      "hostReadyToFirstDestinationObservationMs": 4.0946670000003,
+      "firstKeyToProgramReceiveMs": 89.95415,
+      "firstProgramReceiveToFocusSubmitMs": 130.25825,
+      "firstKeyToLinkedFocusApplyMs": 25.286299999999997,
+      "secondKeyToLinkedFocusApplyMs": 0.5954999999999999,
+      "firstDiagnosticLastApplySwapMs": 25.7984
+    }
+  },
+  "firstVisibleHighlight": "UNMEASURED"
+}

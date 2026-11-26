@@ -317,3 +317,24 @@ The SDK trace omitted the initial probe's late event arguments. A second marked 
 The independent holdout admission trace verified retained geometry in the preparation before every one of its seven required submissions. The observed preparations took 2.10–6.64 ms. Each of the five later misses came from a structural row-window change. Their full Yoga preparations took 112.95–149.47 ms, beginning 34.51–56.40 ms after the already completed qualifying swaps. This locates those rebuilds outside the paced endpoint. The earlier startup probe observed a separate rebuild that did overlap immediate input.
 
 Two exact shelf launches settled on `shelf-0` with the title “Selected Card 1”. Each matched two consecutive native trees and two consecutive 1920 × 1080 JPEGs. The native tree and JPEG digests match across launches, and their decoded pixel difference is zero. This adds an independent settled appearance check alongside the catalog captures. First-visible pixels remain unmeasured.
+
+## Directional call consolidation screen
+
+The isolated source passed 113 focused tests and both type configurations. A differential test matched all 12,480 deterministic events against the signed retained input implementation, including repeats, queued activation, reentrant observer cancellation, replacement, retirement and fake timers. The exact packed candidate is `c8bd790807e20690b826e25469547098d0d1460f0d8da6552c31affe974fd218`. The shelf, holdout and unchanged public catalog kept identical image/font members and package manifests apart from source map digests.
+
+| Fresh pair | Holdout matched median saving ms | Holdout first swap saving ms | Holdout p95 retained / trial ms | Shelf matched median saving ms | Shelf p95 retained / trial ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| retained → trial | +4.01 | +4.37 | 54.97 / 50.60 | +1.10 | 37.71 / 38.80 |
+| trial → retained | +3.78 | +9.33 | 55.75 / 46.41 | −0.35 | 37.83 / 38.19 |
+| retained → trial, repeat | +0.93 | +1.72 | 52.30 / 50.58 | +0.65 | 37.57 / 37.76 |
+| trial → retained, repeat | +4.65 | +4.65 | 57.18 / 52.53 | +1.06 | 37.04 / 37.40 |
+
+All 56 holdout and 240 shelf moves scored, with separately verified native applies for all seven and all 30 required states respectively. Later holdout keys saved a median 0.65–3.01 ms between first apply and required submission. The later first-apply change was between −0.01 and +0.38 ms. The swap following the required apply changed by less than 0.06 ms in each later-turn matched median. The post-apply change remains to be explained because the source edit precedes the focus apply. First Select SDK delivery changed by at most 1.06 ms across the eight complete transport endpoints. The shelf estimates sit within its 2.92–5.15 ms same-build variation.
+
+In the separate marked idle pairs, dispatch-to-direction and observer-to-search fell from about 3 ms each to 0.07 and 0.03 ms. Entry to dispatch and to observers took longer. Total first linked apply improved 3.43 ms in one order and regressed 3.62 ms in the other.
+
+Four immediate-input pairs changed first linked apply by −53.33, −27.52, +6.58 and −1.96 ms, where positive is time saved. Host launch-to-first-destination changed by −24, +239, −59 and −7 ms. This diagnostic remains within substantial startup variation and did not establish a launch benefit.
+
+In the unchanged public catalog, one exact control stopped during developer-channel termination before input and supplied no timed endpoints. The full pair was repeated with fresh launches. All five completed launches passed six regular deep-route checks. The completed order pairs saved 3.55 and 3.93 ms from program delivery to focus submission. The first linked focus apply saved 22.87 ms in one order and lost 67.23 ms in the other because delivery shifted by +19.30 and −71.17 ms. The first content swap exceeded its valid diagnostic window in one launch per completed pair. These regular startup results establish a repeated program interval change. End-to-end independent transfer remains unresolved.
+
+The default stays at `d4f751b` while the campaign checks the post-apply phases and independently measures first use after the public catalog settles.
