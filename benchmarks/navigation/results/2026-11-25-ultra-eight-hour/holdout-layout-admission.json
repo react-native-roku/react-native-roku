@@ -2,9 +2,7 @@
   "identity": {
     "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
     "markedZipSha256": "20ab2c54050dc2eb3a8421f8773043f730846a39ec5091a592c1ab1fe75b8d07",
-    "changed": [
-      "source/compiled/index.js"
-    ],
+    "changed": ["source/compiled/index.js"],
     "intermediateZipSha256": "e42c190c6a80c130301ade40f61144006665d052d3e2c49f23a2043b22a717ac",
     "admissionProbeInputSha256": "f32f16fa77e36a8dbddf5ff371f14c6fe823a1522d7a979a0210368a1eddc9a9"
   },
@@ -74,9 +72,7 @@
           "startRelativeToEligibleSwapMs": -7.785518
         },
         {
-          "yogaNodes": [
-            38
-          ],
+          "yogaNodes": [38],
           "reason": "structural",
           "previousNodes": 33,
           "mutations": -1,
@@ -107,9 +103,7 @@
           "startRelativeToEligibleSwapMs": -7.492815
         },
         {
-          "yogaNodes": [
-            42
-          ],
+          "yogaNodes": [42],
           "reason": "structural",
           "previousNodes": 37,
           "mutations": -1,
@@ -140,9 +134,7 @@
           "startRelativeToEligibleSwapMs": -7.953408
         },
         {
-          "yogaNodes": [
-            46
-          ],
+          "yogaNodes": [46],
           "reason": "structural",
           "previousNodes": 41,
           "mutations": -1,
@@ -173,9 +165,7 @@
           "startRelativeToEligibleSwapMs": -11.101185
         },
         {
-          "yogaNodes": [
-            50
-          ],
+          "yogaNodes": [50],
           "reason": "structural",
           "previousNodes": 45,
           "mutations": -1,
@@ -206,9 +196,7 @@
           "startRelativeToEligibleSwapMs": -9.103518
         },
         {
-          "yogaNodes": [
-            50
-          ],
+          "yogaNodes": [50],
           "reason": "structural",
           "previousNodes": 49,
           "mutations": -1,

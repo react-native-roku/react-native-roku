@@ -3,10 +3,7 @@
   "firstDelayMs": 240,
   "pairs": [
     {
-      "order": [
-        "spacing-replacement-01-standard",
-        "spacing-replacement-02-diagnostic"
-      ],
+      "order": ["spacing-replacement-01-standard", "spacing-replacement-02-diagnostic"],
       "launches": {
         "standard": {
           "launch": "hill-spacing-replacement-01-standard",
@@ -19,34 +16,13 @@
               "ms": 29.9711,
               "samples": 23,
               "leafSamples": [
-                [
-                  "",
-                  7
-                ],
-                [
-                  "invokeCallback",
-                  4
-                ],
-                [
-                  "onKeyEvent",
-                  4
-                ],
-                [
-                  "dispatch",
-                  4
-                ],
-                [
-                  "remote",
-                  2
-                ],
-                [
-                  "[Native] mapIteratorPrototypeNext",
-                  1
-                ],
-                [
-                  "notifyObservers",
-                  1
-                ]
+                ["", 7],
+                ["invokeCallback", 4],
+                ["onKeyEvent", 4],
+                ["dispatch", 4],
+                ["remote", 2],
+                ["[Native] mapIteratorPrototypeNext", 1],
+                ["notifyObservers", 1]
               ],
               "selectedStackSamples": {
                 "FlatListCell": 0,
@@ -196,26 +172,11 @@
               "ms": 27.1227,
               "samples": 25,
               "leafSamples": [
-                [
-                  "",
-                  9
-                ],
-                [
-                  "invokeCallback",
-                  5
-                ],
-                [
-                  "onKeyEvent",
-                  4
-                ],
-                [
-                  "remote",
-                  4
-                ],
-                [
-                  "dispatch",
-                  3
-                ]
+                ["", 9],
+                ["invokeCallback", 5],
+                ["onKeyEvent", 4],
+                ["remote", 4],
+                ["dispatch", 3]
               ],
               "selectedStackSamples": {
                 "FlatListCell": 0,
@@ -253,10 +214,7 @@
       "laterGCStackSampleChange": 1
     },
     {
-      "order": [
-        "spacing-03-diagnostic",
-        "spacing-04-standard"
-      ],
+      "order": ["spacing-03-diagnostic", "spacing-04-standard"],
       "launches": {
         "diagnostic": {
           "launch": "hill-spacing-03-diagnostic",
@@ -269,30 +227,12 @@
               "ms": 28.8742,
               "samples": 24,
               "leafSamples": [
-                [
-                  "",
-                  8
-                ],
-                [
-                  "remote",
-                  5
-                ],
-                [
-                  "invokeCallback",
-                  4
-                ],
-                [
-                  "onKeyEvent",
-                  3
-                ],
-                [
-                  "dispatch",
-                  3
-                ],
-                [
-                  "directionalFocusTarget",
-                  1
-                ]
+                ["", 8],
+                ["remote", 5],
+                ["invokeCallback", 4],
+                ["onKeyEvent", 3],
+                ["dispatch", 3],
+                ["directionalFocusTarget", 1]
               ],
               "selectedStackSamples": {
                 "FlatListCell": 0,
@@ -336,26 +276,11 @@
               "ms": 29.3106,
               "samples": 22,
               "leafSamples": [
-                [
-                  "",
-                  9
-                ],
-                [
-                  "invokeCallback",
-                  6
-                ],
-                [
-                  "onKeyEvent",
-                  3
-                ],
-                [
-                  "remote",
-                  2
-                ],
-                [
-                  "dispatch",
-                  2
-                ]
+                ["", 9],
+                ["invokeCallback", 6],
+                ["onKeyEvent", 3],
+                ["remote", 2],
+                ["dispatch", 2]
               ],
               "selectedStackSamples": {
                 "FlatListCell": 0,

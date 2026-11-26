@@ -574,10 +574,7 @@
         },
         "paired": [
           {
-            "order": [
-              "control",
-              "candidate"
-            ],
+            "order": ["control", "candidate"],
             "pairedSavingsMs": {
               "n": 7,
               "median": -1.4394070000000028,
@@ -623,10 +620,7 @@
             ]
           },
           {
-            "order": [
-              "candidate",
-              "control"
-            ],
+            "order": ["candidate", "control"],
             "pairedSavingsMs": {
               "n": 7,
               "median": -2.036926000000001,
@@ -675,15 +669,11 @@
         "sameBuild": {
           "control": {
             "launchMedianRangeMs": 0.01885300000000001,
-            "medianAbsoluteMatchedDifferenceMs": [
-              2.673667000000002
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [2.673667000000002]
           },
           "candidate": {
             "launchMedianRangeMs": 5.656777999999999,
-            "medianAbsoluteMatchedDifferenceMs": [
-              2.354741000000004
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [2.354741000000004]
           }
         },
         "excludedAttempts": [],
@@ -691,10 +681,7 @@
       },
       "pacedPhaseChanges": [
         {
-          "order": [
-            "control",
-            "candidate"
-          ],
+          "order": ["control", "candidate"],
           "firstDown": {
             "route": "route-2",
             "keyToFirstApplyMs": -1.9057030000000026,
@@ -770,10 +757,7 @@
           ]
         },
         {
-          "order": [
-            "candidate",
-            "control"
-          ],
+          "order": ["candidate", "control"],
           "firstDown": {
             "route": "route-2",
             "keyToFirstApplyMs": -2.0636299999999963,
@@ -1029,10 +1013,7 @@
         "delayMs": 0,
         "blocks": [
           {
-            "order": [
-              "control",
-              "candidate"
-            ],
+            "order": ["control", "candidate"],
             "launches": {
               "control": {
                 "path": "../device/fixed-horizontal-row-immediate-01-control",
@@ -1205,10 +1186,7 @@
             }
           },
           {
-            "order": [
-              "candidate",
-              "control"
-            ],
+            "order": ["candidate", "control"],
             "launches": {
               "candidate": {
                 "path": "../device/fixed-horizontal-row-immediate-03-candidate",
@@ -2002,10 +1980,7 @@
         },
         "paired": [
           {
-            "order": [
-              "control",
-              "candidate"
-            ],
+            "order": ["control", "candidate"],
             "pairedSavingsMs": {
               "n": 7,
               "median": -0.3528530000000032,
@@ -2051,10 +2026,7 @@
             ]
           },
           {
-            "order": [
-              "candidate",
-              "control"
-            ],
+            "order": ["candidate", "control"],
             "pairedSavingsMs": {
               "n": 7,
               "median": -1.8921109999999999,
@@ -2103,15 +2075,11 @@
         "sameBuild": {
           "control": {
             "launchMedianRangeMs": 1.0391479999999973,
-            "medianAbsoluteMatchedDifferenceMs": [
-              4.197408000000003
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [4.197408000000003]
           },
           "candidate": {
             "launchMedianRangeMs": 1.3979260000000053,
-            "medianAbsoluteMatchedDifferenceMs": [
-              1.0191110000000023
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [1.0191110000000023]
           }
         },
         "excludedAttempts": [],
@@ -2119,10 +2087,7 @@
       },
       "pacedPhaseChanges": [
         {
-          "order": [
-            "control",
-            "candidate"
-          ],
+          "order": ["control", "candidate"],
           "firstDown": {
             "route": "route-2",
             "keyToFirstApplyMs": 5.621333,
@@ -2198,10 +2163,7 @@
           ]
         },
         {
-          "order": [
-            "candidate",
-            "control"
-          ],
+          "order": ["candidate", "control"],
           "firstDown": {
             "route": "route-2",
             "keyToFirstApplyMs": -13.695370999999998,
@@ -2457,10 +2419,7 @@
         "delayMs": 0,
         "blocks": [
           {
-            "order": [
-              "control",
-              "candidate"
-            ],
+            "order": ["control", "candidate"],
             "launches": {
               "control": {
                 "path": "../device/yoga-node-style-immediate-01-control",
@@ -2633,10 +2592,7 @@
             }
           },
           {
-            "order": [
-              "candidate",
-              "control"
-            ],
+            "order": ["candidate", "control"],
             "launches": {
               "candidate": {
                 "path": "../device/yoga-node-style-immediate-03-candidate",
@@ -3406,10 +3362,7 @@
         },
         "paired": [
           {
-            "order": [
-              "control",
-              "candidate"
-            ],
+            "order": ["control", "candidate"],
             "pairedSavingsMs": {
               "n": 7,
               "median": -4.061777999999997,
@@ -3455,10 +3408,7 @@
             ]
           },
           {
-            "order": [
-              "candidate",
-              "control"
-            ],
+            "order": ["candidate", "control"],
             "pairedSavingsMs": {
               "n": 7,
               "median": -1.2395919999999983,
@@ -3507,15 +3457,11 @@
         "sameBuild": {
           "control": {
             "launchMedianRangeMs": 0.5484439999999999,
-            "medianAbsoluteMatchedDifferenceMs": [
-              1.183888999999997
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [1.183888999999997]
           },
           "candidate": {
             "launchMedianRangeMs": 0.04062900000000269,
-            "medianAbsoluteMatchedDifferenceMs": [
-              3.947777000000002
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [3.947777000000002]
           }
         },
         "excludedAttempts": [],
@@ -3523,10 +3469,7 @@
       },
       "pacedPhaseChanges": [
         {
-          "order": [
-            "control",
-            "candidate"
-          ],
+          "order": ["control", "candidate"],
           "firstDown": {
             "route": "route-2",
             "keyToFirstApplyMs": 0.26307399999999603,
@@ -3602,10 +3545,7 @@
           ]
         },
         {
-          "order": [
-            "candidate",
-            "control"
-          ],
+          "order": ["candidate", "control"],
           "firstDown": {
             "route": "route-2",
             "keyToFirstApplyMs": 3.246037000000001,
@@ -3885,10 +3825,7 @@
     "delayMs": 0,
     "blocks": [
       {
-        "order": [
-          "control",
-          "candidate"
-        ],
+        "order": ["control", "candidate"],
         "launches": {
           "control": {
             "path": "../device/startup-poll-01-70",
@@ -4063,10 +4000,7 @@
         }
       },
       {
-        "order": [
-          "candidate",
-          "control"
-        ],
+        "order": ["candidate", "control"],
         "launches": {
           "candidate": {
             "path": "../device/startup-poll-03-25",

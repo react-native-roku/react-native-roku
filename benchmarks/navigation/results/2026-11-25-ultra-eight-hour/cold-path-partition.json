@@ -3,10 +3,7 @@
     "delayMs": 1500,
     "blocks": [
       {
-        "order": [
-          "control",
-          "candidate"
-        ],
+        "order": ["control", "candidate"],
         "launches": {
           "control": {
             "path": "../device/rewind-idle-01",
@@ -47,10 +44,7 @@
         }
       },
       {
-        "order": [
-          "candidate",
-          "control"
-        ],
+        "order": ["candidate", "control"],
         "launches": {
           "candidate": {
             "path": "../device/rewind-prelude-03",
@@ -118,9 +112,7 @@
     "identity": {
       "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
       "markedZipSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
-      "changed": [
-        "source/compiled/index.js"
-      ]
+      "changed": ["source/compiled/index.js"]
     },
     "moves": [
       {

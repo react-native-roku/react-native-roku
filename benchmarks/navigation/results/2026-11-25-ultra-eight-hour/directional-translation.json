@@ -35,10 +35,7 @@
             "path": "direction-call-fusion-public-01-control"
           }
         },
-        "order": [
-          "control",
-          "candidate"
-        ]
+        "order": ["control", "candidate"]
       },
       {
         "firstRightSavedMs": {
@@ -101,10 +98,7 @@
             "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b"
           }
         },
-        "order": [
-          "candidate",
-          "control"
-        ]
+        "order": ["candidate", "control"]
       },
       {
         "firstRightSavedMs": {
@@ -167,10 +161,7 @@
             "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b"
           }
         },
-        "order": [
-          "control",
-          "candidate"
-        ]
+        "order": ["control", "candidate"]
       }
     ],
     "endpoint": "Regular public catalog. SDK transport and entry; linked content swap is diagnostic.",
@@ -181,9 +172,7 @@
       "identity": {
         "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
         "markedZipSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
-        "changed": [
-          "source/compiled/index.js"
-        ]
+        "changed": ["source/compiled/index.js"]
       },
       "moves": [
         {
@@ -232,9 +221,7 @@
       "identity": {
         "exactZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
         "markedZipSha256": "36aff0195dd8817eab696d3be24ba14d5c3236a773466fd7bc748dc03887bde6",
-        "changed": [
-          "source/compiled/index.js"
-        ]
+        "changed": ["source/compiled/index.js"]
       },
       "moves": [
         {
@@ -283,9 +270,7 @@
       "identity": {
         "exactZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
         "markedZipSha256": "36aff0195dd8817eab696d3be24ba14d5c3236a773466fd7bc748dc03887bde6",
-        "changed": [
-          "source/compiled/index.js"
-        ]
+        "changed": ["source/compiled/index.js"]
       },
       "moves": [
         {
@@ -334,9 +319,7 @@
       "identity": {
         "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
         "markedZipSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
-        "changed": [
-          "source/compiled/index.js"
-        ]
+        "changed": ["source/compiled/index.js"]
       },
       "moves": [
         {
@@ -384,10 +367,7 @@
   ],
   "pacedPhaseDifferences": [
     {
-      "order": [
-        "control",
-        "candidate"
-      ],
+      "order": ["control", "candidate"],
       "firstDown": {
         "route": "route-2",
         "keyToFirstApplyMs": 5.077148999999999,
@@ -472,10 +452,7 @@
       ]
     },
     {
-      "order": [
-        "candidate",
-        "control"
-      ],
+      "order": ["candidate", "control"],
       "firstDown": {
         "route": "route-2",
         "keyToFirstApplyMs": 9.290592999999998,
@@ -560,10 +537,7 @@
       ]
     },
     {
-      "order": [
-        "control",
-        "candidate"
-      ],
+      "order": ["control", "candidate"],
       "firstDown": {
         "route": "route-2",
         "keyToFirstApplyMs": 1.4724819999999994,
@@ -648,10 +622,7 @@
       ]
     },
     {
-      "order": [
-        "candidate",
-        "control"
-      ],
+      "order": ["candidate", "control"],
       "firstDown": {
         "route": "route-2",
         "keyToFirstApplyMs": 5.959887999999999,

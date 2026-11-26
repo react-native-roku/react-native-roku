@@ -2,10 +2,7 @@
   "delayMs": 0,
   "blocks": [
     {
-      "order": [
-        "control",
-        "candidate"
-      ],
+      "order": ["control", "candidate"],
       "savedMs": {
         "hostLaunchToReadyObservationMs": -144.96116699999948,
         "hostLaunchToFirstDestinationObservationMs": -146.69449900000018,
@@ -46,10 +43,7 @@
       }
     },
     {
-      "order": [
-        "candidate",
-        "control"
-      ],
+      "order": ["candidate", "control"],
       "savedMs": {
         "hostLaunchToReadyObservationMs": 87.75179200000002,
         "hostLaunchToFirstDestinationObservationMs": 167.67462500000056,

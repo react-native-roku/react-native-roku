@@ -1041,10 +1041,7 @@
     ],
     "blocks": [
       {
-        "order": [
-          "control",
-          "candidate"
-        ],
+        "order": ["control", "candidate"],
         "matchedSavedMs": {
           "overall": {
             "keyToRenderMs": {
@@ -1316,10 +1313,7 @@
         }
       },
       {
-        "order": [
-          "candidate",
-          "control"
-        ],
+        "order": ["candidate", "control"],
         "matchedSavedMs": {
           "overall": {
             "keyToRenderMs": {

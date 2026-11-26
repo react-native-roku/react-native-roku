@@ -258,10 +258,10 @@ The marked collection probe linked every paced Down to its required SDK submissi
 
 The SDK callback normalizes keys directly into the existing app remote entry. The unmarked holdout had seven successful Downs in each of four launches. A separate field probe attributed all seven complete states to their second apply. Fifty-three focused host tests and both type configurations passed. Same-build median absolute matched variation was 2.47 ms for retained and 2.77 ms for the trial.
 
-| Launch order | Retained median / p95 ms | Trial median / p95 ms | Matched median saved ms | First apply saved ms | First eligible swap saved ms |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| retained → trial | 31.07 / 47.04 | 30.41 / 50.30 | −0.22 | −2.66 | −3.25 |
-| trial → retained | 31.58 / 53.89 | 35.29 / 50.92 | −1.29 | 4.43 | 2.97 |
+| Launch order     | Retained median / p95 ms | Trial median / p95 ms | Matched median saved ms | First apply saved ms | First eligible swap saved ms |
+| ---------------- | -----------------------: | --------------------: | ----------------------: | -------------------: | ---------------------------: |
+| retained → trial |            31.07 / 47.04 |         30.41 / 50.30 |                   −0.22 |                −2.66 |                        −3.25 |
+| trial → retained |            31.58 / 53.89 |         35.29 / 50.92 |                   −1.29 |                 4.43 |                         2.97 |
 
 The change failed the first-Down repeatability and median gates. All 28 primary endpoints and four first Select SDK delivery endpoints were present. The runtime stays at `d4f751b`.
 
@@ -297,12 +297,12 @@ The retained directional input methods `dispatchDirection` and `navigate` each h
 
 The trial matched pinned Yoga rectangles and measurement calls on the four recorded trees and 5,000 generated layouts. It passed 191 focused host tests and both type configurations. The separate marked expansion confirmed seven row boxes and 20 Yoga nodes, down from 34. Field preparation fell from 99.60 to 72.06 ms. Yoga construction fell from 20.01 to 9.96 ms, compute from 58.46 to 42.84 ms, and reads and cleanup from 10.68 to 5.75 ms. Native field writes stayed near 9.5 ms.
 
-| Order | Matched paced median saved ms | First paced swap saved ms | First immediate apply saved ms | Host launch to first observed destination saved ms |
-| --- | ---: | ---: | ---: | ---: |
-| retained → trial | −3.71 | +7.01 | −23.93 | +101 |
-| trial → retained | +0.66 | +2.83 | +2.01 | +294 |
-| retained → trial, repeat | −6.51 | −6.51 | −5.88 | +365 |
-| trial → retained, repeat | −4.97 | −4.97 | −1.97 | −50 |
+| Order                    | Matched paced median saved ms | First paced swap saved ms | First immediate apply saved ms | Host launch to first observed destination saved ms |
+| ------------------------ | ----------------------------: | ------------------------: | -----------------------------: | -------------------------------------------------: |
+| retained → trial         |                         −3.71 |                     +7.01 |                         −23.93 |                                               +101 |
+| trial → retained         |                         +0.66 |                     +2.83 |                          +2.01 |                                               +294 |
+| retained → trial, repeat |                         −6.51 |                     −6.51 |                          −5.88 |                                               +365 |
+| trial → retained, repeat |                         −4.97 |                     −4.97 |                          −1.97 |                                                −50 |
 
 The first paced improvement reversed on repeat. The repeat tail increased from 51.18 to 57.69 ms and from 52.36 to 57.33 ms. The end-to-end result rejected retention despite the measured startup preparation saving. All 56 paced moves scored. An initial JavaScript-marked copy failed native field admission and supplied zero field endpoints. The corrected BrightScript-only field copy attributed all seven required states to their second apply. Both runs restored the original channel. The unchanged public catalog built with the trial archive. The trial closed at the holdout gate.
 
@@ -322,12 +322,12 @@ Two exact shelf launches settled on `shelf-0` with the title “Selected Card 1�
 
 The isolated source passed 113 focused tests and both type configurations. A differential test matched all 12,480 deterministic events against the signed retained input implementation, including repeats, queued activation, reentrant observer cancellation, replacement, retirement and fake timers. The exact packed candidate is `c8bd790807e20690b826e25469547098d0d1460f0d8da6552c31affe974fd218`. The shelf, holdout and unchanged public catalog kept identical image/font members and package manifests apart from source map digests.
 
-| Fresh pair | Holdout matched median saving ms | Holdout first swap saving ms | Holdout p95 retained / trial ms | Shelf matched median saving ms | Shelf p95 retained / trial ms |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| retained → trial | +4.01 | +4.37 | 54.97 / 50.60 | +1.10 | 37.71 / 38.80 |
-| trial → retained | +3.78 | +9.33 | 55.75 / 46.41 | −0.35 | 37.83 / 38.19 |
-| retained → trial, repeat | +0.93 | +1.72 | 52.30 / 50.58 | +0.65 | 37.57 / 37.76 |
-| trial → retained, repeat | +4.65 | +4.65 | 57.18 / 52.53 | +1.06 | 37.04 / 37.40 |
+| Fresh pair               | Holdout matched median saving ms | Holdout first swap saving ms | Holdout p95 retained / trial ms | Shelf matched median saving ms | Shelf p95 retained / trial ms |
+| ------------------------ | -------------------------------: | ---------------------------: | ------------------------------: | -----------------------------: | ----------------------------: |
+| retained → trial         |                            +4.01 |                        +4.37 |                   54.97 / 50.60 |                          +1.10 |                 37.71 / 38.80 |
+| trial → retained         |                            +3.78 |                        +9.33 |                   55.75 / 46.41 |                          −0.35 |                 37.83 / 38.19 |
+| retained → trial, repeat |                            +0.93 |                        +1.72 |                   52.30 / 50.58 |                          +0.65 |                 37.57 / 37.76 |
+| trial → retained, repeat |                            +4.65 |                        +4.65 |                   57.18 / 52.53 |                          +1.06 |                 37.04 / 37.40 |
 
 All 56 holdout and 240 shelf moves scored, with separately verified native applies for all seven and all 30 required states respectively. Later holdout keys saved a median 0.65–3.01 ms between first apply and required submission. The later first-apply change was between −0.01 and +0.38 ms. The swap following the required apply changed by less than 0.06 ms in each later-turn matched median. The post-apply change remains to be explained because the source edit precedes the focus apply. First Select SDK delivery changed by at most 1.06 ms across the eight complete transport endpoints. The shelf estimates sit within its 2.92–5.15 ms same-build variation.
 
@@ -345,13 +345,12 @@ The public linked content swaps were diagnostic and lacked a separate first-turn
 
 The follow-up replaced the preview-only subscription callback with a loop inside the existing preview guard. The pinned SDK output removed the per-node generated function call. Native order, subscription equality checks, full-layout fallback and commit ordering stayed intact. The exact package passed 58 focused tests and both type configurations.
 
-| Order | Marked median scan saved ms | Matched swap median saved ms | Retained median / p95 ms | Trial median / p95 ms |
-| --- | ---: | ---: | ---: | ---: |
-| retained → trial | +0.096 | +0.43 | 29.42 / 41.86 | 28.75 / 37.87 |
-| trial → retained | +0.085 | +0.44 | 29.46 / 39.12 | 30.03 / 38.77 |
+| Order            | Marked median scan saved ms | Matched swap median saved ms | Retained median / p95 ms | Trial median / p95 ms |
+| ---------------- | --------------------------: | ---------------------------: | -----------------------: | --------------------: |
+| retained → trial |                      +0.096 |                        +0.43 |            29.42 / 41.86 |         28.75 / 37.87 |
+| trial → retained |                      +0.085 |                        +0.44 |            29.46 / 39.12 |         30.03 / 38.77 |
 
 All 120 unmarked moves and the 30-state native proof passed. Both marked comparisons retained the same affected-node counts. The ordinary matched same-build variation was 2.31 ms for retained and 2.14 ms for the trial. The small scan reduction reached the marked boundary and the ordinary swap gain remained within measurement variation. The separate independent holdout package built and the trial closed at the shelf gate.
-
 
 ## Held-out post-apply investigation
 
@@ -359,18 +358,15 @@ Two separately marked holdout pairs attributed all seven Down states in each lau
 
 Independent 1 kHz CPU captures cut the first program-receipt-to-focus interval by 7.93 and 2.76 ms. No first-turn sample in this interval included React rendering or GC. Later apply-to-content submission fell by 2.06 and 0.77 ms using the within-launch medians. Later render-root stack counts fell from 92 to 81 and from 89 to 75. The sampled GC count fell from 21 to 15 in one order and rose from 12 to 15 in the other. Sample categories overlap. These observations locate the repeatable later interval before native field preparation, and the source change occurs before the first focus apply. The experiment has yet to establish a causal link between those two intervals. [CPU capture comparisons](hill-climb-cpu-profiles.json)
 
-
 ## Native-state and appearance admission for the race
 
 Fresh separate BrightScript probes assigned the required native applies for all 30 shelf moves and all seven catalog Downs on each of retained React, the directional trial and full-title Solid. Each proof ZIP changed one BrightScript scene member from the corresponding ordinary ZIP. The six launches restored the original channel. The ordinary directional fixtures preserved every image and font compared with retained React. Their manifests differed only in the source-map digest.
 
 The unmarked directional shelf and catalog settled to the same native trees and 1920 × 1080 JPEGs as retained React. The shelf settled on Card 1 and the catalog on Route 9. Both decoded comparisons had zero differing pixels. First-visible pixels remain unmeasured. [Native proof and settled comparisons](pre-race-native-proof.json)
 
-
 ## Later-Down spacing diagnostic
 
 The same retained catalog waited 750 ms before the six later Downs in a separate diagnostic. First Down stayed at 240 ms. The later within-launch focus-apply-to-next-submission median improved by 3.54 ms in one order and regressed by 0.31 ms in reverse. Post-apply young GC stack counts rose by one and six. There was no repeatable reduction in that interval or in GC samples. Both longer-wait runs changed the observed apply sequence at Route 5. Their linked CPU and delivery intervals remain available, while a field-attributed swap comparison with the 240 ms route is unmeasured. An earlier run lost ECP and the profiler at Route 5 and its entire pair was replaced. [Longer-wait diagnostic](holdout-spacing-diagnostic.json)
-
 
 ## Retained React render and mutation budget
 

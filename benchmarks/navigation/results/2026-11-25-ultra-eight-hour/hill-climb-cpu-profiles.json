@@ -1,10 +1,7 @@
 {
   "pairs": [
     {
-      "order": [
-        "profile-control",
-        "profile-direction"
-      ],
+      "order": ["profile-control", "profile-direction"],
       "profiles": [
         {
           "profileSha256": "f6b58eb13df2b916b292b188344e0cc93bfcab1d55f33cba537e1e40208c16f4",
@@ -14,26 +11,11 @@
             "ms": 30.3093,
             "samples": 24,
             "leafSamples": [
-              [
-                "",
-                9
-              ],
-              [
-                "remote",
-                5
-              ],
-              [
-                "dispatch",
-                5
-              ],
-              [
-                "invokeCallback",
-                3
-              ],
-              [
-                "onKeyEvent",
-                2
-              ]
+              ["", 9],
+              ["remote", 5],
+              ["dispatch", 5],
+              ["invokeCallback", 3],
+              ["onKeyEvent", 2]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -72,30 +54,12 @@
             "ms": 22.3744,
             "samples": 16,
             "leafSamples": [
-              [
-                "",
-                5
-              ],
-              [
-                "remote",
-                4
-              ],
-              [
-                "onKeyEvent",
-                3
-              ],
-              [
-                "invokeCallback",
-                2
-              ],
-              [
-                "[Native] arrayPrototypeIncludes",
-                1
-              ],
-              [
-                "[root]",
-                1
-              ]
+              ["", 5],
+              ["remote", 4],
+              ["onKeyEvent", 3],
+              ["invokeCallback", 2],
+              ["[Native] arrayPrototypeIncludes", 1],
+              ["[root]", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -129,10 +93,7 @@
       ]
     },
     {
-      "order": [
-        "reverse-profile-direction",
-        "reverse-profile-control"
-      ],
+      "order": ["reverse-profile-direction", "reverse-profile-control"],
       "profiles": [
         {
           "profileSha256": "831fc151ffd2c6b066cdc229e150a15a52f98974b48eb83a9250564f3ef66e0b",
@@ -142,22 +103,10 @@
             "ms": 18.836,
             "samples": 17,
             "leafSamples": [
-              [
-                "",
-                7
-              ],
-              [
-                "remote",
-                4
-              ],
-              [
-                "invokeCallback",
-                3
-              ],
-              [
-                "onKeyEvent",
-                3
-              ]
+              ["", 7],
+              ["remote", 4],
+              ["invokeCallback", 3],
+              ["onKeyEvent", 3]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -196,30 +145,12 @@
             "ms": 21.5942,
             "samples": 19,
             "leafSamples": [
-              [
-                "",
-                9
-              ],
-              [
-                "remote",
-                3
-              ],
-              [
-                "invokeCallback",
-                2
-              ],
-              [
-                "onKeyEvent",
-                2
-              ],
-              [
-                "dispatch",
-                2
-              ],
-              [
-                "current3",
-                1
-              ]
+              ["", 9],
+              ["remote", 3],
+              ["invokeCallback", 2],
+              ["onKeyEvent", 2],
+              ["dispatch", 2],
+              ["current3", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,

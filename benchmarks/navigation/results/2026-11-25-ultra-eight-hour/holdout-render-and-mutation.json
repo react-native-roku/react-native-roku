@@ -2,10 +2,7 @@
   "renderAndMutation": {
     "pairs": [
       {
-        "order": [
-          "retained",
-          "direction"
-        ],
+        "order": ["retained", "direction"],
         "retained": {
           "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
           "markedZipSha256": "6b9a96483793bb6b7678ea6027e6629c42305f6dea4b9110cee5e6bac5bbbf8c",
@@ -206,10 +203,7 @@
         }
       },
       {
-        "order": [
-          "direction",
-          "retained"
-        ],
+        "order": ["direction", "retained"],
         "retained": {
           "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
           "markedZipSha256": "6b9a96483793bb6b7678ea6027e6629c42305f6dea4b9110cee5e6bac5bbbf8c",
@@ -401,10 +395,10 @@
         "laterMatchedSavingsMedianMs": {
           "focusApplyToRender": -0.39924099999999996,
           "render": -3.5531105000000007,
-          "renderReturnToCommit": 5.6000000000000494e-05,
+          "renderReturnToCommit": 5.6000000000000494e-5,
           "commitEntryToMutation": -0.006278000000000006,
           "mutation": 0.002222500000000016,
-          "mutationReturnToPrepare": -9.30000000000028e-05,
+          "mutationReturnToPrepare": -9.30000000000028e-5,
           "prepareToSubmission": 0.06375949999999975,
           "keyToEligibleSwap": -4.452759
         }
@@ -415,10 +409,7 @@
   "pressable": {
     "blocks": [
       {
-        "order": [
-          "retained",
-          "trial"
-        ],
+        "order": ["retained", "trial"],
         "launches": {
           "retained": {
             "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
@@ -906,10 +897,7 @@
         "laterApplyToRequiredSubmitMedianSavedMs": 0.5602229999999988
       },
       {
-        "order": [
-          "trial",
-          "retained"
-        ],
+        "order": ["trial", "retained"],
         "launches": {
           "retained": {
             "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",

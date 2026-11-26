@@ -57,10 +57,14 @@ async function run(zip, receipt, output) {
   mkdirSync(output, { mode: 0o700 });
   const timed = process.env.ROKU_HOLDOUT_TIMED === "1";
   const diagnosticDelayInput = process.env.ROKU_HOLDOUT_DIAGNOSTIC_DOWN_MS;
-  const diagnosticDelay = diagnosticDelayInput === undefined ? undefined : Number(diagnosticDelayInput);
+  const diagnosticDelay =
+    diagnosticDelayInput === undefined ? undefined : Number(diagnosticDelayInput);
   if (diagnosticDelayInput !== undefined)
     assert.ok(
-      timed && /^\d+$/.test(diagnosticDelayInput) && diagnosticDelay > 240 && diagnosticDelay <= 3000,
+      timed &&
+        /^\d+$/.test(diagnosticDelayInput) &&
+        diagnosticDelay > 240 &&
+        diagnosticDelay <= 3000,
     );
   const result = {
     steps: [],

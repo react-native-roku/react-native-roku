@@ -1033,10 +1033,7 @@
     ],
     "blocks": [
       {
-        "order": [
-          "control",
-          "candidate"
-        ],
+        "order": ["control", "candidate"],
         "matchedSavedMs": {
           "overall": {
             "keyToRenderMs": {
@@ -1308,10 +1305,7 @@
         }
       },
       {
-        "order": [
-          "candidate",
-          "control"
-        ],
+        "order": ["candidate", "control"],
         "matchedSavedMs": {
           "overall": {
             "keyToRenderMs": {
@@ -2384,9 +2378,7 @@
     "fixture": {
       "exactZipSha256": "e5b19d68f0d69e935604853d9aa6f5b01f79847629d646d128625ae9bfa04b32",
       "markedZipSha256": "b8b006db88d4de5d0d42a7de9fa99f27efe601cccca1a40249d6a6ac1b9f2c07",
-      "changed": [
-        "source/compiled/index.js"
-      ],
+      "changed": ["source/compiled/index.js"],
       "timeKeys": [
         "observe",
         "callback",

@@ -487,10 +487,7 @@
   },
   "paired": [
     {
-      "order": [
-        "control",
-        "candidate"
-      ],
+      "order": ["control", "candidate"],
       "pairedSavingsMs": {
         "n": 7,
         "median": -0.21903700000000015,
@@ -537,10 +534,7 @@
       "firstSelectDispatchSavedMs": 0.18466700000000014
     },
     {
-      "order": [
-        "candidate",
-        "control"
-      ],
+      "order": ["candidate", "control"],
       "pairedSavingsMs": {
         "n": 7,
         "median": -1.291370999999998,
@@ -590,15 +584,11 @@
   "sameBuild": {
     "control": {
       "launchMedianRangeMs": 0.5111110000000032,
-      "medianAbsoluteMatchedDifferenceMs": [
-        2.472296
-      ]
+      "medianAbsoluteMatchedDifferenceMs": [2.472296]
     },
     "candidate": {
       "launchMedianRangeMs": 4.879630000000002,
-      "medianAbsoluteMatchedDifferenceMs": [
-        2.765297000000004
-      ]
+      "medianAbsoluteMatchedDifferenceMs": [2.765297000000004]
     }
   },
   "excludedAttempts": [],

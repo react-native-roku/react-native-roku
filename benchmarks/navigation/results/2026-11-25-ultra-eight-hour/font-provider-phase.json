@@ -514,9 +514,7 @@
   "identity": {
     "exactZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
     "markedZipSha256": "c228a5b67785f4279267400c14fee9f0c9392dd5a27037c59904aef3a4f93eb9",
-    "changed": [
-      "source/compiled/index.js"
-    ],
+    "changed": ["source/compiled/index.js"],
     "timeKeys": [
       "observe",
       "callback",
@@ -537,12 +535,7 @@
       "submit"
     ],
     "fontProbe": true,
-    "providerFunctions": [
-      "prepare",
-      "metrics",
-      "font",
-      "identity"
-    ]
+    "providerFunctions": ["prepare", "metrics", "font", "identity"]
   },
   "matchedMoves": 30,
   "markedMinusExactSwapMs": 1.1071850000000012,

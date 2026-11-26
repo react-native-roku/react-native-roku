@@ -64,10 +64,7 @@
           "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b"
         }
       },
-      "order": [
-        "control",
-        "candidate"
-      ]
+      "order": ["control", "candidate"]
     },
     {
       "firstRightSavedMs": {
@@ -135,10 +132,7 @@
           "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b"
         }
       },
-      "order": [
-        "candidate",
-        "control"
-      ]
+      "order": ["candidate", "control"]
     }
   ],
   "endpoint": "Public catalog SDK transport and entry. Linked content swap is diagnostic.",

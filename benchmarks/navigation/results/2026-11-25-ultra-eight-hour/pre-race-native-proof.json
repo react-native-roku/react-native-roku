@@ -73,9 +73,7 @@
         "source/compiled/index.js",
         "source/compiled/index.js.map"
       ],
-      "changedManifestFields": [
-        "hbc_source_map_sha"
-      ]
+      "changedManifestFields": ["hbc_source_map_sha"]
     },
     {
       "fixture": "holdout",
@@ -88,9 +86,7 @@
         "source/compiled/index.js",
         "source/compiled/index.js.map"
       ],
-      "changedManifestFields": [
-        "hbc_source_map_sha"
-      ]
+      "changedManifestFields": ["hbc_source_map_sha"]
     },
     {
       "fixture": "publicCatalog",
@@ -103,9 +99,7 @@
         "source/compiled/index.js",
         "source/compiled/index.js.map"
       ],
-      "changedManifestFields": [
-        "hbc_source_map_sha"
-      ]
+      "changedManifestFields": ["hbc_source_map_sha"]
     }
   ],
   "settledShelf": {

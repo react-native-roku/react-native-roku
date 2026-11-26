@@ -492,10 +492,7 @@
         },
         "paired": [
           {
-            "order": [
-              "control",
-              "candidate"
-            ],
+            "order": ["control", "candidate"],
             "pairedSavingsMs": {
               "n": 7,
               "median": 5.511815000000002,
@@ -542,10 +539,7 @@
             "firstSelectDispatchSavedMs": 0.14540799999999998
           },
           {
-            "order": [
-              "candidate",
-              "control"
-            ],
+            "order": ["candidate", "control"],
             "pairedSavingsMs": {
               "n": 7,
               "median": -0.6950000000000003,
@@ -595,15 +589,11 @@
         "sameBuild": {
           "control": {
             "launchMedianRangeMs": 0.7812219999999996,
-            "medianAbsoluteMatchedDifferenceMs": [
-              1.761258999999999
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [1.761258999999999]
           },
           "candidate": {
             "launchMedianRangeMs": 8.291630000000001,
-            "medianAbsoluteMatchedDifferenceMs": [
-              8.766445000000001
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [8.766445000000001]
           }
         },
         "excludedAttempts": [],
@@ -1102,10 +1092,7 @@
         },
         "paired": [
           {
-            "order": [
-              "control",
-              "candidate"
-            ],
+            "order": ["control", "candidate"],
             "pairedSavingsMs": {
               "n": 7,
               "median": 0.1873339999999999,
@@ -1152,10 +1139,7 @@
             "firstSelectDispatchSavedMs": -0.04462900000000003
           },
           {
-            "order": [
-              "candidate",
-              "control"
-            ],
+            "order": ["candidate", "control"],
             "pairedSavingsMs": {
               "n": 7,
               "median": -0.18151799999999696,
@@ -1205,15 +1189,11 @@
         "sameBuild": {
           "control": {
             "launchMedianRangeMs": 3.4325930000000007,
-            "medianAbsoluteMatchedDifferenceMs": [
-              3.4890749999999997
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [3.4890749999999997]
           },
           "candidate": {
             "launchMedianRangeMs": 0.1953700000000005,
-            "medianAbsoluteMatchedDifferenceMs": [
-              2.8174449999999993
-            ]
+            "medianAbsoluteMatchedDifferenceMs": [2.8174449999999993]
           }
         },
         "excludedAttempts": [],

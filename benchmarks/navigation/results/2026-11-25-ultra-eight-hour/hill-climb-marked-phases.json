@@ -1,10 +1,7 @@
 {
   "blocks": [
     {
-      "order": [
-        "retained",
-        "trial"
-      ],
+      "order": ["retained", "trial"],
       "retainedMarkedZipSha256": "20ab2c54050dc2eb3a8421f8773043f730846a39ec5091a592c1ab1fe75b8d07",
       "trialMarkedZipSha256": "72e900484406f68525d9caba6168f91b0f8f514327ad26bb1cf769c9f2214c2f",
       "retainedLaterMediansMs": {
@@ -162,10 +159,7 @@
       ]
     },
     {
-      "order": [
-        "trial",
-        "retained"
-      ],
+      "order": ["trial", "retained"],
       "retainedMarkedZipSha256": "20ab2c54050dc2eb3a8421f8773043f730846a39ec5091a592c1ab1fe75b8d07",
       "trialMarkedZipSha256": "72e900484406f68525d9caba6168f91b0f8f514327ad26bb1cf769c9f2214c2f",
       "retainedLaterMediansMs": {
@@ -213,7 +207,7 @@
         "focusApplyToReactRender": -0.07551899999999989,
         "renderAndMutationToPreparation": 4.7663519999999995,
         "prepareFields": 0.02929700000000013,
-        "beginNativeWrites": -3.7000000000000574e-05,
+        "beginNativeWrites": -3.7000000000000574e-5,
         "nativeWrites": -0.033796499999999896,
         "finalizeAndSubmit": -0.020351499999999967,
         "submitToRequiredApply": 0.006055500000000005,

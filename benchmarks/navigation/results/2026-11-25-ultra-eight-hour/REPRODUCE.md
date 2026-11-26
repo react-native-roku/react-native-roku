@@ -162,13 +162,11 @@ The native stable-field trial lives under `stable-field-loop`. Apply its small `
 
 For the separate settled public comparison, also set `ROKU_SECOND_FIRST_IDLE_MS=1500` on both exact public `deep-second` fixtures. The delay begins at the native Card 1 readiness observation. It does not change the default replay. Run `PYTHONPATH=benchmarks/navigation python3 "$EVIDENCE/direction-call-fusion/compare-public.py" "$EVIDENCE" settled`. The scorer includes the pre-input exclusion, the verified matching rollback after the one recovery, and the content-swap diagnostic.
 
-
 ## Post-apply directional diagnosis
 
 Export `deep/transport.sql` from the four separate `hill-profile-holdout-*` and `hill-reverse-profile-*` runs. Use the private `holdout-profile.py LAUNCH TRANSPORT_CSV` to verify the 1 kHz capture receipt and match the program delivery and content windows. `hill-climb/summarize-profiles.py` takes the output directory and the four profile JSON stems in launch order.
 
 For the four marked companion launches, export `startup-diagnostics/detailed-phase.sql` and `deep/transport.sql` from the same raw trace. Run `layout-diagnostics/hill-turns.py LAUNCH MARKERS TRANSPORT MARKED_ZIP NATIVE_FIELD_JSON` with `PYTHONPATH=benchmarks/navigation`. Exact control uses `layout-diagnostics/control-admission.zip` and the original retained seven-state field proof. The trial uses `direction-call-fusion/holdout-admission.zip` and the separate `direction-call-fusion-holdout-fields` native route. `hill-climb/compare-turns.py` compares the saved named output files by destination and emits both launch orders.
-
 
 ## Fresh native proofs before the scored race
 
@@ -176,8 +174,6 @@ Use the six separate `preflight-fields-*` captures. The ordinary and marked ZIP 
 
 Compare unmarked appearance separately with `compare-settled.mjs`. The shelf uses `capture-retained-shelf-01` and `preflight-capture-direction-shelf`. The holdout uses `capture-retained-catalog-reference` and `preflight-capture-direction-holdout`. Compare each pair's `settled.xml` byte for byte as well.
 
-
 For the separate pacing experiment, use `holdout-timing --cpu-profile` with the exact retained catalog. Set `ROKU_HOLDOUT_DIAGNOSTIC_DOWN_MS=750` only on the longer-wait launches. The replay writes `holdout-spacing.json` for that setting and the ordinary scorer rejects its pacing. Analyze each profile with `holdout-profile.py`, then use `hill-climb/summarize-profiles.py` and `hill-climb/compare-spacing.py` for the two saved orders. The latter attempts native field attribution and records the reason when the observed apply sequence differs from the ordinary native probe.
-
 
 The finer post-focus timing uses `hill-climb/react-commit/mark.py` on each of the earlier admission ZIPs. Extract `detailed-phase.sql` and `deep/transport.sql` from `hill-commit-*` and run `react-commit/analyze.py LAUNCH MARKERS TRANSPORT ZIP NATIVE_FIELD_JSON`. It admits only one ordered phase sequence between first apply and required submit per Down. The four `hill-pressable-*` runs use the companion `hill-climb/pressable/mark.py` and `phases.sql`, then its `analyze.py` with the same argument order. `pressable/compare.py` combines both launch orders by destination.

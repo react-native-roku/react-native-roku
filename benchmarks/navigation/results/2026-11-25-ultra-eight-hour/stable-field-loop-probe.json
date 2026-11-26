@@ -1,10 +1,7 @@
 {
   "pairedScan": [
     {
-      "order": [
-        "control",
-        "candidate"
-      ],
+      "order": ["control", "candidate"],
       "control": {
         "n": 30,
         "median": 0.515314499998567,
@@ -268,10 +265,7 @@
       }
     },
     {
-      "order": [
-        "candidate",
-        "control"
-      ],
+      "order": ["candidate", "control"],
       "control": {
         "n": 30,
         "median": 0.5078884999993534,

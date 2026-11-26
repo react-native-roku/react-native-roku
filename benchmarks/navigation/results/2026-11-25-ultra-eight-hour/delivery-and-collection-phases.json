@@ -64,9 +64,7 @@
     "identity": {
       "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
       "markedZipSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
-      "changed": [
-        "source/compiled/index.js"
-      ]
+      "changed": ["source/compiled/index.js"]
     },
     "startup": {
       "fixtureSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
@@ -176,9 +174,7 @@
     "identity": {
       "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
       "markedZipSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
-      "changed": [
-        "source/compiled/index.js"
-      ]
+      "changed": ["source/compiled/index.js"]
     },
     "startup": {
       "fixtureSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
@@ -328,9 +324,7 @@
     "identity": {
       "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
       "markedZipSha256": "9a8b4cd5e38531f80d48603421eeec455bfb46e2cb335c0521273a5b5cfd31d1",
-      "changed": [
-        "source/compiled/index.js"
-      ]
+      "changed": ["source/compiled/index.js"]
     },
     "moves": [
       {
@@ -339,10 +333,7 @@
         "requiredSwapMs": 54.39,
         "collectionCalls": [
           {
-            "mounted": [
-              0,
-              7
-            ],
+            "mounted": [0, 7],
             "frameCount": 48,
             "phasesMs": {
               "hookAndContractChecks": 0.156556,
@@ -369,10 +360,7 @@
         "requiredSwapMs": 26.848259,
         "collectionCalls": [
           {
-            "mounted": [
-              0,
-              7
-            ],
+            "mounted": [0, 7],
             "frameCount": 48,
             "phasesMs": {
               "hookAndContractChecks": 0.279333,
@@ -399,10 +387,7 @@
         "requiredSwapMs": 29.832926,
         "collectionCalls": [
           {
-            "mounted": [
-              0,
-              7
-            ],
+            "mounted": [0, 7],
             "frameCount": 48,
             "phasesMs": {
               "hookAndContractChecks": 0.295259,
@@ -429,10 +414,7 @@
         "requiredSwapMs": 29.003852,
         "collectionCalls": [
           {
-            "mounted": [
-              0,
-              8
-            ],
+            "mounted": [0, 8],
             "frameCount": 48,
             "phasesMs": {
               "hookAndContractChecks": 0.294186,
@@ -459,10 +441,7 @@
         "requiredSwapMs": 27.355371,
         "collectionCalls": [
           {
-            "mounted": [
-              0,
-              9
-            ],
+            "mounted": [0, 9],
             "frameCount": 48,
             "phasesMs": {
               "hookAndContractChecks": 0.166518,
@@ -489,10 +468,7 @@
         "requiredSwapMs": 29.803963,
         "collectionCalls": [
           {
-            "mounted": [
-              0,
-              10
-            ],
+            "mounted": [0, 10],
             "frameCount": 48,
             "phasesMs": {
               "hookAndContractChecks": 0.161,
@@ -519,10 +495,7 @@
         "requiredSwapMs": 31.653889,
         "collectionCalls": [
           {
-            "mounted": [
-              0,
-              11
-            ],
+            "mounted": [0, 11],
             "frameCount": 48,
             "phasesMs": {
               "hookAndContractChecks": 0.163334,

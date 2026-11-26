@@ -3,9 +3,7 @@
     "fixture": {
       "exactZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
       "markedZipSha256": "6e033c3421b99641d53d047822c3652ec4cb168bd6840af1d063d33c5385dde0",
-      "changed": [
-        "source/compiled/index.js"
-      ],
+      "changed": ["source/compiled/index.js"],
       "timeKeys": [
         "observe",
         "callback",
@@ -1295,30 +1293,12 @@
             "ms": 27.6184,
             "samples": 24,
             "leafSamples": [
-              [
-                "",
-                11
-              ],
-              [
-                "invokeCallback",
-                4
-              ],
-              [
-                "onKeyEvent",
-                3
-              ],
-              [
-                "remote",
-                3
-              ],
-              [
-                "dispatch",
-                2
-              ],
-              [
-                "[root]",
-                1
-              ]
+              ["", 11],
+              ["invokeCallback", 4],
+              ["onKeyEvent", 3],
+              ["remote", 3],
+              ["dispatch", 2],
+              ["[root]", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -1354,54 +1334,18 @@
             "ms": 21.1466,
             "samples": 16,
             "leafSamples": [
-              [
-                "[GC Young Gen]",
-                3
-              ],
-              [
-                "observeFocus",
-                3
-              ],
-              [
-                "[Native] numberIsFinite",
-                1
-              ],
-              [
-                "background",
-                1
-              ],
-              [
-                "",
-                1
-              ],
-              [
-                "checkDidRenderIdHook",
-                1
-              ],
-              [
-                "primitiveStyle",
-                1
-              ],
-              [
-                "[Native] jsonStringify",
-                1
-              ],
-              [
-                "updateEffectImpl",
-                1
-              ],
-              [
-                "prepareFields",
-                1
-              ],
-              [
-                "[Host Function] flowEvent",
-                1
-              ],
-              [
-                "afterCommit",
-                1
-              ]
+              ["[GC Young Gen]", 3],
+              ["observeFocus", 3],
+              ["[Native] numberIsFinite", 1],
+              ["background", 1],
+              ["", 1],
+              ["checkDidRenderIdHook", 1],
+              ["primitiveStyle", 1],
+              ["[Native] jsonStringify", 1],
+              ["updateEffectImpl", 1],
+              ["prepareFields", 1],
+              ["[Host Function] flowEvent", 1],
+              ["afterCommit", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -1457,62 +1401,20 @@
             "ms": 17.7905,
             "samples": 16,
             "leafSamples": [
-              [
-                "",
-                2
-              ],
-              [
-                "[GC Young Gen]",
-                2
-              ],
-              [
-                "[Native] arrayPrototypeEvery",
-                1
-              ],
-              [
-                "[Native] objectPrototypeHasOwnProperty",
-                1
-              ],
-              [
-                "useNativeElement",
-                1
-              ],
-              [
-                "coerceRef",
-                1
-              ],
-              [
-                "updateImperativeHandle",
-                1
-              ],
-              [
-                "bubbleProperties",
-                1
-              ],
-              [
-                "hasLocalPlacement",
-                1
-              ],
-              [
-                "finish",
-                1
-              ],
-              [
-                "_loop_1",
-                1
-              ],
-              [
-                "[Native] mapIteratorPrototypeNext",
-                1
-              ],
-              [
-                "afterCommit",
-                1
-              ],
-              [
-                "[root]",
-                1
-              ]
+              ["", 2],
+              ["[GC Young Gen]", 2],
+              ["[Native] arrayPrototypeEvery", 1],
+              ["[Native] objectPrototypeHasOwnProperty", 1],
+              ["useNativeElement", 1],
+              ["coerceRef", 1],
+              ["updateImperativeHandle", 1],
+              ["bubbleProperties", 1],
+              ["hasLocalPlacement", 1],
+              ["finish", 1],
+              ["_loop_1", 1],
+              ["[Native] mapIteratorPrototypeNext", 1],
+              ["afterCommit", 1],
+              ["[root]", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -1534,14 +1436,8 @@
             "ms": 0.899,
             "samples": 2,
             "leafSamples": [
-              [
-                "startTransaction",
-                1
-              ],
-              [
-                "[root]",
-                1
-              ]
+              ["startTransaction", 1],
+              ["[root]", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -1577,78 +1473,24 @@
             "ms": 29.7491,
             "samples": 28,
             "leafSamples": [
-              [
-                "[GC Young Gen]",
-                4
-              ],
-              [
-                "deleteRemainingChildren",
-                2
-              ],
-              [
-                "sameScalarFieldInputs",
-                2
-              ],
-              [
-                "markUpdateLaneFromFiberToRoot",
-                1
-              ],
-              [
-                "",
-                1
-              ],
-              [
-                "FlatListWindow",
-                1
-              ],
-              [
-                "updateImperativeHandle",
-                1
-              ],
-              [
-                "hasRoundedCorners",
-                1
-              ],
-              [
-                "normalizeAccessibility",
-                1
-              ],
-              [
-                "background",
-                1
-              ],
-              [
-                "placeSingleChild",
-                1
-              ],
-              [
-                "nativeLayout",
-                1
-              ],
-              [
-                "[Native] jsonStringify",
-                1
-              ],
-              [
-                "beginWork",
-                1
-              ],
-              [
-                "primitiveStyle",
-                1
-              ],
-              [
-                "Holdout",
-                1
-              ],
-              [
-                "commitBeforeMutationEffects",
-                1
-              ],
-              [
-                "commitUpdate",
-                1
-              ]
+              ["[GC Young Gen]", 4],
+              ["deleteRemainingChildren", 2],
+              ["sameScalarFieldInputs", 2],
+              ["markUpdateLaneFromFiberToRoot", 1],
+              ["", 1],
+              ["FlatListWindow", 1],
+              ["updateImperativeHandle", 1],
+              ["hasRoundedCorners", 1],
+              ["normalizeAccessibility", 1],
+              ["background", 1],
+              ["placeSingleChild", 1],
+              ["nativeLayout", 1],
+              ["[Native] jsonStringify", 1],
+              ["beginWork", 1],
+              ["primitiveStyle", 1],
+              ["Holdout", 1],
+              ["commitBeforeMutationEffects", 1],
+              ["commitUpdate", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -1670,14 +1512,8 @@
             "ms": 1.3523,
             "samples": 2,
             "leafSamples": [
-              [
-                "submitDirectionalPresentation",
-                1
-              ],
-              [
-                "[Host Function] end",
-                1
-              ]
+              ["submitDirectionalPresentation", 1],
+              ["[Host Function] end", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -1713,78 +1549,24 @@
             "ms": 27.6617,
             "samples": 28,
             "leafSamples": [
-              [
-                "",
-                3
-              ],
-              [
-                "[GC Young Gen]",
-                3
-              ],
-              [
-                "normalizeAccessibility",
-                2
-              ],
-              [
-                "createWorkInProgress",
-                1
-              ],
-              [
-                "[Native] arrayPrototypeMap",
-                1
-              ],
-              [
-                "[Native] objectPrototypeHasOwnProperty",
-                1
-              ],
-              [
-                "beginWork",
-                1
-              ],
-              [
-                "propagateParentContextChanges",
-                1
-              ],
-              [
-                "hasRoundedCorners",
-                1
-              ],
-              [
-                "createFunctionComponentUpdateQueue",
-                1
-              ],
-              [
-                "useNativeIdentity",
-                1
-              ],
-              [
-                "areHookInputsEqual",
-                1
-              ],
-              [
-                "updateWorkInProgressHook",
-                1
-              ],
-              [
-                "updateInsertionEffect",
-                1
-              ],
-              [
-                "completeWork",
-                1
-              ],
-              [
-                "commitMutationEffectsOnFiber",
-                1
-              ],
-              [
-                "placementFor",
-                1
-              ],
-              [
-                "[Native] objectGetOwnPropertyNames",
-                1
-              ]
+              ["", 3],
+              ["[GC Young Gen]", 3],
+              ["normalizeAccessibility", 2],
+              ["createWorkInProgress", 1],
+              ["[Native] arrayPrototypeMap", 1],
+              ["[Native] objectPrototypeHasOwnProperty", 1],
+              ["beginWork", 1],
+              ["propagateParentContextChanges", 1],
+              ["hasRoundedCorners", 1],
+              ["createFunctionComponentUpdateQueue", 1],
+              ["useNativeIdentity", 1],
+              ["areHookInputsEqual", 1],
+              ["updateWorkInProgressHook", 1],
+              ["updateInsertionEffect", 1],
+              ["completeWork", 1],
+              ["commitMutationEffectsOnFiber", 1],
+              ["placementFor", 1],
+              ["[Native] objectGetOwnPropertyNames", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 1,
@@ -1805,12 +1587,7 @@
           "firstDownProgramReceiptToFocusStart": {
             "ms": 1.7489,
             "samples": 1,
-            "leafSamples": [
-              [
-                "[Native] arrayPrototypeForEach",
-                1
-              ]
-            ],
+            "leafSamples": [["[Native] arrayPrototypeForEach", 1]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -1845,62 +1622,20 @@
             "ms": 29.8543,
             "samples": 23,
             "leafSamples": [
-              [
-                "",
-                7
-              ],
-              [
-                "updateWorkInProgressHook",
-                3
-              ],
-              [
-                "normalizeAccessibility",
-                2
-              ],
-              [
-                "updateElement",
-                1
-              ],
-              [
-                "popTreeContext",
-                1
-              ],
-              [
-                "areHookInputsEqual",
-                1
-              ],
-              [
-                "renderWithHooks",
-                1
-              ],
-              [
-                "get",
-                1
-              ],
-              [
-                "[GC Young Gen]",
-                1
-              ],
-              [
-                "retainedLayout",
-                1
-              ],
-              [
-                "[Host Function] getOneLineHeight",
-                1
-              ],
-              [
-                "relocate",
-                1
-              ],
-              [
-                "updateFields",
-                1
-              ],
-              [
-                "commitLayoutEffectOnFiber",
-                1
-              ]
+              ["", 7],
+              ["updateWorkInProgressHook", 3],
+              ["normalizeAccessibility", 2],
+              ["updateElement", 1],
+              ["popTreeContext", 1],
+              ["areHookInputsEqual", 1],
+              ["renderWithHooks", 1],
+              ["get", 1],
+              ["[GC Young Gen]", 1],
+              ["retainedLayout", 1],
+              ["[Host Function] getOneLineHeight", 1],
+              ["relocate", 1],
+              ["updateFields", 1],
+              ["commitLayoutEffectOnFiber", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 1,
@@ -1921,12 +1656,7 @@
           "firstDownProgramReceiptToFocusStart": {
             "ms": 0.6832,
             "samples": 1,
-            "leafSamples": [
-              [
-                "dispatchSetStateInternal",
-                1
-              ]
-            ],
+            "leafSamples": [["dispatchSetStateInternal", 1]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -1961,78 +1691,24 @@
             "ms": 26.3881,
             "samples": 22,
             "leafSamples": [
-              [
-                "[GC Young Gen]",
-                3
-              ],
-              [
-                "",
-                2
-              ],
-              [
-                "background",
-                2
-              ],
-              [
-                "updateSlot",
-                1
-              ],
-              [
-                "useNativeHost",
-                1
-              ],
-              [
-                "get",
-                1
-              ],
-              [
-                "useNativeIdentity",
-                1
-              ],
-              [
-                "[Native] functionPrototypeBind",
-                1
-              ],
-              [
-                "reconcileChildrenArray",
-                1
-              ],
-              [
-                "areHookInputsEqual",
-                1
-              ],
-              [
-                "createWorkInProgress",
-                1
-              ],
-              [
-                "popTreeContext",
-                1
-              ],
-              [
-                "commitBeforeMutationEffects",
-                1
-              ],
-              [
-                "sameLayoutStyle",
-                1
-              ],
-              [
-                "[Native] arrayPrototypeMap",
-                1
-              ],
-              [
-                "[Native] objectKeys",
-                1
-              ],
-              [
-                "Handler",
-                1
-              ],
-              [
-                "Promise",
-                1
-              ]
+              ["[GC Young Gen]", 3],
+              ["", 2],
+              ["background", 2],
+              ["updateSlot", 1],
+              ["useNativeHost", 1],
+              ["get", 1],
+              ["useNativeIdentity", 1],
+              ["[Native] functionPrototypeBind", 1],
+              ["reconcileChildrenArray", 1],
+              ["areHookInputsEqual", 1],
+              ["createWorkInProgress", 1],
+              ["popTreeContext", 1],
+              ["commitBeforeMutationEffects", 1],
+              ["sameLayoutStyle", 1],
+              ["[Native] arrayPrototypeMap", 1],
+              ["[Native] objectKeys", 1],
+              ["Handler", 1],
+              ["Promise", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -2053,12 +1729,7 @@
           "firstDownProgramReceiptToFocusStart": {
             "ms": 0.7341,
             "samples": 1,
-            "leafSamples": [
-              [
-                "getRootForUpdatedFiber",
-                1
-              ]
-            ],
+            "leafSamples": [["getRootForUpdatedFiber", 1]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -2093,78 +1764,24 @@
             "ms": 28.4776,
             "samples": 25,
             "leafSamples": [
-              [
-                "[GC Young Gen]",
-                3
-              ],
-              [
-                "normalizeAccessibility",
-                3
-              ],
-              [
-                "",
-                2
-              ],
-              [
-                "FlatListWindow",
-                1
-              ],
-              [
-                "[Native] functionPrototypeCall",
-                1
-              ],
-              [
-                "get",
-                1
-              ],
-              [
-                "nativeLayout",
-                1
-              ],
-              [
-                "Holdout",
-                1
-              ],
-              [
-                "pushSimpleEffect",
-                1
-              ],
-              [
-                "hasRoundedCorners",
-                1
-              ],
-              [
-                "updateWorkInProgressHook",
-                1
-              ],
-              [
-                "renderItem",
-                1
-              ],
-              [
-                "createWorkInProgress",
-                1
-              ],
-              [
-                "[Native] mapPrototypeGet",
-                1
-              ],
-              [
-                "hasLocalPlacement",
-                1
-              ],
-              [
-                "[Native] hermesBuiltinCopyDataProperties",
-                1
-              ],
-              [
-                "[Native] mapIteratorPrototypeNext",
-                1
-              ],
-              [
-                "[Native] objectEntries",
-                1
-              ]
+              ["[GC Young Gen]", 3],
+              ["normalizeAccessibility", 3],
+              ["", 2],
+              ["FlatListWindow", 1],
+              ["[Native] functionPrototypeCall", 1],
+              ["get", 1],
+              ["nativeLayout", 1],
+              ["Holdout", 1],
+              ["pushSimpleEffect", 1],
+              ["hasRoundedCorners", 1],
+              ["updateWorkInProgressHook", 1],
+              ["renderItem", 1],
+              ["createWorkInProgress", 1],
+              ["[Native] mapPrototypeGet", 1],
+              ["hasLocalPlacement", 1],
+              ["[Native] hermesBuiltinCopyDataProperties", 1],
+              ["[Native] mapIteratorPrototypeNext", 1],
+              ["[Native] objectEntries", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 2,
@@ -2200,12 +1817,7 @@
           "firstDownProgramReceiptToFocusStart": {
             "ms": 5.4489,
             "samples": 3,
-            "leafSamples": [
-              [
-                "runQueue",
-                3
-              ]
-            ],
+            "leafSamples": [["runQueue", 3]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -2222,12 +1834,7 @@
           "focusTransactionStartToCommit": {
             "ms": 3.21,
             "samples": 2,
-            "leafSamples": [
-              [
-                "releaseFocus",
-                2
-              ]
-            ],
+            "leafSamples": [["releaseFocus", 2]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -2245,14 +1852,8 @@
             "ms": 3.9577,
             "samples": 2,
             "leafSamples": [
-              [
-                "Handler",
-                1
-              ],
-              [
-                "[Host Function] flowEvent",
-                1
-              ]
+              ["Handler", 1],
+              ["[Host Function] flowEvent", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -2290,12 +1891,7 @@
           "focusTransactionStartToCommit": {
             "ms": 1.4069,
             "samples": 1,
-            "leafSamples": [
-              [
-                "",
-                1
-              ]
-            ],
+            "leafSamples": [["", 1]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -2313,14 +1909,8 @@
             "ms": 3.9727,
             "samples": 4,
             "leafSamples": [
-              [
-                "[Native] arrayPrototypePush",
-                3
-              ],
-              [
-                "readSignal",
-                1
-              ]
+              ["[Native] arrayPrototypePush", 3],
+              ["readSignal", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -2358,12 +1948,7 @@
           "focusTransactionStartToCommit": {
             "ms": 1.3709,
             "samples": 1,
-            "leafSamples": [
-              [
-                "cleanNode",
-                1
-              ]
-            ],
+            "leafSamples": [["cleanNode", 1]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -2381,26 +1966,11 @@
             "ms": 13.4208,
             "samples": 12,
             "leafSamples": [
-              [
-                "insertExpression",
-                6
-              ],
-              [
-                "",
-                3
-              ],
-              [
-                "[Host Function] createArray",
-                1
-              ],
-              [
-                "[Native] weakMapPrototypeSet",
-                1
-              ],
-              [
-                "reconcileArrays",
-                1
-              ]
+              ["insertExpression", 6],
+              ["", 3],
+              ["[Host Function] createArray", 1],
+              ["[Native] weakMapPrototypeSet", 1],
+              ["reconcileArrays", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -2438,12 +2008,7 @@
           "focusTransactionStartToCommit": {
             "ms": 0.9981,
             "samples": 1,
-            "leafSamples": [
-              [
-                "[root]",
-                1
-              ]
-            ],
+            "leafSamples": [["[root]", 1]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -2460,12 +2025,7 @@
           "focusApplyToNextSubmission": {
             "ms": 2.0076,
             "samples": 1,
-            "leafSamples": [
-              [
-                "[Native] arrayPrototypeForEach",
-                1
-              ]
-            ],
+            "leafSamples": [["[Native] arrayPrototypeForEach", 1]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -2503,14 +2063,8 @@
             "ms": 4.4033,
             "samples": 4,
             "leafSamples": [
-              [
-                "[GC Young Gen]",
-                2
-              ],
-              [
-                "[root]",
-                2
-              ]
+              ["[GC Young Gen]", 2],
+              ["[root]", 2]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -2529,18 +2083,9 @@
             "ms": 3.5644,
             "samples": 3,
             "leafSamples": [
-              [
-                "trace",
-                1
-              ],
-              [
-                "setProp",
-                1
-              ],
-              [
-                "[root]",
-                1
-              ]
+              ["trace", 1],
+              ["setProp", 1],
+              ["[root]", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -2578,12 +2123,7 @@
           "focusTransactionStartToCommit": {
             "ms": 1.9669,
             "samples": 1,
-            "leafSamples": [
-              [
-                "[Host Function] setFocus",
-                1
-              ]
-            ],
+            "leafSamples": [["[Host Function] setFocus", 1]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -2601,26 +2141,11 @@
             "ms": 5.7631,
             "samples": 8,
             "leafSamples": [
-              [
-                "[root]",
-                3
-              ],
-              [
-                "removeNodeRecursively",
-                2
-              ],
-              [
-                "readSignal",
-                1
-              ],
-              [
-                "",
-                1
-              ],
-              [
-                "normalizeIncomingArray",
-                1
-              ]
+              ["[root]", 3],
+              ["removeNodeRecursively", 2],
+              ["readSignal", 1],
+              ["", 1],
+              ["normalizeIncomingArray", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -2658,12 +2183,7 @@
           "focusTransactionStartToCommit": {
             "ms": 2.0096,
             "samples": 1,
-            "leafSamples": [
-              [
-                "[Host Function] flowEvent",
-                1
-              ]
-            ],
+            "leafSamples": [["[Host Function] flowEvent", 1]],
             "selectedStackSamples": {
               "FlatListCell": 0,
               "FlatListWindow": 0,
@@ -2681,22 +2201,10 @@
             "ms": 4.5996,
             "samples": 4,
             "leafSamples": [
-              [
-                "updateComputation",
-                1
-              ],
-              [
-                "[Native] arrayPrototypePush",
-                1
-              ],
-              [
-                "",
-                1
-              ],
-              [
-                "[Host Function] removeNode",
-                1
-              ]
+              ["updateComputation", 1],
+              ["[Native] arrayPrototypePush", 1],
+              ["", 1],
+              ["[Host Function] removeNode", 1]
             ],
             "selectedStackSamples": {
               "FlatListCell": 0,
@@ -2753,11 +2261,7 @@
     "focusedRowInteriorPixel": {
       "x": 600,
       "y": 282,
-      "srgb": [
-        52,
-        86,
-        193
-      ],
+      "srgb": [52, 86, 193],
       "nativeColour": "#3456c0ff"
     },
     "firstCaptureDisposition": "Excluded from appearance comparison because its image was one applied state behind the native tree."

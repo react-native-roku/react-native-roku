@@ -2,10 +2,7 @@
   "delayMs": 0,
   "blocks": [
     {
-      "order": [
-        "control",
-        "candidate"
-      ],
+      "order": ["control", "candidate"],
       "savedMs": {
         "hostLaunchToReadyObservationMs": 181.38925000000017,
         "hostLaunchToFirstDestinationObservationMs": 100.9950000000008,
@@ -46,10 +43,7 @@
       }
     },
     {
-      "order": [
-        "candidate",
-        "control"
-      ],
+      "order": ["candidate", "control"],
       "savedMs": {
         "hostLaunchToReadyObservationMs": 293.74712499999987,
         "hostLaunchToFirstDestinationObservationMs": 294.11604199999965,
@@ -90,10 +84,7 @@
       }
     },
     {
-      "order": [
-        "control",
-        "candidate"
-      ],
+      "order": ["control", "candidate"],
       "savedMs": {
         "hostLaunchToReadyObservationMs": 355.98312499999975,
         "hostLaunchToFirstDestinationObservationMs": 364.943542,
@@ -134,10 +125,7 @@
       }
     },
     {
-      "order": [
-        "candidate",
-        "control"
-      ],
+      "order": ["candidate", "control"],
       "savedMs": {
         "hostLaunchToReadyObservationMs": -45.65970800000014,
         "hostLaunchToFirstDestinationObservationMs": -50.22049900000002,
