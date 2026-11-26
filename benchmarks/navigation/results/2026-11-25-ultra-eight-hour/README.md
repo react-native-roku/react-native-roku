@@ -2,6 +2,25 @@
 
 The campaign started November 25 at 23:33:18 EST (November 26 at 04:33:18 UTC) with a deadline of November 26 at 07:33:18 EST (12:33:18 UTC). The campaign source is `ceb6b54` and the retained renderer is `d4f751b`.
 
+## Outcome
+
+**Retained the signed renderer `d4f751b`.** The repacked runtime exactly matched the archive used in the race, SHA-256 `6eb59875d6d5df01097214037902170df531b998cf09a718ca4fd7fc23f7af57`. Both workloads exceeded the 2 ms median and 3 ms p95 parity margins in both orders.
+
+| Workload             | Launch order | Retained React minus Solid median | Retained React minus Solid p95 |
+| -------------------- | ------------ | --------------------------------: | -----------------------------: |
+| 24-card shelf        | React first  |                    14.81–17.11 ms |                 19.86–19.93 ms |
+| 24-card shelf        | Solid first  |                    15.13–17.79 ms |                 18.92–20.35 ms |
+| 48-row image catalog | React first  |                    17.49–18.93 ms |                 27.74–38.09 ms |
+| 48-row image catalog | Solid first  |                    20.12–24.32 ms |                 40.80–42.26 ms |
+
+The planned race and its confirmation yielded 56 distinct unmarked launches and 944 scored moves. The same-artifact directional trial sped up first Down in six of eight fresh catalog pairs. Its matched median was slower in all four planned pairs and one of four confirmation pairs. The other confirmation pairs saved 1.59–3.93 ms. The shelf matched medians stayed within same-build variation. The independent settled public catalog confirmed a first-use benefit of 6.12–6.98 ms to focus apply. The ordinary catalog gain was inconsistent across full launches.
+
+On later catalog Downs, the largest retained React versus Solid interval was from focus apply to the required content submission, with matched gaps of 22.62–27.19 ms. Separate phase probes measured 15.77–16.84 ms in retained synchronous render and below 1 ms in host mutation. The heavier retained fiber probes put 11.65–14.44 ms inside function-component bodies, including their hooks. This is the next measured bottleneck. First-visible pixels remain unmeasured.
+
+[Per-launch race results](RACE.md) · [Scored moves and shelf strata](race-scorecard.json) · [SDK phase diagnostics](race-phase-diagnostics.json) · [Raw trace verification](race-raw-verification.json) · [Trial decisions](TRIALS.md) · [Replay commands](REPRODUCE.md)
+
+## Measurement contract
+
 The score is device key-down to the first completed SDK swap whose render starts after the applicable updates to native focus, old and new highlights, full title and scroll. The catalog endpoint also requires the visible rows. First-visible pixels require a separate measurement. Both workloads must reproduce React within 2 ms of Solid at the median and 3 ms at p95, across both launch orders. Repeat units are fresh launches. Each holdout launch has seven Down samples, so its p95 is its worst sample. A renderer change also needs a repeatable end-to-end improvement over same-build variation, independent-consumer transfer, preserved correctness and no tail regression.
 
 Initial hardware order is repeated retained React for an A/A check if the lease is free, then React/Solid followed by Solid/React. Candidate screens use control/candidate followed by candidate/control. Finalist comparisons target two fresh pairs in each order against each reference on each workload. The pending video qualification has first use of the shared lease.

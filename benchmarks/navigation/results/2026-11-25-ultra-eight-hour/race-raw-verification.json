@@ -1,0 +1,1026 @@
+{
+  "archivedVerifierSha256": "0ef3f4b97fcc3136d0ae3cbbc9faf710e4b469ac01223cf1ed6d9ba8d0fc0f20",
+  "traceProcessorSha256": "8488edbefadfc4be152cda1d42d9bfcede8b47638295eb85eb3bad8cd148fdf4",
+  "verifiedUniqueLaunches": 56,
+  "comparisons": [
+    {
+      "manifest": "confirmation-retained-direction-holdout-manifest.json",
+      "launches": [
+        {
+          "launch": "confirmation-retained-direction-holdout-b1-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:17:28Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "9b3fa8d748bacaa26eacae635f5864c1efe0bf6ff0ecc0646b5a472fcbc1c3dd",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "confirmation-retained-direction-holdout-b1-a1-2-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:18:18Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "0c5d35bd732d4f5913eccd485ade73f159b9527f0a077f3b0f0cf4c5572cb270",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "confirmation-retained-direction-holdout-b2-a1-1-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:19:13Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "f14a7997df8ba249ca180136a4db946931518f74922a1e207013629534d63002",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "confirmation-retained-direction-holdout-b2-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:20:06Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "5031a1dabfc9a028dd79bb7dd5afcc71f271a132df2f213b5e2b83040b78abc6",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "confirmation-retained-direction-holdout-b3-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:21:00Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "47dcdd62b79b64fba6f071a72416fd50dd3beef7d7a2e51beff122e0b715f062",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "confirmation-retained-direction-holdout-b3-a1-2-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:21:55Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "2d9a478bdccb8464bf5f05bcb36a660df2f4c3c867248e268b63557a0b47c86d",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "confirmation-retained-direction-holdout-b4-a1-1-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:22:49Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "86a3f8811f0ff00bd260a574cc57bd0d3a7feafe67c458bda4d8671c19c84f21",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "confirmation-retained-direction-holdout-b4-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:23:42Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "1d12ba86bd8ef0db1a7731746c82091be6b7b42150142d7312456b88c86ae883",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        }
+      ]
+    },
+    {
+      "manifest": "direction-solid-holdout-manifest.json",
+      "launches": [
+        {
+          "launch": "direction-solid-holdout-b1-a1-1-candidate",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:49:23Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "9518846b51251e3dbadaefb2e38f307e775e0fb636a9a2f80b96c04dc1df3b87",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "direction-solid-holdout-b1-a1-2-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:50:17Z",
+          "fixtureSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+          "traceSha256": "346b483fc9b047a8d417d107b1a619f4a5eea24589c1f4df5d28f40529de4bbb",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "direction-solid-holdout-b2-a1-1-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:50:58Z",
+          "fixtureSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+          "traceSha256": "67d54be46e2e608e2455175d76e8b99da35682b252e222a0e6c6fb887b9ce557",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "direction-solid-holdout-b2-a1-2-candidate",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:51:45Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "8603f8602a0e22d205cfd0ea771b9442f30558e5cc0976c705cc01cc5d8ab800",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "direction-solid-holdout-b3-a1-1-candidate",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:52:39Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "bcd19d8df64edab6a426c9ca9913c627fc5676061646473ac7545ae5675879a6",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "direction-solid-holdout-b3-a1-2-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:53:33Z",
+          "fixtureSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+          "traceSha256": "d7a00d98f715886de3c4eae9d6cd0dee2b78a0751b10fd5d8cd182747a86ce19",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "direction-solid-holdout-b4-a1-1-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:54:15Z",
+          "fixtureSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+          "traceSha256": "db771f0debfe2e40521b30895cdd21ac94d1866b2cca26f93a10218a1670a61c",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "direction-solid-holdout-b4-a1-2-candidate",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:55:03Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "d710b325a0d05bb5aa408c26b8f7d44facd6244dbe36bc3c16ae3693a704e992",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        }
+      ]
+    },
+    {
+      "manifest": "direction-solid-shelf-manifest.json",
+      "launches": [
+        {
+          "launch": "direction-solid-shelf-b1-a1-1-candidate",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:55:56Z",
+          "fixtureSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+          "traceSha256": "990d39998451bb334072ed090db041875c0fd485d423d85c687247ccc2f76262",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "direction-solid-shelf-b1-a1-2-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:56:55Z",
+          "fixtureSha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+          "traceSha256": "f52d3abd70affa966cd53e4c3dec538aa7dff91efbe8cfdbe954e24f2c6369ea",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "direction-solid-shelf-b2-a1-1-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:57:48Z",
+          "fixtureSha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+          "traceSha256": "8cca668104d06b9fe97d18120e556dbd6768770a5c0d87043dc331064e1fe72a",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "direction-solid-shelf-b2-a1-2-candidate",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:58:41Z",
+          "fixtureSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+          "traceSha256": "ea83421f8b598b10a39e1bbdc2bc652f90ba5b7f2d6310f31b4e877dcf2d75e9",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "direction-solid-shelf-b3-a1-1-candidate",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:59:40Z",
+          "fixtureSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+          "traceSha256": "5abb8762bc72db52e5631848cfa5335c3a9ea21a327bbde555181bcc112dc46a",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "direction-solid-shelf-b3-a1-2-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:00:39Z",
+          "fixtureSha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+          "traceSha256": "d3d93510852c4774f0e584ec9e2b37d05ad12d981e69c039f9b8c058b91eae94",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "direction-solid-shelf-b4-a1-1-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:01:27Z",
+          "fixtureSha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+          "traceSha256": "2cd4f58b78f2f28297080362b4b0be5d5338084d9f73642d424e1a079f9a6444",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "direction-solid-shelf-b4-a1-2-candidate",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:02:20Z",
+          "fixtureSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+          "traceSha256": "990b178430639c6340405d340502fe83a413789fd4518081f3363d8c0db5e038",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        }
+      ]
+    },
+    {
+      "manifest": "retained-direction-holdout-manifest.json",
+      "launches": [
+        {
+          "launch": "retained-direction-holdout-b1-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:34:30Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "26d17a8e67290ed88a7c9223b9255f674c9305415fdb34b07886b07f2f7da1b8",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-direction-holdout-b1-a1-2-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:35:16Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "de1d846b5dbb12647c72a14fede0621739158422ca90e2e3e1a7b7b04004679f",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-direction-holdout-b2-a1-1-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:36:10Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "52ecb0ee3699cec4e4b846d7ac727b3a01fd733fc17cfe7bdb9105b109147c64",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-direction-holdout-b2-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:37:04Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "50782ed9039934cf5b966a6869126229612f139f9d6e171177a74ec050b090a3",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-direction-holdout-b3-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:37:57Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "5b4541d56eba240365d38b57f0cfebf5dd4d0d12f9da50e0a27d251008f25589",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-direction-holdout-b3-a1-2-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:38:51Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "9fb5a22e5077b5e808ea2e23bbe60e71cd31d162a35be13f7ef8d745cc304756",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-direction-holdout-b4-a1-1-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:39:45Z",
+          "fixtureSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+          "traceSha256": "5c52e2728afc3482dfb7dac11166416a68f78b5e3c25e9f7e43dd7c4d2af5940",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-direction-holdout-b4-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:40:39Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "5755e7b1d3fd4bd68b12078ac5a5f805ca04442434b98d6b948c50852537bbb9",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        }
+      ]
+    },
+    {
+      "manifest": "retained-direction-shelf-manifest.json",
+      "launches": [
+        {
+          "launch": "retained-direction-shelf-b1-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:41:32Z",
+          "fixtureSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+          "traceSha256": "89e5b1262a9ab3e9ae4e052b56fd39c47857a2e50bfa44207300e5ad5acaf54c",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-direction-shelf-b1-a1-2-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:42:31Z",
+          "fixtureSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+          "traceSha256": "6fda3c4559eb236108154a6e9d59bea71b3349b48b349c7ed8763fe152a30e30",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-direction-shelf-b2-a1-1-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:43:30Z",
+          "fixtureSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+          "traceSha256": "260727915fb40e75e7f44e8dc6dffda622cf29590f8f3d00c95b8e762916a16d",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-direction-shelf-b2-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:44:29Z",
+          "fixtureSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+          "traceSha256": "624f30898f7d5614491d9029fc6fc64b937a36b06c7cc44e1458d9f8f922d876",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-direction-shelf-b3-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:45:28Z",
+          "fixtureSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+          "traceSha256": "d8808edace9caf5e37013d4234e0dd5a0f7343c74f9cd05f15e6da6a1bb95936",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-direction-shelf-b3-a1-2-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:46:27Z",
+          "fixtureSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+          "traceSha256": "3cdb836a55ce58cd670350e81d7dffa25795be53649d4a241664e64fbd226028",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-direction-shelf-b4-a1-1-candidate",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T10:47:25Z",
+          "fixtureSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+          "traceSha256": "311c83c87ddf07958198cb4dd64eaaa681fa86f10fc4be710c8f4d1c9091cce3",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-direction-shelf-b4-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T10:48:24Z",
+          "fixtureSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+          "traceSha256": "f8b81575d26e961d451e1e20065269d30eb71bf7a584a1ea843c2a1fdba3f5f8",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        }
+      ]
+    },
+    {
+      "manifest": "retained-solid-holdout-manifest.json",
+      "launches": [
+        {
+          "launch": "retained-solid-holdout-b1-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:03:19Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "8a34efe407aeebf71c874fc0c90f601a19799a08597cfb17ff8674be1617052a",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-solid-holdout-b1-a1-2-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:04:13Z",
+          "fixtureSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+          "traceSha256": "e647fe618590cdb01fab8982c7afde10ef14f5a1975b206266eeca2e996d8bf6",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-solid-holdout-b2-a1-1-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:04:55Z",
+          "fixtureSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+          "traceSha256": "0da26a8a44a86208263242e407c03be0aa0768cca6ff520ddd9c097b181580f8",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-solid-holdout-b2-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:05:36Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "97763cdbd8bae3dbcd57ce946cf7c3090fe892494ee320d73759d0afc2354877",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-solid-holdout-b3-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:06:31Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "8a46a5e6bd760ea77cfdda70583db62f77d2c4ac49b8c08f2d2fd744c01ab741",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-solid-holdout-b3-a1-2-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:07:24Z",
+          "fixtureSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+          "traceSha256": "c7598c3e2bd830fbf97ab986d5f441c632ed9fa01f29afb7eea9f67b26cb4e66",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-solid-holdout-b4-a1-1-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:08:11Z",
+          "fixtureSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+          "traceSha256": "47dce968a6faa98c492e24c347861712d17ddbfa21fc6075a5d8b0743a473e51",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        },
+        {
+          "launch": "retained-solid-holdout-b4-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:08:58Z",
+          "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+          "traceSha256": "2792f1e1adf5e53489e1ea2db7a3377c7d7e1b3eedfd8f80cb27a02ea368d31f",
+          "checks": ["quality", "attribution", "native checkpoints receipt"],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4"
+          }
+        }
+      ]
+    },
+    {
+      "manifest": "retained-solid-shelf-manifest.json",
+      "launches": [
+        {
+          "launch": "retained-solid-shelf-b1-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:09:52Z",
+          "fixtureSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+          "traceSha256": "a96034c5181dbcc2501b48b6f326db233fca46b81ff60c1b92d6950754913380",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-solid-shelf-b1-a1-2-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:10:50Z",
+          "fixtureSha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+          "traceSha256": "6057f36e7a0cdb449ac2a5d3736b9265f6cb37ff8e00f6c11d1ecfe2196c0102",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-solid-shelf-b2-a1-1-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:11:43Z",
+          "fixtureSha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+          "traceSha256": "a6aea1ee771467f96bd4829ac79aaa1cbda8ce2ecfc4e99087596cee966f73fb",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-solid-shelf-b2-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:12:31Z",
+          "fixtureSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+          "traceSha256": "16fbdd2d747885979d985099de8e073898f0c2f2dd06ca9ea705fe174ceaecef",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-solid-shelf-b3-a1-1-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:13:31Z",
+          "fixtureSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+          "traceSha256": "12fc90ec134c31754853e940bddae912b388f63d685dc5544d2d8b3af2dc8f07",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-solid-shelf-b3-a1-2-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:14:29Z",
+          "fixtureSha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+          "traceSha256": "e972ed5726ab604339181b31ad7482b75769f4fd7278426adde15386274f4709",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-solid-shelf-b4-a1-1-solid",
+          "role": "candidate",
+          "chronologicalStartUtc": "2026-11-26T11:15:18Z",
+          "fixtureSha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+          "traceSha256": "4798ad7799703dc9c674d9d82d1b6ee8bf0ecc92ce49c541bb2a5b8e2bb00494",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        },
+        {
+          "launch": "retained-solid-shelf-b4-a1-2-retained",
+          "role": "control",
+          "chronologicalStartUtc": "2026-11-26T11:16:06Z",
+          "fixtureSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+          "traceSha256": "1dc2e6befe87aeb8a4e3227d17782a183242dc4f14e77f81d317aab5d571470e",
+          "checks": [
+            "quality",
+            "attribution",
+            "timeline",
+            "device summary",
+            "frozen route",
+            "native checkpoints"
+          ],
+          "device": {
+            "model": "4850X",
+            "firmware": "16.0.4",
+            "firmwareBuild": "853",
+            "uiResolution": "1080p",
+            "outputMode": "1080p UI reported by device-info"
+          },
+          "spacingMs": 200,
+          "pollMs": 75,
+          "deadlineMs": 6000
+        }
+      ]
+    }
+  ]
+}

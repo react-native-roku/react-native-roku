@@ -1,0 +1,3723 @@
+{
+  "holdout": {
+    "retained-direction": {
+      "phases": {
+        "blocks": [
+          {
+            "order": ["control", "candidate"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 13.948112000000002,
+              "firstApplyToRequiredSubmitMs": -0.922186,
+              "requiredSubmitToApplyEndMs": -0.002813999999999983,
+              "requiredApplyToRenderStartMs": -0.004371,
+              "eligibleRenderToSwapCompleteMs": -0.0071109999999999784,
+              "keyToPostApplySwapMs": 13.011629999999997
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -0.29281500000000027,
+              "firstApplyToRequiredSubmitMs": -1.7913700000000006,
+              "requiredSubmitToApplyEndMs": 0.0064065000000000025,
+              "requiredApplyToRenderStartMs": -0.0016289999999999985,
+              "eligibleRenderToSwapCompleteMs": -0.01551849999999999,
+              "keyToPostApplySwapMs": -1.8558329999999987
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 13.948112000000002,
+                "firstApplyToRequiredSubmitMs": -0.922186,
+                "requiredSubmitToApplyEndMs": -0.002813999999999983,
+                "requiredApplyToRenderStartMs": -0.004371,
+                "eligibleRenderToSwapCompleteMs": -0.0071109999999999784,
+                "keyToPostApplySwapMs": 13.011629999999997
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.47148100000000026,
+                "firstApplyToRequiredSubmitMs": -0.775110999999999,
+                "requiredSubmitToApplyEndMs": 0.004924999999999999,
+                "requiredApplyToRenderStartMs": 0.00022300000000000098,
+                "eligibleRenderToSwapCompleteMs": 0.016074000000000033,
+                "keyToPostApplySwapMs": -1.225369999999998
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": 0.004073999999999689,
+                "firstApplyToRequiredSubmitMs": -2.807629000000002,
+                "requiredSubmitToApplyEndMs": 0.34811100000000006,
+                "requiredApplyToRenderStartMs": -0.019629999999999998,
+                "eligibleRenderToSwapCompleteMs": -0.011221999999999954,
+                "keyToPostApplySwapMs": -2.4862959999999994
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -1.118703,
+                "firstApplyToRequiredSubmitMs": -6.932110999999999,
+                "requiredSubmitToApplyEndMs": 0.007888000000000006,
+                "requiredApplyToRenderStartMs": 0.010000999999999996,
+                "eligibleRenderToSwapCompleteMs": 0.026110999999999995,
+                "keyToPostApplySwapMs": -8.006814000000002
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -0.5043329999999999,
+                "firstApplyToRequiredSubmitMs": -6.886295999999998,
+                "requiredSubmitToApplyEndMs": 0.8816299999999999,
+                "requiredApplyToRenderStartMs": -0.043,
+                "eligibleRenderToSwapCompleteMs": -0.05240800000000001,
+                "keyToPostApplySwapMs": -6.604406999999998
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -0.11414900000000028,
+                "firstApplyToRequiredSubmitMs": 0.12329700000000088,
+                "requiredSubmitToApplyEndMs": -0.00688900000000002,
+                "requiredApplyToRenderStartMs": -0.003480999999999998,
+                "eligibleRenderToSwapCompleteMs": -0.019815000000000027,
+                "keyToPostApplySwapMs": -0.021037000000003303
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -0.09533299999999967,
+                "firstApplyToRequiredSubmitMs": -0.25533300000000025,
+                "requiredSubmitToApplyEndMs": -0.0008529999999999927,
+                "requiredApplyToRenderStartMs": 0.004815,
+                "eligibleRenderToSwapCompleteMs": -0.06422099999999997,
+                "keyToPostApplySwapMs": -0.4109249999999989
+              }
+            ]
+          },
+          {
+            "order": ["candidate", "control"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 10.674629,
+              "firstApplyToRequiredSubmitMs": -1.2447030000000012,
+              "requiredSubmitToApplyEndMs": 0.004887999999999976,
+              "requiredApplyToRenderStartMs": 0.012111999999999998,
+              "eligibleRenderToSwapCompleteMs": 0.014629000000000003,
+              "keyToPostApplySwapMs": 9.461555000000004
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -0.49962950000000017,
+              "firstApplyToRequiredSubmitMs": -2.1795375000000003,
+              "requiredSubmitToApplyEndMs": 0.0025924999999999976,
+              "requiredApplyToRenderStartMs": -0.0022220000000000018,
+              "eligibleRenderToSwapCompleteMs": 0.004500500000000018,
+              "keyToPostApplySwapMs": -3.490351999999996
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 10.674629,
+                "firstApplyToRequiredSubmitMs": -1.2447030000000012,
+                "requiredSubmitToApplyEndMs": 0.004887999999999976,
+                "requiredApplyToRenderStartMs": 0.012111999999999998,
+                "eligibleRenderToSwapCompleteMs": 0.014629000000000003,
+                "keyToPostApplySwapMs": 9.461555000000004
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.9862600000000001,
+                "firstApplyToRequiredSubmitMs": -8.924481,
+                "requiredSubmitToApplyEndMs": 0.009889000000000009,
+                "requiredApplyToRenderStartMs": 0.283481,
+                "eligibleRenderToSwapCompleteMs": 0.06107499999999999,
+                "keyToPostApplySwapMs": -9.556296
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -0.012999000000000205,
+                "firstApplyToRequiredSubmitMs": -2.8985190000000003,
+                "requiredSubmitToApplyEndMs": 0.005370000000000014,
+                "requiredApplyToRenderStartMs": -0.0032220000000000026,
+                "eligibleRenderToSwapCompleteMs": -1.805704,
+                "keyToPostApplySwapMs": -4.715073999999998
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -1.030481,
+                "firstApplyToRequiredSubmitMs": -1.4605560000000004,
+                "requiredSubmitToApplyEndMs": -0.00018500000000001848,
+                "requiredApplyToRenderStartMs": -0.0012220000000000009,
+                "eligibleRenderToSwapCompleteMs": 0.22681399999999996,
+                "keyToPostApplySwapMs": -2.2656299999999945
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -1.3889619999999998,
+                "firstApplyToRequiredSubmitMs": -8.566408,
+                "requiredSubmitToApplyEndMs": 0.781371,
+                "requiredApplyToRenderStartMs": -0.045668,
+                "eligibleRenderToSwapCompleteMs": -0.12255500000000008,
+                "keyToPostApplySwapMs": -9.342222000000003
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": 0.02799999999999958,
+                "firstApplyToRequiredSubmitMs": 0.23051900000000103,
+                "requiredSubmitToApplyEndMs": -0.006260000000000002,
+                "requiredApplyToRenderStartMs": -0.031963,
+                "eligibleRenderToSwapCompleteMs": -0.005148000000000041,
+                "keyToPostApplySwapMs": 0.21514800000000278
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": 0.06725999999999965,
+                "firstApplyToRequiredSubmitMs": -0.5303339999999999,
+                "requiredSubmitToApplyEndMs": -0.0015189999999999926,
+                "requiredApplyToRenderStartMs": 0.0013699999999999962,
+                "eligibleRenderToSwapCompleteMs": 0.014149000000000078,
+                "keyToPostApplySwapMs": -0.44907399999999953
+              }
+            ]
+          },
+          {
+            "order": ["control", "candidate"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": -4.920998999999998,
+              "firstApplyToRequiredSubmitMs": -0.2448900000000016,
+              "requiredSubmitToApplyEndMs": -0.01237000000000002,
+              "requiredApplyToRenderStartMs": 0.0004070000000000046,
+              "eligibleRenderToSwapCompleteMs": 0.03481499999999993,
+              "keyToPostApplySwapMs": -5.143037
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": 0.15637000000000034,
+              "firstApplyToRequiredSubmitMs": -0.11087049999999898,
+              "requiredSubmitToApplyEndMs": 0.007462999999999997,
+              "requiredApplyToRenderStartMs": -0.0225555,
+              "eligibleRenderToSwapCompleteMs": -0.01637050000000001,
+              "keyToPostApplySwapMs": -1.0251484999999967
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": -4.920998999999998,
+                "firstApplyToRequiredSubmitMs": -0.2448900000000016,
+                "requiredSubmitToApplyEndMs": -0.01237000000000002,
+                "requiredApplyToRenderStartMs": 0.0004070000000000046,
+                "eligibleRenderToSwapCompleteMs": 0.03481499999999993,
+                "keyToPostApplySwapMs": -5.143037
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -1.578334,
+                "firstApplyToRequiredSubmitMs": -5.488073,
+                "requiredSubmitToApplyEndMs": 0.024961999999999998,
+                "requiredApplyToRenderStartMs": 0.011927,
+                "eligibleRenderToSwapCompleteMs": -0.05355599999999994,
+                "keyToPostApplySwapMs": -7.083074
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -0.7457409999999998,
+                "firstApplyToRequiredSubmitMs": -0.23396299999999925,
+                "requiredSubmitToApplyEndMs": 0.009963,
+                "requiredApplyToRenderStartMs": 0.004147999999999999,
+                "eligibleRenderToSwapCompleteMs": -0.031037000000000092,
+                "keyToPostApplySwapMs": -0.9966299999999961
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -0.25648199999999965,
+                "firstApplyToRequiredSubmitMs": -0.4405929999999998,
+                "requiredSubmitToApplyEndMs": -0.29937,
+                "requiredApplyToRenderStartMs": 0.0007770000000000016,
+                "eligibleRenderToSwapCompleteMs": -0.05799900000000002,
+                "keyToPostApplySwapMs": -1.0536669999999972
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": 0.5692220000000003,
+                "firstApplyToRequiredSubmitMs": 0.012222000000001287,
+                "requiredSubmitToApplyEndMs": 0.004962999999999995,
+                "requiredApplyToRenderStartMs": -1.692815,
+                "eligibleRenderToSwapCompleteMs": 0.00048199999999998244,
+                "keyToPostApplySwapMs": -1.1059259999999966
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": 1.376481,
+                "firstApplyToRequiredSubmitMs": 2.6064819999999997,
+                "requiredSubmitToApplyEndMs": 0.582703,
+                "requiredApplyToRenderStartMs": -0.045888,
+                "eligibleRenderToSwapCompleteMs": -0.0017039999999999278,
+                "keyToPostApplySwapMs": 4.518073999999999
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": 1.192815,
+                "firstApplyToRequiredSubmitMs": 7.563407999999999,
+                "requiredSubmitToApplyEndMs": -0.023408000000000012,
+                "requiredApplyToRenderStartMs": -1.950074,
+                "eligibleRenderToSwapCompleteMs": 0.16077799999999998,
+                "keyToPostApplySwapMs": 6.943519000000002
+              }
+            ]
+          },
+          {
+            "order": ["candidate", "control"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 8.670814999999997,
+              "firstApplyToRequiredSubmitMs": 0.3411849999999994,
+              "requiredSubmitToApplyEndMs": 0.035222,
+              "requiredApplyToRenderStartMs": -0.0017770000000000008,
+              "eligibleRenderToSwapCompleteMs": 0.016998999999999986,
+              "keyToPostApplySwapMs": 9.062444000000006
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": 0.3960730000000001,
+              "firstApplyToRequiredSubmitMs": -1.725591999999999,
+              "requiredSubmitToApplyEndMs": -0.030869999999999995,
+              "requiredApplyToRenderStartMs": -0.013518500000000003,
+              "eligibleRenderToSwapCompleteMs": 0.006370500000000057,
+              "keyToPostApplySwapMs": -1.6754084999999996
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 8.670814999999997,
+                "firstApplyToRequiredSubmitMs": 0.3411849999999994,
+                "requiredSubmitToApplyEndMs": 0.035222,
+                "requiredApplyToRenderStartMs": -0.0017770000000000008,
+                "eligibleRenderToSwapCompleteMs": 0.016998999999999986,
+                "keyToPostApplySwapMs": 9.062444000000006
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.09222399999999986,
+                "firstApplyToRequiredSubmitMs": -1.4847029999999997,
+                "requiredSubmitToApplyEndMs": 0.0036670000000000036,
+                "requiredApplyToRenderStartMs": -0.013221999999999998,
+                "eligibleRenderToSwapCompleteMs": 0.182666,
+                "keyToPostApplySwapMs": -1.403815999999999
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": 0.9090369999999997,
+                "firstApplyToRequiredSubmitMs": 6.26737,
+                "requiredSubmitToApplyEndMs": -0.015852000000000005,
+                "requiredApplyToRenderStartMs": -0.007332999999999999,
+                "eligibleRenderToSwapCompleteMs": -0.009184999999999999,
+                "keyToPostApplySwapMs": 7.144036999999997
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": 1.1248519999999997,
+                "firstApplyToRequiredSubmitMs": 5.599667,
+                "requiredSubmitToApplyEndMs": -0.21977699999999997,
+                "requiredApplyToRenderStartMs": -0.857704,
+                "eligibleRenderToSwapCompleteMs": 0.010148000000000046,
+                "keyToPostApplySwapMs": 5.657185999999996
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": 0.8843700000000001,
+                "firstApplyToRequiredSubmitMs": -1.9664809999999981,
+                "requiredSubmitToApplyEndMs": -0.9163340000000001,
+                "requiredApplyToRenderStartMs": -0.008629999999999999,
+                "eligibleRenderToSwapCompleteMs": 0.06007400000000007,
+                "keyToPostApplySwapMs": -1.9470010000000002
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -1.1325190000000003,
+                "firstApplyToRequiredSubmitMs": -6.352777999999997,
+                "requiredSubmitToApplyEndMs": -0.045887999999999984,
+                "requiredApplyToRenderStartMs": -0.023703999999999996,
+                "eligibleRenderToSwapCompleteMs": 0.0025930000000000675,
+                "keyToPostApplySwapMs": -7.552296000000002
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -1.0450369999999998,
+                "firstApplyToRequiredSubmitMs": -8.692889000000001,
+                "requiredSubmitToApplyEndMs": -0.010519,
+                "requiredApplyToRenderStartMs": -0.013815000000000008,
+                "eligibleRenderToSwapCompleteMs": -0.005037000000000069,
+                "keyToPostApplySwapMs": -9.767297
+              }
+            ]
+          }
+        ],
+        "firstVisibleHighlight": "UNMEASURED"
+      },
+      "transport": {
+        "pairs": [
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "launch": "retained-direction-holdout-b1-a1-1-retained",
+                "transportExportSha256": "f617dd23966ca5c008e7cd2a18a2aecac3ad1e74cfdbe8209d3d2a700fadac3c",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1629,
+                    "programReceiptToFocusStartMs": 30.2795,
+                    "focusStartToSubmitMs": 0.1859,
+                    "focusSubmitToApplyMs": 0.947,
+                    "keyToFocusApplyMs": 33.5752
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.9134,
+                    "programReceiptToFocusStartMs": 0.8807,
+                    "focusStartToSubmitMs": 0.2323,
+                    "focusSubmitToApplyMs": 0.3114,
+                    "keyToFocusApplyMs": 3.3379
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.88,
+                    "programReceiptToFocusStartMs": 0.8917,
+                    "focusStartToSubmitMs": 0.2601,
+                    "focusSubmitToApplyMs": 0.3644,
+                    "keyToFocusApplyMs": 3.3962
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.18,
+                    "programReceiptToFocusStartMs": 0.6391,
+                    "focusStartToSubmitMs": 0.1637,
+                    "focusSubmitToApplyMs": 0.2156,
+                    "keyToFocusApplyMs": 2.1983
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.1493,
+                    "programReceiptToFocusStartMs": 0.6672,
+                    "focusStartToSubmitMs": 0.1817,
+                    "focusSubmitToApplyMs": 0.2021,
+                    "keyToFocusApplyMs": 2.2004
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.1846,
+                    "programReceiptToFocusStartMs": 0.6941,
+                    "focusStartToSubmitMs": 0.1673,
+                    "focusSubmitToApplyMs": 0.2137,
+                    "keyToFocusApplyMs": 2.2596
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.1497,
+                    "programReceiptToFocusStartMs": 0.728,
+                    "focusStartToSubmitMs": 0.1719,
+                    "focusSubmitToApplyMs": 0.2182,
+                    "keyToFocusApplyMs": 2.2678
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.164
+              },
+              "candidate": {
+                "launch": "retained-direction-holdout-b1-a1-2-candidate",
+                "transportExportSha256": "eb51346f50e105ad2471e3bd6c6342851dcf97d7f229adb77fdf8240bce539aa",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.4141,
+                    "programReceiptToFocusStartMs": 17.773,
+                    "focusStartToSubmitMs": 0.191,
+                    "focusSubmitToApplyMs": 0.2491,
+                    "keyToFocusApplyMs": 19.6271
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.9996,
+                    "programReceiptToFocusStartMs": 0.902,
+                    "focusStartToSubmitMs": 0.5189,
+                    "focusSubmitToApplyMs": 0.3889,
+                    "keyToFocusApplyMs": 3.8093
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.9365,
+                    "programReceiptToFocusStartMs": 0.8779,
+                    "focusStartToSubmitMs": 0.2567,
+                    "focusSubmitToApplyMs": 0.3211,
+                    "keyToFocusApplyMs": 3.3921
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7857,
+                    "programReceiptToFocusStartMs": 0.9303,
+                    "focusStartToSubmitMs": 0.2738,
+                    "focusSubmitToApplyMs": 0.3272,
+                    "keyToFocusApplyMs": 3.317
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.1744,
+                    "programReceiptToFocusStartMs": 0.9696,
+                    "focusStartToSubmitMs": 0.2464,
+                    "focusSubmitToApplyMs": 0.3143,
+                    "keyToFocusApplyMs": 2.7047
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.3003,
+                    "programReceiptToFocusStartMs": 0.6825,
+                    "focusStartToSubmitMs": 0.1746,
+                    "focusSubmitToApplyMs": 0.2164,
+                    "keyToFocusApplyMs": 2.3738
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.229,
+                    "programReceiptToFocusStartMs": 0.7407,
+                    "focusStartToSubmitMs": 0.176,
+                    "focusSubmitToApplyMs": 0.2175,
+                    "keyToFocusApplyMs": 2.3631
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.2187
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 12.506499999999999,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": -0.017000000000000015
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "launch": "retained-direction-holdout-b2-a1-1-candidate",
+                "transportExportSha256": "2d5183053336cbe9e83549f9a173ba7410f407868e43662863cb9b701df84fbc",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.4124,
+                    "programReceiptToFocusStartMs": 18.7098,
+                    "focusStartToSubmitMs": 0.2099,
+                    "focusSubmitToApplyMs": 0.2511,
+                    "keyToFocusApplyMs": 20.5833
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8101,
+                    "programReceiptToFocusStartMs": 0.8846,
+                    "focusStartToSubmitMs": 0.2413,
+                    "focusSubmitToApplyMs": 0.3498,
+                    "keyToFocusApplyMs": 3.2858
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.9242,
+                    "programReceiptToFocusStartMs": 0.8976,
+                    "focusStartToSubmitMs": 0.2475,
+                    "focusSubmitToApplyMs": 0.3493,
+                    "keyToFocusApplyMs": 3.4186
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.8314,
+                    "programReceiptToFocusStartMs": 1.3656,
+                    "focusStartToSubmitMs": 0.2416,
+                    "focusSubmitToApplyMs": 0.3408,
+                    "keyToFocusApplyMs": 3.7794
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.9977,
+                    "programReceiptToFocusStartMs": 0.9774,
+                    "focusStartToSubmitMs": 0.3058,
+                    "focusSubmitToApplyMs": 0.3197,
+                    "keyToFocusApplyMs": 3.6006
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.1665,
+                    "programReceiptToFocusStartMs": 0.6826,
+                    "focusStartToSubmitMs": 0.1758,
+                    "focusSubmitToApplyMs": 0.2358,
+                    "keyToFocusApplyMs": 2.2607
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.2036,
+                    "programReceiptToFocusStartMs": 0.7113,
+                    "focusStartToSubmitMs": 0.1851,
+                    "focusSubmitToApplyMs": 0.2316,
+                    "keyToFocusApplyMs": 2.3315
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.2818
+              },
+              "control": {
+                "launch": "retained-direction-holdout-b2-a1-2-retained",
+                "transportExportSha256": "878f8e489c02c12649fdaec9ff90e4fb4b3ac5da1404eefcbeeb62f3185724a4",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.25,
+                    "programReceiptToFocusStartMs": 28.5848,
+                    "focusStartToSubmitMs": 0.1846,
+                    "focusSubmitToApplyMs": 0.2385,
+                    "keyToFocusApplyMs": 31.2579
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.279,
+                    "programReceiptToFocusStartMs": 0.5997,
+                    "focusStartToSubmitMs": 0.1751,
+                    "focusSubmitToApplyMs": 0.2457,
+                    "keyToFocusApplyMs": 2.2995
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8899,
+                    "programReceiptToFocusStartMs": 0.9363,
+                    "focusStartToSubmitMs": 0.2341,
+                    "focusSubmitToApplyMs": 0.3453,
+                    "keyToFocusApplyMs": 3.4056
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.2244,
+                    "programReceiptToFocusStartMs": 0.9296,
+                    "focusStartToSubmitMs": 0.2479,
+                    "focusSubmitToApplyMs": 0.3471,
+                    "keyToFocusApplyMs": 2.7489
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.1585,
+                    "programReceiptToFocusStartMs": 0.6361,
+                    "focusStartToSubmitMs": 0.2097,
+                    "focusSubmitToApplyMs": 0.2074,
+                    "keyToFocusApplyMs": 2.2116
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.1562,
+                    "programReceiptToFocusStartMs": 0.71,
+                    "focusStartToSubmitMs": 0.1764,
+                    "focusSubmitToApplyMs": 0.246,
+                    "keyToFocusApplyMs": 2.2887
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.2446,
+                    "programReceiptToFocusStartMs": 0.7279,
+                    "focusStartToSubmitMs": 0.1945,
+                    "focusSubmitToApplyMs": 0.2317,
+                    "keyToFocusApplyMs": 2.3987
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.2237
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 9.875,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": -0.13415000000000005
+          },
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "launch": "retained-direction-holdout-b3-a1-1-retained",
+                "transportExportSha256": "ddeed9e24c59fde496aca93b3703063bacab99f9bc12645751f73b3b262808b2",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.4549,
+                    "programReceiptToFocusStartMs": 22.6273,
+                    "focusStartToSubmitMs": 0.1874,
+                    "focusSubmitToApplyMs": 0.281,
+                    "keyToFocusApplyMs": 24.5507
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.2194,
+                    "programReceiptToFocusStartMs": 0.5844,
+                    "focusStartToSubmitMs": 0.1818,
+                    "focusSubmitToApplyMs": 0.2004,
+                    "keyToFocusApplyMs": 2.1861
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8817,
+                    "programReceiptToFocusStartMs": 0.8926,
+                    "focusStartToSubmitMs": 0.2441,
+                    "focusSubmitToApplyMs": 0.3516,
+                    "keyToFocusApplyMs": 3.3701
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.9701,
+                    "programReceiptToFocusStartMs": 0.924,
+                    "focusStartToSubmitMs": 0.2733,
+                    "focusSubmitToApplyMs": 0.3373,
+                    "keyToFocusApplyMs": 3.5047
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.884,
+                    "programReceiptToFocusStartMs": 1.3712,
+                    "focusStartToSubmitMs": 0.6244,
+                    "focusSubmitToApplyMs": 0.3222,
+                    "keyToFocusApplyMs": 4.2017
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.9153,
+                    "programReceiptToFocusStartMs": 1.5014,
+                    "focusStartToSubmitMs": 0.2346,
+                    "focusSubmitToApplyMs": 0.3227,
+                    "keyToFocusApplyMs": 3.974
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.8007,
+                    "programReceiptToFocusStartMs": 1.1161,
+                    "focusStartToSubmitMs": 0.244,
+                    "focusSubmitToApplyMs": 0.312,
+                    "keyToFocusApplyMs": 3.4728
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.919
+              },
+              "candidate": {
+                "launch": "retained-direction-holdout-b3-a1-2-candidate",
+                "transportExportSha256": "1379e2b3df102694a8e9942a0dab1347d1b7f20a0fac10f235efedfa57bc904d",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1907,
+                    "programReceiptToFocusStartMs": 26.8658,
+                    "focusStartToSubmitMs": 0.1815,
+                    "focusSubmitToApplyMs": 0.2337,
+                    "keyToFocusApplyMs": 29.4717
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8616,
+                    "programReceiptToFocusStartMs": 0.8821,
+                    "focusStartToSubmitMs": 0.4691,
+                    "focusSubmitToApplyMs": 0.5516,
+                    "keyToFocusApplyMs": 3.7644
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.84,
+                    "programReceiptToFocusStartMs": 1.2899,
+                    "focusStartToSubmitMs": 0.6301,
+                    "focusSubmitToApplyMs": 0.3558,
+                    "keyToFocusApplyMs": 4.1158
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7995,
+                    "programReceiptToFocusStartMs": 0.9209,
+                    "focusStartToSubmitMs": 0.7191,
+                    "focusSubmitToApplyMs": 0.3217,
+                    "keyToFocusApplyMs": 3.7612
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 2.0088,
+                    "programReceiptToFocusStartMs": 0.9848,
+                    "focusStartToSubmitMs": 0.3169,
+                    "focusSubmitToApplyMs": 0.3221,
+                    "keyToFocusApplyMs": 3.6325
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.294,
+                    "programReceiptToFocusStartMs": 0.7285,
+                    "focusStartToSubmitMs": 0.1902,
+                    "focusSubmitToApplyMs": 0.3848,
+                    "keyToFocusApplyMs": 2.5976
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.1804,
+                    "programReceiptToFocusStartMs": 0.7172,
+                    "focusStartToSubmitMs": 0.1813,
+                    "focusSubmitToApplyMs": 0.2011,
+                    "keyToFocusApplyMs": 2.28
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.1453
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": -4.238499999999998,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.19474999999999998
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "launch": "retained-direction-holdout-b4-a1-1-candidate",
+                "transportExportSha256": "d53ce433e0a45da877da3bb6150eb54e21e1fc15e0654b08ca24ffe1976257e8",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.3963,
+                    "programReceiptToFocusStartMs": 17.8301,
+                    "focusStartToSubmitMs": 0.1858,
+                    "focusSubmitToApplyMs": 0.261,
+                    "keyToFocusApplyMs": 19.6733
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 2.0205,
+                    "programReceiptToFocusStartMs": 0.8922,
+                    "focusStartToSubmitMs": 0.2394,
+                    "focusSubmitToApplyMs": 0.346,
+                    "keyToFocusApplyMs": 3.4981
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.307,
+                    "programReceiptToFocusStartMs": 0.7532,
+                    "focusStartToSubmitMs": 0.2398,
+                    "focusSubmitToApplyMs": 0.2039,
+                    "keyToFocusApplyMs": 2.504
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.1564,
+                    "programReceiptToFocusStartMs": 0.6235,
+                    "focusStartToSubmitMs": 0.2323,
+                    "focusSubmitToApplyMs": 0.2078,
+                    "keyToFocusApplyMs": 2.22
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.2124,
+                    "programReceiptToFocusStartMs": 0.6428,
+                    "focusStartToSubmitMs": 0.4737,
+                    "focusSubmitToApplyMs": 0.2223,
+                    "keyToFocusApplyMs": 2.5512
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.8444,
+                    "programReceiptToFocusStartMs": 1.1097,
+                    "focusStartToSubmitMs": 0.2946,
+                    "focusSubmitToApplyMs": 0.3406,
+                    "keyToFocusApplyMs": 3.5892
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.936,
+                    "programReceiptToFocusStartMs": 1.0848,
+                    "focusStartToSubmitMs": 0.2345,
+                    "focusSubmitToApplyMs": 0.3105,
+                    "keyToFocusApplyMs": 3.5658
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 2.0025
+              },
+              "control": {
+                "launch": "retained-direction-holdout-b4-a1-2-retained",
+                "transportExportSha256": "412f2eacd8be3465b11668daa95cc3b6ff51d16a336927069911fe4955353b1a",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.4523,
+                    "programReceiptToFocusStartMs": 26.4833,
+                    "focusStartToSubmitMs": 0.1859,
+                    "focusSubmitToApplyMs": 0.2226,
+                    "keyToFocusApplyMs": 28.3441
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8846,
+                    "programReceiptToFocusStartMs": 0.9281,
+                    "focusStartToSubmitMs": 0.259,
+                    "focusSubmitToApplyMs": 0.334,
+                    "keyToFocusApplyMs": 3.4059
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.9584,
+                    "programReceiptToFocusStartMs": 0.8776,
+                    "focusStartToSubmitMs": 0.2611,
+                    "focusSubmitToApplyMs": 0.3159,
+                    "keyToFocusApplyMs": 3.413
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7934,
+                    "programReceiptToFocusStartMs": 0.9408,
+                    "focusStartToSubmitMs": 0.2478,
+                    "focusSubmitToApplyMs": 0.3628,
+                    "keyToFocusApplyMs": 3.3449
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.7924,
+                    "programReceiptToFocusStartMs": 1.0096,
+                    "focusStartToSubmitMs": 0.2416,
+                    "focusSubmitToApplyMs": 0.392,
+                    "keyToFocusApplyMs": 3.4356
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.1905,
+                    "programReceiptToFocusStartMs": 0.687,
+                    "focusStartToSubmitMs": 0.1672,
+                    "focusSubmitToApplyMs": 0.4119,
+                    "keyToFocusApplyMs": 2.4567
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.1663,
+                    "programReceiptToFocusStartMs": 0.9894,
+                    "focusStartToSubmitMs": 0.165,
+                    "focusSubmitToApplyMs": 0.2,
+                    "keyToFocusApplyMs": 2.5207
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.2023
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 8.653199999999998,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.08015000000000005
+          }
+        ]
+      },
+      "firstSelect": {
+        "blocks": [
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "keyToProgramReceiptMs": 1.164,
+                "programReceiptToReturnMs": 19.3303,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              },
+              "candidate": {
+                "keyToProgramReceiptMs": 1.2187,
+                "programReceiptToReturnMs": 18.3929,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              }
+            },
+            "programIntervalSavedMs": 0.9374000000000002
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "keyToProgramReceiptMs": 1.2818,
+                "programReceiptToReturnMs": 18.4134,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              },
+              "control": {
+                "keyToProgramReceiptMs": 1.2237,
+                "programReceiptToReturnMs": 18.0866,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              }
+            },
+            "programIntervalSavedMs": -0.32679999999999865
+          },
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "keyToProgramReceiptMs": 1.919,
+                "programReceiptToReturnMs": 23.9039,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              },
+              "candidate": {
+                "keyToProgramReceiptMs": 1.1453,
+                "programReceiptToReturnMs": 17.1985,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              }
+            },
+            "programIntervalSavedMs": 6.705400000000001
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "keyToProgramReceiptMs": 2.0025,
+                "programReceiptToReturnMs": 24.7521,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              },
+              "control": {
+                "keyToProgramReceiptMs": 1.2023,
+                "programReceiptToReturnMs": 19.0423,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              }
+            },
+            "programIntervalSavedMs": -5.709799999999998
+          }
+        ],
+        "scope": "SDK program flow for the first Select gesture"
+      }
+    },
+    "direction-solid": {
+      "phases": {
+        "blocks": [
+          {
+            "order": ["control", "candidate"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 18.703629,
+              "firstApplyToRequiredSubmitMs": 19.537852,
+              "requiredSubmitToApplyEndMs": -0.09836999999999999,
+              "requiredApplyToRenderStartMs": -0.022629999999999997,
+              "eligibleRenderToSwapCompleteMs": -0.08418400000000004,
+              "keyToPostApplySwapMs": 38.036297
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -1.518036,
+              "firstApplyToRequiredSubmitMs": 20.226703999999998,
+              "requiredSubmitToApplyEndMs": -0.9661474999999999,
+              "requiredApplyToRenderStartMs": -0.0933155,
+              "eligibleRenderToSwapCompleteMs": -0.6375,
+              "keyToPostApplySwapMs": 16.401611
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 18.703629,
+                "firstApplyToRequiredSubmitMs": 19.537852,
+                "requiredSubmitToApplyEndMs": -0.09836999999999999,
+                "requiredApplyToRenderStartMs": -0.022629999999999997,
+                "eligibleRenderToSwapCompleteMs": -0.08418400000000004,
+                "keyToPostApplySwapMs": 38.036297
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.5201120000000001,
+                "firstApplyToRequiredSubmitMs": 18.440593,
+                "requiredSubmitToApplyEndMs": -0.06907500000000001,
+                "requiredApplyToRenderStartMs": -0.010147000000000003,
+                "eligibleRenderToSwapCompleteMs": -0.47385199999999994,
+                "keyToPostApplySwapMs": 17.367407
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -0.6982220000000003,
+                "firstApplyToRequiredSubmitMs": 13.167704,
+                "requiredSubmitToApplyEndMs": -1.503963,
+                "requiredApplyToRenderStartMs": -0.09340799999999999,
+                "eligibleRenderToSwapCompleteMs": -0.6434809999999999,
+                "keyToPostApplySwapMs": 10.228629999999999
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -0.7353689999999999,
+                "firstApplyToRequiredSubmitMs": 25.447257999999998,
+                "requiredSubmitToApplyEndMs": 0.5309639999999999,
+                "requiredApplyToRenderStartMs": -0.09989,
+                "eligibleRenderToSwapCompleteMs": -2.032814,
+                "keyToPostApplySwapMs": 23.110149
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -3.612445,
+                "firstApplyToRequiredSubmitMs": 28.194406999999998,
+                "requiredSubmitToApplyEndMs": -1.027777,
+                "requiredApplyToRenderStartMs": -0.05066599999999999,
+                "eligibleRenderToSwapCompleteMs": -0.631519,
+                "keyToPostApplySwapMs": 22.872
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -2.948815,
+                "firstApplyToRequiredSubmitMs": 18.086851,
+                "requiredSubmitToApplyEndMs": -0.9045179999999999,
+                "requiredApplyToRenderStartMs": -0.093223,
+                "eligibleRenderToSwapCompleteMs": -0.374444,
+                "keyToPostApplySwapMs": 13.765851000000001
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -2.300703,
+                "firstApplyToRequiredSubmitMs": 22.012814999999996,
+                "requiredSubmitToApplyEndMs": -1.672593,
+                "requiredApplyToRenderStartMs": -0.09903700000000001,
+                "eligibleRenderToSwapCompleteMs": -2.504667,
+                "keyToPostApplySwapMs": 15.435814999999998
+              }
+            ]
+          },
+          {
+            "order": ["candidate", "control"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 10.093333000000001,
+              "firstApplyToRequiredSubmitMs": 19.31226,
+              "requiredSubmitToApplyEndMs": -0.08951899999999999,
+              "requiredApplyToRenderStartMs": -0.024666999999999994,
+              "eligibleRenderToSwapCompleteMs": -0.39837,
+              "keyToPostApplySwapMs": 28.893037
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -0.8705364999999998,
+              "firstApplyToRequiredSubmitMs": 25.2596105,
+              "requiredSubmitToApplyEndMs": -0.9276665,
+              "requiredApplyToRenderStartMs": -0.0562225,
+              "eligibleRenderToSwapCompleteMs": -0.43701850000000003,
+              "keyToPostApplySwapMs": 22.2525745
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 10.093333000000001,
+                "firstApplyToRequiredSubmitMs": 19.31226,
+                "requiredSubmitToApplyEndMs": -0.08951899999999999,
+                "requiredApplyToRenderStartMs": -0.024666999999999994,
+                "eligibleRenderToSwapCompleteMs": -0.39837,
+                "keyToPostApplySwapMs": 28.893037
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.7131469999999998,
+                "firstApplyToRequiredSubmitMs": 24.328518,
+                "requiredSubmitToApplyEndMs": -0.05188899999999999,
+                "requiredApplyToRenderStartMs": -0.012482000000000007,
+                "eligibleRenderToSwapCompleteMs": -0.336518,
+                "keyToPostApplySwapMs": 23.214482
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -0.6778880000000003,
+                "firstApplyToRequiredSubmitMs": 14.840036,
+                "requiredSubmitToApplyEndMs": -0.9891109999999999,
+                "requiredApplyToRenderStartMs": -0.04514800000000001,
+                "eligibleRenderToSwapCompleteMs": -0.22211099999999995,
+                "keyToPostApplySwapMs": 12.905778000000002
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -0.7740739999999997,
+                "firstApplyToRequiredSubmitMs": 27.308445,
+                "requiredSubmitToApplyEndMs": -0.985778,
+                "requiredApplyToRenderStartMs": -0.099778,
+                "eligibleRenderToSwapCompleteMs": -2.48863,
+                "keyToPostApplySwapMs": 22.960185000000003
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -4.595777,
+                "firstApplyToRequiredSubmitMs": 27.180704,
+                "requiredSubmitToApplyEndMs": -0.651259,
+                "requiredApplyToRenderStartMs": -0.067297,
+                "eligibleRenderToSwapCompleteMs": -0.3214070000000001,
+                "keyToPostApplySwapMs": 21.544963999999997
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -2.414037,
+                "firstApplyToRequiredSubmitMs": 16.573555,
+                "requiredSubmitToApplyEndMs": -1.300481,
+                "requiredApplyToRenderStartMs": -0.106074,
+                "eligibleRenderToSwapCompleteMs": -0.5375190000000001,
+                "keyToPostApplySwapMs": 12.215443999999998
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -0.9669989999999999,
+                "firstApplyToRequiredSubmitMs": 26.190703,
+                "requiredSubmitToApplyEndMs": -0.869555,
+                "requiredApplyToRenderStartMs": -0.040445,
+                "eligibleRenderToSwapCompleteMs": -1.1075180000000002,
+                "keyToPostApplySwapMs": 23.206186000000002
+              }
+            ]
+          },
+          {
+            "order": ["control", "candidate"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 16.216481,
+              "firstApplyToRequiredSubmitMs": 20.200851,
+              "requiredSubmitToApplyEndMs": -0.006961999999999996,
+              "requiredApplyToRenderStartMs": 0.013258999999999993,
+              "eligibleRenderToSwapCompleteMs": -0.220074,
+              "keyToPostApplySwapMs": 36.203555
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -1.2409995000000003,
+              "firstApplyToRequiredSubmitMs": 24.830111000000002,
+              "requiredSubmitToApplyEndMs": -0.32879699999999995,
+              "requiredApplyToRenderStartMs": -0.09451799999999999,
+              "eligibleRenderToSwapCompleteMs": -0.8273889999999999,
+              "keyToPostApplySwapMs": 21.689166500000002
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 16.216481,
+                "firstApplyToRequiredSubmitMs": 20.200851,
+                "requiredSubmitToApplyEndMs": -0.006961999999999996,
+                "requiredApplyToRenderStartMs": 0.013258999999999993,
+                "eligibleRenderToSwapCompleteMs": -0.220074,
+                "keyToPostApplySwapMs": 36.203555
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -2.144815,
+                "firstApplyToRequiredSubmitMs": 16.540593,
+                "requiredSubmitToApplyEndMs": -0.07348199999999999,
+                "requiredApplyToRenderStartMs": 0.043297,
+                "eligibleRenderToSwapCompleteMs": -0.3561860000000001,
+                "keyToPostApplySwapMs": 14.009407
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -0.4011479999999996,
+                "firstApplyToRequiredSubmitMs": 17.057815,
+                "requiredSubmitToApplyEndMs": -0.250482,
+                "requiredApplyToRenderStartMs": -0.161259,
+                "eligibleRenderToSwapCompleteMs": -0.297851,
+                "keyToPostApplySwapMs": 15.947074999999998
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -0.22133300000000045,
+                "firstApplyToRequiredSubmitMs": 25.216667,
+                "requiredSubmitToApplyEndMs": -0.13551900000000006,
+                "requiredApplyToRenderStartMs": -0.128185,
+                "eligibleRenderToSwapCompleteMs": -2.574408,
+                "keyToPostApplySwapMs": 22.157222000000004
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -3.474593,
+                "firstApplyToRequiredSubmitMs": 28.462149,
+                "requiredSubmitToApplyEndMs": -0.4071119999999999,
+                "requiredApplyToRenderStartMs": -0.008258999999999999,
+                "eligibleRenderToSwapCompleteMs": -0.800148,
+                "keyToPostApplySwapMs": 23.772036999999997
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -1.1721480000000004,
+                "firstApplyToRequiredSubmitMs": 24.443555,
+                "requiredSubmitToApplyEndMs": -1.02637,
+                "requiredApplyToRenderStartMs": -0.169296,
+                "eligibleRenderToSwapCompleteMs": -0.85463,
+                "keyToPostApplySwapMs": 21.221111
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -1.309851,
+                "firstApplyToRequiredSubmitMs": 26.934629,
+                "requiredSubmitToApplyEndMs": -1.2253699999999998,
+                "requiredApplyToRenderStartMs": -0.060851,
+                "eligibleRenderToSwapCompleteMs": -1.931409,
+                "keyToPostApplySwapMs": 22.407148
+              }
+            ]
+          },
+          {
+            "order": ["candidate", "control"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 20.233629999999998,
+              "firstApplyToRequiredSubmitMs": 20.049556,
+              "requiredSubmitToApplyEndMs": 0.017517999999999978,
+              "requiredApplyToRenderStartMs": 0.007445,
+              "eligibleRenderToSwapCompleteMs": -0.5754069999999999,
+              "keyToPostApplySwapMs": 39.732742
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -2.163407,
+              "firstApplyToRequiredSubmitMs": 20.207796000000002,
+              "requiredSubmitToApplyEndMs": -0.9882225,
+              "requiredApplyToRenderStartMs": -0.0938335,
+              "eligibleRenderToSwapCompleteMs": -0.5889629999999999,
+              "keyToPostApplySwapMs": 17.4679445
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 20.233629999999998,
+                "firstApplyToRequiredSubmitMs": 20.049556,
+                "requiredSubmitToApplyEndMs": 0.017517999999999978,
+                "requiredApplyToRenderStartMs": 0.007445,
+                "eligibleRenderToSwapCompleteMs": -0.5754069999999999,
+                "keyToPostApplySwapMs": 39.732742
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.991222,
+                "firstApplyToRequiredSubmitMs": 19.997482,
+                "requiredSubmitToApplyEndMs": -0.065333,
+                "requiredApplyToRenderStartMs": 0.744,
+                "eligibleRenderToSwapCompleteMs": -0.15918500000000002,
+                "keyToPostApplySwapMs": 19.525742
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -1.1838889999999997,
+                "firstApplyToRequiredSubmitMs": 13.034370000000001,
+                "requiredSubmitToApplyEndMs": -1.049296,
+                "requiredApplyToRenderStartMs": -0.044,
+                "eligibleRenderToSwapCompleteMs": -0.205148,
+                "keyToPostApplySwapMs": 10.552036999999999
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -2.030741,
+                "firstApplyToRequiredSubmitMs": 16.828999,
+                "requiredSubmitToApplyEndMs": -0.962815,
+                "requiredApplyToRenderStartMs": -0.07633300000000001,
+                "eligibleRenderToSwapCompleteMs": -2.426667,
+                "keyToPostApplySwapMs": 11.332443
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -5.126667,
+                "firstApplyToRequiredSubmitMs": 26.176926,
+                "requiredSubmitToApplyEndMs": -1.01363,
+                "requiredApplyToRenderStartMs": -0.11262899999999999,
+                "eligibleRenderToSwapCompleteMs": -0.5395929999999999,
+                "keyToPostApplySwapMs": 19.384407
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -3.0659620000000003,
+                "firstApplyToRequiredSubmitMs": 20.41811,
+                "requiredSubmitToApplyEndMs": -1.050999,
+                "requiredApplyToRenderStartMs": -0.11133399999999999,
+                "eligibleRenderToSwapCompleteMs": -0.638333,
+                "keyToPostApplySwapMs": 15.551482
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -2.296073,
+                "firstApplyToRequiredSubmitMs": 26.440741000000003,
+                "requiredSubmitToApplyEndMs": -0.3116300000000001,
+                "requiredApplyToRenderStartMs": -0.156223,
+                "eligibleRenderToSwapCompleteMs": -2.681222,
+                "keyToPostApplySwapMs": 20.995593000000003
+              }
+            ]
+          }
+        ],
+        "firstVisibleHighlight": "UNMEASURED"
+      },
+      "transport": {
+        "pairs": [
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "launch": "direction-solid-holdout-b1-a1-1-candidate",
+                "transportExportSha256": "90b59fd1046dec419fdb1e6fb214339b01ed249ac2fa47b1ae71572856b32938",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1551,
+                    "programReceiptToFocusStartMs": 28.0661,
+                    "focusStartToSubmitMs": 0.1814,
+                    "focusSubmitToApplyMs": 0.2831,
+                    "keyToFocusApplyMs": 30.6858
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 2.0647,
+                    "programReceiptToFocusStartMs": 1.2673,
+                    "focusStartToSubmitMs": 0.632,
+                    "focusSubmitToApplyMs": 0.344,
+                    "keyToFocusApplyMs": 4.308
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.9354,
+                    "programReceiptToFocusStartMs": 0.8904,
+                    "focusStartToSubmitMs": 0.2361,
+                    "focusSubmitToApplyMs": 0.4115,
+                    "keyToFocusApplyMs": 3.4734
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 2.0023,
+                    "programReceiptToFocusStartMs": 0.9592,
+                    "focusStartToSubmitMs": 0.2618,
+                    "focusSubmitToApplyMs": 0.3241,
+                    "keyToFocusApplyMs": 3.5475
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.9339,
+                    "programReceiptToFocusStartMs": 0.9799,
+                    "focusStartToSubmitMs": 0.2346,
+                    "focusSubmitToApplyMs": 0.3271,
+                    "keyToFocusApplyMs": 3.4756
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.312,
+                    "programReceiptToFocusStartMs": 0.6737,
+                    "focusStartToSubmitMs": 0.1633,
+                    "focusSubmitToApplyMs": 0.2153,
+                    "keyToFocusApplyMs": 2.3643
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.3059,
+                    "programReceiptToFocusStartMs": 0.7023,
+                    "focusStartToSubmitMs": 0.1648,
+                    "focusSubmitToApplyMs": 0.2344,
+                    "keyToFocusApplyMs": 2.4073
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.1816
+              },
+              "candidate": {
+                "launch": "direction-solid-holdout-b1-a1-2-solid",
+                "transportExportSha256": "3bfd7416be11a3bae2155f800a68249f18fa0a35deb690d1b01859b54eb3da99",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.2235,
+                    "programReceiptToFocusStartMs": 6.1361,
+                    "focusStartToSubmitMs": 3.2216,
+                    "focusSubmitToApplyMs": 0.401,
+                    "keyToFocusApplyMs": 11.9822
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8431,
+                    "programReceiptToFocusStartMs": 0.4266,
+                    "focusStartToSubmitMs": 2.1474,
+                    "focusSubmitToApplyMs": 0.4111,
+                    "keyToFocusApplyMs": 4.8281
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.888,
+                    "programReceiptToFocusStartMs": 0.4497,
+                    "focusStartToSubmitMs": 1.3906,
+                    "focusSubmitToApplyMs": 0.4434,
+                    "keyToFocusApplyMs": 4.1716
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.8764,
+                    "programReceiptToFocusStartMs": 0.3927,
+                    "focusStartToSubmitMs": 1.6461,
+                    "focusSubmitToApplyMs": 0.3677,
+                    "keyToFocusApplyMs": 4.2829
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.8576,
+                    "programReceiptToFocusStartMs": 0.4279,
+                    "focusStartToSubmitMs": 4.3751,
+                    "focusSubmitToApplyMs": 0.4275,
+                    "keyToFocusApplyMs": 7.088
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.7995,
+                    "programReceiptToFocusStartMs": 0.4439,
+                    "focusStartToSubmitMs": 2.644,
+                    "focusSubmitToApplyMs": 0.4257,
+                    "keyToFocusApplyMs": 5.3131
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.8687,
+                    "programReceiptToFocusStartMs": 0.4417,
+                    "focusStartToSubmitMs": 1.9842,
+                    "focusSubmitToApplyMs": 0.4134,
+                    "keyToFocusApplyMs": 4.708
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.8189
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 21.93,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.49635
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "launch": "direction-solid-holdout-b2-a1-1-solid",
+                "transportExportSha256": "7fba3cf44640981700a2d04edcfdfbf586bd66d5848a9ac5e1042ded84d1d1e6",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.2311,
+                    "programReceiptToFocusStartMs": 5.3517,
+                    "focusStartToSubmitMs": 3.2797,
+                    "focusSubmitToApplyMs": 0.4232,
+                    "keyToFocusApplyMs": 11.2857
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8916,
+                    "programReceiptToFocusStartMs": 0.4463,
+                    "focusStartToSubmitMs": 1.347,
+                    "focusSubmitToApplyMs": 0.3786,
+                    "keyToFocusApplyMs": 4.0636
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8228,
+                    "programReceiptToFocusStartMs": 0.4127,
+                    "focusStartToSubmitMs": 1.3611,
+                    "focusSubmitToApplyMs": 0.4009,
+                    "keyToFocusApplyMs": 3.9974
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7704,
+                    "programReceiptToFocusStartMs": 0.4201,
+                    "focusStartToSubmitMs": 1.5676,
+                    "focusSubmitToApplyMs": 0.3856,
+                    "keyToFocusApplyMs": 4.1436
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.7519,
+                    "programReceiptToFocusStartMs": 0.4278,
+                    "focusStartToSubmitMs": 4.771,
+                    "focusSubmitToApplyMs": 0.3033,
+                    "keyToFocusApplyMs": 7.2539
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.8384,
+                    "programReceiptToFocusStartMs": 0.4391,
+                    "focusStartToSubmitMs": 1.9324,
+                    "focusSubmitToApplyMs": 0.448,
+                    "keyToFocusApplyMs": 4.6579
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.1581,
+                    "programReceiptToFocusStartMs": 0.3128,
+                    "focusStartToSubmitMs": 1.2997,
+                    "focusSubmitToApplyMs": 0.5057,
+                    "keyToFocusApplyMs": 3.2764
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.7938
+              },
+              "control": {
+                "launch": "direction-solid-holdout-b2-a1-2-candidate",
+                "transportExportSha256": "ab592e34edf1670e635e7c9771674c074cb7e703765816c31544f658ef405d7a",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.367,
+                    "programReceiptToFocusStartMs": 19.5472,
+                    "focusStartToSubmitMs": 0.2153,
+                    "focusSubmitToApplyMs": 0.2494,
+                    "keyToFocusApplyMs": 21.379
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8753,
+                    "programReceiptToFocusStartMs": 0.8361,
+                    "focusStartToSubmitMs": 0.3154,
+                    "focusSubmitToApplyMs": 0.3237,
+                    "keyToFocusApplyMs": 3.3505
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.893,
+                    "programReceiptToFocusStartMs": 0.8531,
+                    "focusStartToSubmitMs": 0.2457,
+                    "focusSubmitToApplyMs": 0.3278,
+                    "keyToFocusApplyMs": 3.3196
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.8881,
+                    "programReceiptToFocusStartMs": 0.8739,
+                    "focusStartToSubmitMs": 0.2824,
+                    "focusSubmitToApplyMs": 0.3251,
+                    "keyToFocusApplyMs": 3.3696
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.1516,
+                    "programReceiptToFocusStartMs": 0.9291,
+                    "focusStartToSubmitMs": 0.2404,
+                    "focusSubmitToApplyMs": 0.337,
+                    "keyToFocusApplyMs": 2.6581
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.1731,
+                    "programReceiptToFocusStartMs": 0.6971,
+                    "focusStartToSubmitMs": 0.1725,
+                    "focusSubmitToApplyMs": 0.201,
+                    "keyToFocusApplyMs": 2.2439
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.1999,
+                    "programReceiptToFocusStartMs": 0.7349,
+                    "focusStartToSubmitMs": 0.1663,
+                    "focusSubmitToApplyMs": 0.2084,
+                    "keyToFocusApplyMs": 2.3094
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.22
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 14.1955,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.43124999999999997
+          },
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "launch": "direction-solid-holdout-b3-a1-1-candidate",
+                "transportExportSha256": "bbe17ef9a926baccd54fb807f5eb0b375c0e430ac11db075b8eec0c5580fc804",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1584,
+                    "programReceiptToFocusStartMs": 24.0767,
+                    "focusStartToSubmitMs": 0.178,
+                    "focusSubmitToApplyMs": 0.2121,
+                    "keyToFocusApplyMs": 26.6253
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.2008,
+                    "programReceiptToFocusStartMs": 0.6097,
+                    "focusStartToSubmitMs": 0.1749,
+                    "focusSubmitToApplyMs": 0.2054,
+                    "keyToFocusApplyMs": 2.1909
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8096,
+                    "programReceiptToFocusStartMs": 1.2674,
+                    "focusStartToSubmitMs": 0.2411,
+                    "focusSubmitToApplyMs": 0.3146,
+                    "keyToFocusApplyMs": 3.6327
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7994,
+                    "programReceiptToFocusStartMs": 1.3069,
+                    "focusStartToSubmitMs": 0.6318,
+                    "focusSubmitToApplyMs": 0.3612,
+                    "keyToFocusApplyMs": 4.0993
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.8844,
+                    "programReceiptToFocusStartMs": 0.9781,
+                    "focusStartToSubmitMs": 0.2471,
+                    "focusSubmitToApplyMs": 0.3991,
+                    "keyToFocusApplyMs": 3.5087
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.7447,
+                    "programReceiptToFocusStartMs": 1.0469,
+                    "focusStartToSubmitMs": 0.2506,
+                    "focusSubmitToApplyMs": 0.3423,
+                    "keyToFocusApplyMs": 3.3844
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 2.553,
+                    "programReceiptToFocusStartMs": 1.0961,
+                    "focusStartToSubmitMs": 0.2979,
+                    "focusSubmitToApplyMs": 0.316,
+                    "keyToFocusApplyMs": 4.2629
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.8544
+              },
+              "candidate": {
+                "launch": "direction-solid-holdout-b3-a1-2-solid",
+                "transportExportSha256": "6a0257f9336d42c641a4daed74ea643c4afed2e5486f4bfd9a78c48ff29a0200",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1259,
+                    "programReceiptToFocusStartMs": 5.5097,
+                    "focusStartToSubmitMs": 2.4704,
+                    "focusSubmitToApplyMs": 0.3029,
+                    "keyToFocusApplyMs": 10.4089
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8367,
+                    "programReceiptToFocusStartMs": 0.4059,
+                    "focusStartToSubmitMs": 1.755,
+                    "focusSubmitToApplyMs": 0.3381,
+                    "keyToFocusApplyMs": 4.3357
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.872,
+                    "programReceiptToFocusStartMs": 0.4446,
+                    "focusStartToSubmitMs": 1.3524,
+                    "focusSubmitToApplyMs": 0.3647,
+                    "keyToFocusApplyMs": 4.0338
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.8669,
+                    "programReceiptToFocusStartMs": 0.4387,
+                    "focusStartToSubmitMs": 1.6009,
+                    "focusSubmitToApplyMs": 0.4143,
+                    "keyToFocusApplyMs": 4.3207
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.7503,
+                    "programReceiptToFocusStartMs": 0.428,
+                    "focusStartToSubmitMs": 4.366,
+                    "focusSubmitToApplyMs": 0.4391,
+                    "keyToFocusApplyMs": 6.9833
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.7665,
+                    "programReceiptToFocusStartMs": 0.4314,
+                    "focusStartToSubmitMs": 1.9055,
+                    "focusSubmitToApplyMs": 0.4532,
+                    "keyToFocusApplyMs": 4.5566
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.9104,
+                    "programReceiptToFocusStartMs": 0.417,
+                    "focusStartToSubmitMs": 2.8288,
+                    "focusSubmitToApplyMs": 0.4165,
+                    "keyToFocusApplyMs": 5.5728
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.8678
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 18.567,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.6473
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "launch": "direction-solid-holdout-b4-a1-1-solid",
+                "transportExportSha256": "a7cb3f532cb9c73459871d0224c7b326711dcd13ffe9354a025bac44ab710252",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.475,
+                    "programReceiptToFocusStartMs": 4.06,
+                    "focusStartToSubmitMs": 2.0862,
+                    "focusSubmitToApplyMs": 0.2699,
+                    "keyToFocusApplyMs": 7.8911
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.7134,
+                    "programReceiptToFocusStartMs": 0.4405,
+                    "focusStartToSubmitMs": 1.7418,
+                    "focusSubmitToApplyMs": 0.4756,
+                    "keyToFocusApplyMs": 4.3713
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8051,
+                    "programReceiptToFocusStartMs": 0.8287,
+                    "focusStartToSubmitMs": 1.7372,
+                    "focusSubmitToApplyMs": 0.4225,
+                    "keyToFocusApplyMs": 4.7936
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.8733,
+                    "programReceiptToFocusStartMs": 0.4236,
+                    "focusStartToSubmitMs": 1.5636,
+                    "focusSubmitToApplyMs": 0.3936,
+                    "keyToFocusApplyMs": 4.254
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.8013,
+                    "programReceiptToFocusStartMs": 0.4581,
+                    "focusStartToSubmitMs": 5.2289,
+                    "focusSubmitToApplyMs": 0.4614,
+                    "keyToFocusApplyMs": 7.9496
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.7797,
+                    "programReceiptToFocusStartMs": 0.4583,
+                    "focusStartToSubmitMs": 2.7553,
+                    "focusSubmitToApplyMs": 0.4281,
+                    "keyToFocusApplyMs": 5.4214
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.953,
+                    "programReceiptToFocusStartMs": 0.4276,
+                    "focusStartToSubmitMs": 2.0594,
+                    "focusSubmitToApplyMs": 0.4582,
+                    "keyToFocusApplyMs": 4.8982
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.8548
+              },
+              "control": {
+                "launch": "direction-solid-holdout-b4-a1-2-candidate",
+                "transportExportSha256": "9be948afb2a63eb12598c14667798b84d9377ac9898e63d0e30fb60c68725c3a",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.3557,
+                    "programReceiptToFocusStartMs": 26.3466,
+                    "focusStartToSubmitMs": 0.1902,
+                    "focusSubmitToApplyMs": 0.2322,
+                    "keyToFocusApplyMs": 28.1247
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.912,
+                    "programReceiptToFocusStartMs": 0.8613,
+                    "focusStartToSubmitMs": 0.2309,
+                    "focusSubmitToApplyMs": 0.3759,
+                    "keyToFocusApplyMs": 3.3801
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8273,
+                    "programReceiptToFocusStartMs": 0.8719,
+                    "focusStartToSubmitMs": 0.5205,
+                    "focusSubmitToApplyMs": 0.39,
+                    "keyToFocusApplyMs": 3.6097
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.2176,
+                    "programReceiptToFocusStartMs": 0.6095,
+                    "focusStartToSubmitMs": 0.1754,
+                    "focusSubmitToApplyMs": 0.2208,
+                    "keyToFocusApplyMs": 2.2232
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.2351,
+                    "programReceiptToFocusStartMs": 0.9815,
+                    "focusStartToSubmitMs": 0.2647,
+                    "focusSubmitToApplyMs": 0.3417,
+                    "keyToFocusApplyMs": 2.8229
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.2877,
+                    "programReceiptToFocusStartMs": 0.6823,
+                    "focusStartToSubmitMs": 0.164,
+                    "focusSubmitToApplyMs": 0.2214,
+                    "keyToFocusApplyMs": 2.3554
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.1554,
+                    "programReceiptToFocusStartMs": 1.0561,
+                    "focusStartToSubmitMs": 0.1718,
+                    "focusSubmitToApplyMs": 0.2188,
+                    "keyToFocusApplyMs": 2.6021
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.7679
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 22.2866,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.3224
+          }
+        ]
+      }
+    },
+    "retained-solid": {
+      "phases": {
+        "blocks": [
+          {
+            "order": ["control", "candidate"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 26.175741,
+              "firstApplyToRequiredSubmitMs": 20.344222000000002,
+              "requiredSubmitToApplyEndMs": -0.07248099999999999,
+              "requiredApplyToRenderStartMs": 0.012370000000000006,
+              "eligibleRenderToSwapCompleteMs": -0.41044400000000003,
+              "keyToPostApplySwapMs": 46.049408
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -2.009537,
+              "firstApplyToRequiredSubmitMs": 22.617573999999998,
+              "requiredSubmitToApplyEndMs": -0.9014815,
+              "requiredApplyToRenderStartMs": -0.04574,
+              "eligibleRenderToSwapCompleteMs": -0.22514849999999997,
+              "keyToPostApplySwapMs": 17.6445935
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 26.175741,
+                "firstApplyToRequiredSubmitMs": 20.344222000000002,
+                "requiredSubmitToApplyEndMs": -0.07248099999999999,
+                "requiredApplyToRenderStartMs": 0.012370000000000006,
+                "eligibleRenderToSwapCompleteMs": -0.41044400000000003,
+                "keyToPostApplySwapMs": 46.049408
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.845704,
+                "firstApplyToRequiredSubmitMs": 22.467408,
+                "requiredSubmitToApplyEndMs": -0.15192599999999998,
+                "requiredApplyToRenderStartMs": 0.024148000000000003,
+                "eligibleRenderToSwapCompleteMs": -0.08622199999999991,
+                "keyToPostApplySwapMs": 21.407704
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -0.671926,
+                "firstApplyToRequiredSubmitMs": 10.232591999999999,
+                "requiredSubmitToApplyEndMs": -0.895741,
+                "requiredApplyToRenderStartMs": -0.04703600000000001,
+                "eligibleRenderToSwapCompleteMs": -0.21003799999999995,
+                "keyToPostApplySwapMs": 8.407850999999997
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -1.7881850000000004,
+                "firstApplyToRequiredSubmitMs": 23.233555000000003,
+                "requiredSubmitToApplyEndMs": -1.387184,
+                "requiredApplyToRenderStartMs": 0.0028509999999999994,
+                "eligibleRenderToSwapCompleteMs": -2.8028880000000003,
+                "keyToPostApplySwapMs": 17.258149
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -4.677444000000001,
+                "firstApplyToRequiredSubmitMs": 26.425888,
+                "requiredSubmitToApplyEndMs": 0.029554999999999998,
+                "requiredApplyToRenderStartMs": -0.06974000000000001,
+                "eligibleRenderToSwapCompleteMs": -0.09725899999999998,
+                "keyToPostApplySwapMs": 21.611
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -2.230889,
+                "firstApplyToRequiredSubmitMs": 18.826334000000003,
+                "requiredSubmitToApplyEndMs": -1.8802969999999999,
+                "requiredApplyToRenderStartMs": -0.06492599999999998,
+                "eligibleRenderToSwapCompleteMs": -0.240259,
+                "keyToPostApplySwapMs": 14.409962999999998
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -2.518295,
+                "firstApplyToRequiredSubmitMs": 22.76774,
+                "requiredSubmitToApplyEndMs": -0.9072220000000001,
+                "requiredApplyToRenderStartMs": -0.044444000000000004,
+                "eligibleRenderToSwapCompleteMs": -1.266741,
+                "keyToPostApplySwapMs": 18.031038
+              }
+            ]
+          },
+          {
+            "order": ["candidate", "control"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 22.832443999999995,
+              "firstApplyToRequiredSubmitMs": 20.16289,
+              "requiredSubmitToApplyEndMs": -0.080149,
+              "requiredApplyToRenderStartMs": -0.025518,
+              "eligibleRenderToSwapCompleteMs": -0.6314810000000001,
+              "keyToPostApplySwapMs": 42.258185999999995
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -1.112834,
+              "firstApplyToRequiredSubmitMs": 27.193814999999997,
+              "requiredSubmitToApplyEndMs": -0.936222,
+              "requiredApplyToRenderStartMs": -0.0305925,
+              "eligibleRenderToSwapCompleteMs": -0.3623515,
+              "keyToPostApplySwapMs": 23.790333000000004
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 22.832443999999995,
+                "firstApplyToRequiredSubmitMs": 20.16289,
+                "requiredSubmitToApplyEndMs": -0.080149,
+                "requiredApplyToRenderStartMs": -0.025518,
+                "eligibleRenderToSwapCompleteMs": -0.6314810000000001,
+                "keyToPostApplySwapMs": 42.258185999999995
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": 0.8451110000000002,
+                "firstApplyToRequiredSubmitMs": 21.642704,
+                "requiredSubmitToApplyEndMs": -0.04203799999999999,
+                "requiredApplyToRenderStartMs": -0.004628999999999994,
+                "eligibleRenderToSwapCompleteMs": 0.28900000000000003,
+                "keyToPostApplySwapMs": 22.730148
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -0.5383329999999997,
+                "firstApplyToRequiredSubmitMs": 10.836295999999999,
+                "requiredSubmitToApplyEndMs": -0.910222,
+                "requiredApplyToRenderStartMs": -0.034,
+                "eligibleRenderToSwapCompleteMs": -0.17896299999999998,
+                "keyToPostApplySwapMs": 9.174777999999998
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -1.3003709999999997,
+                "firstApplyToRequiredSubmitMs": 28.340408,
+                "requiredSubmitToApplyEndMs": -1.35674,
+                "requiredApplyToRenderStartMs": -0.09948200000000001,
+                "eligibleRenderToSwapCompleteMs": -2.389408,
+                "keyToPostApplySwapMs": 23.194407
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -2.8578889999999992,
+                "firstApplyToRequiredSubmitMs": 28.153370999999996,
+                "requiredSubmitToApplyEndMs": -0.662371,
+                "requiredApplyToRenderStartMs": -0.027185,
+                "eligibleRenderToSwapCompleteMs": -0.17574099999999993,
+                "keyToPostApplySwapMs": 24.430184999999994
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -0.9252970000000005,
+                "firstApplyToRequiredSubmitMs": 26.234258999999998,
+                "requiredSubmitToApplyEndMs": -0.962222,
+                "requiredApplyToRenderStartMs": 0.585259,
+                "eligibleRenderToSwapCompleteMs": -0.54574,
+                "keyToPostApplySwapMs": 24.386259000000003
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -1.8688509999999998,
+                "firstApplyToRequiredSubmitMs": 32.289037,
+                "requiredSubmitToApplyEndMs": -1.3522219999999998,
+                "requiredApplyToRenderStartMs": -0.09381500000000001,
+                "eligibleRenderToSwapCompleteMs": -2.6212600000000004,
+                "keyToPostApplySwapMs": 26.352888999999998
+              }
+            ]
+          },
+          {
+            "order": ["control", "candidate"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 15.311962999999999,
+              "firstApplyToRequiredSubmitMs": 18.471334,
+              "requiredSubmitToApplyEndMs": -0.05748199999999998,
+              "requiredApplyToRenderStartMs": -0.9757779999999999,
+              "eligibleRenderToSwapCompleteMs": -0.13937,
+              "keyToPostApplySwapMs": 32.61066699999999
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -1.5043705,
+              "firstApplyToRequiredSubmitMs": 23.043444,
+              "requiredSubmitToApplyEndMs": -0.9891295,
+              "requiredApplyToRenderStartMs": -0.086649,
+              "eligibleRenderToSwapCompleteMs": -0.5452409999999999,
+              "keyToPostApplySwapMs": 19.273888499999998
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 15.311962999999999,
+                "firstApplyToRequiredSubmitMs": 18.471334,
+                "requiredSubmitToApplyEndMs": -0.05748199999999998,
+                "requiredApplyToRenderStartMs": -0.9757779999999999,
+                "eligibleRenderToSwapCompleteMs": -0.13937,
+                "keyToPostApplySwapMs": 32.61066699999999
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.863963,
+                "firstApplyToRequiredSubmitMs": 21.049148000000002,
+                "requiredSubmitToApplyEndMs": -0.129888,
+                "requiredApplyToRenderStartMs": 0.01911,
+                "eligibleRenderToSwapCompleteMs": -0.4569629999999999,
+                "keyToPostApplySwapMs": 19.617444
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -1.3791480000000003,
+                "firstApplyToRequiredSubmitMs": 12.167110999999998,
+                "requiredSubmitToApplyEndMs": -1.4275930000000001,
+                "requiredApplyToRenderStartMs": -0.19414800000000002,
+                "eligibleRenderToSwapCompleteMs": -0.281296,
+                "keyToPostApplySwapMs": 8.884926
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -1.0189630000000003,
+                "firstApplyToRequiredSubmitMs": 25.992148,
+                "requiredSubmitToApplyEndMs": -0.9285180000000001,
+                "requiredApplyToRenderStartMs": -0.086371,
+                "eligibleRenderToSwapCompleteMs": -2.39937,
+                "keyToPostApplySwapMs": 21.558926
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -1.6295929999999998,
+                "firstApplyToRequiredSubmitMs": 26.74237,
+                "requiredSubmitToApplyEndMs": -0.6535920000000001,
+                "requiredApplyToRenderStartMs": -0.031259999999999996,
+                "eligibleRenderToSwapCompleteMs": 0.013925999999999994,
+                "keyToPostApplySwapMs": 24.441851
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -2.4917030000000002,
+                "firstApplyToRequiredSubmitMs": 19.203555,
+                "requiredSubmitToApplyEndMs": -1.049741,
+                "requiredApplyToRenderStartMs": -0.134889,
+                "eligibleRenderToSwapCompleteMs": -0.6335189999999999,
+                "keyToPostApplySwapMs": 14.893703
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -2.4656299999999995,
+                "firstApplyToRequiredSubmitMs": 25.03774,
+                "requiredSubmitToApplyEndMs": -1.570147,
+                "requiredApplyToRenderStartMs": -0.086927,
+                "eligibleRenderToSwapCompleteMs": -1.984703,
+                "keyToPostApplySwapMs": 18.930332999999997
+              }
+            ]
+          },
+          {
+            "order": ["candidate", "control"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 24.795409,
+              "firstApplyToRequiredSubmitMs": 20.239036,
+              "requiredSubmitToApplyEndMs": -0.099333,
+              "requiredApplyToRenderStartMs": -0.03151899999999999,
+              "eligibleRenderToSwapCompleteMs": -1.229481,
+              "keyToPostApplySwapMs": 43.674112
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -1.7201105000000003,
+              "firstApplyToRequiredSubmitMs": 24.2823145,
+              "requiredSubmitToApplyEndMs": -0.8910925000000001,
+              "requiredApplyToRenderStartMs": -0.06796350000000001,
+              "eligibleRenderToSwapCompleteMs": -1.1388705000000001,
+              "keyToPostApplySwapMs": 21.6523145
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 24.795409,
+                "firstApplyToRequiredSubmitMs": 20.239036,
+                "requiredSubmitToApplyEndMs": -0.099333,
+                "requiredApplyToRenderStartMs": -0.03151899999999999,
+                "eligibleRenderToSwapCompleteMs": -1.229481,
+                "keyToPostApplySwapMs": 43.674112
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.2530730000000001,
+                "firstApplyToRequiredSubmitMs": 23.684406999999997,
+                "requiredSubmitToApplyEndMs": -0.07348199999999999,
+                "requiredApplyToRenderStartMs": -0.024480999999999996,
+                "eligibleRenderToSwapCompleteMs": -0.654556,
+                "keyToPostApplySwapMs": 22.678815
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -2.1487770000000004,
+                "firstApplyToRequiredSubmitMs": 9.963444,
+                "requiredSubmitToApplyEndMs": -1.006963,
+                "requiredApplyToRenderStartMs": -0.035593,
+                "eligibleRenderToSwapCompleteMs": 1.8381859999999999,
+                "keyToPostApplySwapMs": 8.610297
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -2.338592,
+                "firstApplyToRequiredSubmitMs": 19.334926,
+                "requiredSubmitToApplyEndMs": -1.008853,
+                "requiredApplyToRenderStartMs": -0.266702,
+                "eligibleRenderToSwapCompleteMs": -3.2935559999999997,
+                "keyToPostApplySwapMs": 12.427223
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -4.30963,
+                "firstApplyToRequiredSubmitMs": 28.402185000000003,
+                "requiredSubmitToApplyEndMs": -0.7752220000000001,
+                "requiredApplyToRenderStartMs": -0.007334,
+                "eligibleRenderToSwapCompleteMs": -0.5083689999999998,
+                "keyToPostApplySwapMs": 22.801629999999996
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -1.2914440000000003,
+                "firstApplyToRequiredSubmitMs": 26.522555000000004,
+                "requiredSubmitToApplyEndMs": -1.066259,
+                "requiredApplyToRenderStartMs": -0.100334,
+                "eligibleRenderToSwapCompleteMs": -1.623185,
+                "keyToPostApplySwapMs": 22.441333
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -1.2614069999999997,
+                "firstApplyToRequiredSubmitMs": 24.880222,
+                "requiredSubmitToApplyEndMs": -0.10466700000000007,
+                "requiredApplyToRenderStartMs": -0.126963,
+                "eligibleRenderToSwapCompleteMs": -2.523889,
+                "keyToPostApplySwapMs": 20.863296
+              }
+            ]
+          }
+        ],
+        "firstVisibleHighlight": "UNMEASURED"
+      },
+      "transport": {
+        "pairs": [
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "launch": "retained-solid-holdout-b1-a1-1-retained",
+                "transportExportSha256": "d2aa5415e0f4d28701bb5b3272c358ce4dae37c16ad17f3660de26ea765c7f53",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1734,
+                    "programReceiptToFocusStartMs": 33.6414,
+                    "focusStartToSubmitMs": 0.1876,
+                    "focusSubmitToApplyMs": 0.2636,
+                    "keyToFocusApplyMs": 36.266
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.9815,
+                    "programReceiptToFocusStartMs": 0.9051,
+                    "focusStartToSubmitMs": 0.6397,
+                    "focusSubmitToApplyMs": 0.3313,
+                    "keyToFocusApplyMs": 3.8576
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8598,
+                    "programReceiptToFocusStartMs": 1.2743,
+                    "focusStartToSubmitMs": 0.24,
+                    "focusSubmitToApplyMs": 0.7279,
+                    "keyToFocusApplyMs": 4.102
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7966,
+                    "programReceiptToFocusStartMs": 0.8258,
+                    "focusStartToSubmitMs": 0.2756,
+                    "focusSubmitToApplyMs": 0.2871,
+                    "keyToFocusApplyMs": 3.1852
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.7574,
+                    "programReceiptToFocusStartMs": 0.9855,
+                    "focusStartToSubmitMs": 0.2549,
+                    "focusSubmitToApplyMs": 0.3466,
+                    "keyToFocusApplyMs": 3.3444
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.1837,
+                    "programReceiptToFocusStartMs": 0.6901,
+                    "focusStartToSubmitMs": 0.1687,
+                    "focusSubmitToApplyMs": 0.2615,
+                    "keyToFocusApplyMs": 2.304
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.1946,
+                    "programReceiptToFocusStartMs": 0.7153,
+                    "focusStartToSubmitMs": 0.1644,
+                    "focusSubmitToApplyMs": 0.2142,
+                    "keyToFocusApplyMs": 2.2886
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.1283
+              },
+              "candidate": {
+                "launch": "retained-solid-holdout-b1-a1-2-solid",
+                "transportExportSha256": "3b989c45d68b297896c90b993a510305dae13963ed3b70d1fa66c3e7b39ec51b",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1119,
+                    "programReceiptToFocusStartMs": 4.997,
+                    "focusStartToSubmitMs": 2.6372,
+                    "focusSubmitToApplyMs": 0.3441,
+                    "keyToFocusApplyMs": 10.0903
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.7534,
+                    "programReceiptToFocusStartMs": 0.8277,
+                    "focusStartToSubmitMs": 1.7064,
+                    "focusSubmitToApplyMs": 0.4159,
+                    "keyToFocusApplyMs": 4.7033
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 2.1454,
+                    "programReceiptToFocusStartMs": 0.487,
+                    "focusStartToSubmitMs": 1.7183,
+                    "focusSubmitToApplyMs": 0.4233,
+                    "keyToFocusApplyMs": 4.774
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.9508,
+                    "programReceiptToFocusStartMs": 0.6018,
+                    "focusStartToSubmitMs": 1.9385,
+                    "focusSubmitToApplyMs": 0.4823,
+                    "keyToFocusApplyMs": 4.9734
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 2.01,
+                    "programReceiptToFocusStartMs": 0.428,
+                    "focusStartToSubmitMs": 5.1058,
+                    "focusSubmitToApplyMs": 0.478,
+                    "keyToFocusApplyMs": 8.0219
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.822,
+                    "programReceiptToFocusStartMs": 0.4487,
+                    "focusStartToSubmitMs": 1.858,
+                    "focusSubmitToApplyMs": 0.4062,
+                    "keyToFocusApplyMs": 4.5349
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.9469,
+                    "programReceiptToFocusStartMs": 0.4396,
+                    "focusStartToSubmitMs": 1.9523,
+                    "focusSubmitToApplyMs": 0.4681,
+                    "keyToFocusApplyMs": 4.8069
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.2076
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 28.644399999999997,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.25855000000000006
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "launch": "retained-solid-holdout-b2-a1-1-solid",
+                "transportExportSha256": "3f2cf834307dc20038cd3484dc517628d09e7a6f6f51b63957238ef09f939a1f",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1186,
+                    "programReceiptToFocusStartMs": 5.3034,
+                    "focusStartToSubmitMs": 3.4886,
+                    "focusSubmitToApplyMs": 0.4171,
+                    "keyToFocusApplyMs": 11.3278
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.2142,
+                    "programReceiptToFocusStartMs": 0.3041,
+                    "focusStartToSubmitMs": 0.83,
+                    "focusSubmitToApplyMs": 0.2525,
+                    "keyToFocusApplyMs": 2.6008
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.3166,
+                    "programReceiptToFocusStartMs": 0.314,
+                    "focusStartToSubmitMs": 0.8703,
+                    "focusSubmitToApplyMs": 0.2509,
+                    "keyToFocusApplyMs": 2.7518
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7951,
+                    "programReceiptToFocusStartMs": 0.4232,
+                    "focusStartToSubmitMs": 1.6209,
+                    "focusSubmitToApplyMs": 0.3833,
+                    "keyToFocusApplyMs": 4.2224
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.8598,
+                    "programReceiptToFocusStartMs": 0.4773,
+                    "focusStartToSubmitMs": 4.4275,
+                    "focusSubmitToApplyMs": 0.4006,
+                    "keyToFocusApplyMs": 7.1651
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.7866,
+                    "programReceiptToFocusStartMs": 0.8117,
+                    "focusStartToSubmitMs": 2.263,
+                    "focusSubmitToApplyMs": 0.443,
+                    "keyToFocusApplyMs": 5.3043
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.8353,
+                    "programReceiptToFocusStartMs": 0.8322,
+                    "focusStartToSubmitMs": 2.377,
+                    "focusSubmitToApplyMs": 0.4443,
+                    "keyToFocusApplyMs": 5.4888
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.889
+              },
+              "control": {
+                "launch": "retained-solid-holdout-b2-a1-2-retained",
+                "transportExportSha256": "0e2839eeade6320f20c47838cced2efc1a46b2170c3a9d9af0b80261117598bc",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1034,
+                    "programReceiptToFocusStartMs": 31.6106,
+                    "focusStartToSubmitMs": 0.2241,
+                    "focusSubmitToApplyMs": 0.2221,
+                    "keyToFocusApplyMs": 34.1602
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.9798,
+                    "programReceiptToFocusStartMs": 0.8376,
+                    "focusStartToSubmitMs": 0.3115,
+                    "focusSubmitToApplyMs": 0.317,
+                    "keyToFocusApplyMs": 3.4459
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.2191,
+                    "programReceiptToFocusStartMs": 0.6028,
+                    "focusStartToSubmitMs": 0.1749,
+                    "focusSubmitToApplyMs": 0.2167,
+                    "keyToFocusApplyMs": 2.2134
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.4335,
+                    "programReceiptToFocusStartMs": 0.9219,
+                    "focusStartToSubmitMs": 0.2422,
+                    "focusSubmitToApplyMs": 0.3244,
+                    "keyToFocusApplyMs": 2.9221
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.8513,
+                    "programReceiptToFocusStartMs": 1.4684,
+                    "focusStartToSubmitMs": 0.6443,
+                    "focusSubmitToApplyMs": 0.3433,
+                    "keyToFocusApplyMs": 4.3072
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.9633,
+                    "programReceiptToFocusStartMs": 1.4613,
+                    "focusStartToSubmitMs": 0.6331,
+                    "focusSubmitToApplyMs": 0.3212,
+                    "keyToFocusApplyMs": 4.379
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.9206,
+                    "programReceiptToFocusStartMs": 1.1049,
+                    "focusStartToSubmitMs": 0.2439,
+                    "focusSubmitToApplyMs": 0.3505,
+                    "keyToFocusApplyMs": 3.62
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 2.1449
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 26.3072,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.5161
+          },
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "launch": "retained-solid-holdout-b3-a1-1-retained",
+                "transportExportSha256": "8da5c9252c2674d0e4387602a26e0b842067c114f4c4eaac44612408f57049aa",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.4626,
+                    "programReceiptToFocusStartMs": 24.5081,
+                    "focusStartToSubmitMs": 0.1969,
+                    "focusSubmitToApplyMs": 0.2272,
+                    "keyToFocusApplyMs": 26.3948
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.9656,
+                    "programReceiptToFocusStartMs": 0.8749,
+                    "focusStartToSubmitMs": 0.237,
+                    "focusSubmitToApplyMs": 0.3587,
+                    "keyToFocusApplyMs": 3.4362
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8929,
+                    "programReceiptToFocusStartMs": 0.8939,
+                    "focusStartToSubmitMs": 0.2576,
+                    "focusSubmitToApplyMs": 0.3508,
+                    "keyToFocusApplyMs": 3.3952
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.8227,
+                    "programReceiptToFocusStartMs": 0.9406,
+                    "focusStartToSubmitMs": 0.2583,
+                    "focusSubmitToApplyMs": 0.3445,
+                    "keyToFocusApplyMs": 3.3661
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.8179,
+                    "programReceiptToFocusStartMs": 1.0521,
+                    "focusStartToSubmitMs": 0.238,
+                    "focusSubmitToApplyMs": 0.3279,
+                    "keyToFocusApplyMs": 3.4358
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.1267,
+                    "programReceiptToFocusStartMs": 0.6811,
+                    "focusStartToSubmitMs": 0.1828,
+                    "focusSubmitToApplyMs": 0.2233,
+                    "keyToFocusApplyMs": 2.2139
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.1526,
+                    "programReceiptToFocusStartMs": 0.7323,
+                    "focusStartToSubmitMs": 0.1752,
+                    "focusSubmitToApplyMs": 0.2053,
+                    "keyToFocusApplyMs": 2.2654
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.1843
+              },
+              "candidate": {
+                "launch": "retained-solid-holdout-b3-a1-2-solid",
+                "transportExportSha256": "c43914d682230cdff161889ed7f795de84960227c0df6fb1b3100527325216ce",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.2339,
+                    "programReceiptToFocusStartMs": 5.3332,
+                    "focusStartToSubmitMs": 3.12,
+                    "focusSubmitToApplyMs": 0.3956,
+                    "keyToFocusApplyMs": 11.0828
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.735,
+                    "programReceiptToFocusStartMs": 0.4466,
+                    "focusStartToSubmitMs": 1.3784,
+                    "focusSubmitToApplyMs": 0.7402,
+                    "keyToFocusApplyMs": 4.3001
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 2.1113,
+                    "programReceiptToFocusStartMs": 0.5564,
+                    "focusStartToSubmitMs": 1.7372,
+                    "focusSubmitToApplyMs": 0.3694,
+                    "keyToFocusApplyMs": 4.7743
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.9377,
+                    "programReceiptToFocusStartMs": 0.4597,
+                    "focusStartToSubmitMs": 1.566,
+                    "focusSubmitToApplyMs": 0.4217,
+                    "keyToFocusApplyMs": 4.3851
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.1545,
+                    "programReceiptToFocusStartMs": 0.3193,
+                    "focusStartToSubmitMs": 3.2832,
+                    "focusSubmitToApplyMs": 0.3083,
+                    "keyToFocusApplyMs": 5.0654
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.9289,
+                    "programReceiptToFocusStartMs": 0.4168,
+                    "focusStartToSubmitMs": 1.9554,
+                    "focusSubmitToApplyMs": 0.4045,
+                    "keyToFocusApplyMs": 4.7056
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.7375,
+                    "programReceiptToFocusStartMs": 0.4569,
+                    "focusStartToSubmitMs": 2.0373,
+                    "focusSubmitToApplyMs": 0.4994,
+                    "keyToFocusApplyMs": 4.731
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 2.0728
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 19.1749,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.3829
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "launch": "retained-solid-holdout-b4-a1-1-solid",
+                "transportExportSha256": "76b353cd1230412c640a8a64a4f39cc72ed001acbde9333e71baf7265ba205c8",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.3275,
+                    "programReceiptToFocusStartMs": 5.4803,
+                    "focusStartToSubmitMs": 3.2835,
+                    "focusSubmitToApplyMs": 0.4105,
+                    "keyToFocusApplyMs": 11.5017
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8839,
+                    "programReceiptToFocusStartMs": 0.4589,
+                    "focusStartToSubmitMs": 1.3882,
+                    "focusSubmitToApplyMs": 0.3645,
+                    "keyToFocusApplyMs": 4.0956
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 2.3884,
+                    "programReceiptToFocusStartMs": 0.4154,
+                    "focusStartToSubmitMs": 1.317,
+                    "focusSubmitToApplyMs": 0.361,
+                    "keyToFocusApplyMs": 4.4817
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 2.1331,
+                    "programReceiptToFocusStartMs": 0.4355,
+                    "focusStartToSubmitMs": 1.6382,
+                    "focusSubmitToApplyMs": 0.4035,
+                    "keyToFocusApplyMs": 4.6103
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.9932,
+                    "programReceiptToFocusStartMs": 0.4546,
+                    "focusStartToSubmitMs": 4.2742,
+                    "focusSubmitToApplyMs": 0.4173,
+                    "keyToFocusApplyMs": 7.1393
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.9756,
+                    "programReceiptToFocusStartMs": 0.4456,
+                    "focusStartToSubmitMs": 1.9188,
+                    "focusSubmitToApplyMs": 0.3993,
+                    "keyToFocusApplyMs": 4.7393
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 2.0128,
+                    "programReceiptToFocusStartMs": 0.4206,
+                    "focusStartToSubmitMs": 2.0065,
+                    "focusSubmitToApplyMs": 0.4153,
+                    "keyToFocusApplyMs": 4.8551
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.8624
+              },
+              "control": {
+                "launch": "retained-solid-holdout-b4-a1-2-retained",
+                "transportExportSha256": "58cea7c57071f55439b95891c15f4dc8f4d8871eb974d84e90b65374f13c3f02",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.2526,
+                    "programReceiptToFocusStartMs": 33.5882,
+                    "focusStartToSubmitMs": 0.1888,
+                    "focusSubmitToApplyMs": 0.2676,
+                    "keyToFocusApplyMs": 36.2971
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.9638,
+                    "programReceiptToFocusStartMs": 0.881,
+                    "focusStartToSubmitMs": 0.5841,
+                    "focusSubmitToApplyMs": 0.4135,
+                    "keyToFocusApplyMs": 3.8425
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.2261,
+                    "programReceiptToFocusStartMs": 0.6143,
+                    "focusStartToSubmitMs": 0.2773,
+                    "focusSubmitToApplyMs": 0.2153,
+                    "keyToFocusApplyMs": 2.333
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.1613,
+                    "programReceiptToFocusStartMs": 0.6948,
+                    "focusStartToSubmitMs": 0.2004,
+                    "focusSubmitToApplyMs": 0.2151,
+                    "keyToFocusApplyMs": 2.2717
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.1958,
+                    "programReceiptToFocusStartMs": 1.0457,
+                    "focusStartToSubmitMs": 0.2799,
+                    "focusSubmitToApplyMs": 0.3083,
+                    "keyToFocusApplyMs": 2.8297
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.78,
+                    "programReceiptToFocusStartMs": 1.0599,
+                    "focusStartToSubmitMs": 0.2494,
+                    "focusSubmitToApplyMs": 0.3586,
+                    "keyToFocusApplyMs": 3.4479
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.8387,
+                    "programReceiptToFocusStartMs": 1.0974,
+                    "focusStartToSubmitMs": 0.2576,
+                    "focusSubmitToApplyMs": 0.4,
+                    "keyToFocusApplyMs": 3.5937
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.8489
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 28.1079,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.5066
+          }
+        ]
+      }
+    },
+    "confirmation-retained-direction": {
+      "phases": {
+        "blocks": [
+          {
+            "order": ["control", "candidate"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 9.463703000000002,
+              "firstApplyToRequiredSubmitMs": -0.16133299999999906,
+              "requiredSubmitToApplyEndMs": 0.023332999999999993,
+              "requiredApplyToRenderStartMs": 0.013554999999999998,
+              "eligibleRenderToSwapCompleteMs": 0.0003710000000000102,
+              "keyToPostApplySwapMs": 9.339629000000002
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": 0.21700049999999993,
+              "firstApplyToRequiredSubmitMs": 1.5040554999999998,
+              "requiredSubmitToApplyEndMs": -0.013555500000000005,
+              "requiredApplyToRenderStartMs": 0.004147999999999999,
+              "eligibleRenderToSwapCompleteMs": 0.01811050000000003,
+              "keyToPostApplySwapMs": 1.2201115000000016
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 9.463703000000002,
+                "firstApplyToRequiredSubmitMs": -0.16133299999999906,
+                "requiredSubmitToApplyEndMs": 0.023332999999999993,
+                "requiredApplyToRenderStartMs": 0.013554999999999998,
+                "eligibleRenderToSwapCompleteMs": 0.0003710000000000102,
+                "keyToPostApplySwapMs": 9.339629000000002
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": 1.517445,
+                "firstApplyToRequiredSubmitMs": 9.141000000000002,
+                "requiredSubmitToApplyEndMs": -0.007408000000000012,
+                "requiredApplyToRenderStartMs": 0.00044399999999999995,
+                "eligibleRenderToSwapCompleteMs": 0.05718599999999996,
+                "keyToPostApplySwapMs": 10.708667000000002
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": 0.40325999999999995,
+                "firstApplyToRequiredSubmitMs": -2.0357410000000016,
+                "requiredSubmitToApplyEndMs": 0.003480999999999984,
+                "requiredApplyToRenderStartMs": 0.00033299999999999996,
+                "eligibleRenderToSwapCompleteMs": 0.00048199999999998244,
+                "keyToPostApplySwapMs": -1.628185000000002
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -0.07448099999999958,
+                "firstApplyToRequiredSubmitMs": 2.372999,
+                "requiredSubmitToApplyEndMs": -0.019703,
+                "requiredApplyToRenderStartMs": 0.007851999999999998,
+                "eligibleRenderToSwapCompleteMs": 0.0034810000000000674,
+                "keyToPostApplySwapMs": 2.290148000000002
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -0.7522600000000002,
+                "firstApplyToRequiredSubmitMs": 0.6351119999999995,
+                "requiredSubmitToApplyEndMs": -0.239111,
+                "requiredApplyToRenderStartMs": 0.043778,
+                "eligibleRenderToSwapCompleteMs": 0.03273999999999999,
+                "keyToPostApplySwapMs": -0.27974100000000135
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": 0.4369259999999997,
+                "firstApplyToRequiredSubmitMs": -1.6151470000000003,
+                "requiredSubmitToApplyEndMs": 1.32711,
+                "requiredApplyToRenderStartMs": -0.040444999999999995,
+                "eligibleRenderToSwapCompleteMs": 0.041630999999999974,
+                "keyToPostApplySwapMs": 0.15007500000000107
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": 0.030740999999999907,
+                "firstApplyToRequiredSubmitMs": 5.253036999999999,
+                "requiredSubmitToApplyEndMs": -0.040074,
+                "requiredApplyToRenderStartMs": 0.018593,
+                "eligibleRenderToSwapCompleteMs": -0.009148999999999963,
+                "keyToPostApplySwapMs": 5.253148000000003
+              }
+            ]
+          },
+          {
+            "order": ["candidate", "control"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 2.9049989999999966,
+              "firstApplyToRequiredSubmitMs": -0.9556290000000018,
+              "requiredSubmitToApplyEndMs": 0.013222000000000012,
+              "requiredApplyToRenderStartMs": 0.0009259999999999963,
+              "eligibleRenderToSwapCompleteMs": 0.01822299999999999,
+              "keyToPostApplySwapMs": 1.9817409999999995
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": -1.0728515,
+              "firstApplyToRequiredSubmitMs": -6.599444500000001,
+              "requiredSubmitToApplyEndMs": 0.004481499999999999,
+              "requiredApplyToRenderStartMs": 0.010741500000000001,
+              "eligibleRenderToSwapCompleteMs": -0.002184999999999937,
+              "keyToPostApplySwapMs": -7.1483515
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 2.9049989999999966,
+                "firstApplyToRequiredSubmitMs": -0.9556290000000018,
+                "requiredSubmitToApplyEndMs": 0.013222000000000012,
+                "requiredApplyToRenderStartMs": 0.0009259999999999963,
+                "eligibleRenderToSwapCompleteMs": 0.01822299999999999,
+                "keyToPostApplySwapMs": 1.9817409999999995
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": -0.4641110000000004,
+                "firstApplyToRequiredSubmitMs": 3.646445,
+                "requiredSubmitToApplyEndMs": -0.019223000000000004,
+                "requiredApplyToRenderStartMs": -0.010072999999999999,
+                "eligibleRenderToSwapCompleteMs": -0.17659400000000003,
+                "keyToPostApplySwapMs": 2.9764440000000008
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": -1.0802959999999997,
+                "firstApplyToRequiredSubmitMs": -4.607333000000001,
+                "requiredSubmitToApplyEndMs": 0.020593,
+                "requiredApplyToRenderStartMs": 0.08322199999999999,
+                "eligibleRenderToSwapCompleteMs": -0.09496300000000002,
+                "keyToPostApplySwapMs": -5.678777
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": -1.0733700000000002,
+                "firstApplyToRequiredSubmitMs": -4.568629999999999,
+                "requiredSubmitToApplyEndMs": 0.029443999999999998,
+                "requiredApplyToRenderStartMs": 0.031556,
+                "eligibleRenderToSwapCompleteMs": -0.002222999999999975,
+                "keyToPostApplySwapMs": -5.583223
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": -0.8779250000000003,
+                "firstApplyToRequiredSubmitMs": -8.591556,
+                "requiredSubmitToApplyEndMs": 0.044999999999999984,
+                "requiredApplyToRenderStartMs": 0.7867040000000001,
+                "eligibleRenderToSwapCompleteMs": 0.019850999999999952,
+                "keyToPostApplySwapMs": -8.617926
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -1.072333,
+                "firstApplyToRequiredSubmitMs": -8.618296,
+                "requiredSubmitToApplyEndMs": -0.011630000000000001,
+                "requiredApplyToRenderStartMs": -0.038963,
+                "eligibleRenderToSwapCompleteMs": -0.002146999999999899,
+                "keyToPostApplySwapMs": -9.743369000000001
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -1.1525539999999999,
+                "firstApplyToRequiredSubmitMs": -8.741778,
+                "requiredSubmitToApplyEndMs": -0.024296999999999985,
+                "requiredApplyToRenderStartMs": -0.028481000000000006,
+                "eligibleRenderToSwapCompleteMs": -0.0007789999999999742,
+                "keyToPostApplySwapMs": -9.947889
+              }
+            ]
+          },
+          {
+            "order": ["control", "candidate"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": -1.1406670000000005,
+              "firstApplyToRequiredSubmitMs": -0.3890740000000008,
+              "requiredSubmitToApplyEndMs": -0.013259999999999994,
+              "requiredApplyToRenderStartMs": -0.002665999999999988,
+              "eligibleRenderToSwapCompleteMs": 0.03533299999999995,
+              "keyToPostApplySwapMs": -1.5103340000000003
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": 0.6767595,
+              "firstApplyToRequiredSubmitMs": 2.421722000000001,
+              "requiredSubmitToApplyEndMs": 0.056555999999999995,
+              "requiredApplyToRenderStartMs": -0.0009075000000000021,
+              "eligibleRenderToSwapCompleteMs": 0.00351849999999998,
+              "keyToPostApplySwapMs": 3.484462499999996
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": -1.1406670000000005,
+                "firstApplyToRequiredSubmitMs": -0.3890740000000008,
+                "requiredSubmitToApplyEndMs": -0.013259999999999994,
+                "requiredApplyToRenderStartMs": -0.002665999999999988,
+                "eligibleRenderToSwapCompleteMs": 0.03533299999999995,
+                "keyToPostApplySwapMs": -1.5103340000000003
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": 0.11703699999999984,
+                "firstApplyToRequiredSubmitMs": 0.6970369999999981,
+                "requiredSubmitToApplyEndMs": 0.006518999999999997,
+                "requiredApplyToRenderStartMs": 0.015998999999999992,
+                "eligibleRenderToSwapCompleteMs": -0.019073999999999924,
+                "keyToPostApplySwapMs": 0.8175179999999997
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": 0.49203699999999984,
+                "firstApplyToRequiredSubmitMs": 3.513814,
+                "requiredSubmitToApplyEndMs": 1.322038,
+                "requiredApplyToRenderStartMs": -0.031075000000000002,
+                "eligibleRenderToSwapCompleteMs": 0.08548199999999995,
+                "keyToPostApplySwapMs": 5.382295999999997
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": 1.3238150000000002,
+                "firstApplyToRequiredSubmitMs": 4.5634440000000005,
+                "requiredSubmitToApplyEndMs": 0.097334,
+                "requiredApplyToRenderStartMs": -0.010777999999999996,
+                "eligibleRenderToSwapCompleteMs": -0.01400099999999993,
+                "keyToPostApplySwapMs": 5.959813999999998
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": 0.8614820000000001,
+                "firstApplyToRequiredSubmitMs": 8.457963,
+                "requiredSubmitToApplyEndMs": 0.39896300000000007,
+                "requiredApplyToRenderStartMs": -0.0006299999999999986,
+                "eligibleRenderToSwapCompleteMs": -0.013778000000000068,
+                "keyToPostApplySwapMs": 9.704
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": 1.057074,
+                "firstApplyToRequiredSubmitMs": -0.6409999999999982,
+                "requiredSubmitToApplyEndMs": -0.009223000000000009,
+                "requiredApplyToRenderStartMs": -0.0011850000000000055,
+                "eligibleRenderToSwapCompleteMs": 0.020815000000000028,
+                "keyToPostApplySwapMs": 0.42648099999999545
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": 0.20199999999999996,
+                "firstApplyToRequiredSubmitMs": 1.3296300000000016,
+                "requiredSubmitToApplyEndMs": 0.015777999999999986,
+                "requiredApplyToRenderStartMs": 0.002703000000000004,
+                "eligibleRenderToSwapCompleteMs": 0.03651799999999994,
+                "keyToPostApplySwapMs": 1.586628999999995
+              }
+            ]
+          },
+          {
+            "order": ["candidate", "control"],
+            "firstDownSavedMs": {
+              "route": "route-2",
+              "keyToFirstApplyMs": 5.352481000000001,
+              "firstApplyToRequiredSubmitMs": 0.20196299999999923,
+              "requiredSubmitToApplyEndMs": -0.0042220000000000035,
+              "requiredApplyToRenderStartMs": -0.0005180000000000046,
+              "eligibleRenderToSwapCompleteMs": 0.004259000000000013,
+              "keyToPostApplySwapMs": 5.553962999999996
+            },
+            "laterDownMatchedMedianSavedMs": {
+              "keyToFirstApplyMs": 0.516167,
+              "firstApplyToRequiredSubmitMs": 1.0280924999999996,
+              "requiredSubmitToApplyEndMs": -0.002703999999999998,
+              "requiredApplyToRenderStartMs": -0.0014254999999999962,
+              "eligibleRenderToSwapCompleteMs": 0.008906999999999998,
+              "keyToPostApplySwapMs": 1.386702999999999
+            },
+            "allDowns": [
+              {
+                "route": "route-2",
+                "keyToFirstApplyMs": 5.352481000000001,
+                "firstApplyToRequiredSubmitMs": 0.20196299999999923,
+                "requiredSubmitToApplyEndMs": -0.0042220000000000035,
+                "requiredApplyToRenderStartMs": -0.0005180000000000046,
+                "eligibleRenderToSwapCompleteMs": 0.004259000000000013,
+                "keyToPostApplySwapMs": 5.553962999999996
+              },
+              {
+                "route": "route-3",
+                "keyToFirstApplyMs": 1.0718900000000002,
+                "firstApplyToRequiredSubmitMs": 5.739074000000002,
+                "requiredSubmitToApplyEndMs": -0.004629999999999995,
+                "requiredApplyToRenderStartMs": -0.008295999999999998,
+                "eligibleRenderToSwapCompleteMs": 0.0364819999999999,
+                "keyToPostApplySwapMs": 6.834520000000001
+              },
+              {
+                "route": "route-4",
+                "keyToFirstApplyMs": 0.05448200000000014,
+                "firstApplyToRequiredSubmitMs": -1.2440379999999998,
+                "requiredSubmitToApplyEndMs": 0.011186000000000001,
+                "requiredApplyToRenderStartMs": 0.005445000000000005,
+                "eligibleRenderToSwapCompleteMs": 0.017184000000000088,
+                "keyToPostApplySwapMs": -1.155740999999999
+              },
+              {
+                "route": "route-5",
+                "keyToFirstApplyMs": 0.9778519999999999,
+                "firstApplyToRequiredSubmitMs": 5.566704000000001,
+                "requiredSubmitToApplyEndMs": -0.0007780000000000009,
+                "requiredApplyToRenderStartMs": -0.011296,
+                "eligibleRenderToSwapCompleteMs": -0.01703699999999997,
+                "keyToPostApplySwapMs": 6.515445
+              },
+              {
+                "route": "route-6",
+                "keyToFirstApplyMs": 1.2820359999999997,
+                "firstApplyToRequiredSubmitMs": 3.300222999999999,
+                "requiredSubmitToApplyEndMs": -0.6822229999999999,
+                "requiredApplyToRenderStartMs": 0.028481,
+                "eligibleRenderToSwapCompleteMs": 0.0006299999999999084,
+                "keyToPostApplySwapMs": 3.929146999999997
+              },
+              {
+                "route": "route-7",
+                "keyToFirstApplyMs": -0.5332209999999997,
+                "firstApplyToRequiredSubmitMs": -9.964851999999997,
+                "requiredSubmitToApplyEndMs": 0.046888999999999986,
+                "requiredApplyToRenderStartMs": -0.011000999999999997,
+                "eligibleRenderToSwapCompleteMs": -0.04581500000000005,
+                "keyToPostApplySwapMs": -10.508
+              },
+              {
+                "route": "route-8",
+                "keyToFirstApplyMs": -1.2772970000000003,
+                "firstApplyToRequiredSubmitMs": -6.270482000000001,
+                "requiredSubmitToApplyEndMs": -0.016110000000000013,
+                "requiredApplyToRenderStartMs": 0.024442999999999993,
+                "eligibleRenderToSwapCompleteMs": 0.16140900000000002,
+                "keyToPostApplySwapMs": -7.378036999999999
+              }
+            ]
+          }
+        ],
+        "firstVisibleHighlight": "UNMEASURED"
+      },
+      "transport": {
+        "pairs": [
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "launch": "confirmation-retained-direction-holdout-b1-a1-1-retained",
+                "transportExportSha256": "328bd1ec23d55bfcb6e9500a727f83281d8e8133a195bc3e2c432c701e44b42e",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1537,
+                    "programReceiptToFocusStartMs": 27.2865,
+                    "focusStartToSubmitMs": 0.1913,
+                    "focusSubmitToApplyMs": 0.2144,
+                    "keyToFocusApplyMs": 29.8459
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8976,
+                    "programReceiptToFocusStartMs": 0.8838,
+                    "focusStartToSubmitMs": 0.6724,
+                    "focusSubmitToApplyMs": 0.3309,
+                    "keyToFocusApplyMs": 3.7846
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.785,
+                    "programReceiptToFocusStartMs": 1.2856,
+                    "focusStartToSubmitMs": 0.2651,
+                    "focusSubmitToApplyMs": 0.374,
+                    "keyToFocusApplyMs": 3.7098
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7584,
+                    "programReceiptToFocusStartMs": 0.8929,
+                    "focusStartToSubmitMs": 0.2614,
+                    "focusSubmitToApplyMs": 0.3222,
+                    "keyToFocusApplyMs": 3.2348
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.7417,
+                    "programReceiptToFocusStartMs": 1.0046,
+                    "focusStartToSubmitMs": 0.2517,
+                    "focusSubmitToApplyMs": 0.3597,
+                    "keyToFocusApplyMs": 3.3577
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.8454,
+                    "programReceiptToFocusStartMs": 1.4727,
+                    "focusStartToSubmitMs": 0.2477,
+                    "focusSubmitToApplyMs": 0.342,
+                    "keyToFocusApplyMs": 3.9079
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.8206,
+                    "programReceiptToFocusStartMs": 1.075,
+                    "focusStartToSubmitMs": 0.3096,
+                    "focusSubmitToApplyMs": 0.3118,
+                    "keyToFocusApplyMs": 3.517
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.6234
+              },
+              "candidate": {
+                "launch": "confirmation-retained-direction-holdout-b1-a1-2-candidate",
+                "transportExportSha256": "763c13e5d65e664f94477e3db7abaeb33f7927f9a2a94cdedbd60a01c221690d",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.4182,
+                    "programReceiptToFocusStartMs": 18.4988,
+                    "focusStartToSubmitMs": 0.2131,
+                    "focusSubmitToApplyMs": 0.2521,
+                    "keyToFocusApplyMs": 20.3821
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.2984,
+                    "programReceiptToFocusStartMs": 0.5715,
+                    "focusStartToSubmitMs": 0.1883,
+                    "focusSubmitToApplyMs": 0.2091,
+                    "keyToFocusApplyMs": 2.2672
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8215,
+                    "programReceiptToFocusStartMs": 0.9018,
+                    "focusStartToSubmitMs": 0.2349,
+                    "focusSubmitToApplyMs": 0.3484,
+                    "keyToFocusApplyMs": 3.3065
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7713,
+                    "programReceiptToFocusStartMs": 0.9393,
+                    "focusStartToSubmitMs": 0.2607,
+                    "focusSubmitToApplyMs": 0.338,
+                    "keyToFocusApplyMs": 3.3093
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 2.5619,
+                    "programReceiptToFocusStartMs": 0.9761,
+                    "focusStartToSubmitMs": 0.244,
+                    "focusSubmitToApplyMs": 0.328,
+                    "keyToFocusApplyMs": 4.11
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.8674,
+                    "programReceiptToFocusStartMs": 1.0295,
+                    "focusStartToSubmitMs": 0.2453,
+                    "focusSubmitToApplyMs": 0.3288,
+                    "keyToFocusApplyMs": 3.471
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.8579,
+                    "programReceiptToFocusStartMs": 1.0699,
+                    "focusStartToSubmitMs": 0.2436,
+                    "focusSubmitToApplyMs": 0.315,
+                    "keyToFocusApplyMs": 3.4863
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.8131
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 8.787700000000001,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.1704
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "launch": "confirmation-retained-direction-holdout-b2-a1-1-candidate",
+                "transportExportSha256": "0525693b0f252fdcca445cc24bc580001372f2ace6c17cc7144524bea52dee59",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1133,
+                    "programReceiptToFocusStartMs": 25.556,
+                    "focusStartToSubmitMs": 0.2064,
+                    "focusSubmitToApplyMs": 0.2201,
+                    "keyToFocusApplyMs": 28.0958
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8715,
+                    "programReceiptToFocusStartMs": 1.308,
+                    "focusStartToSubmitMs": 0.2458,
+                    "focusSubmitToApplyMs": 0.3256,
+                    "keyToFocusApplyMs": 3.7509
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.7435,
+                    "programReceiptToFocusStartMs": 0.859,
+                    "focusStartToSubmitMs": 0.2307,
+                    "focusSubmitToApplyMs": 0.424,
+                    "keyToFocusApplyMs": 3.2573
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.7605,
+                    "programReceiptToFocusStartMs": 0.9216,
+                    "focusStartToSubmitMs": 0.2582,
+                    "focusSubmitToApplyMs": 0.3069,
+                    "keyToFocusApplyMs": 3.2473
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.183,
+                    "programReceiptToFocusStartMs": 0.663,
+                    "focusStartToSubmitMs": 0.1629,
+                    "focusSubmitToApplyMs": 1.0954,
+                    "keyToFocusApplyMs": 3.1044
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.791,
+                    "programReceiptToFocusStartMs": 1.0228,
+                    "focusStartToSubmitMs": 0.2315,
+                    "focusSubmitToApplyMs": 0.3217,
+                    "keyToFocusApplyMs": 3.367
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.7874,
+                    "programReceiptToFocusStartMs": 1.0726,
+                    "focusStartToSubmitMs": 0.2405,
+                    "focusSubmitToApplyMs": 0.3173,
+                    "keyToFocusApplyMs": 3.4178
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.1551
+              },
+              "control": {
+                "launch": "confirmation-retained-direction-holdout-b2-a1-2-retained",
+                "transportExportSha256": "a21a5df92ce85988f55b533634164600dfa5137b5a4a97f9c9b09713a11668ab",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.0949,
+                    "programReceiptToFocusStartMs": 28.4746,
+                    "focusStartToSubmitMs": 0.1815,
+                    "focusSubmitToApplyMs": 0.2497,
+                    "keyToFocusApplyMs": 31.0008
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8509,
+                    "programReceiptToFocusStartMs": 0.8779,
+                    "focusStartToSubmitMs": 0.2349,
+                    "focusSubmitToApplyMs": 0.3231,
+                    "keyToFocusApplyMs": 3.2868
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.179,
+                    "programReceiptToFocusStartMs": 0.601,
+                    "focusStartToSubmitMs": 0.1748,
+                    "focusSubmitToApplyMs": 0.2221,
+                    "keyToFocusApplyMs": 2.177
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.1809,
+                    "programReceiptToFocusStartMs": 0.6007,
+                    "focusStartToSubmitMs": 0.1919,
+                    "focusSubmitToApplyMs": 0.2005,
+                    "keyToFocusApplyMs": 2.1739
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.1641,
+                    "programReceiptToFocusStartMs": 0.6746,
+                    "focusStartToSubmitMs": 0.1799,
+                    "focusSubmitToApplyMs": 0.2079,
+                    "keyToFocusApplyMs": 2.2265
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.2281,
+                    "programReceiptToFocusStartMs": 0.6989,
+                    "focusStartToSubmitMs": 0.1744,
+                    "focusSubmitToApplyMs": 0.1934,
+                    "keyToFocusApplyMs": 2.2947
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.1388,
+                    "programReceiptToFocusStartMs": 0.741,
+                    "focusStartToSubmitMs": 0.1637,
+                    "focusSubmitToApplyMs": 0.2217,
+                    "keyToFocusApplyMs": 2.2653
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.1746
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 2.918599999999998,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": -0.32239999999999996
+          },
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "launch": "confirmation-retained-direction-holdout-b3-a1-1-retained",
+                "transportExportSha256": "53c1f7be94c6d2c7971d3ee3ee928b2e4914b5904831e13125d66492b8bd8913",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 1.4299,
+                    "programReceiptToFocusStartMs": 24.4711,
+                    "focusStartToSubmitMs": 0.1889,
+                    "focusSubmitToApplyMs": 0.2004,
+                    "keyToFocusApplyMs": 26.2904
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.9841,
+                    "programReceiptToFocusStartMs": 0.8745,
+                    "focusStartToSubmitMs": 0.2351,
+                    "focusSubmitToApplyMs": 0.3929,
+                    "keyToFocusApplyMs": 3.4866
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.7917,
+                    "programReceiptToFocusStartMs": 1.1671,
+                    "focusStartToSubmitMs": 0.435,
+                    "focusSubmitToApplyMs": 0.3377,
+                    "keyToFocusApplyMs": 3.7315
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 2.0002,
+                    "programReceiptToFocusStartMs": 0.8862,
+                    "focusStartToSubmitMs": 0.2885,
+                    "focusSubmitToApplyMs": 0.3231,
+                    "keyToFocusApplyMs": 3.498
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.4176,
+                    "programReceiptToFocusStartMs": 1.0889,
+                    "focusStartToSubmitMs": 0.2492,
+                    "focusSubmitToApplyMs": 0.3135,
+                    "keyToFocusApplyMs": 3.0692
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.932,
+                    "programReceiptToFocusStartMs": 1.048,
+                    "focusStartToSubmitMs": 0.2858,
+                    "focusSubmitToApplyMs": 0.3103,
+                    "keyToFocusApplyMs": 3.5761
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.9226,
+                    "programReceiptToFocusStartMs": 1.1242,
+                    "focusStartToSubmitMs": 0.289,
+                    "focusSubmitToApplyMs": 0.3268,
+                    "keyToFocusApplyMs": 3.6626
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.3769
+              },
+              "candidate": {
+                "launch": "confirmation-retained-direction-holdout-b3-a1-2-candidate",
+                "transportExportSha256": "607af2a13e907d863852e46505ca1d58115efbda2ceb9b9ca16836ad7a27e61c",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.0507,
+                    "programReceiptToFocusStartMs": 24.8683,
+                    "focusStartToSubmitMs": 0.2159,
+                    "focusSubmitToApplyMs": 0.2963,
+                    "keyToFocusApplyMs": 27.4311
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.8979,
+                    "programReceiptToFocusStartMs": 0.8759,
+                    "focusStartToSubmitMs": 0.2758,
+                    "focusSubmitToApplyMs": 0.32,
+                    "keyToFocusApplyMs": 3.3696
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8083,
+                    "programReceiptToFocusStartMs": 0.8501,
+                    "focusStartToSubmitMs": 0.2645,
+                    "focusSubmitToApplyMs": 0.3166,
+                    "keyToFocusApplyMs": 3.2395
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.1596,
+                    "programReceiptToFocusStartMs": 0.6353,
+                    "focusStartToSubmitMs": 0.1673,
+                    "focusSubmitToApplyMs": 0.212,
+                    "keyToFocusApplyMs": 2.1742
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.1786,
+                    "programReceiptToFocusStartMs": 0.6304,
+                    "focusStartToSubmitMs": 0.1794,
+                    "focusSubmitToApplyMs": 0.2194,
+                    "keyToFocusApplyMs": 2.2077
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.196,
+                    "programReceiptToFocusStartMs": 0.6864,
+                    "focusStartToSubmitMs": 0.1625,
+                    "focusSubmitToApplyMs": 0.4742,
+                    "keyToFocusApplyMs": 2.519
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.76,
+                    "programReceiptToFocusStartMs": 1.0944,
+                    "focusStartToSubmitMs": 0.2623,
+                    "focusSubmitToApplyMs": 0.3439,
+                    "keyToFocusApplyMs": 3.4606
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.7525
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": -0.39720000000000155,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.28395000000000004
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "launch": "confirmation-retained-direction-holdout-b4-a1-1-candidate",
+                "transportExportSha256": "49a4a210ad52819bd951d635a995d0bdca9ee998a23df1a8e2e16d4d68ef000d",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.1267,
+                    "programReceiptToFocusStartMs": 20.2811,
+                    "focusStartToSubmitMs": 0.1903,
+                    "focusSubmitToApplyMs": 0.2784,
+                    "keyToFocusApplyMs": 22.8766
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.3549,
+                    "programReceiptToFocusStartMs": 0.6093,
+                    "focusStartToSubmitMs": 0.1707,
+                    "focusSubmitToApplyMs": 0.2154,
+                    "keyToFocusApplyMs": 2.3503
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.7896,
+                    "programReceiptToFocusStartMs": 0.8546,
+                    "focusStartToSubmitMs": 0.2654,
+                    "focusSubmitToApplyMs": 0.3371,
+                    "keyToFocusApplyMs": 3.2468
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.1602,
+                    "programReceiptToFocusStartMs": 0.6259,
+                    "focusStartToSubmitMs": 0.1778,
+                    "focusSubmitToApplyMs": 0.4179,
+                    "keyToFocusApplyMs": 2.3819
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.1556,
+                    "programReceiptToFocusStartMs": 0.6506,
+                    "focusStartToSubmitMs": 0.1789,
+                    "focusSubmitToApplyMs": 0.2553,
+                    "keyToFocusApplyMs": 2.2403
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.1908,
+                    "programReceiptToFocusStartMs": 1.0184,
+                    "focusStartToSubmitMs": 0.2449,
+                    "focusSubmitToApplyMs": 0.3176,
+                    "keyToFocusApplyMs": 2.7716
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.7967,
+                    "programReceiptToFocusStartMs": 1.5004,
+                    "focusStartToSubmitMs": 0.2804,
+                    "focusSubmitToApplyMs": 0.3254,
+                    "keyToFocusApplyMs": 3.903
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.8477
+              },
+              "control": {
+                "launch": "confirmation-retained-direction-holdout-b4-a1-2-retained",
+                "transportExportSha256": "c649dece4b07b5b30d55f7481e693b000b9ac0c93228a36540d0867eb8d91d7a",
+                "timedDowns": 7,
+                "downs": [
+                  {
+                    "down": 1,
+                    "keyToProgramReceiptMs": 2.106,
+                    "programReceiptToFocusStartMs": 25.7098,
+                    "focusStartToSubmitMs": 0.2021,
+                    "focusSubmitToApplyMs": 0.2111,
+                    "keyToFocusApplyMs": 28.2291
+                  },
+                  {
+                    "down": 2,
+                    "keyToProgramReceiptMs": 1.9128,
+                    "programReceiptToFocusStartMs": 0.8738,
+                    "focusStartToSubmitMs": 0.2615,
+                    "focusSubmitToApplyMs": 0.374,
+                    "keyToFocusApplyMs": 3.4221
+                  },
+                  {
+                    "down": 3,
+                    "keyToProgramReceiptMs": 1.8126,
+                    "programReceiptToFocusStartMs": 0.8757,
+                    "focusStartToSubmitMs": 0.2423,
+                    "focusSubmitToApplyMs": 0.3707,
+                    "keyToFocusApplyMs": 3.3013
+                  },
+                  {
+                    "down": 4,
+                    "keyToProgramReceiptMs": 1.8419,
+                    "programReceiptToFocusStartMs": 0.9529,
+                    "focusStartToSubmitMs": 0.2486,
+                    "focusSubmitToApplyMs": 0.3164,
+                    "keyToFocusApplyMs": 3.3597
+                  },
+                  {
+                    "down": 5,
+                    "keyToProgramReceiptMs": 1.7748,
+                    "programReceiptToFocusStartMs": 0.9951,
+                    "focusStartToSubmitMs": 0.2806,
+                    "focusSubmitToApplyMs": 0.4717,
+                    "keyToFocusApplyMs": 3.5223
+                  },
+                  {
+                    "down": 6,
+                    "keyToProgramReceiptMs": 1.1647,
+                    "programReceiptToFocusStartMs": 0.6776,
+                    "focusStartToSubmitMs": 0.1796,
+                    "focusSubmitToApplyMs": 0.2165,
+                    "keyToFocusApplyMs": 2.2384
+                  },
+                  {
+                    "down": 7,
+                    "keyToProgramReceiptMs": 1.2791,
+                    "programReceiptToFocusStartMs": 0.971,
+                    "focusStartToSubmitMs": 0.1672,
+                    "focusSubmitToApplyMs": 0.2083,
+                    "keyToFocusApplyMs": 2.6257
+                  }
+                ],
+                "firstSelectKeyToProgramReceiptMs": 1.2344
+              }
+            },
+            "firstDownProgramReceiptToFocusStartSavedMs": 5.428700000000003,
+            "laterDownProgramReceiptToFocusStartSavedMedianMs": 0.14280000000000004
+          }
+        ]
+      },
+      "firstSelect": {
+        "blocks": [
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "keyToProgramReceiptMs": 1.6234,
+                "programReceiptToReturnMs": 27.2132,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              },
+              "candidate": {
+                "keyToProgramReceiptMs": 1.8131,
+                "programReceiptToReturnMs": 24.5745,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              }
+            },
+            "programIntervalSavedMs": 2.6387
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "keyToProgramReceiptMs": 1.1551,
+                "programReceiptToReturnMs": 17.1692,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              },
+              "control": {
+                "keyToProgramReceiptMs": 1.1746,
+                "programReceiptToReturnMs": 18.2938,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              }
+            },
+            "programIntervalSavedMs": 1.124600000000001
+          },
+          {
+            "order": ["control", "candidate"],
+            "launches": {
+              "control": {
+                "keyToProgramReceiptMs": 1.3769,
+                "programReceiptToReturnMs": 18.3683,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              },
+              "candidate": {
+                "keyToProgramReceiptMs": 1.7525,
+                "programReceiptToReturnMs": 25.3354,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              }
+            },
+            "programIntervalSavedMs": -6.9670999999999985
+          },
+          {
+            "order": ["candidate", "control"],
+            "launches": {
+              "candidate": {
+                "keyToProgramReceiptMs": 1.8477,
+                "programReceiptToReturnMs": 23.2634,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              },
+              "control": {
+                "keyToProgramReceiptMs": 1.2344,
+                "programReceiptToReturnMs": 17.9704,
+                "nestedNativeSubmissions": 0,
+                "lastNestedNativeSubmissionMs": null
+              }
+            },
+            "programIntervalSavedMs": -5.292999999999999
+          }
+        ],
+        "scope": "SDK program flow for the first Select gesture"
+      }
+    }
+  },
+  "firstVisibleHighlight": "UNMEASURED"
+}
