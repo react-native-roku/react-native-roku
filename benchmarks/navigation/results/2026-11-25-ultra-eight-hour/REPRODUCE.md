@@ -140,7 +140,7 @@ The direct key-session trial applies `$EVIDENCE/direct-key-session/runtime.patch
 
 The layout shape probe lives under `$EVIDENCE/layout-shape`. Given the marked `device/layout-shape-holdout` launch, export its device trace with `shape.sql`. Invoke `analyze.py LAUNCH CSV control.zip control.zip.json` from that directory. The script verifies the marked installation against its exact source receipt and records each Yoga tree and its measurement callback count.
 
-The empty-observer trial's `repeat-pairs.json` contains two fresh pairs in each order. Run `holdout-compare.py` against it to recover all 56 paced device moves from the original traces. Run `startup-diagnostics/compare-startup.py` against `empty-observer-path/immediate-pairs.json` for the four immediate fixtures and their separate diagnostic endpoints. The marked idle trace is under `device/empty-observer-path-delivery`; its source and extraction recipe are in `empty-observer-path`.
+The empty-observer trial's `repeat-pairs.json` contains two fresh pairs in each order. Run `holdout-compare.py` against it to recover all 56 paced device moves from the original traces. Run `startup-diagnostics/compare-startup.py` against `empty-observer-path/immediate-pairs.json` for the four immediate fixtures and their separate diagnostic endpoints. The marked idle trace is under `device/empty-observer-path-delivery`. Its source and extraction recipe are in `empty-observer-path`.
 
 For the separate shared-input diagnostic, set `ROKU_HOLDOUT_STARTUP_NOOP_REWIND=1` for the exact same `holdout-startup` replay with `ROKU_HOLDOUT_STARTUP_DELAY_MS=1500`. Measure both launch orders with `startup-diagnostics/rewind-pairs.json`. The detailed marked launch recorded under `device/rewind-entry-proof` must have one linked Rewind, keep Route 1 and show zero Rewind-linked native applies. The ordinary unmarked timing replays do not set either prelude option.
 
@@ -168,3 +168,10 @@ For the separate settled public comparison, also set `ROKU_SECOND_FIRST_IDLE_MS=
 Export `deep/transport.sql` from the four separate `hill-profile-holdout-*` and `hill-reverse-profile-*` runs. Use the private `holdout-profile.py LAUNCH TRANSPORT_CSV` to verify the 1 kHz capture receipt and match the program delivery and content windows. `hill-climb/summarize-profiles.py` takes the output directory and the four profile JSON stems in launch order.
 
 For the four marked companion launches, export `startup-diagnostics/detailed-phase.sql` and `deep/transport.sql` from the same raw trace. Run `layout-diagnostics/hill-turns.py LAUNCH MARKERS TRANSPORT MARKED_ZIP NATIVE_FIELD_JSON` with `PYTHONPATH=benchmarks/navigation`. Exact control uses `layout-diagnostics/control-admission.zip` and the original retained seven-state field proof. The trial uses `direction-call-fusion/holdout-admission.zip` and the separate `direction-call-fusion-holdout-fields` native route. `hill-climb/compare-turns.py` compares the saved named output files by destination and emits both launch orders.
+
+
+## Fresh native proofs before the scored race
+
+Use the six separate `preflight-fields-*` captures. The ordinary and marked ZIP identities are recorded in `pre-race-native-proof.json`. From the standalone source checkout run `PYTHONPATH=benchmarks/navigation python3 "$EVIDENCE/final-race/preflight-summary.py" "$EVIDENCE"` to verify admission. `make-fields.py --fresh` builds exact manifest associations for the holdout.
+
+Compare unmarked appearance separately with `compare-settled.mjs`. The shelf uses `capture-retained-shelf-01` and `preflight-capture-direction-shelf`. The holdout uses `capture-retained-catalog-reference` and `preflight-capture-direction-holdout`. Compare each pair's `settled.xml` byte for byte as well.

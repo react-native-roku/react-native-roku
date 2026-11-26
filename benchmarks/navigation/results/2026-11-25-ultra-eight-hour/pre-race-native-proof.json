@@ -1,0 +1,137 @@
+{
+  "fieldProof": [
+    {
+      "launch": "preflight-fields-retained-shelf",
+      "renderer": "retained",
+      "workload": "shelf",
+      "measuredStates": 30,
+      "exactZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+      "markedZipSha256": "358e8fed69e99b7da3903dee759ed490de5b814a6546299c1ebf67facadb6c27",
+      "changedBrightScriptMember": "components/ReactShelfScene.brs",
+      "restoredOriginal": true
+    },
+    {
+      "launch": "preflight-fields-retained-holdout",
+      "renderer": "retained",
+      "workload": "holdout",
+      "measuredStates": 7,
+      "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "markedZipSha256": "ef00f606723198bcd5d686d02a3db4c99e721702acc19655905cdb697ab80c87",
+      "changedBrightScriptMember": "components/ReactShelfScene.brs",
+      "restoredOriginal": true
+    },
+    {
+      "launch": "preflight-fields-direction-shelf",
+      "renderer": "direction",
+      "workload": "shelf",
+      "measuredStates": 30,
+      "exactZipSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+      "markedZipSha256": "2c044f86ed9edf37cff3d19dcaf14b83cfdb8df0562cb23ce407c393781b0dac",
+      "changedBrightScriptMember": "components/ReactShelfScene.brs",
+      "restoredOriginal": true
+    },
+    {
+      "launch": "preflight-fields-direction-holdout",
+      "renderer": "direction",
+      "workload": "holdout",
+      "measuredStates": 7,
+      "exactZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+      "markedZipSha256": "16f4c8b431f63224530e638adf5aac8325ff0ee8504d511bf474b8c998c9285b",
+      "changedBrightScriptMember": "components/ReactShelfScene.brs",
+      "restoredOriginal": true
+    },
+    {
+      "launch": "preflight-fields-solid-shelf",
+      "renderer": "solid",
+      "workload": "shelf",
+      "measuredStates": 30,
+      "exactZipSha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+      "markedZipSha256": "06608425d7ff01065870dda4426e8d95af2b368fa2c0043ec92dc54f32e8c398",
+      "changedBrightScriptMember": "components/NativeShelfScene.brs",
+      "restoredOriginal": true
+    },
+    {
+      "launch": "preflight-fields-solid-holdout",
+      "renderer": "solid",
+      "workload": "holdout",
+      "measuredStates": 7,
+      "exactZipSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+      "markedZipSha256": "565eb93676f8cc31bc76a49397650022b4f57d01b0c6bc3e01b7918ff5fb8a6a",
+      "changedBrightScriptMember": "components/NativeShelfScene.brs",
+      "restoredOriginal": true
+    }
+  ],
+  "ordinaryFixtureEquivalence": [
+    {
+      "fixture": "shelf",
+      "retainedSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+      "directionalSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+      "equalImageAndFontMembers": 12,
+      "changedZipMembers": [
+        "manifest",
+        "metafile.json",
+        "source/compiled/index.js",
+        "source/compiled/index.js.map"
+      ],
+      "changedManifestFields": [
+        "hbc_source_map_sha"
+      ]
+    },
+    {
+      "fixture": "holdout",
+      "retainedSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "directionalSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+      "equalImageAndFontMembers": 13,
+      "changedZipMembers": [
+        "manifest",
+        "metafile.json",
+        "source/compiled/index.js",
+        "source/compiled/index.js.map"
+      ],
+      "changedManifestFields": [
+        "hbc_source_map_sha"
+      ]
+    },
+    {
+      "fixture": "publicCatalog",
+      "retainedSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+      "directionalSha256": "6c908bb5e875b720575bdb007606f0185c7306f6b0152c652f7f1dc15d16cf22",
+      "equalImageAndFontMembers": 13,
+      "changedZipMembers": [
+        "manifest",
+        "metafile.json",
+        "source/compiled/index.js",
+        "source/compiled/index.js.map"
+      ],
+      "changedManifestFields": [
+        "hbc_source_map_sha"
+      ]
+    }
+  ],
+  "settledShelf": {
+    "controlZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+    "candidateZipSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+    "controlImageSha256": "439e1eba82d50c916687b8adb1f0a1d178612c09dba742bbca1e369c03ab62c8",
+    "candidateImageSha256": "439e1eba82d50c916687b8adb1f0a1d178612c09dba742bbca1e369c03ab62c8",
+    "width": 1920,
+    "height": 1080,
+    "pixelDifferences": 0,
+    "maximumChannelDifference": 0,
+    "meanAbsoluteChannelDifference": 0,
+    "firstVisibleHighlight": "UNMEASURED"
+  },
+  "settledHoldout": {
+    "controlZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+    "candidateZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+    "controlImageSha256": "b06c7f21092526ac733da949fa71cc7c7e7989944b0074e0c78d0361887047fe",
+    "candidateImageSha256": "b06c7f21092526ac733da949fa71cc7c7e7989944b0074e0c78d0361887047fe",
+    "width": 1920,
+    "height": 1080,
+    "pixelDifferences": 0,
+    "maximumChannelDifference": 0,
+    "meanAbsoluteChannelDifference": 0,
+    "firstVisibleHighlight": "UNMEASURED"
+  },
+  "nativeTreesByteIdenticalInBothAppearanceComparisons": true,
+  "firstVisibleHighlight": "UNMEASURED"
+}
