@@ -161,3 +161,10 @@ The public transfer runs use the unchanged initializer catalog and the existing 
 The native stable-field trial lives under `stable-field-loop`. Apply its small `runtime.patch` to `ceb6b54`, and compare the saved emitted `commitStableFields` bodies. The two compact shelf probe events use the same extraction recipe as the retained `sparse-preparation` probe. Run `matched-phases.py` on the four marked phase JSON files and `suite.py compare PAIRS --post-apply` on the unmarked `pairs.json`. The separate `shelf-field-proof.json` verifies every required native state.
 
 For the separate settled public comparison, also set `ROKU_SECOND_FIRST_IDLE_MS=1500` on both exact public `deep-second` fixtures. The delay begins at the native Card 1 readiness observation. It does not change the default replay. Run `PYTHONPATH=benchmarks/navigation python3 "$EVIDENCE/direction-call-fusion/compare-public.py" "$EVIDENCE" settled`. The scorer includes the pre-input exclusion, the verified matching rollback after the one recovery, and the content-swap diagnostic.
+
+
+## Post-apply directional diagnosis
+
+Export `deep/transport.sql` from the four separate `hill-profile-holdout-*` and `hill-reverse-profile-*` runs. Use the private `holdout-profile.py LAUNCH TRANSPORT_CSV` to verify the 1 kHz capture receipt and match the program delivery and content windows. `hill-climb/summarize-profiles.py` takes the output directory and the four profile JSON stems in launch order.
+
+For the four marked companion launches, export `startup-diagnostics/detailed-phase.sql` and `deep/transport.sql` from the same raw trace. Run `layout-diagnostics/hill-turns.py LAUNCH MARKERS TRANSPORT MARKED_ZIP NATIVE_FIELD_JSON` with `PYTHONPATH=benchmarks/navigation`. Exact control uses `layout-diagnostics/control-admission.zip` and the original retained seven-state field proof. The trial uses `direction-call-fusion/holdout-admission.zip` and the separate `direction-call-fusion-holdout-fields` native route. `hill-climb/compare-turns.py` compares the saved named output files by destination and emits both launch orders.

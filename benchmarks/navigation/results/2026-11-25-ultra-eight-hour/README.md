@@ -351,3 +351,10 @@ The follow-up replaced the preview-only subscription callback with a loop inside
 | trial → retained | +0.085 | +0.44 | 29.46 / 39.12 | 30.03 / 38.77 |
 
 All 120 unmarked moves and the 30-state native proof passed. Both marked comparisons retained the same affected-node counts. The ordinary matched same-build variation was 2.31 ms for retained and 2.14 ms for the trial. The small scan reduction reached the marked boundary and the ordinary swap gain remained within measurement variation. The separate independent holdout package built and the trial closed at the shelf gate.
+
+
+## Held-out post-apply investigation
+
+Two separately marked holdout pairs attributed all seven Down states in each launch. First Down reached its qualifying swap 5.91 ms sooner in the initial order and 0.27 ms sooner in reverse. Across the later six Downs, the paired median saved 6.26 and 4.77 ms between React render entry and field preparation entry. Preparation saved 0.11 and 0.03 ms. The sum of eligible-render wait and render-to-swap changes was under 0.04 ms in each pair. The marked later swaps moved earlier by matched medians of 9.16 and 5.24 ms. [Marked phase measurements](hill-climb-marked-phases.json)
+
+Independent 1 kHz CPU captures cut the first program-receipt-to-focus interval by 7.93 and 2.76 ms. No first-turn sample in this interval included React rendering or GC. Later apply-to-content submission fell by 2.06 and 0.77 ms using the within-launch medians. Later render-root stack counts fell from 92 to 81 and from 89 to 75. The sampled GC count fell from 21 to 15 in one order and rose from 12 to 15 in the other. Sample categories overlap. These observations locate the repeatable later interval before native field preparation, and the source change occurs before the first focus apply. The experiment has yet to establish a causal link between those two intervals. [CPU capture comparisons](hill-climb-cpu-profiles.json)
