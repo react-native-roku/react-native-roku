@@ -338,3 +338,14 @@ Four immediate-input pairs changed first linked apply by −53.33, −27.52, +6.
 In the unchanged public catalog, one exact control stopped during developer-channel termination before input and supplied no timed endpoints. The full pair was repeated with fresh launches. All five completed launches passed six regular deep-route checks. The completed order pairs saved 3.55 and 3.93 ms from program delivery to focus submission. The first linked focus apply saved 22.87 ms in one order and lost 67.23 ms in the other because delivery shifted by +19.30 and −71.17 ms. The first content swap exceeded its valid diagnostic window in one launch per completed pair. These regular startup results establish a repeated program interval change. End-to-end independent transfer remains unresolved.
 
 The default stays at `d4f751b` while the campaign checks the post-apply phases and independently measures first use after the public catalog settles.
+
+## Stable native field loop screen
+
+The follow-up replaced the preview-only subscription callback with a loop inside the existing preview guard. The pinned SDK output removed the per-node generated function call. Native order, subscription equality checks, full-layout fallback and commit ordering stayed intact. The exact package passed 58 focused tests and both type configurations.
+
+| Order | Marked median scan saved ms | Matched swap median saved ms | Retained median / p95 ms | Trial median / p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| retained → trial | +0.096 | +0.43 | 29.42 / 41.86 | 28.75 / 37.87 |
+| trial → retained | +0.085 | +0.44 | 29.46 / 39.12 | 30.03 / 38.77 |
+
+All 120 unmarked moves and the 30-state native proof passed. Both marked comparisons retained the same affected-node counts. The ordinary matched same-build variation was 2.31 ms for retained and 2.14 ms for the trial. The small scan reduction reached the marked boundary and the ordinary swap gain remained within measurement variation. The separate independent holdout package built and the trial closed at the shelf gate.

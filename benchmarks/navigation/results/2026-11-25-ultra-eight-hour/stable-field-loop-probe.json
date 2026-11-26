@@ -1,0 +1,547 @@
+{
+  "pairedScan": [
+    {
+      "order": [
+        "control",
+        "candidate"
+      ],
+      "control": {
+        "n": 30,
+        "median": 0.515314499998567,
+        "p95": 0.8329999999987194,
+        "worst": 2.7180370000023686
+      },
+      "candidate": {
+        "n": 30,
+        "median": 0.4140925000010611,
+        "p95": 0.53048200000012,
+        "worst": 0.6945190000005823
+      },
+      "matchedMedianSavedMs": 0.09566649999942456,
+      "matchedMoves": [
+        {
+          "from": 0,
+          "to": 1,
+          "key": "Right",
+          "stableScanSavedMs": 0.07729599999947823
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "key": "Right",
+          "stableScanSavedMs": 0.08966700000019046
+        },
+        {
+          "from": 2,
+          "to": 10,
+          "key": "Down",
+          "stableScanSavedMs": 0.08666599999924074
+        },
+        {
+          "from": 10,
+          "to": 11,
+          "key": "Right",
+          "stableScanSavedMs": 0.08785199999874749
+        },
+        {
+          "from": 11,
+          "to": 19,
+          "key": "Down",
+          "stableScanSavedMs": 0.05881500000032247
+        },
+        {
+          "from": 19,
+          "to": 18,
+          "key": "Left",
+          "stableScanSavedMs": 0.17318599999816797
+        },
+        {
+          "from": 18,
+          "to": 17,
+          "key": "Left",
+          "stableScanSavedMs": 0.10044400000151654
+        },
+        {
+          "from": 17,
+          "to": 9,
+          "key": "Up",
+          "stableScanSavedMs": 0.11307300000044052
+        },
+        {
+          "from": 9,
+          "to": 1,
+          "key": "Up",
+          "stableScanSavedMs": 0.10537099999964994
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "key": "Left",
+          "stableScanSavedMs": 0.14103699999941455
+        },
+        {
+          "from": 0,
+          "to": 8,
+          "key": "Down",
+          "stableScanSavedMs": 0.08988899999894784
+        },
+        {
+          "from": 8,
+          "to": 16,
+          "key": "Down",
+          "stableScanSavedMs": 0.09344400000009045
+        },
+        {
+          "from": 16,
+          "to": 17,
+          "key": "Right",
+          "stableScanSavedMs": -0.02488900000025751
+        },
+        {
+          "from": 17,
+          "to": 18,
+          "key": "Right",
+          "stableScanSavedMs": 0.09788899999875866
+        },
+        {
+          "from": 18,
+          "to": 19,
+          "key": "Right",
+          "stableScanSavedMs": 0.07407400000010966
+        },
+        {
+          "from": 19,
+          "to": 11,
+          "key": "Up",
+          "stableScanSavedMs": 0.09044400000129826
+        },
+        {
+          "from": 11,
+          "to": 3,
+          "key": "Up",
+          "stableScanSavedMs": 0.14936999999918044
+        },
+        {
+          "from": 3,
+          "to": 2,
+          "key": "Left",
+          "stableScanSavedMs": 0.15599899999870104
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "key": "Left",
+          "stableScanSavedMs": 0.07888899999852583
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "key": "Left",
+          "stableScanSavedMs": 0.11144600000079663
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "key": "Right",
+          "stableScanSavedMs": 0.2891120000003866
+        },
+        {
+          "from": 1,
+          "to": 9,
+          "key": "Down",
+          "stableScanSavedMs": 0.2624820000000909
+        },
+        {
+          "from": 9,
+          "to": 10,
+          "key": "Right",
+          "stableScanSavedMs": 0.12240699999892968
+        },
+        {
+          "from": 10,
+          "to": 18,
+          "key": "Down",
+          "stableScanSavedMs": 0.08692600000176753
+        },
+        {
+          "from": 18,
+          "to": 19,
+          "key": "Right",
+          "stableScanSavedMs": 0.07548200000019278
+        },
+        {
+          "from": 19,
+          "to": 18,
+          "key": "Left",
+          "stableScanSavedMs": 2.3242220000029192
+        },
+        {
+          "from": 18,
+          "to": 10,
+          "key": "Up",
+          "stableScanSavedMs": 0.0987779999995837
+        },
+        {
+          "from": 10,
+          "to": 9,
+          "key": "Left",
+          "stableScanSavedMs": -0.009481000000960194
+        },
+        {
+          "from": 9,
+          "to": 1,
+          "key": "Up",
+          "stableScanSavedMs": 0.39392600000064704
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "key": "Left",
+          "stableScanSavedMs": -0.1999629999991157
+        }
+      ],
+      "counts": {
+        "control": {
+          "changed": {
+            "median": 10.0,
+            "min": 10,
+            "max": 10
+          },
+          "visited": {
+            "median": 3.0,
+            "min": 3,
+            "max": 5
+          },
+          "prepared": {
+            "median": 3.0,
+            "min": 3,
+            "max": 5
+          },
+          "affected": {
+            "median": 3.0,
+            "min": 3,
+            "max": 4
+          },
+          "realized": {
+            "median": 78.0,
+            "min": 78,
+            "max": 78
+          },
+          "preview": {
+            "median": 0.0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "candidate": {
+          "changed": {
+            "median": 10.0,
+            "min": 10,
+            "max": 10
+          },
+          "visited": {
+            "median": 3.0,
+            "min": 3,
+            "max": 5
+          },
+          "prepared": {
+            "median": 3.0,
+            "min": 3,
+            "max": 5
+          },
+          "affected": {
+            "median": 3.0,
+            "min": 3,
+            "max": 4
+          },
+          "realized": {
+            "median": 78.0,
+            "min": 78,
+            "max": 78
+          },
+          "preview": {
+            "median": 0.0,
+            "min": 0,
+            "max": 0
+          }
+        }
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "control"
+      ],
+      "control": {
+        "n": 30,
+        "median": 0.5078884999993534,
+        "p95": 0.8176669999993464,
+        "worst": 2.5676669999993464
+      },
+      "candidate": {
+        "n": 30,
+        "median": 0.42312999999921885,
+        "p95": 0.6309259999998176,
+        "worst": 0.679667000000336
+      },
+      "matchedMedianSavedMs": 0.08520450000014534,
+      "matchedMoves": [
+        {
+          "from": 0,
+          "to": 1,
+          "key": "Right",
+          "stableScanSavedMs": -0.14640800000051968
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "key": "Right",
+          "stableScanSavedMs": 0.09011099999952421
+        },
+        {
+          "from": 2,
+          "to": 10,
+          "key": "Down",
+          "stableScanSavedMs": 0.07414799999969546
+        },
+        {
+          "from": 10,
+          "to": 11,
+          "key": "Right",
+          "stableScanSavedMs": 0.07988900000054855
+        },
+        {
+          "from": 11,
+          "to": 19,
+          "key": "Down",
+          "stableScanSavedMs": 0.09566599999925529
+        },
+        {
+          "from": 19,
+          "to": 18,
+          "key": "Left",
+          "stableScanSavedMs": 0.20196200000100362
+        },
+        {
+          "from": 18,
+          "to": 17,
+          "key": "Left",
+          "stableScanSavedMs": 0.09925900000052934
+        },
+        {
+          "from": 17,
+          "to": 9,
+          "key": "Up",
+          "stableScanSavedMs": -0.12340800000129093
+        },
+        {
+          "from": 9,
+          "to": 1,
+          "key": "Up",
+          "stableScanSavedMs": 0.09059199999865086
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "key": "Left",
+          "stableScanSavedMs": 0.07644400000208407
+        },
+        {
+          "from": 0,
+          "to": 8,
+          "key": "Down",
+          "stableScanSavedMs": 0.08999899999980698
+        },
+        {
+          "from": 8,
+          "to": 16,
+          "key": "Down",
+          "stableScanSavedMs": 0.09911100000135775
+        },
+        {
+          "from": 16,
+          "to": 17,
+          "key": "Right",
+          "stableScanSavedMs": 0.153333999998722
+        },
+        {
+          "from": 17,
+          "to": 18,
+          "key": "Right",
+          "stableScanSavedMs": 0.2928140000021813
+        },
+        {
+          "from": 18,
+          "to": 19,
+          "key": "Right",
+          "stableScanSavedMs": 0.08866700000180572
+        },
+        {
+          "from": 19,
+          "to": 11,
+          "key": "Up",
+          "stableScanSavedMs": 0.08322299999963434
+        },
+        {
+          "from": 11,
+          "to": 3,
+          "key": "Up",
+          "stableScanSavedMs": 0.05107499999940046
+        },
+        {
+          "from": 3,
+          "to": 2,
+          "key": "Left",
+          "stableScanSavedMs": 0.08718600000065635
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "key": "Left",
+          "stableScanSavedMs": -0.001036999999996624
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "key": "Left",
+          "stableScanSavedMs": 0.15199999999822467
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "key": "Right",
+          "stableScanSavedMs": 0.43029699999897275
+        },
+        {
+          "from": 1,
+          "to": 9,
+          "key": "Down",
+          "stableScanSavedMs": 0.06755599999814876
+        },
+        {
+          "from": 9,
+          "to": 10,
+          "key": "Right",
+          "stableScanSavedMs": 0.0827400000016496
+        },
+        {
+          "from": 10,
+          "to": 18,
+          "key": "Down",
+          "stableScanSavedMs": 0.126258999998754
+        },
+        {
+          "from": 18,
+          "to": 19,
+          "key": "Right",
+          "stableScanSavedMs": 0.04244500000277185
+        },
+        {
+          "from": 19,
+          "to": 18,
+          "key": "Left",
+          "stableScanSavedMs": 2.177888999998686
+        },
+        {
+          "from": 18,
+          "to": 10,
+          "key": "Up",
+          "stableScanSavedMs": 0.08174000000144588
+        },
+        {
+          "from": 10,
+          "to": 9,
+          "key": "Left",
+          "stableScanSavedMs": 0.08048100000087288
+        },
+        {
+          "from": 9,
+          "to": 1,
+          "key": "Up",
+          "stableScanSavedMs": 0.07462999999916065
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "key": "Left",
+          "stableScanSavedMs": 0.07866699999794946
+        }
+      ],
+      "counts": {
+        "control": {
+          "changed": {
+            "median": 10.0,
+            "min": 10,
+            "max": 10
+          },
+          "visited": {
+            "median": 3.0,
+            "min": 3,
+            "max": 5
+          },
+          "prepared": {
+            "median": 3.0,
+            "min": 3,
+            "max": 5
+          },
+          "affected": {
+            "median": 3.0,
+            "min": 3,
+            "max": 4
+          },
+          "realized": {
+            "median": 78.0,
+            "min": 78,
+            "max": 78
+          },
+          "preview": {
+            "median": 0.0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "candidate": {
+          "changed": {
+            "median": 10.0,
+            "min": 10,
+            "max": 10
+          },
+          "visited": {
+            "median": 3.0,
+            "min": 3,
+            "max": 5
+          },
+          "prepared": {
+            "median": 3.0,
+            "min": 3,
+            "max": 5
+          },
+          "affected": {
+            "median": 3.0,
+            "min": 3,
+            "max": 4
+          },
+          "realized": {
+            "median": 78.0,
+            "min": 78,
+            "max": 78
+          },
+          "preview": {
+            "median": 0.0,
+            "min": 0,
+            "max": 0
+          }
+        }
+      }
+    }
+  ],
+  "emission": {
+    "exactShelfSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+    "trialShelfSha256": "4c4654aca00c121e7a5138e469d6cacd50a748975264de058ca0f8caea479255",
+    "controlCallInsideRealizedLoop": true,
+    "trialCallInsideRealizedLoop": false,
+    "trialKeepsNativeOrder": true,
+    "previewSubscriptionCompareRemains": true
+  },
+  "firstVisibleHighlight": "UNMEASURED"
+}
