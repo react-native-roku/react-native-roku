@@ -36,6 +36,51 @@ describe("P02 text layout consumes supplied font metrics", () => {
     expect(value.lines).toEqual(["wide iii", "next"]);
     expect(metrics.width(value.lines[0])).toBe(36);
   });
+  it("keeps a complete fitting word when the next character is a breakable space", () => {
+    const edge = metrics.width("one two");
+    const phrase = "one two three";
+    expect(layoutText(phrase, {}, metrics, edge - 0.25)).toMatchObject({
+      lines: ["one", "two", "three"],
+      height: 60,
+    });
+    for (const width of [edge, edge + 0.25]) {
+      const calls: string[] = [];
+      const value = layoutText(
+        phrase,
+        {},
+        {
+          lineHeight: metrics.lineHeight,
+          width(text) {
+            calls.push(text);
+            return metrics.width(text);
+          },
+        },
+        width,
+      );
+      expect(value).toMatchObject({ lines: ["one two", "three"], width: edge, height: 40 });
+      expect(calls.length).toBeLessThanOrEqual(10);
+    }
+  });
+  it("preserves explicit breaks, line limits and nonbreakable word continuations at the edge", () => {
+    const edge = metrics.width("one two");
+    expect(layoutText("one two three", {}, metrics, edge, 1).lines).toEqual(["one tw…"]);
+    expect(layoutText("one two three", {}, metrics, edge, 2).lines).toEqual(["one two", "three"]);
+    expect(layoutText("one two three four", {}, metrics, edge, 2).lines).toEqual([
+      "one two",
+      "three …",
+    ]);
+    expect(layoutText("one two\r\n\nthree", {}, metrics, edge)).toMatchObject({
+      lines: ["one two", "", "three"],
+      height: 60,
+    });
+    expect(layoutText("one twofold", {}, metrics, edge).lines).toEqual(["one", "twofol", "d"]);
+    expect(layoutText("one two\u00A0three", {}, metrics, edge).lines).toEqual([
+      "one",
+      "two",
+      "three",
+    ]);
+    expect(layoutText("one two\tthree", {}, metrics, edge).lines).toEqual(["one two", "three"]);
+  });
   it("preserves newlines and uses an explicitly authored line height", () => {
     expect(layoutText("first\n\nlast", { lineHeight: 24 }, metrics)).toMatchObject({
       lines: ["first", "", "last"],

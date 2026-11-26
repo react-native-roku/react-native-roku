@@ -32,6 +32,9 @@ export interface TextMetricProvider {
 const fitsMeasuredWidth = (measured: number, available: number) =>
   Math.fround(measured) <= Math.fround(available);
 
+// Line-edge whitespace excludes spaces and other characters that bind words.
+const breakableWhitespace = /[^\S\u00A0\u2007\u202F\uFEFF]/u;
+
 function fittingPrefix(text: string, width: number, metrics: TextMetrics, suffix = ""): string {
   // UTF-16 offsets are already code-point boundaries when there are no
   // surrogates. Keep full code-point slicing for other strings.
@@ -108,9 +111,12 @@ export function layoutText(
         lines.push("");
         break;
       }
-      const boundary = fitting.search(/\s+\S*$/u);
-      const line =
-        boundary > 0 && fitting.length < remaining.length ? fitting.slice(0, boundary) : fitting;
+      // A fitting prefix before a separator already ends at a word boundary.
+      const withinWord =
+        fitting.length < remaining.length &&
+        !breakableWhitespace.test(remaining.charAt(fitting.length));
+      const boundary = withinWord ? fitting.search(/\s+\S*$/u) : -1;
+      const line = boundary > 0 ? fitting.slice(0, boundary) : fitting;
       lines.push(line.trimEnd());
       remaining = remaining.slice(line.length).trimStart();
     }
