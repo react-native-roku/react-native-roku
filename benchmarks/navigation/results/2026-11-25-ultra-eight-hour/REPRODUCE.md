@@ -94,3 +94,24 @@ The AOT diagnostic uses a fresh ordinary holdout packed from the exact control. 
 The geometry comparison uses `geometry-validation/runtime-v2.patch` and its packed shelf and holdout inputs. Use `mark-turns.py --retained` on the exact control and trial shelf ZIPs for the separate field-preparation comparison. The retained and trial layout probes use 30 moves each. Exact shelf timing and field-probe commands are above.
 
 The host publication trial is under `commit-bound-pressable`. Build the trial with its `runtime.patch` from `ceb6b54` and produce a host-only prepared shelf using `node benchmarks/shelf/prepare.mjs ARCHIVE DESTINATION host` with `ROKU_SHELF_WORKLOAD` unset. Run `node benchmarks/shelf/host.mjs HOST_WORKSPACE NEW_OUTPUT shelf --timing-only` once per fresh process and keep launch order. The older structural tap has an anchor mismatch on the exact retained package. The independent timing lane uses the authentic packed sources and no structural taps.
+
+## Phase sampling and settled captures
+
+Set `EVIDENCE` to the private `ultra-navigation-eight-hour-20261125` directory inside the standalone checkout's `.local`. It contains the diagnostic scripts, exact inputs and raw captures referenced by `phase-and-appearance.json`. The retained packed inputs can be checked with `shasum -a 256 -c SHA256SUMS` from `$EVIDENCE/replay-inputs`.
+
+```sh
+SHELF="$EVIDENCE/device/pressable-phase-control/journey"
+PYTHONPATH=benchmarks/navigation python3 "$EVIDENCE/pressable-phases/analyze.py" "$SHELF" \
+  "$EVIDENCE/pressable-phases/control.csv" "$EVIDENCE/pressable-phases/control.zip.json" \
+  "$EVIDENCE/pressable-phases/control-turns.json"
+
+PROFILE="$EVIDENCE/device/holdout-cpu-react"
+PYTHONPATH=benchmarks/navigation python3 "$EVIDENCE/holdout-profile.py" "$PROFILE" "$PROFILE/journey/transport.csv"
+
+node benchmarks/navigation/lab.mjs holdout react "$PRIOR/control-holdout.zip" "$ROLLBACK" "$STAGE/appearance" \
+  --restore-dev --capture-settled --rk "$RK" --processor "$TRACE_PROCESSOR"
+node "$EVIDENCE/compare-settled.mjs" "$EVIDENCE/device/capture-retained-catalog-repeat" \
+  "$EVIDENCE/device/capture-retained-catalog-reference"
+```
+
+Use `--cpu-profile` only in a separate `holdout-timing` replay. Match the exact scored inputs when estimating probe perturbation. The JPEG comparison is a repeatable appearance check on settled states. It does not measure the first-visible frame.
