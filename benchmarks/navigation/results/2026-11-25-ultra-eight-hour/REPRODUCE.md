@@ -181,3 +181,24 @@ The finer post-focus timing uses `hill-climb/react-commit/mark.py` on each of th
 Recompute the separate A/A calibration with `PYTHONPATH=benchmarks/navigation python3 "$EVIDENCE/hill-climb/unmarked-noise.py" "$EVIDENCE"`. It binds both launches of each pair to the same exact ZIP and keeps these launches out of the race. To replay the two retained fiber-budget captures, use the control ZIP under `hill-climb/fiber-budget` and export its `budget.sql` and `deep/transport.sql`. The same directory contains `mark.py` and `analyze.py LAUNCH MARKERS TRANSPORT ZIP NATIVE_FIELD_JSON`. Use the fresh marked retained holdout proof for the field JSON.
 
 The rapid-route preflight replays `deep-triple` on the two exact ordinary public ZIPs. Replay `deep-long-fields` with each variant's `terminal-inputs/long-fields.zip` to observe the ordered native focus, exact activation count and return offset. The preflight's strict intermediate-swap gate and its settled checkpoints are available in `pre-race-deep-correctness.json` and each launch's `direction-score.json`.
+
+## Recompute the fresh race from evidence
+
+Run the scorers from the isolated campaign checkout. Each manifest points to unmarked launches in actual order and to the separate holdout native proof. Before recalculating timings, re-extract the accepted Perfetto traces with the pinned processor and the archived verifier.
+
+```sh
+export PYTHONPATH=benchmarks/navigation
+race="$EVIDENCE/final-race"
+python3 "$race/verify-raw.py" "$EVIDENCE" "$TRACE_PROCESSOR" "$race"/*-manifest.json
+for manifest in "$race"/*-shelf-manifest.json; do
+  name=${manifest##*/}
+  python3 benchmarks/navigation/suite.py compare "$manifest" --post-apply > "$STAGE/${name%-manifest.json}-score.json"
+done
+for manifest in "$race"/*-holdout-manifest.json; do
+  name=${manifest##*/}
+  python3 benchmarks/navigation/holdout-compare.py "$manifest" > "$STAGE/${name%-manifest.json}-score.json"
+  python3 "$race/transport-phases.py" "$manifest" "$TRACE_PROCESSOR" "$STAGE/transport" > "$STAGE/${name%-manifest.json}-transport.json"
+done
+```
+
+The launch journals retain all attempts. Rebuild a balanced manifest with `make-manifest.py JOURNAL SCENARIO LEFT_ROLE RIGHT_ROLE` and add `--attribution FIELD_SPEC` for holdout. Its field specifications live beside the corresponding holdout journals. The paired scorers report native-gated completed swaps. The optional transport report gives key receipt and dispatch intervals for each Down and for first Select.
