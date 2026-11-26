@@ -1,0 +1,153 @@
+{
+  "blocks": [
+    {
+      "firstRightSavedMs": {
+        "deviceKeyToFocusApplyMs": 6.977399999999999,
+        "deviceKeyToProgramReceiveMs": -0.07640000000000002,
+        "keyToLinkedContentApplyMs": 6.224400000000003,
+        "linkedContentSwapDiagnosticMs": 6.195000000000007,
+        "programReceiveToFocusSubmitMs": 7.055299999999999
+      },
+      "launches": {
+        "candidate": {
+          "deepRouteStatus": "PASS",
+          "deepRoutes": 6,
+          "firstTwoRights": [
+            {
+              "additionalEarlierCommits": 0,
+              "deviceKeyToFocusApplyMs": 23.7199,
+              "deviceKeyToProgramReceiveMs": 2.1577,
+              "keyOrdinal": 1,
+              "keyToLinkedContentApplyMs": 86.4247,
+              "linkedContentSwapDiagnosticMs": 88.1224,
+              "programReceiveToFocusSubmitMs": 21.2884
+            },
+            {
+              "additionalEarlierCommits": 0,
+              "deviceKeyToFocusApplyMs": 4.4296,
+              "deviceKeyToProgramReceiveMs": 1.9571,
+              "keyOrdinal": 2,
+              "keyToLinkedContentApplyMs": 64.7091,
+              "linkedContentSwapDiagnosticMs": 66.4066,
+              "programReceiveToFocusSubmitMs": 2.1519
+            }
+          ],
+          "firstVisibleHighlight": "UNMEASURED",
+          "path": "hill-public-settled-02-candidate",
+          "zipSha256": "6c908bb5e875b720575bdb007606f0185c7306f6b0152c652f7f1dc15d16cf22"
+        },
+        "control": {
+          "deepRouteStatus": "PASS",
+          "deepRoutes": 6,
+          "firstTwoRights": [
+            {
+              "additionalEarlierCommits": 0,
+              "deviceKeyToFocusApplyMs": 30.6973,
+              "deviceKeyToProgramReceiveMs": 2.0813,
+              "keyOrdinal": 1,
+              "keyToLinkedContentApplyMs": 92.6491,
+              "linkedContentSwapDiagnosticMs": 94.3174,
+              "programReceiveToFocusSubmitMs": 28.3437
+            },
+            {
+              "additionalEarlierCommits": 0,
+              "deviceKeyToFocusApplyMs": 4.4058,
+              "deviceKeyToProgramReceiveMs": 1.8912,
+              "keyOrdinal": 2,
+              "keyToLinkedContentApplyMs": 61.9939,
+              "linkedContentSwapDiagnosticMs": 63.6759,
+              "programReceiveToFocusSubmitMs": 2.1817
+            }
+          ],
+          "firstVisibleHighlight": "UNMEASURED",
+          "path": "hill-public-settled-01-control",
+          "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b"
+        }
+      },
+      "order": [
+        "control",
+        "candidate"
+      ]
+    },
+    {
+      "firstRightSavedMs": {
+        "deviceKeyToFocusApplyMs": 6.115000000000002,
+        "deviceKeyToProgramReceiveMs": -0.1642999999999999,
+        "keyToLinkedContentApplyMs": 6.868499999999997,
+        "linkedContentSwapDiagnosticMs": 6.837800000000001,
+        "programReceiveToFocusSubmitMs": 6.3154
+      },
+      "launches": {
+        "candidate": {
+          "deepRouteStatus": "PASS",
+          "deepRoutes": 6,
+          "firstTwoRights": [
+            {
+              "additionalEarlierCommits": 0,
+              "deviceKeyToFocusApplyMs": 26.1312,
+              "deviceKeyToProgramReceiveMs": 2.239,
+              "keyOrdinal": 1,
+              "keyToLinkedContentApplyMs": 88.1981,
+              "linkedContentSwapDiagnosticMs": 89.9068,
+              "programReceiveToFocusSubmitMs": 23.6276
+            },
+            {
+              "additionalEarlierCommits": 0,
+              "deviceKeyToFocusApplyMs": 4.3628,
+              "deviceKeyToProgramReceiveMs": 1.8459,
+              "keyOrdinal": 2,
+              "keyToLinkedContentApplyMs": 64.6323,
+              "linkedContentSwapDiagnosticMs": 66.39,
+              "programReceiveToFocusSubmitMs": 2.1628
+            }
+          ],
+          "firstVisibleHighlight": "UNMEASURED",
+          "path": "hill-public-settled-05-candidate",
+          "zipSha256": "6c908bb5e875b720575bdb007606f0185c7306f6b0152c652f7f1dc15d16cf22"
+        },
+        "control": {
+          "deepRouteStatus": "PASS",
+          "deepRoutes": 6,
+          "firstTwoRights": [
+            {
+              "additionalEarlierCommits": 0,
+              "deviceKeyToFocusApplyMs": 32.2462,
+              "deviceKeyToProgramReceiveMs": 2.0747,
+              "keyOrdinal": 1,
+              "keyToLinkedContentApplyMs": 95.0666,
+              "linkedContentSwapDiagnosticMs": 96.7446,
+              "programReceiveToFocusSubmitMs": 29.943
+            },
+            {
+              "additionalEarlierCommits": 0,
+              "deviceKeyToFocusApplyMs": 4.8045,
+              "deviceKeyToProgramReceiveMs": 2.2313,
+              "keyOrdinal": 2,
+              "keyToLinkedContentApplyMs": 61.0722,
+              "linkedContentSwapDiagnosticMs": 62.738,
+              "programReceiveToFocusSubmitMs": 2.2093
+            }
+          ],
+          "firstVisibleHighlight": "UNMEASURED",
+          "independentRestoration": "checks/hill-public-settled-restored.json",
+          "path": "hill-public-settled-04-control",
+          "recoveryReceipt": "device/hill-public-settled-recover-retry/restoration.json",
+          "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b"
+        }
+      },
+      "order": [
+        "candidate",
+        "control"
+      ]
+    }
+  ],
+  "endpoint": "Public catalog SDK transport and entry. Linked content swap is diagnostic.",
+  "firstVisibleHighlight": "UNMEASURED",
+  "preInputExclusions": [
+    {
+      "path": "hill-public-settled-03-candidate",
+      "reason": "Idle Roku shell reported no foreground channel at preflight"
+    }
+  ],
+  "startupDelayMs": 1500
+}

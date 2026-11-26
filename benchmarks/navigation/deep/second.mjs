@@ -12,7 +12,9 @@ const plan = JSON.parse(
 );
 const rapidGap = Number(process.env.ROKU_SECOND_GAP ?? plan.frozenRapidDirectionalGapMs);
 const repeats = Number(process.env.ROKU_SECOND_REPEATS ?? plan.exactRepeatsPerRoutePerLaunch);
+const firstIdleMs = Number(process.env.ROKU_SECOND_FIRST_IDLE_MS ?? 0);
 assert([rapidGap, repeats].every((x) => Number.isInteger(x) && x > 0));
+assert.ok(Number.isInteger(firstIdleMs) && firstIdleMs >= 0 && firstIdleMs <= 5000);
 mkdirSync(output, { mode: 0o700 });
 const save = (name, obj) =>
   writeFileSync(
@@ -23,6 +25,7 @@ const save = (name, obj) =>
 const result = {
   rapidGap,
   repeats,
+  ...(firstIdleMs && { firstIdleMs }),
   timeOriginMs: performance.timeOrigin,
   commands: [],
   trials: [],
@@ -98,6 +101,7 @@ try {
     timeout: 25000,
   });
   assert(!initial.error, initial.error);
+  if (firstIdleMs) await at(initial.gotHostMs + firstIdleMs);
   const stepsToSeed = ["Right", "Right", ...Array(6).fill("Down")];
   let fromRow = null;
   for (let repeat = 0; repeat < repeats; repeat++) {
