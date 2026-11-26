@@ -204,3 +204,19 @@ done
 The launch journals retain all attempts. Rebuild a balanced manifest with `make-manifest.py JOURNAL SCENARIO LEFT_ROLE RIGHT_ROLE` and add `--attribution FIELD_SPEC` for holdout. Its field specifications live beside the corresponding holdout journals. The paired scorers report native-gated completed swaps. The optional transport report gives key receipt and dispatch intervals for each Down and for first Select.
 
 The launch-level catalog intervals can be recomputed with `final-race/build-budgets.py "$EVIDENCE/final-race"` from the per-cohort score and transport JSON. For the decoded component samples, use `hill-climb/render-stack-ownership.py LAUNCH TRANSPORT NATIVE_FIELD_JSON` on the same four 1 kHz profile captures. Then run `node hill-climb/resolve-render-owners.mjs EVIDENCE EXACT_ZIP OWNER_JSON...` with the paths under the evidence root. It verifies the packaged program and resolves anonymous sampled frames to the same `forwardRef` wrapper under both possible location origins. Unresolved sample positions remain in the output.
+
+## Retained qualification replay
+
+The exact ten gate inputs and hashes are listed in `terminal-inputs/retained-gates.tsv` and `terminal-inputs/retained-gate-artifacts.sha256`. Use the shared lease and the same package-owned `lab.mjs` command used for measurement, substituting the named gate and ZIP. The activation-enabled shelf builds use `ROKU_SHELF_WORKLOAD=catalog ROKU_SHELF_MARKS=0 ROKU_SHELF_ACTIVATION=1` with the exact retained package. `probe.py` adds the native reversal observer or the separate forced-recovery hook. The ordinary scored shelf uses its original settings.
+
+The retained compiler-off shelf is under `retained-compiler-off/shelf/react.zip`. Its independent consumer recipe sets `reactCompiler` to false. Use a fresh folder and `--capture-settled` for the compiler-off and resize gates. The terminal public repeat uses `ROKU_SECOND_REPEATS=2`. Use `--home-before-launch` for the verified Home retries and add `--reboot-before` for the recorded confirmed cold starts. Reboot verification, native startup outcomes and the original channel receipts appear under their individual launch folders.
+
+```sh
+export PYTHONPATH=benchmarks/navigation
+(cd "$EVIDENCE" && shasum -a 256 -c terminal-inputs/retained-gate-artifacts.sha256)
+python3 "$EVIDENCE/terminal-inputs/summarize.py" "$EVIDENCE" retained
+python3 "$EVIDENCE/terminal-inputs/verify-traced-gates.py" "$EVIDENCE" "$TRACE_PROCESSOR"
+node benchmarks/navigation/verify-restoration.mjs "$ROLLBACK" "$STAGE/final-rollback-check.json"
+```
+
+The terminal host logs, independent restoration and regenerated trace checks are indexed in [the qualification report](QUALIFICATION.md). The complete campaign artifact inventory is `evidence-sha256.txt` in the private evidence root.

@@ -17,7 +17,7 @@ The planned race and its confirmation yielded 56 distinct unmarked launches and 
 
 On later catalog Downs, the largest retained React versus Solid interval was from focus apply to the required content submission, with matched gaps of 22.62–27.19 ms. Separate phase probes measured 15.77–16.84 ms in retained synchronous render and below 1 ms in host mutation. The heavier retained fiber probes put 11.65–14.44 ms inside function-component bodies, including their hooks. This is the next measured bottleneck. First-visible pixels remain unmeasured.
 
-[Per-launch race results](RACE.md) · [Scored moves and shelf strata](race-scorecard.json) · [SDK phase diagnostics](race-phase-diagnostics.json) · [Raw trace verification](race-raw-verification.json) · [Trial decisions](TRIALS.md) · [Replay commands](REPRODUCE.md)
+[Per-launch race results](RACE.md) · [Scored moves and shelf strata](race-scorecard.json) · [SDK phase diagnostics](race-phase-diagnostics.json) · [Raw trace verification](race-raw-verification.json) · [Trial decisions](TRIALS.md) · [Terminal qualification](QUALIFICATION.md) · [Replay commands](REPRODUCE.md)
 
 ## Measurement contract
 
