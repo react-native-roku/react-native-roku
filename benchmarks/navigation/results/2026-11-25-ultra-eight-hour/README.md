@@ -253,3 +253,18 @@ The independent initializer catalog used the same entry source for each packed t
 The subsequent exact holdout recovered after a verified reboot. With the 1,500 ms idle delay, first apply was 28.82 ms and second apply was 3.47 ms. In a separate detailed marked launch, SDK program receipt to the first JS key callback took 4.11 ms, then 0.19 ms for second Down. First callback to key-session entry took 2.79 ms and the key normalization body took 0.04 ms. From the application adapter to input dispatch took 2.66 ms, dispatch to directional handling took 2.96 ms, and React batch entry to the observer method took 2.84 ms. The remaining search entry to focus request interval was 4.65 ms. A boundary Up incurred similar entry delays. Its following Down applied in 2.79 ms, with each recorded function-entry gap between the JS callback and search below 0.06 ms. The measured intervals locate the first-use cost across several calls. The exact virtual-machine activity remains unresolved.
 
 The marked collection probe linked every paced Down to its required SDK submission. Inside that boundary, the collection body spent 1.69 ms at the median. It processed 48 frames on each move. Frame construction accounted for 0.39 ms, visible-range selection for 0.19 ms, and host cell element construction for 0.52 ms. This narrows the opportunity for frame-scan changes. The marked first-apply-to-required-submission interval ranged from 21.90 to 28.33 ms.
+
+## Direct SDK callback screen
+
+The SDK callback normalizes keys directly into the existing app remote entry. The unmarked holdout had seven successful Downs in each of four launches. A separate field probe attributed all seven complete states to their second apply. Fifty-three focused host tests and both type configurations passed. Same-build median absolute matched variation was 2.47 ms for retained and 2.77 ms for the trial.
+
+| Launch order | Retained median / p95 ms | Trial median / p95 ms | Matched median saved ms | First apply saved ms | First eligible swap saved ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| retained → trial | 31.07 / 47.04 | 30.41 / 50.30 | −0.22 | −2.66 | −3.25 |
+| trial → retained | 31.58 / 53.89 | 35.29 / 50.92 | −1.29 | 4.43 | 2.97 |
+
+The change failed the first-Down repeatability and median gates. All 28 primary endpoints and four first Select SDK delivery endpoints were present. The runtime stays at `d4f751b`.
+
+## Fresh fixed-row child geometry hypothesis
+
+The separate authored-shape probe recorded 25, 25, 26 and 34 Yoga inputs. None called text measurement. In the largest solve, seven rows each had an explicit 720 × 96 box, a 96 × 96 image and a label with width 600 that stretched to the row height. The earlier fixed-row reuse trial could omit children only after a committed layout. This trial derives leaf rectangles for newly mounted fixed rows too, with the enclosing Yoga solve still placing and sizing each row. It falls back to the full solve when authored fields, baseline alignment, or resulting row bounds cannot prove that derivation. The prediction is an expansion below 80 ms by taking fourteen child nodes out of the solve. Immediate input must benefit when that expansion overlaps it, and the paced sequence must preserve all fields and tails.
