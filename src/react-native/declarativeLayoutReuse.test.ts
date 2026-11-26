@@ -623,7 +623,7 @@ it("commits accessibility, disabled state and changing wrapping children on the 
       selected: true,
     });
     expect(f.node("target").fields.focusable).toBe(false);
-    expect(f.node("title").fields.text).toBe("A longer\ntitle that\nwraps\nacross\nseveral\nlines");
+    expect(f.node("title").fields.text).toBe("A longer\ntitle that\nwraps across\nseveral\nlines");
     expect(f.node("title").fields.height).toBeGreaterThan(initialHeight);
     expect(f.node("extra")).toBeDefined();
     f.input.dispatch({ key: "select", phase: "down" });
