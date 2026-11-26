@@ -356,13 +356,14 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     minimum: number;
     enabled: boolean;
   } | null>(null);
-  const keys = useMemo(
-    () =>
-      props.data.map((item, index) => props.keyExtractor?.(item, index) ?? itemKey(item, index)),
-    [props.data, props.keyExtractor],
-  );
-  if (new Set(keys).size !== keys.length)
-    throw new RokuHostError("C05_LIST_KEY", "Collection keys must be unique");
+  const keys = useMemo(() => {
+    const derived = props.data.map(
+      (item, index) => props.keyExtractor?.(item, index) ?? itemKey(item, index),
+    );
+    if (new Set(derived).size !== derived.length)
+      throw new RokuHostError("C05_LIST_KEY", "Collection keys must be unique");
+    return derived;
+  }, [props.data, props.keyExtractor]);
   const style = flattenStyle(props.contentContainerStyle),
     padding = Number(
       (horizontal
