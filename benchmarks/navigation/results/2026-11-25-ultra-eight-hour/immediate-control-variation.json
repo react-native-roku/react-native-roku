@@ -1,0 +1,242 @@
+{
+  "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+  "workload": "holdout-startup",
+  "pollMs": 70,
+  "delayMs": 0,
+  "launchCount": 11,
+  "launches": [
+    {
+      "path": "empty-observer-path-immediate-01-control",
+      "firstKeyToProgramReceive": 4.0243,
+      "programReceiveToFocusSubmit": 154.6011,
+      "firstKeyToFocusApply": 160.4469,
+      "secondKeyToFocusApply": 3.5757,
+      "hostLaunchToRoute1Observation": 7662.748083,
+      "hostLaunchToRoute2Observation": 7881.559917,
+      "diagnosticLastApplySwap": 182.6737,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "empty-observer-path-immediate-04-control",
+      "firstKeyToProgramReceive": 124.6027,
+      "programReceiveToFocusSubmit": 25.2676,
+      "firstKeyToFocusApply": 150.156,
+      "secondKeyToFocusApply": 3.6689,
+      "hostLaunchToRoute1Observation": 7665.222625,
+      "hostLaunchToRoute2Observation": 7879.923375,
+      "diagnosticLastApplySwap": 172.6899,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "fixed-horizontal-row-immediate-01-control",
+      "firstKeyToProgramReceive": 83.5685,
+      "programReceiveToFocusSubmit": 23.6487,
+      "firstKeyToFocusApply": 107.4776,
+      "secondKeyToFocusApply": 3.5255,
+      "hostLaunchToRoute1Observation": 7675.258417,
+      "hostLaunchToRoute2Observation": 7801.761375,
+      "diagnosticLastApplySwap": 129.8904,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "fixed-horizontal-row-immediate-04-control",
+      "firstKeyToProgramReceive": 101.2564,
+      "programReceiveToFocusSubmit": 23.9187,
+      "firstKeyToFocusApply": 125.4177,
+      "secondKeyToFocusApply": 3.4311,
+      "hostLaunchToRoute1Observation": 7598.668333,
+      "hostLaunchToRoute2Observation": 7820.006917,
+      "diagnosticLastApplySwap": 147.3137,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "fixed-row-leaves-immediate-01-control",
+      "firstKeyToProgramReceive": 83.1263,
+      "programReceiveToFocusSubmit": 22.9068,
+      "firstKeyToFocusApply": 106.2992,
+      "secondKeyToFocusApply": 3.6079,
+      "hostLaunchToRoute1Observation": 7579.815208,
+      "hostLaunchToRoute2Observation": 7716.071375,
+      "diagnosticLastApplySwap": 128.5214,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "fixed-row-leaves-immediate-04-control",
+      "firstKeyToProgramReceive": 115.586,
+      "programReceiveToFocusSubmit": 24.1121,
+      "firstKeyToFocusApply": 139.9467,
+      "secondKeyToFocusApply": 3.5056,
+      "hostLaunchToRoute1Observation": 7879.179833,
+      "hostLaunchToRoute2Observation": 8101.172,
+      "diagnosticLastApplySwap": 162.1199,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "startup-pilot-react-immediate",
+      "firstKeyToProgramReceive": 28.0191,
+      "programReceiveToFocusSubmit": 156.0755,
+      "firstKeyToFocusApply": 186.0142,
+      "secondKeyToFocusApply": 3.353,
+      "hostLaunchToRoute1Observation": 7420.5915,
+      "hostLaunchToRoute2Observation": null,
+      "diagnosticLastApplySwap": 209.729,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "startup-poll-01-70",
+      "firstKeyToProgramReceive": 125.4993,
+      "programReceiveToFocusSubmit": 23.7134,
+      "firstKeyToFocusApply": 149.483,
+      "secondKeyToFocusApply": 3.4447,
+      "hostLaunchToRoute1Observation": 7772.098542,
+      "hostLaunchToRoute2Observation": 7993.6735,
+      "diagnosticLastApplySwap": 171.6483,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "startup-poll-04-70",
+      "firstKeyToProgramReceive": 132.0082,
+      "programReceiveToFocusSubmit": 24.5251,
+      "firstKeyToFocusApply": 156.8051,
+      "secondKeyToFocusApply": 3.6781,
+      "hostLaunchToRoute1Observation": 7880.760292,
+      "hostLaunchToRoute2Observation": 8101.045042,
+      "diagnosticLastApplySwap": 179.6709,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "yoga-node-style-immediate-01-control",
+      "firstKeyToProgramReceive": 77.8337,
+      "programReceiveToFocusSubmit": 23.0114,
+      "firstKeyToFocusApply": 101.1134,
+      "secondKeyToFocusApply": 3.4993,
+      "hostLaunchToRoute1Observation": 7496.99075,
+      "hostLaunchToRoute2Observation": 7632.919541,
+      "diagnosticLastApplySwap": 123.4282,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    },
+    {
+      "path": "yoga-node-style-immediate-04-control",
+      "firstKeyToProgramReceive": 116.6912,
+      "programReceiveToFocusSubmit": 25.121,
+      "firstKeyToFocusApply": 142.0732,
+      "secondKeyToFocusApply": 3.3485,
+      "hostLaunchToRoute1Observation": 7849.845708,
+      "hostLaunchToRoute2Observation": 8075.63425,
+      "diagnosticLastApplySwap": 164.9019,
+      "nativeAppliesBeforeKeyLinkedFocus": 1
+    }
+  ],
+  "excludedCompletedReplays": [],
+  "metrics": {
+    "firstKeyToProgramReceive": {
+      "n": 11,
+      "median": 101.2564,
+      "p95": 132.0082,
+      "worst": 132.0082,
+      "minimum": 4.0243
+    },
+    "programReceiveToFocusSubmit": {
+      "n": 11,
+      "median": 24.1121,
+      "p95": 156.0755,
+      "worst": 156.0755,
+      "minimum": 22.9068
+    },
+    "firstKeyToFocusApply": {
+      "n": 11,
+      "median": 142.0732,
+      "p95": 186.0142,
+      "worst": 186.0142,
+      "minimum": 101.1134
+    },
+    "secondKeyToFocusApply": {
+      "n": 11,
+      "median": 3.5056,
+      "p95": 3.6781,
+      "worst": 3.6781,
+      "minimum": 3.3485
+    },
+    "hostLaunchToRoute1Observation": {
+      "n": 11,
+      "median": 7665.222625,
+      "p95": 7880.760292,
+      "worst": 7880.760292,
+      "minimum": 7420.5915
+    },
+    "hostLaunchToRoute2Observation": {
+      "n": 10,
+      "median": 7880.741646,
+      "p95": 8101.172,
+      "worst": 8101.172,
+      "minimum": 7632.919541
+    },
+    "diagnosticLastApplySwap": {
+      "n": 11,
+      "median": 164.9019,
+      "p95": 209.729,
+      "worst": 209.729,
+      "minimum": 123.4282
+    },
+    "nativeAppliesBeforeKeyLinkedFocus": {
+      "n": 11,
+      "median": 1,
+      "p95": 1,
+      "worst": 1,
+      "minimum": 1
+    }
+  },
+  "correlatedPairwiseAbsoluteVariation": {
+    "firstKeyToProgramReceive": {
+      "n": 55,
+      "median": 38.8575,
+      "p95": 120.5784,
+      "worst": 127.98389999999999
+    },
+    "programReceiveToFocusSubmit": {
+      "n": 55,
+      "median": 1.472299999999997,
+      "p95": 132.42680000000001,
+      "worst": 133.1687
+    },
+    "firstKeyToFocusApply": {
+      "n": 55,
+      "median": 31.387400000000014,
+      "p95": 78.53659999999999,
+      "worst": 84.90079999999999
+    },
+    "secondKeyToFocusApply": {
+      "n": 55,
+      "median": 0.13099999999999978,
+      "p95": 0.3203999999999998,
+      "worst": 0.3296000000000001
+    },
+    "hostLaunchToRoute1Observation": {
+      "n": 55,
+      "median": 178.07683299999917,
+      "p95": 429.2542079999994,
+      "worst": 460.1687919999995
+    },
+    "hostLaunchToRoute2Observation": {
+      "n": 45,
+      "median": 191.91212499999983,
+      "p95": 442.71470899999986,
+      "worst": 468.25245899999936
+    },
+    "diagnosticLastApplySwap": {
+      "n": 55,
+      "median": 32.2295,
+      "p95": 79.83860000000001,
+      "worst": 86.30080000000001
+    },
+    "nativeAppliesBeforeKeyLinkedFocus": {
+      "n": 55,
+      "median": 0,
+      "p95": 0,
+      "worst": 0
+    }
+  },
+  "deliveryVsProgramFocusSubmitCorrelation": -0.8789875824397338,
+  "note": "Exploratory exact-control runs. Pairwise differences share launches and do not provide independent replicates. Hosts and Perfetto use separate clocks.",
+  "firstVisibleHighlight": "UNMEASURED"
+}

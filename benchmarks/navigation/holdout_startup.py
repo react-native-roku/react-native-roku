@@ -18,10 +18,15 @@ def measure_startup(path):
     replay = run.replay
     check(replay["pass"] and replay["workload"] == "holdout-startup", "missing startup replay")
     expected = ["up", "down", "down"] if replay["warmWithUp"] else ["down", "down"]
-    check(run.keys_match and run.key_names == expected, "startup key schedule differs")
+    if replay.get("warmWithRewind"):
+        normalized = ["rev" if key == "rewind" else key for key in run.key_names]
+        check(normalized == run.command_names == ["rev", "down", "down"],
+              "startup rewind schedule differs")
+    else:
+        check(run.keys_match and run.key_names == expected, "startup key schedule differs")
     check(all(step["pass"] for step in replay["steps"]), "startup native state failed")
     destinations = ["route-1", "route-2", "route-3"]
-    if replay["warmWithUp"]:
+    if replay["warmWithUp"] or replay.get("warmWithRewind"):
         destinations.insert(0, "route-1")
     check([step["id"] for step in replay["steps"]] == destinations, "startup destinations differ")
     check(replay["launchToReadyObservationMs"] > 0, "invalid host readiness timestamp")
@@ -43,6 +48,9 @@ def measure_startup(path):
             check(observed >= replay["launchToReadyObservationMs"] + step["readyToCommandMs"],
                   "host observed the route before sending the key")
             row["hostLaunchToObservationMs"] = observed
+        if step["key"] == "Rev":
+            row["linkedNativeApplyCount"] = sum(bridge["receive"] <= d["start"] <= bridge["end"]
+                                                for d in run.native)
         if step["key"] == "Down":
             transactions = [d for d in run.native if zero <= d["commit"] < limit]
             submitted = [d for d in transactions if bridge["receive"] <= d["start"] <= bridge["end"]]
@@ -69,6 +77,7 @@ def measure_startup(path):
         "fixtureSha256": replay["sha256"], "requestedDelayMs": replay["requestedDelayMs"],
         **({"readinessPollMs": replay["readinessPollMs"]} if "readinessPollMs" in replay else {}),
         "warmWithUp": replay["warmWithUp"],
+        **({"warmWithRewind": True} if replay.get("warmWithRewind") else {}),
         "hostLaunchToReadyObservationMs": replay["launchToReadyObservationMs"],
         "priorSubmissionsDuringCapture": len(prior_transactions),
         "lastPriorApplyToFirstKeyMs": elapsed(prior_apply, first_key),

@@ -10,6 +10,8 @@ const launch = BigInt(process.env.ROKU_HOLDOUT_STARTUP_LAUNCH_NS ?? "0");
 const delay = Number(process.env.ROKU_HOLDOUT_STARTUP_DELAY_MS ?? 0);
 const pollInterval = Number(process.env.ROKU_HOLDOUT_STARTUP_POLL_MS ?? 70);
 const warmWithUp = process.env.ROKU_HOLDOUT_STARTUP_NOOP_UP === "1";
+const warmWithRewind = process.env.ROKU_HOLDOUT_STARTUP_NOOP_REWIND === "1";
+assert.ok(!warmWithUp || !warmWithRewind, "Choose one startup perturbation");
 assert.ok(launch > 0n, "Use the package lab holdout-startup scenario");
 assert.ok(Number.isInteger(delay) && delay >= 0 && delay <= 5000, "Invalid first Down delay");
 assert.ok(
@@ -23,6 +25,7 @@ const result = {
   requestedDelayMs: delay,
   readinessPollMs: pollInterval,
   warmWithUp,
+  ...(warmWithRewind && { warmWithRewind }),
   steps: [],
 };
 try {
@@ -63,6 +66,7 @@ try {
   const ready = await step(null, "route-1");
   result.launchToReadyObservationMs = elapsed(launch, ready);
   if (warmWithUp) await step("Up", "route-1", ready);
+  if (warmWithRewind) await step("Rev", "route-1", ready);
   const remaining = delay - elapsed(ready, process.hrtime.bigint());
   if (remaining > 0) await wait(remaining);
   await step("Down", "route-2", ready);
