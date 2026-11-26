@@ -272,3 +272,14 @@ test("reuses a packaged raster but honors current URI, headers and accessors", (
   assert.notEqual(picture(80), picture(80));
   assert.equal(reads, 0);
 });
+
+test("leaves data URIs exposed to current packaged-image registration", () => {
+  const { exports } = compile(`
+    import { Image, View } from "react-native";
+    export function screen(source) {
+      return <View><Image source={source} style={{ width: 40, height: 20 }} /></View>;
+    }
+  `);
+  const source = "data:image/png;base64,AA==";
+  assert.notEqual(exports.screen(source).children[0], exports.screen(source).children[0]);
+});

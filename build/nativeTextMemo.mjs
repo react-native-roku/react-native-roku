@@ -121,7 +121,10 @@ export function nativeTextMemo(babel, selected) {
     // gains headers or becomes an accessor, let Image read its current props.
     const declaration = template.statement(`
 function ${helper.name}() {
-  let ${uriName} = typeof ${sourceName} === "string" ? ${sourceName} : undefined;
+  // A data URI can gain a native target through packaged-image registration.
+  let ${uriName} = typeof ${sourceName} === "string" && !${sourceName}.startsWith("data:image/")
+    ? ${sourceName}
+    : undefined;
   ${descriptorRead}
   if (${uriName} !== undefined && ${storage.name} &&
     ${storage.name}[1] === ${sourceName} && ${storage.name}[2] === ${uriName} &&
