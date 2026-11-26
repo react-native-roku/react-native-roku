@@ -115,3 +115,19 @@ node "$EVIDENCE/compare-settled.mjs" "$EVIDENCE/device/capture-retained-catalog-
 ```
 
 Use `--cpu-profile` only in a separate `holdout-timing` replay. Match the exact scored inputs when estimating probe perturbation. The JPEG comparison is a repeatable appearance check on settled states. It does not measure the first-visible frame.
+
+The key-delivery and directional-search trial directories contain fresh paired manifests. Use `python3 benchmarks/navigation/holdout-compare.py "$EVIDENCE/key-delivery/pairs.json" --transport-dir "$EVIDENCE/key-delivery/transport"` and the equivalent `directional-search` path. Both manifests require the independently verified marked field artifacts and exact unmarked ZIPs. The timing JSON includes the seven individual Down moves for every launch. The separate startup probe records host time to observe each destination alongside device-clock timing from its key press.
+
+```sh
+DETAIL="$EVIDENCE/startup-diagnostics"
+LAUNCH="$EVIDENCE/device/yoga-preparation-240"
+"$TRACE_PROCESSOR" -q "$DETAIL/detailed-phase.sql" "$LAUNCH/journey/device.perfetto-trace" \
+  > "$STAGE/yoga-phases.csv"
+python3 "$DETAIL/layout-window.py" "$LAUNCH" "$STAGE/yoga-phases.csv" \
+  "$DETAIL/control-yoga-preparation.zip.json"
+
+PYTHONPATH=benchmarks/navigation python3 "$DETAIL/compare-startup.py" \
+  "$EVIDENCE/fixed-horizontal-row/immediate-pairs.json"
+```
+
+The layout probe works from the marked preparations of each exact archive. `layout-window.py` verifies the installed ZIP and captures every solve during the first five-to-seven-row expansion, including a fallback solve if one occurs. `compare-startup.py` verifies both launch orders and restores the startup scores from raw traces. Host-observed readiness and destination timing include recorder setup and ECP polling. The device first-focus apply and provisional last-apply swap use separate boundaries.

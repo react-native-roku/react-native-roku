@@ -104,6 +104,18 @@ The unoptimized AOT trial compiled the exact JavaScript bytes present in its fre
 
 **Hypothesis before implementation.** The marked shelf spent a median 1.48 ms across 24 Pressable calls inside the shared native identity helper. View, Text and Image use this same helper on ordinary paths. The helper already memoizes the handle and closures, and reconstructs the returned identity record plus the two effect dependency arrays on every invocation. Return the memoized record directly and keep its invariant arrays alongside its existing closures. Keep React's `useId`, `useLayoutEffect` and `useImperativeHandle` and their order. The allocation reduction applies beyond the shelf Pressables and leaves callback/ref identity changes visible. The bounded saving must survive field preparation and appear in unmarked swap timing on both consumers.
 
+### Fixed horizontal row geometry
+
+**Hypothesis before implementation.** On the marked five-to-seven-row expansion, Yoga constructed 34 nodes in 20.01 ms, computed their layout in 58.46 ms with zero measure callbacks, and read or freed the tree in 10.68 ms. The fixed-child path retained zero boxes. A normal horizontal row with explicit unchanged width and height can satisfy the same local geometry invariant as a fixed column. Admit an explicit `flexDirection: "row"` to the existing fixed-scroll-box guard. Preserve the same style and child checks and the ordinary solve when the group changes size, content or style. The parent still lays out siblings in current order. Expect fewer Yoga nodes when two rows enter the window while earlier rows stay mounted, with the largest benefit to input arriving during that work. Keep this trial separate from faster key delivery, scalar search and the stable-structure geometry scan.
+
+### Fresh Yoga node style initialization
+
+**Hypothesis before implementation.** The detailed expansion probe measured 20 ms in fresh node construction in both launch conditions. The pinned Yoga build initializes new nodes to column, no-wrap and relative positioning. The renderer calls all three setters even when the consumer omits those fields. It also builds new enum tables, edge lists and authored field names for each node. Preserve validation and setter order for authored values, omit setters for all three absent defaults, and reuse module-level enum and edge data. This removes allocation and JS-to-Yoga calls from every applicable solve, without adding a retained cache. Compare measured tree construction separately from solve and field writes. Check resize, wrapping, gaps, absolute positioning, and input arriving during the window expansion.
+
+### Yoga release calls
+
+**Hypothesis before implementation.** After Yoga computes a 34-node expansion, the probe spends about 10.7 ms reading and releasing the tree. The pinned `yoga-layout-prebuilt` 1.10.0 binding's `free()` detaches the freed node from its parent. An independent host probe verified that behavior with nested attached nodes. Use its existing ownership operation directly for every allocated node in reverse order, preserving releases for failed or partial trees. This removes two binding calls per attached node and uses no retained state. Measure rectangle reads and release separately before considering it in combination with any construction or geometry change. [Yoga upstream node release](https://github.com/react/yoga/blob/v1.19.0/yoga/Yoga.cpp#L249)
+
 ## Wrapped-line search screen
 
 The host regression preserved the same three lines and dropped width calls from 20 to 15. Another 64,800 output comparisons matched the original algorithm, including surrogate pairs, whitespace, ellipsis, negative letter spacing and nonmonotone synthetic metrics. Marked runs verified all required shelf and catalog fields. On the shelf, 30 marked moves aligned and native width calls fell from 177 on the prior control to 96 on the trial. Stationary-wrap medians fell from 4.72 to 3.46 ms in native width and from 7.97 to 6.60 ms in field preparation. These are measurements from separate marked launches.
@@ -175,3 +187,27 @@ In a fresh matched CPU-profile lane, React's first Down took 27.62 ms from progr
 The extra two mounted catalog rows cost 99.19 and 99.79 ms in synchronous field preparation on separate paced and immediate probes. Native writes took 9.62 and 9.68 ms. The immediate key reached the program thread at 88.23 ms and completed the linked focus apply at 113.06 ms. The paced key reached the program thread at 2.23 ms and applied focus at 30.48 ms. The 240 ms pacing isolates the persistent key-path cold cost from the mounting overlap.
 
 Two fresh exact React launches reproduced the same 1920 × 1080 settled catalog JPEG and native tree. Each accepted the image after two consecutive identical image and XML captures. Decoded comparison found zero differing pixels and Route 9 had the expected blue highlight. The first capture pilot returned a premature image and was excluded. These samples describe settled appearance. First-visible pixels remain unmeasured.
+
+## Input-path screens and startup layout attribution
+
+Both input trials verified all seven scored native field states in their own marked ZIPs. Each ordinary timing comparison used four fresh launches and scored all 28 paced Downs. First Select transport shifted by less than 0.15 ms in either order for either trial.
+
+| Trial                      | Matched median swap saving, two orders | First Down apply saving, two orders | Trial p95, two orders | Control p95, two orders |
+| -------------------------- | -------------------------------------: | ----------------------------------: | --------------------: | ----------------------: |
+| SDK key delivery closure   |                       +5.51 / −0.70 ms |                    −4.06 / −3.16 ms |         58.74 / 58.69 |           54.43 / 56.87 |
+| Directional search scalars |                       +0.19 / −0.18 ms |                    +7.95 / −8.61 ms |         51.25 / 56.90 |           58.76 / 48.97 |
+
+The SDK closure trial's measured first callback-to-dispatch span was 8.63 ms, compared with 6.84 ms in the previously marked control. The trial's same-build matched variation was 8.77 ms and first Down and p95 both regressed in each order. The directional search trial preserved target selection in 100,000 generated host cases, but the separate marked search-to-request interval remained about 5 ms. Its first Down gain switched to a comparable loss in the reverse order. Both trials are rejected for the default renderer. The source, exact ZIPs, marked field proofs and individual steps remain available.
+
+The two additional exact layout probes found 34 allocated Yoga nodes and no measurement callbacks during the five-to-seven-row expansion. The paced and immediate probes spent 20.01 and 19.88 ms constructing the Yoga tree, 58.46 and 58.78 ms computing, and 10.68 and 10.86 ms reading and freeing it. No existing row was retained. The layout measurements justify two distinct candidates that target existing geometry reuse and the setup cost of each fresh Yoga node.
+
+## Shared primitive identity screen
+
+The separate native field proof passed all 30 shelf moves. The trial's marked identity phase was 1.79 ms across 24 Pressables, compared with 1.48 ms in the earlier control marker. The marked trial moved the median swap 1.68 ms later than its exact unmarked sibling. Packed Node results showed mixed medians and p95 above 12 cards.
+
+| Order              | Trial matched median saving | Control median / p95 ms | Trial median / p95 ms |
+| ------------------ | --------------------------: | ----------------------: | --------------------: |
+| Control then trial |                    +0.19 ms |           29.54 / 39.51 |         30.27 / 38.33 |
+| Trial then control |                    +0.47 ms |           29.41 / 34.42 |         28.64 / 36.50 |
+
+All 120 unmarked shelf moves scored. Matched same-build variation was 2.12 ms for control and 2.55 ms for the trial. The trial fell within variation and p95 switched direction. The independent packed catalog remains available for replay. The trial ended at the shelf screen.

@@ -36,7 +36,11 @@ try {
         inWindow(sample, id)
       ) {
         const observed = process.hrtime.bigint();
-        Object.assign(item, { pass: true, mounted: sample.cards.length });
+        Object.assign(item, {
+          pass: true,
+          mounted: sample.cards.length,
+          launchToObservationMs: elapsed(launch, observed),
+        });
         writeFileSync(join(output, result.steps.length + ".xml"), xml, { flag: "wx" });
         return observed;
       }

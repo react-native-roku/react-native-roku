@@ -38,6 +38,11 @@ def measure_startup(path):
               f"unmatched program delivery for {step['key']}")
         row = {"key": step["key"], "destination": step["id"],
                "hostReadyToCommandMs": step["readyToCommandMs"], "bridgeMs": relative(zero, bridge)}
+        observed = step.get("launchToObservationMs")
+        if observed is not None:
+            check(observed >= replay["launchToReadyObservationMs"] + step["readyToCommandMs"],
+                  "host observed the route before sending the key")
+            row["hostLaunchToObservationMs"] = observed
         if step["key"] == "Down":
             transactions = [d for d in run.native if zero <= d["commit"] < limit]
             submitted = [d for d in transactions if bridge["receive"] <= d["start"] <= bridge["end"]]
