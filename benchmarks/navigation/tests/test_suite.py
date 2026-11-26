@@ -13,7 +13,7 @@ from burst import Unmeasured, epochs, frames, score, score_moves, trace_clean
 from catalog import ACTIVE, REST, expected, title, validate_replay
 from compare import compare
 from warm import timed_moves
-from holdout_timing import complete_state
+from holdout_timing import complete_state, measure_holdout
 
 
 def catalog_xml(card, offset=0):
@@ -113,6 +113,19 @@ class Burst(unittest.TestCase):
 
 
 class HoldoutVisibleState(unittest.TestCase):
+    def test_nonstandard_pacing_needs_explicit_diagnostic_admission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "replay").mkdir()
+            (root / "trace-stats.csv").write_text("name,idx,severity,value\n")
+            (root / "replay/summary.json").write_text(json.dumps({
+                "pass": True, "timed": True, "diagnosticDownDelayMs": 750, "steps": [],
+            }))
+            with self.assertRaisesRegex(Unmeasured, "explicit diagnostic admission"):
+                measure_holdout(root)
+            with self.assertRaisesRegex(Unmeasured, "unexpected holdout route"):
+                measure_holdout(root, diagnostic_delay=750)
+
     def test_requires_the_focused_row_and_the_two_other_visible_rows(self):
         rows = {}
         for i in (6, 7, 8):

@@ -140,8 +140,12 @@ def main():
         with (args.output / "startup-timing.json").open("x") as output:
             json.dump(diagnostic, output, indent=2)
     elif trace_scenario.startswith("holdout"):
-        with (args.output / "holdout-timing.json").open("x") as output:
-            json.dump(measure_holdout(args.output, trace_scenario == "holdout-fields"), output, indent=2)
+        delay = env.get("ROKU_HOLDOUT_DIAGNOSTIC_DOWN_MS")
+        diagnostic = int(delay) if delay and args.scenario == "holdout-timing" else None
+        name = "holdout-spacing.json" if diagnostic is not None else "holdout-timing.json"
+        with (args.output / name).open("x") as output:
+            json.dump(measure_holdout(args.output, trace_scenario == "holdout-fields",
+                                      diagnostic_delay=diagnostic), output, indent=2)
     if burst:
         result = score(args.output)
         print(json.dumps(result, indent=2))

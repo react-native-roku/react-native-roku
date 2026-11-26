@@ -175,3 +175,6 @@ For the four marked companion launches, export `startup-diagnostics/detailed-pha
 Use the six separate `preflight-fields-*` captures. The ordinary and marked ZIP identities are recorded in `pre-race-native-proof.json`. From the standalone source checkout run `PYTHONPATH=benchmarks/navigation python3 "$EVIDENCE/final-race/preflight-summary.py" "$EVIDENCE"` to verify admission. `make-fields.py --fresh` builds exact manifest associations for the holdout.
 
 Compare unmarked appearance separately with `compare-settled.mjs`. The shelf uses `capture-retained-shelf-01` and `preflight-capture-direction-shelf`. The holdout uses `capture-retained-catalog-reference` and `preflight-capture-direction-holdout`. Compare each pair's `settled.xml` byte for byte as well.
+
+
+For the separate pacing experiment, use `holdout-timing --cpu-profile` with the exact retained catalog. Set `ROKU_HOLDOUT_DIAGNOSTIC_DOWN_MS=750` only on the longer-wait launches. The replay writes `holdout-spacing.json` for that setting and the ordinary scorer rejects its pacing. Analyze each profile with `holdout-profile.py`, then use `hill-climb/summarize-profiles.py` and `hill-climb/compare-spacing.py` for the two saved orders. The latter attempts native field attribution and records the reason when the observed apply sequence differs from the ordinary native probe.

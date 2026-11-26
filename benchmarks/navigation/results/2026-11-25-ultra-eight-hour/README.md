@@ -365,3 +365,8 @@ Independent 1 kHz CPU captures cut the first program-receipt-to-focus interval b
 Fresh separate BrightScript probes assigned the required native applies for all 30 shelf moves and all seven catalog Downs on each of retained React, the directional trial and full-title Solid. Each proof ZIP changed one BrightScript scene member from the corresponding ordinary ZIP. The six launches restored the original channel. The ordinary directional fixtures preserved every image and font compared with retained React. Their manifests differed only in the source-map digest.
 
 The unmarked directional shelf and catalog settled to the same native trees and 1920 × 1080 JPEGs as retained React. The shelf settled on Card 1 and the catalog on Route 9. Both decoded comparisons had zero differing pixels. First-visible pixels remain unmeasured. [Native proof and settled comparisons](pre-race-native-proof.json)
+
+
+## Later-Down spacing diagnostic
+
+The same retained catalog waited 750 ms before the six later Downs in a separate diagnostic. First Down stayed at 240 ms. The later within-launch focus-apply-to-next-submission median improved by 3.54 ms in one order and regressed by 0.31 ms in reverse. Post-apply young GC stack counts rose by one and six. There was no repeatable reduction in that interval or in GC samples. Both longer-wait runs changed the observed apply sequence at Route 5. Their linked CPU and delivery intervals remain available, while a field-attributed swap comparison with the 240 ms route is unmeasured. An earlier run lost ECP and the profiler at Route 5 and its entire pair was replaced. [Longer-wait diagnostic](holdout-spacing-diagnostic.json)

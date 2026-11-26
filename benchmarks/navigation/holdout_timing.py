@@ -27,12 +27,15 @@ def complete_state(snapshot, destination):
     return True
 
 
-def measure_holdout(path, marked=False, attribution=None, *, phases=False):
+def measure_holdout(path, marked=False, attribution=None, *, phases=False,
+                    diagnostic_delay=None):
     check(not (marked and attribution), "choose directly marked or separately attributed evidence")
     attributed = read_json(attribution)["samples"] if attribution else None
     trace_clean(path / "trace-stats.csv")
     replay = read_json(path / "replay/summary.json")
     check(replay["pass"] and replay["timed"], "missing passing paced holdout replay")
+    check(replay.get("diagnosticDownDelayMs") == diagnostic_delay,
+          "nonstandard holdout pacing requires explicit diagnostic admission")
     steps = replay["steps"]
     check(all(step["pass"] for step in steps), "failed native holdout state")
     requested = [s["key"].lower() for s in steps if s["key"]]
@@ -109,6 +112,7 @@ def measure_holdout(path, marked=False, attribution=None, *, phases=False):
                 result["requiredSubmitToApplyEndMs"] = (needed - submitted) / 1e6
         results.append(result)
     return {"sha256": replay["sha256"], "samples": results,
+            **({"diagnosticDownDelayMs": diagnostic_delay} if diagnostic_delay else {}),
             "basis": ("native visible row state and SDK flow" if marked else
                       "SDK flow with separate marked attribution" if attributed else
                       "SDK sequence and independent settled replay; native field attribution pending"),

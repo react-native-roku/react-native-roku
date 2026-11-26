@@ -56,15 +56,26 @@ export function inWindow(s, id) {
 async function run(zip, receipt, output) {
   mkdirSync(output, { mode: 0o700 });
   const timed = process.env.ROKU_HOLDOUT_TIMED === "1";
-  const result = { steps: [], firstVisibleHighlight: "UNMEASURED", timed };
+  const diagnosticDelayInput = process.env.ROKU_HOLDOUT_DIAGNOSTIC_DOWN_MS;
+  const diagnosticDelay = diagnosticDelayInput === undefined ? undefined : Number(diagnosticDelayInput);
+  if (diagnosticDelayInput !== undefined)
+    assert.ok(
+      timed && /^\d+$/.test(diagnosticDelayInput) && diagnosticDelay > 240 && diagnosticDelay <= 3000,
+    );
+  const result = {
+    steps: [],
+    firstVisibleHighlight: "UNMEASURED",
+    timed,
+    ...(diagnosticDelay !== undefined && { diagnosticDownDelayMs: diagnosticDelay }),
+  };
   try {
     const { client, sha256 } = await fixture(zip, receipt, process.env.ROKU_BENCHMARK_HOST);
     result.sha256 = sha256;
-    async function step(key, id, accept = () => true) {
+    async function step(key, id, accept = () => true, delay = 240) {
       const observed = { key, id, pass: false };
       result.steps.push(observed);
       if (key) {
-        if (timed) await wait(240);
+        if (timed) await wait(delay);
         await client.keypress(key);
       }
       // An image-backed React launch may show the native Scene before the
@@ -90,7 +101,11 @@ async function run(zip, receipt, output) {
       throw Error("No matching native state for " + id);
     }
     await step(null, "route-1", (s) => inWindow(s, "route-1"));
-    for (let i = 2; i <= 8; i++) await step("Down", "route-" + i, (s) => inWindow(s, "route-" + i));
+    for (let i = 2; i <= 8; i++) {
+      const id = "route-" + i;
+      const delay = i > 2 ? (diagnosticDelay ?? 240) : 240;
+      await step("Down", id, (s) => inWindow(s, id), delay);
+    }
     const y = result.steps.at(-1).card.y;
     const expectedText = "Route 8 — Long ridge walk past the lakes and back to the valley";
     const detail = (width) => (s) => s.title?.width === width && s.title.text === expectedText;
