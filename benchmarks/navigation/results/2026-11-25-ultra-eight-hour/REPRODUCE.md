@@ -84,3 +84,13 @@ node benchmarks/navigation/lab.mjs holdout-startup react "$PRIOR/control-holdout
   --restore-dev --recover-run="$FAILED_RUN_ID"
 node benchmarks/navigation/verify-restoration.mjs "$ROLLBACK" "$STAGE/recovery-verification.json"
 ```
+
+## Separate text and compilation probes
+
+The wrapped-line search trial is under `wrapped-line-bound` in the private evidence directory. Apply `textLayout.ts.patch` and `textLayout.test.ts.patch` to `ceb6b54` to reproduce it. Its unchanged consumers use `benchmarks/shelf/prepare.mjs` and `benchmarks/navigation/holdout/prepare.mjs` with the trial archive. The width diagnostic uses `benchmarks/navigation/mark-turns.py --font` and `benchmarks/navigation/turns.py`. Use the exact unmarked candidate launch as the scorer's `--exact` input to show the marked launch's perturbation. The trial failed independent transfer.
+
+The AOT diagnostic uses a fresh ordinary holdout packed from the exact control. It runs the pinned SDK in that consumer's prepared `.roku` project with `rk build --debug --compile-ts --local --out-dir`. Set `HERMES_PATH` to the private `startup-aot/hermes-unoptimized` wrapper, `CAMPAIGN_HERMESC` to the bundled SDK compiler, and `CAMPAIGN_COMPILER_INPUTS` to a fresh digest log. The wrapper records the SDK's JavaScript digest and passes `-O0` to Hermes. The ordinary and bytecode siblings contained the same JavaScript. Both device bytecode launches stopped before input, and neither was used for a score.
+
+The geometry comparison uses `geometry-validation/runtime-v2.patch` and its packed shelf and holdout inputs. Use `mark-turns.py --retained` on the exact control and trial shelf ZIPs for the separate field-preparation comparison. The retained and trial layout probes use 30 moves each. Exact shelf timing and field-probe commands are above.
+
+The host publication trial is under `commit-bound-pressable`. Build the trial with its `runtime.patch` from `ceb6b54` and produce a host-only prepared shelf using `node benchmarks/shelf/prepare.mjs ARCHIVE DESTINATION host` with `ROKU_SHELF_WORKLOAD` unset. Run `node benchmarks/shelf/host.mjs HOST_WORKSPACE NEW_OUTPUT shelf --timing-only` once per fresh process and keep launch order. The older structural tap has an anchor mismatch on the exact retained package. The independent timing lane uses the authentic packed sources and no structural taps.

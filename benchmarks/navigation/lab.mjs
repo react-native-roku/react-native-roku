@@ -138,9 +138,10 @@ async function main() {
   const homeBeforeLaunch = extra.includes("--home-before-launch");
   const captureCpuProfile = extra.includes("--cpu-profile");
   const captureHeap = extra.includes("--heap-snapshot");
+  const captureSettled = extra.includes("--capture-settled");
   assert.ok(
-    !captureCpuProfile || scenario === "warm" || scenario === "holdout-startup",
-    "--cpu-profile applies to warm and holdout-startup replays",
+    !captureCpuProfile || ["warm", "holdout-startup", "holdout-timing"].includes(scenario),
+    "--cpu-profile applies to warm shelf and holdout timing or startup replays",
   );
   assert.ok(!captureHeap || scenario === "catalog", "--heap-snapshot applies to catalog replays");
   const host = process.env.ROKU_BENCHMARK_HOST,
@@ -388,6 +389,7 @@ async function main() {
               "--home-before-launch",
               "--cpu-profile",
               "--heap-snapshot",
+              "--capture-settled",
             ].includes(arg),
         ),
       ],
@@ -408,6 +410,44 @@ async function main() {
       save("profile-finished.json", JSON.stringify(capture));
     }
     assert.equal(code, 0, "Journey failed");
+    if (captureSettled && !interrupted) {
+      // This is a separate appearance observation. The native replay can settle
+      // before the installer returns a capture with the same rendered state.
+      const attempts = join(folder, "capture-attempts");
+      mkdirSync(attempts, { mode: 0o700 });
+      let previous;
+      let count = 0;
+      await until(async () => {
+        assert.ok(await foreground(fixture), "Fixture left the foreground before capture");
+        const { data, format } = await client.screenshot(target.password);
+        const tree = await client.query("app-ui");
+        assert.ok(await foreground(fixture), "Fixture left the foreground during capture");
+        const attempt = ++count;
+        save(join("capture-attempts", `${attempt}.${format}`), data);
+        save(join("capture-attempts", `${attempt}.xml`), tree);
+        const stable =
+          previous?.format === format && previous.tree === tree && previous.data.equals(data);
+        previous = { data, format, tree };
+        return stable;
+      }, 10000);
+      const { data, format, tree } = previous;
+      const file = "settled." + format;
+      save(file, data);
+      save("settled.xml", tree);
+      save(
+        "settled-capture.json",
+        JSON.stringify({
+          observedAt: new Date().toISOString(),
+          fixtureSha256: fixture.sha256,
+          file,
+          bytes: data.length,
+          screenshotSha256: hash(data),
+          nativeTreeSha256: hash(tree),
+          consecutiveIdenticalCaptures: 2,
+          attempts: count,
+        }),
+      );
+    }
     if (captureHeap && !interrupted) {
       async function captureInventory(stage) {
         for (const path of ["app-ui", "chanperf", "sgnodes/all", "sgnodes/roots"]) {

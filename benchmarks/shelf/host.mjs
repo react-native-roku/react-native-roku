@@ -6,10 +6,13 @@ import { createRequire } from "node:module";
 import { dirname, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [workspacePath, outputPath, workload = "catalog"] = process.argv.slice(2);
+const [workspacePath, outputPath, workload = "catalog", mode] = process.argv.slice(2);
 assert.ok(
-  workspacePath && outputPath && ["catalog", "shelf"].includes(workload),
-  "Usage: node host.mjs PREPARED_WORKSPACE NEW_OUTPUT [catalog|shelf]",
+  workspacePath &&
+    outputPath &&
+    ["catalog", "shelf"].includes(workload) &&
+    (mode === undefined || mode === "--timing-only"),
+  "Usage: node host.mjs PREPARED_WORKSPACE NEW_OUTPUT [catalog|shelf] [--timing-only]",
 );
 const workspace = resolve(workspacePath);
 const consumer = resolve(workspace, "react");
@@ -57,7 +60,7 @@ function replaceOnce(code, before, after) {
 // Structural reads run in a separate program. Neither the source archive nor
 // the timed bundle is instrumented.
 let diagnosticSource = source;
-if (workload === "catalog") {
+if (workload === "catalog" && mode !== "--timing-only") {
   diagnosticSource = replaceOnce(
     source,
     "      yogaNodes: 0,",
@@ -226,7 +229,7 @@ const result = {
   esbuildVersion: require("esbuild/package.json").version,
   node: process.version,
 };
-for (const diagnostic of [true, false]) {
+for (const diagnostic of mode === "--timing-only" ? [false] : [true, false]) {
   const label = diagnostic ? "structure" : "timing";
   const outfile = resolve(output, label + ".cjs");
   const { metafile } = await build({

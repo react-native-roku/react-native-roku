@@ -67,3 +67,97 @@ The trial passed 632 renderer tests, 110 build tests, 29 navigation tests, both 
 The immediate React pilot issued Down 1.38 ms after observing the same Route 1 readiness. One earlier SDK transaction started 17.59 ms after the key and applied at 27.94 ms. The key reached the program thread at 28.02 ms. The key-linked focus transaction started at 51.11 ms and applied at 186.01 ms. The second Down applied in 3.35 ms. The first version of the diagnostic scorer assumed the key-linked submission was the first in its input window. The raw trace showed the overlap and was rescored by selecting the unique submission initiated within the key-delivery flow and reporting earlier applies separately. The pilot diagnostic advances through only two Downs. It supplies no state-attributed swap score.
 
 The first fresh Solid immediate input applied in 11.47 ms, and the first fresh React 240 ms delay input applied in 27.83 ms. The 1,500 ms diagnostic attempt failed before input when the Ultra stopped answering ECP and the installer. The lab retained its own lease. After the device responded again, the recovery path verified ownership and restored the rollback. A separate check reported matching installed digest and byte count, rollback in the foreground, idle playback and released lease. This attempt contributed no timed inputs.
+
+### Wrapped-line search bound
+
+**Hypothesis before implementation.** Archived stationary wrapping moves spent a median 4.72 ms inside width calls. The existing prefix search keeps measuring after it has narrowed the return value to several prefixes within the same trailing word. If the shortest remaining prefix already has a usable wrap boundary, every extension under consideration adds only nonwhitespace, and the full string is outside the interval, all search outcomes produce the same rendered line. Stop only at that proven point. Preserve the existing width calls for candidates that could change the line, the full-string branch, surrogate-containing text, and ellipsis. This changes neither the input schedule nor the text layout contract. It targets multiple avoided native width calls on a long wrapped title without a width or layout cache. Expect little change on stationary short or plain image-backed moves, and screen tail and transfer before any retention decision.
+
+### Startup compilation diagnostic
+
+Two delayed React launches still took 25.69 and 28.89 ms to apply the first Down after a 1,500 ms wait. Two time-matched launches following a boundary Up applied Down in 3.69 and 3.41 ms. That Up kept Route 1 and paid the first-use cost itself. This is evidence for a cold input path in addition to the pending mount overlap seen with immediate input. It is a diagnostic perturbation and is outside the scored schedule.
+
+**Hypothesis before building.** Hermes supports lazy compilation in source execution, and the pinned Roku SDK exposes a distinct `--compile-ts` bytecode mode. An unoptimized AOT build from the same JavaScript, if admitted by the device, can test whether paying compilation up front removes the first-use gap. Record the compiler and JavaScript input identities and host-observed launch cost separately. The ordinary JS ZIPs and compiler settings remain the scored cohort. The Roku firmware's exact source compilation policy still needs evidence. [Hermes compilation and runtime modes](https://github.com/facebook/hermes/blob/static_h/doc/blog/2025-11-02-hermes-compilation-runtime-modes.md) [Roku SDK bytecode builds](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-advanced-rk-build)
+
+### Retained geometry validation
+
+A separate field-preparation shape probe found 54 geometry dependencies and eight dirty dependencies on each of the 30 shelf moves. All 30 retained geometry, and 22 unchanged dependency styles were frozen compiler-owned scalar data. The first seven holdout Downs had 12 preparation events. Seven retained geometry, the median retained event checked 37 dependencies with 29 dirty, and no dependency style was frozen. Each event is a preparation, not a fresh launch.
+
+**Hypothesis before implementation.** Capture the provenance of compiler-owned frozen scalar styles at a full layout solve. When a stable-structure commit presents that identical style on an unchanged node with the same line limit, its geometry needs no field-validation walk. For ordinary scalar styles, compare equal values directly and preserve all shape and nested-value checks. The first change predicts fewer repeated geometry scans on the shelf. The second applies with the app compiler off and on the mutable styles observed in the catalog. Validate current layout for any shape, font or structure change, including wrapping, resize, reparent, reorder and unmount. The trial will be measured separately from text wrapping and Pressable binding changes.
+
+### Preferred-focus effect scope
+
+**Hypothesis before implementation.** The shelf renders 24 ordinary Pressables with no preferred-focus request, and the holdout requests preferred focus on only one row. Each baseline Pressable nevertheless executes a passive hook and allocates its dependencies and callback on every render. Mount the existing effect only beside the visual host child when the consumer actually requests preferred focus. Keep its passive timing and cancellation, preserve the native host/ref lifetime across flag changes, and continue invoking function styles, function children and current callbacks. This removes one whole hook path for the common case, unlike the earlier mounted-dependency trial. Expect a small broad reduction in render bookkeeping, with no required native apply change. Test it independently from the binding, text and geometry trials.
+
+In the marked immediate and paced launches, the list expanded from five to seven rows. The interval from renderer entry to publication was 109.38 ms during that expansion on the immediate launch and 109.34 ms on the paced launch. The work was in flight after the first input in the immediate case and finished 88.12 ms before the key in the paced case. The immediate first apply was 168.72 ms on this marked run, compared with 186.01 ms on the earlier unmarked pilot. The paced marked launch still applied first Down at 24.24 ms. Seven declared-cell layout deliveries did no measurement work, but the five initial callbacks together spanned less than half a millisecond and the last two arrived after the slow expansion. They cannot explain the 109 ms phase. The follow-up probe separates field preparation from native writes and publication.
+
+The unoptimized AOT trial compiled the exact JavaScript bytes present in its freshly rebuilt JS sibling with the Roku SDK 2.19.1 bundled Hermes compiler. After replacing only the absolute build-root prefix in asset annotations, the rebuilt JS also matched the archived JavaScript. The rebuilt JS launched and scored a 26.60 ms first apply after the 1,500 ms wait. The bytecode ZIP installed twice but never reached a native Scene or the first input, including after a verified reboot. The console connection emitted no lines. Both attempts verified rollback. Device bytecode timing and the exact mechanism behind the cold input path remain unresolved.
+
+### Directional search allocations
+
+**Hypothesis before implementation.** The paced marked holdout still took 4.66 ms from directional search entry to request on the first Down after the row expansion. This interval includes the candidate walk and request setup. The walker allocates a four-number array for every measured box and a projected rectangle for every eligible box. Use the same ordered eligibility checks, beam and distance math with local scalars. This should reduce allocation and work in the measured search phase without changing observers, React batching, focus requests or the first-input schedule. It differs from the rejected native-direction shortcut, which bypassed part of the dispatch path. The phase gives an upper bound on the opportunity; the physical screen decides whether it transfers to a completed swap.
+
+### SDK key delivery closure
+
+**Hypothesis before implementation.** On the paced phase probe, 6.84 ms elapsed from the first SDK JS key callback to `NativeInput.dispatch`. The CPU lane sampled the SDK callback and the mount adapter in that interval. Return the normalized intent from the existing firmware key session and dispatch it directly in the SDK key callback. This removes the closure allocation and its first invocation from every native key. Keep alias normalization, repeat tracking, observer handling, the normal React batch, the same focus executor and the unhandled Back exit. Compare the separated key-to-dispatch interval and test any first-apply gain on immediate and paced inputs. The 6.84 ms interval includes remaining work and bounds the possible gain.
+
+## Wrapped-line search screen
+
+The host regression preserved the same three lines and dropped width calls from 20 to 15. Another 64,800 output comparisons matched the original algorithm, including surrogate pairs, whitespace, ellipsis, negative letter spacing and nonmonotone synthetic metrics. Marked runs verified all required shelf and catalog fields. On the shelf, 30 marked moves aligned and native width calls fell from 177 on the prior control to 96 on the trial. Stationary-wrap medians fell from 4.72 to 3.46 ms in native width and from 7.97 to 6.60 ms in field preparation. These are measurements from separate marked launches.
+
+| Workload      | Order              | Matched median saving | Control median / p95 ms | Trial median / p95 ms |
+| ------------- | ------------------ | --------------------: | ----------------------: | --------------------: |
+| Shelf         | Control then trial |              +1.53 ms |           30.28 / 40.04 |         29.14 / 36.84 |
+| Shelf         | Trial then control |              +1.19 ms |           29.43 / 37.90 |         28.39 / 35.44 |
+| Image catalog | Control then trial |              −3.23 ms |           29.35 / 55.81 |         32.58 / 47.81 |
+| Image catalog | Trial then control |              −1.77 ms |           29.39 / 55.46 |         31.16 / 59.39 |
+
+All 148 paced moves scored. Matched stationary wrapping saved 3.51 and 3.23 ms, while scrolling switched from a 1.81 ms loss to a 1.31 ms gain. Shelf same-build overall median absolute variation was 3.42 ms on control and 4.81 ms on the trial. The catalog control's variation was 0.86 ms. The trial lost on the independent workload in both orders and was rejected for the default renderer.
+
+## Retained shelf time budget
+
+The archived light probes use the device clock for delivery, submission and eligible swaps. The JS probe alignment checked those boundaries per move. Separate stack and Fiber probes describe the synchronous React interval.
+
+| Phase                                    | React median ms | Solid median ms |
+| ---------------------------------------- | --------------: | --------------: |
+| Key to first apply                       |            3.87 |            3.74 |
+| First apply to focus delivery            |            0.24 |            0.26 |
+| First apply to second SDK submission     |           23.43 |            1.72 |
+| React render and reconciliation          |           13.36 |               — |
+| Renderer field preparation               |            5.88 |               — |
+| Native field writes                      |            1.25 |               — |
+| Layout effects and refs                  |            0.27 |               — |
+| Submission to required apply             |            0.15 |            0.23 |
+| Required apply to eligible render start  |            0.05 |            0.08 |
+| Eligible render start to swap completion |            2.19 |            9.26 |
+
+The measurements represent independent medians. The targeted Fiber probe attributed 9.38 ms to component calls, 1.35 ms to direct-child reconciliation and 0.75 ms to completion. In the two archived 1 kHz profiles, Pressable appeared in 335 of 535 React render stacks. Within the Pressable stacks, the leading leaf groups included 36 hook-update, 31 dependency-comparison, 18 effect-update, 16 effect-push and 43 young-GC samples across the two launches. These counts identify work inside the large React interval. Wall-clock savings require phase and unmarked swap comparisons.
+
+### Publish Pressable handlers in host mutation
+
+**Hypothesis before implementation.** The callback publication effect runs on the parent Pressable after its host child has completed mutation and before the Pressable's old layout ref cleans up. Publish through that same host mutation ordering and remove the per-render insertion hook. A retained visual group still needs a new small React host element when callback props change. Preserve the existing native descriptors and let React own ref cleanup and attachment. Separate unchanged field descriptors from the callback publication so they do not mark geometry dirty. Host-compare the packed artifact and test ref and abandoned-render ordering before spending device time. Extra host reconciliation may offset the lighter hook path.
+
+## Preferred-focus effect screen
+
+The trial preserved the host node, both refs and the native focus request as preferred focus appeared and retired. Function-valued style and child rendering still followed native focus. The separate field probe verified all 30 required shelf states after apply two. Both unmarked orders scored all 120 moves.
+
+| Order              | Trial matched median saving | Control median / p95 ms | Trial median / p95 ms |
+| ------------------ | --------------------------: | ----------------------: | --------------------: |
+| Control then trial |                    +1.68 ms |           30.57 / 37.20 |         26.95 / 38.30 |
+| Trial then control |                    −0.37 ms |           28.59 / 38.12 |         28.64 / 41.26 |
+
+Control and trial same-build matched variation was 4.24 and 3.28 ms. Shelf p95 rose in each order. The trial failed the initial shelf screen and the independent catalog timing pairs were skipped. Its packed catalog build and marked input ZIP remain available for reproduction.
+
+## Retained geometry validation screen
+
+The separate field probe verified the required shelf updates on all 30 moves. Its lighter timing sibling reduced median retained-layout validation from 1.75 to 1.29 ms and median preparation from 7.01 to 6.03 ms. First apply to required submission fell from 23.52 to 22.79 ms in those marked launches.
+
+| Order              | Trial matched median saving | Control median / p95 ms | Trial median / p95 ms |
+| ------------------ | --------------------------: | ----------------------: | --------------------: |
+| Control then trial |                    −0.64 ms |           28.91 / 38.96 |         30.43 / 38.82 |
+| Trial then control |                    +0.82 ms |           29.57 / 38.87 |         29.49 / 37.85 |
+
+All 120 unmarked shelf moves scored. Same-build variation was 3.79 ms for control and 2.41 ms for the trial. The small preparation gain did not produce repeatable earlier swaps. Stop at the shelf screen. Keep the exact independent packed artifact available for replay.
+
+## Host-mutation publication screen
+
+The packed Node shelf ran two fresh processes per build in alternating launch orders. Static-title medians were 0.516 and 0.443 ms for control and 0.465 and 0.538 ms for the trial. Changing-title medians were 0.323 and 0.294 ms for control and 0.316 and 0.324 ms for the trial. Intrinsic-title medians favored the trial in the first order by 0.230 ms and in the second by 0.021 ms. Intrinsic p95 rose in both orders. The 42 scoped tests include callback publication, child removal, ref cleanup and abandoned renders. Drop the prototype before physical timing. It introduced a new host element for each visually stable update.

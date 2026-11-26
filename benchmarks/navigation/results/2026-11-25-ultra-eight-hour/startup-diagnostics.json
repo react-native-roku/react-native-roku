@@ -1,0 +1,712 @@
+{
+  "role": "startup diagnostics outside the scored route",
+  "launches": [
+    {
+      "launch": "startup-marked-react-immediate",
+      "score": {
+        "fixtureSha256": "a159367898385620ec2872b181f5e734ee1a72ce4942e2d1b45f78a2774cd91d",
+        "requestedDelayMs": 0,
+        "warmWithUp": false,
+        "hostLaunchToReadyObservationMs": 7373.853125,
+        "priorSubmissionsDuringCapture": 9,
+        "lastPriorApplyToFirstKeyMs": 34.107,
+        "steps": [
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 0.3265,
+            "bridgeMs": {
+              "field": 0.5475,
+              "send": 1.6071,
+              "receive": 10.9431,
+              "end": 34.4956
+            },
+            "deviceFocusMs": {
+              "start": 34.3184,
+              "commit": 166.977,
+              "applyStart": 167.0634,
+              "apply": 168.7191
+            },
+            "programReceiveToFocusSubmitMs": 156.0338,
+            "focusTransactionStartToCommitMs": 132.6586,
+            "appliesBeforeKeyLinkedFocus": [
+              {
+                "start": 0.0499,
+                "commit": 10.7191,
+                "apply": 10.8502
+              }
+            ],
+            "nativeApplies": 3,
+            "lastApplyMs": 190.9812,
+            "lastApplyDiagnosticSwapMs": 191.7728
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 461.919917,
+            "bridgeMs": {
+              "field": 0.9634,
+              "send": 2.164,
+              "receive": 2.232,
+              "end": 3.7042
+            },
+            "deviceFocusMs": {
+              "start": 3.5022,
+              "commit": 3.7836,
+              "applyStart": 3.9473,
+              "apply": 4.1937
+            },
+            "programReceiveToFocusSubmitMs": 1.5516,
+            "focusTransactionStartToCommitMs": 0.2814,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 26.5366,
+            "lastApplyDiagnosticSwapMs": 27.3034
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    },
+    {
+      "launch": "startup-marked-react-paced",
+      "score": {
+        "fixtureSha256": "a159367898385620ec2872b181f5e734ee1a72ce4942e2d1b45f78a2774cd91d",
+        "requestedDelayMs": 240,
+        "warmWithUp": false,
+        "hostLaunchToReadyObservationMs": 7486.64025,
+        "priorSubmissionsDuringCapture": 11,
+        "lastPriorApplyToFirstKeyMs": 85.6941,
+        "steps": [
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 241.577541,
+            "bridgeMs": {
+              "field": 0.4718,
+              "send": 1.383,
+              "receive": 1.428,
+              "end": 23.9287
+            },
+            "deviceFocusMs": {
+              "start": 23.7603,
+              "commit": 23.9876,
+              "applyStart": 24.0725,
+              "apply": 24.2409
+            },
+            "programReceiveToFocusSubmitMs": 22.5596,
+            "focusTransactionStartToCommitMs": 0.2273,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 46.9124,
+            "lastApplyDiagnosticSwapMs": 47.7418
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 527.808833,
+            "bridgeMs": {
+              "field": 0.573,
+              "send": 1.7597,
+              "receive": 1.8251,
+              "end": 3.33
+            },
+            "deviceFocusMs": {
+              "start": 3.1219,
+              "commit": 3.4136,
+              "applyStart": 3.544,
+              "apply": 3.7734
+            },
+            "programReceiveToFocusSubmitMs": 1.5885,
+            "focusTransactionStartToCommitMs": 0.2917,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 26.5909,
+            "lastApplyDiagnosticSwapMs": 27.31
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    },
+    {
+      "launch": "startup-paired-01-react-1500",
+      "score": {
+        "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "requestedDelayMs": 1500,
+        "warmWithUp": false,
+        "hostLaunchToReadyObservationMs": 7863.152583,
+        "priorSubmissionsDuringCapture": 11,
+        "lastPriorApplyToFirstKeyMs": 1358.3769,
+        "steps": [
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 1502.45775,
+            "bridgeMs": {
+              "field": 0.7349,
+              "send": 2.1876,
+              "receive": 2.2353,
+              "end": 25.3671
+            },
+            "deviceFocusMs": {
+              "start": 25.2454,
+              "commit": 25.4294,
+              "applyStart": 25.5328,
+              "apply": 25.6856
+            },
+            "programReceiveToFocusSubmitMs": 23.194,
+            "focusTransactionStartToCommitMs": 0.184,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 47.2819,
+            "lastApplyDiagnosticSwapMs": 48.0695
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 1811.284542,
+            "bridgeMs": {
+              "field": 0.748,
+              "send": 1.8755,
+              "receive": 1.9415,
+              "end": 2.9977
+            },
+            "deviceFocusMs": {
+              "start": 2.8423,
+              "commit": 3.0798,
+              "applyStart": 3.2046,
+              "apply": 3.4407
+            },
+            "programReceiveToFocusSubmitMs": 1.1383,
+            "focusTransactionStartToCommitMs": 0.2375,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 26.4061,
+            "lastApplyDiagnosticSwapMs": 27.1625
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    },
+    {
+      "launch": "startup-paired-02-react-noop-up",
+      "score": {
+        "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "requestedDelayMs": 240,
+        "warmWithUp": true,
+        "hostLaunchToReadyObservationMs": 7705.880959,
+        "priorSubmissionsDuringCapture": 10,
+        "lastPriorApplyToFirstKeyMs": 47.9689,
+        "steps": [
+          {
+            "key": "Up",
+            "destination": "route-1",
+            "hostReadyToCommandMs": 1.676083,
+            "bridgeMs": {
+              "field": 0.4338,
+              "send": 1.4158,
+              "receive": 87.0467,
+              "end": 111.7251
+            }
+          },
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 241.808833,
+            "bridgeMs": {
+              "field": 0.6474,
+              "send": 1.763,
+              "receive": 1.8377,
+              "end": 2.8765
+            },
+            "deviceFocusMs": {
+              "start": 2.7186,
+              "commit": 2.9593,
+              "applyStart": 3.2187,
+              "apply": 3.686
+            },
+            "programReceiveToFocusSubmitMs": 1.1216,
+            "focusTransactionStartToCommitMs": 0.2407,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 33.0609,
+            "lastApplyDiagnosticSwapMs": 33.8289
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 533.2595,
+            "bridgeMs": {
+              "field": 0.6725,
+              "send": 1.7656,
+              "receive": 1.8356,
+              "end": 3.2988
+            },
+            "deviceFocusMs": {
+              "start": 3.1274,
+              "commit": 3.418,
+              "applyStart": 3.5261,
+              "apply": 3.7626
+            },
+            "programReceiveToFocusSubmitMs": 1.5824,
+            "focusTransactionStartToCommitMs": 0.2906,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 30.4326,
+            "lastApplyDiagnosticSwapMs": 31.1614
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    },
+    {
+      "launch": "startup-paired-03-react-noop-up",
+      "score": {
+        "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "requestedDelayMs": 240,
+        "warmWithUp": true,
+        "hostLaunchToReadyObservationMs": 7571.231833,
+        "priorSubmissionsDuringCapture": 10,
+        "lastPriorApplyToFirstKeyMs": 1.2356,
+        "steps": [
+          {
+            "key": "Up",
+            "destination": "route-1",
+            "hostReadyToCommandMs": 1.30925,
+            "bridgeMs": {
+              "field": 2.0492,
+              "send": 3.3223,
+              "receive": 131.8746,
+              "end": 153.9991
+            }
+          },
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 241.3365,
+            "bridgeMs": {
+              "field": 0.7498,
+              "send": 1.8784,
+              "receive": 1.9443,
+              "end": 2.9871
+            },
+            "deviceFocusMs": {
+              "start": 2.8314,
+              "commit": 3.0745,
+              "applyStart": 3.1782,
+              "apply": 3.4065
+            },
+            "programReceiveToFocusSubmitMs": 1.1302,
+            "focusTransactionStartToCommitMs": 0.243,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 30.4563,
+            "lastApplyDiagnosticSwapMs": 31.2154
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 534.331208,
+            "bridgeMs": {
+              "field": 0.4076,
+              "send": 1.1095,
+              "receive": 1.1551,
+              "end": 1.8731
+            },
+            "deviceFocusMs": {
+              "start": 1.7574,
+              "commit": 1.9364,
+              "applyStart": 2.1395,
+              "apply": 2.2974
+            },
+            "programReceiveToFocusSubmitMs": 0.7812,
+            "focusTransactionStartToCommitMs": 0.179,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 21.0286,
+            "lastApplyDiagnosticSwapMs": 21.819
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    },
+    {
+      "launch": "startup-paired-04-react-1500",
+      "score": {
+        "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "requestedDelayMs": 1500,
+        "warmWithUp": false,
+        "hostLaunchToReadyObservationMs": 7540.192875,
+        "priorSubmissionsDuringCapture": 11,
+        "lastPriorApplyToFirstKeyMs": 1370.3581,
+        "steps": [
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 1501.036875,
+            "bridgeMs": {
+              "field": 0.7225,
+              "send": 2.1526,
+              "receive": 2.2437,
+              "end": 28.5807
+            },
+            "deviceFocusMs": {
+              "start": 28.4596,
+              "commit": 28.6562,
+              "applyStart": 28.7189,
+              "apply": 28.8891
+            },
+            "programReceiveToFocusSubmitMs": 26.4125,
+            "focusTransactionStartToCommitMs": 0.1966,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 50.2472,
+            "lastApplyDiagnosticSwapMs": 51.0339
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 1795.761708,
+            "bridgeMs": {
+              "field": 0.4275,
+              "send": 1.2088,
+              "receive": 1.2597,
+              "end": 1.9492
+            },
+            "deviceFocusMs": {
+              "start": 1.835,
+              "commit": 2.007,
+              "applyStart": 2.0721,
+              "apply": 2.2477
+            },
+            "programReceiveToFocusSubmitMs": 0.7473,
+            "focusTransactionStartToCommitMs": 0.172,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 20.8294,
+            "lastApplyDiagnosticSwapMs": 21.6073
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    },
+    {
+      "launch": "startup-screen-01-solid-immediate",
+      "score": {
+        "fixtureSha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+        "requestedDelayMs": 0,
+        "warmWithUp": false,
+        "hostLaunchToReadyObservationMs": 10085.514333,
+        "priorSubmissionsDuringCapture": 1,
+        "lastPriorApplyToFirstKeyMs": 5929.53,
+        "steps": [
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 0.466417,
+            "bridgeMs": {
+              "field": 0.7302,
+              "send": 2.1227,
+              "receive": 2.1889,
+              "end": 11.1298
+            },
+            "deviceFocusMs": {
+              "start": 8.288,
+              "commit": 11.1857,
+              "applyStart": 11.2573,
+              "apply": 11.471
+            },
+            "programReceiveToFocusSubmitMs": 8.9967,
+            "focusTransactionStartToCommitMs": 2.8977,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 12.5999,
+            "lastApplyDiagnosticSwapMs": 14.4078
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 287.808542,
+            "bridgeMs": {
+              "field": 0.6059,
+              "send": 1.7961,
+              "receive": 1.8649,
+              "end": 4.0349
+            },
+            "deviceFocusMs": {
+              "start": 2.2787,
+              "commit": 4.1323,
+              "applyStart": 4.572,
+              "apply": 4.8722
+            },
+            "programReceiveToFocusSubmitMs": 2.2674,
+            "focusTransactionStartToCommitMs": 1.8536,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 6.6824,
+            "lastApplyDiagnosticSwapMs": 8.1498
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    },
+    {
+      "launch": "startup-screen-02-react-240",
+      "score": {
+        "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "requestedDelayMs": 240,
+        "warmWithUp": false,
+        "hostLaunchToReadyObservationMs": 7760.790791,
+        "priorSubmissionsDuringCapture": 11,
+        "lastPriorApplyToFirstKeyMs": 108.8011,
+        "steps": [
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 241.611667,
+            "bridgeMs": {
+              "field": 0.4681,
+              "send": 1.3789,
+              "receive": 1.4249,
+              "end": 27.5399
+            },
+            "deviceFocusMs": {
+              "start": 27.414,
+              "commit": 27.6023,
+              "applyStart": 27.6762,
+              "apply": 27.8283
+            },
+            "programReceiveToFocusSubmitMs": 26.1774,
+            "focusTransactionStartToCommitMs": 0.1883,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 49.503,
+            "lastApplyDiagnosticSwapMs": 50.3169
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 532.240584,
+            "bridgeMs": {
+              "field": 0.6957,
+              "send": 1.8638,
+              "receive": 1.9305,
+              "end": 2.9868
+            },
+            "deviceFocusMs": {
+              "start": 2.8333,
+              "commit": 3.0665,
+              "applyStart": 3.1819,
+              "apply": 3.435
+            },
+            "programReceiveToFocusSubmitMs": 1.136,
+            "focusTransactionStartToCommitMs": 0.2332,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 28.2256,
+            "lastApplyDiagnosticSwapMs": 29.0016
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    },
+    {
+      "launch": "startup-pilot-react-immediate",
+      "score": {
+        "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "requestedDelayMs": 0,
+        "warmWithUp": false,
+        "hostLaunchToReadyObservationMs": 7420.5915,
+        "priorSubmissionsDuringCapture": 9,
+        "lastPriorApplyToFirstKeyMs": 17.7019,
+        "steps": [
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 1.384041,
+            "bridgeMs": {
+              "field": 0.5438,
+              "send": 1.6026,
+              "receive": 28.0191,
+              "end": 51.3335
+            },
+            "deviceFocusMs": {
+              "start": 51.1067,
+              "commit": 184.0946,
+              "applyStart": 184.1929,
+              "apply": 186.0142
+            },
+            "programReceiveToFocusSubmitMs": 156.0755,
+            "focusTransactionStartToCommitMs": 132.9879,
+            "appliesBeforeKeyLinkedFocus": [
+              {
+                "start": 17.5854,
+                "commit": 27.8121,
+                "apply": 27.9356
+              }
+            ],
+            "nativeApplies": 3,
+            "lastApplyMs": 208.8946,
+            "lastApplyDiagnosticSwapMs": 209.729
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 468.666333,
+            "bridgeMs": {
+              "field": 0.7172,
+              "send": 1.8333,
+              "receive": 1.899,
+              "end": 2.9128
+            },
+            "deviceFocusMs": {
+              "start": 2.765,
+              "commit": 3.0184,
+              "applyStart": 3.1142,
+              "apply": 3.353
+            },
+            "programReceiveToFocusSubmitMs": 1.1194,
+            "focusTransactionStartToCommitMs": 0.2534,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 29.7544,
+            "lastApplyDiagnosticSwapMs": 30.5256
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      },
+      "originalScorerFailure": "reported earlier SDK transaction as an ambiguous focus apply"
+    }
+  ],
+  "bytecode": {
+    "aotZipSha256": "d56728f46fc26af82b882fe67338904e62764ff9c8c886ff9f813a6f2b7c4704",
+    "jsZipSha256": "1a3a00a8c47ae53d6479055baf89276445239012d0b361520526d3ac227b6e29",
+    "jsCompilerInputSha256": "bc3c79f107336acffe9459168f3e2de8fc20fa7527ecb3037a8d7393a0f7a2e2",
+    "compilerSha256": "39acbc6188e306e1c058825565025b39c3ae72a8fff553c152e59aed3331bbde",
+    "jsSibling": {
+      "fixtureSha256": "1a3a00a8c47ae53d6479055baf89276445239012d0b361520526d3ac227b6e29",
+      "requestedDelayMs": 1500,
+      "warmWithUp": false,
+      "hostLaunchToReadyObservationMs": 8142.091,
+      "priorSubmissionsDuringCapture": 11,
+      "lastPriorApplyToFirstKeyMs": 1424.4265,
+      "steps": [
+        {
+          "key": "Down",
+          "destination": "route-2",
+          "hostReadyToCommandMs": 1500.941625,
+          "bridgeMs": {
+            "field": 0.5349,
+            "send": 1.5568,
+            "receive": 1.6014,
+            "end": 26.2221
+          },
+          "deviceFocusMs": {
+            "start": 26.0806,
+            "commit": 26.2857,
+            "applyStart": 26.4512,
+            "apply": 26.6042
+          },
+          "programReceiveToFocusSubmitMs": 24.6843,
+          "focusTransactionStartToCommitMs": 0.2051,
+          "appliesBeforeKeyLinkedFocus": [],
+          "nativeApplies": 2,
+          "lastApplyMs": 48.5323,
+          "lastApplyDiagnosticSwapMs": 49.3618
+        },
+        {
+          "key": "Down",
+          "destination": "route-3",
+          "hostReadyToCommandMs": 1792.590125,
+          "bridgeMs": {
+            "field": 0.4564,
+            "send": 1.1828,
+            "receive": 1.2307,
+            "end": 1.9373
+          },
+          "deviceFocusMs": {
+            "start": 1.8269,
+            "commit": 1.9948,
+            "applyStart": 2.0847,
+            "apply": 2.2205
+          },
+          "programReceiveToFocusSubmitMs": 0.7641,
+          "focusTransactionStartToCommitMs": 0.1679,
+          "appliesBeforeKeyLinkedFocus": [],
+          "nativeApplies": 2,
+          "lastApplyMs": 20.8973,
+          "lastApplyDiagnosticSwapMs": 21.671
+        }
+      ],
+      "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+      "firstVisibleHighlight": "UNMEASURED"
+    },
+    "profile": "Roku SDK 2.19.1 bundled hermesc, -O0, HBC 96",
+    "zipComparison": {
+      "archivedJavaScriptMatchesAfterBuildRootNormalization": true,
+      "siblingJavaScriptByteIdentical": true,
+      "editedMembers": [
+        "components/KeyHandler.brs.map",
+        "components/KeyHandler.xml.map",
+        "components/RNRAppControl.brs.map",
+        "components/RNRAppControl.xml.map",
+        "components/RNRDeviceFacts.brs.map",
+        "components/RNRDeviceFacts.xml.map",
+        "components/RNRDeviceFactsTask.brs.map",
+        "components/RNRDeviceFactsTask.xml.map",
+        "components/RNRTextRaster.brs.map",
+        "components/RNRTextRaster.xml.map",
+        "components/RNRTextRasterTask.brs.map",
+        "components/RNRTextRasterTask.xml.map",
+        "components/ReactShelfScene.brs.map",
+        "components/ReactShelfScene.xml.map",
+        "components/rsg-tween-shim.brs.map",
+        "components/rsg-tween-shim.xml.map",
+        "manifest",
+        "metafile.json",
+        "source/Main.brs.map",
+        "source/compiled/index.js.map"
+      ],
+      "extraMembers": [
+        "source/compiled/d22786a118da1a666fccec05690240fd2d83940e27b062615a98bce538964587.source.map",
+        "source/compiled/index.hbc",
+        "source/compiled/index.hbc.map"
+      ],
+      "missingMembers": []
+    },
+    "bytecodeAttempts": [
+      {
+        "launch": "aot-diagnostic-02-bytecode",
+        "sentInputs": 0,
+        "restorationVerified": true
+      },
+      {
+        "launch": "aot-diagnostic-bytecode-reboot",
+        "sentInputs": 0,
+        "rebootVerified": true,
+        "consoleLines": 0,
+        "restorationVerified": true
+      }
+    ]
+  },
+  "deviceTimeout": {
+    "launch": "startup-screen-03-react-1500",
+    "sentInputs": 0,
+    "restoration": {
+      "observedAt": "2026-11-26T05:14:09.785Z",
+      "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+      "installedDigestAndBytesMatch": true,
+      "foreground": "rollback",
+      "playback": "none",
+      "leaseReleased": true
+    }
+  }
+}
