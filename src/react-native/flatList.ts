@@ -15,6 +15,7 @@ import {
   type RefAttributes,
 } from "react";
 import { View, type NativeElementProps } from "./primitives";
+import { firstFrameMatch } from "./flatListBounds";
 import {
   ScrollView,
   type ScrollEvent,
@@ -384,8 +385,12 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
         : Math.max(1, host.viewport[dimension] / firstRows);
     const start =
       props.data.length && props.getItemLayout ? props.getItemLayout(props.data, 0).offset : 0;
-    let cursor = 0;
+    let cursor = 0,
+      frameCount = 0,
+      lastOffset = -Infinity,
+      ordered = props.data.length >= 64;
     const frames = props.data.map((_item, index) => {
+      frameCount++;
       const declared = props.getItemLayout?.(props.data, index),
         next =
           props.ItemSeparatorComponent && index + 1 < props.data.length
@@ -410,7 +415,12 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
           "C05_LIST_GEOMETRY",
           "Collection geometry must be finite and ordered",
         );
-      cursor = position + length;
+      const end = position + length;
+      // Geometry tolerates fractional overlap. Compare offsets and ends
+      // independently before selecting binary search for either boundary.
+      if (ordered && position < cursor && (position < lastOffset || end < cursor)) ordered = false;
+      lastOffset = position;
+      cursor = end;
       return {
         offset: position,
         length,
@@ -418,7 +428,9 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
         measured: declared != null || measured != null,
       };
     });
-    return { frames, total: cursor, average };
+    // Array.map can omit sparse slots. Linear checks may stop before reaching
+    // one, while binary search could read it immediately.
+    return { frames, total: cursor, average, ordered: ordered && frameCount === frames.length };
   }, [
     props.data,
     props.getItemLayout,
@@ -448,8 +460,11 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
   const contentOffset = offset - header - padding,
     relative = Math.max(0, contentOffset),
     visibleExtentEnd = Math.max(0, contentOffset + viewport),
-    start = layout.frames.findIndex(
-      (frame) => frame.offset + frame.length >= Math.max(0, relative - budget),
+    overscanStart = Math.max(0, relative - budget),
+    start = firstFrameMatch(
+      layout.frames,
+      layout.ordered,
+      (frame) => frame.offset + frame.length >= overscanStart,
     );
   const desiredFirst = endJump
       ? Math.max(
@@ -462,7 +477,11 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
         : start < 0
           ? Math.max(0, props.data.length - firstRows)
           : start,
-    end = layout.frames.findIndex((frame) => frame.offset > relative + viewport + budget);
+    end = firstFrameMatch(
+      layout.frames,
+      layout.ordered,
+      (frame) => frame.offset > relative + viewport + budget,
+    );
   const desiredLast = Math.min(
     props.data.length,
     endJump
@@ -473,8 +492,16 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
           ? props.data.length
           : Math.max(desiredFirst + firstRows, end),
   );
-  const visibleStart = layout.frames.findIndex((frame) => frame.offset + frame.length > relative);
-  const visibleEnd = layout.frames.findIndex((frame) => frame.offset >= visibleExtentEnd);
+  const visibleStart = firstFrameMatch(
+    layout.frames,
+    layout.ordered,
+    (frame) => frame.offset + frame.length > relative,
+  );
+  const visibleEnd = firstFrameMatch(
+    layout.frames,
+    layout.ordered,
+    (frame) => frame.offset >= visibleExtentEnd,
+  );
   const visibleFirst = Math.max(
     desiredFirst,
     Math.min(desiredLast, visibleStart < 0 ? Math.max(0, props.data.length - 1) : visibleStart),
