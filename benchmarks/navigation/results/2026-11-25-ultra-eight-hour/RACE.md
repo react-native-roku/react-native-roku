@@ -185,3 +185,15 @@ The scorecard includes all seven Down samples for every launch.
 
 - Retained React same-build matched differences ranged 1.48–8.36 ms, with median 4.17 ms.
 - Directional trial same-build matched differences ranged 1.70–5.27 ms, with median 2.64 ms.
+
+## Catalog runtime intervals
+
+The table shows descriptive medians of launch-level measurements from 32 distinct ordinary catalog launches. Later-Down values use each launch's median of six moves.
+
+| Build             | Launches | First key to program receipt | First receipt to focus start | Later receipt to focus start | Later focus apply to required submit | Later eligible render to completed swap |
+| ----------------- | -------: | ---------------------------: | ---------------------------: | ---------------------------: | -----------------------------------: | --------------------------------------: |
+| Retained React    |       12 |                      2.10 ms |                     27.88 ms |                      0.92 ms |                             27.68 ms |                                 0.73 ms |
+| Directional trial |       12 |                      1.73 ms |                     22.18 ms |                      0.89 ms |                             28.40 ms |                                 0.73 ms |
+| Full-title Solid  |        8 |                      2.17 ms |                      5.34 ms |                      0.44 ms |                              4.81 ms |                                 1.29 ms |
+
+The two retained CPU profiles contained 66 render samples attributed to anonymous function components. Generated-code positions in the exact packed bundle resolved 24 to `ImageComponent`, 20 to `ScrollViewLayer` and 5 to `ScrollView`. Seventeen remained unresolved. The same two captures had 23 named Pressable and 27 named `FlatListWindow` samples. Sample counts identify where to inspect inside render. Both packed wrappers call `useElement` before constructing their native host children. [Launch intervals and sampled component owners](catalog-runtime-budget.json)

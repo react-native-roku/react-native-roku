@@ -202,3 +202,5 @@ done
 ```
 
 The launch journals retain all attempts. Rebuild a balanced manifest with `make-manifest.py JOURNAL SCENARIO LEFT_ROLE RIGHT_ROLE` and add `--attribution FIELD_SPEC` for holdout. Its field specifications live beside the corresponding holdout journals. The paired scorers report native-gated completed swaps. The optional transport report gives key receipt and dispatch intervals for each Down and for first Select.
+
+The launch-level catalog intervals can be recomputed with `final-race/build-budgets.py "$EVIDENCE/final-race"` from the per-cohort score and transport JSON. For the decoded component samples, use `hill-climb/render-stack-ownership.py LAUNCH TRANSPORT NATIVE_FIELD_JSON` on the same four 1 kHz profile captures. Then run `node hill-climb/resolve-render-owners.mjs EVIDENCE EXACT_ZIP OWNER_JSON...` with the paths under the evidence root. It verifies the packaged program and resolves anonymous sampled frames to the same `forwardRef` wrapper under both possible location origins. Unresolved sample positions remain in the output.
