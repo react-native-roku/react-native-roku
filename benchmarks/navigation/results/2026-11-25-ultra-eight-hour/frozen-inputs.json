@@ -1,0 +1,95 @@
+{
+  "baseCommit": "ceb6b54",
+  "rendererCommit": "d4f751b6f6365e06a40ceb1610ad3667872c47f4",
+  "archiveRoot": ".local in the original standalone checkout",
+  "node": "24.18.1",
+  "pnpm": "11.23.0",
+  "sdk": "2.19.1",
+  "appCompiler": {
+    "reactEnabled": true,
+    "reactCompiler": "1.0.0",
+    "babelCoreEffective": "7.29.7",
+    "babelTypesEffective": "7.29.15",
+    "nativeTextMemo": true
+  },
+  "rendererCompiler": false,
+  "fontSha256": "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08ebb50",
+  "artifacts": {
+    "runtime": {
+      "file": "focus-latency-20261125/artifacts/control-runtime.tgz",
+      "sha256": "6eb59875d6d5df01097214037902170df531b998cf09a718ca4fd7fc23f7af57",
+      "bytes": 311801
+    },
+    "shelfReact": {
+      "file": "focus-latency-20261125/artifacts/control-shelf.zip",
+      "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+      "bytes": 2499810
+    },
+    "shelfSolid": {
+      "file": "focus-latency-20261125/artifacts/solid-full.zip",
+      "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
+      "bytes": 296150
+    },
+    "holdoutReact": {
+      "file": "focus-latency-20261125/artifacts/control-holdout.zip",
+      "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "bytes": 2498693
+    },
+    "holdoutSolid": {
+      "file": "ultra-navigation-parity/holdout-fixtures/solid.zip",
+      "sha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+      "bytes": 298797
+    },
+    "publicCatalog": {
+      "file": "focus-latency-20261125/artifacts/control-catalog.zip",
+      "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+      "bytes": 2495004
+    },
+    "rollback": {
+      "file": "focus-latency-20261125/artifacts/rollback.zip",
+      "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+      "bytes": 17598378
+    }
+  },
+  "sources": {
+    "benchmarks/shelf/shared/shelf.ts": "8bd0652071d4ec4c2d135f584d8cca639e5de3122ff092c561f9b9c74d3f562a",
+    "benchmarks/shelf/react/src/CatalogScreen.tsx": "c70c8b0df7f35cdd5a360426a786469542d31ad487affabddc98b7a4c100e628",
+    "benchmarks/shelf/solid/src/CatalogScreen.tsx": "164dc2b2dfa53d8589ac0fe952a4c9e62de05d79522068160a672352e82eab17",
+    "benchmarks/navigation/holdout/React.tsx": "268958c3333a6bb6688c22b829a10ad74824a6abc25b0bde6fd7163afe4bc880",
+    "benchmarks/navigation/holdout/Solid.tsx": "d7a02787fc9a230e6181359aab5c36737badca966eef6641da88bbd4505c3d80",
+    "benchmarks/navigation/holdout/model.ts": "67bbbfcb5f7cca8bcf34fa47194d0779bb99d8cd8127c056fd6e34fc3ee7c113",
+    "examples/hello-roku/src/catalog-cover.png": "e2074970ac9562aa3ac91e6225fcdafa79fdd3259f87c087089ba1838b098991",
+    "benchmarks/shelf/react/pnpm-lock.yaml": "5df5a50ce531a985c15fa3192188e72ca4e178dfc201a3d91166775847d8149d",
+    "benchmarks/shelf/solid/pnpm-lock.yaml": "e676bae27ed46253a901a6ee9f50da979b88572a4099bfda8b4b5ab36ec1ff69",
+    "benchmarks/shelf/react/roku.config.json": "ae5fa703e21269749e81cda37baff5c813586ed672346a63147711fa01ad7b95",
+    "benchmarks/shelf/solid/roku-config.ts": "7de3c848e3863991704c92112f2d8b8ee45573b5f83587a8f672d77f94e9e05f"
+  },
+  "zipSettings": {
+    "shelfReact": {
+      "ui_resolutions": "fhd",
+      "rsg_version": "2.0",
+      "run_as_process": "1",
+      "sdk_instant_resume": "1",
+      "buildProfile": "production"
+    },
+    "shelfSolid": {
+      "ui_resolutions": "fhd",
+      "rsg_version": "2.0",
+      "run_as_process": "1",
+      "sdk_instant_resume": "1"
+    },
+    "holdoutReact": {
+      "ui_resolutions": "fhd",
+      "rsg_version": "2.0",
+      "run_as_process": "1",
+      "sdk_instant_resume": "1",
+      "buildProfile": "production"
+    },
+    "holdoutSolid": {
+      "ui_resolutions": "fhd",
+      "rsg_version": "2.0",
+      "run_as_process": "1",
+      "sdk_instant_resume": "1"
+    }
+  }
+}
