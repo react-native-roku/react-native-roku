@@ -62,7 +62,8 @@ it("uses current row height and item identity after replacing and reversing the 
     await settle(root);
     expect(observed).toBe(60);
     const replacement = items
-      .toReversed()
+      .slice()
+      .reverse()
       .map((item, index) => (index === 3 ? { id: "replaced", enabled: false } : { ...item }));
     await render(replacement, 28, "new");
     ref.current!.scrollToIndex({ index: 3, animated: false });
