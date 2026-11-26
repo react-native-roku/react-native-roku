@@ -292,3 +292,22 @@ Roku documents a device-token requirement for sideloaded Hermes bytecode and a s
 ### Directional call consolidation hypothesis
 
 The retained directional input methods `dispatchDirection` and `navigate` each have one caller. Consolidate them inside existing dispatch and React batching to remove two call boundaries that precede search. Preserve observer delivery and snapshots, reentrancy fences, queued direction and Select order, repeat cancellation, native focus ownership, and the same bound executor. The prelude measured the remaining directional cold work after shared dispatch became warm. A smaller gap needs to repeat in ordinary unmarked input and beyond the immediate startup boundary. This trial excludes the earlier direct SDK callback and observer changes.
+
+## Fresh fixed-row child geometry screen
+
+The trial matched pinned Yoga rectangles and measurement calls on the four recorded trees and 5,000 generated layouts. It passed 191 focused host tests and both type configurations. The separate marked expansion confirmed seven row boxes and 20 Yoga nodes, down from 34. Field preparation fell from 99.60 to 72.06 ms. Yoga construction fell from 20.01 to 9.96 ms, compute from 58.46 to 42.84 ms, and reads and cleanup from 10.68 to 5.75 ms. Native field writes stayed near 9.5 ms.
+
+| Order | Matched paced median saved ms | First paced swap saved ms | First immediate apply saved ms | Host launch to first observed destination saved ms |
+| --- | ---: | ---: | ---: | ---: |
+| retained → trial | −3.71 | +7.01 | −23.93 | +101 |
+| trial → retained | +0.66 | +2.83 | +2.01 | +294 |
+| retained → trial, repeat | −6.51 | −6.51 | −5.88 | +365 |
+| trial → retained, repeat | −4.97 | −4.97 | −1.97 | −50 |
+
+The first paced improvement reversed on repeat. The repeat tail increased from 51.18 to 57.69 ms and from 52.36 to 57.33 ms. The end-to-end result rejected retention despite the measured startup preparation saving. All 56 paced moves scored. An initial JavaScript-marked copy failed native field admission and supplied zero field endpoints. The corrected BrightScript-only field copy attributed all seven required states to their second apply. Both runs restored the original channel. The unchanged public catalog built with the trial archive. The trial closed at the holdout gate.
+
+## Retained shelf field preparation follow-up
+
+A separate marked shelf diagnostic aligned all 30 moves. Its median React render and reconciliation time was 13.73 ms, field preparation 6.29 ms, native writes 1.27 ms, and retained geometry validation 1.69 ms. Geometry stayed settled. Each move checked 78 realized host nodes in the stable commit path, with ten mutated nodes, three to five prepared nodes, and three or four requiring native writes. The corresponding scan median and p95 were 0.51 and 0.85 ms. Native focus preview was unused. The same pass measured 0.18 ms for placement admission, 0.21 ms for assembling affected nodes, and 0.52 ms for the placement walk. The marked launch's matched swap median was 1.25 ms above its unmarked reference.
+
+The SDK trace omitted the initial probe's late event arguments. A second marked build split those values across two events and provided both timing and counts for every move. The emitter places the entire realized-node loop behind a JavaScript function because the optional focus-preview branch captures the current node in a callback. Moving that comparison out of the loop is a distinct candidate with a measured upper bound. The sparse path already restricts its placement and layout work to affected nodes on this workload.
