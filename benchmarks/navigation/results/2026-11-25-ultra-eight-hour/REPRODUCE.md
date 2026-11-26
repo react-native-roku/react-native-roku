@@ -1,10 +1,12 @@
 # Replay the eight-hour Roku Ultra campaign
 
-Use the standalone worktree and Node 24.18.1, pnpm 11.23.0 and Roku SDK 2.19.1. Set `ORIGINAL` to the original standalone checkout, `STAGE` to an existing private directory, and `TRACE_PROCESSOR` to the exact executable listed in the raw-verification JSON. Keep `STAGE` on a volume with adequate capacity.
+Use the standalone worktree and Node 24.18.1, pnpm 11.23.0 and Roku SDK 2.19.1. Set `ORIGINAL` to the original standalone checkout and `STAGE` to an existing private directory with adequate capacity. The evidence includes the exact macOS arm64 trace processor used for scoring. Its SHA-256 is recorded in `race-raw-verification.json`.
 
 ```sh
 REPORT=benchmarks/navigation/results/2026-11-25-ultra-eight-hour
 HISTORY="$ORIGINAL/.local"
+EVIDENCE="$HISTORY/ultra-navigation-eight-hour-20261125"
+TRACE_PROCESSOR="${TRACE_PROCESSOR:-$EVIDENCE/tools/trace_processor_shell}"
 PRIOR="$HISTORY/focus-latency-20261125/artifacts"
 ARCHIVED="$HISTORY/ultra-navigation-parity"
 ROLLBACK="$PRIOR/rollback.zip"
@@ -219,4 +221,4 @@ python3 "$EVIDENCE/terminal-inputs/verify-traced-gates.py" "$EVIDENCE" "$TRACE_P
 node benchmarks/navigation/verify-restoration.mjs "$ROLLBACK" "$STAGE/final-rollback-check.json"
 ```
 
-The terminal host logs, independent restoration and regenerated trace checks are indexed in [the qualification report](QUALIFICATION.md). The complete campaign artifact inventory is `evidence-sha256.txt` in the private evidence root.
+The terminal host logs, independent restoration and regenerated trace checks are indexed in [the qualification report](QUALIFICATION.md). The private evidence root contains `evidence-sha256.txt` for the exact inputs, patches and primary raw receipts. `checks/terminal-receipts-sha256.txt` covers the preserved trace processor and terminal proofs.
