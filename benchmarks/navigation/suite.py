@@ -9,6 +9,7 @@ from pathlib import Path
 from burst import score
 from compare import compare
 from warm import measure
+from holdout_startup import measure_startup
 from holdout_timing import measure_holdout
 
 HERE = Path(__file__).resolve().parent
@@ -25,7 +26,7 @@ def extract(args, path, scenario):
     if scenario in ("warm", "warm-fields"):
         queries.append((SHELF / "timeline.sql", "timeline.csv"))
     queries.append((HERE / "attribution.sql", "attribution.csv"))
-    if scenario.startswith("deep-"):
+    if scenario.startswith("deep-") or scenario == "holdout-startup":
         queries.append((HERE / "deep/transport.sql", "transport.csv"))
     for query, name in queries:
         data = subprocess.check_output([args.processor, "-q", str(query),
@@ -56,11 +57,11 @@ def main():
     holdout.add_argument("--marked", action="store_true")
     holdout.add_argument("--attribution", type=Path, help="matched marked timing JSON")
     process = commands.add_parser("extract", help="export CSVs from a saved trace into its directory")
-    process.add_argument("scenario", choices=("burst", "warm", "warm-fields", "holdout", "holdout-fields") + DEEP)
+    process.add_argument("scenario", choices=("burst", "warm", "warm-fields", "holdout", "holdout-fields", "holdout-startup") + DEEP)
     process.add_argument("run", type=Path)
     process.add_argument("--processor", required=True)
     live = commands.add_parser("device", help="run a journey on an already-installed fixture")
-    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "cold", "catalog-cold", "recovery", "images", "settings") + DEEP)
+    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "holdout-startup", "cold", "catalog-cold", "recovery", "images", "settings") + DEEP)
     live.add_argument("renderer", choices=("react", "solid"))
     live.add_argument("zip", type=Path)
     live.add_argument("receipt", type=Path)
@@ -134,7 +135,11 @@ def main():
         return captured.returncode or result.returncode
     if captured.returncode:
         return captured.returncode
-    if trace_scenario.startswith("holdout"):
+    if trace_scenario == "holdout-startup":
+        diagnostic = measure_startup(args.output)
+        with (args.output / "startup-timing.json").open("x") as output:
+            json.dump(diagnostic, output, indent=2)
+    elif trace_scenario.startswith("holdout"):
         with (args.output / "holdout-timing.json").open("x") as output:
             json.dump(measure_holdout(args.output, trace_scenario == "holdout-fields"), output, indent=2)
     if burst:

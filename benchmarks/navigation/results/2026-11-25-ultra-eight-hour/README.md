@@ -1,6 +1,6 @@
 # Roku Ultra renderer campaign
 
-Start: 2026-11-25 23:33:18 EST (2026-11-26 04:33:18 UTC). Eight-hour deadline: 2026-11-26 07:33:18 EST (12:33:18 UTC). Campaign source `ceb6b54`, retained renderer `d4f751b`.
+The campaign started November 25 at 23:33:18 EST (November 26 at 04:33:18 UTC) with a deadline of November 26 at 07:33:18 EST (12:33:18 UTC). The campaign source is `ceb6b54` and the retained renderer is `d4f751b`.
 
 The score is device key-down to the first completed SDK swap whose render starts after the applicable updates to native focus, old and new highlights, full title and scroll; the catalog also requires the visible rows. First-visible pixels require a separate measurement. Both workloads must reproduce React within 2 ms of Solid at the median and 3 ms at p95, across both launch orders. Repeat units are fresh launches. Each holdout launch has seven Down samples, so its p95 is its worst sample. A renderer change also needs a repeatable end-to-end improvement over same-build variation, independent-consumer transfer, preserved correctness and no tail regression.
 
@@ -31,3 +31,39 @@ The binding lookup also uses the last committed host, input port and native ID. 
 Separate unmarked holdout launches reproduce the late first apply on four React and four Solid traces across the archived and fresh references. SDK `transaction.toTS.update` arrives about 2–3 ms after the key in both frameworks. In React, that receive point to focus submission takes 27.69–33.52 ms on first Down and 1.13–1.88 ms on second Down. Solid takes 8.54–9.30 ms and 1.61–2.68 ms in those same segments. The raw boundary is program-thread receipt, and earlier marked launches supply distinct in-JS callback, dispatch, search and native-request boundaries. Neither the SDK receive flow nor React's post-focus commit accounts for the first large delay.
 
 **Hypothesis before implementation.** Separately replay first and second Down from the unchanged readiness condition. If waiting 1,500 ms after readiness removes the first-Down penalty without invoking the input path, pending work or device settling explains part of it. If a boundary no-op Up reduces the penalty before a time-matched Down and the idle wait fails to do so, first use of the key path is implicated. Compare immediate, 240 ms and 1,500 ms delay profiles and record how long it took the host to first observe readiness. The no-op diagnostic must still be on Route 1 when it sends Down. The result will retain host-observed launch timing and device-clock key/apply boundaries independently. The standard seven-Down route and readiness condition remain frozen for scoring.
+
+## Fresh reference and noise
+
+| Workload      | Order            | Framework | Moves | Median ms | p95 ms | Worst ms |
+| ------------- | ---------------- | --------- | ----: | --------: | -----: | -------: |
+| Shelf A/A     | First            | React     |    30 |     30.00 |  39.05 |    39.31 |
+| Shelf A/A     | Second           | React     |    30 |     30.68 |  37.57 |    38.27 |
+| Shelf         | React then Solid | React     |    30 |     28.65 |  37.60 |    37.97 |
+| Shelf         | React then Solid | Solid     |    30 |     13.34 |  16.84 |    16.93 |
+| Shelf         | Solid then React | Solid     |    30 |     12.61 |  19.79 |    19.98 |
+| Shelf         | Solid then React | React     |    30 |     30.88 |  38.38 |    39.21 |
+| Image catalog | React then Solid | React     |     7 |     30.47 |  52.31 |    52.31 |
+| Image catalog | React then Solid | Solid     |     7 |     13.70 |  21.68 |    21.68 |
+| Image catalog | Solid then React | Solid     |     7 |     14.45 |  22.05 |    22.05 |
+| Image catalog | Solid then React | React     |     7 |     32.46 |  56.41 |    56.41 |
+
+The fresh A/A median absolute difference across matched shelf moves was 2.49 ms. React's matched median gaps versus Solid were 17.94 and 17.41 ms on the shelf and 19.15 and 17.40 ms on the image catalog. All 208 paced moves in the successful launches scored. The initial A/A wrapper omitted the output-mode argument, stopped before any inputs and restored the rollback. The archived runs and this exclusion remain separate in the evidence.
+
+## Mounted Pressable screen
+
+The separate marked shelf launch verified the full required state after the second apply on all 30 moves. The marked holdout verified the required visible state on all seven Downs. All 148 scored moves in the exact unmarked screen had eligible endpoints.
+
+| Workload      | Order              | Trial median saving on matched moves | Control median / p95 ms | Trial median / p95 ms |
+| ------------- | ------------------ | -----------------------------------: | ----------------------: | --------------------: |
+| Shelf         | Control then trial |                             +2.35 ms |           28.82 / 37.95 |         28.44 / 38.77 |
+| Shelf         | Trial then control |                             +1.96 ms |           30.74 / 37.41 |         29.43 / 37.38 |
+| Image catalog | Control then trial |                             −1.46 ms |           32.23 / 58.56 |         33.06 / 54.77 |
+| Image catalog | Trial then control |                             −1.03 ms |           36.84 / 54.18 |         39.34 / 56.33 |
+
+The shelf's matched first-apply-to-second-submission intervals improved by 2.90 and 2.42 ms and its eligible render starts by 2.60 and 2.01 ms. Those improvements were accompanied by completed-swap gains in both orders, but were smaller than the 4.01 ms median absolute variation between trial launches. The control's corresponding variation was 1.93 ms. The holdout's matched result went in the opposite direction in both orders. Its first Down improved 3.80 ms in one order and lost 2.15 ms in the other. The trial was rejected for the default renderer.
+
+The trial passed 632 renderer tests, 110 build tests, 29 navigation tests, both TypeScript configurations, independence, compatibility and package checks. A targeted regression exercised the order of child cleanup, publication of current focus handlers, old ref cleanup, and new ref attachment. The official full seal refused startup at 14.114 GiB available and a 32.000 GiB floor. Reinstallable compiler fixture dependencies were reclaimed with their lock, exact packed inputs, ZIP and receipts preserved. APFS reported the same available block count immediately after removal. This admission result was independent of device performance.
+
+The immediate React pilot issued Down 1.38 ms after observing the same Route 1 readiness. One earlier SDK transaction started 17.59 ms after the key and applied at 27.94 ms. The key reached the program thread at 28.02 ms. The key-linked focus transaction started at 51.11 ms and applied at 186.01 ms. The second Down applied in 3.35 ms. The first version of the diagnostic scorer assumed the key-linked submission was the first in its input window. The raw trace showed the overlap and was rescored by selecting the unique submission initiated within the key-delivery flow and reporting earlier applies separately. The pilot diagnostic advances through only two Downs. It supplies no state-attributed swap score.
+
+The first fresh Solid immediate input applied in 11.47 ms, and the first fresh React 240 ms delay input applied in 27.83 ms. The 1,500 ms diagnostic attempt failed before input when the Ultra stopped answering ECP and the installer. The lab retained its own lease. After the device responded again, the recovery path verified ownership and restored the rollback. A separate check reported matching installed digest and byte count, rollback in the foreground, idle playback and released lease. This attempt contributed no timed inputs.

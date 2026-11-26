@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { coldLaunch } from "../cold.mjs";
+import { installed, lease, recoverLease } from "../lab.mjs";
 import { catalogTitle, title } from "../../shelf/shared/shelf.ts";
 import { holdRight } from "../held.mjs";
 import { state } from "../holdout/replay.mjs";
@@ -143,11 +148,6 @@ test("public catalog cold launch waits for the enabled card after the first Righ
   );
 });
 
-import { installed, lease } from "../lab.mjs";
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
-
 test("installer receipt binds both checksum and byte count", () => {
   const want = { md5: "a".repeat(32), bytes: Buffer.alloc(1234) };
   const receipt = "Currently Installed Application: " + want.md5 + " zip file (1,234 bytes)";
@@ -166,5 +166,29 @@ test("independent lab clients contend for the same physical device", () => {
     lease(temp, "device1234")();
   } finally {
     rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test("a retained lease is exclusive and retires only after verified restoration", () => {
+  const directory = mkdtempSync(join(tmpdir(), "roku-retained-lease-"));
+  const serial = "demo-ultra-01";
+  const file = join(directory, createHash("sha256").update(serial).digest("hex") + ".lock");
+  const runId = randomUUID();
+  const retain = (pid) =>
+    writeFileSync(file, JSON.stringify({ runId, pid, started: new Date().toISOString() }));
+  try {
+    retain(process.pid);
+    assert.throws(() => recoverLease(directory, serial, runId), /owner is still running/);
+    retain(0x7fffffff);
+    assert.throws(() => recoverLease(directory, serial, randomUUID()), /different device lease/);
+    const close = recoverLease(directory, serial, runId);
+    assert.throws(() => recoverLease(directory, serial, runId), { code: "EEXIST" });
+    close(false);
+    assert.equal(existsSync(file), true);
+    recoverLease(directory, serial, runId)(true);
+    assert.equal(existsSync(file), false);
+    assert.equal(existsSync(file + ".recovering"), false);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });

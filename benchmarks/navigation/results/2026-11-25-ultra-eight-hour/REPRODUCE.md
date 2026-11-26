@@ -63,3 +63,24 @@ node benchmarks/navigation/verify-restoration.mjs "$ROLLBACK" "$STAGE/terminal-r
 ```
 
 See the prior [Ultra reproduction notes](../2026-11-25-ultra-parity/REPRODUCE.md) for exact comparison manifest formats, field probe generation, CPU profiles, correctness journeys, recovery, and repeated-navigation resource samples.
+
+## Mounted binding trial and first-input diagnostic
+
+The private campaign evidence directory contains `mounted-dependencies/runtime.patch`, `mounted-dependencies/ordering-test.patch`, exact archive and ZIPs, and marked field proofs. To rebuild the trial from `ceb6b54` use `git apply` with both patches in a fresh producer. Keep the shelf compiler settings above for the score. The unmarked comparisons use the same `warm` and `holdout-timing` recipes with the trial ZIPs. Use a separate `warm-fields` and `holdout-fields` replay of the corresponding field probes. The runtime trial failed the independent catalog screen.
+
+Use `holdout-startup` for the diagnostic only, with a fresh destination each time. It applies the same native Route 1 readiness predicate and sends two Downs. Set `ROKU_HOLDOUT_STARTUP_NOOP_UP=1` to insert an Up that must keep Route 1. The delay is measured from the host readiness observation to first Down and includes the optional Up. The launch timing includes the SDK recorder setup and polling. Host timing and Perfetto device-clock timing are separate.
+
+```sh
+ROKU_HOLDOUT_STARTUP_DELAY_MS=240 ROKU_HOLDOUT_STARTUP_NOOP_UP=1 \
+  node benchmarks/navigation/lab.mjs holdout-startup react "$PRIOR/control-holdout.zip" "$ROLLBACK" "$STAGE/first-down-probe" \
+    --restore-dev --rk "$RK" --processor "$TRACE_PROCESSOR"
+python3 benchmarks/navigation/holdout_startup.py "$STAGE/first-down-probe/journey"
+```
+
+If a lab run retained its lease after a failed restoration, allow the runner to exit. Use the failed fixture ZIP, the exact original ZIP, and that run's UUID from its retained lease entry. Recovery uses the same lab installer and checks, has no navigation journey, and takes its own recovery claim while retaining the original shared lease until native restoration passes.
+
+```sh
+node benchmarks/navigation/lab.mjs holdout-startup react "$PRIOR/control-holdout.zip" "$ROLLBACK" "$STAGE/recover-original" \
+  --restore-dev --recover-run="$FAILED_RUN_ID"
+node benchmarks/navigation/verify-restoration.mjs "$ROLLBACK" "$STAGE/recovery-verification.json"
+```

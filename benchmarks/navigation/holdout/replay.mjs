@@ -48,6 +48,11 @@ export function state(xml) {
   return { developer: /<plugin\b[^>]*\bid="dev"/.test(screen), cards, focus, title, clipY };
 }
 
+export function inWindow(s, id) {
+  const card = s.cards.find((c) => c.id === id);
+  return card?.image && card.y >= s.clipY && card.y + 96 <= s.clipY + 288 && s.cards.length < 48;
+}
+
 async function run(zip, receipt, output) {
   mkdirSync(output, { mode: 0o700 });
   const timed = process.env.ROKU_HOLDOUT_TIMED === "1";
@@ -84,12 +89,6 @@ async function run(zip, receipt, output) {
       writeFileSync(join(output, "failure.xml"), xml);
       throw Error("No matching native state for " + id);
     }
-    const inWindow = (s, id) => {
-      const card = s.cards.find((c) => c.id === id);
-      return (
-        card?.image && card.y >= s.clipY && card.y + 96 <= s.clipY + 288 && s.cards.length < 48
-      );
-    };
     await step(null, "route-1", (s) => inWindow(s, "route-1"));
     for (let i = 2; i <= 8; i++) await step("Down", "route-" + i, (s) => inWindow(s, "route-" + i));
     const y = result.steps.at(-1).card.y;

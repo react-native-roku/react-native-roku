@@ -48,7 +48,7 @@ export function installed(html, expected) {
   return new RegExp("\\b" + expected.bytes.length + "\\b").test(normalized);
 }
 
-export function lease(directory, serial) {
+function leasePath(directory, serial) {
   assert.match(serial, /^[\da-z-]{8,128}$/i);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const stat = lstatSync(directory);
@@ -56,16 +56,59 @@ export function lease(directory, serial) {
     stat.isDirectory() && (!process.getuid || stat.uid === process.getuid()),
     "Unsafe lease directory",
   );
-  const path = join(directory, hash(serial.toLowerCase()) + ".lock");
+  return join(directory, hash(serial.toLowerCase()) + ".lock");
+}
+
+function removeOwnedFile(path, value) {
+  assert.equal(readFileSync(path, "utf8"), value, "Device lease ownership changed");
+  unlinkSync(path);
+}
+
+export function lease(directory, serial) {
+  const path = leasePath(directory, serial);
   const value = JSON.stringify({
     runId: randomUUID(),
     pid: process.pid,
     started: new Date().toISOString(),
   });
   writeFileSync(path, value, { flag: "wx", mode: 0o600 });
-  return () => {
+  return () => removeOwnedFile(path, value);
+}
+
+export function recoverLease(directory, serial, runId) {
+  const path = leasePath(directory, serial);
+  const stat = lstatSync(path);
+  assert.ok(
+    stat.isFile() && (!process.getuid || stat.uid === process.getuid()),
+    "Unsafe device lease",
+  );
+  const value = readFileSync(path, "utf8");
+  const owner = JSON.parse(value);
+  assert.equal(owner.runId, runId, "Refusing to recover a different device lease");
+  assert.ok(
+    typeof owner.started === "string" && Number.isInteger(owner.pid) && owner.pid > 1,
+    "The retained lease was not created by the navigation lab",
+  );
+  assert.throws(
+    () => process.kill(owner.pid, 0),
+    { code: "ESRCH" },
+    "The prior owner is still running",
+  );
+  const recoveryPath = path + ".recovering";
+  const token = randomUUID();
+  writeFileSync(recoveryPath, token, { flag: "wx", mode: 0o600 });
+  try {
     assert.equal(readFileSync(path, "utf8"), value, "Device lease ownership changed");
-    unlinkSync(path);
+  } catch (error) {
+    removeOwnedFile(recoveryPath, token);
+    throw error;
+  }
+  return (restored) => {
+    try {
+      if (restored) removeOwnedFile(path, value);
+    } finally {
+      removeOwnedFile(recoveryPath, token);
+    }
   };
 }
 
@@ -86,10 +129,19 @@ async function until(operation, timeout = 30000) {
 async function main() {
   const [scenario, renderer, zip, rollback, output, ...extra] = process.argv.slice(2);
   const restoreDev = extra.includes("--restore-dev");
+  const recoverOption = extra.find((option) => option.startsWith("--recover-run="));
+  const recoverRun = recoverOption?.slice("--recover-run=".length);
+  if (recoverOption) {
+    assert.match(recoverRun, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    assert.ok(restoreDev, "Recovery requires --restore-dev");
+  }
   const homeBeforeLaunch = extra.includes("--home-before-launch");
   const captureCpuProfile = extra.includes("--cpu-profile");
   const captureHeap = extra.includes("--heap-snapshot");
-  assert.ok(!captureCpuProfile || scenario === "warm", "--cpu-profile applies to warm replays");
+  assert.ok(
+    !captureCpuProfile || scenario === "warm" || scenario === "holdout-startup",
+    "--cpu-profile applies to warm and holdout-startup replays",
+  );
   assert.ok(!captureHeap || scenario === "catalog", "--heap-snapshot applies to catalog replays");
   const host = process.env.ROKU_BENCHMARK_HOST,
     directory = process.env.ROKU_LEASE_DIR;
@@ -132,7 +184,9 @@ async function main() {
   mkdirSync(folder, { mode: 0o700 });
   const save = (name, content) =>
     writeFileSync(join(folder, name), content, { flag: "wx", mode: 0o600 });
-  const release = lease(directory, serial);
+  const release = recoverRun
+    ? recoverLease(directory, serial, recoverRun)
+    : lease(directory, serial);
   let profiler;
   const matches = async (want) =>
     installed(await (await installer.fetchRoute("plugin_install")).text(), want);
@@ -198,7 +252,12 @@ async function main() {
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
   try {
-    assert.ok(await matches(original), "Rollback ZIP differs from installed channel");
+    assert.ok(
+      (await matches(original)) || (recoverRun && (await matches(fixture))),
+      recoverRun
+        ? "Installed ZIP differs from the failed launch and rollback"
+        : "Rollback ZIP differs from installed channel",
+    );
     assert.ok(await idle(), "Device has an active media session");
     const initialXml = await client.query("active-app");
     initial = parseActiveApp(initialXml);
@@ -206,9 +265,14 @@ async function main() {
       initial.id === "dev" || /<app\b[^>]*\btype="home"/i.test(initialXml),
       "Use Home or the idle original developer channel",
     );
-    if (initial.id === "dev") assert.equal(initial.name, original.title);
+    if (initial.id === "dev")
+      assert.ok(
+        initial.name === original.title || (recoverRun && initial.name === fixture.title),
+        "Unexpected foreground developer ZIP",
+      );
     if (interrupted) throw Error("Interrupted");
     touched = true;
+    if (recoverRun) return;
     if (extra.includes("--reboot-before")) {
       const uptime = (xml) => Number(/<uptime>(\d+)<\/uptime>/.exec(xml)?.[1]);
       const previous = uptime(facts);
@@ -243,8 +307,10 @@ async function main() {
     const diagnostics =
       process.env.ROKU_STARTUP_DIAGNOSTICS === "1" ? captureRokuDiagnostics(host) : null;
     let lastTree;
+    let startupLaunchNs;
     try {
       if (diagnostics) await diagnostics.ready;
+      if (scenario === "holdout-startup") startupLaunchNs = process.hrtime.bigint().toString();
       await transition(
         "Fresh launch",
         () => client.launch(),
@@ -325,7 +391,13 @@ async function main() {
             ].includes(arg),
         ),
       ],
-      { stdio: "inherit", detached: true },
+      {
+        stdio: "inherit",
+        detached: true,
+        ...(startupLaunchNs && {
+          env: { ...process.env, ROKU_HOLDOUT_STARTUP_LAUNCH_NS: startupLaunchNs },
+        }),
+      },
     );
     const code = await new Promise((res, rej) => {
       child.once("error", rej);
@@ -388,8 +460,10 @@ async function main() {
     } finally {
       process.off("SIGINT", stop);
       process.off("SIGTERM", stop);
-      if (!touched || restored) release();
-      else console.error("Restoration unverified. The device lease is retained for recovery.");
+      if (recoverRun) release(restored);
+      else if (!touched || restored) release();
+      if ((touched || recoverRun) && !restored)
+        console.error("Restoration unverified. The device lease is retained for recovery.");
     }
   }
 }

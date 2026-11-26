@@ -19,7 +19,14 @@ assert.ok(
 );
 assert.ok(
   deep ||
-    ["warm", "warm-fields", "navigation-burst", "holdout", "holdout-fields"].includes(scenario),
+    [
+      "warm",
+      "warm-fields",
+      "navigation-burst",
+      "holdout",
+      "holdout-fields",
+      "holdout-startup",
+    ].includes(scenario),
   "Unknown trace scenario",
 );
 const burst = scenario === "navigation-burst";
@@ -67,7 +74,7 @@ try {
   const replayPath = deep
     ? "../navigation/deep/" + deep
     : holdout
-      ? "../navigation/holdout/replay.mjs"
+      ? `../navigation/holdout/${scenario === "holdout-startup" ? "startup-replay" : "replay"}.mjs`
       : burst
         ? "../navigation/burst.mjs"
         : "replay.mjs";
