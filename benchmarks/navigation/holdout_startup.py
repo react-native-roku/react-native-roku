@@ -67,6 +67,7 @@ def measure_startup(path):
         results.append(row)
     return {
         "fixtureSha256": replay["sha256"], "requestedDelayMs": replay["requestedDelayMs"],
+        **({"readinessPollMs": replay["readinessPollMs"]} if "readinessPollMs" in replay else {}),
         "warmWithUp": replay["warmWithUp"],
         "hostLaunchToReadyObservationMs": replay["launchToReadyObservationMs"],
         "priorSubmissionsDuringCapture": len(prior_transactions),

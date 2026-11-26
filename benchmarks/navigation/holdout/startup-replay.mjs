@@ -8,12 +8,23 @@ import { inWindow, state } from "./replay.mjs";
 const [zip, receipt, output] = process.argv.slice(2);
 const launch = BigInt(process.env.ROKU_HOLDOUT_STARTUP_LAUNCH_NS ?? "0");
 const delay = Number(process.env.ROKU_HOLDOUT_STARTUP_DELAY_MS ?? 0);
+const pollInterval = Number(process.env.ROKU_HOLDOUT_STARTUP_POLL_MS ?? 70);
 const warmWithUp = process.env.ROKU_HOLDOUT_STARTUP_NOOP_UP === "1";
 assert.ok(launch > 0n, "Use the package lab holdout-startup scenario");
 assert.ok(Number.isInteger(delay) && delay >= 0 && delay <= 5000, "Invalid first Down delay");
+assert.ok(
+  Number.isSafeInteger(pollInterval) && pollInterval > 0,
+  "Invalid readiness poll interval",
+);
 const elapsed = (from, to) => Number(to - from) / 1e6;
 mkdirSync(output, { mode: 0o700 });
-const result = { workload: "holdout-startup", requestedDelayMs: delay, warmWithUp, steps: [] };
+const result = {
+  workload: "holdout-startup",
+  requestedDelayMs: delay,
+  readinessPollMs: pollInterval,
+  warmWithUp,
+  steps: [],
+};
 try {
   const { client, sha256 } = await fixture(zip, receipt, process.env.ROKU_BENCHMARK_HOST);
   result.sha256 = sha256;
@@ -44,7 +55,7 @@ try {
         writeFileSync(join(output, result.steps.length + ".xml"), xml, { flag: "wx" });
         return observed;
       }
-      await wait(70);
+      await wait(pollInterval);
     } while (performance.now() < deadline);
     writeFileSync(join(output, "failure.xml"), xml, { flag: "wx" });
     throw Error(`No matching native state for ${id}`);

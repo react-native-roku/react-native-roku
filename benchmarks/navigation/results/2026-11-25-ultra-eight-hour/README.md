@@ -116,6 +116,10 @@ The unoptimized AOT trial compiled the exact JavaScript bytes present in its fre
 
 **Hypothesis before implementation.** After Yoga computes a 34-node expansion, the probe spends about 10.7 ms reading and releasing the tree. The pinned `yoga-layout-prebuilt` 1.10.0 binding's `free()` detaches the freed node from its parent. An independent host probe verified that behavior with nested attached nodes. Use its existing ownership operation directly for every allocated node in reverse order, preserving releases for failed or partial trees. This removes two binding calls per attached node and uses no retained state. Measure rectangle reads and release separately before considering it in combination with any construction or geometry change. [Yoga upstream node release](https://github.com/react/yoga/blob/v1.19.0/yoga/Yoga.cpp#L249)
 
+### Stock Hermes bytecode admission
+
+**Hypothesis before building.** The unoptimized bytecode diagnostic failed before Scene readiness twice. A sibling produced by the pinned SDK's stock bytecode compiler can distinguish a limitation of that earlier optimization setting from failure in the ordinary bytecode route. Check that the new member was generated from the same exact JavaScript before installing it. If the stock image launches, use a separate first-input diagnostic and include launch readiness. The scored React and Solid archives keep their original compiler modes.
+
 ## Wrapped-line search screen
 
 The host regression preserved the same three lines and dropped width calls from 20 to 15. Another 64,800 output comparisons matched the original algorithm, including surrogate pairs, whitespace, ellipsis, negative letter spacing and nonmonotone synthetic metrics. Marked runs verified all required shelf and catalog fields. On the shelf, 30 marked moves aligned and native width calls fell from 177 on the prior control to 96 on the trial. Stationary-wrap medians fell from 4.72 to 3.46 ms in native width and from 7.97 to 6.60 ms in field preparation. These are measurements from separate marked launches.
@@ -211,3 +215,25 @@ The separate native field proof passed all 30 shelf moves. The trial's marked id
 | Trial then control |                    +0.47 ms |           29.41 / 34.42 |         28.64 / 36.50 |
 
 All 120 unmarked shelf moves scored. Matched same-build variation was 2.12 ms for control and 2.55 ms for the trial. The trial fell within variation and p95 switched direction. The independent packed catalog remains available for replay. The trial ended at the shelf screen.
+
+## Startup layout screens
+
+The fixed horizontal-row change retained five existing groups in each marked expansion. It allocated 24 Yoga nodes and spent 81–82 ms in field preparation. The fresh-node style change still allocated 34 nodes, cut tree construction from about 20 ms to 14–15 ms, and spent about 95 ms in preparation. Removing the redundant detach calls cut Yoga release from 8.21 ms to 2.70 ms in a separate marked pair. Computation remained about 59 ms, and reading the rectangles stayed about 2.7 ms.
+
+| Trial                 | Immediate first apply saving, two orders | Paced matched swap saving, two orders | Trial paced p95, two orders | Control paced p95, two orders |
+| --------------------- | ---------------------------------------: | ------------------------------------: | --------------------------: | ----------------------------: |
+| Fixed horizontal rows |                       +14.16 / −26.50 ms |                      −1.44 / −2.04 ms |               57.44 / 55.37 |                 56.00 / 53.33 |
+| Fresh Yoga node style |                       −13.42 / +13.45 ms |                      −0.35 / −1.89 ms |               49.03 / 60.48 |                 54.48 / 46.83 |
+| Yoga release calls    |                                        — |                      −4.06 / −1.24 ms |               57.82 / 51.86 |                 57.63 / 54.18 |
+
+Each trial scored 28 of 28 paced Downs against its own verified native-field proof. The trials failed the repeatability gate. Immediate input and host-observed destination timing were mixed for both scenarios that had paired immediate launches. In the full SDK flow, the release trial remained 4.55 and 1.96 ms slower on the matched later-Down interval from first apply to required submission. The later apply-to-render and render-to-swap intervals stayed within 0.03 ms in both orders at the matched median. An extra first Select transport sample was unlinked in one fixed-row control. That diagnostic exclusion did not remove a paced Down from the comparison.
+
+## Startup timing conditions
+
+The stock SDK bytecode build contained the same exact JavaScript as the ordinary sibling. Its installer verified the upload and the run expired before a native Scene or any input. The console capture had no lines. The original channel was restored. Both tested bytecode builds left the device's source compilation policy unresolved.
+
+Four exact React launches compared 70 and 25 ms readiness polling. The faster poll observed the first destination 156 and 69 ms earlier on the host. It sent the key to the program thread 103 and 120 ms earlier relative to key-down, while the device first apply took 30 and 13 ms longer from key-down. The marked startup traces show separate overlap and first-use costs that explain why the measured interval can shift. This was a diagnostic perturbation of the observation cadence. The standard paced cohort retained its original input schedule.
+
+The secondary exact-control repeatability check uses 14 shelf launches and 16 holdout launches. The median of the matched absolute pairwise differences was 3.39 ms for the shelf and 2.30 ms for the holdout. For holdout first Down it was 2.68 ms, with a 9.57 ms 95th percentile across pairwise differences. These comparisons reuse launches to describe variation. The trial decisions use the originally paired launches.
+
+A separate exact shelf probe matched all 30 moves. Each move called font identity five times, which took 0.15 ms at the median. The five font lookups took 0.20 ms and the three metrics calls took 0.23 ms, with nested calls included in the respective spans. No measured move invoked font preparation. The probe moved the matched median swap 1.11 ms later than an unmarked launch. Font identity is a smaller source of work than the native width measurements seen on wrapping titles.

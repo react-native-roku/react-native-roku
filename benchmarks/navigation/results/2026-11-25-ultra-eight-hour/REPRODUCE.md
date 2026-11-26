@@ -131,3 +131,5 @@ PYTHONPATH=benchmarks/navigation python3 "$DETAIL/compare-startup.py" \
 ```
 
 The layout probe works from the marked preparations of each exact archive. `layout-window.py` verifies the installed ZIP and captures every solve during the first five-to-seven-row expansion, including a fallback solve if one occurs. `compare-startup.py` verifies both launch orders and restores the startup scores from raw traces. Host-observed readiness and destination timing include recorder setup and ECP polling. The device first-focus apply and provisional last-apply swap use separate boundaries.
+
+The optional `ROKU_HOLDOUT_STARTUP_POLL_MS` setting applies only to `holdout-startup`. Leaving it unset uses 70 ms. The comparison under `startup-diagnostics/readiness-poll-pairs.json` pairs exact 70 and 25 ms launches against the same native Route 1 predicate. Ordinary paced holdout comparisons use the default replay. Their full device phases, including the first eligible render start and swap, are exported by `holdout-compare.py` from the saved attribution flows.
