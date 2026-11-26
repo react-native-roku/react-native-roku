@@ -1,0 +1,559 @@
+{
+  "afterVerifiedReboot": {
+    "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+    "requestedDelayMs": 1500,
+    "readinessPollMs": 70,
+    "warmWithUp": false,
+    "hostLaunchToReadyObservationMs": 7448.60275,
+    "priorSubmissionsDuringCapture": 11,
+    "lastPriorApplyToFirstKeyMs": 1483.0573,
+    "steps": [
+      {
+        "key": "Down",
+        "destination": "route-2",
+        "hostReadyToCommandMs": 1501.647334,
+        "bridgeMs": {
+          "field": 0.6748,
+          "send": 2.0437,
+          "receive": 2.1071,
+          "end": 28.5448
+        },
+        "hostLaunchToObservationMs": 8998.2675,
+        "deviceFocusMs": {
+          "start": 28.4215,
+          "commit": 28.6099,
+          "applyStart": 28.6706,
+          "apply": 28.8203
+        },
+        "programReceiveToFocusSubmitMs": 26.5028,
+        "focusTransactionStartToCommitMs": 0.1884,
+        "appliesBeforeKeyLinkedFocus": [],
+        "nativeApplies": 2,
+        "lastApplyMs": 50.9961,
+        "lastApplyDiagnosticSwapMs": 51.7906
+      },
+      {
+        "key": "Down",
+        "destination": "route-3",
+        "hostReadyToCommandMs": 1792.677209,
+        "bridgeMs": {
+          "field": 0.598,
+          "send": 1.8105,
+          "receive": 1.8903,
+          "end": 3.0342
+        },
+        "hostLaunchToObservationMs": 9289.702709,
+        "deviceFocusMs": {
+          "start": 2.8755,
+          "commit": 3.1204,
+          "applyStart": 3.2541,
+          "apply": 3.4694
+        },
+        "programReceiveToFocusSubmitMs": 1.2301,
+        "focusTransactionStartToCommitMs": 0.2449,
+        "appliesBeforeKeyLinkedFocus": [],
+        "nativeApplies": 2,
+        "lastApplyMs": 29.0549,
+        "lastApplyDiagnosticSwapMs": 29.7876
+      }
+    ],
+    "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+    "firstVisibleHighlight": "UNMEASURED"
+  },
+  "idleMarked": {
+    "identity": {
+      "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "markedZipSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
+      "changed": [
+        "source/compiled/index.js"
+      ]
+    },
+    "startup": {
+      "fixtureSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
+      "requestedDelayMs": 1500,
+      "readinessPollMs": 70,
+      "warmWithUp": false,
+      "hostLaunchToReadyObservationMs": 7598.328167,
+      "priorSubmissionsDuringCapture": 11,
+      "lastPriorApplyToFirstKeyMs": 1422.3265,
+      "steps": [
+        {
+          "key": "Down",
+          "destination": "route-2",
+          "hostReadyToCommandMs": 1501.752041,
+          "bridgeMs": {
+            "field": 0.4638,
+            "send": 1.4163,
+            "receive": 1.4661,
+            "end": 24.9995
+          },
+          "hostLaunchToObservationMs": 9153.528667,
+          "deviceFocusMs": {
+            "start": 24.8174,
+            "commit": 25.062,
+            "applyStart": 25.8823,
+            "apply": 25.9856
+          },
+          "programReceiveToFocusSubmitMs": 23.5959,
+          "focusTransactionStartToCommitMs": 0.2446,
+          "appliesBeforeKeyLinkedFocus": [],
+          "nativeApplies": 2,
+          "lastApplyMs": 48.4687,
+          "lastApplyDiagnosticSwapMs": 49.2748
+        },
+        {
+          "key": "Down",
+          "destination": "route-3",
+          "hostReadyToCommandMs": 1796.107916,
+          "bridgeMs": {
+            "field": 0.6314,
+            "send": 1.8385,
+            "receive": 1.9042,
+            "end": 3.8953
+          },
+          "hostLaunchToObservationMs": 9445.154292,
+          "deviceFocusMs": {
+            "start": 3.6733,
+            "commit": 4.3319,
+            "applyStart": 4.4868,
+            "apply": 4.6997
+          },
+          "programReceiveToFocusSubmitMs": 2.4276,
+          "focusTransactionStartToCommitMs": 0.6586,
+          "appliesBeforeKeyLinkedFocus": [],
+          "nativeApplies": 2,
+          "lastApplyMs": 27.9422,
+          "lastApplyDiagnosticSwapMs": 28.6405
+        }
+      ],
+      "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+      "firstVisibleHighlight": "UNMEASURED"
+    },
+    "moves": [
+      {
+        "key": "down",
+        "deviceKeyToJsDeliveryMs": 5.579,
+        "sdkReceiptToJsDeliveryMs": 4.1129,
+        "phaseDurationsMs": {
+          "key.delivery -> key.session": 2.7949,
+          "key.session -> key.normalized": 0.0394,
+          "key.normalized -> key.adapter": 0.0256,
+          "key.adapter -> key.application": 0.0256,
+          "key.application -> input.dispatch": 2.6617,
+          "input.dispatch -> input.direction": 2.9564,
+          "input.direction -> react.sync.enter": 0.0325,
+          "react.sync.enter -> react.sync.batch": 0.0247,
+          "react.sync.batch -> input.observers": 2.8447,
+          "input.observers -> input.afterObservers": 0.0648,
+          "input.afterObservers -> focus.search": 2.9398,
+          "focus.search -> focus.request": 4.6485,
+          "focus.request -> key.return": 0.3361
+        }
+      },
+      {
+        "key": "down",
+        "deviceKeyToJsDeliveryMs": 2.0966,
+        "sdkReceiptToJsDeliveryMs": 0.1924,
+        "phaseDurationsMs": {
+          "key.delivery -> key.session": 0.0499,
+          "key.session -> key.normalized": 0.0422,
+          "key.normalized -> key.adapter": 0.0403,
+          "key.adapter -> key.application": 0.0341,
+          "key.application -> input.dispatch": 0.0341,
+          "input.dispatch -> input.direction": 0.0444,
+          "input.direction -> react.sync.enter": 0.0635,
+          "react.sync.enter -> react.sync.batch": 0.0422,
+          "react.sync.batch -> input.observers": 0.0431,
+          "input.observers -> input.afterObservers": 0.0377,
+          "input.afterObservers -> focus.search": 0.0453,
+          "focus.search -> focus.request": 0.9496,
+          "focus.request -> key.return": 0.3288
+        }
+      }
+    ]
+  },
+  "primedWithBoundaryUpMarked": {
+    "identity": {
+      "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "markedZipSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
+      "changed": [
+        "source/compiled/index.js"
+      ]
+    },
+    "startup": {
+      "fixtureSha256": "2adb9b2ab4c7276b0fcfd064dd02c3ed90a64172fd4264906437d84441efbd9b",
+      "requestedDelayMs": 240,
+      "readinessPollMs": 70,
+      "warmWithUp": true,
+      "hostLaunchToReadyObservationMs": 7506.39025,
+      "priorSubmissionsDuringCapture": 9,
+      "lastPriorApplyToFirstKeyMs": 28.0602,
+      "steps": [
+        {
+          "key": "Up",
+          "destination": "route-1",
+          "hostReadyToCommandMs": 0.321416,
+          "bridgeMs": {
+            "field": 0.5956,
+            "send": 1.5733,
+            "receive": 18.2413,
+            "end": 42.4156
+          },
+          "hostLaunchToObservationMs": 7556.41675
+        },
+        {
+          "key": "Down",
+          "destination": "route-2",
+          "hostReadyToCommandMs": 241.68225,
+          "bridgeMs": {
+            "field": 0.419,
+            "send": 1.1397,
+            "receive": 1.1817,
+            "end": 2.5072
+          },
+          "hostLaunchToObservationMs": 7795.394666,
+          "deviceFocusMs": {
+            "start": 2.3477,
+            "commit": 2.5621,
+            "applyStart": 2.6257,
+            "apply": 2.7861
+          },
+          "programReceiveToFocusSubmitMs": 1.3804,
+          "focusTransactionStartToCommitMs": 0.2145,
+          "appliesBeforeKeyLinkedFocus": [],
+          "nativeApplies": 2,
+          "lastApplyMs": 24.6892,
+          "lastApplyDiagnosticSwapMs": 25.6332
+        },
+        {
+          "key": "Down",
+          "destination": "route-3",
+          "hostReadyToCommandMs": 533.215125,
+          "bridgeMs": {
+            "field": 0.637,
+            "send": 1.7583,
+            "receive": 1.8249,
+            "end": 3.8436
+          },
+          "hostLaunchToObservationMs": 8090.403083,
+          "deviceFocusMs": {
+            "start": 3.6319,
+            "commit": 3.9256,
+            "applyStart": 4.0269,
+            "apply": 4.2648
+          },
+          "programReceiveToFocusSubmitMs": 2.1007,
+          "focusTransactionStartToCommitMs": 0.2937,
+          "appliesBeforeKeyLinkedFocus": [],
+          "nativeApplies": 2,
+          "lastApplyMs": 28.5213,
+          "lastApplyDiagnosticSwapMs": 29.2634
+        }
+      ],
+      "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+      "firstVisibleHighlight": "UNMEASURED"
+    },
+    "moves": [
+      {
+        "key": "up",
+        "deviceKeyToJsDeliveryMs": 21.8176,
+        "sdkReceiptToJsDeliveryMs": 3.5763,
+        "phaseDurationsMs": {
+          "key.delivery -> key.session": 2.9236,
+          "key.session -> key.normalized": 0.0444,
+          "key.normalized -> key.adapter": 0.0272,
+          "key.adapter -> key.application": 0.0251,
+          "key.application -> input.dispatch": 2.8608,
+          "input.dispatch -> input.direction": 3.264,
+          "input.direction -> react.sync.enter": 0.0541,
+          "react.sync.enter -> react.sync.batch": 0.026,
+          "react.sync.batch -> input.observers": 3.208,
+          "input.observers -> input.afterObservers": 0.0482,
+          "input.afterObservers -> focus.search": 3.1853,
+          "focus.search -> key.return": 4.8926
+        }
+      },
+      {
+        "key": "down",
+        "deviceKeyToJsDeliveryMs": 1.3407,
+        "sdkReceiptToJsDeliveryMs": 0.159,
+        "phaseDurationsMs": {
+          "key.delivery -> key.session": 0.0487,
+          "key.session -> key.normalized": 0.0284,
+          "key.normalized -> key.adapter": 0.0212,
+          "key.adapter -> key.application": 0.0204,
+          "key.application -> input.dispatch": 0.0213,
+          "input.dispatch -> input.direction": 0.0313,
+          "input.direction -> react.sync.enter": 0.0236,
+          "react.sync.enter -> react.sync.batch": 0.0241,
+          "react.sync.batch -> input.observers": 0.0263,
+          "input.observers -> input.afterObservers": 0.0229,
+          "input.afterObservers -> focus.search": 0.0305,
+          "focus.search -> focus.request": 0.5526,
+          "focus.request -> key.return": 0.2985
+        }
+      },
+      {
+        "key": "down",
+        "deviceKeyToJsDeliveryMs": 2.0243,
+        "sdkReceiptToJsDeliveryMs": 0.1994,
+        "phaseDurationsMs": {
+          "key.delivery -> key.session": 0.0498,
+          "key.session -> key.normalized": 0.0874,
+          "key.normalized -> key.adapter": 0.0365,
+          "key.adapter -> key.application": 0.0334,
+          "key.application -> input.dispatch": 0.0344,
+          "input.dispatch -> input.direction": 0.0472,
+          "input.direction -> react.sync.enter": 0.0378,
+          "react.sync.enter -> react.sync.batch": 0.0393,
+          "react.sync.batch -> input.observers": 0.0428,
+          "input.observers -> input.afterObservers": 0.0373,
+          "input.afterObservers -> focus.search": 0.0473,
+          "focus.search -> focus.request": 0.9621,
+          "focus.request -> key.return": 0.3379
+        }
+      }
+    ]
+  },
+  "firstDetailedAttempt": {
+    "status": "stopped before native Scene readiness",
+    "restoration": {
+      "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+      "installed": true,
+      "foreground": "rollback",
+      "playbackClosed": true
+    }
+  },
+  "pacedCollectionBody": {
+    "identity": {
+      "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "markedZipSha256": "9a8b4cd5e38531f80d48603421eeec455bfb46e2cb335c0521273a5b5cfd31d1",
+      "changed": [
+        "source/compiled/index.js"
+      ]
+    },
+    "moves": [
+      {
+        "destination": "route-2",
+        "rendererCommitWindowMs": 21.898334,
+        "requiredSwapMs": 54.39,
+        "collectionCalls": [
+          {
+            "mounted": [
+              0,
+              7
+            ],
+            "frameCount": 48,
+            "phasesMs": {
+              "hookAndContractChecks": 0.156556,
+              "keysAndInset": 0.233481,
+              "layoutFrames": 0.386148,
+              "rangeSelection": 0.176185,
+              "scrollAndEffects": 0.227926,
+              "hostCellElements": 0.409963
+            }
+          }
+        ],
+        "totalPhasesMs": {
+          "hookAndContractChecks": 0.156556,
+          "keysAndInset": 0.233481,
+          "layoutFrames": 0.386148,
+          "rangeSelection": 0.176185,
+          "scrollAndEffects": 0.227926,
+          "hostCellElements": 0.409963
+        }
+      },
+      {
+        "destination": "route-3",
+        "rendererCommitWindowMs": 22.244518,
+        "requiredSwapMs": 26.848259,
+        "collectionCalls": [
+          {
+            "mounted": [
+              0,
+              7
+            ],
+            "frameCount": 48,
+            "phasesMs": {
+              "hookAndContractChecks": 0.279333,
+              "keysAndInset": 0.422852,
+              "layoutFrames": 0.589741,
+              "rangeSelection": 0.298037,
+              "scrollAndEffects": 0.356926,
+              "hostCellElements": 0.662629
+            }
+          }
+        ],
+        "totalPhasesMs": {
+          "hookAndContractChecks": 0.279333,
+          "keysAndInset": 0.422852,
+          "layoutFrames": 0.589741,
+          "rangeSelection": 0.298037,
+          "scrollAndEffects": 0.356926,
+          "hostCellElements": 0.662629
+        }
+      },
+      {
+        "destination": "route-4",
+        "rendererCommitWindowMs": 24.819222,
+        "requiredSwapMs": 29.832926,
+        "collectionCalls": [
+          {
+            "mounted": [
+              0,
+              7
+            ],
+            "frameCount": 48,
+            "phasesMs": {
+              "hookAndContractChecks": 0.295259,
+              "keysAndInset": 0.381111,
+              "layoutFrames": 0.61226,
+              "rangeSelection": 0.272185,
+              "scrollAndEffects": 0.356926,
+              "hostCellElements": 0.659333
+            }
+          }
+        ],
+        "totalPhasesMs": {
+          "hookAndContractChecks": 0.295259,
+          "keysAndInset": 0.381111,
+          "layoutFrames": 0.61226,
+          "rangeSelection": 0.272185,
+          "scrollAndEffects": 0.356926,
+          "hostCellElements": 0.659333
+        }
+      },
+      {
+        "destination": "route-5",
+        "rendererCommitWindowMs": 24.719482,
+        "requiredSwapMs": 29.003852,
+        "collectionCalls": [
+          {
+            "mounted": [
+              0,
+              8
+            ],
+            "frameCount": 48,
+            "phasesMs": {
+              "hookAndContractChecks": 0.294186,
+              "keysAndInset": 0.383037,
+              "layoutFrames": 0.616851,
+              "rangeSelection": 0.275704,
+              "scrollAndEffects": 0.356037,
+              "hostCellElements": 0.720222
+            }
+          }
+        ],
+        "totalPhasesMs": {
+          "hookAndContractChecks": 0.294186,
+          "keysAndInset": 0.383037,
+          "layoutFrames": 0.616851,
+          "rangeSelection": 0.275704,
+          "scrollAndEffects": 0.356037,
+          "hostCellElements": 0.720222
+        }
+      },
+      {
+        "destination": "route-6",
+        "rendererCommitWindowMs": 23.115223,
+        "requiredSwapMs": 27.355371,
+        "collectionCalls": [
+          {
+            "mounted": [
+              0,
+              9
+            ],
+            "frameCount": 48,
+            "phasesMs": {
+              "hookAndContractChecks": 0.166518,
+              "keysAndInset": 0.228186,
+              "layoutFrames": 0.366963,
+              "rangeSelection": 0.170259,
+              "scrollAndEffects": 0.220111,
+              "hostCellElements": 0.451889
+            }
+          }
+        ],
+        "totalPhasesMs": {
+          "hookAndContractChecks": 0.166518,
+          "keysAndInset": 0.228186,
+          "layoutFrames": 0.366963,
+          "rangeSelection": 0.170259,
+          "scrollAndEffects": 0.220111,
+          "hostCellElements": 0.451889
+        }
+      },
+      {
+        "destination": "route-7",
+        "rendererCommitWindowMs": 26.467,
+        "requiredSwapMs": 29.803963,
+        "collectionCalls": [
+          {
+            "mounted": [
+              0,
+              10
+            ],
+            "frameCount": 48,
+            "phasesMs": {
+              "hookAndContractChecks": 0.161,
+              "keysAndInset": 0.231851,
+              "layoutFrames": 0.346149,
+              "rangeSelection": 0.188296,
+              "scrollAndEffects": 0.22263,
+              "hostCellElements": 0.490296
+            }
+          }
+        ],
+        "totalPhasesMs": {
+          "hookAndContractChecks": 0.161,
+          "keysAndInset": 0.231851,
+          "layoutFrames": 0.346149,
+          "rangeSelection": 0.188296,
+          "scrollAndEffects": 0.22263,
+          "hostCellElements": 0.490296
+        }
+      },
+      {
+        "destination": "route-8",
+        "rendererCommitWindowMs": 28.329703,
+        "requiredSwapMs": 31.653889,
+        "collectionCalls": [
+          {
+            "mounted": [
+              0,
+              11
+            ],
+            "frameCount": 48,
+            "phasesMs": {
+              "hookAndContractChecks": 0.163334,
+              "keysAndInset": 0.242333,
+              "layoutFrames": 0.347704,
+              "rangeSelection": 0.189481,
+              "scrollAndEffects": 0.221334,
+              "hostCellElements": 0.522592
+            }
+          }
+        ],
+        "totalPhasesMs": {
+          "hookAndContractChecks": 0.163334,
+          "keysAndInset": 0.242333,
+          "layoutFrames": 0.347704,
+          "rangeSelection": 0.189481,
+          "scrollAndEffects": 0.221334,
+          "hostCellElements": 0.522592
+        }
+      }
+    ],
+    "medianMsAcrossPacedMoves": {
+      "hookAndContractChecks": 0.166518,
+      "keysAndInset": 0.242333,
+      "layoutFrames": 0.386148,
+      "rangeSelection": 0.189481,
+      "scrollAndEffects": 0.227926,
+      "hostCellElements": 0.522592
+    },
+    "firstVisibleHighlight": "UNMEASURED",
+    "medianBodyMs": 1.6867779999999999
+  },
+  "firstVisibleHighlight": "UNMEASURED"
+}

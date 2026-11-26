@@ -1,0 +1,266 @@
+{
+  "firstVisibleHighlight": "UNMEASURED",
+  "clock": "host monotonic ECP observations",
+  "result": "The ordered public transfer cohort could not be compared after pre-input failures.",
+  "attempts": [
+    {
+      "label": "fixed-horizontal-row-public-cold-01-control",
+      "role": "control",
+      "requestedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": false,
+      "verifiedReboot": false,
+      "result": {
+        "workload": "public-catalog",
+        "clock": "host monotonic, ECP tree polling",
+        "firstVisibleHighlight": "UNMEASURED",
+        "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+        "initialTreeMs": 8122.7125,
+        "responsiveTreeMs": 8651.127583,
+        "firstInputToObservedMs": 525.8729999999996,
+        "pass": true
+      }
+    },
+    {
+      "label": "fixed-horizontal-row-public-cold-02-candidate",
+      "role": "fixed-horizontal-row",
+      "requestedZipSha256": "320ec9ce4386495b05fe3f0c16ef858c0e6672cafb906c7209302eb0f5e4c45d",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": false,
+      "verifiedReboot": false,
+      "result": {
+        "pass": false,
+        "status": "pre-input native Scene readiness timeout"
+      }
+    },
+    {
+      "label": "fixed-horizontal-row-public-cold-03-candidate",
+      "role": "fixed-horizontal-row",
+      "requestedZipSha256": "320ec9ce4386495b05fe3f0c16ef858c0e6672cafb906c7209302eb0f5e4c45d",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": false,
+      "verifiedReboot": false,
+      "console": {
+        "status": "connected",
+        "lines": 0,
+        "droppedLines": 0
+      },
+      "result": {
+        "pass": false,
+        "status": "pre-input native Scene readiness timeout"
+      }
+    },
+    {
+      "label": "fixed-horizontal-row-public-cold-04-control",
+      "role": "control",
+      "requestedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": false,
+      "verifiedReboot": false,
+      "console": {
+        "status": "connected",
+        "lines": 0,
+        "droppedLines": 0
+      },
+      "result": {
+        "pass": false,
+        "status": "pre-input native Scene readiness timeout"
+      }
+    },
+    {
+      "label": "yoga-node-style-public-cold-01-control",
+      "role": "control",
+      "requestedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": false,
+      "verifiedReboot": false,
+      "console": {
+        "status": "connected",
+        "lines": 0,
+        "droppedLines": 0
+      },
+      "result": {
+        "pass": false,
+        "status": "pre-input native Scene readiness timeout"
+      }
+    },
+    {
+      "label": "yoga-node-style-public-cold-02-candidate",
+      "role": "yoga-node-style",
+      "requestedZipSha256": "c2a8f80e3d80e1c27655401bb7e8207391b086757a670892ac17d6e4b241b3fd",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": false,
+      "verifiedReboot": false,
+      "console": {
+        "status": "connected",
+        "lines": 0,
+        "droppedLines": 0
+      },
+      "result": {
+        "pass": false,
+        "status": "pre-input native Scene readiness timeout"
+      }
+    },
+    {
+      "label": "yoga-node-style-public-cold-03-candidate",
+      "role": "yoga-node-style",
+      "requestedZipSha256": "c2a8f80e3d80e1c27655401bb7e8207391b086757a670892ac17d6e4b241b3fd",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": false,
+      "verifiedReboot": false,
+      "console": {
+        "status": "connected",
+        "lines": 0,
+        "droppedLines": 0
+      },
+      "result": {
+        "pass": false,
+        "status": "pre-input native Scene readiness timeout"
+      }
+    },
+    {
+      "label": "yoga-node-style-public-cold-04-control",
+      "role": "control",
+      "requestedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": false,
+      "verifiedReboot": false,
+      "console": {
+        "status": "connected",
+        "lines": 0,
+        "droppedLines": 0
+      },
+      "result": {
+        "pass": false,
+        "status": "pre-input native Scene readiness timeout"
+      }
+    },
+    {
+      "label": "public-catalog-clean-control",
+      "role": "control",
+      "requestedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": true,
+      "verifiedReboot": true,
+      "console": {
+        "status": "connected",
+        "lines": 0,
+        "droppedLines": 0
+      },
+      "result": {
+        "workload": "public-catalog",
+        "clock": "host monotonic, ECP tree polling",
+        "firstVisibleHighlight": "UNMEASURED",
+        "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+        "initialTreeMs": 8143.525792,
+        "responsiveTreeMs": 8669.235709,
+        "firstInputToObservedMs": 523.2889589999995,
+        "pass": true
+      }
+    },
+    {
+      "label": "fixed-horizontal-row-public-cold-clean",
+      "role": "fixed-horizontal-row",
+      "requestedZipSha256": "320ec9ce4386495b05fe3f0c16ef858c0e6672cafb906c7209302eb0f5e4c45d",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": true,
+      "verifiedReboot": false,
+      "console": {
+        "status": "connected",
+        "lines": 0,
+        "droppedLines": 0
+      },
+      "result": {
+        "workload": "public-catalog",
+        "clock": "host monotonic, ECP tree polling",
+        "firstVisibleHighlight": "UNMEASURED",
+        "sha256": "320ec9ce4386495b05fe3f0c16ef858c0e6672cafb906c7209302eb0f5e4c45d",
+        "pass": false,
+        "error": "Error: Cold launch did not reach expected Card 1"
+      }
+    },
+    {
+      "label": "yoga-node-style-public-cold-clean",
+      "role": "yoga-node-style",
+      "requestedZipSha256": "c2a8f80e3d80e1c27655401bb7e8207391b086757a670892ac17d6e4b241b3fd",
+      "verifiedInstallation": true,
+      "restored": {
+        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "installed": true,
+        "foreground": "rollback",
+        "playbackClosed": true
+      },
+      "cleanHomeSetup": true,
+      "verifiedReboot": false,
+      "console": {
+        "status": "connected",
+        "lines": 0,
+        "droppedLines": 0
+      },
+      "result": {
+        "pass": false,
+        "status": "pre-input native Scene readiness timeout"
+      }
+    }
+  ]
+}
