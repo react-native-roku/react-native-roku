@@ -85,3 +85,11 @@ The optional `mark-resource.py EXACT.zip MARKED.zip` probe reports the live
 SDK handle map and retired-handle observations from the marked channel. Replay
 that ZIP with `ROKU_CATALOG_RESOURCE_DIAGNOSTICS=1` to retain its console and
 Hermes heap samples beside the native inventories.
+
+After a leased `catalog --heap-snapshot` diagnostic, run
+`node --max-old-space-size=3072 benchmarks/catalog/heap-reachability.mjs HEAP_RUN`.
+The scorer follows the Hermes graph from its reported GC roots, omitting
+weak edges and inspector shortcuts. It checks the adapter's strong map
+and counts SDK wrappers whose HostObjects appear only under Hermes weak
+roots. Match those types against the corresponding detached SceneGraph
+subtrees. Compare RSS using the unmarked soak outside the inspector.
