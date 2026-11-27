@@ -829,6 +829,13 @@ is held.
 Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn` and
 `delayPressOut` are not accepted. `TouchableNativeFeedback` is not exported.
 
+### Unsupported core components
+
+`VirtualizedList`, `Switch`, `StatusBar` and `KeyboardAvoidingView` remain
+importable so interop libraries can register them, but rendering one fails with
+a message that suggests an alternative: FlatList, a Pressable toggle, nothing,
+or a plain View.
+
 ## Windowed collections
 
 `FlatList.extraData` updates the retained window with stable data/render-function

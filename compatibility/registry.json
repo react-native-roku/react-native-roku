@@ -81,7 +81,8 @@
         "src/react-native/flatListBatching.test.ts",
         "src/react-native/pressablePurity.test.ts",
         "src/react-native/textPress.test.ts",
-        "src/react-native/touchables.test.ts"
+        "src/react-native/touchables.test.ts",
+        "src/react-native/unsupported.test.ts"
       ],
       "scope": "React Native host subset, including committed RN/ARIA role/state/value/label semantics and English Audio Guide requests. TextInput publishes observed dialog edits, reconciles controlled formatting/rejection and fences reentrant or retired subscriptions; programmatic writes do not fabricate input changes. Observed editor selections reach onSelectionChange in UTF-16 offsets; SDK carets are collapsed and Canvas can observe ranges. Missing or retired observations do not infer a cursor; native ranges and programmatic selection remain unsupported. Keyboard.dismiss cancels the focused modal editor; keyboardDidHide requires an observed closure and follows accepted-text delivery. Missing/unshown/disposed closures do not fabricate hide, geometry or will/show events. Native accessibility traversal, speech completion/queue retirement, keyboard/focus/metrics/services require device qualification. AppRegistry registration only. Keyed vertical collections prioritize visible rows and batch offscreen additions with cancellable interaction-aware JS work; initialScrollIndex requires declared geometry and visible-position preservation respects its minimum index. Native scroll/performance remain device-pending. Authored ARIA current/invalid/popup state and explicit level/orientation/role descriptions reach committed host semantics and English focus/live requests. Native structural traversal and action delivery are not admitted by this metadata or speech profile."
     },
@@ -770,7 +771,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "unsupported",
+          "limitations": "Not supported on Roku yet. The Roku keyboard is a full-screen dialog, so a plain View is enough."
         },
         "Modal": {
           "members": [],
@@ -1007,7 +1009,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "unsupported",
+          "limitations": "Roku apps have no status bar."
         },
         "StyleSheet": {
           "members": [
@@ -1026,7 +1029,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "unsupported",
+          "limitations": "Not supported on Roku yet. Build the toggle from a Pressable."
         },
         "Text": {
           "members": [],
@@ -1462,7 +1466,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "unsupported",
+          "limitations": "Not supported on Roku yet. Use FlatList."
         }
       }
     },
