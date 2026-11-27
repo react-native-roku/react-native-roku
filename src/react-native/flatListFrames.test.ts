@@ -4,14 +4,26 @@ import { deriveKeys, resolveKeys, resolveLayout, type LayoutInputs } from "./fla
 const window = { first: 10, last: 15 };
 
 describe("FlatList key derivation", () => {
-  it("leaves sparse slots empty and rejects a repeated key", () => {
+  it("keeps reported keys and gives later repeats unused generated keys", () => {
+    const data = ["a", "b", "a", "c", "a~1", "a"];
+    const derived = deriveKeys(data, (item) => item);
+    expect(derived.keys).toEqual(data);
+    expect(derived.cellKeys).toEqual(["a", "b", "a~2", "c", "a~1", "a~3"]);
+    expect(new Set(derived.cellKeys).size).toBe(data.length);
+    expect(derived.duplicates).toEqual(["a"]);
+    expect(deriveKeys(data, (item) => item).cellKeys).toEqual(derived.cellKeys);
+    const unique = deriveKeys(["x", "y"], (item) => item);
+    expect(unique.cellKeys).toBe(unique.keys);
+    expect(unique.duplicates).toEqual([]);
+  });
+
+  it("leaves sparse slots empty without counting them as repeats", () => {
     const data = ["a", "b", "c", "d"];
     delete data[1];
     delete data[2];
     const derived = deriveKeys(data, (item) => item);
     expect(1 in derived.keys).toBe(false);
-    expect(derived.keys[3]).toBe("d");
-    expect(() => deriveKeys(["a", "b", "a"], (item) => item)).toThrow(/C05_LIST_KEY/);
+    expect(derived.duplicates).toEqual([]);
   });
 
   it("reuses key arrays for equal output and checks changed callbacks", () => {

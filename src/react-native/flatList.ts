@@ -384,7 +384,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     committedWindow.current,
   );
   keyCache.current = keyState;
-  const { keys } = keyState;
+  const { keys: reportedKeys, cellKeys: keys, duplicates } = keyState;
   const style = flattenStyle(props.contentContainerStyle),
     padding = Number(
       (horizontal
@@ -636,6 +636,19 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
   useLayoutEffect(() => {
     committedWindow.current = { first, last };
   }, [first, last]);
+  const warnedDuplicates = useRef<readonly string[]>([]);
+  useLayoutEffect(() => {
+    if (duplicates.length === 0 || warnedDuplicates.current === duplicates) return;
+    warnedDuplicates.current = duplicates;
+    const shown = duplicates.slice(0, 3).map((key) => JSON.stringify(key));
+    console.warn(
+      "C05_LIST_KEY",
+      `FlatList keys should be unique; found repeated key${duplicates.length === 1 ? "" : "s"} ` +
+        shown.join(", ") +
+        (duplicates.length > shown.length ? ` and ${duplicates.length - shown.length} more` : "") +
+        ". Later rows with a repeated key use a generated key.",
+    );
+  }, [duplicates]);
   useLayoutEffect(() => {
     const previous = anchor.current,
       enabled = props.maintainVisibleContentPosition != null;
@@ -704,7 +717,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     props.extraData,
     {
       data: props.data,
-      keys,
+      keys: reportedKeys,
       frames: layout.frames,
       first,
       last,

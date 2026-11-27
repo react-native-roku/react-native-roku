@@ -291,7 +291,9 @@ while a changed item, index, `renderItem`, `extraData` or separator renders the
 cell again. New data rebuilds every key and frame. When only a callback identity
 or `extraData` changes, as with inline `keyExtractor` or `getItemLayout`
 functions, the cached keys and frames are compared over the mounted rows, their
-neighbours and both list ends, and rebuilt only if they differ there.
+neighbours and both list ends, and rebuilt only if they differ there. Repeated
+keys log a `C05_LIST_KEY` warning instead of failing, as React Native only
+warns; later rows with a repeated key render under a generated unique key.
 
 `ListHeaderComponentStyle` and `ListFooterComponentStyle` apply to internal View
 wrappers, separately from each boundary component's own style. Wrapper padding

@@ -33,26 +33,51 @@ export interface CollectionKeys<T> {
   readonly data: readonly T[];
   readonly extract: KeyExtractor<T> | undefined;
   readonly extraData: unknown;
+  /** keyExtractor output, as reported in viewability tokens. */
   readonly keys: readonly string[];
+  /** Unique keys for cells, measurements and anchors. This is the same array
+   * as `keys` unless some keys repeat. */
+  readonly cellKeys: readonly string[];
+  /** Each repeated key once, in the order it first repeats. */
+  readonly duplicates: readonly string[];
 }
 
 function extractKey<T>(extract: KeyExtractor<T> | undefined, item: T, index: number) {
   return extract?.(item, index) ?? itemKey(item, index);
 }
 
-/** Sparse slots stay empty. */
+/** React Native warns about repeated keys instead of failing. Later rows with
+ * a repeated key get a generated key that no other row uses, so rendering
+ * stays deterministic for the same data. Sparse slots stay empty. */
 export function deriveKeys<T>(
   data: readonly T[],
   extract: KeyExtractor<T> | undefined,
-): Pick<CollectionKeys<T>, "keys"> {
+): Pick<CollectionKeys<T>, "keys" | "cellKeys" | "duplicates"> {
   const seen = new Set<string>();
+  let repeated: Set<string> | undefined;
   const keys = data.map((item, index) => {
     const key = extractKey(extract, item, index);
-    if (seen.has(key)) throw new RokuHostError("C05_LIST_KEY", "Collection keys must be unique");
-    seen.add(key);
+    if (seen.has(key)) (repeated ??= new Set()).add(key);
+    else seen.add(key);
     return key;
   });
-  return { keys };
+  if (!repeated) return { keys, cellKeys: keys, duplicates: [] };
+  const used = new Set<string>(),
+    suffixes = new Map<string, number>();
+  const cellKeys = keys.map((key) => {
+    if (!used.has(key)) {
+      used.add(key);
+      return key;
+    }
+    let suffix = suffixes.get(key) ?? 1,
+      candidate: string;
+    do candidate = key + "~" + suffix++;
+    while (seen.has(candidate) || used.has(candidate));
+    suffixes.set(key, suffix);
+    used.add(candidate);
+    return candidate;
+  });
+  return { keys, cellKeys, duplicates: [...repeated] };
 }
 
 function sameEntries(a: readonly unknown[], b: readonly unknown[]) {
