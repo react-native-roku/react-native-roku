@@ -7,7 +7,7 @@ import { relative, resolve } from "node:path";
 import { packageRoot } from "./index.mjs";
 const require = createRequire(import.meta.url),
   { withRoku, withRokuBabelTransformer } = require("./metro.cjs");
-test("Metro adapter selects Roku only for its target and preserves other native resolution", () => {
+test("Metro adapter selects Roku only for its target and preserves other native resolution", (t) => {
   const calls = [];
   const config = withRoku({
     projectRoot: packageRoot,
@@ -20,6 +20,7 @@ test("Metro adapter selects Roku only for its target and preserves other native 
     },
   });
   const root = mkdtempSync(resolve(tmpdir(), "roku-metro-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(resolve(root, "Control.tv.tsx"), "export default 1");
   writeFileSync(resolve(root, "Control.roku.tsx"), "export default 2");
   const context = { originModulePath: resolve(root, "App.tsx") };
