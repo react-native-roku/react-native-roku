@@ -1,63 +1,106 @@
-import { describe, expect, it, vi } from "vitest";
-import type { DomNode } from "@roku-sdk/interfaces";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DomNode, TmNodeRef, TmStringRef, TreeManipulationApi } from "@roku-sdk/interfaces";
 
-const boundary = vi.hoisted(() => {
-  let id = 0;
-  const fields = new WeakMap<object, Record<string, unknown>>();
-  return {
-    fields,
-    start: vi.fn(),
-    transaction: {
-      createElement: (t: string) => ({
-        t,
-        r: ++id,
-        c: [] as object[],
-        parent: undefined as object | undefined,
-      }),
-      setProperty(node: object, key: string, value: unknown) {
-        const record = fields.get(node) ?? {};
-        record[key] = value;
-        fields.set(node, record);
-      },
-      // Mirrors the SDK 2.19.1 bookkeeping boundary: insertion updates only the new parent's children.
-      insertNode(parent: { c: object[] }, child: { parent?: object }, before?: object) {
-        const previous = parent.c.indexOf(child);
-        if (previous >= 0) parent.c.splice(previous, 1);
-        const index = before ? parent.c.indexOf(before) : parent.c.length;
-        parent.c.splice(index, 0, child);
-        child.parent = parent;
-      },
-      removeNode(parent: { c: object[] }, child: object) {
-        const index = parent.c.indexOf(child);
-        if (index >= 0) parent.c.splice(index, 1);
-      },
-    },
+// These tests run SdkSceneGraph on the real SDK 2.19.1 transaction manager and
+// Solid tree bookkeeping. Only two things are stand-ins, both unavoidable off
+// device: the `roku` runtime globals the SDK logger reads at import time (the
+// same stub the SDK's own Jest setup installs), and the native tree API, for
+// which the SDK's own in-memory reference adapter is used and recorded.
+vi.hoisted(() => {
+  const runtime = globalThis as unknown as Record<string, unknown>;
+  runtime.__BASE_LOG_LEVEL__ = "ERROR";
+  runtime.__CURRENT_LOG_LEVEL__ = "ERROR";
+  runtime.__DEV__ = false;
+  runtime.roku = {
+    getRuntimeSingletonSync: () => ({
+      getLoggerRef: () => "test-logger",
+      logDevConsole() {},
+      logServer() {},
+      logConsole() {},
+      logScribe() {},
+    }),
+    LogLevel: { TRACE: 0, DEBUG: 1, INFO: 2, WARN: 3, ERROR: 4, FATAL: 5 },
   };
 });
-vi.mock("@roku-sdk/solid", () => ({ tmTransaction: boundary.transaction }));
-vi.mock("@roku-sdk/common/transaction", () => ({
-  transactionManager: { startTransaction: boundary.start },
-}));
+import { registerTransactionApi, transactionManager } from "@roku-sdk/common/transaction";
+import { registerInternStringApi } from "@roku-sdk/common/string-interner";
+import { makeReferenceAdapter } from "@roku-sdk/interfaces/tm/v1/conformance";
+import { makeSolidRenderer, tmTransaction } from "@roku-sdk/solid";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 
-describe("SDK bridge conformance (host boundary fixture)", () => {
+const adapter = makeReferenceAdapter();
+const name = (ref: TmStringRef) => adapter.probe.resolveString(ref);
+/** Native calls in order, plus the latest value written to each native field. */
+const native = {
+  calls: [] as string[],
+  fields: new WeakMap<TmNodeRef, Record<string, unknown>>(),
+  removed: [] as TmNodeRef[],
+};
+const recordField = (node: TmNodeRef, field: TmStringRef, value: unknown) => {
+  const fields = native.fields.get(node) ?? {};
+  fields[name(field)] = value;
+  native.fields.set(node, fields);
+};
+const tree: TreeManipulationApi = {
+  ...adapter.tm,
+  removeNode(anchor, parent, child) {
+    native.removed.push(child);
+    adapter.tm.removeNode(anchor, parent, child);
+  },
+  setNodePropNull: (_anchor, node, field) => recordField(node, field, null),
+  setNodePropInt: (_anchor, node, field, value) => recordField(node, field, value),
+  setNodePropFloat: (_anchor, node, field, value) => recordField(node, field, value),
+  setNodePropString: (_anchor, node, field, value) => recordField(node, field, value),
+  setNodePropNodeRef: (_anchor, node, field, value) => recordField(node, field, value),
+  registerFieldChangeHandler(anchor, node, field) {
+    native.calls.push(`observe ${name(field)}`);
+    adapter.tm.registerFieldChangeHandler(anchor, node, field);
+  },
+  unregisterFieldHandler(anchor, node, field) {
+    native.calls.push(`unobserve ${name(field)}`);
+    adapter.tm.unregisterFieldHandler(anchor, node, field);
+  },
+};
+registerInternStringApi(adapter.intern);
+registerTransactionApi({
+  start: () => native.calls.push("start"),
+  end: () => native.calls.push("end"),
+});
+const { tmFieldChangeHandlerApi } = makeSolidRenderer(
+  tree,
+  adapter.structuredData,
+  adapter.structuredData,
+);
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const fieldsOf = (node: DomNode) => native.fields.get(node.r) ?? {};
+const transactions = () => native.calls.filter((call) => call === "start" || call === "end");
+const createScene = () => {
+  transactionManager.startTransaction();
+  return new SdkSceneGraph(tmTransaction.createElement("group"));
+};
+
+beforeEach(async () => {
+  await settle();
+  native.calls.length = 0;
+  native.removed.length = 0;
+});
+
+describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
   it("restores visible opacity when a translucent or hidden style is removed", () => {
-    const scene = new SdkSceneGraph(
-      boundary.transaction.createElement("group") as unknown as DomNode,
-    );
+    const scene = createScene();
     const node = scene.create("group");
     scene.set(node, "opacity", 0);
-    expect(boundary.fields.get(scene.native(node))?.opacity).toBe(0);
+    expect(fieldsOf(scene.native(node)).opacity).toBe(0);
     scene.set(node, "opacity", null);
-    expect(boundary.fields.get(scene.native(node))?.opacity).toBe(1);
+    expect(fieldsOf(scene.native(node)).opacity).toBe(1);
   });
-  it("preserves a moved subtree when its old parent is retired", () => {
-    const scene = new SdkSceneGraph(
-      boundary.transaction.createElement("group") as unknown as DomNode,
-    );
+
+  it("preserves a moved subtree when its old parent is removed", async () => {
+    const scene = createScene();
     const first = scene.create("group"),
       second = scene.create("group"),
       label = scene.create("label");
+    const nativeFirst = scene.native(first);
     scene.batch(() => {
       scene.insert(scene.root, first);
       scene.insert(scene.root, second);
@@ -67,31 +110,113 @@ describe("SDK bridge conformance (host boundary fixture)", () => {
     });
     expect(scene.native(second).c).toEqual([scene.native(label)]);
     expect(() => scene.native(first)).toThrow(/retired/);
+    await settle();
+    // Only the removed parent leaves the native tree; the moved label stays.
+    expect(native.removed).toEqual([nativeFirst.r]);
     scene.batch(() => scene.remove(scene.root, second));
     expect(() => scene.native(label)).toThrow(/retired/);
   });
-  it("translates live node capabilities and rejects retired capabilities in nested fields", () => {
-    const scene = new SdkSceneGraph(
-      boundary.transaction.createElement("group") as unknown as DomNode,
-    );
+
+  it("translates live node references and rejects removed ones in nested fields", () => {
+    const scene = createScene();
     const label = scene.create("label"),
       font = scene.create("font");
     scene.insert(scene.root, font);
     scene.set(label, "font", font);
-    expect(boundary.fields.get(scene.native(label))?.font).toBe(scene.native(font));
+    expect(fieldsOf(scene.native(label)).font).toBe(scene.native(font).r);
     scene.remove(scene.root, font);
     expect(() => scene.set(label, "content", { nested: [font] })).toThrow(/retired/);
   });
-  it("registers field observations and removes the exact SDK event property", () => {
-    const scene = new SdkSceneGraph(
-      boundary.transaction.createElement("group") as unknown as DomNode,
-    );
+
+  it("delivers native field changes and stops after unsubscribing", async () => {
+    const scene = createScene();
     const poster = scene.create("poster"),
       listener = vi.fn();
     const unsubscribe = scene.subscribe(poster, "loadStatus", listener);
-    const fields = boundary.fields.get(scene.native(poster))!;
-    expect(fields.onLoadStatus).toBe(listener);
+    const field = adapter.intern.internString("loadStatus");
+    const emit = (value: string) =>
+      tmFieldChangeHandlerApi.onNodeStringFieldChange({}, scene.native(poster).r, field, value);
+    emit("loading");
+    expect(listener).toHaveBeenCalledWith("loading");
+    await settle();
+    native.calls.length = 0;
+    // Unsubscribing usually happens outside a render batch; it still needs a
+    // transaction so the native side applies it.
     unsubscribe();
-    expect(fields.onLoadStatus).toBeNull();
+    expect(native.calls).toEqual(["start", "unobserve loadStatus"]);
+    await settle();
+    expect(native.calls.at(-1)).toBe("end");
+    emit("ready");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("commits a batch whose callback throws, keeping the changes made before the error", async () => {
+    const scene = createScene();
+    await settle();
+    native.calls.length = 0;
+    const node = scene.create("group");
+    expect(() =>
+      scene.batch(() => {
+        scene.set(node, "visible", false);
+        scene.set(node, "translation", [1, 2]);
+        throw Error("render failure");
+      }),
+    ).toThrow("render failure");
+    expect(transactionManager.inTransaction()).toBe(true);
+    await settle();
+    expect(transactionManager.inTransaction()).toBeFalsy();
+    expect(transactions()).toEqual(["start", "end"]);
+    // The SDK has no rollback: work done before the error still reached the tree.
+    scene.batch(() => scene.set(node, "visible", true));
+    await settle();
+    expect(transactions()).toEqual(["start", "end", "start", "end"]);
+  });
+
+  it("joins nested batches and plain operations into one transaction per turn", async () => {
+    const scene = createScene();
+    await settle();
+    native.calls.length = 0;
+    const node = scene.create("group");
+    scene.batch(() => {
+      scene.insert(scene.root, node);
+      scene.batch(() => scene.set(node, "visible", false));
+    });
+    scene.set(node, "opacity", 0.5);
+    await settle();
+    expect(transactions()).toEqual(["start", "end"]);
+  });
+
+  it("forgets only the removed subtree, in time proportional to its size", async () => {
+    const scene = createScene();
+    const groups = Array.from({ length: 200 }, () => scene.create("group"));
+    const leaves = groups.map(() => Array.from({ length: 100 }, () => scene.create("rectangle")));
+    scene.batch(() => {
+      groups.forEach((group, index) => {
+        scene.insert(scene.root, group);
+        for (const leaf of leaves[index]) scene.insert(group, leaf);
+      });
+    });
+    await settle();
+    // Removing a whole group forgets the group and its 100 leaves only.
+    scene.batch(() => scene.remove(scene.root, groups[0]));
+    expect(() => scene.native(groups[0])).toThrow(/retired/);
+    for (const leaf of leaves[0]) expect(() => scene.native(leaf)).toThrow(/retired/);
+    expect(scene.native(groups[1])).toBeDefined();
+    // 19,900 single removals among 20,000 live nodes. Scanning every live node
+    // per removal costs about 2e8 steps and takes seconds; the reverse map
+    // keeps this to milliseconds. The bound leaves a wide margin for slow CI.
+    const started = performance.now();
+    scene.batch(() => {
+      groups.slice(1).forEach((group, index) => {
+        for (const leaf of leaves[index + 1]) scene.remove(group, leaf);
+      });
+    });
+    expect(performance.now() - started).toBeLessThan(1000);
+    groups.slice(1).forEach((group, index) => {
+      expect(scene.native(group).c).toEqual([]);
+      expect(() => scene.native(leaves[index + 1][99])).toThrow(/retired/);
+    });
+    await settle();
+    expect(native.removed).toHaveLength(1 + 199 * 100);
   });
 });
