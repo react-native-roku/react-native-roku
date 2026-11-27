@@ -7,6 +7,8 @@ import { Program } from "brighterscript";
 import { nativeComponents, packageRoot } from "./index.mjs";
 import {
   readRokuConfig,
+  rokuConfigWarnings,
+  doctorRokuProject,
   generateSdkEntry,
   prepareRokuProject,
   createRokuSdkConfiguration,
@@ -35,7 +37,7 @@ test("config rejects absent entry/assets and generates literal native registrati
     resolve(root, "roku.config.json"),
     JSON.stringify({ name: "App", entry: "Missing.tsx" }),
   );
-  assert.throws(() => readRokuConfig(root), /entry is missing/);
+  assert.throws(() => readRokuConfig(root), /"entry" points to "Missing.tsx"/);
   const result = generateSdkEntry({
     directory: resolve(root, "generated"),
     name: "Consumer",
@@ -376,4 +378,82 @@ test("a dispose request never starts a task, and a closing channel never restart
     ["facts", facts],
   ])
     assert.match(source, /m\.task\.command = FormatJson\(\{ type: "dispose"/, name);
+});
+
+test("configuration errors name the file, the field and the offending value", (t) => {
+  const root = temporaryRoot(t, "roku-config-messages-");
+  const file = resolve(root, "roku.config.json");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  const read = (config) => {
+    writeFileSync(file, typeof config === "string" ? config : JSON.stringify(config));
+    return () => readRokuConfig(root);
+  };
+  const base = { name: "App", entry: "App.tsx" };
+  assert.throws(
+    () => readRokuConfig(root),
+    (error) => error.name === "RokuUserError" && error.message.includes(file),
+  );
+  assert.throws(read({ entry: "App.tsx" }), (error) => {
+    assert.ok(error.message.includes(file));
+    assert.match(error.message, /"name" is required/);
+    return true;
+  });
+  assert.throws(read({ ...base, name: "Bad Name" }), (error) => {
+    assert.ok(error.message.includes(file));
+    assert.match(error.message, /"name" is "Bad Name"/);
+    return true;
+  });
+  assert.throws(read({ ...base, name: 7 }), /"name" is 7/);
+  assert.throws(read({ ...base, entry: "Missing.tsx" }), (error) => {
+    assert.match(error.message, /"entry" points to "Missing.tsx"/);
+    assert.ok(error.message.includes(resolve(root, "Missing.tsx")));
+    return true;
+  });
+  assert.throws(read({ ...base, bundler: "webpack" }), /"bundler": "webpack"/);
+  assert.throws(read({ ...base, entryMode: "x" }), /"entryMode" is "x"/);
+  assert.throws(
+    read({ ...base, reactCompiler: "yes" }),
+    /"reactCompiler" must be a boolean.*"yes"/,
+  );
+  assert.throws(read({ ...base, background: "red" }), /"background".*"red"/);
+  assert.throws(read({ ...base, viewport: { width: 0, height: 1 } }), /"viewport".*"width":0/);
+  assert.throws(read({ ...base, version: "1.2" }), /"version" must be.*"1\.2"/);
+  assert.throws(read({ ...base, displayName: 5 }), /"displayName" must be a nonempty.*5/);
+  assert.throws(read("{ not json"), (error) => {
+    assert.ok(error.message.includes(file));
+    assert.match(error.message, /not valid JSON/);
+    return true;
+  });
+  assert.throws(read("[]"), /must contain a JSON object/);
+});
+
+test("unknown configuration keys produce a warning that suggests the closest known key", (t) => {
+  const root = temporaryRoot(t, "roku-config-warnings-");
+  const file = resolve(root, "roku.config.json");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  const warnings = (config) => {
+    writeFileSync(file, JSON.stringify({ name: "App", entry: "App.tsx", ...config }));
+    return rokuConfigWarnings(root);
+  };
+  assert.deepEqual(warnings({}), []);
+  assert.deepEqual(
+    warnings({ $schema: "x", version: "1.0.0", displayName: "A", dev: { port: 1 } }),
+    [],
+  );
+  assert.deepEqual(warnings({ versoin: "1.0.0" }), [
+    `${file}: unknown key "versoin" is ignored; did you mean "version"?`,
+  ]);
+  assert.match(warnings({ backgroud: "#000000" })[0], /did you mean "background"\?/);
+  assert.match(warnings({ displayname: "A" })[0], /did you mean "displayName"\?/);
+  const unrelated = warnings({ somethingElseEntirely: 1 });
+  assert.equal(unrelated.length, 1);
+  assert.match(unrelated[0], /"somethingElseEntirely" is ignored\. Known keys: name, /);
+  // Unknown keys do not stop a build; the config still loads.
+  assert.equal(readRokuConfig(root).name, "App");
+  writeFileSync(file, "{ not json");
+  assert.deepEqual(rokuConfigWarnings(root), []);
+  writeFileSync(file, JSON.stringify({ name: "App", entry: "App.tsx", versoin: "1.0.0" }));
+  const doctor = doctorRokuProject(root);
+  const check = doctor.checks.find((value) => value.name === "configuration keys");
+  assert.match(check.message, /unknown key "versoin"/);
 });

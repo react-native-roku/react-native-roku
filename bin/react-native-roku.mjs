@@ -87,9 +87,13 @@ async function main(args) {
     const result = api.doctorRokuProject();
     console.log(JSON.stringify(result, null, 2));
     if (result.status !== "passed") process.exitCode = 1;
-  } else if (command === "build")
+  } else if (command === "build") {
+    for (const warning of api.rokuConfigWarnings()) console.error(`Warning: ${warning}`);
     console.log(JSON.stringify(await api.buildRokuProject(process.cwd(), { profile })));
-  else await api.devRokuProject(process.cwd(), { profile });
+  } else {
+    for (const warning of api.rokuConfigWarnings()) console.error(`Warning: ${warning}`);
+    await api.devRokuProject(process.cwd(), { profile });
+  }
 }
 
 function init([destination, ...options], usage) {

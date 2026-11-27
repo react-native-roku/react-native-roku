@@ -16,6 +16,7 @@ import { rokuPlugin } from "./esbuild.mjs";
 import { appReactCompiler } from "./reactCompiler.mjs";
 import { prepareNativeComponents } from "./index.mjs";
 import { normalizeRokuBuildIdentity } from "./identity.mjs";
+import { RokuUserError } from "./errors.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
 import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
 import { fontFaceFamily, prepareFontFamilies } from "../src/layout/fontFaces.mjs";
@@ -26,6 +27,80 @@ import { runtimeInputs } from "./index.mjs";
 import { createRokuMetroRefreshSession, writeRokuRefreshBootstrap } from "./metroRefresh.mjs";
 export { prepareRokuFontAssets } from "./fontVariants.mjs";
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
+/** A short, quoted rendering of a configured value for error messages. */
+const show = (value) => {
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length > 60 ? `${text.slice(0, 57)}...` : text;
+};
+/** Every top-level key `roku.config.json` understands. `$schema` is allowed for editors. */
+export const rokuConfigKeys = Object.freeze([
+  "name",
+  "displayName",
+  "entry",
+  "entryMode",
+  "bundler",
+  "reactCompiler",
+  "storageNamespace",
+  "mountOptions",
+  "background",
+  "fonts",
+  "viewport",
+  "version",
+  "dev",
+]);
+function editDistance(a, b) {
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++)
+      row[j] = Math.min(
+        previous[j] + 1,
+        row[j - 1] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    previous = row;
+  }
+  return previous[b.length];
+}
+/** The known key a mistyped key most likely meant, or undefined when nothing is close. */
+function closestConfigKey(key) {
+  const lower = key.toLowerCase();
+  let best;
+  for (const known of rokuConfigKeys) {
+    const distance = editDistance(lower, known.toLowerCase());
+    if (
+      distance <= Math.max(1, Math.floor(known.length / 3)) &&
+      (!best || distance < best.distance)
+    )
+      best = { known, distance };
+  }
+  return best?.known;
+}
+/**
+ * Warnings about `roku.config.json` that do not stop a build, such as a mistyped
+ * key that would otherwise be ignored. Returns an empty list for a missing or
+ * unreadable file; readRokuConfig reports those as errors.
+ */
+export function rokuConfigWarnings(root = process.cwd()) {
+  const path = resolve(root, "roku.config.json");
+  let value;
+  try {
+    value = json(path);
+  } catch {
+    return [];
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return Object.keys(value)
+    .filter((key) => key !== "$schema" && !rokuConfigKeys.includes(key))
+    .map((key) => {
+      const suggestion = closestConfigKey(key);
+      return `${path}: unknown key "${key}" is ignored${
+        suggestion
+          ? `; did you mean "${suggestion}"?`
+          : `. Known keys: ${rokuConfigKeys.join(", ")}.`
+      }`;
+    });
+}
 const write = (path, text) => {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
@@ -52,15 +127,15 @@ const channelVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
  * wins; otherwise the numeric part of the app's package.json version is used, so
  * "1.4.0-beta.2" becomes "1.4.0". Roku manifests have no prerelease field.
  */
-function resolveChannelVersion(root, configured) {
+function resolveChannelVersion(root, configured, file = "roku.config.json") {
   if (configured !== undefined) {
     if (
       typeof configured !== "string" ||
       !channelVersionPattern.test(configured) ||
       !configured.split(".").every((part) => Number.isSafeInteger(Number(part)))
     )
-      throw Error(
-        'Roku version must be "MAJOR.MINOR.BUILD" with whole numbers, for example "1.2.3"',
+      throw new RokuUserError(
+        `${file}: "version" must be "MAJOR.MINOR.BUILD" with whole numbers, for example "1.2.3"; got ${show(configured)}.`,
       );
     return configured;
   }
@@ -102,28 +177,60 @@ function rokuSdkAppConfiguration(config) {
 export function readRokuConfig(root = process.cwd()) {
   const path = resolve(root, "roku.config.json");
   if (!existsSync(path))
-    throw Error("Missing roku.config.json. Start with react-native-roku init.");
-  const value = json(path),
-    name = value.name;
+    throw new RokuUserError(
+      `Missing ${path}. Run react-native-roku init to create an app, or add the file.`,
+    );
+  let value;
+  try {
+    value = json(path);
+  } catch (error) {
+    throw new RokuUserError(`${path} is not valid JSON: ${error.message}`);
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new RokuUserError(`${path} must contain a JSON object.`);
+  const name = value.name;
+  if (name === undefined)
+    throw new RokuUserError(
+      `${path}: "name" is required. Use an identifier of letters, digits or underscores that starts with a letter, for example "name": "HelloRoku".`,
+    );
   if (typeof name !== "string" || !/^[A-Za-z][A-Za-z0-9_]*$/.test(name))
-    throw Error("Roku configuration needs an identifier containing letters, digits or underscores");
-  if (value.entryMode && !["component", "registry", "mount"].includes(value.entryMode))
-    throw Error("Unknown Roku entryMode");
+    throw new RokuUserError(
+      `${path}: "name" is ${show(name)}, which is not valid. Use an identifier of letters, digits or underscores that starts with a letter, for example "HelloRoku".`,
+    );
+  if (
+    value.entryMode !== undefined &&
+    !["component", "registry", "mount"].includes(value.entryMode)
+  )
+    throw new RokuUserError(
+      `${path}: "entryMode" is ${show(value.entryMode)}; choose "component", "registry" or "mount".`,
+    );
   if (value.bundler !== undefined && !["esbuild", "metro"].includes(value.bundler))
-    throw Error("Unknown Roku frontend bundler; choose esbuild or metro");
+    throw new RokuUserError(
+      `${path}: unknown frontend bundler "bundler": ${show(value.bundler)}; choose "esbuild" or "metro".`,
+    );
   if (value.reactCompiler !== undefined && typeof value.reactCompiler !== "boolean")
-    throw Error("reactCompiler must be a boolean");
+    throw new RokuUserError(
+      `${path}: "reactCompiler" must be a boolean (true or false); got ${show(value.reactCompiler)}.`,
+    );
   if (value.reactCompiler && value.bundler === "metro")
-    throw Error("Configure React Compiler in the Metro Babel config");
+    throw new RokuUserError(
+      `${path}: "reactCompiler" cannot be used with "bundler": "metro". Configure React Compiler in the Metro Babel config instead.`,
+    );
   for (const field of ["displayName", "storageNamespace"])
     if (
       value[field] !== undefined &&
       (typeof value[field] !== "string" || !value[field].trim() || /[\r\n]/.test(value[field]))
     )
-      throw Error(`Roku ${field} must be a nonempty single-line string`);
+      throw new RokuUserError(
+        `${path}: "${field}" must be a nonempty single-line string; got ${show(value[field])}.`,
+      );
   const entry = value.entry ?? "src/App.tsx";
   if (typeof entry !== "string" || !existsSync(resolve(root, entry)))
-    throw Error(`Roku entry is missing: ${entry}`);
+    throw new RokuUserError(
+      `${path}: "entry" points to ${show(entry)}, but ${
+        typeof entry === "string" ? resolve(root, entry) : "that value"
+      } is missing. Set "entry" to your app's root component file.`,
+    );
   const fonts = value.fonts ?? {
     defaultFamily: "Inter",
     assets: {
@@ -139,7 +246,9 @@ export function readRokuConfig(root = process.cwd()) {
     !Object.keys(fonts.assets).length ||
     !Object.values(fonts.assets).every((value) => typeof value === "string" && value.length > 0)
   )
-    throw Error("The default font must have a configured asset");
+    throw new RokuUserError(
+      `${path}: "fonts" needs a "defaultFamily" and an "assets" map from face names to font file paths.`,
+    );
   fontFaceFamily(
     fonts.defaultFamily,
     {},
@@ -153,10 +262,14 @@ export function readRokuConfig(root = process.cwd()) {
       (number) => typeof number === "number" && Number.isFinite(number) && number > 0,
     )
   )
-    throw Error("Roku viewport dimensions must be finite and positive");
+    throw new RokuUserError(
+      `${path}: "viewport" width and height must be finite positive numbers; got ${show(value.viewport)}.`,
+    );
   const background = value.background ?? "#101014";
   if (!/^#[a-fA-F0-9]{6}$/.test(background))
-    throw Error("Roku background must be a six-digit hex color");
+    throw new RokuUserError(
+      `${path}: "background" must be a six-digit hex color such as "#101014"; got ${show(background)}.`,
+    );
   return {
     ...value,
     name,
@@ -164,7 +277,7 @@ export function readRokuConfig(root = process.cwd()) {
     fonts,
     viewport,
     background,
-    version: resolveChannelVersion(root, value.version),
+    version: resolveChannelVersion(root, value.version, path),
     displayName: value.displayName ?? name,
     entryMode: value.entryMode ?? "component",
     bundler: value.bundler ?? "esbuild",
@@ -472,6 +585,9 @@ export function doctorRokuProject(root = process.cwd()) {
   } catch (error) {
     checks.push({ name: "configuration and entry", status: "failed", message: error.message });
   }
+  const warnings = rokuConfigWarnings(root);
+  if (warnings.length)
+    checks.push({ name: "configuration keys", status: "passed", message: warnings.join("\n") });
   const check = (name, work) => {
     try {
       work();

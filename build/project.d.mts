@@ -33,6 +33,13 @@ export declare function readRokuConfig(root?: string): RokuProjectConfig & {
   displayName: string;
   bundler: "esbuild" | "metro";
 };
+/** The top-level keys `roku.config.json` understands (`$schema` is also allowed). */
+export declare const rokuConfigKeys: readonly string[];
+/**
+ * Warnings that do not stop a build, such as a mistyped key that would be
+ * ignored. Each message names the file and key and suggests the closest known key.
+ */
+export declare function rokuConfigWarnings(root?: string): string[];
 export declare function resolveProjectFont(root: string, specifier: string): string;
 export declare function generateSdkEntry(options: {
   directory: string;
