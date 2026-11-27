@@ -110,11 +110,71 @@ describe("FlatList scroll commits", () => {
       expect(f.scene.structural).toBe(2);
       // One apply per scroll, plus the two shared overscan commits.
       expect(f.scene.applies).toBe(9);
+      // Still short of the full overscan, which would be rows 3-13.
+      expect(f.mounted()).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    } finally {
+      f.root.unmount();
+    }
+    expect(f.scene.nodes.size).toBe(1);
+  });
+
+  it("fills the settled window exactly once the list has been quiet", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const f = catalog();
+    try {
+      await settle(f.root);
+      await vi.advanceTimersByTimeAsync(1000);
+      await settle(f.root);
+      for (let step = 1; step <= 7; step++) {
+        f.list.current!.scrollToOffset({ offset: step * rowHeight, animated: false });
+        await settle(f.root);
+        await vi.advanceTimersByTimeAsync(240);
+        await settle(f.root);
+      }
+      const rapid = f.scene.structural;
+      // Just short of the quiet period nothing has been added or retired.
+      await vi.advanceTimersByTimeAsync(100);
+      await settle(f.root);
+      expect(f.scene.structural).toBe(rapid);
+      await vi.advanceTimersByTimeAsync(300);
+      await settle(f.root);
+      // Visible rows 7-9 with three rows of overscan either side, exactly what
+      // a list that had never lagged settles on (one catch-up commit).
+      expect(f.mounted()).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+      expect(f.scene.structural).toBe(rapid + 1);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       f.root.unmount();
     }
     expect(f.scene.nodes.size).toBe(1);
+  });
+
+  it("defers the catch-up when another scroll arrives during the quiet period", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const f = catalog();
+    try {
+      await settle(f.root);
+      await vi.advanceTimersByTimeAsync(1000);
+      await settle(f.root);
+      f.list.current!.scrollToOffset({ offset: rowHeight, animated: false });
+      await settle(f.root);
+      await vi.advanceTimersByTimeAsync(300);
+      await settle(f.root);
+      const before = f.scene.structural;
+      f.list.current!.scrollToOffset({ offset: 2 * rowHeight, animated: false });
+      await settle(f.root);
+      // 300 ms after the second scroll is 600 ms after the first.
+      await vi.advanceTimersByTimeAsync(300);
+      await settle(f.root);
+      expect(f.scene.structural).toBe(before);
+      expect(f.mounted()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+      await vi.advanceTimersByTimeAsync(200);
+      await settle(f.root);
+      // Visible rows 2-4 with three rows of overscan either side.
+      expect(f.mounted()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    } finally {
+      f.root.unmount();
+    }
   });
 
   it("still brings the window all the way to its target once it falls too far behind", async () => {

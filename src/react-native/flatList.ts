@@ -215,6 +215,12 @@ function FlatListCellContent<T>(props: CellProps<T>) {
  * rows. A shallow comparison of all props is the intended rule. */
 const FlatListCell = memo(FlatListCellContent) as typeof FlatListCellContent;
 
+/** How long the window may stay short of its full overscan after the last scroll.
+ * It outlasts a held key's repeat and the 240 ms between paced presses, so
+ * moves in a run share one catch-up, yet it is short enough that the settled
+ * window is complete well within a second of the last move. */
+const QUIET_PERIOD = 400;
+
 /** Visible rows have priority. Grow the remaining retained window in bounded
  * JS batches, without replacing the existing keyed/native rows. Every queued
  * task belongs to one committed data/window generation. */
@@ -233,7 +239,8 @@ function useBatchedWindow(
   // True once the mounted window has reached its wanted overscan. From then on a
   // scroll may leave the window slightly behind (or slightly long) so several
   // single-row scrolls share one structural commit instead of paying for one
-  // each. Changed keys, a first measurement and any real catch-up clear it.
+  // each. The window catches up in full once the list has been quiet for
+  // QUIET_PERIOD. Changed keys, a first measurement and any catch-up clear it.
   const caughtUp = useRef(false);
   const trimFirst = Math.max(retained.first, target.first);
   const trimLast = Math.min(retained.last, target.last);
@@ -307,32 +314,36 @@ function useBatchedWindow(
       caughtUp.current = true;
       return;
     }
-    if (
+    // Inside the allowed lag the catch-up waits for the list to go quiet. Any
+    // scroll that moves the window cancels this timer through the cleanup below.
+    const lagging =
       slack >= 1 &&
       Math.abs(first - target.first) <= slack &&
-      Math.abs(last - target.last) <= slack
-    )
-      return;
-    caughtUp.current = false;
+      Math.abs(last - target.last) <= slack;
+    if (!lagging) caughtUp.current = false;
     let cancelled = false;
     let deferred: ReturnType<typeof InteractionManager.runAfterInteractions> | undefined;
-    const timer = setTimeout(() => {
-      deferred = InteractionManager.runAfterInteractions(() => {
-        if (cancelled || !host.active) return;
-        const insideFirst = Math.max(first, target.first);
-        const insideLast = Math.min(last, target.last);
-        const before = insideFirst - target.first,
-          after = target.last - insideLast;
-        // Split work across both edges, then use any spare allowance on the
-        // unfinished edge. The visible interval can never be removed here.
-        const leading = Math.min(before, Math.ceil(batch / 2));
-        const trailing = Math.min(after, batch - leading);
-        const extra = Math.min(before - leading, batch - leading - trailing);
-        host.runSync(() =>
-          setRetained({ first: insideFirst - leading - extra, last: insideLast + trailing }),
-        );
-      });
-    }, period);
+    const timer = setTimeout(
+      () => {
+        deferred = InteractionManager.runAfterInteractions(() => {
+          if (cancelled || !host.active) return;
+          caughtUp.current = false;
+          const insideFirst = Math.max(first, target.first);
+          const insideLast = Math.min(last, target.last);
+          const before = insideFirst - target.first,
+            after = target.last - insideLast;
+          // Split work across both edges, then use any spare allowance on the
+          // unfinished edge. The visible interval can never be removed here.
+          const leading = Math.min(before, Math.ceil(batch / 2));
+          const trailing = Math.min(after, batch - leading);
+          const extra = Math.min(before - leading, batch - leading - trailing);
+          host.runSync(() =>
+            setRetained({ first: insideFirst - leading - extra, last: insideLast + trailing }),
+          );
+        });
+      },
+      lagging ? Math.max(period, QUIET_PERIOD) : period,
+    );
     return () => {
       cancelled = true;
       clearTimeout(timer);

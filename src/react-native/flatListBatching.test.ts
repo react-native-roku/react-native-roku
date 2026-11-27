@@ -356,16 +356,20 @@ describe("incremental keyed collection rendering", () => {
       // Rows 0-15 are mounted. One row on, the old edge row and the missing
       // far row can wait: the scroll itself moves the rows that are there.
       await scrollTo(160);
-      await vi.advanceTimersByTimeAsync(400);
+      await vi.advanceTimersByTimeAsync(300);
       await settle(f.root);
       expect(has(0)).toBe(true);
       expect(has(15)).toBe(true);
       expect(has(16)).toBe(false);
       // The visible rows and their neighbours are mounted for focus.
       for (let index = 7; index <= 10; index++) expect(has(index)).toBe(true);
+      // After the quiet period the window is complete: rows 1-16.
+      await vi.advanceTimersByTimeAsync(300);
+      await settle(f.root);
+      expect(has(0)).toBe(false);
+      expect(has(16)).toBe(true);
 
-      // Five rows on is past half the overscan. Batches retire the old edge
-      // rows and add the rows that are now wanted.
+      // Five rows on is past half the overscan, so batches follow at once.
       await scrollTo(240);
       await vi.advanceTimersByTimeAsync(400);
       await settle(f.root);
