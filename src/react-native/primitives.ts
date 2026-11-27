@@ -1,6 +1,8 @@
 import {
+  createContext,
   createElement,
   forwardRef,
+  useContext,
   useId,
   useImperativeHandle,
   useInsertionEffect,
@@ -115,7 +117,14 @@ interface NativeTextProps extends NativeElementProps {
   readonly numberOfLines?: number;
   readonly allowFontScaling?: boolean;
   readonly ellipsizeMode?: "tail" | "head" | "middle" | "clip";
-  readonly onPress?: () => void;
+  /** Pressable text: a top-level Text with a press handler becomes a focus
+   * target and activates on Select, like Pressable. */
+  readonly disabled?: boolean;
+  readonly delayLongPress?: number;
+  readonly onPress?: (event: PressableEvent) => void;
+  readonly onPressIn?: (event: PressableEvent) => void;
+  readonly onPressOut?: (event: PressableEvent) => void;
+  readonly onLongPress?: (event: PressableEvent) => void;
 }
 
 export function useElement(props: NativeElementProps, ref: ForwardedRef<NativeViewHandle>) {
@@ -410,9 +419,7 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     Object.hasOwn(props, "style") &&
     Object.hasOwn(props, "children") &&
     (typeof props.children === "string" || typeof props.children === "number");
-  const element = useNativeElement(useNativeHost(), props, ref, props.style, undefined, plain);
-  if (props.onPress)
-    throw new RokuHostError("C07_TEXT_PRESS", "Pressable text needs an input adapter");
+  const element = useNativeElement(useNativeHost(), props, ref, props.style, props.disabled, plain);
   if (props.ellipsizeMode && props.ellipsizeMode !== "tail")
     throw new RokuHostError(
       "C04_TEXT_ELLIPSIS",
@@ -436,27 +443,86 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     });
   }
   const directText = raster ? undefined : scalarText;
-  return sceneElement(
+  const type =
     inline && !raster
       ? props.numberOfLines === 1
         ? "multiStyleLabel"
         : "inlineText"
       : raster
         ? "poster"
-        : "label",
-    {
-      fields: element.fields,
-      layout: Object.assign(element.layout, {
-        textRaster: raster,
-        inlineRaster: inline && raster,
-        numberOfLines: props.numberOfLines ?? 0,
-        scalarText: directText,
-      }),
-      children: directText === undefined ? children : undefined,
-    },
-  );
+        : "label";
+  const layout = Object.assign(element.layout, {
+    textRaster: raster,
+    inlineRaster: inline && raster,
+    numberOfLines: props.numberOfLines ?? 0,
+    scalarText: directText,
+  });
+  // Nested Text has no native node of its own, so it cannot take focus. The
+  // context lets a nested pressable Text report that clearly.
+  const content =
+    directText !== undefined
+      ? undefined
+      : inline
+        ? createElement(TextAncestor.Provider, { value: true }, children)
+        : children;
+  if (props.onPress || props.onPressIn || props.onPressOut || props.onLongPress)
+    return createElement(PressableTextNode, {
+      type,
+      id: element.id,
+      nativeTag: element.nativeTag,
+      text: props,
+      layout,
+      children: content,
+    });
+  return sceneElement(type, { fields: element.fields, layout, children: content });
 });
 Text.displayName = "RokuText";
+
+const TextAncestor = createContext(false);
+
+/** The native node of a top-level Text with press handlers. Like React Native,
+ * adding or removing every press handler replaces the native text node. */
+function PressableTextNode({
+  type,
+  id,
+  nativeTag,
+  text,
+  layout,
+  children,
+}: {
+  readonly type: string;
+  readonly id: string;
+  readonly nativeTag: number | null;
+  readonly text: NativeTextProps;
+  readonly layout: SceneElementProps["layout"];
+  readonly children?: ReactNode;
+}) {
+  if (useContext(TextAncestor))
+    throw new RokuHostError(
+      "C07_TEXT_PRESS",
+      "onPress on nested Text is not supported on Roku. Put the handler on the outer Text or use a Pressable.",
+    );
+  const host = useNativeHost(),
+    input = host.input;
+  if (!input)
+    throw new RokuHostError(
+      "C07_INPUT_HOST",
+      "Text with onPress needs a native root created with an input port",
+    );
+  const latest = useLatestProps<PressHandlers>(text);
+  usePressTarget(host, input, id, nativeTag, latest);
+  const focusable = !text.disabled && text.focusable !== false;
+  const native = useMemo(
+    () => ({
+      fields: generatedSceneFields({ id, focusable }),
+      events: Object.freeze({
+        focusedChild: (value: unknown) => input.observeFocus(id, value === id),
+      }),
+    }),
+    [id, focusable, input],
+  );
+  return sceneElement(type, { fields: native.fields, events: native.events, layout, children });
+}
 
 export interface PressableState {
   readonly pressed: boolean;

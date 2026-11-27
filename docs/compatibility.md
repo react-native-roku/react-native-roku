@@ -779,6 +779,30 @@ view removal. Host contracts verify identity and measurement across prop updates
 physical layout still needs device review. Other view props, including
 `collapsableChildren`, remain subject to the compatibility registry.
 
+## Pressable controls
+
+Pressable registers a remote-control target. It becomes focused only when Roku
+reports focus, then calls `onPressIn`, `onPressOut` and `onPress` for Select, or
+`onLongPress` after `delayLongPress`. Style and children functions receive
+`{ pressed, focused, hovered }`; `hovered` is always false because there is no
+pointer. Rendering is pure: the latest props reach input callbacks through an
+effect, so StrictMode replay and unfinished concurrent renders cannot run stale
+or uncommitted handlers. Elements from compiled call sites are reused while
+their scalar props and style are unchanged, so a focus move updates only the
+cards whose appearance changed.
+
+### Pressable text
+
+A top-level `Text` with `onPress`, `onPressIn`, `onPressOut` or `onLongPress`
+works like a Pressable: it is focusable unless `disabled` or `focusable={false}`
+is set, Select activates it and `onFocus`/`onBlur` fire on observed focus.
+`disabled` also marks the text as disabled for accessibility. Roku draws no
+focus highlight for text, so change its style from `onFocus`/`onBlur` or wrap
+it in a Pressable when it needs a visible focus state. Nested text has no
+native node of its own, so `onPress` on a `Text` inside another `Text` fails
+with an explanation; put the handler on the outer `Text` instead. Adding or
+removing every press handler replaces the native text node, as in React Native.
+
 ## Windowed collections
 
 `FlatList.extraData` updates the retained window with stable data/render-function
