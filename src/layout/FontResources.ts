@@ -25,17 +25,19 @@ export interface FontResourcesOptions {
 interface Entry {
   ref: SceneNodeRef;
   pending: Promise<void>;
-  ready: boolean;
+  readiness: "loading" | "ready" | "stale";
   retained: boolean;
   attached: boolean;
   releasing: boolean;
-  cancel(reason: unknown): void;
+  cancel?: (reason: unknown) => void;
 }
 
 /** Owns packaged font lifetimes. Metrics are supplied by the host's font engine. */
 export class FontResources implements TextMetricProvider {
   private readonly entries = new Map<string, Entry>();
-  private disposed = false;
+  /** The entry that created each font ref, for checks that only have the ref. */
+  private readonly owners = new WeakMap<SceneNodeRef, Entry>();
+  private disposed?: RokuHostError;
   private readonly families: FontFamilyGroups;
   constructor(
     private readonly scene: SceneGraphPort,
@@ -62,51 +64,29 @@ export class FontResources implements TextMetricProvider {
     this.assertActive();
     const { key, family, size } = this.identity(style);
     const existing = this.entries.get(key);
-    if (existing) return existing.ready ? undefined : existing.pending;
+    if (existing) {
+      if (existing.readiness === "ready") return;
+      if (existing.readiness === "loading") return existing.pending;
+      // Roku can leave the old font permanently unmeasurable after resume.
+      // Replace it on demand when the next layout actually needs this face.
+      this.release(existing);
+      this.entries.delete(key);
+    }
     if (this.entries.size >= (this.options.maximumFonts ?? 128))
       throw new RokuHostError("C04_FONT_LIMIT", "The font resource budget was exceeded");
-    const listeners = new Set<() => void>();
-    let aborted = false,
-      reason: unknown;
-    const signal: FontCancellation = {
-      get aborted() {
-        return aborted;
-      },
-      get reason() {
-        return reason;
-      },
-      addEventListener(_type, listener) {
-        listeners.add(listener);
-      },
-      removeEventListener(_type, listener) {
-        listeners.delete(listener);
-      },
-    };
     const ref = this.scene.create("font");
     const entry: Entry = {
       ref,
-      ready: false,
+      readiness: "loading",
       retained: true,
       attached: false,
       releasing: false,
       pending: Promise.resolve(),
-      cancel(value) {
-        if (aborted) return;
-        aborted = true;
-        reason = value;
-        for (const listener of [...listeners]) listener();
-        listeners.clear();
-      },
     };
     this.entries.set(key, entry);
-    const assertCurrent = () => {
-      if (this.disposed || signal.aborted || !entry.retained)
-        throw (
-          signal.reason ?? new RokuHostError("C04_FONT_DISPOSED", "Font resources were disposed")
-        );
-    };
+    this.owners.set(ref, entry);
     try {
-      assertCurrent();
+      this.assertCurrent(entry);
       this.scene.batch(() => {
         // Attach the nonvisual resource before configuring it, so a failed
         // field write still has a confirmed parent for release/disposal.
@@ -115,7 +95,7 @@ export class FontResources implements TextMetricProvider {
         this.scene.set(ref, "uri", this.options.assets[family]);
         this.scene.set(ref, "size", size);
       });
-      assertCurrent();
+      this.assertCurrent(entry);
     } catch (error) {
       entry.pending = Promise.reject(error);
       void entry.pending.catch(() => undefined);
@@ -127,34 +107,81 @@ export class FontResources implements TextMetricProvider {
         throw error;
       }
     }
+    return this.waitUntilReady(entry, family, size);
+  }
+
+  /**
+   * Mark every ready font for replacement. A host can lose native font
+   * readiness when its graphics context suspends; the next prepare() for each
+   * style replaces the font instead of trusting the old one.
+   */
+  invalidatePreparedFonts(): void {
+    for (const entry of this.entries.values()) {
+      if (entry.readiness === "ready") entry.readiness = "stale";
+    }
+  }
+
+  private waitUntilReady(entry: Entry, family: string, size: number): Promise<void> {
+    const { ref } = entry;
+    entry.readiness = "loading";
+    const owner = this;
+    const listeners = new Set<() => void>();
+    let aborted = false,
+      reason: unknown;
+    const signal: FontCancellation = {
+      get aborted() {
+        return aborted || owner.disposed !== undefined;
+      },
+      get reason() {
+        return reason ?? owner.disposed;
+      },
+      addEventListener(_type, listener) {
+        listeners.add(listener);
+      },
+      removeEventListener(_type, listener) {
+        listeners.delete(listener);
+      },
+    };
+    const cancel = (value: unknown) => {
+      if (aborted) return;
+      aborted = true;
+      reason = value;
+      for (const listener of [...listeners]) listener();
+      listeners.clear();
+    };
+    entry.cancel = cancel;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_resolve, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason));
-      timer = setTimeout(
-        () =>
-          entry.cancel(
-            new RokuHostError(
-              "C04_FONT_TIMEOUT",
-              `Font ${family} at ${size}px did not become measurable`,
+      timer = setTimeout(() => {
+        // Roku can deliver native timer callbacks in one batch before running
+        // their promise reactions. Let readiness from that batch settle first.
+        timer = setTimeout(
+          () =>
+            cancel(
+              new RokuHostError(
+                "C04_FONT_TIMEOUT",
+                `Font ${family} at ${size}px did not become measurable`,
+              ),
             ),
-          ),
-        this.options.timeoutMs ?? 15_000,
-      );
+          0,
+        );
+      }, this.options.timeoutMs ?? 15_000);
     });
     entry.pending = Promise.race([
       Promise.resolve().then(() => {
-        assertCurrent();
+        this.assertCurrent(entry, signal);
         return this.engine.ready(ref, signal);
       }),
       deadline,
     ])
       .then(() => {
-        assertCurrent();
+        this.assertCurrent(entry, signal);
         const metrics = this.engine.metrics(ref);
-        assertCurrent();
+        this.assertCurrent(entry, signal);
         if (!(Number.isFinite(metrics.lineHeight) && metrics.lineHeight > 0))
           throw new RokuHostError("C04_FONT_METRICS", "The font engine returned invalid metrics");
-        entry.ready = true;
+        entry.readiness = "ready";
       })
       .catch((error) => {
         try {
@@ -166,6 +193,7 @@ export class FontResources implements TextMetricProvider {
       .finally(() => {
         clearTimeout(timer);
         listeners.clear();
+        if (entry.cancel === cancel) entry.cancel = undefined;
       });
     // The render preparation owns error delivery, including disposal while it is pending.
     void entry.pending.catch(() => undefined);
@@ -174,14 +202,30 @@ export class FontResources implements TextMetricProvider {
   metrics(style: LayoutStyle): TextMetrics {
     return this.engine.metrics(this.font(style));
   }
+  /**
+   * Line height of a font ref recorded by an earlier layout. A font that was
+   * invalidated or replaced since then reports NaN, which never matches a
+   * recorded height, so the caller lays the text out again.
+   */
   protected retainedLineHeight(font: SceneNodeRef): number {
     this.assertActive();
+    const entry = this.owners.get(font);
+    if (!entry?.retained || entry.readiness !== "ready") return NaN;
     return this.engine.metrics(font).lineHeight;
+  }
+  /**
+   * The ready font for a style, or undefined after invalidatePreparedFonts()
+   * until the next prepare() replaces it.
+   */
+  protected readyFont(style: LayoutStyle): SceneNodeRef | undefined {
+    this.assertActive();
+    if (this.entries.get(this.identity(style).key)?.readiness === "stale") return undefined;
+    return this.font(style);
   }
   font(style: LayoutStyle): SceneNodeRef {
     this.assertActive();
     const entry = this.entries.get(this.identity(style).key);
-    if (!entry?.ready)
+    if (entry?.readiness !== "ready")
       throw new RokuHostError("C04_FONT_PENDING", "Font metrics were requested before readiness");
     return entry.ref;
   }
@@ -190,11 +234,11 @@ export class FontResources implements TextMetricProvider {
   }
   dispose(): void {
     if (this.disposed && this.entries.size === 0) return;
-    this.disposed = true;
+    this.disposed ??= new RokuHostError("C04_FONT_DISPOSED", "Font resources were disposed");
     const failures: unknown[] = [];
     for (const [key, entry] of this.entries) {
       try {
-        entry.cancel(new RokuHostError("C04_FONT_DISPOSED", "Font resources were disposed"));
+        entry.cancel?.(this.disposed);
       } catch (error) {
         failures.push(error);
       }
@@ -226,6 +270,12 @@ export class FontResources implements TextMetricProvider {
     if (!(Number.isFinite(size) && size > 0))
       throw new RokuHostError("C04_FONT_SIZE", "Font size must be positive and finite");
     return { key: `${family}\u0000${size}`, family, size };
+  }
+  private assertCurrent(entry: Entry, signal?: FontCancellation): void {
+    if (this.disposed || signal?.aborted || !entry.retained)
+      throw (
+        signal?.reason ?? new RokuHostError("C04_FONT_DISPOSED", "Font resources were disposed")
+      );
   }
   private assertActive() {
     if (this.disposed) throw new RokuHostError("C04_FONT_DISPOSED", "Font resources were disposed");

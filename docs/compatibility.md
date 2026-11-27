@@ -147,12 +147,41 @@ Host ordering fixtures do not establish firmware decoding or recovery behavior.
 See the [native Video fields](https://developer.roku.com/dev/docs/video) and
 [SDK Video events](https://developer.roku.com/dev/docs/rsg-sdk-video).
 
+## Video seek, pause and buffering
+
+Seek completion requires a rendered video sample near the requested time.
+The Video node uses accurate seek mode. An MP4 reporting native
+`videoFormat: hevc` switches the declared `seekMode` field to Roku's
+sync-frame mode before later seeks. When that seek starts from a paused
+state, the runtime reapplies Pause at the matching rendered frame or after a
+2.5-second native playback window. Play, Stop, a replacement seek and node
+retirement clear the old pause deadline. The consumer still owns recovery if
+the native destination frame never arrives.
+
+`onBufferingProgress` reports whole `bufferingStatus` percentages while the
+Video is buffering. For HLS, `getDownloadedTimeRanges()` returns up to 64
+merged source-time ranges from successful muxed `downloadedSegment` events.
+Gaps and other renditions stay unknown, and the ranges reset when the player
+stops, finishes, fails or the node retires.
+
 ## Audio resource
 
 `SceneGraphAudio` from `/media` mounts a nonvisual Audio node, with an explicit
 MP3, MP4, FLAC, HLS or AAC-ADTS stream format and optional request headers.
 Position, duration, state and decoder format come only from field observations.
-Pause disables autoplay after seek; source replacement and ancestor removal
+The SDK Tree reports Audio and Video position and duration observations in
+milliseconds; the SDK scene adapter converts them to elapsed seconds. Seek
+commands already use seconds.
+Pause disables autoplay after seek. Audio and Video coalesce imperative
+transport commands with the React update for the same intent, so an accepted
+Resume is not sent again when the `paused` prop catches up. Resume keeps the
+existing decoder. When Audio reports playing with a stationary clock for three
+seconds after Resume, the adapter tries one seek to the paused position. Clock
+movement, an explicit seek, Pause, Stop and retirement cancel that check. The
+SDK host registers a native Audio component (`RNRAudio`). A seek while Audio
+is paused goes to that component, which keeps the output muted and holds the
+seek until Pause takes effect, so the decoder neither starts nor stalls.
+Source replacement and ancestor removal
 request Stop before retiring listeners/nodes. The consumer owns queues,
 admission, source-time mapping and progress persistence. There is no native
 playlist policy or fabricated decoder acknowledgement.
@@ -234,6 +263,10 @@ Android. `clip` cuts the last visible line at the last grapheme that fits,
 without an ellipsis, rather than clipping a glyph at the edge. Nested styled
 text always truncates at the tail. Changing only the mode remounts the native
 label.
+
+Text rasters sample whole-pixel shadows directly and use bilinear sampling
+for fractional offsets. The PNG writer keeps every scanline byte, encodes long
+transparent runs with fixed-Huffman DEFLATE matches and stores the rest.
 
 ## Text preparation failure
 

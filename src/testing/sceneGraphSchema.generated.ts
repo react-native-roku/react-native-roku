@@ -2680,6 +2680,16 @@ export const sceneGraphSchema = {
         "textEntryRequest"
       ]
     },
+    "RNRAudio": {
+      "extends": "Audio",
+      "fields": [
+        "rnrAudioControl",
+        "rnrAudioState",
+        "rnrPausedSeek",
+        "rnrPlayingSeek",
+        "rnrRequestedMute"
+      ]
+    },
     "RNRDeviceFacts": {
       "extends": "Group",
       "fields": [
@@ -2694,6 +2704,13 @@ export const sceneGraphSchema = {
         "command",
         "event",
         "reply"
+      ]
+    },
+    "RNRSecureTextSocketTask": {
+      "extends": "Task",
+      "fields": [
+        "command",
+        "event"
       ]
     },
     "RNRTextRaster": {

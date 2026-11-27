@@ -28,6 +28,10 @@ test("components inherit their base node's fields", () => {
   scene.set(control, "focusSampleTicket", 1);
   scene.set(control, "visible", false);
   expect(control.fields).toEqual({ focusSampleTicket: 1, visible: false });
+  const audio = scene.create("RNRAudio");
+  scene.set(audio, "rnrPausedSeek", 4);
+  scene.set(audio, "autoplayAfterSeek", false);
+  expect(() => scene.set(audio, "focusSampleTicket", 1)).toThrow(/has no field/);
 });
 
 test("strict mode can be turned off for synthetic node types", () => {

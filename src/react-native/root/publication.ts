@@ -1,6 +1,7 @@
 import type { SceneRoot } from "../../renderer/SceneRoot";
 import { accessibilitySpeech } from "../accessibility";
 import type { NativePlacement } from "../nativeHostContext";
+import type { SystemEvent } from "../NativeSystemState";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import { sameRect, type CommittedPlacements, type LayoutDelivery } from "./placementWalk";
 
@@ -45,6 +46,22 @@ export class Announcer {
 
   blur(id: string): void {
     if (this.lastFocus?.id === id) this.lastFocus = undefined;
+  }
+
+  /**
+   * Speak the already-focused view when the screen reader turns on or the app
+   * becomes active again. Turning the screen reader off forgets the last
+   * focus speech, so the next availability repeats it.
+   */
+  systemChanged(event: SystemEvent): void {
+    if (event.type === "screenReader" && event.value !== true) this.lastFocus = undefined;
+    if (
+      (event.type === "screenReader" && event.value === true) ||
+      (event.type === "appState" && event.value === "active")
+    ) {
+      const focused = this.options.input?.focusedID;
+      if (focused) this.speak(focused);
+    }
   }
 
   /** Speak the focused view again when its spoken text changed. */
@@ -110,9 +127,9 @@ export function systemAllowsInput(options: NativeRootOptions): boolean {
 
 /**
  * Work that follows each applied native commit, in order: input target
- * reconciliation, focus and live-region speech, then the publication's
- * changed onLayout callbacks in one React batch. A newer publication or
- * retirement stops the remaining work.
+ * reconciliation, focus and live-region speech, waiting focus requests, then
+ * the publication's changed onLayout callbacks in one React batch. A newer
+ * publication or retirement stops the remaining work.
  */
 export class PublicationQueue {
   private delivery: Promise<void> = Promise.resolve();
@@ -134,7 +151,12 @@ export class PublicationQueue {
     } while (delivery !== this.delivery);
   }
 
-  publish(root: SceneRoot, current: () => boolean, callbacks: readonly LayoutDelivery[]): void {
+  publish(
+    root: SceneRoot,
+    current: () => boolean,
+    callbacks: readonly LayoutDelivery[],
+    retryFocus?: () => void,
+  ): void {
     const { options, committed, announcer } = this;
     this.delivery = Promise.resolve()
       .then(() => {
@@ -144,6 +166,8 @@ export class PublicationQueue {
         const focused = options.input?.focusedID;
         announcer.refreshFocus(focused);
         if (!announcer.announceLiveRegions(focused, current)) return;
+        retryFocus?.();
+        if (!current()) return;
         deliverLayouts(root, committed, callbacks, current);
       })
       .catch((error) => {

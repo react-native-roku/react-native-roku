@@ -175,6 +175,41 @@ describe("incremental keyed collection rendering", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("keeps native focus when chapters return ahead of a mounted part", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const f = fixture(60);
+    const render = (data: string[]) =>
+      f.root.render(
+        createElement(FlatList<string>, {
+          data,
+          keyExtractor: (item) => item,
+          renderItem: ({ item }) =>
+            createElement(Pressable, { nativeID: `row-${item}`, style: { height: 20 } }),
+          getItemLayout: (_data, index) => ({ index, length: 20, offset: index * 20 }),
+          initialNumToRender: 2,
+          maxToRenderPerBatch: 1,
+          showsVerticalScrollIndicator: false,
+          style: { width: 400, height: 60 },
+        }),
+      );
+    try {
+      render(["part-one", "part-two"]);
+      await settle(f.root);
+      const focus = f.rows().find((node) => node.fields.id === "row-part-two")!;
+      f.scene.emit(focus, "focusedChild", "row-part-two");
+      expect(f.input.focusedID).toBe("row-part-two");
+
+      render(["chapter-one", "chapter-two", "part-one", "part-two"]);
+      await settle(f.root);
+
+      expect(f.rows().find((node) => node.fields.id === "row-part-two")).toBe(focus);
+      expect(f.input.focusedID).toBe("row-part-two");
+    } finally {
+      f.root.unmount();
+      f.input.dispose();
+    }
+  });
+
   it("starts at a declared initial item after the header and content inset are measured", async () => {
     const f = fixture();
     const data = f.items;

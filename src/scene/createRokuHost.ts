@@ -17,6 +17,7 @@ import { SdkTextMetrics } from "./SdkTextMetrics";
 import { SdkTextRasterTransport } from "./SdkTextRasterTransport";
 import { createSdkDeviceServices } from "./SdkDeviceServices";
 import { createSdkWebTransport } from "./SdkWebTransport";
+import { createSecureTextSockets } from "./SdkSecureTextSocket";
 import { SdkTextEntry } from "./SdkTextEntry";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
@@ -37,7 +38,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const names = options.components;
   if (
     names.TextRasterTask !== "RNRTextRasterTask" ||
-    names.DeviceFactsTask !== "RNRDeviceFactsTask"
+    names.DeviceFactsTask !== "RNRDeviceFactsTask" ||
+    (names.SecureTextSocketTask !== undefined &&
+      names.SecureTextSocketTask !== "RNRSecureTextSocketTask") ||
+    (names.Audio !== undefined && names.Audio !== "RNRAudio")
   )
     throw Error("Native task registration differs from the react-native-roku contract");
   if (!(
@@ -52,9 +56,13 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const control = createElement(names.AppControl),
     raster = createElement(names.TextRaster),
     facts = createElement(names.DeviceFacts);
-  const scene = new SdkSceneGraph(container, control),
+  const scene = new SdkSceneGraph(container, control, names.Audio),
     keys = new RokuKeySession();
   const textEntry = new SdkTextEntry(control);
+  // Socket tasks attach beside the app control nodes, outside the rendered container.
+  const secureSockets = names.SecureTextSocketTask
+    ? createSecureTextSockets(new SdkSceneGraph(wrapper), names.SecureTextSocketTask)
+    : undefined;
   const system = new NativeSystemState({}, (message, options) =>
     getAudioGuide().say(message, options?.queue !== true, true),
   );
@@ -84,6 +92,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     createEffect(() => {
       if (!params() || disposed) return;
       keys.reset();
+      // Roku can drop native font readiness while the app is suspended.
+      if (state === "active") text?.invalidatePreparedFonts();
       publish({ appState: state });
       // Complete after the SDK's queued Tree transaction has submitted.
       void Promise.resolve().then(complete);
@@ -112,6 +122,11 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       } catch (error) {
         failures.push(error);
       }
+      try {
+        await secureSockets?.dispose();
+      } catch (error) {
+        failures.push(error);
+      }
       attempt(() => scene.cancelFocusSample());
       attempt(() => text?.dispose());
       attempt(() => textRaster?.dispose());
@@ -133,6 +148,9 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           if (disposed) return;
           report(error, "device-facts");
         }
+        const sdkTimeZone = device?.timezone;
+        if (!system.getSnapshot().timeZone && typeof sdkTimeZone === "string" && sdkTimeZone.trim())
+          system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
         text = new SdkTextMetrics(scene, options.fonts);
         textRaster = new TextRasterCache(
@@ -145,6 +163,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           textRaster,
           services: { ...services, nativeCapabilities: deviceFacts, textEntry },
           webTransport: createSdkWebTransport(),
+          connectSecureTextSocket: secureSockets?.connect,
           svgAtlas: options.svgAtlas,
           requestExit,
           platformVersion: device

@@ -738,7 +738,7 @@ async function qualify(){
  checks.push('failed-dispose-and-unregister-step-retry');
  const node4={r:12,t:'raster'},fonts={Body:'pkg:/original.ttf'},captured=new SdkTextRasterTransport(node4,fonts,'font-identity');
  fonts.Body='pkg:/replacement.ttf';
- const pendingMask=captured.mask({fontFamily:'Body',width:1,height:1,fontSize:20,lineHeight:20,commands:[{text:'a',x:0,y:0}],inset:0,scale:1,color:'white',shadowColor:'transparent',shadowX:0,shadowY:0,shadowRadius:0});
+ const pendingMask=captured.mask({fontFamily:'Body',width:1,height:1,fontSize:20,layoutSize:20,layoutLineHeight:20,commands:[{text:'a',x:0,y:0}],inset:0,scale:1,color:'white',shadowColor:'transparent',shadowX:0,shadowY:0,shadowRadius:0});
  await drain();demand(JSON.parse(boundary.get(node4,'request')).font==='pkg:/original.ttf','A caller map edit changed the captured physical font');
  captured.dispose();await rejected(pendingMask,'retired');
  checks.push('captured-font-request-identity');

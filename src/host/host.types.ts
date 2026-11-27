@@ -6,6 +6,7 @@ import type { NativeSystemState, SystemSnapshot } from "../react-native/NativeSy
 import type { NativeRemoteEvent } from "../react-native/NativeInput";
 import type { FontResourcesOptions } from "../layout/FontResources";
 import type { WebTransport } from "../services/webRuntime";
+import type { ConnectSecureTextSocket } from "../scene/SdkSecureTextSocket";
 export interface RokuDeviceSnapshot {
   readonly model: string;
   readonly osVersion: {
@@ -29,6 +30,8 @@ export interface RokuHostContext extends NativeRootOptions {
   readonly text: TextMetricProvider;
   readonly textRaster: TextRasterProvider;
   readonly webTransport: WebTransport;
+  /** Opens a verified WSS text socket through the native task, when registered. */
+  readonly connectSecureTextSocket?: ConnectSecureTextSocket;
   readonly requestExit: () => void;
 }
 export interface RokuMemorySnapshot {
@@ -44,6 +47,10 @@ export interface RokuHostOptions {
     readonly TextRasterTask: string;
     readonly DeviceFacts: string;
     readonly DeviceFactsTask: string;
+    /** Native task for verified WSS text sockets. */
+    readonly SecureTextSocketTask?: string;
+    /** Native Audio component that holds seeks until playback can take them. */
+    readonly Audio?: string;
   };
   readonly fonts: FontResourcesOptions;
   readonly viewport: { readonly width: number; readonly height: number };

@@ -9,6 +9,7 @@ export declare function parseDeviceFacts(xml: string): {
   model: string | null;
   modelName: string | null;
   firmware: string | null;
+  firmwareBuild: string | null;
   developerEnabled: string | null;
 };
 export declare function createRokuDeviceClient(options: {

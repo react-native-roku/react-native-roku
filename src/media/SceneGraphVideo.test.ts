@@ -1,5 +1,5 @@
 import { createElement, createRef, StrictMode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -94,7 +94,8 @@ describe("native media mechanics (host observations, no decoder qualification)",
     const scene = new RecordingSceneGraph(),
       ref = createRef<SceneGraphVideoRef>(),
       events: VideoObservation[] = [],
-      errors: Error[] = [];
+      errors: Error[] = [],
+      bufferSamples: number[] = [];
     const root = createNativeRoot(scene, {
       viewport: { width: 1920, height: 1080 },
       text,
@@ -117,6 +118,7 @@ describe("native media mechanics (host observations, no decoder qualification)",
               style: { width: 960, height: 540 },
               onObservation: (event) => events.push(event),
               onError: (error) => errors.push(error),
+              onBufferingProgress: (percentage) => bufferSamples.push(percentage),
             }),
           ),
         ),
@@ -132,6 +134,7 @@ describe("native media mechanics (host observations, no decoder qualification)",
       height: 540,
       enableUI: false,
       suppressCaptions: true,
+      seekMode: "accurate",
       control: "play",
     });
     expect(content.fields).toMatchObject({
@@ -149,6 +152,22 @@ describe("native media mechanics (host observations, no decoder qualification)",
     await tick();
     expect(first.fields.seek).toBe(20);
     expect(events.map((event) => event.kind)).not.toContain("seek");
+    scene.emit(first, "bufferingStatus", { percentage: 12 });
+    expect(bufferSamples).toEqual([]);
+    scene.emit(first, "state", "buffering");
+    scene.emit(first, "bufferingStatus", { percentage: -1 });
+    scene.emit(first, "bufferingStatus", { percentage: 101 });
+    scene.emit(first, "bufferingStatus", { percentage: 91.5 });
+    scene.emit(first, "bufferingStatus", { percentage: 92 });
+    expect(bufferSamples).toEqual([92]);
+    scene.emit(first, "downloadedSegment", {
+      status: 0,
+      segType: 0,
+      segStartTime: 3000,
+      segSize: 24,
+      segDuration: 3000,
+    });
+    expect(ref.current!.getDownloadedTimeRanges()).toEqual([[3, 6]]);
     render("https://fixture.invalid/two.m3u8");
     await root.whenCommitted();
     await tick();
@@ -162,6 +181,25 @@ describe("native media mechanics (host observations, no decoder qualification)",
     scene.emit(first, "position", 100);
     expect(events).toHaveLength(previous);
     await expect(ref.current!.getCurrentPosition()).rejects.toThrow("No current native position");
+    scene.emit(first, "downloadedSegment", {
+      status: 0,
+      segType: 0,
+      segStartTime: 6000,
+      segSize: 24,
+      segDuration: 3000,
+    });
+    expect(ref.current!.getDownloadedTimeRanges()).toBeUndefined();
+    const second = [...scene.nodes.values()].find((node) => node.type === "video")!;
+    scene.emit(second, "downloadedSegment", {
+      status: 0,
+      segType: 0,
+      segStartTime: 9000,
+      segSize: 24,
+      segDuration: 3000,
+    });
+    expect(ref.current!.getDownloadedTimeRanges()).toEqual([[9, 12]]);
+    scene.emit(second, "state", "stopped");
+    expect(ref.current!.getDownloadedTimeRanges()).toBeUndefined();
     root.unmount();
     await tick();
     expect(errors).toEqual([]);
@@ -169,3 +207,160 @@ describe("native media mechanics (host observations, no decoder qualification)",
     expect(scene.listenerCount).toBe(0);
   });
 });
+
+it("does not replay an accepted native resume when the shared paused prop catches up", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<SceneGraphVideoRef>();
+  const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+  const render = async (paused: boolean) => {
+    root.render(
+      createElement(SceneGraphVideo, {
+        source: { uri: "https://fixture.invalid/complete.m3u8", format: "hls" },
+        paused,
+        ref,
+      }),
+    );
+    await root.whenCommitted();
+    await tick();
+  };
+  try {
+    await render(false);
+    const node = [...scene.nodes.values()].find((item) => item.type === "video")!;
+    scene.emit(node, "state", "playing");
+    ref.current!.pause();
+    scene.emit(node, "state", "paused");
+    await render(true);
+    ref.current!.resume();
+    scene.emit(node, "state", "playing");
+    await render(false);
+    expect(
+      scene.operations
+        .filter((operation) => operation.node === node.id && operation.field === "control")
+        .map((operation) => operation.value),
+    ).toEqual(["play", "pause", "resume"]);
+    ref.current!.seek(16.533);
+    expect(node.fields.seek).toBe(16.533);
+    expect(node.fields.control).toBe("resume");
+  } finally {
+    root.unmount();
+  }
+});
+
+it.each(["state-first", "frame-first", "user-resumed"])(
+  "restores pause once when a native seek restarts playback unless Play supersedes it (%s)",
+  async (ordering) => {
+    const scene = new RecordingSceneGraph();
+    const ref = createRef<SceneGraphVideoRef>();
+    const events: VideoObservation[] = [];
+    const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+    try {
+      root.render(
+        createElement(SceneGraphVideo, {
+          source: { uri: "https://fixture.invalid/complete.m3u8", format: "hls" },
+          ref,
+          onObservation: (event) => events.push(event),
+        }),
+      );
+      await root.whenCommitted();
+      await tick();
+      const node = [...scene.nodes.values()].find((item) => item.type === "video")!;
+      const controls = () =>
+        scene.operations
+          .filter((operation) => operation.node === node.id && operation.field === "control")
+          .map((operation) => operation.value);
+
+      scene.emit(node, "state", "playing");
+      ref.current!.pause();
+      scene.emit(node, "state", "paused");
+      ref.current!.seek(12);
+      scene.emit(node, "positionInfo", { epoch: 0, video: 21 });
+      expect(controls()).toEqual(["play", "pause"]);
+      if (ordering === "state-first") {
+        scene.emit(node, "state", "playing");
+        expect(controls()).toEqual(["play", "pause", "pause"]);
+        expect(events.some((event) => event.kind === "seek")).toBe(false);
+      }
+
+      scene.emit(node, "positionInfo", { epoch: 0, video: 12.04 });
+      if (ordering === "user-resumed") ref.current!.resume();
+      if (ordering !== "state-first") scene.emit(node, "state", "playing");
+      scene.emit(node, "positionInfo", { epoch: 0, video: 12.08 });
+      scene.emit(node, "state", "playing");
+
+      expect(events.filter((event) => event.kind === "seek")).toEqual([
+        expect.objectContaining({
+          seekTime: 12,
+          snapshot: expect.objectContaining({ renderedPosition: 12.04 }),
+        }),
+      ]);
+      expect(controls()).toEqual([
+        "play",
+        "pause",
+        ordering === "user-resumed" ? "resume" : "pause",
+      ]);
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
+it.each(["frame", "deadline", "play", "unmount"])(
+  "uses the observed MP4 HEVC sync seek and restores the paused intent within a bound (%s)",
+  async (completion) => {
+    const scene = new RecordingSceneGraph();
+    const ref = createRef<SceneGraphVideoRef>();
+    const events: VideoObservation[] = [];
+    const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+    try {
+      root.render(
+        createElement(SceneGraphVideo, {
+          source: { uri: "https://fixture.invalid/complete.mp4", format: "mp4" },
+          ref,
+          onObservation: (event) => events.push(event),
+        }),
+      );
+      await root.whenCommitted();
+      await tick();
+      vi.useFakeTimers();
+      const node = [...scene.nodes.values()].find((item) => item.type === "video")!;
+      const videoOperations = () =>
+        scene.operations.filter((operation) => operation.node === node.id);
+      const controls = () =>
+        videoOperations()
+          .filter((operation) => operation.field === "control")
+          .map((operation) => operation.value);
+      scene.emit(node, "state", "playing");
+      ref.current!.pause();
+      scene.emit(node, "state", "paused");
+      scene.emit(node, "videoFormat", "hevc");
+      ref.current!.seek(9);
+      expect(videoOperations().slice(-2)).toMatchObject([
+        { field: "seekMode", value: "default" },
+        { field: "seek", value: 9 },
+      ]);
+      scene.emit(node, "state", "playing");
+      scene.emit(node, "positionInfo", { epoch: 0, video: 8.036 });
+      expect(events.some((event) => event.kind === "seek")).toBe(false);
+      expect(controls()).toEqual(["play", "pause"]);
+
+      if (completion === "frame") {
+        scene.emit(node, "positionInfo", { epoch: 0, video: 9.037 });
+        expect(events.at(-1)).toMatchObject({ kind: "seek", seekTime: 9 });
+        expect(controls()).toEqual(["play", "pause", "pause"]);
+      } else if (completion === "play") {
+        ref.current!.resume();
+      } else if (completion === "unmount") {
+        root.unmount();
+      }
+      vi.advanceTimersByTime(2_600);
+      expect(controls()).toEqual([
+        "play",
+        "pause",
+        completion === "play" ? "resume" : completion === "unmount" ? "stop" : "pause",
+      ]);
+    } finally {
+      vi.useRealTimers();
+      if (completion !== "unmount" || ref.current) root.unmount();
+    }
+  },
+);

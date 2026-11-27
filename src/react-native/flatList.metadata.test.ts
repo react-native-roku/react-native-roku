@@ -122,7 +122,8 @@ it("revalidates the key extractor for replaced data and warns about a duplicate"
     expect(warnings).toHaveLength(1);
     expect(warnings[0][0]).toBe("C05_LIST_KEY");
     expect(String(warnings[0][1])).toContain('"row-1"');
-    // Both rows with the repeated key stay mounted in data order.
+    // Both rows with the repeated key stay mounted in data order. Row 5 was
+    // mounted before the prepend moved it to index 6, so it stays mounted.
     expect(ids().sort()).toEqual([
       "row-0@1",
       "row-1@0",
@@ -130,6 +131,7 @@ it("revalidates the key extractor for replaced data and warns about a duplicate"
       "row-2@3",
       "row-3@4",
       "row-4@5",
+      "row-5@6",
     ]);
     render(repeated);
     await settle(root);
@@ -138,6 +140,7 @@ it("revalidates the key extractor for replaced data and warns about a duplicate"
     expect(warnings).toHaveLength(1);
     render(items);
     await settle(root);
+    // The mounted window still covers index 6 from the previous data.
     expect(ids().sort()).toEqual([
       "row-0@0",
       "row-1@1",
@@ -145,6 +148,7 @@ it("revalidates the key extractor for replaced data and warns about a duplicate"
       "row-3@3",
       "row-4@4",
       "row-5@5",
+      "row-6@6",
     ]);
     expect(errors).toEqual([]);
   } finally {

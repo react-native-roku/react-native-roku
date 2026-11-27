@@ -62,8 +62,22 @@ function waitForMeasurableFont(scene: SdkSceneGraph, font: SceneNodeRef, signal:
 export class SdkTextMetrics extends FontResources {
   private readonly measurements: { widths: FontWidths };
 
-  preparedFieldFont(style: LayoutStyle): SceneNodeRef {
-    return this.font(style);
+  preparedFieldFont(style: LayoutStyle): SceneNodeRef | undefined {
+    return this.readyFont(style);
+  }
+
+  /** Recognize the SDK error for a font Roku dropped, and mark fonts for replacement. */
+  recoverReadiness(error: unknown): boolean {
+    if (!error || typeof error !== "object") return false;
+    const { message, stack } = error as { message?: unknown; stack?: unknown };
+    if (
+      message !== "Font is not yet loaded" &&
+      !(message === "TypeError" && stack === "Font is not yet loaded")
+    )
+      return false;
+    // Native video can drop a measurable font without suspending the app.
+    this.invalidatePreparedFonts();
+    return true;
   }
 
   readRetainedFontLineHeight(font: SceneNodeRef): number {
