@@ -15,6 +15,7 @@ for (const [name, module] of Object.entries(compatibility.modules)) {
           ...surface,
           status: old[name]?.status ?? "review-required",
           ...(old[name]?.limitations ? { limitations: old[name].limitations } : {}),
+          ...(old[name]?.deviceJourneys ? { deviceJourneys: old[name].deviceJourneys } : {}),
         },
       ]),
     );
@@ -45,12 +46,25 @@ for (const [name, module] of Object.entries(compatibility.modules)) {
     "pending",
     "Device qualification requires a separate attested device record",
   );
+  // An API names the device journeys that exercised it. That is evidence of
+  // use on a device, not a qualification: the module stays pending above.
+  for (const [apiName, api] of Object.entries(module.exports))
+    for (const id of api.deviceJourneys ?? []) {
+      assert.ok(compatibility.deviceJourneys?.[id], `${apiName} names unknown journey ${id}`);
+      assert.notEqual(api.status, "unsupported", `${apiName} is unsupported but ran on a device`);
+    }
   assert.ok(module.limitations && module.contracts.length);
   for (const id of module.contracts) {
     assert.ok(compatibility.contracts[id], `Missing contract ${id}`);
     for (const path of compatibility.contracts[id].tests)
       assert.ok(existsSync(resolve(packageRoot, path)), path);
   }
+}
+// Each recorded device journey names the device and links reports that exist.
+for (const [id, journey] of Object.entries(compatibility.deviceJourneys ?? {})) {
+  assert.ok(journey.summary && journey.device?.model && journey.device?.firmware, id);
+  assert.ok(journey.evidence?.length, `${id} needs evidence`);
+  for (const path of journey.evidence) assert.ok(existsSync(resolve(packageRoot, path)), path);
 }
 // The focus presentation prop is stable and its old spelling is a documented
 // deprecated alias: the registry, the source declaration and the stability

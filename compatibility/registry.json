@@ -495,7 +495,8 @@
           "members": ["addEventListener", "exitApp"],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["catalog-long-route", "shelf-focus"]
         },
         "DeviceEventEmitter": {
           "members": ["addListener", "emit", "listenerCount", "listeners", "removeAllListeners"],
@@ -609,7 +610,8 @@
             "windowSize"
           ],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["catalog-long-route"]
         },
         "Image": {
           "members": ["clearDiskCache", "clearMemoryCache", "prefetch"],
@@ -684,7 +686,8 @@
             "transition"
           ],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["image-gallery", "catalog-long-route"]
         },
         "ImageBackground": {
           "members": [],
@@ -827,7 +830,8 @@
           ],
           "openProps": false,
           "status": "partial",
-          "limitations": "Viewport portal with none, fade and slide transitions using the JavaScript animation executor; opening/closing cancellation and Back ownership are host-tested. Native presentation and animation timing remain device-pending."
+          "limitations": "Viewport portal with none, fade and slide transitions using the JavaScript animation executor; opening/closing cancellation and Back ownership are host-tested. Native presentation and animation timing remain device-pending.",
+          "deviceJourneys": ["settings-modal", "catalog-long-route"]
         },
         "NativeEventEmitter": {
           "members": [],
@@ -925,7 +929,14 @@
             "unstable_tvFocusPresentation"
           ],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": [
+            "starter-smoke",
+            "image-gallery",
+            "settings-modal",
+            "catalog-long-route",
+            "shelf-focus"
+          ]
         },
         "requireNativeComponent": {
           "members": [],
@@ -1004,7 +1015,8 @@
             "testID"
           ],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["shelf-focus"]
         },
         "Share": {
           "members": ["share"],
@@ -1105,7 +1117,14 @@
             "testID"
           ],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": [
+            "starter-smoke",
+            "image-gallery",
+            "settings-modal",
+            "catalog-long-route",
+            "shelf-focus"
+          ]
         },
         "TextInput": {
           "members": [],
@@ -1177,7 +1196,8 @@
             "value"
           ],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["settings-modal"]
         },
         "TouchableHighlight": {
           "members": [],
@@ -1467,7 +1487,14 @@
             "testID"
           ],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": [
+            "starter-smoke",
+            "image-gallery",
+            "settings-modal",
+            "catalog-long-route",
+            "shelf-focus"
+          ]
         },
         "VirtualizedList": {
           "members": [],
@@ -1899,7 +1926,8 @@
           "members": ["getItem", "multiGet", "multiRemove", "multiSet", "removeItem", "setItem"],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["settings-storage"]
         },
         "getItem": {
           "members": [],
@@ -2454,6 +2482,80 @@
           "openProps": false,
           "status": "partial"
         }
+      }
+    }
+  },
+  "deviceJourneys": {
+    "starter-smoke": {
+      "summary": "The generated hello-roku starter is sideloaded, launched, and Down, Select, Select shows 'Pressed 2 times'.",
+      "evidence": [
+        "benchmarks/navigation/results/2026-11-27-solid-parity-climb/PLAN.md",
+        "benchmarks/navigation/results/2026-11-27-solid-parity-climb/LEDGER.md"
+      ],
+      "device": {
+        "model": "Roku Ultra 4850X",
+        "firmware": "16.0.4",
+        "sdk": "2.19.1"
+      }
+    },
+    "image-gallery": {
+      "summary": "A packaged image loads, a missing resource reports failure, the image unmounts and loads again.",
+      "evidence": [
+        "benchmarks/navigation/results/2026-11-25-standalone/README.md",
+        "benchmarks/navigation/results/2026-11-27-solid-parity-climb/LEDGER.md"
+      ],
+      "device": {
+        "model": "Roku Ultra 4850X",
+        "firmware": "16.0.4",
+        "sdk": "2.19.1"
+      }
+    },
+    "settings-modal": {
+      "summary": "A modal with an editable field opens twice and closes with Back and with Select; focus returns to the field. Typing was not exercised.",
+      "evidence": [
+        "benchmarks/navigation/results/2026-11-25-standalone/README.md",
+        "benchmarks/navigation/results/2026-11-27-solid-parity-climb/LEDGER.md"
+      ],
+      "device": {
+        "model": "Roku Ultra 4850X",
+        "firmware": "16.0.4",
+        "sdk": "2.19.1"
+      }
+    },
+    "settings-storage": {
+      "summary": "AsyncStorage getItem, setItem and removeItem keep a setting across a cold launch.",
+      "evidence": [
+        "benchmarks/navigation/results/2026-11-27-solid-parity-climb/PLAN.md",
+        "benchmarks/navigation/results/2026-11-27-solid-parity-climb/LEDGER.md"
+      ],
+      "device": {
+        "model": "Roku Ultra 4850X",
+        "firmware": "16.0.4",
+        "sdk": "2.19.1"
+      }
+    },
+    "catalog-long-route": {
+      "summary": "The 72-card catalog: nine rapid directions reach Card 64, Select opens its detail, Back restores focus and scroll offset, and no input is lost.",
+      "evidence": [
+        "benchmarks/navigation/results/2026-11-25-standalone/README.md",
+        "benchmarks/navigation/results/2026-11-27-solid-parity-climb/LEDGER.md"
+      ],
+      "device": {
+        "model": "Roku Ultra 4850X",
+        "firmware": "16.0.4",
+        "sdk": "2.19.1"
+      }
+    },
+    "shelf-focus": {
+      "summary": "The 24-card shelf and 48-row image catalog benchmarks against a Solid control, including scrolling moves and Pressable focus presentation.",
+      "evidence": [
+        "benchmarks/navigation/results/2026-11-27-solid-parity-climb/README.md",
+        "benchmarks/navigation/results/2026-11-27-commit-path/README.md"
+      ],
+      "device": {
+        "model": "Roku Ultra 4850X",
+        "firmware": "16.0.4",
+        "sdk": "2.19.1"
       }
     }
   }

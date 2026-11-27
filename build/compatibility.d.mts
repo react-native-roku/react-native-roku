@@ -4,6 +4,8 @@ export interface CompatibilityApi {
   props: string[];
   openProps: boolean;
   limitations?: string;
+  /** Device journeys that exercised this API; not a qualification. */
+  deviceJourneys?: string[];
 }
 export interface CompatibilityModule {
   adapter: string;
@@ -18,6 +20,14 @@ export declare const compatibility: {
   schema: string;
   modules: Record<string, CompatibilityModule>;
   contracts: Record<string, { tests: string[]; scope: string }>;
+  deviceJourneys?: Record<
+    string,
+    {
+      summary: string;
+      device: { model: string; firmware: string; sdk: string };
+      evidence: string[];
+    }
+  >;
 };
 export declare function discoverAdapterSurface(
   root: string,

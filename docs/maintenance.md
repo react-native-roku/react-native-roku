@@ -71,6 +71,13 @@ pnpm compatibility:refresh
 pnpm check:compatibility
 ```
 
+An API that ran in a recorded device journey names it in `deviceJourneys`, and
+the top-level `deviceJourneys` map records the device, firmware and the reports
+in the repository. That is evidence of use on one device, not a qualification:
+each module keeps `device: "pending"` until a device record attested to a
+release commit exists. Add a journey only after a run that passed, with its
+report committed.
+
 An exported type is not proof of a complete implementation. Partial adapters
 and unsupported placeholders stay marked as such. Host tests cannot prove
 firmware rendering, secure storage, decoding or native accessibility, so do not
