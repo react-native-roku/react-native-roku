@@ -13,7 +13,25 @@
   lays out 2 nodes instead of the whole screen's 56 on the 24-card catalog, and
   a scrolling move in the 48-row route catalog reads back about 23 records
   instead of 38. Anything else, including a change to a box's own style, still
-  calculates from the root.
+  calculates from the root. On a Roku Ultra this cut the 24-card catalog's
+  focus move from about 43 ms to about 37 ms (median of four launches each,
+  key-down to completed swap).
+- During rapid single-row scrolling a FlatList may now leave its overscan up
+  to half short (or long) before the next batch runs, so a run of moves shares
+  one structural commit instead of one per move. The rows on screen and their
+  neighbours are always mounted. Once no scroll has arrived for 400 ms the
+  window fills to exactly the settled window it had before, so a list at rest
+  matches React Native's `windowSize`. On a Roku Ultra the 48-row route
+  catalog's time from key-down to the swap after a move's last native update
+  went from about 120 ms to about 30 ms (median), and its worst move from
+  about 255 ms to about 157 ms.
+- `Pressable` runs fewer hooks and allocates less on each render: its identity,
+  latest-props holder and field objects live in one memo, an anonymous
+  Pressable takes a counter-based id instead of calling `useId` on every
+  render, and its input and preferred-focus effects are built once per
+  instance. A 24-card focus move runs 205 hooks instead of 301 when the app is
+  compiled. On a Roku Ultra the 24-card catalog's focus move went from about
+  37 ms to about 34 ms.
 
 ### Fixes
 
@@ -38,7 +56,9 @@
   signal. Closing no longer starts a task only to stop it, no longer restarts
   the device facts task, and no longer waits for open sockets before telling the
   other tasks to stop. Rebuild channels to pick this up. Not yet confirmed on a
-  device: run `scripts/device-exit-probe.mjs` before and after.
+  device: generated channels set `sdk_instant_resume=1`, so Home suspends the
+  channel rather than closing it, and a device check of the close path is
+  still to do.
 
 ### Tooling and process
 
