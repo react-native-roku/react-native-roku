@@ -1,0 +1,117 @@
+import { createElement as h, StrictMode } from "react";
+import { expect, it, vi } from "vitest";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { createNativeRoot } from "./createNativeRoot";
+import { NativeInput } from "./NativeInput";
+import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
+import { Pressable, Text } from "./primitives";
+
+const metrics = () => ({ lineHeight: 20, width: (value: string) => value.length * 7 });
+function fixture(strictMode: boolean) {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 1280, height: 720 },
+    input,
+    strictMode,
+    text: { prepare() {}, metrics },
+  });
+  return {
+    scene,
+    input,
+    root,
+    field: (id: string, name: string) =>
+      [...scene.nodes.values()].find((node) => node.fields.id === id)?.fields[name],
+    dispose() {
+      root.unmount();
+      input.dispose();
+      expect(scene.nodes.size).toBe(1);
+      expect(scene.listenerCount).toBe(0);
+      expect(input.targetCount).toBe(0);
+    },
+  };
+}
+
+it.each([false, true])(
+  "moves the ref, target and handlers to the new identity when nativeID changes (StrictMode %s)",
+  async (strictMode) => {
+    const f = fixture(strictMode);
+    const refs: Array<NativeViewHandle | null> = [];
+    const first = vi.fn(),
+      second = vi.fn();
+    const render = (nativeID: string, onPress: () => void) => {
+      const card = h(
+        Pressable,
+        {
+          ref: (node: NativeViewHandle | null) => {
+            refs.push(node);
+          },
+          nativeID,
+          onPress,
+        },
+        h(Text, null, "Card"),
+      );
+      f.root.render(strictMode ? h(StrictMode, null, card) : card);
+    };
+    try {
+      render("one", first);
+      await f.root.whenCommitted();
+      f.input.observeFocus("one", true);
+      await f.root.whenCommitted();
+      const firstHandle = refs.at(-1)!;
+      expect(firstHandle.nativeID).toBe("one");
+      const firstTag = findNodeHandle(firstHandle);
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(first).toHaveBeenCalledTimes(1);
+
+      // Same identity, new handler: the committed handler is the one that runs.
+      render("one", second);
+      await f.root.whenCommitted();
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(first).toHaveBeenCalledTimes(1);
+      expect(second).toHaveBeenCalledTimes(1);
+      expect(findNodeHandle(refs.at(-1))).toBe(firstTag);
+
+      // A new identity gets its own handle and target; the old one is released.
+      render("two", second);
+      await f.root.whenCommitted();
+      const secondHandle = refs.filter(Boolean).at(-1)!;
+      expect(secondHandle.nativeID).toBe("two");
+      expect(findNodeHandle(secondHandle)).not.toBe(firstTag);
+      expect(findNodeHandle(firstHandle)).toBeNull();
+      expect(refs.at(-1)).toBe(secondHandle);
+      expect(f.input.targetCount).toBe(1);
+      f.input.observeFocus("two", true);
+      await f.root.whenCommitted();
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(second).toHaveBeenCalledTimes(2);
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it("rewrites the native focusable field when disabled toggles and back", async () => {
+  const f = fixture(false);
+  const render = (disabled: boolean) =>
+    f.root.render(h(Pressable, { nativeID: "toggle", disabled }, h(Text, null, "Card")));
+  try {
+    render(false);
+    await f.root.whenCommitted();
+    expect(f.field("toggle", "focusable")).toBe(true);
+    render(true);
+    await f.root.whenCommitted();
+    expect(f.field("toggle", "focusable")).toBe(false);
+    render(false);
+    await f.root.whenCommitted();
+    expect(f.field("toggle", "focusable")).toBe(true);
+    // The observed-focus event still maps to the same identity afterward.
+    f.input.observeFocus("toggle", true);
+    expect(f.input.focusedID).toBe("toggle");
+  } finally {
+    f.dispose();
+  }
+});

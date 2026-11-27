@@ -145,6 +145,17 @@ export function useElement(props: NativeElementProps, ref: ForwardedRef<NativeVi
   return useNativeElement(useNativeHost(), props, ref, props.style);
 }
 
+function createNativeIdentity(host: NativeHostContextValue, id: string) {
+  const handle = createNativeViewHandle(id, host);
+  return {
+    id,
+    handle,
+    fields: generatedSceneFields({ id }),
+    bind: () => bindNativeViewHandle(handle),
+    read: () => handle,
+  };
+}
+
 function useNativeIdentity(
   host: NativeHostContextValue,
   nativeID: string | undefined,
@@ -152,18 +163,10 @@ function useNativeIdentity(
 ) {
   const reactId = useId();
   const id = nativeID ?? reactId;
-  const { handle, fields, bind, read } = useMemo(() => {
-    const handle = createNativeViewHandle(id, host);
-    return {
-      handle,
-      fields: generatedSceneFields({ id }),
-      bind: () => bindNativeViewHandle(handle),
-      read: () => handle,
-    };
-  }, [host, id]);
-  useLayoutEffect(bind, [bind]);
-  useImperativeHandle(ref, read, [read]);
-  return { id, handle, fields };
+  const identity = useMemo(() => createNativeIdentity(host, id), [host, id]);
+  useLayoutEffect(identity.bind, [identity]);
+  useImperativeHandle(ref, identity.read, [identity]);
+  return identity;
 }
 
 function primitiveStyle(
@@ -665,33 +668,102 @@ function usePressTarget(
       },
     });
     // The handle, and with it the tag, only changes with the host or id.
-  }, [input, id, host]);
+  }, [input, id, host, latest]);
+}
+
+// Everything a Pressable keeps for one native identity, created together so a
+// render needs a single hook for it. It is replaced only when the host or ID
+// changes, and the effects that use it depend on it.
+type PressableInstance = ReturnType<typeof createNativeIdentity> & {
+  readonly latest: LatestProps<PressableProps>;
+  readonly input: NativeInput;
+  nativeProps?: PressableNativeProps;
+  unfocusableNativeProps?: PressableNativeProps;
+  output?: { readonly dependencies: unknown[]; readonly element: ReactElement };
+};
+interface PressableNativeProps {
+  readonly fields: ReturnType<typeof generatedSceneFields>;
+  readonly events: Readonly<{ focusedChild: (value: unknown) => void }>;
+}
+
+function createPressableInstance(
+  host: NativeHostContextValue,
+  input: NativeInput,
+  id: string,
+  props: PressableProps,
+): PressableInstance {
+  const latest: LatestProps<PressableProps> = { props, read: () => latest.props };
+  return { ...createNativeIdentity(host, id), latest, input };
+}
+
+/** The fields and events for one focusability, built once per instance. */
+function pressableNativeProps(instance: PressableInstance, focusable: boolean) {
+  const cached = focusable ? instance.nativeProps : instance.unfocusableNativeProps;
+  if (cached) return cached;
+  const { id, input } = instance;
+  const created: PressableNativeProps = {
+    fields: generatedSceneFields({ id, focusable }),
+    events: Object.freeze({
+      focusedChild: (value: unknown) => input.observeFocus(id, value === id),
+    }),
+  };
+  if (focusable) instance.nativeProps = created;
+  else instance.unfocusableNativeProps = created;
+  return created;
 }
 
 // Compiled call sites (build/nativeTextMemo.mjs) pass only scalar props and a
 // marked style, so their native element can be reused while those values stay
 // the same. React then skips the unchanged native subtree, which keeps a focus
-// move from updating every card in a shelf. The dependency list has a fixed
-// length, as useMemo requires.
+// move from updating every card in a shelf.
 const COMPILED_KEY_LIMIT = 12;
 const COMPILED_DEPENDENCIES = 8 + COMPILED_KEY_LIMIT;
 
+function compiledPressableKeys(props: PressableProps, paint: LayoutStyle) {
+  if (!usesScalarPressableStyle(paint) || typeof props.children === "function") return undefined;
+  const keys = scalarPressableKeyOrder(props);
+  return keys &&
+    keys.length <= COMPILED_KEY_LIMIT &&
+    Object.getPrototypeOf(props) === Object.prototype &&
+    hasOnlyBuiltinObjectPrototypeFields()
+    ? keys
+    : undefined;
+}
+
+/** True when every input the element reads still matches the cached list. */
+function sameCompiledDependencies(
+  dependencies: readonly unknown[],
+  keys: NonNullable<ReturnType<typeof compiledPressableKeys>>,
+  props: PressableProps,
+  paint: LayoutStyle,
+  handle: NativeViewHandle,
+  nativeTag: number | null,
+  nativeProps: object,
+): boolean {
+  if (
+    dependencies[0] !== handle ||
+    dependencies[1] !== nativeTag ||
+    dependencies[2] !== paint ||
+    dependencies[3] !== props.children ||
+    dependencies[4] !== nativeProps ||
+    dependencies[5] !== keys ||
+    dependencies[6] !== props.onLayout ||
+    dependencies[7] !== props.unstable_tvFocusPresentation
+  )
+    return false;
+  for (let i = 0; i < keys.length; i++)
+    if (!Object.is(dependencies[8 + i], props[keys[i]])) return false;
+  return true;
+}
+
 function compiledPressableDependencies(
+  keys: NonNullable<ReturnType<typeof compiledPressableKeys>>,
   props: PressableProps,
   paint: LayoutStyle,
   handle: NativeViewHandle,
   nativeTag: number | null,
   nativeProps: object,
 ): unknown[] | undefined {
-  if (!usesScalarPressableStyle(paint) || typeof props.children === "function") return undefined;
-  const keys = scalarPressableKeyOrder(props);
-  if (
-    !keys ||
-    keys.length > COMPILED_KEY_LIMIT ||
-    Object.getPrototypeOf(props) !== Object.prototype ||
-    !hasOnlyBuiltinObjectPrototypeFields()
-  )
-    return undefined;
   const dependencies: unknown[] = new Array(COMPILED_DEPENDENCIES);
   dependencies[0] = handle;
   dependencies[1] = nativeTag;
@@ -715,10 +787,54 @@ function compiledPressableDependencies(
   return dependencies;
 }
 
-function uncachedDependencies(): unknown[] {
-  const dependencies: unknown[] = new Array(COMPILED_DEPENDENCIES);
-  dependencies[0] = {};
-  return dependencies;
+function pressableElement(
+  host: NativeHostContextValue,
+  instance: PressableInstance,
+  props: PressableProps,
+  paint: LayoutStyle,
+  nativeTag: number | null,
+  state: PressableState,
+  stableFocus: boolean,
+): ReactElement {
+  const base = nativeLayout(
+    instance,
+    nativeTag,
+    props,
+    paint,
+    props.disabled,
+    false,
+    // Reused output must still reach the latest committed focus handlers.
+    stableFocus ? instance.latest.read : undefined,
+  );
+  const layout = props.unstable_tvFocusPresentation
+    ? { ...base, focusPresentation: props.unstable_tvFocusPresentation }
+    : base;
+  const rounded = hasRoundedCorners(paint);
+  const simplePaint =
+    !rounded &&
+    paint.borderWidth == null &&
+    paint.borderTopWidth == null &&
+    paint.borderBottomWidth == null &&
+    paint.borderLeftWidth == null &&
+    paint.borderRightWidth == null;
+  const backgroundFields =
+    simplePaint && paint.backgroundColor != null
+      ? plainBackgroundFields(paint.backgroundColor)
+      : undefined;
+  const decorations = simplePaint ? undefined : background(paint, host.graphics);
+  const content = typeof props.children === "function" ? props.children(state) : props.children;
+  const child =
+    paint.overflow === "hidden" && rounded
+      ? createElement(SurfaceClip, { style: paint }, content)
+      : content;
+  const { fields, events } = pressableNativeProps(
+    instance,
+    !props.disabled && props.focusable !== false,
+  );
+  if (!decorations?.length)
+    return sceneElement("group", { fields, layout, events, backgroundFields, children: child });
+  decorations.push(child);
+  return sceneElementWithChildren("group", { fields, layout, events, children: decorations });
 }
 
 export function Pressable(props: PressableProps) {
@@ -726,27 +842,31 @@ export function Pressable(props: PressableProps) {
     input = host.input;
   if (!input)
     throw new RokuHostError("C07_INPUT_HOST", "Pressable requires a mounted native input port");
-  const latest = useLatestProps<PressableProps>(props);
   const [state, setState] = useState<PressableState>({
     pressed: false,
     focused: false,
     hovered: false,
   });
   const style = typeof props.style === "function" ? props.style(state) : props.style;
-  const identity = useNativeIdentity(host, props.nativeID, props.ref ?? null);
-  const paint = primitiveStyle(props, style);
-  const nativeTag = findNodeHandle(identity.handle);
-  const { id } = identity;
-  const focusable = !props.disabled && props.focusable !== false;
-  const nativeProps = useMemo(
-    () => ({
-      fields: generatedSceneFields({ id, focusable }),
-      events: Object.freeze({
-        focusedChild: (value: unknown) => input.observeFocus(id, value === id),
-      }),
-    }),
-    [id, focusable, input],
+  const reactId = useId();
+  const id = props.nativeID ?? reactId;
+  const instance = useMemo(
+    () => createPressableInstance(host, input, id, props),
+    // The instance follows the host and ID; later props reach it through `latest`.
+    [host, id],
   );
+  const { latest, handle } = instance;
+  // Only an effect publishes props, so an unfinished render cannot expose its
+  // handlers. It runs on every commit because the props are new each time.
+  useInsertionEffect(() => {
+    latest.props = props;
+  });
+  useLayoutEffect(instance.bind, [instance]);
+  useImperativeHandle(props.ref ?? null, instance.read, [instance]);
+  const paint = primitiveStyle(props, style);
+  const nativeTag = findNodeHandle(handle);
+  const focusable = !props.disabled && props.focusable !== false;
+  const nativeProps = pressableNativeProps(instance, focusable);
   usePressTarget(host, input, id, nativeTag, latest, setState);
   useEffect(() => {
     if (!props.hasTVPreferredFocus || props.disabled || props.focusable === false) return;
@@ -761,52 +881,42 @@ export function Pressable(props: PressableProps) {
       canceled = true;
     };
   }, [host, id, props.hasTVPreferredFocus, props.disabled, props.focusable]);
-  const compiled = compiledPressableDependencies(
-    props,
-    paint,
-    identity.handle,
-    nativeTag,
-    nativeProps,
-  );
-  return useMemo(() => {
-    const base = nativeLayout(
-      identity,
-      nativeTag,
+  const keys = compiledPressableKeys(props, paint);
+  if (keys) {
+    const cached = instance.output;
+    if (
+      cached &&
+      sameCompiledDependencies(
+        cached.dependencies,
+        keys,
+        props,
+        paint,
+        handle,
+        nativeTag,
+        nativeProps,
+      )
+    )
+      return cached.element;
+    const dependencies = compiledPressableDependencies(
+      keys,
       props,
       paint,
-      props.disabled,
-      false,
-      // Reused output must still reach the latest committed focus handlers.
-      compiled ? latest.read : undefined,
+      handle,
+      nativeTag,
+      nativeProps,
     );
-    const layout = props.unstable_tvFocusPresentation
-      ? { ...base, focusPresentation: props.unstable_tvFocusPresentation }
-      : base;
-    const rounded = hasRoundedCorners(paint);
-    const simplePaint =
-      !rounded &&
-      paint.borderWidth == null &&
-      paint.borderTopWidth == null &&
-      paint.borderBottomWidth == null &&
-      paint.borderLeftWidth == null &&
-      paint.borderRightWidth == null;
-    const backgroundFields =
-      simplePaint && paint.backgroundColor != null
-        ? plainBackgroundFields(paint.backgroundColor)
-        : undefined;
-    const decorations = simplePaint ? undefined : background(paint, host.graphics);
-    const content = typeof props.children === "function" ? props.children(state) : props.children;
-    const child =
-      paint.overflow === "hidden" && rounded
-        ? createElement(SurfaceClip, { style: paint }, content)
-        : content;
-    const { fields, events } = nativeProps;
-    if (!decorations?.length)
-      return sceneElement("group", { fields, layout, events, backgroundFields, children: child });
-    decorations.push(child);
-    return sceneElementWithChildren("group", { fields, layout, events, children: decorations });
-    // Compiled dependencies list every input the element reads; everything
-    // else rebuilds on each render.
-  }, compiled ?? uncachedDependencies());
+    const element = pressableElement(
+      host,
+      instance,
+      props,
+      paint,
+      nativeTag,
+      state,
+      !!dependencies,
+    );
+    if (dependencies) instance.output = { dependencies, element };
+    return element;
+  }
+  return pressableElement(host, instance, props, paint, nativeTag, state, false);
 }
 Pressable.displayName = "RokuPressable";
