@@ -4,8 +4,8 @@
     <field id="rnrAudioState" type="string" value="none" />
     <field id="rnrAudioControl" type="string" alwaysNotify="true" onChange="onAudioControl" />
     <field id="rnrRequestedMute" type="boolean" onChange="applyAudioMute" />
-    <field id="rnrPlayingSeek" type="double" alwaysNotify="true" onChange="onPlayingSeek" />
-    <field id="rnrPausedSeek" type="double" alwaysNotify="true" onChange="onPausedSeek" />
+    <field id="rnrPlayingSeek" type="time" alwaysNotify="true" onChange="onPlayingSeek" />
+    <field id="rnrPausedSeek" type="time" alwaysNotify="true" onChange="onPausedSeek" />
   </interface>
   <script type="text/brightscript" uri="RNRAudio.brs" />
 </component>
