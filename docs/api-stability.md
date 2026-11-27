@@ -64,7 +64,7 @@ snapshots for early testing: anything may change between two prereleases of the
 same version. They are published under the npm `next` tag; other 0.x releases
 use the `preview` tag. Published versions never change. A 1.0 release also
 needs the qualified release policy and device evidence described in
-[maintenance](maintenance.md#dependency-and-release-policy).
+[maintenance](maintenance.md#versions-and-releases).
 
 Each packed archive contains `provenance.json` with the source commit, the
 release tag (if any), whether the working tree was clean, and whether it was
