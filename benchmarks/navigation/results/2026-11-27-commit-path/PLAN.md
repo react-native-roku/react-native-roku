@@ -45,3 +45,18 @@ shelf `catalog`. Accept when that median improves by at least 1.5 ms, the
 existing endpoint (swap after the move's last commit) is not worse by more
 than 1 ms on either workload, no p95 is worse by more than 3 ms, and all gates
 pass.
+
+## Addendum, 14:20 EST, before candidate 6's first measured launch
+
+6. Early presentation of opt-in labels with a fixed width and automatic
+   height inside a fixed-size box (`unstable_tvFocusPresentation.label`),
+   laid out at key time with the paragraph cache, on top of the accepted text
+   cache and automatic highlight (branch `perf/present-label-v2`).
+
+Measured on the shelf `catalog-presented` workload (the `catalog` screen plus
+the opt-in prop) against Solid for information, and against the champion for
+the decision. Accept when the `catalog-presented` first-swap median improves
+by at least 1.5 ms against the same screen without the label change, the plain
+`catalog` (no opt-in) is not worse by more than 1 ms on either endpoint, the
+image catalog is not worse by more than 1 ms, no p95 is worse by more than
+3 ms, and all gates pass.
