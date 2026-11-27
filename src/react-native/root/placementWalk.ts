@@ -1,4 +1,4 @@
-import type { LayoutRect, LayoutStyle } from "../../layout/flexLayout";
+import { YOGA_STYLE_KEYS, type LayoutRect, type LayoutStyle } from "../../layout/flexLayout";
 import { captureStyle, type LayoutStyleSnapshot } from "../../layout/layoutReuse";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import type { RetainedFontMetrics } from "../../layout/textLayout";
@@ -142,6 +142,87 @@ export function textIndependentLabel(
     rect.width === Math.fround(style.width) &&
     rect.height === Math.fround(style.height)
   );
+}
+
+const isAutoDimension = (value: unknown) => value == null || value === "auto";
+const isFixedDimension = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0;
+
+/**
+ * A plain label with a fixed width and automatic height, alone in flow inside
+ * a fixed-size box, so a text change can change only the label's own height,
+ * line count and text. Returns false for anything whose geometry could depend
+ * on more than that: another in-flow sibling, a box that aligns, wraps or
+ * reverses its content, baseline alignment above the label, or any label style
+ * that Yoga reads besides its width.
+ *
+ * `lineHeight` is the line height that text layout uses for this label. The
+ * committed geometry must agree with the single formula the new height comes
+ * from (lines times line height); otherwise the label is not predictable.
+ */
+export function wrappingLabelPlan(
+  label: SceneTreeElement,
+  style: LayoutStyle,
+  rect: LayoutRect,
+  measured: boolean,
+  walk: PlacementWalk,
+  lineHeight: number,
+  committedLines: unknown,
+): boolean {
+  const layout = label.props.layout;
+  if (
+    label.type !== "label" ||
+    !measured ||
+    layout?.textRaster ||
+    layout?.inlineRaster ||
+    label.children.some((child) => child.kind !== "text") ||
+    !isFixedDimension(style.width) ||
+    rect.width !== Math.fround(style.width) ||
+    !isAutoDimension(style.height) ||
+    style.transform != null ||
+    style.transformOrigin != null ||
+    (style.letterSpacing != null && style.letterSpacing !== 0) ||
+    typeof committedLines !== "number" ||
+    !(lineHeight > 0) ||
+    rect.height !== Math.fround(Math.max(1, committedLines) * lineHeight)
+  )
+    return false;
+  for (const key of Object.getOwnPropertyNames(style))
+    if (key !== "width" && style[key] !== undefined && YOGA_STYLE_KEYS.has(key)) return false;
+  const box = walk.parents.get(label)?.parent;
+  const boxStyle = box?.props.layout?.style ?? emptyStyle;
+  const boxRect = box && walk.rectangles.get(box);
+  if (
+    !box ||
+    !boxRect ||
+    !isFixedDimension(boxStyle.width) ||
+    !isFixedDimension(boxStyle.height) ||
+    boxRect.width !== Math.fround(boxStyle.width) ||
+    boxRect.height !== Math.fround(boxStyle.height) ||
+    (boxStyle.flexDirection != null && boxStyle.flexDirection !== "column") ||
+    (boxStyle.justifyContent != null && boxStyle.justifyContent !== "flex-start") ||
+    (boxStyle.flexWrap != null && boxStyle.flexWrap !== "nowrap")
+  )
+    return false;
+  for (const child of box.children) {
+    if (child.kind !== "element" || child === label) continue;
+    const props = child.props.layout;
+    // Decorations and resources are not laid out; absolute children do not
+    // take part in the box's flow.
+    if (props?.decoration || props?.resource) continue;
+    if (props?.paintWrapper || props?.style?.position !== "absolute") return false;
+  }
+  // Yoga derives a baseline from a node's first in-flow child, which is the
+  // label here, so baseline alignment anywhere above could move the box.
+  for (
+    let node: SceneTreeElement | undefined = label;
+    node;
+    node = walk.parents.get(node)?.parent
+  ) {
+    const nodeStyle = node.props.layout?.style;
+    if (nodeStyle?.alignItems === "baseline" || nodeStyle?.alignSelf === "baseline") return false;
+  }
+  return true;
 }
 
 export function retainPlacementInputs(

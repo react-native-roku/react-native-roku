@@ -22,6 +22,7 @@ import {
   emptyStyle,
   noStyleKeys,
   textIndependentLabel,
+  wrappingLabelPlan,
   type CommittedPlacements,
   type RootLifetime,
 } from "./placementWalk";
@@ -161,9 +162,11 @@ export function createFocusRequests(context: FocusContext) {
 
 /**
  * Early presentation of a directional focus move between two committed
- * Pressables: swap their plain background colors and, for a fixed-size label
- * whose geometry does not depend on its text, write the focused title. The
- * ordinary React render that follows owns the final fields.
+ * Pressables: swap their plain background colors and write the focused title
+ * of a label whose new geometry is known: a fixed-size label, or a label with
+ * a fixed width and automatic height alone in a fixed-size box (it also gets
+ * its new height and line count). The ordinary React render that follows owns
+ * the final fields.
  */
 function submitDirectionalPresentation(context: FocusContext, id: string): boolean {
   const { options, lifetime, committed } = context;
@@ -229,23 +232,49 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
       !props?.style ||
       !rect ||
       !sameStyle(style, props.style, noStyleKeys) ||
-      !Object.is(label.props.layout?.numberOfLines, props.lines) ||
-      !textIndependentLabel(label, style, rect, context.layoutTree.measured(label))
+      !Object.is(label.props.layout?.numberOfLines, props.lines)
     )
       return false;
     const prepared = context.preparedFields.retained(label, walk.bases.get(label));
     if (!prepared?.font || options.text.preparedFieldFont?.(style) !== prepared.font) return false;
     const metrics = options.text.metrics(style);
     if (!Object.is(metrics.lineHeight, prepared.lineHeight)) return false;
+    const measured = context.layoutTree.measured(label);
+    // A label with a fixed height keeps its geometry whatever its text. A
+    // wrapping label also gets the height its new line count will have, and
+    // only when nothing but the label can change.
+    const fixed = textIndependentLabel(label, style, rect, measured);
+    if (
+      !fixed &&
+      !wrappingLabelPlan(
+        label,
+        style,
+        rect,
+        measured,
+        walk,
+        typeof style.lineHeight === "number" ? style.lineHeight : metrics.lineHeight,
+        prepared.fields.numLines,
+      )
+    )
+      return false;
     const planned = layoutText(
       to.label.text,
       style,
       metrics,
-      placement.local.width,
+      fixed ? placement.local.width : rect.width,
       Number(props.lines ?? 0),
       label.props.layout?.ellipsizeMode,
     );
-    writes.push({ node: label, fields: { text: planned.text, numLines: planned.lines.length } });
+    writes.push({
+      node: label,
+      fields: fixed
+        ? { text: planned.text, numLines: planned.lines.length }
+        : {
+            text: planned.text,
+            numLines: planned.lines.length,
+            height: Math.fround(planned.height),
+          },
+    });
   }
   return (
     lifetime.publication === planPublication &&

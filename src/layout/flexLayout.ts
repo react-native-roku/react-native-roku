@@ -208,7 +208,7 @@ function trailingMargin(style: LayoutStyle, edge: "Right" | "Left" | "Top" | "Bo
 
 /** Every style key that {@link applyStyle} or the gap emulation reads. Other keys
  * (paint, transforms, text styling) never change a Yoga node. */
-const YOGA_STYLE_KEYS: ReadonlySet<string> = new Set([
+export const YOGA_STYLE_KEYS: ReadonlySet<string> = new Set([
   ...DIMENSIONS.map(([name]) => name),
   ...Object.keys(EDGES).flatMap((suffix) => [
     `margin${suffix}`,
