@@ -10,6 +10,15 @@
   Roku Ultra, 0.3.0-alpha.0 lost two of nine rapid Downs on the 72-card
   catalog and opened the wrong card.
 
+### Tooling and process
+
+- `pnpm test:device-smoke` now waits for the channel to log `RNR_HOST_READY`
+  from the current launch before pressing keys. The Scene appears seconds
+  before React's first commit, and keys sent in that gap were dropped.
+- The benchmark consumers' lockfiles describe 0.3.0-alpha.0 (they still named
+  0.2.0), and the deep catalog replay expects the React Native truncation
+  ("win…") that 0.3.0-alpha.0 introduced.
+
 ## [0.3.0-alpha.0] - 2026-11-26
 
 This release brings the renderer campaign, the public preview and the runtime
