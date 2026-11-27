@@ -103,7 +103,8 @@ export declare function buildRokuPreview(
 ): Promise<string>;
 export declare function devRokuProject(
   root?: string,
-  options?: { profile?: RokuBuildProfile },
+  /** `human` prints one sentence per build state instead of a JSON line. */
+  options?: { profile?: RokuBuildProfile; human?: boolean },
 ): Promise<void>;
 export declare function createRokuProjectDevServer(
   root?: string,

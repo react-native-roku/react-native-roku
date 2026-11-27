@@ -108,6 +108,9 @@ text } }` moves a title with focus, and the highlight colors are read from the
   mistake such as an unknown command or `init --help` prints one `Error:` line
   and the usage (exit code 2) instead of a stack trace, and never creates a
   directory named after an option; set `ROKU_DEBUG=1` to see the stack.
+- In a terminal, `doctor` prints one line per check, `build` names the ZIP it
+  wrote and `dev` prints one sentence per build; through a pipe (scripts, CI)
+  they still print JSON.
 - `roku.config.json` keys that the package does not know are reported as a
   warning naming the key and the closest known key (`"versoin"`: did you mean
   `"version"`?) by `build`, `dev` and `doctor`.

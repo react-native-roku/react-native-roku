@@ -777,10 +777,13 @@ export async function createRokuProjectDevServer(
     },
   };
 }
-export async function devRokuProject(root = process.cwd(), { profile = "development" } = {}) {
+export async function devRokuProject(
+  root = process.cwd(),
+  { profile = "development", human = false } = {},
+) {
   const server = await createRokuProjectDevServer(root, {
     profile,
-    onBuild: (state) => console.log(JSON.stringify(state)),
+    onBuild: (state) => console.log(human ? describeDevState(state) : JSON.stringify(state)),
   });
   console.log(`Roku development preview: ${server.url}`);
   await new Promise((resolve) => {
@@ -790,6 +793,12 @@ export async function devRokuProject(root = process.cwd(), { profile = "developm
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
   });
+}
+
+function describeDevState({ state, error, metrics }) {
+  if (state === "ready") return `Ready in ${metrics.lastBuildMs} ms.`;
+  if (state === "error") return `Build failed: ${error}`;
+  return "Building…";
 }
 
 /** The BrightScript entry. It leaves the loop on Home, Back or an app exit request, then

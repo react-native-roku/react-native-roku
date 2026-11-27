@@ -230,3 +230,26 @@ test("init completion output lists install, doctor, typecheck, dev and build", (
     /peerDependencyRules:\n {2}ignoreMissing:\n {4}- react-native\n/,
   );
 });
+
+test("doctor prints one line per check in a terminal and JSON through a pipe", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-doctor-tty-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(resolve(root, "package.json"), "{}");
+  writeFileSync(resolve(root, "roku.config.json"), "{}");
+  const terminal = spawnSync(
+    process.execPath,
+    [
+      '--import=data:text/javascript,Object.defineProperty(process.stdout,"isTTY",{value:true})',
+      cli,
+      "doctor",
+    ],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(terminal.status, 1);
+  assert.match(terminal.stdout, /^✓ Node$/m);
+  assert.match(terminal.stdout, /^✗ configuration and entry$/m);
+  assert.match(terminal.stdout, /Doctor failed \d+ of \d+ checks; fix the items marked ✗\.$/m);
+  const piped = spawnSync(process.execPath, [cli, "doctor"], { cwd: root, encoding: "utf8" });
+  assert.equal(piped.status, 1);
+  assert.equal(JSON.parse(piped.stdout).status, "failed");
+});

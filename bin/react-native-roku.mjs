@@ -92,17 +92,38 @@ async function main(args) {
       );
   }
   const api = await import("../build/project.mjs");
+  // A terminal gets sentences; a pipe (scripts, CI, tests) keeps the JSON.
+  const human = process.stdout.isTTY === true;
   if (command === "doctor") {
     const result = api.doctorRokuProject();
-    console.log(JSON.stringify(result, null, 2));
+    if (human) printDoctor(result);
+    else console.log(JSON.stringify(result, null, 2));
     if (result.status !== "passed") process.exitCode = 1;
   } else if (command === "build") {
     for (const warning of api.rokuConfigWarnings()) console.error(`Warning: ${warning}`);
-    console.log(JSON.stringify(await api.buildRokuProject(process.cwd(), { profile })));
+    const result = await api.buildRokuProject(process.cwd(), { profile });
+    console.log(
+      human
+        ? `Built ${relative(process.cwd(), result.zip)} (${result.profile} profile).`
+        : JSON.stringify(result),
+    );
   } else {
     for (const warning of api.rokuConfigWarnings()) console.error(`Warning: ${warning}`);
-    await api.devRokuProject(process.cwd(), { profile });
+    await api.devRokuProject(process.cwd(), { profile, human });
   }
+}
+
+function printDoctor(result) {
+  for (const check of result.checks) {
+    console.log(`${check.status === "passed" ? "✓" : "✗"} ${check.name}`);
+    if (check.message) for (const line of check.message.split("\n")) console.log(`    ${line}`);
+  }
+  const passed = result.checks.filter((check) => check.status === "passed").length;
+  console.log(
+    result.status === "passed"
+      ? `Doctor passed ${passed} of ${result.checks.length} checks. It checks the host and build only; test on a Roku before you ship.`
+      : `Doctor failed ${result.checks.length - passed} of ${result.checks.length} checks; fix the items marked ✗.`,
+  );
 }
 
 function init([destination, ...options], usage) {
