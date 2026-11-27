@@ -5,6 +5,22 @@ import { toolchain } from "./environment.mjs";
 /** What each class promises is described in docs/api-stability.md. */
 export const stabilityClasses = Object.freeze(["stable", "experimental", "internal"]);
 const audiences = ["application", "advanced-host", "build", "testing", "types", "metadata"];
+/** Generated declaration path for a TypeScript source export, or null for other targets. */
+export function declarationTarget(source) {
+  const match = /^\.\/src\/(.+)\.tsx?$/.exec(source);
+  return match ? `./dist/types/${match[1]}.d.ts` : null;
+}
+/** TypeScript sources export `types` first so compilers never read the source. */
+function distributionFailure(name, target) {
+  if (typeof target === "string")
+    return declarationTarget(target)
+      ? `Export ${name} must list its generated declarations as the types condition`
+      : null;
+  const expected = declarationTarget(target?.default ?? "");
+  return expected && Object.keys(target).join() === "types,default" && target.types === expected
+    ? null
+    : `Export ${name} must map types to ${expected ?? "dist/types"} and default to its source`;
+}
 export function inspectPublicApi(root) {
   const manifest = JSON.parse(readFileSync(resolve(root, "package.json"))),
     catalog = JSON.parse(readFileSync(resolve(root, "compatibility/public-api.json")));
@@ -29,7 +45,11 @@ export function inspectPublicApi(root) {
       !entry.summary.trim()
     )
       failures.push(`Document public export ${name}`);
-    else stability[entry.stability]++;
+    else {
+      stability[entry.stability]++;
+      const failure = distributionFailure(name, manifest.exports[name]);
+      if (failure) failures.push(failure);
+    }
   }
   for (const [name, version] of ["dependencies", "devDependencies", "peerDependencies"].flatMap(
     (group) => Object.entries(manifest[group] ?? {}),

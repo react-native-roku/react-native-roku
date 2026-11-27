@@ -56,6 +56,28 @@ and follows the same steps. Promoting an export to stable is recorded in the
 changelog. A security or data-loss fix may skip the waiting period when no safe
 compatible option exists; the changelog explains why.
 
+## TypeScript
+
+The package ships its TypeScript source, which bundlers and the Roku SDK
+compile, together with declaration files generated when the package is packed
+(`dist/types`). The `types` condition of every TypeScript export and the
+adapter paths in `react-native-roku/tsconfig` point at those declarations, so
+your compiler checks only your own code, with your own flags. Keep
+`skipLibCheck` enabled.
+
+`pnpm check:package` compiles two small consumers with `strict`,
+`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `skipLibCheck`: a
+React consumer that imports every frontend export, and an SDK consumer that
+imports `sdk-host` under the Roku SDK configuration. Neither reads this
+package's source. The Roku SDK packages themselves ship TypeScript source, so
+SDK code still checks their files under your flags; with
+`exactOptionalPropertyTypes`, `@roku-sdk/solid` 2.19.1 reports one error of its
+own.
+
+Because the adapter paths point at declarations, bundle frontend code with
+`rokuPlugin` or `withRoku`. A bundler that applies tsconfig `paths` on its own
+would find declaration files instead of code.
+
 ## Export list
 
 ### Stable

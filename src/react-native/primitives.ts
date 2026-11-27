@@ -112,7 +112,7 @@ export interface NativeElementProps extends NativeFocusHandlers, AccessibilityPr
   readonly nextFocusDown?: number | null;
   readonly nextFocusLeft?: number | null;
 }
-interface NativeTextProps extends NativeElementProps {
+export interface NativeTextProps extends NativeElementProps {
   readonly numberOfLines?: number;
   readonly allowFontScaling?: boolean;
   readonly ellipsizeMode?: "tail" | "head" | "middle" | "clip";

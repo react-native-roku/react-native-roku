@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { packageRoot } from "./index.mjs";
-import { inspectPublicApi, stabilityClasses } from "./release.mjs";
+import { declarationTarget, inspectPublicApi, stabilityClasses } from "./release.mjs";
 
 const catalog = () =>
   JSON.parse(readFileSync(resolve(packageRoot, "compatibility/public-api.json"))).exports;
@@ -108,5 +108,33 @@ test("unclassified, missing and undocumented exports fail the package check", ()
     fixture(({ api }) => {
       api.schema = "react-native-roku-public-api/v1";
     }).failures.some((value) => value.includes("v2")),
+  );
+});
+
+test("TypeScript exports resolve generated declarations before their source", () => {
+  assert.equal(
+    declarationTarget("./src/react-native/index.ts"),
+    "./dist/types/react-native/index.d.ts",
+  );
+  assert.equal(
+    declarationTarget("./src/react-native/modal.tsx"),
+    "./dist/types/react-native/modal.d.ts",
+  );
+  assert.equal(declarationTarget("./build/metro.cjs"), null);
+  assert.ok(
+    fixture(({ manifest }) => {
+      manifest.exports["./media"] = manifest.exports["./media"].default;
+    }).failures.some((value) => value.startsWith("Export ./media must list")),
+  );
+  assert.ok(
+    fixture(({ manifest }) => {
+      manifest.exports["./media"].types = "./src/media/index.ts";
+    }).failures.some((value) => value.startsWith("Export ./media must map types")),
+  );
+  assert.ok(
+    fixture(({ manifest }) => {
+      const { types, ...rest } = manifest.exports["./media"];
+      manifest.exports["./media"] = { ...rest, types };
+    }).failures.some((value) => value.startsWith("Export ./media must map types")),
   );
 });

@@ -3,60 +3,190 @@
   "version": "0.2.0",
   "type": "module",
   "main": "src/index.ts",
+  "types": "dist/types/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./react-native": "./src/react-native/index.ts",
-    "./scene": "./src/scene/sceneGraph.types.ts",
-    "./text": "./src/layout/textLayout.ts",
-    "./text-raster": "./src/graphics/textRaster.types.ts",
-    "./text-raster-cache": "./src/graphics/TextRasterCache.ts",
-    "./sdk": "./src/scene/SdkSceneGraph.ts",
-    "./sdk-text": "./src/scene/SdkTextMetrics.ts",
-    "./sdk-text-raster": "./src/scene/SdkTextRasterTransport.ts",
-    "./testing": "./src/testing/RecordingSceneGraph.ts",
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./src/index.ts"
+    },
+    "./react-native": {
+      "types": "./dist/types/react-native/index.d.ts",
+      "default": "./src/react-native/index.ts"
+    },
+    "./scene": {
+      "types": "./dist/types/scene/sceneGraph.types.d.ts",
+      "default": "./src/scene/sceneGraph.types.ts"
+    },
+    "./text": {
+      "types": "./dist/types/layout/textLayout.d.ts",
+      "default": "./src/layout/textLayout.ts"
+    },
+    "./text-raster": {
+      "types": "./dist/types/graphics/textRaster.types.d.ts",
+      "default": "./src/graphics/textRaster.types.ts"
+    },
+    "./text-raster-cache": {
+      "types": "./dist/types/graphics/TextRasterCache.d.ts",
+      "default": "./src/graphics/TextRasterCache.ts"
+    },
+    "./sdk": {
+      "types": "./dist/types/scene/SdkSceneGraph.d.ts",
+      "default": "./src/scene/SdkSceneGraph.ts"
+    },
+    "./sdk-text": {
+      "types": "./dist/types/scene/SdkTextMetrics.d.ts",
+      "default": "./src/scene/SdkTextMetrics.ts"
+    },
+    "./sdk-text-raster": {
+      "types": "./dist/types/scene/SdkTextRasterTransport.d.ts",
+      "default": "./src/scene/SdkTextRasterTransport.ts"
+    },
+    "./testing": {
+      "types": "./dist/types/testing/RecordingSceneGraph.d.ts",
+      "default": "./src/testing/RecordingSceneGraph.ts"
+    },
     "./testing/node": "./build/testing/node.mjs",
-    "./preview": "./src/testing/CanvasSceneGraph.ts",
-    "./expo-router": "./src/navigation/expoRouter.ts",
-    "./router": "./src/navigation/RouterStore.ts",
-    "./vector": "./src/vector/svg.types.ts",
-    "./graphics": "./src/graphics/surfaces.ts",
-    "./services": "./src/services/DeviceServices.ts",
-    "./timers": "./src/services/nativeTimers.ts",
-    "./sdk-services": "./src/scene/SdkDeviceServices.ts",
-    "./keys": "./src/services/RokuKeySession.ts",
-    "./media": "./src/media/index.ts",
-    "./web": "./src/services/installWebRuntime.ts",
-    "./sdk-web": "./src/scene/SdkWebTransport.ts",
-    "./system": "./src/react-native/NativeSystemState.ts",
-    "./sdk-device-facts": "./src/scene/SdkDeviceFacts.ts",
+    "./preview": {
+      "types": "./dist/types/testing/CanvasSceneGraph.d.ts",
+      "default": "./src/testing/CanvasSceneGraph.ts"
+    },
+    "./expo-router": {
+      "types": "./dist/types/navigation/expoRouter.d.ts",
+      "default": "./src/navigation/expoRouter.ts"
+    },
+    "./router": {
+      "types": "./dist/types/navigation/RouterStore.d.ts",
+      "default": "./src/navigation/RouterStore.ts"
+    },
+    "./vector": {
+      "types": "./dist/types/vector/svg.types.d.ts",
+      "default": "./src/vector/svg.types.ts"
+    },
+    "./graphics": {
+      "types": "./dist/types/graphics/surfaces.d.ts",
+      "default": "./src/graphics/surfaces.ts"
+    },
+    "./services": {
+      "types": "./dist/types/services/DeviceServices.d.ts",
+      "default": "./src/services/DeviceServices.ts"
+    },
+    "./timers": {
+      "types": "./dist/types/services/nativeTimers.d.ts",
+      "default": "./src/services/nativeTimers.ts"
+    },
+    "./sdk-services": {
+      "types": "./dist/types/scene/SdkDeviceServices.d.ts",
+      "default": "./src/scene/SdkDeviceServices.ts"
+    },
+    "./keys": {
+      "types": "./dist/types/services/RokuKeySession.d.ts",
+      "default": "./src/services/RokuKeySession.ts"
+    },
+    "./media": {
+      "types": "./dist/types/media/index.d.ts",
+      "default": "./src/media/index.ts"
+    },
+    "./web": {
+      "types": "./dist/types/services/installWebRuntime.d.ts",
+      "default": "./src/services/installWebRuntime.ts"
+    },
+    "./sdk-web": {
+      "types": "./dist/types/scene/SdkWebTransport.d.ts",
+      "default": "./src/scene/SdkWebTransport.ts"
+    },
+    "./system": {
+      "types": "./dist/types/react-native/NativeSystemState.d.ts",
+      "default": "./src/react-native/NativeSystemState.ts"
+    },
+    "./sdk-device-facts": {
+      "types": "./dist/types/scene/SdkDeviceFacts.d.ts",
+      "default": "./src/scene/SdkDeviceFacts.ts"
+    },
     "./package.json": "./package.json",
-    "./svg": "./src/vector/svg.ts",
+    "./svg": {
+      "types": "./dist/types/vector/svg.d.ts",
+      "default": "./src/vector/svg.ts"
+    },
     "./svg-key": "./src/vector/svgKey.mjs",
-    "./reanimated": "./src/animation/reanimated.ts",
-    "./worklets": "./src/animation/worklets.ts",
-    "./image": "./src/react-native/image.ts",
-    "./linear-gradient": "./src/react-native/linearGradient.ts",
-    "./safe-area": "./src/react-native/safeArea.ts",
-    "./async-storage": "./src/services/asyncStorage.ts",
-    "./secure-store": "./src/services/secureStore.ts",
-    "./crypto": "./src/services/crypto.ts",
-    "./expo-constants": "./src/services/expoConstants.ts",
-    "./expo-linking": "./src/services/expoLinking.ts",
-    "./expo-status-bar": "./src/services/expoStatusBar.ts",
-    "./fonts": "./src/layout/FontResources.ts",
-    "./registry-storage": "./src/services/RegistryStorage.ts",
-    "./interop/nativewind": "./src/interop/nativewind.ts",
+    "./reanimated": {
+      "types": "./dist/types/animation/reanimated.d.ts",
+      "default": "./src/animation/reanimated.ts"
+    },
+    "./worklets": {
+      "types": "./dist/types/animation/worklets.d.ts",
+      "default": "./src/animation/worklets.ts"
+    },
+    "./image": {
+      "types": "./dist/types/react-native/image.d.ts",
+      "default": "./src/react-native/image.ts"
+    },
+    "./linear-gradient": {
+      "types": "./dist/types/react-native/linearGradient.d.ts",
+      "default": "./src/react-native/linearGradient.ts"
+    },
+    "./safe-area": {
+      "types": "./dist/types/react-native/safeArea.d.ts",
+      "default": "./src/react-native/safeArea.ts"
+    },
+    "./async-storage": {
+      "types": "./dist/types/services/asyncStorage.d.ts",
+      "default": "./src/services/asyncStorage.ts"
+    },
+    "./secure-store": {
+      "types": "./dist/types/services/secureStore.d.ts",
+      "default": "./src/services/secureStore.ts"
+    },
+    "./crypto": {
+      "types": "./dist/types/services/crypto.d.ts",
+      "default": "./src/services/crypto.ts"
+    },
+    "./expo-constants": {
+      "types": "./dist/types/services/expoConstants.d.ts",
+      "default": "./src/services/expoConstants.ts"
+    },
+    "./expo-linking": {
+      "types": "./dist/types/services/expoLinking.d.ts",
+      "default": "./src/services/expoLinking.ts"
+    },
+    "./expo-status-bar": {
+      "types": "./dist/types/services/expoStatusBar.d.ts",
+      "default": "./src/services/expoStatusBar.ts"
+    },
+    "./fonts": {
+      "types": "./dist/types/layout/FontResources.d.ts",
+      "default": "./src/layout/FontResources.ts"
+    },
+    "./registry-storage": {
+      "types": "./dist/types/services/RegistryStorage.d.ts",
+      "default": "./src/services/RegistryStorage.ts"
+    },
+    "./interop/nativewind": {
+      "types": "./dist/types/interop/nativewind.d.ts",
+      "default": "./src/interop/nativewind.ts"
+    },
     "./build": "./build/index.mjs",
     "./build/yoga": "./build/yoga.mjs",
     "./build/nativewind": "./build/nativewind.mjs",
     "./build/surfaces": "./build/surfaces.mjs",
     "./native/manifest": "./native/manifest.json",
     "./build/esbuild": "./build/esbuild.mjs",
-    "./sdk-host": "./src/scene/createRokuHost.ts",
+    "./sdk-host": {
+      "types": "./dist/types/scene/createRokuHost.d.ts",
+      "default": "./src/scene/createRokuHost.ts"
+    },
     "./tsconfig": "./tsconfig.consumer.json",
-    "./host": "./src/host/host.types.ts",
-    "./app-registry": "./src/application/AppRegistry.ts",
-    "./application": "./src/application/mountApplication.ts",
+    "./host": {
+      "types": "./dist/types/host/host.types.d.ts",
+      "default": "./src/host/host.types.ts"
+    },
+    "./app-registry": {
+      "types": "./dist/types/application/AppRegistry.d.ts",
+      "default": "./src/application/AppRegistry.ts"
+    },
+    "./application": {
+      "types": "./dist/types/application/mountApplication.d.ts",
+      "default": "./src/application/mountApplication.ts"
+    },
     "./build/resolution": "./build/resolution.mjs",
     "./build/project": "./build/project.mjs",
     "./build/dev": "./build/dev.mjs",
@@ -65,13 +195,17 @@
     "./build/compatibility": "./build/compatibility.mjs",
     "./build/dev-workspace": "./build/devWorkspace.mjs",
     "./build/device": "./build/device.mjs",
-    "./intl/en": "./src/services/intlEnglish.ts",
+    "./intl/en": {
+      "types": "./dist/types/services/intlEnglish.d.ts",
+      "default": "./src/services/intlEnglish.ts"
+    },
     "./build/frontend": "./build/frontend.mjs",
     "./build/assets": "./build/assets.cjs"
   },
   "scripts": {
     "test": "node scripts/checked-commands.mjs tests",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sdk.json",
+    "build:types": "node scripts/declarations.mjs",
     "check:package": "node scripts/check-package.mjs",
     "test:consumer": "node scripts/qualify-consumer.mjs",
     "check": "node scripts/checked-commands.mjs full",
@@ -91,7 +225,8 @@
     "release:check": "node scripts/release.mjs --check",
     "prepublishOnly": "pnpm release:check && pnpm check",
     "test:navigation": "python3 benchmarks/navigation/suite.py test",
-    "check:independence": "node scripts/check-independence.mjs"
+    "check:independence": "node scripts/check-independence.mjs",
+    "prepack": "node scripts/declarations.mjs"
   },
   "dependencies": {
     "@formatjs/intl-collator": "0.3.1",
@@ -156,6 +291,7 @@
   },
   "files": [
     "src",
+    "dist/types",
     "build",
     "native",
     "README.md",

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, resolve, sep } from "node:path";
+import ts from "typescript";
+import { buildDeclarations } from "./declarations.mjs";
 import { Parser, ParseMode } from "brighterscript";
 import { packageRoot, runtimeInputs, resolveRuntime, adapterModules } from "../build/index.mjs";
 const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json")));
@@ -40,12 +44,13 @@ console.log(
 );
 
 const consumerConfig = JSON.parse(readFileSync(resolve(packageRoot, "tsconfig.consumer.json")));
+// Adapter paths resolve declarations, so consumers type-check only their own code.
 assert.deepEqual(
   consumerConfig.compilerOptions.paths,
   Object.fromEntries(
     Object.entries(adapterModules).map(([name, specifier]) => [
       name,
-      [manifest.exports["." + specifier.slice("react-native-roku".length)]],
+      [manifest.exports["." + specifier.slice("react-native-roku".length)].types],
     ]),
   ),
 );
@@ -72,3 +77,144 @@ assert.deepEqual(inspectPublicApi(packageRoot).failures, []);
 
 assert.equal(template.engines.node, manifest.engines.node);
 assert.equal(template.packageManager, manifest.packageManager);
+
+// Consumers with stricter flags than this package uses must compile against
+// every export while reading only declarations, never the TypeScript source.
+const declarations = buildDeclarations(packageRoot);
+const strictFlags = {
+  strict: true,
+  noUncheckedIndexedAccess: true,
+  exactOptionalPropertyTypes: true,
+  skipLibCheck: true,
+};
+function typedConsumer({ links, files, compilerOptions }) {
+  const consumer = mkdtempSync(resolve(tmpdir(), "roku-typed-consumer-"));
+  try {
+    for (const [name, target] of Object.entries({ [manifest.name]: packageRoot, ...links })) {
+      mkdirSync(dirname(resolve(consumer, "node_modules", name)), { recursive: true });
+      symlinkSync(target, resolve(consumer, "node_modules", name), "dir");
+    }
+    for (const [name, text] of Object.entries(files)) writeFileSync(resolve(consumer, name), text);
+    writeFileSync(resolve(consumer, "tsconfig.json"), JSON.stringify(compilerOptions));
+    const config = ts.getParsedCommandLineOfConfigFile(
+      resolve(consumer, "tsconfig.json"),
+      {},
+      {
+        ...ts.sys,
+        onUnRecoverableConfigFileDiagnostic(diagnostic) {
+          throw Error(ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+        },
+      },
+    );
+    const program = ts.createProgram(config.fileNames, config.options);
+    const root = realpathSync(packageRoot) + sep;
+    const diagnostics = [...config.errors, ...ts.getPreEmitDiagnostics(program)].map((value) => ({
+      file: value.file && realpathSync(value.file.fileName),
+      text: ts.formatDiagnostic(value, {
+        getCanonicalFileName: (name) => name,
+        getCurrentDirectory: () => consumer,
+        getNewLine: () => "\n",
+      }),
+    }));
+    const sources = program
+      .getSourceFiles()
+      .filter((file) => !file.isDeclarationFile && /\.[cm]?tsx?$/.test(file.fileName))
+      .map((file) => realpathSync(file.fileName))
+      .filter((path) => path.startsWith(root) && !path.startsWith(root + "node_modules" + sep));
+    assert.deepEqual(sources, [], "Consumers must read package declarations, not its source");
+    return diagnostics;
+  } finally {
+    rmSync(consumer, { recursive: true, force: true });
+  }
+}
+const sdkSide = (key) =>
+  /^\.\/src\/scene\/(?:Sdk[^/]*|createRokuHost)\.ts$/.test(manifest.exports[key].default ?? "");
+const importAll = (keys) =>
+  keys
+    .map((key, index) => `import * as entry${index} from "${manifest.name}${key.slice(1)}";`)
+    .join("\n") +
+  `\nexport const entries = [${keys.map((_, index) => `entry${index}`).join(", ")}];\n`;
+const reactExports = Object.keys(manifest.exports).filter(
+  (key) => !/\.json$/.test(manifest.exports[key]) && key !== "./tsconfig" && !sdkSide(key),
+);
+const reactDiagnostics = typedConsumer({
+  links: { "@types/react": resolve(packageRoot, "node_modules/@types/react") },
+  files: {
+    "index.tsx": `${importAll(reactExports)}
+import manifest from "${manifest.name}/package.json";
+import { Text, View } from "react-native";
+import { Image } from "expo-image";
+const names: Record<string, string> = { app: manifest.name };
+export function App({ title }: { title?: string }) {
+  return (
+    <View style={{ flexDirection: "row" }}>
+      <Text>{title ?? names["app"] ?? "missing"}</Text>
+      <Image source={{ uri: "pkg:/images/poster.png" }} style={{ width: 10, height: 10 }} />
+    </View>
+  );
+}
+`,
+  },
+  compilerOptions: {
+    extends: `${manifest.name}/tsconfig`,
+    compilerOptions: { ...strictFlags, resolveJsonModule: true, types: [] },
+    files: ["index.tsx"],
+  },
+});
+assert.deepEqual(
+  reactDiagnostics.map((value) => value.text),
+  [],
+  "Strict React consumer",
+);
+// SDK host code compiles under the Roku SDK configuration, as generated
+// projects do. The Roku SDK itself ships TypeScript source, so its own files
+// are checked under the consumer's flags; only those diagnostics are upstream.
+const sdkExports = Object.keys(manifest.exports).filter(sdkSide);
+const sdk = (name) => resolve(packageRoot, "node_modules/@roku-sdk", name);
+const sdkDiagnostics = typedConsumer({
+  links: Object.fromEntries(
+    ["rsg-ts", "interfaces", "solid"].map((name) => [`@roku-sdk/${name}`, sdk(name)]),
+  ),
+  files: {
+    "host.ts": `${importAll(sdkExports)}
+import { createRokuHost } from "${manifest.name}/sdk-host";
+export const host: typeof createRokuHost = createRokuHost;
+`,
+  },
+  compilerOptions: {
+    extends: "@roku-sdk/rsg-ts/tsconfig.json",
+    compilerOptions: {
+      ...strictFlags,
+      lib: ["ES2022", "DOM"],
+      types: ["@roku-sdk/interfaces/global"],
+      rootDir: ".",
+      composite: false,
+      incremental: false,
+      declaration: false,
+      declarationMap: false,
+      noEmit: true,
+      jsx: "react-jsx",
+      jsxImportSource: "@roku-sdk/solid",
+    },
+    files: ["host.ts"],
+    include: [],
+  },
+});
+const upstream = realpathSync(resolve(packageRoot, "node_modules/@roku-sdk")) + sep;
+assert.deepEqual(
+  sdkDiagnostics.filter((value) => !value.file?.startsWith(upstream)).map((value) => value.text),
+  [],
+  "Strict SDK host consumer",
+);
+console.log(
+  JSON.stringify({
+    status: "passed",
+    typedConsumers: {
+      flags: Object.keys(strictFlags),
+      declarations: declarations.files,
+      react: reactExports.length,
+      sdk: sdkExports.length,
+      upstreamSdkDiagnostics: sdkDiagnostics.length,
+    },
+  }),
+);
