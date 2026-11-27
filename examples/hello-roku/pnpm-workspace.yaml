@@ -9,3 +9,8 @@ overrides:
   caniuse-lite: 1.0.30001814
   electron-to-chromium: 1.5.444
   glob@13: 13.0.6
+# react-native-url-polyfill lists react-native as a peer dependency. This package
+# replaces the react-native import at build time, so nothing needs to install it.
+peerDependencyRules:
+  ignoreMissing:
+    - react-native
