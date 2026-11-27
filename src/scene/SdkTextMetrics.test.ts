@@ -1,0 +1,220 @@
+import { createElement as h } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createNativeRoot } from "../react-native/createNativeRoot";
+import { Text, View } from "../react-native/primitives";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import type { SceneNodeRef } from "./sceneGraph.types";
+import type { SdkSceneGraph } from "./SdkSceneGraph";
+
+const sdk = vi.hoisted(() => ({
+  ready: vi.fn(),
+  height: vi.fn((_font?: SceneNodeRef) => 16),
+  width: vi.fn(() => 120),
+}));
+vi.mock("@roku-sdk/runtime/font", () => ({
+  whenFontReady: sdk.ready,
+  getFontMeasure: () => ({ getOneLineHeight: sdk.height, getOneLineWidth: sdk.width }),
+}));
+import { SdkTextMetrics } from "./SdkTextMetrics";
+
+beforeEach(() => {
+  sdk.ready.mockReset();
+  sdk.height.mockReset().mockReturnValue(16);
+});
+
+afterEach(() => vi.useRealTimers());
+
+function setup(timeoutMs?: number) {
+  const scene = Object.assign(new RecordingSceneGraph(), {
+    native: (node: SceneNodeRef) => ({ r: node }),
+  });
+  const fonts = new SdkTextMetrics(scene as unknown as SdkSceneGraph, {
+    assets: { Inter: "pkg:/fonts/font.ttf" },
+    defaultFamily: "Inter",
+    timeoutMs,
+  });
+  return { scene, fonts };
+}
+
+it("attaches an invisible label for native font loading and retires it before using metrics", async () => {
+  const { scene, fonts } = setup();
+  sdk.height.mockImplementationOnce((font?: SceneNodeRef) => {
+    expect(scene.root.children.filter((node) => node.type === "label")).toEqual([
+      expect.objectContaining({ fields: { opacity: 0, text: "", font } }),
+    ]);
+    return 16;
+  });
+  const style = { fontSize: 12 };
+  try {
+    await Promise.all([fonts.prepare(style), fonts.prepare(style)]);
+    expect(
+      scene.operations.filter(
+        ({ operation, value }) => operation === "create" && value === "label",
+      ),
+    ).toHaveLength(1);
+    expect(scene.root.children).toEqual([fonts.font(style)]);
+    const metrics = fonts.metrics(style);
+    expect(metrics.lineHeight).toBe(16);
+    expect(metrics.width("Measured typography")).toBe(120);
+  } finally {
+    fonts.dispose();
+  }
+  expect(scene.root.children).toEqual([]);
+});
+
+it("retires the probe and stops polling when a font times out", async () => {
+  vi.useFakeTimers();
+  const { scene, fonts } = setup(100);
+  sdk.height.mockImplementation(() => {
+    throw new Error("Font is unmeasurable");
+  });
+  try {
+    const error = Promise.resolve(fonts.prepare({ fontSize: 12 })).catch(
+      (failure: unknown) => failure,
+    );
+    await vi.advanceTimersByTimeAsync(101);
+    expect(await error).toEqual(
+      expect.objectContaining({ message: expect.stringContaining("did not become measurable") }),
+    );
+    expect(scene.root.children).toEqual([]);
+    expect(scene.nodes.size).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    fonts.dispose();
+  }
+});
+
+it("skips a stalled SDK readiness promise when direct font measurement succeeds", async () => {
+  vi.useFakeTimers();
+  const { scene, fonts } = setup(100);
+  sdk.ready.mockImplementation(() => new Promise(() => {}));
+  try {
+    const result = Promise.resolve(fonts.prepare({ fontSize: 12 })).then(
+      () => "ready",
+      () => "timed out",
+    );
+    await vi.advanceTimersByTimeAsync(101);
+    expect(await result).toBe("ready");
+    expect(scene.root.children.map((node) => node.type)).toEqual(["font"]);
+  } finally {
+    fonts.dispose();
+  }
+});
+
+it("retries native measurement while the attached font is loading", async () => {
+  vi.useFakeTimers();
+  const { scene, fonts } = setup(100);
+  sdk.height.mockImplementationOnce(() => {
+    throw new Error("Font is loading");
+  });
+  try {
+    const prepared = fonts.prepare({ fontSize: 12 });
+    await vi.advanceTimersByTimeAsync(17);
+    await prepared;
+    expect(sdk.height).toHaveBeenCalledTimes(3);
+    expect(scene.root.children.map((node) => node.type)).toEqual(["font"]);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    fonts.dispose();
+  }
+});
+
+it("replaces a retained native font that cannot be measured after resume", async () => {
+  vi.useFakeTimers();
+  const { scene, fonts } = setup(100);
+  const style = { fontSize: 12 };
+  try {
+    const initial = fonts.prepare(style);
+    await vi.advanceTimersByTimeAsync(1);
+    await initial;
+    const font = fonts.font(style);
+    fonts.invalidatePreparedFonts();
+    sdk.height.mockImplementation((ref) => {
+      if (ref === font) throw new Error("Font is not yet loaded");
+      return 16;
+    });
+    const resumed = fonts.prepare(style);
+    expect(resumed).toBeInstanceOf(Promise);
+    expect(fonts.prepare(style)).toBe(resumed);
+    expect(() => fonts.metrics(style)).toThrow("before readiness");
+    const outcome = Promise.resolve(resumed).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(101);
+    expect(await outcome).toBeUndefined();
+    const freshFont = fonts.font(style);
+    expect(freshFont).not.toBe(font);
+    expect(fonts.metrics(style).lineHeight).toBe(16);
+    expect(scene.root.children).toEqual([freshFont]);
+    expect(
+      scene.operations.filter(
+        ({ operation, value }) => operation === "create" && value === "label",
+      ),
+    ).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    fonts.dispose();
+  }
+});
+
+it("recognizes the SDK's plain font error without classifying unrelated type errors", async () => {
+  const { fonts } = setup(100);
+  try {
+    await fonts.prepare({ fontSize: 12 });
+    const first = fonts.font({ fontSize: 12 });
+    expect(fonts.recoverReadiness({ message: "TypeError", stack: "Cannot access node" })).toBe(
+      false,
+    );
+    expect(fonts.font({ fontSize: 12 })).toBe(first);
+    expect(fonts.recoverReadiness({ message: "TypeError", stack: "Font is not yet loaded" })).toBe(
+      true,
+    );
+    await fonts.prepare({ fontSize: 12 });
+    expect(fonts.font({ fontSize: 12 })).not.toBe(first);
+  } finally {
+    fonts.dispose();
+  }
+});
+
+it("lays text out again after resume instead of reusing an invalidated font", async () => {
+  const { scene, fonts } = setup();
+  const errors = vi.fn();
+  const root = createNativeRoot(scene, {
+    text: fonts,
+    viewport: { width: 640, height: 360 },
+    onError: errors,
+  });
+  const style = { fontSize: 12 };
+  const label = (id: string) =>
+    [...scene.nodes.values()].find((node) => node.fields.id === id)!.fields;
+  const render = async (title: string) => {
+    root.render(
+      h(
+        View,
+        null,
+        h(Text, { nativeID: "title", style: { ...style, width: 150, height: 40 } }, title),
+        h(Text, { nativeID: "fixed", style: { ...style, width: 150, height: 40 } }, "Fixed"),
+      ),
+    );
+    await root.whenCommitted();
+  };
+  try {
+    await render("One");
+    const first = fonts.font(style);
+    // A text-only change reuses the committed placement after checking the font.
+    await render("Two");
+    expect(label("title").text).toBe("Two");
+
+    fonts.invalidatePreparedFonts();
+    expect(fonts.preparedFieldFont(style)).toBeUndefined();
+    expect(fonts.readRetainedFontLineHeight(first)).toBeNaN();
+    await render("Three");
+    const replacement = fonts.font(style);
+    expect(replacement).not.toBe(first);
+    expect(label("title")).toMatchObject({ text: "Three", font: replacement });
+    expect(label("fixed").font).toBe(replacement);
+    expect(fonts.readRetainedFontLineHeight(first)).toBeNaN();
+    expect(fonts.readRetainedFontLineHeight(replacement)).toBe(16);
+    expect(errors).not.toHaveBeenCalled();
+  } finally {
+    root.unmount();
+  }
+});

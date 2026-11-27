@@ -300,12 +300,43 @@ describe("font resource ownership", () => {
     );
     const preparation = fonts.prepare({});
     const assertion = expect(preparation).rejects.toThrow(/did not become measurable/);
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(101);
     await assertion;
     expect(observed.aborted).toBe(true);
     expect(scene.nodes.size).toBe(1);
     expect(vi.getTimerCount()).toBe(0);
     fonts.dispose();
+  });
+
+  it("lets queued readiness complete when the deadline is delivered in the same turn", async () => {
+    vi.useFakeTimers();
+    const scene = new RecordingSceneGraph();
+    let ready!: () => void;
+    const fonts = new FontResources(
+      scene,
+      {
+        ready: () =>
+          new Promise<void>((resolve) => {
+            ready = resolve;
+          }),
+        metrics: () => metrics,
+      },
+      { ...options, timeoutMs: 100 },
+    );
+    try {
+      const outcome = Promise.resolve(fonts.prepare({})).then(
+        () => "ready",
+        () => "timed out",
+      );
+      await Promise.resolve();
+      // Model the Roku delivering its timer callbacks before promise work.
+      vi.advanceTimersByTime(100);
+      ready();
+      expect(await outcome).toBe("ready");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      fonts.dispose();
+    }
   });
 
   it("cancels outstanding preparation during unmount without a late native allocation", async () => {

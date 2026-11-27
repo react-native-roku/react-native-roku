@@ -15,10 +15,12 @@ async function mountShelf({ intrinsic = false, keepTitle = false, optIn = true }
   };
   const input = new NativeInput();
   const font = scene.create("font");
+  let fontReady = true;
   const text = {
     prepare() {},
     font: () => font,
-    preparedFieldFont: () => font,
+    // A provider reports no field font after invalidating it (for example on resume).
+    preparedFieldFont: () => (fontReady ? font : undefined),
     readRetainedFontLineHeight: () => 20,
     metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
   };
@@ -102,8 +104,23 @@ async function mountShelf({ intrinsic = false, keepTitle = false, optIn = true }
     },
     committed: root.whenCommitted,
     render: root.render,
+    invalidateFont() {
+      fontReady = false;
+    },
   };
 }
+
+it("uses an ordinary focus request while the title font must be prepared again", async () => {
+  const shelf = await mountShelf();
+  try {
+    shelf.invalidateFont();
+    shelf.press("right");
+    expect(shelf.scene.operations.map((op) => op.field)).toEqual(["gainFocus"]);
+    expect(shelf.requests()).toEqual(["card-1"]);
+  } finally {
+    shelf.dispose();
+  }
+});
 
 it("presents stable native fields in the focus batch and avoids duplicate writes after observation", async () => {
   const shelf = await mountShelf();

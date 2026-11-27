@@ -4,6 +4,7 @@ const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
   cleanups: [] as Array<() => void>,
   textDisposed: vi.fn(),
+  invalidatePreparedFonts: vi.fn(),
   rasterDisposed: vi.fn(),
   factsDisposed: vi.fn(),
   serviceGate: undefined as Promise<void> | undefined,
@@ -77,6 +78,7 @@ vi.mock("./SdkDeviceFacts", () => ({
 }));
 vi.mock("./SdkTextMetrics", () => ({
   SdkTextMetrics: class {
+    invalidatePreparedFonts = sdk.invalidatePreparedFonts;
     dispose() {
       sdk.textDisposed();
     }
@@ -278,6 +280,10 @@ it("lifecycle publication resets repeated key phases and completes native acknow
   expect(state.publishSystem).toHaveBeenCalledWith({ appState: "background" });
   expect(state.publishSystem).toHaveBeenCalledWith({ appState: "active" });
   expect(sdk.completeSuspend).toHaveBeenCalledOnce();
+  expect(sdk.invalidatePreparedFonts).toHaveBeenCalledExactlyOnceWith();
+  expect(sdk.invalidatePreparedFonts.mock.invocationCallOrder[0]).toBeLessThan(
+    state.publishSystem.mock.invocationCallOrder[1],
+  );
   expect(sdk.completeResume).toHaveBeenCalledOnce();
 });
 

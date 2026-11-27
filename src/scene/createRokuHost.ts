@@ -84,6 +84,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     createEffect(() => {
       if (!params() || disposed) return;
       keys.reset();
+      // Roku can drop native font readiness while the app is suspended.
+      if (state === "active") text?.invalidatePreparedFonts();
       publish({ appState: state });
       // Complete after the SDK's queued Tree transaction has submitted.
       void Promise.resolve().then(complete);

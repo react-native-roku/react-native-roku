@@ -51,6 +51,8 @@ export class PreparedFieldCache {
       let font: SceneNodeRef | undefined, lineHeight: number | undefined;
       if (node.type === "label") {
         font = text.preparedFieldFont!(style);
+        // An invalidated font has no stable identity until it is prepared again.
+        if (!font) return nativeNodeFields(node, style, rect, text, measuredLabel);
         lineHeight = heights.get(font);
         if (lineHeight === undefined) {
           lineHeight = text.metrics(style).lineHeight;
