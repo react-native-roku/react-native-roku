@@ -125,3 +125,15 @@ champion (`82bae1e`) by more than 1 ms, and holdout p95 not by more than 3 ms;
 a 100-round residency soak of the initializer catalog completes every round
 with no failed input, and its SceneGraph node count and resident bytes stop
 growing: the last checkpoint is within 10% of the 50-round checkpoint.
+
+## Addendum, 18:27 EST, scroll indicator in the early write
+
+The release candidate's first scrolling holdout move (Route 4) finished in
+three native applies at 38–41 ms; host tests show the third is the scroll
+indicator's opacity, written by React's render after the early scroll write.
+`255c2ed` writes that opacity with the offset. Before its first measured
+launch: accept when, against the release candidate's eight holdout launches,
+the median of the Route 4 move across four launches drops by at least 8 ms, no
+other holdout move's median is worse by more than 2 ms, and the holdout launch
+median is not worse by more than 1 ms; the shelf after the last commit is not
+worse than the champion by more than 1 ms; and every gate passes.
