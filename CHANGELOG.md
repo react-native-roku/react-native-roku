@@ -39,9 +39,24 @@
   `refreshNative`, `whenCommitted` and `unmount`. A handler that throws still
   has its updates rendered and the error still reaches the caller; an error
   thrown by the render is rethrown from a timer so it stays uncaught. Only
-  focus observations are deferred. The SDK transaction manager's order is
-  covered by a host test that runs the real SDK transaction manager; the
-  device effect of this change has not been measured.
+  focus observations are deferred. A handler that asks for focus on a view that
+  is not yet eligible waits for the commit, which renders what the handler has
+  made so far; the handler's later updates and React's own queued work still
+  render (an earlier version lost them and stopped React rendering default
+  priority updates altogether). A call that arrives more than 2 ms after the
+  previous one returned is treated as another task, because a microtask can run
+  late on a Roku, and renders the earlier updates first. The SDK transaction
+  manager's order is covered by a host test that runs the real SDK transaction
+  manager; the device effect of this change has not been measured.
+
+- An early focus presentation (card colours and title) is no longer reverted by
+  an unrelated native commit that happens before the device reports the move.
+  While the focus request is waiting, such a commit leaves the fields the
+  presentation wrote as they are; the commit that follows the observation, or
+  the rollback after the request expires, writes the final fields as before. A
+  scroll written ahead of its render needs no such hold: the root only writes
+  it when no commit is unfinished, and the render that carries it follows in the
+  same turn.
 
 - A scroll that is not animated (`ScrollView.scrollTo` and `scrollToEnd`, and
   `FlatList.scrollToOffset`, `scrollToIndex` and `scrollToEnd` without

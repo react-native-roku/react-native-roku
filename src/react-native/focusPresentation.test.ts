@@ -171,6 +171,7 @@ async function mountShelf({
       input.dispose();
     },
     committed: root.whenCommitted,
+    refresh: root.refreshNative,
     render: root.render,
     invalidateFont() {
       fontReady = false;
@@ -247,6 +248,58 @@ it("presents a wrapping title's text and new height in the focus batch", async (
     expect(scene.hostCommits - before).toBe(1);
   } finally {
     shelf.dispose();
+  }
+});
+
+it("keeps the presented highlight and title through an unrelated commit before the device reports focus", async () => {
+  const shelf = await mountShelf();
+  try {
+    const { scene, node } = shelf;
+    shelf.press("right");
+    const presented = { ...node("title").fields };
+    const colors = (id: string) => node(id).children[0].fields.color;
+    expect(colors("card-1")).toBe(highlight);
+    scene.operations.length = 0;
+    // Something unrelated commits natively (a clock, a response, a native prop)
+    // while the device has not yet reported the move.
+    shelf.refresh();
+    expect(scene.operations.filter(({ field }) => field === "color" || field === "text")).toEqual(
+      [],
+    );
+    expect(colors("card-1")).toBe(highlight);
+    expect(colors("card-0")).toBe(normal);
+    expect(node("title").fields.text).toBe(presented.text);
+    // The observation's own commit then agrees and writes nothing more.
+    shelf.observe(1);
+    await shelf.committed();
+    expect(scene.operations.filter(({ field }) => field === "color" || field === "text")).toEqual(
+      [],
+    );
+    expect(colors("card-1")).toBe(highlight);
+    expect(node("title").fields.text).toBe(shelf.titleFor(1));
+    // And nothing waits any longer: a later commit changes nothing either.
+    shelf.refresh();
+    expect(colors("card-1")).toBe(highlight);
+  } finally {
+    shelf.dispose();
+  }
+});
+
+it("lets the commit own the presented fields once the device reports a different focus", async () => {
+  const shelf = await mountShelf();
+  vi.useFakeTimers();
+  try {
+    const { node } = shelf;
+    shelf.press("right");
+    // The device never reports card 2; after the request expires the rollback
+    // commit restores what React rendered.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(node("card-1").children[0].fields.color).toBe(normal);
+    expect(node("card-0").children[0].fields.color).toBe(highlight);
+    expect(node("title").fields.text).toBe(shelf.titleFor(0));
+  } finally {
+    shelf.dispose();
+    vi.useRealTimers();
   }
 });
 

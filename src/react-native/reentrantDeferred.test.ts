@@ -9,7 +9,10 @@ import type { NativeViewHandle } from "./nativeViewHandle";
 const realImmediate = setImmediate;
 const realTick = () => new Promise<void>((r) => realImmediate(() => r()));
 afterEach(() => vi.useRealTimers());
-const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: (v: string) => v.length * 7 }) };
+const text = {
+  prepare() {},
+  metrics: () => ({ lineHeight: 20, width: (v: string) => v.length * 7 }),
+};
 
 async function run(callIneligibleFocus: boolean, focusLast = false) {
   vi.useFakeTimers();
@@ -18,7 +21,10 @@ async function run(callIneligibleFocus: boolean, focusLast = false) {
   const log: string[] = [];
   const errors: Error[] = [];
   const root = createNativeRoot(scene, {
-    viewport: { width: 400, height: 300 }, input, text, onError: (e) => errors.push(e),
+    viewport: { width: 400, height: 300 },
+    input,
+    text,
+    onError: (e) => errors.push(e),
   });
   const blocked = createRef<NativeViewHandle>();
   let late: (v: number) => void = () => undefined;
@@ -28,20 +34,31 @@ async function run(callIneligibleFocus: boolean, focusLast = false) {
     const [c, setC] = useState(0);
     late = setC;
     log.push(`render a=${a} b=${b} c=${c}`);
-    return h(View, { style: { width: 400, height: 300 } },
+    return h(
+      View,
+      { style: { width: 400, height: 300 } },
       h(Text, { nativeID: "t" }, `a${a} b${b} c${c}`),
-      h(Pressable, { ref: blocked, nativeID: "blocked", focusable: false, style: { position: "absolute", left: 200, top: 100, width: 80, height: 80 } }),
-      ...[0, 1].map((i) => h(Pressable, {
-        key: i, nativeID: `card-${i}`,
-        style: { position: "absolute", left: 100 * i, top: 100, width: 80, height: 80 },
-        onFocus: () => {
-          if (i !== 1) return;
-          setA(1);
-          if (focusLast) setB(1);
-          if (callIneligibleFocus) blocked.current!.focus();
-          if (!focusLast) setB(1);
-        },
-      })));
+      h(Pressable, {
+        ref: blocked,
+        nativeID: "blocked",
+        focusable: false,
+        style: { position: "absolute", left: 200, top: 100, width: 80, height: 80 },
+      }),
+      ...[0, 1].map((i) =>
+        h(Pressable, {
+          key: i,
+          nativeID: `card-${i}`,
+          style: { position: "absolute", left: 100 * i, top: 100, width: 80, height: 80 },
+          onFocus: () => {
+            if (i !== 1) return;
+            setA(1);
+            if (focusLast) setB(1);
+            if (callIneligibleFocus) blocked.current!.focus();
+            if (!focusLast) setB(1);
+          },
+        }),
+      ),
+    );
   }
   root.render(h(Screen));
   await root.whenCommitted();
@@ -54,17 +71,24 @@ async function run(callIneligibleFocus: boolean, focusLast = false) {
   // A default-priority update from a timer, as a network response or a clock would make.
   setTimeout(() => late(1), 10);
   await vi.advanceTimersByTimeAsync(500);
-  for (let i = 0; i < 3; i++) { await realTick(); await vi.advanceTimersByTimeAsync(5); }
+  for (let i = 0; i < 3; i++) {
+    await realTick();
+    await vi.advanceTimersByTimeAsync(5);
+  }
   const afterTimer = [...log];
   const title = [...scene.nodes.values()].find((n) => n.fields.id === "t")!.fields.text;
   // Later input does not recover it either: a second timer update, 5 s later.
   setTimeout(() => late(2), 5000);
   await vi.advanceTimersByTimeAsync(5000);
-  for (let i = 0; i < 3; i++) { await realTick(); await vi.advanceTimersByTimeAsync(5); }
+  for (let i = 0; i < 3; i++) {
+    await realTick();
+    await vi.advanceTimersByTimeAsync(5);
+  }
   const finalTitle = [...scene.nodes.values()].find((n) => n.fields.id === "t")!.fields.text;
   console.log(callIneligibleFocus, finalTitle, JSON.stringify(log.slice(-2)));
   console.log(callIneligibleFocus, JSON.stringify({ afterObservation, afterTimer, title }));
-  root.unmount(); input.dispose();
+  root.unmount();
+  input.dispose();
   return { afterObservation, afterTimer, title, errors };
 }
 

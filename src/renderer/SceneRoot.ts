@@ -117,7 +117,17 @@ interface RootState extends Parent {
   errorKind: "native" | "react" | null;
   generation: number;
   pending: Promise<void>;
-  focusPresentation?: { nodes: Set<ElementNode>; timer: ReturnType<typeof setTimeout> };
+  focusPresentation?: {
+    nodes: Set<ElementNode>;
+    timer: ReturnType<typeof setTimeout>;
+    /** What the early writes put on each node. While `holds()` (the device has
+     * not reported the focus the writes anticipate), a commit that is not about
+     * that focus leaves these fields as written instead of reverting them. */
+    values: Map<ElementNode, Record<string, SceneValue>>;
+    holds: () => boolean;
+    /** The rollback commit asserts every canonical field. */
+    rollingBack?: boolean;
+  };
 }
 
 const HOST_TYPES = new Set([
@@ -321,13 +331,23 @@ function remove(parent: Parent, child: HostChild): void {
   noteStructureChange();
 }
 
+/** The early-written fields a commit must leave alone while the preview holds. */
+function heldPreviewFields(root: RootState, node: ElementNode): SceneFields | undefined {
+  const preview = root.focusPresentation;
+  if (!preview || preview.rollingBack) return undefined;
+  const held = preview.values.get(node);
+  return held && preview.holds() ? held : undefined;
+}
+
 function updateFields(
   root: RootState,
   child: ElementNode,
   ref: SceneNodeRef,
-  layoutFields: SceneFields | undefined,
+  prepared: SceneFields | undefined,
 ): SceneFields | undefined {
   const { port } = root;
+  const held = prepared && heldPreviewFields(root, child);
+  const layoutFields = held ? { ...prepared, ...held } : prepared;
   const authored = child.props.fields;
   const inputs = { ...authored, ...layoutFields };
   const rawLabel =
@@ -437,7 +457,7 @@ function commitStableFields(
     const next = changed ?? (sparse ? before : undefined);
     if (!hasGeneratedSceneFields(node) || !next || !before) return false;
     if (root.focusPresentation) {
-      const inputs = { ...node.props.fields, ...next };
+      const inputs = { ...node.props.fields, ...next, ...heldPreviewFields(root, node) };
       if (inputs.visible == null || typeof inputs.visible !== "object")
         inputs.visible = !node.hidden && inputs.visible !== false;
       const events = Object.keys(node.props.events ?? {});
@@ -868,7 +888,11 @@ export function createPreparedSceneRoot(
           if (generation !== state.generation) return;
           for (const [node, next] of fields) base.set(node, next);
         }
-        if (preview && state.focusPresentation === preview) {
+        if (
+          preview &&
+          state.focusPresentation === preview &&
+          (preview.rollingBack || !preview.holds())
+        ) {
           clearTimeout(preview.timer);
           state.focusPresentation = undefined;
         }
@@ -1128,10 +1152,16 @@ export function createPreparedSceneRoot(
         state.focusPresentation.timer = timer;
         return;
       }
+      if (state.focusPresentation) state.focusPresentation.rollingBack = true;
       state.commit();
     };
     let timer = setTimeout(settle, 250);
-    return (state.focusPresentation = { nodes: previews, timer });
+    return (state.focusPresentation = {
+      nodes: previews,
+      timer,
+      values: new Map(),
+      holds: () => holdRollback?.() === true,
+    });
   };
   /** Write fields that differ from the applied ones; the next commit owns them. */
   const writePreview = (
@@ -1142,6 +1172,7 @@ export function createPreparedSceneRoot(
       for (const [field, value] of Object.entries(fields)) {
         if (equalField(value, element.appliedFields[field])) continue;
         preview.nodes.add(element);
+        preview.values.set(element, { ...preview.values.get(element), [field]: value });
         const applied = { ...element.appliedFields };
         try {
           port.set(ref, field, value);
