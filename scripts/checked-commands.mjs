@@ -18,12 +18,15 @@ if (group === "full") {
     throw Error("Choose a fresh package-check archive; existing evidence is preserved");
 }
 const archive = process.argv.find((arg) => arg.startsWith("--archive="))?.slice(10);
-await ensureQualificationStorage({
-  projectRoot: packageRoot,
-  kind: "producer-" + group,
-  cleanupSuccess: true,
-  track: archive ? [resolve(archive, "..")] : [],
-});
+// Only the packed qualification installs consumers and writes large evidence.
+// Unit, build and type checks must run on any machine with a checkout.
+if (group === "full")
+  await ensureQualificationStorage({
+    projectRoot: packageRoot,
+    kind: "producer-" + group,
+    cleanupSuccess: true,
+    track: archive ? [resolve(archive, "..")] : [],
+  });
 function run(program, args) {
   const result = spawnSync(program, args, { cwd: packageRoot, env: process.env, stdio: "inherit" });
   if (result.error) throw result.error;
