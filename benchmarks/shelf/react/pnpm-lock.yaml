@@ -25,7 +25,7 @@ importers:
         version: 19.2.8
       react-native-roku:
         specifier: file:../runtime.tgz
-        version: file:../runtime.tgz(@types/react@19.2.18)(esbuild@0.28.1)(react@19.2.8)
+        version: file:../runtime.tgz(esbuild@0.28.1)(react@19.2.8)
     devDependencies:
       '@babel/core':
         specifier: 7.29.7
@@ -1382,11 +1382,6 @@ packages:
   '@types/node@24.19.1':
     resolution: {integrity: sha512-aS3/DG0oM05K0RIXXP+hKjinGG5IgSSVGzswZxW3O0sS3pH4/fycXundUC9XsszgKCk4gHXylTEK6hyFxVxnoQ==}
 
-  '@types/react-reconciler@0.33.0':
-    resolution: {integrity: sha512-HZOXsKT0tGI9LlUw2LuedXsVeB88wFa536vVL0M6vE8zN63nI+sSr1ByxmPToP5K5bukaVscyeCJcF9guVNJ1g==}
-    peerDependencies:
-      '@types/react': '*'
-
   '@types/react@19.2.18':
     resolution: {integrity: sha512-AnzbBERsrLKtk2XSfTbYRLjQPdy116Sty4q+T+Bp3IC4l6jNBvreVPAHmpq9qhXQM7CXZPjLVmGMw9sy+hxQ3w==}
 
@@ -2697,13 +2692,13 @@ packages:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
 
   react-native-roku@file:../runtime.tgz:
-    resolution: {integrity: sha512-SL8C8eitO+JXxBnDRXrraMwKHQfc7QXWeS0NpK6zPC26Icb6jV/R3ibMeOv91XH1SstzFkoaHxBXHOcPk1ungw==, tarball: file:../runtime.tgz}
-    version: 0.2.0
+    resolution: {integrity: sha512-jRkzWMYDLyaUcBxNbXRQ1IJXybr83lMwsSn5oupCULJgQWqlZIrPAy7Mn4ReremRM9VZ9wSnzx/iNFFKrdfYkA==, tarball: file:../runtime.tgz}
+    version: 0.3.0-alpha.0
     engines: {node: '>=24.18.1 <25', pnpm: 11.23.0}
     hasBin: true
     peerDependencies:
-      esbuild: 0.28.1
-      react: 19.2.8
+      esbuild: ^0.28.1
+      react: ~19.2.8
     peerDependenciesMeta:
       esbuild:
         optional: true
@@ -4682,10 +4677,6 @@ snapshots:
     dependencies:
       undici-types: 7.24.6
 
-  '@types/react-reconciler@0.33.0(@types/react@19.2.18)':
-    dependencies:
-      '@types/react': 19.2.18
-
   '@types/react@19.2.18':
     dependencies:
       csstype: 3.2.4
@@ -6157,7 +6148,7 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-native-roku@file:../runtime.tgz(@types/react@19.2.18)(esbuild@0.28.1)(react@19.2.8):
+  react-native-roku@file:../runtime.tgz(esbuild@0.28.1)(react@19.2.8):
     dependencies:
       '@formatjs/intl-collator': 0.3.1
       '@formatjs/intl-datetimeformat': 8.0.2
@@ -6173,7 +6164,6 @@ snapshots:
       '@roku-sdk/interfaces': 2.19.1
       '@roku-sdk/runtime': 2.19.1
       '@roku-sdk/solid': 2.19.1
-      '@types/react-reconciler': 0.33.0(@types/react@19.2.18)
       react: 19.2.8
       react-native-url-polyfill: 4.0.0
       react-reconciler: 0.33.0(react@19.2.8)
@@ -6183,7 +6173,6 @@ snapshots:
     optionalDependencies:
       esbuild: 0.28.1
     transitivePeerDependencies:
-      - '@types/react'
       - react-native
 
   react-native-url-polyfill@4.0.0: {}
