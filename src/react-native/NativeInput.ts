@@ -155,6 +155,10 @@ export class NativeInput {
   get focusedID(): string | null {
     return this.focused;
   }
+  /** True while a focus request waits for the device to report native focus. */
+  get focusRequestPending(): boolean {
+    return this.requestedFocus !== null;
+  }
   get navigationFocusID(): string | null {
     return this.focused ?? this.recovery?.from ?? null;
   }

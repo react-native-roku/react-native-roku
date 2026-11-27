@@ -3,6 +3,7 @@ import { sameStyle } from "../../layout/layoutReuse";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { layoutText } from "../../layout/textLayout";
 import {
+  canSubmitFocusPresentation,
   hasGeneratedSceneFields,
   plainBackgroundLayout,
   trySubmitFocusPresentation,
@@ -11,6 +12,7 @@ import {
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
 import type { SceneGraphPort } from "../../scene/sceneGraph.types";
+import { automaticFocusPresentation } from "../automaticFocusPresentation";
 import { directionalFocusTarget } from "../directionalFocus";
 import type { NativeHostContextValue } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
@@ -170,13 +172,15 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
   const source = options.input?.focusedID;
   const old = source ? committed.placements.get(source)?.node : undefined;
   const next = committed.placements.get(id)?.node;
-  if (!old || !next || !walk?.retained || !context.rasters.settled || !context.overrides.empty)
+  if (
+    !old ||
+    !next ||
+    !walk?.retained ||
+    !context.rasters.settled ||
+    !context.overrides.empty ||
+    !canSubmitFocusPresentation(context.root())
+  )
     return false;
-  // An explicit presentation wins. Otherwise a style function that differs only
-  // in background color is asked for its two colors, once per function.
-  const from = presentationOf(old);
-  const to = from ? presentationOf(next) : undefined;
-  if (!from || !to) return false;
   const background = (node: SceneTreeElement) =>
     node.children.find(
       (child): child is SceneTreeElement =>
@@ -193,6 +197,13 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
     !hasGeneratedSceneFields(nextPaint)
   )
     return false;
+  // An explicit presentation wins. Otherwise a style function that differs only
+  // in background color is asked for its two colors, once per function. This
+  // comes after every cheap check so a move that cannot be presented never
+  // calls application code.
+  const from = presentationOf(old);
+  const to = from ? presentationOf(next) : undefined;
+  if (!from || !to) return false;
   const oldColor = rokuColor(from.restingColor),
     nextColor = rokuColor(to.focusedColor);
   if (
@@ -238,11 +249,16 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
   }
   return (
     lifetime.publication === planPublication &&
-    trySubmitFocusPresentation(context.root(), next, writes)
+    trySubmitFocusPresentation(
+      context.root(),
+      next,
+      writes,
+      () => options.input?.focusRequestPending === true,
+    )
   );
 }
 
 function presentationOf(node: SceneTreeElement) {
   const layout = node.props.layout;
-  return layout?.focusPresentation ?? layout?.automaticFocusPresentation?.();
+  return layout?.focusPresentation ?? automaticFocusPresentation(layout?.view);
 }

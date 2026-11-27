@@ -48,10 +48,16 @@
   one, or when it passes the explicit prop, which still wins and is the only way
   to present a title. The ordinary React render that follows owns the final
   fields, and a focus request the device does not confirm restores them as
-  before. Style functions should be pure. On a Roku Ultra the first screen
-  update after a focus key on the 24-card shelf went from about 34 ms to about
-  6.4 ms (Solid: 5.1 ms); the title, which React still renders, arrives as
-  before.
+  before. Style functions should be pure. The colors are kept for a card while
+  it renders the same style as when they were derived, so an inline style
+  function is asked once per card, not once per move; a card that renders a
+  different style is asked again. A Pressable render does no extra work for
+  this. The 250 ms timer that restores a presentation no longer starts a second
+  full commit while the input still waits for the device or another commit is
+  unfinished, which could delay the focus observation of the next queued key.
+  On a Roku Ultra the first screen update after a focus key on the 24-card
+  shelf went from about 34 ms to about 6.4 ms (Solid: 5.1 ms); the title, which
+  React still renders, arrives as before.
 - When every layout change since the last calculation is inside a fixed-size
   box (numeric width and height, no percentages or auto margins; absolute, or
   in flow without flexGrow) or is a change to the box's own contents, Yoga now

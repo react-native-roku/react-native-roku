@@ -47,6 +47,8 @@ async function mountCatalog({
   };
   const root = createNativeRoot(scene, { viewport: { width: 700, height: 400 }, input, text });
   let calls = 0;
+  let highlightNow = highlight;
+  let restingNow = normal;
   const focused: number[] = [];
   const styleFor = (index: number) => (state: PressableState) => {
     calls++;
@@ -57,7 +59,7 @@ async function mountCatalog({
       top: 60 + Math.floor(index / columns) * 80,
       width: 100,
       height: 60,
-      backgroundColor: state.focused ? highlight : normal,
+      backgroundColor: state.focused ? highlightNow : restingNow,
     };
     switch (variant) {
       case "size":
@@ -134,6 +136,12 @@ async function mountCatalog({
     requests,
     titleFor,
     calls: () => calls,
+    async recolor(focusedColor: string, restingColor: string) {
+      highlightNow = focusedColor;
+      restingNow = restingColor;
+      root.render(h(Catalog));
+      await root.whenCommitted();
+    },
     committed: root.whenCommitted,
     dispose() {
       root.unmount();
@@ -362,7 +370,7 @@ it("does not present a card that has no resting background", async () => {
   input.dispose();
 });
 
-it("calls each card's style function once more per move, and not again for a stable function", async () => {
+it("calls a style function only until a card's answer is known", async () => {
   const perMove = async (options: Options) => {
     const catalog = await mountCatalog(options);
     try {
@@ -372,6 +380,7 @@ it("calls each card's style function once more per move, and not again for a sta
         ["right", 2],
         ["left", 1],
         ["left", 0],
+        ["right", 1],
       ] as const) {
         const start = catalog.calls();
         catalog.press(direction);
@@ -386,13 +395,47 @@ it("calls each card's style function once more per move, and not again for a sta
     }
   };
   const inline = await perMove({});
-  const reference = await perMove({ optOut: true });
   const stable = await perMove({ stable: true });
+  const size = await perMove({ variant: "size" });
+  const reference = await perMove({ optOut: true });
   // Every move already rendered all 24 cards because the parent holds the selection.
-  expect(reference.map((row) => row.render)).toEqual([count, count, count, count]);
-  expect(inline.map((row) => row.render)).toEqual([count, count, count, count]);
-  // New function each render: one call per card, the source and the target.
-  expect(inline.map((row) => row.press)).toEqual([2, 2, 2, 2]);
-  // A stable function is asked once per card, then remembered.
-  expect(stable.map((row) => row.press)).toEqual([2, 1, 0, 0]);
+  for (const rows of [inline, stable, size, reference])
+    expect(rows.map((row) => row.render)).toEqual(Array(5).fill(count));
+  // Each card is asked once, when it first takes part in a move. A card that
+  // renders the same style again (a new inline function every render) is not
+  // asked again, and neither is a stable function.
+  expect(inline.map((row) => row.press)).toEqual([2, 1, 0, 0, 0]);
+  expect(stable.map((row) => row.press)).toEqual([2, 1, 0, 0, 0]);
+  // A style that never qualifies is learned the same way. Only the source is
+  // asked, since a move needs both cards to qualify.
+  expect(size.map((row) => row.press)).toEqual([1, 1, 1, 0, 0]);
+  // A function that reads `hovered` is given up on after its first answer. Only
+  // the source is asked, since a move needs both cards to qualify.
+  expect(reference.map((row) => row.press)).toEqual([1, 1, 1, 0, 0]);
+});
+
+it("asks the style function again when a card renders a different style", async () => {
+  const catalog = await mountCatalog();
+  const other = "0x445566FF";
+  const dim = "0x112233FF";
+  try {
+    catalog.press("right");
+    catalog.observe(1);
+    await catalog.committed();
+    catalog.press("left");
+    catalog.observe(0);
+    await catalog.committed();
+    // The application changes its highlight color. Cards render the new style,
+    // which no longer equals what the answer was derived from.
+    await catalog.recolor(other, dim);
+    catalog.scene.operations.length = 0;
+    catalog.press("right");
+    expect(catalog.background(1).fields.color).toBe(other);
+    expect(catalog.background(0).fields.color).toBe(dim);
+    catalog.observe(1);
+    await catalog.committed();
+    expect(catalog.background(1).fields.color).toBe(other);
+  } finally {
+    catalog.dispose();
+  }
 });

@@ -138,16 +138,29 @@ export type FocusPresentationWrite = {
 };
 const focusPresentations = new WeakMap<
   SceneRoot,
-  (target: SceneTreeElement, writes: readonly FocusPresentationWrite[]) => boolean
+  (
+    target: SceneTreeElement,
+    writes: readonly FocusPresentationWrite[],
+    holdRollback?: () => boolean,
+  ) => boolean
 >();
+const focusPresentationReadiness = new WeakMap<SceneRoot, () => boolean>();
+
+/** True when a presentation would not be declined for the root's own state: no
+ * unfinished commit and no earlier presentation waiting for React. Callers check
+ * it before doing any work to plan one. */
+export function canSubmitFocusPresentation(root: SceneRoot): boolean {
+  return focusPresentationReadiness.get(root)?.() ?? false;
+}
 
 /** Submit layout-owner-approved fields without synthesizing a focus observation. */
 export function trySubmitFocusPresentation(
   root: SceneRoot,
   target: SceneTreeElement,
   writes: readonly FocusPresentationWrite[],
+  holdRollback?: () => boolean,
 ): boolean {
-  return focusPresentations.get(root)?.(target, writes) ?? false;
+  return focusPresentations.get(root)?.(target, writes, holdRollback) ?? false;
 }
 
 /** Internal native-host bridge. Decline unless the entire native commit is stable. */
@@ -944,15 +957,15 @@ export function createPreparedSceneRoot(
       return mounted;
     },
   };
-  focusPresentations.set(root, (target, writes) => {
-    if (
-      !mounted ||
-      retiring ||
-      state.error ||
-      committedGeneration !== state.generation ||
-      state.focusPresentation
-    )
-      return false;
+  const presentationReady = () =>
+    mounted &&
+    !retiring &&
+    !state.error &&
+    committedGeneration === state.generation &&
+    !state.focusPresentation;
+  focusPresentationReadiness.set(root, presentationReady);
+  focusPresentations.set(root, (target, writes, holdRollback) => {
+    if (!presentationReady()) return false;
     const focus = elementsByHandle.get(target.handle);
     if (!focus?.ref || state.realized.get(focus) !== focus.ref) return false;
     const staged: Array<{ element: ElementNode; ref: SceneNodeRef; fields: SceneFields }> = [];
@@ -963,9 +976,25 @@ export function createPreparedSceneRoot(
     }
     const previews = new Set<ElementNode>();
     // Reconcile an unacknowledged request through the ordinary layout/field path.
-    const timer = setTimeout(() => {
-      if (mounted && state.focusPresentation?.timer === timer) state.commit();
-    }, 250);
+    // The rollback is a full commit, so it never runs while the input still waits
+    // for the device or while another commit is unfinished: that commit (or the
+    // observation that follows) carries the final fields, and a second commit
+    // would only supersede it and delay everything queued behind it.
+    const settle = () => {
+      if (!mounted || state.focusPresentation?.timer !== timer) return;
+      if (state.error) {
+        // A failed root has nothing to roll back to; stop waiting.
+        state.focusPresentation = undefined;
+        return;
+      }
+      if (holdRollback?.() || committedGeneration !== state.generation) {
+        timer = setTimeout(settle, 50);
+        state.focusPresentation.timer = timer;
+        return;
+      }
+      state.commit();
+    };
+    let timer = setTimeout(settle, 250);
     state.focusPresentation = { nodes: previews, timer };
     port.batch(() => {
       for (const { element, ref, fields } of staged) {

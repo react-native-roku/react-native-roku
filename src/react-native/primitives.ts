@@ -49,6 +49,10 @@ import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
 import type { NativeInput } from "./NativeInput";
 import type { NativeViewLayout } from "./nativeLayout";
 import { normalizeAccessibility, type AccessibilityProps } from "./accessibility";
+import {
+  registerAutomaticPresentation,
+  type AutomaticPresentationSource,
+} from "./automaticFocusPresentation";
 
 // SceneGraph host names are strings outside React's DOM JSX namespace.
 type CreateSceneElement = (
@@ -696,9 +700,9 @@ type PressableInstance = ReturnType<typeof createNativeIdentity> & {
   readonly preferFocus: () => (() => void) | undefined;
   nativeProps?: PressableNativeProps;
   unfocusableNativeProps?: PressableNativeProps;
-  /** The highlight derived from one style function, kept while the app passes
-   * that same function. `null` records that the function did not qualify. */
-  automaticPresentation?: { readonly style: unknown; readonly value: FocusPresentation | null };
+  /** What a directional move may ask of the style function; see
+   * automaticFocusPresentation.ts. Updated by the insertion effect. */
+  readonly automatic: AutomaticPresentationSource;
   output?: { readonly dependencies: unknown[]; readonly element: ReactElement };
 };
 interface PressableNativeProps {
@@ -727,8 +731,10 @@ function createPressableInstance(
   const identity = createNativeIdentity(host, id);
   // The handle, and with it the tag, only changes with the host or id.
   const nativeTag = findNodeHandle(identity.handle);
+  const automatic = registerAutomaticPresentation(identity.handle);
   return {
     ...identity,
+    automatic,
     latest,
     input,
     register: () => registerPressTarget(host, input, id, nativeTag, latest, setState),
@@ -855,108 +861,6 @@ function compiledPressableDependencies(
   return dependencies;
 }
 
-/** Plain values (colors, numbers, and arrays or objects of them) that two style
- * results hold in common. Anything else, such as a function, counts as different. */
-function samePaintValue(a: unknown, b: unknown, depth = 0): boolean {
-  if (Object.is(a, b)) return true;
-  if (depth > 3 || typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
-  if (Array.isArray(a)) {
-    return (
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((value, index) => samePaintValue(value, b[index], depth + 1))
-    );
-  }
-  if (Array.isArray(b)) return false;
-  const prototype = Object.getPrototypeOf(a);
-  if (prototype !== Object.prototype && prototype !== null) return false;
-  if (Object.getPrototypeOf(b) !== prototype) return false;
-  const keys = Object.getOwnPropertyNames(a);
-  return (
-    keys.length === Object.getOwnPropertyNames(b).length &&
-    keys.every(
-      (key) => Object.hasOwn(b, key) && samePaintValue(a[key as never], b[key as never], depth + 1),
-    )
-  );
-}
-
-/**
- * Derives the early highlight of a focus move from a Pressable's style function.
- * The function is called for the focused and the resting card with
- * `pressed: false`; the variant the card was last rendered with is reused, so a
- * card costs one call. The result qualifies only when the two styles are equal
- * except for `backgroundColor`, the style never reads `hovered`, and the call
- * does not throw. Anything else leaves the move to the ordinary React render.
- */
-function deriveAutomaticPresentation(
-  style: (state: PressableState) => NativeStyle,
-  rendered: LayoutStyle,
-  state: PressableState,
-): FocusPresentation | null {
-  let readsOtherState = false;
-  const variant = (focused: boolean): PressableState =>
-    Object.freeze({
-      focused,
-      pressed: false,
-      get hovered() {
-        readsOtherState = true;
-        return false;
-      },
-    });
-  let focusedStyle: LayoutStyle | undefined, restingStyle: LayoutStyle | undefined;
-  try {
-    const reusable = !state.pressed && !state.hovered;
-    if (reusable && state.focused) focusedStyle = rendered;
-    if (reusable && !state.focused) restingStyle = rendered;
-    focusedStyle ??= primitiveStyleOrEmpty(style(variant(true)));
-    restingStyle ??= primitiveStyleOrEmpty(style(variant(false)));
-    if (readsOtherState) return null;
-    const focusedColor = focusedStyle.backgroundColor,
-      restingColor = restingStyle.backgroundColor;
-    if (
-      (typeof focusedColor !== "string" && typeof focusedColor !== "number") ||
-      (typeof restingColor !== "string" && typeof restingColor !== "number") ||
-      rokuColor(focusedColor) === rokuColor(restingColor)
-    )
-      return null;
-    const keys = Object.getOwnPropertyNames(focusedStyle);
-    if (keys.length !== Object.getOwnPropertyNames(restingStyle).length) return null;
-    for (const key of keys) {
-      if (key === "backgroundColor") continue;
-      if (
-        !Object.hasOwn(restingStyle, key) ||
-        !samePaintValue(focusedStyle[key], restingStyle[key])
-      )
-        return null;
-    }
-    return { focusedColor, restingColor };
-  } catch {
-    return null;
-  }
-}
-
-function primitiveStyleOrEmpty(style: NativeStyle): LayoutStyle {
-  return flattenStyle(style) ?? {};
-}
-
-/** Resolver stored in a Pressable's layout. It runs only when the card is the
- * source or the target of a directional move, and then at most once per style
- * function identity. */
-function automaticPresentation(
-  instance: PressableInstance,
-  style: (state: PressableState) => NativeStyle,
-  rendered: LayoutStyle,
-  state: PressableState,
-): () => FocusPresentation | undefined {
-  return () => {
-    const cached = instance.automaticPresentation;
-    if (cached?.style === style) return cached.value ?? undefined;
-    const value = deriveAutomaticPresentation(style, rendered, state);
-    instance.automaticPresentation = { style, value };
-    return value ?? undefined;
-  };
-}
-
 function pressableElement(
   host: NativeHostContextValue,
   instance: PressableInstance,
@@ -976,18 +880,9 @@ function pressableElement(
     // Reused output must still reach the latest committed focus handlers.
     stableFocus ? instance.latest.read : undefined,
   );
-  const automatic =
-    !props.unstable_tvFocusPresentation &&
-    typeof props.style === "function" &&
-    !props.disabled &&
-    props.focusable !== false
-      ? automaticPresentation(instance, props.style, paint, state)
-      : undefined;
   const layout = props.unstable_tvFocusPresentation
     ? { ...base, focusPresentation: props.unstable_tvFocusPresentation }
-    : automatic
-      ? { ...base, automaticFocusPresentation: automatic }
-      : base;
+    : base;
   const rounded = hasRoundedCorners(paint);
   const simplePaint =
     !rounded &&
@@ -1033,6 +928,16 @@ export function Pressable(props: PressableProps) {
   // handlers. It runs on every commit because the props are new each time.
   useInsertionEffect(() => {
     latest.props = props;
+    const { automatic } = instance;
+    automatic.style =
+      typeof props.style === "function" &&
+      !props.unstable_tvFocusPresentation &&
+      !props.disabled &&
+      props.focusable !== false
+        ? props.style
+        : undefined;
+    automatic.state = state;
+    automatic.paint = paint;
   });
   useLayoutEffect(instance.bind, [instance]);
   useImperativeHandle(props.ref ?? null, instance.read, [instance]);
