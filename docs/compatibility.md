@@ -178,9 +178,10 @@ Resume is not sent again when the `paused` prop catches up. Resume keeps the
 existing decoder. When Audio reports playing with a stationary clock for three
 seconds after Resume, the adapter tries one seek to the paused position. Clock
 movement, an explicit seek, Pause, Stop and retirement cancel that check. The
-SDK host registers a native Audio component (`RNRAudio`) that can hold a
-paused seek until Pause takes effect; the renderer does not route paused seeks
-to it yet. Source replacement and ancestor removal
+SDK host registers a native Audio component (`RNRAudio`). A seek while Audio
+is paused goes to that component, which keeps the output muted and holds the
+seek until Pause takes effect, so the decoder neither starts nor stalls.
+Source replacement and ancestor removal
 request Stop before retiring listeners/nodes. The consumer owns queues,
 admission, source-time mapping and progress persistence. There is no native
 playlist policy or fabricated decoder acknowledgement.

@@ -142,6 +142,42 @@ describe("audio resources (host protocol, no decoder qualification)", () => {
     expect(scene.listenerCount).toBe(0);
   });
 
+  it("sends buffered pause seeks to the native observer even before the paused prop commits", async () => {
+    const setPausedAudioSeek = vi.fn();
+    const scene = Object.assign(new RecordingSceneGraph(), { setPausedAudioSeek });
+    const ref = createRef<SceneGraphAudioRef>();
+    const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+    root.render(
+      createElement(SceneGraphAudio, {
+        ref,
+        source: { uri: "https://fixture.invalid/audio", format: "mp4" },
+        paused: false,
+      }),
+    );
+    await root.whenCommitted();
+    await tick();
+    try {
+      const audio = [...scene.nodes.values()].find((node) => node.type === "audio")!;
+      scene.emit(audio, "state", "playing");
+      ref.current!.seek(4);
+      expect(audio.fields.seek).toBe(4);
+      ref.current!.pause();
+      ref.current!.seek(9);
+      ref.current!.seek(7);
+      expect(setPausedAudioSeek.mock.calls).toEqual([
+        [audio, 9],
+        [audio, 7],
+      ]);
+      expect(audio.fields.seek).toBe(4);
+      ref.current!.resume();
+      ref.current!.seek(5);
+      expect(audio.fields.seek).toBe(5);
+      expect(setPausedAudioSeek).toHaveBeenCalledTimes(2);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("coalesces a committed pause and resume with the imperative controls", async () => {
     const scene = new RecordingSceneGraph();
     const ref = createRef<SceneGraphAudioRef>();

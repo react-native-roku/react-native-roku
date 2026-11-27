@@ -152,11 +152,10 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
           lastControl.current === "pause" ||
           lastControl.current === "prebuffer" ||
           (lastControl.current === undefined && latest.current.paused === true);
-        // A paused seek uses the plain seek field until the renderer accepts the
-        // pausedSeek command (SceneGraphPort.setPausedAudioSeek), which lets the
-        // native Audio component hold it until Pause takes effect.
-        command({ seek: time });
-        if (paused) pausedSeekTarget.current = time;
+        if (paused) {
+          command({ pausedSeek: time });
+          pausedSeekTarget.current = time;
+        } else command({ seek: time });
       },
       pause() {
         setPaused(true);

@@ -84,14 +84,26 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         ["play", "prebuffer", "pause", "resume", "stop"].includes(String(value))
       )
         continue;
-      if (field === "seek" && typeof value === "number" && Number.isFinite(value) && value >= 0)
+      if (
+        (field === "seek" || (kind === "audio" && field === "pausedSeek")) &&
+        typeof value === "number" &&
+        Number.isFinite(value) &&
+        value >= 0
+      )
         continue;
       if (field === "mute" && typeof value === "boolean") continue;
       if (kind === "audio" && field === "autoplayAfterSeek" && typeof value === "boolean") continue;
       throw new RokuHostError(`${code}_COMMAND`, `Unsupported ${kind} command ${field}`);
     }
     port.batch(() => {
-      for (const [field, value] of Object.entries(fields)) port.set(ref, field, value);
+      for (const [field, value] of Object.entries(fields)) {
+        // A paused seek goes to the port's native Audio component when it has
+        // one, which holds the seek until Pause takes effect.
+        if (field === "pausedSeek" && typeof value === "number") {
+          if (port.setPausedAudioSeek) port.setPausedAudioSeek(ref, value);
+          else port.set(ref, "seek", value);
+        } else port.set(ref, field, value);
+      }
     });
   };
 
