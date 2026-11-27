@@ -11,10 +11,10 @@ preview and React Native Web in Chromium; see
 
 Inside a 360 × 660 logical area the scene has:
 
-- a wrapping title and a one-line centred title that truncates;
+- a wrapping title and a one-line centered title that truncates;
 - a rounded clip (`overflow: "hidden"`, `borderRadius: 20`) holding a covered
   image at 70% opacity and two stacked, rotated layers ordered by `zIndex`;
-- a centred label, a horizontal `ScrollView` of seven cards;
+- a centered label, a horizontal `ScrollView` of seven cards;
 - a focusable **Change scene** button (preferred focus) that edits the title,
   image opacity and rotation, and an **Open modal** button that opens a
   transparent `Modal` with its own preferred-focus **Dismiss** button.
@@ -36,7 +36,7 @@ Every measured view logs `RNR_PARITY_LAYOUT {"id":…,"layout":…}` from
 4. Keep the raw captures and layout logs together with the app, package, asset
    and platform versions.
 
-Compare native bounds and text wrapping separately from rendered colours,
+Compare native bounds and text wrapping separately from rendered colors,
 stacking, transforms, clipping and focus paint, and compare accessibility
 exposure separately from pixels. The
 [physical Roku clipping test](../clipping/README.md) uses paired installer
