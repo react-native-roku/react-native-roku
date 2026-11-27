@@ -172,7 +172,10 @@ export function packBlockers(root, { git = readGitState(root), mode = "developme
   if (!git.head) blockers.push(`A ${mode} pack needs a git commit`);
   if (!git.clean)
     blockers.push(
-      `A ${mode} pack needs a clean working tree; commit or remove: ${git.changes.slice(0, 10).join(", ")}`,
+      `A ${mode} pack needs a clean working tree; commit or remove: ${git.changes
+        .slice(0, 10)
+        .map((line) => line.trim())
+        .join(", ")}`,
     );
   if (mode === "release" && !git.tags.includes(`v${version}`))
     blockers.push(
