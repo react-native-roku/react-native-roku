@@ -125,6 +125,178 @@ Custom consumers use `rokuBuildProfile(name)` from
 `defines` object. Include the profile in consumer fingerprints and transform
 cache keys, and use its `development` boolean when configuring Babel callers.
 
+## Navigation
+
+Most apps need nothing beyond React state: keep the current screen in state,
+render one screen at a time and let Back close the screen you opened. The
+starter's `src/Catalog.tsx` is a complete version of this with a virtualized
+grid, focus and scroll restoration, and a modal. A minimal two-screen app:
+
+```tsx
+import { useCallback, useEffect, useState } from "react";
+import { BackHandler, Pressable, Text, View } from "react-native";
+
+const items = ["Alpine lakes", "Coastal roads", "Desert trails"];
+const rowStyle = ({ focused }: { focused: boolean }) => ({
+  width: 600,
+  height: 80,
+  marginBottom: 16,
+  padding: 16,
+  backgroundColor: focused ? "#3456c0" : "#303040",
+});
+
+export default function App() {
+  const [selected, setSelected] = useState<string>();
+  const [lastOpened, setLastOpened] = useState(items[0]);
+  const close = useCallback(() => setSelected(undefined), []);
+  return (
+    <View style={{ width: 1920, height: 1080, padding: 100, backgroundColor: "#101014" }}>
+      {selected === undefined ? (
+        <List
+          preferred={lastOpened}
+          onOpen={(item) => {
+            setLastOpened(item);
+            setSelected(item);
+          }}
+        />
+      ) : (
+        <Detail item={selected} onBack={close} />
+      )}
+    </View>
+  );
+}
+
+function List({ preferred, onOpen }: { preferred: string; onOpen: (item: string) => void }) {
+  return (
+    <>
+      <Text style={{ fontSize: 44, color: "white", marginBottom: 32 }}>Routes</Text>
+      {items.map((item) => (
+        <Pressable
+          key={item}
+          hasTVPreferredFocus={item === preferred}
+          onPress={() => onOpen(item)}
+          style={rowStyle}
+        >
+          <Text style={{ fontSize: 32, color: "white" }}>{item}</Text>
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+function Detail({ item, onBack }: { item: string; onBack: () => void }) {
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      onBack();
+      return true; // handled: do not pass Back to an older handler
+    });
+    return () => subscription.remove();
+  }, [onBack]);
+  return (
+    <>
+      <Text style={{ fontSize: 44, color: "white", marginBottom: 32 }}>{item}</Text>
+      <Pressable hasTVPreferredFocus onPress={onBack} style={rowStyle}>
+        <Text style={{ fontSize: 32, color: "white" }}>Back to routes</Text>
+      </Pressable>
+    </>
+  );
+}
+```
+
+How this works:
+
+- `BackHandler.addEventListener("hardwareBackPress", handler)` returns a
+  subscription; call `remove()` in the effect cleanup. The most recently
+  registered handler runs first. Return `true` when the handler used the press;
+  return `false` to let an older handler (or the host) see it. Pressing Back on
+  the root screen does not close the channel on the devices measured, so the
+  root screen needs no handler (see [known platform
+  behaviour](compatibility.md#known-platform-behaviour)).
+- Register the handler only while the screen that owns it is mounted, as
+  `Detail` does. A `Modal` has its own Back handling through `onRequestClose`.
+- Give the first control of each screen `hasTVPreferredFocus`. To return focus
+  to the item the user opened, remember it (`lastOpened`) and set
+  `hasTVPreferredFocus` on that item when the list renders again.
+- State is lost when a screen unmounts. Keep anything that must survive, such as
+  a scroll offset, in a ref or state held by a parent that stays mounted, as
+  `Catalog.tsx` does.
+
+### Expo Router (experimental)
+
+`react-native-roku/expo-router` (the `expo-router` import in apps that use this
+package's TypeScript configuration) is an experimental, partial adapter. It
+provides a JavaScript location history with the hooks and functions listed
+below. It does not provide file-based routing, native navigators or Back
+handling: you create the history, mount a provider and connect Back yourself.
+
+```tsx
+import { useEffect } from "react";
+import { BackHandler, Pressable, Text, View } from "react-native";
+import { RouterStore } from "react-native-roku/router";
+import { RokuRouterProvider, useLocalSearchParams, usePathname, useRouter } from "expo-router";
+
+const store = new RouterStore("/");
+
+export default function App() {
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!store.canGoBack()) return false;
+      store.back();
+      return true;
+    });
+    return () => subscription.remove();
+  }, []);
+  return (
+    <RokuRouterProvider store={store}>
+      <View style={{ width: 1920, height: 1080, padding: 100, backgroundColor: "#101014" }}>
+        <Screen />
+      </View>
+    </RokuRouterProvider>
+  );
+}
+
+function Screen() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  return pathname === "/detail" ? (
+    <>
+      <Text style={{ fontSize: 44, color: "white" }}>Item {id}</Text>
+      <Pressable hasTVPreferredFocus onPress={() => router.back()} style={{ height: 80 }}>
+        <Text style={{ fontSize: 32, color: "white" }}>Back</Text>
+      </Pressable>
+    </>
+  ) : (
+    <Pressable
+      hasTVPreferredFocus
+      onPress={() => router.push("/detail?id=2")}
+      style={{ height: 80 }}
+    >
+      <Text style={{ fontSize: 32, color: "white" }}>Open item 2</Text>
+    </Pressable>
+  );
+}
+```
+
+Supported:
+
+- `RouterStore` (from `react-native-roku/router`) holds the history, and
+  `RokuRouterProvider` binds it to your tree.
+- `useRouter()`, the module-level `router`, `usePathname()`, `useSegments()`,
+  `useLocalSearchParams()`, `useGlobalSearchParams()` and `Redirect`, with
+  `push`, `replace`, `navigate`, `back`, `canGoBack`, `dismiss`, `dismissTo`,
+  `dismissAll` and `setParams`.
+- Absolute hrefs (`"/detail?id=2"` or `{ pathname, params }`). Relative hrefs are
+  not supported.
+
+Not supported: `Stack`, `Tabs`, `Slot` and their `Screen` children throw when
+rendered, `SplashScreen` rejects, and there is no `app/` directory routing,
+layout files, transitions or deep links. You choose which screen to render from
+the pathname yourself, as `Screen` does above. Wire Back to the store as shown;
+the store does not listen to the remote. These limits are listed in the
+[compatibility notes](compatibility.md#navigation-history), and device
+behavior for this adapter is still unqualified.
+
 ## Fast focus moves
 
 A card whose `Pressable` style function only changes `backgroundColor` shows its
