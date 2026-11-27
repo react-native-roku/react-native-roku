@@ -95,7 +95,11 @@ assert.throws(() => require.resolve("react-native-roku/src/react-native/primitiv
   code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
 });
 const native = helpers.prepareNativeComponents(resolve(consumer, "generated"));
-assert.equal(native.files.length, 10);
+// Every component in the packed native manifest ships its XML and BrightScript.
+const nativeManifest = JSON.parse(
+  readFileSync(resolve(helpers.packageRoot, "native/manifest.json")),
+);
+assert.equal(native.files.length, Object.keys(nativeManifest).length * 2);
 await build({
   entryPoints: [resolve(consumer, "src/qualify.ts")],
   bundle: true,
