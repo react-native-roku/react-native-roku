@@ -88,6 +88,9 @@ explicitly. Custom pipelines can call `prepareRokuFontAssets` from the public
 `build/project` export and register its returned ordinary/variant asset map and
 `families` declaration. Custom SDK entry generation accepts `fontFamilies`.
 Optional `viewport` defaults to 1920×1080 and `dev.port` defaults to 9389.
+Optional `version` (for example `"1.2.3"`) becomes the manifest's
+`major_version`, `minor_version` and `build_version`; without it the numeric
+part of the app's `package.json` version is used, or `0.1.0` if there is none.
 Application names must be identifiers containing letters, digits or underscores.
 
 The browser Canvas host watches source and config and serializes/coalesces builds.

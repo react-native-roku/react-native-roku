@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { readRokuConfig, generateSdkEntry, prepareRokuProject } from "./project.mjs";
+import {
+  readRokuConfig,
+  generateSdkEntry,
+  prepareRokuProject,
+  createRokuSdkConfiguration,
+} from "./project.mjs";
 /** Creates a temporary project root that is removed when the test finishes. */
 function temporaryRoot(t, prefix) {
   const root = mkdtempSync(resolve(tmpdir(), prefix));
@@ -194,4 +199,78 @@ test("the esbuild React Compiler is opt-in and Metro retains its Babel configura
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("the channel version comes from roku.config.json, then package.json, then 0.1.0", (t) => {
+  const root = temporaryRoot(t, "roku-channel-version-");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  const version = (config, packageJson) => {
+    writeFileSync(
+      resolve(root, "roku.config.json"),
+      JSON.stringify({ name: "App", entry: "App.tsx", ...config }),
+    );
+    if (packageJson === undefined) rmSync(resolve(root, "package.json"), { force: true });
+    else writeFileSync(resolve(root, "package.json"), JSON.stringify(packageJson));
+    return readRokuConfig(root).version;
+  };
+  assert.equal(version({}, undefined), "0.1.0");
+  assert.equal(version({}, { name: "app" }), "0.1.0");
+  assert.equal(version({}, { version: "not-a-version" }), "0.1.0");
+  assert.equal(version({}, { version: "2.7.31" }), "2.7.31");
+  assert.equal(version({}, { version: "1.4.0-beta.2" }), "1.4.0");
+  assert.equal(version({}, { version: "1.4.0+build.9" }), "1.4.0");
+  assert.equal(version({ version: "3.0.12" }, { version: "2.7.31" }), "3.0.12");
+  assert.equal(version({ version: "0.0.0" }, undefined), "0.0.0");
+  for (const invalid of ["1.2", "1.2.3.4", "1.2.3-beta", "01.2.3", "v1.2.3", "", 123, null])
+    assert.throws(() => version({ version: invalid }, undefined), /MAJOR\.MINOR\.BUILD/);
+  assert.throws(
+    () => version({ version: "1.2.99999999999999999999" }, undefined),
+    /MAJOR\.MINOR\.BUILD/,
+  );
+});
+
+test("both build paths write the same manifest entries, including the configured version", async (t) => {
+  const root = temporaryRoot(t, "roku-manifest-");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  writeFileSync(resolve(root, "font.ttf"), "fixture-font");
+  writeFileSync(resolve(root, "package.json"), JSON.stringify({ version: "4.5.6" }));
+  const config = {
+    name: "VersionedApp",
+    entry: "App.tsx",
+    displayName: "Versioned App",
+    background: "#123456",
+    fonts: { defaultFamily: "Fixture", assets: { Fixture: "./font.ttf" } },
+  };
+  const writeConfig = (value) =>
+    writeFileSync(resolve(root, "roku.config.json"), JSON.stringify(value));
+  const generatedManifest = async () => {
+    const result = await prepareRokuProject(root, { frontend: false });
+    const source = readFileSync(resolve(result.directory, "roku-config.ts"), "utf8");
+    const body = /export default ([\s\S]+) satisfies RokuConfig;\n$/.exec(source)?.[1];
+    assert.ok(body, source);
+    return JSON.parse(body).app.manifestEntries;
+  };
+  writeConfig(config);
+  const expected = {
+    title: "Versioned App",
+    major_version: 4,
+    minor_version: 5,
+    build_version: 6,
+    ui_resolutions: "fhd",
+    rsg_version: "2.0",
+    run_as_process: 1,
+    sdk_instant_resume: 1,
+    splash_color: "0x123456FF",
+    splash_min_time: 0,
+  };
+  assert.deepEqual(await generatedManifest(), expected);
+  const preBuild = async () => {};
+  const custom = createRokuSdkConfiguration(root, preBuild);
+  assert.deepEqual(custom.app.manifestEntries, expected);
+  assert.equal(custom.pipeline.build.preBuild, preBuild);
+  assert.equal(custom.app.entryPoint, "src/generated/entry.ts");
+  writeConfig({ ...config, version: "10.0.123" });
+  const bumped = { ...expected, major_version: 10, minor_version: 0, build_version: 123 };
+  assert.deepEqual(await generatedManifest(), bumped);
+  assert.deepEqual(createRokuSdkConfiguration(root, preBuild).app.manifestEntries, bumped);
 });
