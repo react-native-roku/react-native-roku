@@ -2706,6 +2706,13 @@ export const sceneGraphSchema = {
         "reply"
       ]
     },
+    "RNRSecureTextSocketTask": {
+      "extends": "Task",
+      "fields": [
+        "command",
+        "event"
+      ]
+    },
     "RNRTextRaster": {
       "extends": "Group",
       "fields": [

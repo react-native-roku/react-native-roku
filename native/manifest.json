@@ -4,5 +4,6 @@
   "TextRasterTask": "RNRTextRasterTask",
   "DeviceFacts": "RNRDeviceFacts",
   "DeviceFactsTask": "RNRDeviceFactsTask",
+  "SecureTextSocketTask": "RNRSecureTextSocketTask",
   "Audio": "RNRAudio"
 }

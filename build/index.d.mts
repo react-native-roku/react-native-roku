@@ -13,6 +13,7 @@ export interface NativeComponents {
   readonly TextRasterTask: string;
   readonly DeviceFacts: string;
   readonly DeviceFactsTask: string;
+  readonly SecureTextSocketTask: string;
   readonly Audio: string;
 }
 export declare const nativeComponents: NativeComponents;

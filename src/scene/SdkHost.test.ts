@@ -114,6 +114,7 @@ function boot(
     mountError?: Error;
     publishSystem?: MountedRokuApplication["publishSystem"];
     remote?: MountedRokuApplication["remote"];
+    components?: Partial<Record<"SecureTextSocketTask" | "Audio", string>>;
   } = {},
 ) {
   const fetch = vi.fn(),
@@ -139,6 +140,7 @@ function boot(
       TextRasterTask: "RNRTextRasterTask",
       DeviceFacts: "RNRDeviceFacts",
       DeviceFactsTask: "RNRDeviceFactsTask",
+      ...behavior.components,
     },
     fonts: { defaultFamily: "Fixture", assets: { Fixture: "pkg:/font.ttf" } },
     viewport: { width: 1920, height: 1080 },
@@ -176,6 +178,22 @@ it("boots an offline SDK host with the documented firmware globals and waits for
   expect(state.dispose).toHaveBeenCalledOnce();
   expect(sdk.textDisposed).toHaveBeenCalledOnce();
   expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+});
+it("offers native secure text sockets only when their task is registered", async () => {
+  const plain = boot(Promise.resolve());
+  await vi.waitFor(() => expect(plain.mount).toHaveBeenCalledOnce());
+  expect(plain.mount.mock.calls[0][0].connectSecureTextSocket).toBeUndefined();
+  sdk.mounts.length = 0;
+  const sockets = boot(Promise.resolve(), {
+    components: { SecureTextSocketTask: "RNRSecureTextSocketTask", Audio: "RNRAudio" },
+  });
+  await vi.waitFor(() => expect(sockets.mount).toHaveBeenCalledOnce());
+  expect(typeof sockets.mount.mock.calls[0][0].connectSecureTextSocket).toBe("function");
+  expect(sockets.error).not.toHaveBeenCalled();
+  for (const components of [{ SecureTextSocketTask: "OtherSocket" }, { Audio: "Audio" }])
+    expect(() => boot(Promise.resolve(), { components })).toThrow(
+      "Native task registration differs",
+    );
 });
 it("publishes the observed SDK time zone when the device facts omit the wire field", async () => {
   sdk.factsGate = Promise.resolve({ timezone: "US/Eastern" });

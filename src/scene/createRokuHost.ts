@@ -17,6 +17,7 @@ import { SdkTextMetrics } from "./SdkTextMetrics";
 import { SdkTextRasterTransport } from "./SdkTextRasterTransport";
 import { createSdkDeviceServices } from "./SdkDeviceServices";
 import { createSdkWebTransport } from "./SdkWebTransport";
+import { createSecureTextSockets } from "./SdkSecureTextSocket";
 import { SdkTextEntry } from "./SdkTextEntry";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
@@ -38,6 +39,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   if (
     names.TextRasterTask !== "RNRTextRasterTask" ||
     names.DeviceFactsTask !== "RNRDeviceFactsTask" ||
+    (names.SecureTextSocketTask !== undefined &&
+      names.SecureTextSocketTask !== "RNRSecureTextSocketTask") ||
     (names.Audio !== undefined && names.Audio !== "RNRAudio")
   )
     throw Error("Native task registration differs from the react-native-roku contract");
@@ -56,6 +59,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const scene = new SdkSceneGraph(container, control, names.Audio),
     keys = new RokuKeySession();
   const textEntry = new SdkTextEntry(control);
+  // Socket tasks attach beside the app control nodes, outside the rendered container.
+  const secureSockets = names.SecureTextSocketTask
+    ? createSecureTextSockets(new SdkSceneGraph(wrapper), names.SecureTextSocketTask)
+    : undefined;
   const system = new NativeSystemState({}, (message, options) =>
     getAudioGuide().say(message, options?.queue !== true, true),
   );
@@ -115,6 +122,11 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       } catch (error) {
         failures.push(error);
       }
+      try {
+        await secureSockets?.dispose();
+      } catch (error) {
+        failures.push(error);
+      }
       attempt(() => scene.cancelFocusSample());
       attempt(() => text?.dispose());
       attempt(() => textRaster?.dispose());
@@ -151,6 +163,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           textRaster,
           services: { ...services, nativeCapabilities: deviceFacts, textEntry },
           webTransport: createSdkWebTransport(),
+          connectSecureTextSocket: secureSockets?.connect,
           svgAtlas: options.svgAtlas,
           requestExit,
           platformVersion: device
