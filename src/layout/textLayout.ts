@@ -1,6 +1,7 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
-import { cacheableParagraphLength, type ParagraphLayoutCache } from "./paragraphCache";
+import { cacheableParagraphLength } from "./paragraphCache";
+import type { PreparedTextMetrics } from "./preparedTextMetrics";
 import {
   breakParagraph,
   graphemeBoundaries,
@@ -12,12 +13,6 @@ import {
 export interface TextMetrics {
   readonly lineHeight: number;
   width(text: string): number;
-  /**
-   * Complete layouts for the font behind these metrics. A provider offers one
-   * only while the font's widths cannot change, and empties it when the font
-   * is replaced or lost. Without it, every layout is computed.
-   */
-  readonly paragraphs?: ParagraphLayoutCache;
 }
 export interface TextLayout {
   readonly text: string;
@@ -117,7 +112,7 @@ function cutHeadOrMiddle(
 export function layoutText(
   text: string,
   style: LayoutStyle,
-  metrics: TextMetrics,
+  metrics: PreparedTextMetrics,
   maxWidth = Infinity,
   numberOfLines = 0,
   ellipsizeMode: EllipsizeMode = "tail",

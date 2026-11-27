@@ -3,6 +3,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { FontResources } from "./FontResources";
 import type { LayoutStyle } from "./flexLayout";
 import { ParagraphLayoutCache } from "./paragraphCache";
+import type { PreparedTextMetrics } from "./preparedTextMetrics";
 import { layoutText, type EllipsizeMode, type TextMetrics } from "./textLayout";
 
 const title =
@@ -12,7 +13,7 @@ const title =
 /** Widths per character, counting every call the layout makes to the font. */
 function counted(cache = new ParagraphLayoutCache(), lineHeight = 40) {
   const calls: string[] = [];
-  const metrics: TextMetrics = {
+  const metrics: PreparedTextMetrics = {
     lineHeight,
     paragraphs: cache,
     width(text) {

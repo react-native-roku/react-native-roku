@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { catalogTitle } from "../../benchmarks/shelf/shared/shelf";
 import { ParagraphLayoutCache } from "./paragraphCache";
-import { layoutText, type TextMetrics } from "./textLayout";
+import type { PreparedTextMetrics } from "./preparedTextMetrics";
+import { layoutText } from "./textLayout";
 import { segmentationControl, segmentationStats } from "./textSegmentation";
 
 // The shelf benchmark's long title: 212 characters that wrap to three lines
@@ -12,7 +13,7 @@ const style = { fontSize: 30 };
 
 function metricsWithCounts(paragraphs?: ParagraphLayoutCache) {
   const counts = { widthCalls: 0, charactersMeasured: 0 };
-  const metrics: TextMetrics = {
+  const metrics: PreparedTextMetrics = {
     lineHeight: 40,
     paragraphs,
     width(text) {

@@ -1,6 +1,7 @@
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
-import type { TextMetricProvider, TextMetrics } from "./textLayout";
+import type { TextMetricProvider } from "./textLayout";
+import type { PreparedTextMetrics } from "./preparedTextMetrics";
 import { ParagraphLayoutCache } from "./paragraphCache";
 import { fontVariantFamily } from "./fontVariants.mjs";
 import { prepareFontFamilies, fontFaceFamily, type FontFamilyGroups } from "./fontFaces.mjs";
@@ -18,7 +19,7 @@ export interface FontEngine {
    * `paragraphs`, when given, is the font's layout cache. An engine that
    * builds a fresh metrics object per call may return it as `paragraphs`.
    */
-  metrics(font: SceneNodeRef, paragraphs?: ParagraphLayoutCache): TextMetrics;
+  metrics(font: SceneNodeRef, paragraphs?: ParagraphLayoutCache): PreparedTextMetrics;
 }
 export interface FontResourcesOptions {
   readonly assets: Readonly<Record<string, string>>;
@@ -209,7 +210,7 @@ export class FontResources implements TextMetricProvider {
     void entry.pending.catch(() => undefined);
     return entry.pending;
   }
-  metrics(style: LayoutStyle): TextMetrics {
+  metrics(style: LayoutStyle): PreparedTextMetrics {
     const entry = this.readyEntry(style);
     // Each call still asks the engine, which probes the native font. Only
     // the cached layouts are shared, and they belong to this font entry.
