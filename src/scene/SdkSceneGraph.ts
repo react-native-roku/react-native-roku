@@ -9,6 +9,20 @@ import {
   type SceneValue,
 } from "./sceneGraph.types";
 
+// The SDK Tree reports Audio and Video read clocks in milliseconds. The scene
+// port and seek commands use elapsed seconds. UTC video frame samples have a
+// separate clock domain.
+function mediaTimeObservation(field: string, value: unknown): unknown {
+  if ((field === "position" || field === "duration") && typeof value === "number")
+    return value / 1000;
+  if (field === "positionInfo" && value && typeof value === "object") {
+    const sample = value as { epoch?: unknown; video?: unknown };
+    if (sample.epoch === 0 && typeof sample.video === "number")
+      return { ...sample, video: sample.video / 1000 };
+  }
+  return value;
+}
+
 /** All unstable SDK Tree API access stays in this device-only adapter. */
 export class SdkSceneGraph implements SceneGraphPort {
   readonly root: SceneNodeRef;
@@ -106,11 +120,19 @@ export class SdkSceneGraph implements SceneGraphPort {
   subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener): () => void {
     const native = this.native(node);
     const property = `on${field.charAt(0).toUpperCase()}${field.slice(1)}`;
+    const elapsedClock =
+      (node.type === "audio" || node.type === "video") &&
+      (field === "position" || field === "duration");
+    const videoFrameClock = node.type === "video" && field === "positionInfo";
+    const observe: SceneFieldListener =
+      elapsedClock || videoFrameClock
+        ? (value) => listener(mediaTimeObservation(field, value))
+        : listener;
     joinSdkTransaction();
-    tmTransaction.setProperty(native, property, listener as TmValue);
+    tmTransaction.setProperty(native, property, observe as TmValue);
     return () => {
       joinSdkTransaction();
-      tmTransaction.setProperty(native, property, null as unknown as TmValue, listener as TmValue);
+      tmTransaction.setProperty(native, property, null as unknown as TmValue, observe as TmValue);
     };
   }
   /** Group changes into the current SDK transaction; see inSdkTransaction. */
