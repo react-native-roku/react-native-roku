@@ -288,7 +288,10 @@ These are JavaScript-host contracts, not native-thread or device timing claims.
 
 Mounted cells are memoized: a scroll commit renders only newly mounted rows,
 while a changed item, index, `renderItem`, `extraData` or separator renders the
-cell again.
+cell again. New data rebuilds every key and frame. When only a callback identity
+or `extraData` changes, as with inline `keyExtractor` or `getItemLayout`
+functions, the cached keys and frames are compared over the mounted rows, their
+neighbours and both list ends, and rebuilt only if they differ there.
 
 `ListHeaderComponentStyle` and `ListFooterComponentStyle` apply to internal View
 wrappers, separately from each boundary component's own style. Wrapper padding
