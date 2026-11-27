@@ -20,8 +20,8 @@ import { Parser, ParseMode } from "brighterscript";
 import { build } from "esbuild";
 import ts from "typescript";
 import { packageRoot } from "../build/index.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
-await ensureQualificationStorage({ projectRoot: packageRoot });
+import { prepareQualificationRun } from "./qualificationRun.mjs";
+prepareQualificationRun({ projectRoot: packageRoot, label: "sdk-consumer" });
 const temporary = mkdtempSync(resolve(tmpdir(), "react-native-roku-sdk-"));
 const evidence = resolve(process.env.ROKU_QUALIFY_EVIDENCE_DIR ?? resolve(packageRoot, ".local"));
 const archive = process.env.ROKU_QUALIFY_ARCHIVE

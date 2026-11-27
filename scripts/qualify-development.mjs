@@ -5,8 +5,8 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { packageRoot } from "../build/index.mjs";
 import { openTestBrowser, until, pause } from "./browserHarness.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
-await ensureQualificationStorage({ projectRoot: packageRoot });
+import { prepareQualificationRun } from "./qualificationRun.mjs";
+prepareQualificationRun({ projectRoot: packageRoot, label: "development" });
 const evidence = resolve(process.env.ROKU_QUALIFY_EVIDENCE_DIR ?? resolve(packageRoot, ".local"));
 const sdk = JSON.parse(readFileSync(resolve(evidence, "sdk-consumer-proof.json")));
 const root = sdk.consumer,

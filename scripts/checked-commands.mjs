@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
+import { prepareQualificationRun } from "./qualificationRun.mjs";
 import { qualifyPackage, verifyPackedQualification } from "./qualify-package.mjs";
 
 const group = process.argv[2];
@@ -20,13 +20,7 @@ if (group === "full") {
 const archive = process.argv.find((arg) => arg.startsWith("--archive="))?.slice(10);
 // Only the packed qualification installs consumers and writes large evidence.
 // Unit, build and type checks must run on any machine with a checkout.
-if (group === "full")
-  await ensureQualificationStorage({
-    projectRoot: packageRoot,
-    kind: "producer-" + group,
-    cleanupSuccess: true,
-    track: archive ? [resolve(archive, "..")] : [],
-  });
+if (group === "full") prepareQualificationRun({ projectRoot: packageRoot, label: "package-check" });
 function run(program, args) {
   const result = spawnSync(program, args, { cwd: packageRoot, env: process.env, stdio: "inherit" });
   if (result.error) throw result.error;

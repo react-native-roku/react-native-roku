@@ -64,11 +64,7 @@ function fixture() {
   }
   write(resolve(sourceRoot, "scripts/browserHarness.mjs"), "browser driver");
   write(resolve(output, "orchestration-inputs/scripts/browserHarness.mjs"), "browser driver");
-  for (const name of [
-    "qualificationStorage.mjs",
-    "qualification_storage.py",
-    "checked-commands.mjs",
-  ]) {
+  for (const name of ["qualificationRun.mjs", "checked-commands.mjs"]) {
     write(resolve(sourceRoot, "scripts", name), "storage input " + name);
     write(resolve(output, "orchestration-inputs/scripts", name), "storage input " + name);
   }

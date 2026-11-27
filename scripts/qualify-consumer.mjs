@@ -7,8 +7,8 @@ import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { packageRoot, runtimeInputs } from "../build/index.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
-await ensureQualificationStorage({ projectRoot: packageRoot });
+import { prepareQualificationRun } from "./qualificationRun.mjs";
+prepareQualificationRun({ projectRoot: packageRoot, label: "consumer" });
 const temporary = mkdtempSync(resolve(tmpdir(), "react-native-roku-consumer-"));
 function run(args, cwd = packageRoot) {
   const result = spawnSync("pnpm", args, {

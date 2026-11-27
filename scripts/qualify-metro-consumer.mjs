@@ -16,9 +16,9 @@ import { dirname, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { packageRoot } from "../build/index.mjs";
 import { toolchain } from "../build/environment.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
+import { prepareQualificationRun } from "./qualificationRun.mjs";
 
-await ensureQualificationStorage({ projectRoot: packageRoot });
+prepareQualificationRun({ projectRoot: packageRoot, label: "metro-consumer" });
 
 // Optional, finite local lane. Installs its own tools; no workspace node_modules
 // links, device access, native hot reload.

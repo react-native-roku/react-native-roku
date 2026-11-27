@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
+import { prepareQualificationRun } from "./qualificationRun.mjs";
 
 const args = process.argv.slice(2);
 const option = (key) =>
@@ -22,12 +22,9 @@ assert.ok(
 );
 const shelf = resolve(import.meta.dirname, "../benchmarks/shelf");
 const workspace = resolve(output, "consumer");
-await ensureQualificationStorage({
+prepareQualificationRun({
   projectRoot: resolve(import.meta.dirname, ".."),
-  evidence: output,
-  kind: "host-performance",
-  dynamic: [output],
-  sourceInputs: [resolve(shelf, "host.mjs"), resolve(shelf, "prepare.mjs")],
+  label: "host-performance",
 });
 mkdirSync(output, { recursive: true, mode: 0o700 });
 execFileSync(
