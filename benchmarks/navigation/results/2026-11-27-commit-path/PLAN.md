@@ -17,3 +17,17 @@ runtime `b54dcd0` (fixtures from the Solid parity climb's final trial).
 - Workloads: shelf `catalog` (primary), image catalog (transfer), catalog route
   (guard); `catalog-ideal` is measured alongside for information.
 - Gates and decision rule: as in the [climb plan](../2026-11-27-solid-parity-climb/PLAN.md).
+
+## Addendum, 11:25 EST, before the next measured launch
+
+Exact per-phase timestamps on the device (React render, Yoga and text, restyle
+check, field plan, apply) replaced CPU-profile estimates, and both earlier
+candidates were rejected. Two more candidates:
+
+3. Paragraph layout cache plus an ASCII break-finding fast path.
+4. Restyle check and field walk limited to the nodes React changed.
+
+Candidate 3 is judged by the original rule. Candidate 4 can only help apps that
+render just what changed, so it is judged on `catalog-ideal` instead: at least
+1.5 ms saved there (two launches each, both orders), `catalog` not worse by more
+than 1 ms, no p95 worse by more than 3 ms, and all gates.
