@@ -50,8 +50,64 @@ First visible highlight remains unmeasured.
 The 360 × 660 parity scene used the same Inter Regular file on the Ultra
 and stock React Native 0.86.2 on iOS. Six authored Yoga frames matched.
 Roku wrapped one more word onto the second line of the long title and kept
-two more characters before the single-line ellipsis. Check the visible text
-on the target when the last word or character matters.
+two more characters before the single-line ellipsis. That measurement was made
+on 0.2.x. Since 0.3.0 the last visible line is cut to fit before the ellipsis,
+as React Native does, so a truncated title can end in the middle of a word
+("three fo…"); see [text wrapping and truncation](#text-wrapping-and-truncation).
+The 72-card catalog route on the Ultra checks such a title
+("passes, alpine lakes, and win…"). The extra wrapped word has not been
+measured again since 0.2.x, so check the visible text on the target when the
+last word matters.
+
+## Device evidence
+
+The package is not device-qualified: every module in
+[`compatibility/registry.json`](../compatibility/registry.json) keeps
+`device: "pending"`. What exists is a record of journeys that ran on one
+device, listed here and per API in the registry under `deviceJourneys`. The
+device was a Roku Ultra 4850X, firmware 16.0.4, Roku OS 16.0.4, 1080p UI,
+SDK 2.19.1. Each journey ran on builds of commits from the 0.3.0 development
+branches; none of them is a signed receipt for one release commit. The
+reports are in the repository, linked below.
+
+| Area                        | What ran on the device                                                                                                                             | Report                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Starter app                 | The generated hello-roku channel: sideload, launch, `Down`, `Select`, `Select` shows "Pressed 2 times" (device smoke).                             | [Climb plan, accuracy gates](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-solid-parity-climb/PLAN.md#accuracy-gates-passfail-every-candidate) and [ledger](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-solid-parity-climb/LEDGER.md) |
+| Images                      | A packaged image loads, a missing resource reports failure, the image unmounts and loads again.                                                    | [Standalone verification](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-25-standalone/README.md); the `images` gate in the ledger                                                                                                                                                                      |
+| Modal, Back and `TextInput` | A settings modal opens twice and closes with Back and with Select; focus returns to the edit control. Physical text entry was not part of the run. | The same standalone report; the `settings` gate in the ledger                                                                                                                                                                                                                                                                                                   |
+| Storage                     | `AsyncStorage` `getItem`, `setItem` and `removeItem` keep a setting across a cold launch.                                                          | The `settings-storage` gate in the ledger                                                                                                                                                                                                                                                                                                                       |
+| Lists and Back restoration  | The 72-card catalog: nine rapid directions reach Card 64, `Select` opens its detail, `Back` restores focus and scroll offset, no input is lost.    | [Standalone verification](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-25-standalone/README.md); the `deep-long` gate in the ledger                                                                                                                                                                   |
+| Focus latency               | Shelf and image-catalog benchmarks against a Solid control, including `tvFocusPresentation` and scrolling moves.                                   | [Solid parity climb](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-solid-parity-climb/README.md) and [commit path](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-commit-path/README.md)                                                 |
+
+These journeys exercise `View`, `Text`, `Pressable`, `Image`, `Modal`,
+`TextInput`, `FlatList`, `ScrollView` and `BackHandler` from
+`react-native-roku/react-native`, and the `AsyncStorage` default export. They
+use only the props and methods their fixtures use. Everything else is covered by
+host tests only, and the following have never run on a device: video and audio
+playback, SVG, Reanimated and worklets, Expo Router, safe-area insets,
+`expo-secure-store`, `expo-crypto`, physical text entry, spoken accessibility
+output, lower-tier hardware and long-session memory. The earlier
+[standalone reports](https://github.com/react-native-roku/react-native-roku/tree/HEAD/benchmarks/navigation/results)
+carry the older Ultra runs.
+
+## Known platform behaviour
+
+These are observations from one Roku Ultra (firmware 16.0.4) in the lab. They
+describe what the device did with this package and with other channels; they
+are not statements about how Roku works inside.
+
+- Closing a channel with the ECP `exit-app` command took about 5.1 seconds and
+  ended in `EXIT_SYSTEM_KILL`. A channel built with this package, a Solid
+  channel and another installed app all behaved the same way. Do not rely on
+  JavaScript cleanup (unmount effects, timers) running when a channel closes.
+- Pressing Back on the root screen did not close the generated starter or the
+  Solid channel.
+- Generated channels set `sdk_instant_resume=1`, so Home suspends the channel
+  and a later launch resumes it instead of starting it again.
+- Repeated cycles of sideloading, launching and exiting occasionally left the
+  device unable to run the next channel until it was rebooted. The lab saw this
+  with every channel it tried, not only this package's. Device campaigns here
+  reboot at the start and wait for Home between launches.
 
 ## Motion
 
