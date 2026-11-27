@@ -110,9 +110,9 @@ export function systemAllowsInput(options: NativeRootOptions): boolean {
 
 /**
  * Work that follows each applied native commit, in order: input target
- * reconciliation, focus and live-region speech, then the publication's
- * changed onLayout callbacks in one React batch. A newer publication or
- * retirement stops the remaining work.
+ * reconciliation, focus and live-region speech, waiting focus requests, then
+ * the publication's changed onLayout callbacks in one React batch. A newer
+ * publication or retirement stops the remaining work.
  */
 export class PublicationQueue {
   private delivery: Promise<void> = Promise.resolve();
@@ -134,7 +134,12 @@ export class PublicationQueue {
     } while (delivery !== this.delivery);
   }
 
-  publish(root: SceneRoot, current: () => boolean, callbacks: readonly LayoutDelivery[]): void {
+  publish(
+    root: SceneRoot,
+    current: () => boolean,
+    callbacks: readonly LayoutDelivery[],
+    retryFocus?: () => void,
+  ): void {
     const { options, committed, announcer } = this;
     this.delivery = Promise.resolve()
       .then(() => {
@@ -144,6 +149,8 @@ export class PublicationQueue {
         const focused = options.input?.focusedID;
         announcer.refreshFocus(focused);
         if (!announcer.announceLiveRegions(focused, current)) return;
+        retryFocus?.();
+        if (!current()) return;
         deliverLayouts(root, committed, callbacks, current);
       })
       .catch((error) => {

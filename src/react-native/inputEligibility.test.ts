@@ -285,6 +285,7 @@ it.each(["ref", "accessibility-tag"])(
       text: { ...text, prepare: async () => {} },
       viewport: { width: 800, height: 600 },
     });
+    const focusAtLayout = vi.fn();
     function Probe({ open }: { open: boolean }) {
       useLayoutEffect(() => {
         if (!open) {
@@ -295,7 +296,18 @@ it.each(["ref", "accessibility-tag"])(
       return createElement(
         View,
         {},
-        createElement(Pressable, { ref, nativeID: "background" }),
+        createElement(Pressable, {
+          ref,
+          nativeID: "background",
+          style: { width: open ? 100 : 120, height: 40 },
+          onLayout: () => {
+            if (!open)
+              focusAtLayout(
+                [...scene.nodes.values()].find((node) => node.fields.id === "background")?.fields
+                  .gainFocus === true,
+              );
+          },
+        }),
         createElement(Text, {}, "Asynchronous font commit"),
         open
           ? createElement(
@@ -320,6 +332,7 @@ it.each(["ref", "accessibility-tag"])(
       expect(
         [...scene.nodes.values()].find((node) => node.fields.id === "background")?.fields.gainFocus,
       ).toBe(true);
+      expect(focusAtLayout).toHaveBeenCalledExactlyOnceWith(true);
       expect(input.focusedID).toBe(null);
     } finally {
       root.unmount();

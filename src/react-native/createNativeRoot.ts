@@ -192,6 +192,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         root,
         () => !lifetime.retired && generation === lifetime.publication,
         plan?.callbacks ?? [],
+        focus.retryDeferred,
       );
     },
   });
