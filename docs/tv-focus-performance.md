@@ -155,7 +155,7 @@ const writes = scene.operations.map(({ field }) => field);
 `src/react-native/focusPresentation.test.ts` and
 `benchmarks/shelf/catalogPresented.test.ts` show complete examples, including the
 cases that fall back. On a device, build the `catalog-presented` workload as
-described in the [shelf benchmark](../benchmarks/shelf/README.md) and compare
+described in the [shelf benchmark](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/shelf/README.md) and compare
 it with `catalog`.
 
 ## Measured results
@@ -179,5 +179,5 @@ automatic and reaches the screen in about 6.4 ms.
 
 These are measurements of one screen on one device. Your numbers depend on the
 screen. The details, the rejected alternatives and the method are in the
-[commit path report](../benchmarks/navigation/results/2026-11-27-commit-path/README.md).
+[commit path report](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-commit-path/README.md).
 Device behavior beyond that campaign is unverified.

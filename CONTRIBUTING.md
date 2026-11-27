@@ -45,4 +45,4 @@ with its tests. Large measurement output does not belong in a code commit.
 ## Device performance work
 
 Write a plan before spending device time and keep raw data out of git. See
-[device campaigns](docs/campaigns.md).
+[device campaigns](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/campaigns.md).

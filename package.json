@@ -306,6 +306,7 @@
     "LICENSE",
     "docs/compatibility.md",
     "docs/api-stability.md",
+    "docs/tv-focus-performance.md",
     "tsconfig.consumer.json",
     "docs/getting-started.md",
     "CONTRIBUTING.md",

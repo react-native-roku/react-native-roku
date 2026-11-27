@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { buildDeclarations } from "./declarations.mjs";
 import { acceptsVersion } from "../build/environment.mjs";
@@ -74,6 +76,44 @@ console.log(
     inputs: sources.length,
   }),
 );
+
+// A link in a packaged Markdown file must work from the installed package. A
+// relative link has to name a file that the `files` field packs; anything else
+// (benchmark reports, campaign plans) is linked by its absolute repository URL.
+{
+  const packed = (path) =>
+    path === "package.json" ||
+    manifest.files.some((entry) => path === entry || path.startsWith(entry + "/"));
+  const markdown = [];
+  const collect = (directory) => {
+    for (const entry of readdirSync(resolve(packageRoot, directory), { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) collect(path);
+      else if (path.endsWith(".md")) markdown.push(path);
+    }
+  };
+  for (const entry of manifest.files) {
+    if (!existsSync(resolve(packageRoot, entry))) continue;
+    if (statSync(resolve(packageRoot, entry)).isDirectory()) collect(entry);
+    else if (entry.endsWith(".md")) markdown.push(entry);
+  }
+  const broken = [];
+  for (const file of markdown)
+    for (const match of readFileSync(resolve(packageRoot, file), "utf8").matchAll(
+      /\]\(([^)\s]+)\)/g,
+    )) {
+      const link = match[1];
+      if (/^(?:[a-z][a-z\d+.-]*:|#)/i.test(link)) continue;
+      const target = relative(packageRoot, resolve(packageRoot, dirname(file), link.split("#")[0]));
+      if (!existsSync(resolve(packageRoot, target)) || !packed(target))
+        broken.push(`${file} -> ${link}`);
+    }
+  assert.deepEqual(
+    broken,
+    [],
+    "Packaged Markdown links must name packaged files; use the repository URL for the rest",
+  );
+}
 
 const consumerConfig = JSON.parse(readFileSync(resolve(packageRoot, "tsconfig.consumer.json")));
 // Adapter paths resolve declarations, so consumers type-check only their own code.

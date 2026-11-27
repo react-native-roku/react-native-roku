@@ -54,8 +54,8 @@ node scripts/host-performance.mjs --archive=/path/to/runtime.tgz --output=/path/
 
 The runner installs the archive into a fresh consumer and checks that its
 renderer files match the tarball. For physical-device workloads, see the
-[navigation benchmarks](../benchmarks/navigation/README.md) and the rules for
-[device campaigns](campaigns.md).
+[navigation benchmarks](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md) and the rules for
+[device campaigns](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/campaigns.md).
 
 ## Compatibility register
 
@@ -181,6 +181,6 @@ takes developer-installer screenshots without putting passwords in command
 arguments or reports. Retail devices need not expose the privileged ECP
 screenshot endpoint. See [Roku ECP](https://developer.roku.com/dev/docs/external-control-api).
 Use `pnpm test:device-smoke` for the automated smoke test and the
-[navigation suite](../benchmarks/navigation/README.md) for performance work.
+[navigation suite](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md) for performance work.
 Supply device credentials through the environment and keep receipts outside
 the checkout.

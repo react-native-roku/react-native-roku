@@ -72,7 +72,7 @@ The only non-zero tolerance is two color levels for alpha rounding. See the
 
 ## Physical Roku clipping
 
-Run the [paired screenshot test](../benchmarks/clipping/README.md) against a
+Run the [paired screenshot test](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/clipping/README.md) against a
 build of the exact archive. A developer-mode Roku renders a rounded poster and
 the same poster square; all four corners in three states must pass in two
 captures each. An inconclusive result leaves the check open.
