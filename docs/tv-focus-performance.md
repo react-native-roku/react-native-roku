@@ -147,6 +147,9 @@ Run your screen in a test on `RecordingSceneGraph` from
 before any render:
 
 ```ts
+import { createNativeRoot, NativeInput } from "react-native-roku";
+import { RecordingSceneGraph } from "react-native-roku/testing";
+
 const scene = new RecordingSceneGraph();
 // ... mount the screen with createNativeRoot and a NativeInput, send "right" ...
 const writes = scene.operations.map(({ field }) => field);
@@ -154,9 +157,9 @@ const writes = scene.operations.map(({ field }) => field);
 // Not presented: ["gainFocus"]
 ```
 
-`src/react-native/focusPresentation.test.ts` and
-`benchmarks/shelf/catalogPresented.test.ts` show complete examples, including the
-cases that fall back. On a device, build the `catalog-presented` workload as
+The repository's [focus presentation tests](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/focusPresentation.test.ts)
+and [shelf workload test](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/shelf/catalogPresented.test.ts) show
+complete examples, including the cases that fall back. On a device, build the `catalog-presented` workload as
 described in the [shelf benchmark](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/shelf/README.md) and compare
 it with `catalog`.
 
@@ -171,12 +174,12 @@ version of the same screen is the control.
 
 | Moves                      | React with `tvFocusPresentation` | Solid (same screen) |
 | -------------------------- | -------------------------------: | ------------------: |
-| Title on one line          |                           7.1 ms |              9.0 ms |
-| Title wraps to three lines |                           9.0 ms |             16.8 ms |
-| Moves that scroll the list |                          13.1 ms |             16.1 ms |
+| Title on one line          |                           6.8 ms |              8.5 ms |
+| Title wraps to three lines |                           8.9 ms |             15.9 ms |
+| Moves that scroll the list |                          12.6 ms |             13.0 ms |
 
-The same screen without the title opt-in takes about 20 ms longer on every
-move, because its title comes from state through React. The highlight alone is
+The same screen without the title opt-in takes 17 to 22 ms longer per move,
+because its title comes from state through React. The highlight alone is
 automatic and reaches the screen in about 6.4 ms.
 
 These are measurements of one screen on one device. Your numbers depend on the
