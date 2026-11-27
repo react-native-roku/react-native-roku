@@ -333,7 +333,7 @@ describe("incremental keyed collection rendering", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("retires one old edge row in the same batch as offscreen additions", async () => {
+  it("keeps a retiring edge row until the window lags too far, then retires it with the additions", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const f = fixture();
     const has = (index: number) => f.rows().some((node) => node.fields.id === `row-${index}`);
@@ -353,15 +353,26 @@ describe("incremental keyed collection rendering", () => {
       expect(has(8)).toBe(true);
       expect(has(9)).toBe(true);
 
+      // Rows 0-15 are mounted. One row on, the old edge row and the missing
+      // far row can wait: the scroll itself moves the rows that are there.
       await scrollTo(160);
+      await vi.advanceTimersByTimeAsync(400);
+      await settle(f.root);
       expect(has(0)).toBe(true);
-      expect(has(8)).toBe(true);
-      expect(has(9)).toBe(true);
-      await vi.advanceTimersByTimeAsync(60);
+      expect(has(15)).toBe(true);
+      expect(has(16)).toBe(false);
+      // The visible rows and their neighbours are mounted for focus.
+      for (let index = 7; index <= 10; index++) expect(has(index)).toBe(true);
+
+      // Five rows on is past half the overscan. Batches retire the old edge
+      // rows and add the rows that are now wanted.
+      await scrollTo(240);
+      await vi.advanceTimersByTimeAsync(400);
       await settle(f.root);
       expect(has(0)).toBe(false);
-      expect(has(8)).toBe(true);
-      expect(has(9)).toBe(true);
+      expect(has(4)).toBe(false);
+      expect(has(5)).toBe(true);
+      expect(has(20)).toBe(true);
     } finally {
       f.root.unmount();
       f.input.dispose();

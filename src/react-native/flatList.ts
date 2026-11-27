@@ -230,6 +230,11 @@ function useBatchedWindow(
   const [retained, setRetained] = useState(target);
   const committedKeys = useRef(keys);
   const committedVisible = useRef<CollectionWindow | undefined>(undefined);
+  // True once the mounted window has reached its wanted overscan. From then on a
+  // scroll may leave the window slightly behind (or slightly long) so several
+  // single-row scrolls share one structural commit instead of paying for one
+  // each. Changed keys, a first measurement and any real catch-up clear it.
+  const caughtUp = useRef(false);
   const trimFirst = Math.max(retained.first, target.first);
   const trimLast = Math.min(retained.last, target.last);
   const surplus = trimFirst - retained.first + retained.last - trimLast;
@@ -238,7 +243,14 @@ function useBatchedWindow(
   // two structural commits. Larger jumps and changed keys use the usual window.
   // Derived keys keep their array identity while their contents are equal.
   const sameKeys = keys === committedKeys.current;
-  const mayDeferTrim = surplus === 1 && retained.last <= keys.length && sameKeys;
+  // After the window has caught up, up to half of the wanted overscan may lag
+  // or linger. The visible rows and their neighbours always stay mounted.
+  const slack =
+    caughtUp.current && sameKeys
+      ? Math.floor(Math.max(visible.first - target.first, target.last - visible.last) / 2)
+      : 0;
+  const mayDeferTrim =
+    surplus >= 1 && surplus <= Math.max(1, slack) && retained.last <= keys.length && sameKeys;
   const previous = committedVisible.current;
   const nearby =
     previous &&
@@ -290,7 +302,18 @@ function useBatchedWindow(
       setRetained({ first, last });
       return;
     }
-    if (!measured || (first === target.first && last === target.last)) return;
+    if (!measured) return;
+    if (first === target.first && last === target.last) {
+      caughtUp.current = true;
+      return;
+    }
+    if (
+      slack >= 1 &&
+      Math.abs(first - target.first) <= slack &&
+      Math.abs(last - target.last) <= slack
+    )
+      return;
+    caughtUp.current = false;
     let cancelled = false;
     let deferred: ReturnType<typeof InteractionManager.runAfterInteractions> | undefined;
     const timer = setTimeout(() => {
@@ -315,7 +338,19 @@ function useBatchedWindow(
       clearTimeout(timer);
       deferred?.cancel();
     };
-  }, [host, measured, first, last, target.first, target.last, retained, keys, batch, period]);
+  }, [
+    host,
+    measured,
+    first,
+    last,
+    target.first,
+    target.last,
+    retained,
+    keys,
+    batch,
+    period,
+    slack,
+  ]);
   return window;
 }
 
