@@ -50,13 +50,19 @@ test("device evidence parses native observations without retaining stream URLs o
     { state: "play", error: "false", positionSeconds: 2, durationSeconds: 30 },
   );
   assert.equal(parseActiveApp('<active-app><app id="dev">Fixture</app></active-app>').id, "dev");
-  assert.equal(
-    JSON.stringify(
-      parseDeviceFacts(
-        "<device-info><model-number>4850X</model-number><serial-number>private</serial-number></device-info>",
-      ),
-    ).includes("private"),
-    false,
+  assert.deepEqual(
+    parseDeviceFacts(
+      "<device-info><model-number>4850X</model-number><model-name>Ultra</model-name>" +
+        "<software-version>16.0.4</software-version><software-build>853</software-build>" +
+        "<developer-enabled>true</developer-enabled><serial-number>private</serial-number></device-info>",
+    ),
+    {
+      model: "4850X",
+      modelName: "Ultra",
+      firmware: "16.0.4",
+      firmwareBuild: "853",
+      developerEnabled: "true",
+    },
   );
 });
 test("device transport authenticates installer screenshots, refuses redirects and validates the sideloaded app", async () => {

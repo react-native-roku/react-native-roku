@@ -20,7 +20,8 @@ export interface TextLayout {
 }
 /** React Native `Text` ellipsizeMode. */
 export type EllipsizeMode = "tail" | "head" | "middle" | "clip";
-/** Internal capability for providers that keep ready font refs stable until disposal. */
+/** Internal capability for providers that keep ready font refs stable until
+ * disposal or invalidation. A font that is no longer ready reads as NaN. */
 export type RetainedFontMetrics = TextMetricProvider & {
   readRetainedFontLineHeight?(font: import("../scene/sceneGraph.types").SceneNodeRef): number;
 };
@@ -28,9 +29,20 @@ export type RetainedFontMetrics = TextMetricProvider & {
 export interface TextMetricProvider {
   prepare(style: LayoutStyle): void | Promise<void>;
   metrics(style: LayoutStyle): TextMetrics;
+  /**
+   * Called with a layout error. Return true when the error means a prepared
+   * font was lost and the provider has marked it for replacement, so the
+   * renderer can prepare the tree again.
+   */
+  recoverReadiness?(error: unknown): boolean;
   font?(style: LayoutStyle): import("../scene/sceneGraph.types").SceneNodeRef;
-  /** Ready native font whose measured glyph widths are stable for its lifetime. */
-  preparedFieldFont?(style: LayoutStyle): import("../scene/sceneGraph.types").SceneNodeRef;
+  /**
+   * Ready native font whose measured glyph widths are stable for its lifetime,
+   * or undefined when the font was invalidated and must be prepared again.
+   */
+  preparedFieldFont?(
+    style: LayoutStyle,
+  ): import("../scene/sceneGraph.types").SceneNodeRef | undefined;
   fontFamily?(style: LayoutStyle): string;
   fontAsset?(style: LayoutStyle): string;
   dispose?(): void;

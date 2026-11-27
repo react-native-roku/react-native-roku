@@ -4,7 +4,11 @@ import { useNativeHost } from "../react-native/nativeHostContext";
 import type { SceneElementProps } from "../renderer/SceneRoot";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { createAudioSession, type AudioObservation } from "./audioSession";
+import { resolveSceneMediaControl, type SceneMediaControl } from "./sceneMediaControl";
 export type { AudioObservation, AudioSnapshot, AudioState } from "./audioSession";
+
+const RESUME_PROGRESS_WINDOW_MS = 3_000;
+const RESUME_POSITION_TOLERANCE_SECONDS = 0.25;
 
 export interface SceneAudioSource {
   readonly uri: string;
@@ -62,6 +66,11 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
     );
     const alive = useRef(false),
       generation = useRef(0);
+    const lastControl = useRef<SceneMediaControl | undefined>(undefined);
+    const pausedSeekTarget = useRef<number | undefined>(undefined);
+    const resumeWatch = useRef<
+      { timer: ReturnType<typeof setTimeout>; position: number } | undefined
+    >(undefined);
     const command = (fields: Readonly<Record<string, string | number | boolean>>) => {
       const owner = generation.current;
       if (alive.current && host.active && host.placement(element.id)?.handle.nativeRef) {
@@ -79,22 +88,83 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
             latest.current.onError?.(error instanceof Error ? error : new Error(String(error)));
         });
     };
+    const clearResumeWatch = () => {
+      clearTimeout(resumeWatch.current?.timer);
+      resumeWatch.current = undefined;
+    };
+    const watchResume = (position: number) => {
+      const timer = setTimeout(() => {
+        if (resumeWatch.current?.timer !== timer || !alive.current) return;
+        resumeWatch.current = undefined;
+        const sample = session.snapshot;
+        // The firmware can acknowledge Resume while the decoder clock holds.
+        if (
+          sample.state !== "playing" ||
+          sample.position === undefined ||
+          Math.abs(sample.position - position) > RESUME_POSITION_TOLERANCE_SECONDS
+        )
+          return;
+        try {
+          command({ autoplayAfterSeek: true, seek: position });
+        } catch (error) {
+          latest.current.onError?.(error instanceof Error ? error : new Error(String(error)));
+        }
+      }, RESUME_PROGRESS_WINDOW_MS);
+      resumeWatch.current = { timer, position };
+    };
+    const submitControl = (control: SceneMediaControl) => {
+      clearResumeWatch();
+      const previous = lastControl.current;
+      const { state, position } = session.snapshot;
+      lastControl.current = control;
+      try {
+        command({ autoplayAfterSeek: control === "resume" || control === "play", control });
+      } catch (error) {
+        lastControl.current = previous;
+        throw error;
+      }
+      if (control === "resume" || control === "play" || control === "stop") {
+        const target = pausedSeekTarget.current;
+        pausedSeekTarget.current = undefined;
+        if (
+          control === "resume" &&
+          state === "paused" &&
+          position !== undefined &&
+          (target === undefined || Math.abs(position - target) <= RESUME_POSITION_TOLERANCE_SECONDS)
+        )
+          watchResume(position);
+      }
+    };
+    const setPaused = (paused: boolean, preload = false) => {
+      const control = resolveSceneMediaControl({
+        paused,
+        preload,
+        previous: lastControl.current,
+        state: session.snapshot.state,
+      });
+      if (control) submitControl(control);
+    };
     useImperativeHandle(ref, () => ({
       seek(time) {
         session.seek(time);
-        command({ seek: time });
+        clearResumeWatch();
+        const paused =
+          lastControl.current === "pause" ||
+          lastControl.current === "prebuffer" ||
+          (lastControl.current === undefined && latest.current.paused === true);
+        if (paused) {
+          command({ pausedSeek: time });
+          pausedSeekTarget.current = time;
+        } else command({ seek: time });
       },
       pause() {
-        command({ autoplayAfterSeek: false, control: "pause" });
+        setPaused(true);
       },
       resume() {
-        command({
-          autoplayAfterSeek: true,
-          control: session.snapshot.state === "paused" ? "resume" : "play",
-        });
+        setPaused(false);
       },
       stop() {
-        command({ autoplayAfterSeek: false, control: "stop" });
+        submitControl("stop");
       },
       setMuted(mute) {
         command({ mute });
@@ -107,20 +177,14 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
       return () => {
         alive.current = false;
         generation.current++;
+        lastControl.current = undefined;
+        pausedSeekTarget.current = undefined;
+        clearResumeWatch();
         session.retire();
       };
     }, [session]);
     useEffect(() => {
-      command({
-        autoplayAfterSeek: !props.paused,
-        control: props.paused
-          ? session.snapshot.state === "none"
-            ? "prebuffer"
-            : "pause"
-          : session.snapshot.state === "paused"
-            ? "resume"
-            : "play",
-      });
+      setPaused(props.paused === true, true);
     }, [props.paused]);
     const headers = validateSource(props.source);
     const interval = props.progressUpdateInterval ?? 250;
@@ -142,7 +206,20 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
         events: Object.fromEntries(
           ["state", "duration", "position", "audioFormat", "errorCode", "errorMsg"].map((field) => [
             field,
-            (value: unknown) => session.observe(field, value),
+            (value: unknown) => {
+              session.observe(field, value);
+              const watch = resumeWatch.current;
+              const { state, position } = session.snapshot;
+              if (
+                watch &&
+                (state === "finished" ||
+                  state === "stopped" ||
+                  state === "error" ||
+                  (position !== undefined &&
+                    Math.abs(position - watch.position) > RESUME_POSITION_TOLERANCE_SECONDS))
+              )
+                clearResumeWatch();
+            },
           ]),
         ),
       } satisfies SceneElementProps,

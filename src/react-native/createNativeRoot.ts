@@ -84,14 +84,26 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         ["play", "prebuffer", "pause", "resume", "stop"].includes(String(value))
       )
         continue;
-      if (field === "seek" && typeof value === "number" && Number.isFinite(value) && value >= 0)
+      if (
+        (field === "seek" || (kind === "audio" && field === "pausedSeek")) &&
+        typeof value === "number" &&
+        Number.isFinite(value) &&
+        value >= 0
+      )
         continue;
       if (field === "mute" && typeof value === "boolean") continue;
       if (kind === "audio" && field === "autoplayAfterSeek" && typeof value === "boolean") continue;
       throw new RokuHostError(`${code}_COMMAND`, `Unsupported ${kind} command ${field}`);
     }
     port.batch(() => {
-      for (const [field, value] of Object.entries(fields)) port.set(ref, field, value);
+      for (const [field, value] of Object.entries(fields)) {
+        // A paused seek goes to the port's native Audio component when it has
+        // one, which holds the seek until Pause takes effect.
+        if (field === "pausedSeek" && typeof value === "number") {
+          if (port.setPausedAudioSeek) port.setPausedAudioSeek(ref, value);
+          else port.set(ref, "seek", value);
+        } else port.set(ref, field, value);
+      }
     });
   };
 
@@ -148,26 +160,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   const root = createPreparedSceneRoot(port, options.onError, {
     strictMode: options.strictMode,
     inlineTextLines: (node) => inlineLines.get(node) ?? [],
-    prepareFields(tree, reactCommit, changes) {
-      const pass = rasters.begin(tree, () => lifetime.retired);
-      const finish = () => {
-        if (!pass.current) return new Map<SceneTreeElement, SceneFields>();
-        const plan = planFields(fieldContext, tree, layout.solve(), changes, pass);
-        plans.set(tree, plan);
-        if (plan.rasters.length) return Promise.all(plan.rasters).then(() => plan.fields);
-        if (plan.stableGeometry) reuseSceneGeometry(plan.fields, plan.fieldBase);
-        return plan.fields;
-      };
-      let layout: LayoutPass;
-      try {
-        layout = new LayoutPass(layoutContext, tree, reactCommit, changes);
-        const { preparations } = layout;
-        const prepared = preparations.length ? Promise.all(preparations).then(finish) : finish();
-        return prepared instanceof Promise ? prepared.catch((error) => pass.fail(error)) : prepared;
-      } catch (error) {
-        return pass.fail(error);
-      }
-    },
+    prepareFields: (tree, reactCommit, changes) => prepareFields(tree, reactCommit, changes),
     afterCommit(tree) {
       const plan = plans.get(tree);
       // A discarded or failed native commit never updates the committed layout.
@@ -180,9 +173,51 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         root,
         () => !lifetime.retired && generation === lifetime.publication,
         plan?.callbacks ?? [],
+        focus.retryDeferred,
       );
     },
   });
+
+  type PreparedFields = ReadonlyMap<SceneTreeElement, SceneFields>;
+  function prepareFields(
+    tree: readonly SceneTreeElement[],
+    reactCommit: boolean | undefined,
+    changes: ReadonlySet<SceneTreeElement> | undefined,
+    mayRecoverFont = true,
+  ): PreparedFields | Promise<PreparedFields> {
+    const pass = rasters.begin(tree, () => lifetime.retired);
+    const fail = (error: unknown): PreparedFields | Promise<PreparedFields> => {
+      // Roku can drop a prepared font after a resume or during native video.
+      // When the text provider marks its fonts for replacement, prepare the
+      // current tree once more; the failed pass first releases its leases.
+      const recover =
+        mayRecoverFont && pass.current && options.text.recoverReadiness?.(error) === true;
+      if (!recover) return pass.fail(error);
+      try {
+        pass.fail(error);
+      } catch {
+        // The retry below replaces this failure.
+      }
+      return prepareFields(tree, reactCommit, changes, false);
+    };
+    const finish = () => {
+      if (!pass.current) return new Map<SceneTreeElement, SceneFields>();
+      const plan = planFields(fieldContext, tree, layout.solve(), changes, pass);
+      plans.set(tree, plan);
+      if (plan.rasters.length) return Promise.all(plan.rasters).then(() => plan.fields);
+      if (plan.stableGeometry) reuseSceneGeometry(plan.fields, plan.fieldBase);
+      return plan.fields;
+    };
+    let layout: LayoutPass;
+    try {
+      layout = new LayoutPass(layoutContext, tree, reactCommit, changes);
+      const { preparations } = layout;
+      const prepared = preparations.length ? Promise.all(preparations).then(finish) : finish();
+      return prepared instanceof Promise ? prepared.catch(fail) : prepared;
+    } catch (error) {
+      return fail(error);
+    }
+  }
 
   /** Apply a commit's placements and forget state of views that left. */
   function publishPlacements(plan: FieldPlan | undefined) {
@@ -229,6 +264,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   syncActivity();
   const releaseActivity = options.system?.subscribe((event) => {
     if (event.type === "appState") syncActivity();
+    announcer.systemChanged(event);
   });
   return {
     render(element: ReactNode) {

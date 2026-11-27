@@ -2,6 +2,99 @@
 
 ## Unreleased
 
+## [0.3.0-alpha.0] - 2026-11-26
+
+This release brings the renderer campaign, the public preview and the runtime
+checkpoint that Player was running into one branch, and changes how the
+package is built, tested and released.
+
+### Fixes
+
+- FlatList no longer re-renders every mounted cell on each scroll commit.
+  Cells are memoized, which fixes a large-collection render regression
+  introduced by the directional-focus change in d4f751b (the packed
+  viewability scenario went from 84/252/288 renderItem calls to 38/114/38).
+- When only an inline `keyExtractor`, `getItemLayout` or `extraData` changes,
+  FlatList reuses its keys and frames after checking the mounted rows and both
+  list ends, so a parent re-render no longer costs O(N).
+- Text wrapping keeps accented letters, emoji sequences and flags whole, never
+  breaks at a no-break space, always puts at least one character on a line, and
+  truncates the last visible line like React Native ("three fo…", not
+  "three …"). Plain and nested text now wrap identically.
+- Native text-raster and device-facts tasks answer every request, including
+  malformed ones, with an error instead of stopping, and restart if they stop.
+- SdkSceneGraph removes nodes in time proportional to the removed subtree and
+  runs every tree operation inside the SDK transaction.
+
+### Added
+
+- Native Audio component (`RNRAudio`): a seek while paused is held, muted,
+  until Pause takes effect; after Resume a stalled clock triggers one seek to
+  the paused position. Verified WSS text sockets through
+  `RNRSecureTextSocketTask` and `connectSecureTextSocket` in the SDK host.
+- `SceneGraphVideo` reports `onBufferingProgress` and
+  `getDownloadedTimeRanges()`; `parseDeviceFacts` returns `firmwareBuild`.
+
+- `Text` supports `ellipsizeMode` head, middle and clip for single-line text.
+- A top-level `Text` with `onPress` or `onLongPress` is focusable and activates
+  on Select. `onPress` on nested Text fails with a clear message.
+- TouchableOpacity, TouchableHighlight and TouchableWithoutFeedback, built on
+  Pressable, with feedback while focused as React Native shows on TV.
+- `roku.config.json` accepts `"version": "MAJOR.MINOR.BUILD"` for the channel
+  manifest (default: the app's package.json version).
+- `RecordingSceneGraph` rejects node types and field names the pinned Roku SDK
+  and this package's components do not define, and NaN or Infinity values.
+  Pass `{ strict: false }` for tests that use synthetic nodes.
+
+### Fixes (from the runtime checkpoint Player was using)
+
+- SDK Audio and Video positions and durations are reported in seconds. An
+  imperative pause or resume is not sent again when the `paused` prop catches
+  up; a seek from paused restores Pause; MP4 HEVC seeks wait for the frame.
+- Fonts Roku drops after a resume or during video are replaced, and a commit
+  that hits an unloaded font is prepared again once.
+- A focus request waiting on a dismissed modal is sent before onLayout
+  callbacks, and turning on the screen reader or resuming announces the
+  focused control. FlatList keeps mounted rows and their focus when data is
+  prepended or reset.
+
+### Changed
+
+- Layout keeps one persistent Yoga node per element and sends Yoga only real
+  changes. Paint and transform focus styles (border colour, scale) no longer
+  trigger layout work; host focus moves on a 240-card catalog went from about
+  13 ms to 6 ms. onLayout callbacks from one native commit run in one React
+  batch. `createNativeRoot` is split into modules under `src/react-native/root/`.
+- Exports carry generated `.d.ts` types (`dist/types`), every export is
+  classified stable, experimental or internal (docs/api-stability.md), React
+  and esbuild peers are ranges (`~19.2.8`, optional `^0.28.1`), and packed
+  archives contain `provenance.json` (commit, tag, clean tree).
+
+- Repeated FlatList keys log a `C05_LIST_KEY` warning instead of throwing.
+- Text masks use protocol version 2 and send one alpha byte per pixel (RGBA
+  fallback). The Roku font width cache keeps 1,024 recently used widths per font.
+- Pressable no longer writes refs during render. Unsupported core components
+  fail with plain messages that suggest an alternative.
+- Both build paths share one manifest definition, so CLI builds also set the
+  splash color.
+
+### Tooling and process
+
+- Unit, build and type checks no longer require 32 GiB of free disk. The
+  Python storage-admission system was replaced with a temporary directory per
+  lane (deleted on success, kept on failure).
+- Added `pnpm test:coverage` (V8, with thresholds), `pnpm test:parity`
+  (self-starting comparison with React Native Web), `pnpm test:device-smoke`
+  (sideload, launch, keys, screenshot and console checks on a lab Roku), and
+  host-performance comparison against a baseline or a base archive.
+- CI runs fast checks and coverage on every push and pull request; a nightly
+  workflow runs all packed lanes on Linux and macOS, the performance trend and
+  the parity check; a device-smoke workflow runs on a self-hosted Roku runner.
+- Device campaigns follow docs/campaigns.md: a written plan before device time,
+  and raw data kept out of git (enforced for new result directories).
+
+### Earlier changes since 0.2.0
+
 - Reuse committed placement branches and submit the affected native nodes on
   stable React trees. Validate inherited presentation settings, geometry and
   font readiness before reuse. The full placement and submission paths handle

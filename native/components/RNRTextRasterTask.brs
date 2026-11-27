@@ -85,8 +85,8 @@ function rasterMask(request as object) as object
     width = Int(request.width)
     height = Int(request.height)
     if width <> request.width or height <> request.height then return { error: "Invalid native text bitmap dimensions" }
-    if not isNumber(request.size) or not isNumber(request.lineHeight) then return { error: "Invalid native text font size" }
-    if request.size < 1 or request.size > 512 then return { error: "Invalid native text font size" }
+    if not isNumber(request.size) or not isNumber(request.layoutSize) or not isNumber(request.layoutLineHeight) then return { error: "Invalid native text font size" }
+    if request.size < 1 or request.size > 512 or request.layoutSize < 1 or request.layoutSize > 512 then return { error: "Invalid native text font size" }
     if not isString(request.font) or Left(request.font, 11) <> "pkg:/fonts/" then return { error: "Text raster font must be packaged" }
     commands = request.commands
     if type(commands) <> "roArray" then return { error: "Native text commands must be a list" }
@@ -105,13 +105,22 @@ function rasterMask(request as object) as object
     if families.count() <> 1 then return { error: "Native raster font family is ambiguous" }
     font = registry.getFont(families[0], request.size, false, false)
     if font = invalid then return { error: "Native raster font creation failed" }
-    if Abs(font.getOneLineHeight() - request.lineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
+    ' Native font engines round metrics at each size, so compare the face at the
+    ' size the Label was measured with, not at the bitmap's scaled size.
+    layoutFont = font
+    if request.layoutSize <> request.size then layoutFont = registry.getFont(families[0], request.layoutSize, false, false)
+    if layoutFont = invalid then return { error: "Native raster font creation failed" }
+    if Abs(layoutFont.getOneLineHeight() - request.layoutLineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
     bitmap = CreateObject("roBitmap", { width: width, height: height, alphaEnable: true })
     if bitmap = invalid then return { error: "Native text bitmap allocation failed" }
     bitmap.clear(&h00000000)
     for each draw in commands
         if not bitmap.drawText(draw.text, Int(draw.x + 0.5), Int(draw.y + 0.5), &hFFFFFFFF, font) then return { error: "Native text drawing failed" }
     end for
+    ' Roku OS 16 can return a transparent backing store until a PNG readback
+    ' realizes the drawing.
+    bitmap.finish()
+    if bitmap.getPng(0, 0, width, height) = invalid then return { error: "Native text bitmap synchronization failed" }
     return maskPixels(bitmap, width, height)
 end function
 

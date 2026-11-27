@@ -45,13 +45,16 @@ export interface FocusContext {
  * cancellation supersedes it. Only a device observation confirms focus.
  *
  * A request whose target is not yet eligible (layout effects can still see the
- * previous native eligibility) waits for the next native commit and checks again.
+ * previous native eligibility, and field preparation may still be pending) is
+ * retried when each later commit is published, before that publication's
+ * onLayout callbacks, and a last time once native commits settle.
  */
 export function createFocusRequests(context: FocusContext) {
   const { port, options, lifetime, committed } = context;
   let request = 0;
   let admitted = 0;
   const allowed = () => systemAllowsInput(options);
+  const deferred = new Set<() => void>();
 
   const requestFocus: NativeHostContextValue["requestFocus"] = (id, view, isCurrent, origin) => {
     if (lifetime.retired || !allowed()) return;
@@ -60,6 +63,7 @@ export function createFocusRequests(context: FocusContext) {
       const placement = committed.placements.get(id);
       return !lifetime.retired &&
         generation >= admitted &&
+        context.rasters.settled &&
         allowed() &&
         isCurrent?.() !== false &&
         (!view || placement?.view === view) &&
@@ -72,6 +76,7 @@ export function createFocusRequests(context: FocusContext) {
     const submit = () => {
       const ref = eligible();
       if (!ref) return;
+      deferred.delete(submit);
       // Refused attempts cannot cancel a held press or supersede an admitted
       // request. Fence input only when a native command can actually be sent.
       admitted = generation;
@@ -95,11 +100,19 @@ export function createFocusRequests(context: FocusContext) {
       if (origin !== "directional" || !submitDirectionalPresentation(context, id))
         port.batch(() => port.set(ref, "gainFocus", true));
     };
-    if (eligible() && context.rasters.settled) submit();
+    if (eligible()) submit();
     else {
       // Layout effects can still see the previous native eligibility. Recheck
       // after attachment, modal dismissal and asynchronous text preparation.
-      void context.whenCommitted().then(submit, () => undefined);
+      deferred.add(submit);
+      void context.whenCommitted().then(
+        () => {
+          if (deferred.delete(submit)) submit();
+        },
+        () => {
+          deferred.delete(submit);
+        },
+      );
     }
   };
 
@@ -108,6 +121,13 @@ export function createFocusRequests(context: FocusContext) {
     /** Supersede every pending request, for input cancellation or suspension. */
     fence() {
       admitted = ++request;
+      deferred.clear();
+    },
+    /** Retry waiting requests after a commit was published. A modal can lose
+     * native focus as soon as its tree detaches, so the return target must not
+     * wait for the application's layout callbacks. */
+    retryDeferred() {
+      for (const submit of [...deferred]) submit();
     },
     /** Move focus in a direction from the input's navigation target. */
     navigate(direction: FocusDirection): boolean {

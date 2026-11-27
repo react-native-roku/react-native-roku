@@ -50,7 +50,8 @@ export interface TextRasterSpec {
   readonly scale: number;
   readonly fontFamily: string;
   readonly fontSize: number;
-  readonly lineHeight: number;
+  readonly layoutSize: number;
+  readonly layoutLineHeight: number;
   readonly commands: readonly TextDrawCommand[];
   readonly color: string;
   readonly shadowColor: string;

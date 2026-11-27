@@ -48,6 +48,7 @@ const tree: TreeManipulationApi = {
     adapter.tm.removeNode(anchor, parent, child);
   },
   setNodePropNull: (_anchor, node, field) => recordField(node, field, null),
+  setNodePropBool: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropInt: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropFloat: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropString: (_anchor, node, field, value) => recordField(node, field, value),
@@ -148,6 +149,109 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     expect(native.calls.at(-1)).toBe("end");
     emit("ready");
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("converts SDK video observations to seconds and sends seeks in seconds", async () => {
+    const scene = createScene();
+    const video = scene.create("video"),
+      position = vi.fn(),
+      duration = vi.fn(),
+      positionInfo = vi.fn();
+    const unsubscribe = scene.subscribe(video, "position", position);
+    scene.subscribe(video, "duration", duration);
+    scene.subscribe(video, "positionInfo", positionInfo);
+    const ref = scene.native(video).r;
+    const field = (value: string) => adapter.intern.internString(value);
+    tmFieldChangeHandlerApi.onNodeIntFieldChange({}, ref, field("position"), 12520);
+    tmFieldChangeHandlerApi.onNodeIntFieldChange({}, ref, field("duration"), 30000);
+    const sample = (value: Record<string, number>) => {
+      // The reference adapter keeps structured values as plain objects.
+      const object = adapter.structuredData.createObject() as object;
+      for (const [key, item] of Object.entries(value))
+        adapter.structuredData.insertInt(object, field(key), item);
+      tmFieldChangeHandlerApi.onNodeObjectFieldChange({}, ref, field("positionInfo"), object);
+    };
+    sample({ epoch: 0, video: 14000, clip_id: 5 });
+    // UTC frame samples keep their own clock.
+    sample({ epoch: 1, video: 1795210000123 });
+    expect(position).toHaveBeenCalledWith(12.52);
+    expect(duration).toHaveBeenCalledWith(30);
+    expect(positionInfo.mock.calls[0][0]).toEqual({ epoch: 0, video: 14, clip_id: 5 });
+    expect(positionInfo.mock.calls[1][0]).toEqual({ epoch: 1, video: 1795210000123 });
+    scene.set(video, "seek", 14);
+    expect(fieldsOf(scene.native(video)).seek).toBe(14);
+    await settle();
+    native.calls.length = 0;
+    unsubscribe();
+    expect(native.calls).toContain("unobserve position");
+    tmFieldChangeHandlerApi.onNodeIntFieldChange({}, ref, field("position"), 15000);
+    expect(position).toHaveBeenCalledTimes(1);
+  });
+
+  it("converts SDK audio observations to seconds without scaling seek commands", () => {
+    const scene = createScene();
+    const audio = scene.create("audio");
+    const position = vi.fn(),
+      duration = vi.fn(),
+      state = vi.fn();
+    scene.subscribe(audio, "position", position);
+    scene.subscribe(audio, "duration", duration);
+    scene.subscribe(audio, "state", state);
+    const ref = scene.native(audio).r;
+    const field = (value: string) => adapter.intern.internString(value);
+    tmFieldChangeHandlerApi.onNodeIntFieldChange({}, ref, field("position"), 2414);
+    tmFieldChangeHandlerApi.onNodeIntFieldChange({}, ref, field("duration"), 16000);
+    tmFieldChangeHandlerApi.onNodeStringFieldChange({}, ref, field("state"), "playing");
+    expect(position).toHaveBeenCalledExactlyOnceWith(2.414);
+    expect(duration).toHaveBeenCalledExactlyOnceWith(16);
+    expect(state).toHaveBeenCalledExactlyOnceWith("playing");
+    scene.set(audio, "seek", 2);
+    expect(fieldsOf(scene.native(audio)).seek).toBe(2);
+  });
+
+  it("maps only Audio to its native control component and keeps seconds and mute requests", async () => {
+    transactionManager.startTransaction();
+    const scene = new SdkSceneGraph(tmTransaction.createElement("group"), undefined, "RNRAudio");
+    await settle();
+    native.calls.length = 0;
+    const audio = scene.create("audio");
+    const video = scene.create("video");
+    const position = vi.fn(),
+      state = vi.fn();
+    scene.subscribe(audio, "position", position);
+    scene.subscribe(audio, "state", state);
+    scene.set(audio, "mute", true);
+    scene.set(audio, "control", "pause");
+    scene.setPausedAudioSeek(audio, 9.125);
+    scene.set(audio, "seek", 5);
+    scene.set(video, "control", "pause");
+    const node = scene.native(audio);
+    expect(node.t).toBe("RNRAudio");
+    expect(audio.type).toBe("audio");
+    expect(fieldsOf(node)).toEqual({
+      rnrRequestedMute: true,
+      rnrAudioControl: "pause",
+      rnrPausedSeek: 9.125,
+      rnrPlayingSeek: 5,
+    });
+    // The component republishes the decoder state; the SDK field is not observed.
+    expect(native.calls).toContain("observe rnrAudioState");
+    expect(native.calls).not.toContain("observe state");
+    const field = (value: string) => adapter.intern.internString(value);
+    tmFieldChangeHandlerApi.onNodeStringFieldChange({}, node.r, field("rnrAudioState"), "paused");
+    expect(state).toHaveBeenCalledExactlyOnceWith("paused");
+    tmFieldChangeHandlerApi.onNodeIntFieldChange({}, node.r, field("position"), 9125);
+    expect(position).toHaveBeenCalledExactlyOnceWith(9.125);
+    expect(fieldsOf(scene.native(video)).control).toBe("pause");
+    expect(() => scene.setPausedAudioSeek(video, 1)).toThrow("C31_AUDIO_SEEK");
+  });
+
+  it("seeks a paused Audio node through the SDK field when no component is registered", () => {
+    const scene = createScene();
+    const audio = scene.create("audio");
+    scene.setPausedAudioSeek(audio, 3);
+    expect(scene.native(audio).t).toBe("audio");
+    expect(fieldsOf(scene.native(audio)).seek).toBe(3);
   });
 
   it("commits a batch whose callback throws, keeping the changes made before the error", async () => {

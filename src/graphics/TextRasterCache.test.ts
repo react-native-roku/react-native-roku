@@ -80,6 +80,9 @@ it("preserves fractional logical font sizes with an integral native bitmap font"
   expect(Number.isInteger(spec.fontSize)).toBe(true);
   expect(spec.fontSize / spec.scale).toBeCloseTo(31.3);
   expect(Number.isInteger(spec.width) && Number.isInteger(spec.height)).toBe(true);
+  // Native code checks the face at the Label's size and measured line height,
+  // not at the scaled bitmap size, because fonts round metrics per size.
+  expect(spec).toMatchObject({ layoutSize: 31, layoutLineHeight: 10 });
 });
 
 it("shares portable bitmap leases in the bounded native raster owner", async () => {

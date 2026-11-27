@@ -4,10 +4,12 @@ const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
   cleanups: [] as Array<() => void>,
   textDisposed: vi.fn(),
+  invalidatePreparedFonts: vi.fn(),
   rasterDisposed: vi.fn(),
   factsDisposed: vi.fn(),
   serviceGate: undefined as Promise<void> | undefined,
-  factsGate: undefined as Promise<{ timeZone?: string }> | undefined,
+  factsGate: undefined as Promise<{ timeZone?: string; timezone?: string }> | undefined,
+  sdkTimeZone: undefined as string | undefined,
   effects: [] as Array<() => void>,
   suspend: undefined as object | undefined,
   resume: undefined as object | undefined,
@@ -47,7 +49,12 @@ vi.mock("@roku-sdk/runtime/lifecycle", () => ({
   }),
 }));
 vi.mock("@roku-sdk/runtime/audio-guide", () => ({ getAudioGuide: () => ({ say() {} }) }));
-vi.mock("@roku-sdk/runtime/device-info", () => ({ getDeviceInfo: () => null }));
+vi.mock("@roku-sdk/runtime/device-info", () => ({
+  getDeviceInfo: () =>
+    sdk.sdkTimeZone === undefined
+      ? null
+      : { model: "4850X", osVersion: { major: 16, minor: 0 }, timezone: sdk.sdkTimeZone },
+}));
 vi.mock("@roku-sdk/runtime/app-memory-monitor", () => ({ getAppMemoryMonitor: vi.fn() }));
 vi.mock("./SdkDeviceServices", () => ({
   createSdkDeviceServices: async () => {
@@ -71,6 +78,7 @@ vi.mock("./SdkDeviceFacts", () => ({
 }));
 vi.mock("./SdkTextMetrics", () => ({
   SdkTextMetrics: class {
+    invalidatePreparedFonts = sdk.invalidatePreparedFonts;
     dispose() {
       sdk.textDisposed();
     }
@@ -94,6 +102,7 @@ afterEach(async () => {
   sdk.keyHandlers.length = 0;
   sdk.serviceGate = undefined;
   sdk.factsGate = undefined;
+  sdk.sdkTimeZone = undefined;
   sdk.suspend = undefined;
   sdk.resume = undefined;
   vi.unstubAllGlobals();
@@ -105,6 +114,7 @@ function boot(
     mountError?: Error;
     publishSystem?: MountedRokuApplication["publishSystem"];
     remote?: MountedRokuApplication["remote"];
+    components?: Partial<Record<"SecureTextSocketTask" | "Audio", string>>;
   } = {},
 ) {
   const fetch = vi.fn(),
@@ -130,6 +140,7 @@ function boot(
       TextRasterTask: "RNRTextRasterTask",
       DeviceFacts: "RNRDeviceFacts",
       DeviceFactsTask: "RNRDeviceFactsTask",
+      ...behavior.components,
     },
     fonts: { defaultFamily: "Fixture", assets: { Fixture: "pkg:/font.ttf" } },
     viewport: { width: 1920, height: 1080 },
@@ -167,6 +178,30 @@ it("boots an offline SDK host with the documented firmware globals and waits for
   expect(state.dispose).toHaveBeenCalledOnce();
   expect(sdk.textDisposed).toHaveBeenCalledOnce();
   expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+});
+it("offers native secure text sockets only when their task is registered", async () => {
+  const plain = boot(Promise.resolve());
+  await vi.waitFor(() => expect(plain.mount).toHaveBeenCalledOnce());
+  expect(plain.mount.mock.calls[0][0].connectSecureTextSocket).toBeUndefined();
+  sdk.mounts.length = 0;
+  const sockets = boot(Promise.resolve(), {
+    components: { SecureTextSocketTask: "RNRSecureTextSocketTask", Audio: "RNRAudio" },
+  });
+  await vi.waitFor(() => expect(sockets.mount).toHaveBeenCalledOnce());
+  expect(typeof sockets.mount.mock.calls[0][0].connectSecureTextSocket).toBe("function");
+  expect(sockets.error).not.toHaveBeenCalled();
+  for (const components of [{ SecureTextSocketTask: "OtherSocket" }, { Audio: "Audio" }])
+    expect(() => boot(Promise.resolve(), { components })).toThrow(
+      "Native task registration differs",
+    );
+});
+it("publishes the observed SDK time zone when the device facts omit the wire field", async () => {
+  sdk.factsGate = Promise.resolve({ timezone: "US/Eastern" });
+  sdk.sdkTimeZone = "US/Eastern";
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(state.mount.mock.calls[0][0].system.getSnapshot().timeZone).toBe("US/Eastern");
+  expect(state.error).not.toHaveBeenCalled();
 });
 it("does not mount after shutdown while initial device observations are pending", async () => {
   let finish!: (value: { timeZone: string }) => void;
@@ -263,6 +298,10 @@ it("lifecycle publication resets repeated key phases and completes native acknow
   expect(state.publishSystem).toHaveBeenCalledWith({ appState: "background" });
   expect(state.publishSystem).toHaveBeenCalledWith({ appState: "active" });
   expect(sdk.completeSuspend).toHaveBeenCalledOnce();
+  expect(sdk.invalidatePreparedFonts).toHaveBeenCalledExactlyOnceWith();
+  expect(sdk.invalidatePreparedFonts.mock.invocationCallOrder[0]).toBeLessThan(
+    state.publishSystem.mock.invocationCallOrder[1],
+  );
   expect(sdk.completeResume).toHaveBeenCalledOnce();
 });
 

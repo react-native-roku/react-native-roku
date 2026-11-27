@@ -45,3 +45,50 @@ it("observes a started font wait when a later synchronous preparation prevents t
   expect(scene.nodes.size).toBe(1);
   expect(scene.listenerCount).toBe(0);
 });
+
+it("reprepares the current tree once when native layout loses a prepared font", async () => {
+  const scene = new RecordingSceneGraph(),
+    errors = vi.fn();
+  const lostFont = { message: "TypeError", stack: "Font is not yet loaded" };
+  let stale = false,
+    recovered = false;
+  const recoverReadiness = vi.fn((error: unknown) => {
+    recovered = error === lostFont;
+    return recovered;
+  });
+  const root = createNativeRoot(scene, {
+    onError: errors,
+    viewport: { width: 300, height: 100 },
+    text: {
+      prepare() {
+        if (recovered)
+          return Promise.resolve().then(() => {
+            stale = false;
+          });
+      },
+      metrics: () => ({
+        lineHeight: 20,
+        width() {
+          if (stale) throw lostFont;
+          return 48;
+        },
+      }),
+      recoverReadiness,
+    },
+  });
+  try {
+    root.render(createElement(Text, {}, "initial title"));
+    await root.whenCommitted();
+    stale = true;
+    root.render(createElement(Text, {}, "current title"));
+    await root.whenCommitted();
+    expect(recoverReadiness).toHaveBeenCalledExactlyOnceWith(lostFont);
+    expect(errors).not.toHaveBeenCalled();
+    expect([...scene.nodes.values()].find((node) => node.type === "label")?.fields.text).toBe(
+      "current title",
+    );
+  } finally {
+    root.unmount();
+  }
+  expect(scene.nodes.size).toBe(1);
+});

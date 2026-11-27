@@ -19,6 +19,8 @@ export interface SceneGraphPort {
   readonly root: SceneNodeRef;
   create(type: string): SceneNodeRef;
   set(node: SceneNodeRef, field: string, value: SceneValue): void;
+  /** Seek a paused Audio node without starting playback. Ports without it set `seek`. */
+  setPausedAudioSeek?(node: SceneNodeRef, seconds: number): void;
   insert(parent: SceneNodeRef, child: SceneNodeRef, before?: SceneNodeRef): void;
   remove(parent: SceneNodeRef, child: SceneNodeRef): void;
   subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener): () => void;

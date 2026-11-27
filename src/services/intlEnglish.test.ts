@@ -28,6 +28,38 @@ it("does not decode fallback collation tables when native Intl already works", a
   expect(decoded).toBe(0);
 });
 
+it("loads the missing collator on first use and reuses its constructor", async () => {
+  const code = await program;
+  const observed = runInNewContext(`delete Intl.Collator;
+    let largeDecodes=0;
+    const parse=JSON.parse;
+    JSON.parse=function(value,...args){if(typeof value==="string"&&value.length>100000)largeDecodes++;return parse(value,...args);};
+    ${code};
+    const pending=Object.getOwnPropertyDescriptor(Intl,"Collator");
+    const before=largeDecodes;
+    const Constructor=Intl.Collator;
+    const after=largeDecodes;
+    const english=new Constructor("en",{numeric:true,sensitivity:"base"});
+    const swedish=new Constructor("sv");
+    const resolved=Object.getOwnPropertyDescriptor(Intl,"Collator");
+    ({ deferred:typeof pending?.get==="function", before, firstLoad:after>before,
+      cached:Intl.Collator===Constructor&&largeDecodes===after,
+      descriptor:resolved.value===Constructor&&resolved.configurable&&resolved.writable&&!resolved.enumerable,
+      numeric:["item10","item2","item1"].sort(english.compare).join(","),
+      accent:english.compare("café","cafe")===0,
+      swedish:["ö","å","z","a","ä"].sort(swedish.compare).join(",") });`);
+  expect(observed).toEqual({
+    deferred: true,
+    before: 0,
+    firstLoad: true,
+    cached: true,
+    descriptor: true,
+    numeric: "item1,item2,item10",
+    accent: true,
+    swedish: "a,z,å,ä,ö",
+  });
+});
+
 it("fills a missing Intl runtime with actual number, calendar, collation and observed-zone behavior", async () => {
   const code = await program;
   const result = runInNewContext(`globalThis.Intl=undefined;${code};
