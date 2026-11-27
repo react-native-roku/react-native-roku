@@ -8,29 +8,56 @@ const sdkRequire = createRequire(
   resolve(packageRoot, "node_modules/@roku-sdk/tooling/package.json"),
 );
 const yaml = sdkRequire("js-yaml");
-test("CI qualifies both supported hosts and release workflow defaults to preparation", () => {
-  const read = (path) => yaml.load(readFileSync(resolve(packageRoot, path), "utf8"));
-  const ci = read(".github/workflows/ci.yml"),
-    release = read(".github/workflows/release.yml");
-  assert.deepEqual(ci.jobs.qualification.strategy.matrix.os, ["ubuntu-latest", "macos-latest"]);
-  assert.equal(ci.jobs.qualification.needs, "fast");
+const read = (path) => yaml.load(readFileSync(resolve(packageRoot, path), "utf8"));
+const runs = (job, text) => job.steps.some((step) => step.run?.includes(text));
+const uses = (job, action) => job.steps.some((step) => step.uses?.startsWith(action + "@"));
+
+test("CI runs the fast checks and coverage on standalone-main and pull requests", () => {
+  const ci = read(".github/workflows/ci.yml");
+  assert.deepEqual(ci.on.push.branches, ["standalone-main"]);
+  assert.ok("pull_request" in ci.on);
+  const { fast } = ci.jobs;
+  assert.equal(fast["runs-on"], "ubuntu-latest");
+  assert.ok(fast["timeout-minutes"] <= 10);
+  assert.ok(runs(fast, "pnpm check:fast"));
+  assert.ok(runs(fast, "pnpm test:coverage"));
   assert.ok(
-    ci.jobs.qualification.steps.some((step) =>
-      step.uses?.startsWith("browser-actions/setup-chrome@"),
+    fast.steps.some(
+      (step) => step.uses?.startsWith("actions/upload-artifact@") && step.with.path === "coverage/",
     ),
   );
-  assert.ok(
-    ci.jobs.qualification.steps.some((step) =>
-      step.run?.includes('pnpm check --archive="$PWD/.local/ci-qualification/runtime.tgz"'),
-    ),
-  );
-  assert.ok(
-    ci.jobs.qualification.steps.some(
-      (step) =>
-        step.uses?.startsWith("actions/upload-artifact@") &&
-        step.with.path === ".local/ci-qualification/",
-    ),
-  );
+  assert.ok(!runs(fast, "sudo rm -rf"), "Hosted runners have enough disk for the fast lane");
+});
+
+test("nightly runs every lane on both hosts plus the performance trend and parity", () => {
+  const { full, performance, parity } = read(".github/workflows/nightly.yml").jobs;
+  assert.deepEqual(full.strategy.matrix.os, ["ubuntu-latest", "macos-latest"]);
+  assert.ok(uses(full, "browser-actions/setup-chrome"));
+  assert.ok(runs(full, 'pnpm check --archive="$PWD/.local/ci-qualification/runtime.tgz"'));
+  const kept = full.steps.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+  assert.equal(kept.if, "failure()");
+  assert.match(kept.with.path, /\.local\/ci-qualification\//);
+  assert.match(kept.with.path, /scratch/);
+  assert.ok(runs(performance, "node scripts/host-performance.mjs"));
+  assert.ok(runs(performance, "--base-archive="));
+  assert.ok(uses(parity, "browser-actions/setup-chrome"));
+  assert.ok(runs(parity, "node scripts/qualify-core-ui.mjs"));
+});
+
+test("device smoke runs only on the lab runner with the device secrets", () => {
+  const workflow = read(".github/workflows/device-smoke.yml");
+  const { smoke } = workflow.jobs;
+  assert.deepEqual(smoke["runs-on"], ["self-hosted", "roku-lab"]);
+  assert.ok(workflow.on.schedule && "workflow_dispatch" in workflow.on);
+  assert.equal(workflow.concurrency["cancel-in-progress"], false);
+  const device = smoke.steps.find((step) => step.run?.includes("scripts/device-smoke.mjs"));
+  assert.equal(device.env.ROKU_HOST, "${{ secrets.ROKU_HOST }}");
+  assert.equal(device.env.ROKU_DEV_PASSWORD, "${{ secrets.ROKU_DEV_PASSWORD }}");
+  assert.ok(runs(smoke, 'react-native-roku.mjs" init'));
+});
+
+test("release workflow defaults to preparation", () => {
+  const release = read(".github/workflows/release.yml");
   const { prepare, stage } = release.jobs;
   assert.equal(release.on.workflow_dispatch.inputs["preparation-run"].required, false);
   assert.equal(prepare.if, "inputs.preparation-run == ''");
