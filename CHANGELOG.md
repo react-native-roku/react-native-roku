@@ -2,21 +2,109 @@
 
 ## Unreleased
 
-### Changed
+### Highlights
 
-- Focus presentation is now a stable API. `Pressable` takes
-  `tvFocusPresentation` (type `TVFocusPresentation`, exported from
-  `react-native-roku/react-native`): `{ label: { nativeID, text } }` moves a
-  title with focus, and the highlight colors are read from the style function.
-  `focusedColor` and `restingColor` are optional and are given together; they
-  replace the colors read from the style function. A label given without colors
-  now keeps the automatic highlight (before, an explicit prop turned it off).
-  `unstable_tvFocusPresentation` is deprecated: it takes the same value, keeps
-  working and logs one warning in a development build; it stays for at least one
-  more minor release. `TouchableOpacity` and `TouchableHighlight` do not take
-  the prop. New guide: [fast focus moves](docs/tv-focus-performance.md), with the
+Measured on a Roku Ultra 4850X (firmware 16.0.4, 1080p UI, SDK 2.19.1); the
+sections below give each change in full.
+
+- A focus key lights the new card in the first screen update. On the 24-card
+  shelf that update went from about 34 ms to about 6.4 ms (Solid: 5.1 ms), and
+  with `tvFocusPresentation` the title arrives with it: 7.1 ms for a one-line
+  title, 9.0 ms for a title that wraps to three lines and 13.1 ms for a move
+  that scrolls the list (Solid on the same screen: 9.0, 16.8 and 16.1 ms).
+- The time from key-down to the completed swap after a move's last native
+  update fell from 42.8 to 34.0 ms (median) on the 24-card shelf, and from
+  120.4 to 30.3 ms (median) and 256.1 to 156.9 ms (p95) on the 48-row image
+  catalog, measured from the start of the climb (0.3.0-alpha.0 plus the fixes
+  below). Solid measured 5.1 and 13.0 ms. Parity with Solid was not reached.
+- Rapid directions are no longer dropped while a slow render is in progress
+  (0.3.0-alpha.0 lost two of nine rapid Downs on the 72-card catalog).
+- The persistent layout tree matches a fresh tree in three cases where it
+  differed, and a channel stops its native tasks when it closes.
+- `tvFocusPresentation` is a stable `Pressable` prop with a
+  [guide](docs/tv-focus-performance.md); `unstable_tvFocusPresentation` is
+  deprecated. See [upgrading](docs/upgrading.md) for behaviour changes.
+
+### Added
+
+- `Pressable` takes `tvFocusPresentation` (type `TVFocusPresentation`, exported
+  from `react-native-roku/react-native`), a stable API: `{ label: { nativeID,
+text } }` moves a title with focus, and the highlight colors are read from the
+  style function. `TouchableOpacity` and `TouchableHighlight` do not take the
+  prop. New guide: [fast focus moves](docs/tv-focus-performance.md), with the
   exact conditions, the fallbacks, how to check them and the Roku Ultra
   measurements. The `catalog-presented` shelf workload uses the stable name.
+
+- A directional focus move now shows the highlight in its first native update
+  for a `Pressable` whose style is a function and whose focused and resting
+  results differ only in `backgroundColor`, without passing
+  `tvFocusPresentation`. The colors are read by calling the style
+  function with `{ focused: true, pressed: false }` and
+  `{ focused: false, pressed: false }` when the card becomes the source or the
+  target of a move, one extra call per card for a function that is new on each
+  render and none once the same function has been asked (a move between two
+  cards costs 2 extra calls, or 0 for stable functions). A card is skipped when
+  any other style key differs (size, border, scale, opacity), when the function
+  reads `hovered` or throws, when its background is not the plain generated
+  one, or when it passes the explicit prop, which still wins and is the only way
+  to present a title. The ordinary React render that follows owns the final
+  fields, and a focus request the device does not confirm restores them as
+  before. Style functions should be pure. The colors are kept for a card while
+  it renders the same style as when they were derived, so an inline style
+  function is asked once per card, not once per move; a card that renders a
+  different style is asked again. A Pressable render does no extra work for
+  this. The 250 ms timer that restores a presentation no longer starts a second
+  full commit while the input still waits for the device or another commit is
+  unfinished, which could delay the focus observation of the next queued key.
+  On a Roku Ultra the first screen update after a focus key on the 24-card
+  shelf went from about 34 ms to about 6.4 ms (Solid: 5.1 ms); the title, which
+  React still renders, arrives as before.
+
+- Early focus presentation (`tvFocusPresentation`) now also writes the
+  new title of a wrapping label: one with a fixed width and automatic height,
+  alone in the flow of a fixed-size box. The renderer lays the new text out
+  with the same text layout and fonts as the ordinary path and writes the text,
+  line count and new height in the same native transaction as the focus
+  request and the colours, so a multi-line title no longer waits for React's
+  render. It writes only when the result is exactly what React's commit will
+  write: the committed geometry must match the line count times the line
+  height, the label may set no layout style but its width, the box may not
+  align, wrap or reverse its content or hold another block in flow, and no
+  baseline alignment may sit above the label. Fonts that are not ready, raster
+  or shadow text and inline or nested text keep the ordinary path. React's
+  commit still owns the final fields, and a missing native focus observation
+  restores them as before. The key-time layout uses the same paragraph cache
+  as the commit, and keeps a title it laid out for the commit that follows, so
+  a new short title is laid out once per move instead of twice (a revisited
+  title costs no layout and no native width read). After a presentation the
+  commit applies fields to the stable tree, solves layout once, reads no text
+  from Roku and writes nothing native unless the view scrolls. The shelf
+  benchmark has a `catalog-presented` workload (the catalog with presentation
+  opted in) to measure it.
+
+- Early focus presentation now prepares the next move. After focus settles on
+  a card (the device reported it, no focus request or key is pending and no
+  commit is being prepared), the renderer lays out, in idle time, the
+  presentation title of each card an arrow key would reach, found the way a key
+  finds it from the committed placements. It waits 32 ms, then lays out one
+  neighbour (right, down, left, up) per timer turn, 4 ms apart, using the same
+  font, width, line height, line limit and layout call as the key-time
+  presentation, so the key finds the layout in the paragraph cache and reads no
+  text width from Roku. It only fills the cache: it writes no native field,
+  requests no focus and does not call application code. It covers only
+  neighbours with an explicit `label` that would be presented early, and a
+  title that is already cached costs nothing. Any key, focus request, commit,
+  change of observed focus, suspension or unmount cancels it, and the next
+  commit or focus observation starts it again. On the 24-card catalog replay of
+  14 moves, a key laid out and read nothing, where nine of the 14 moves laid
+  out a title at key time before. Not yet measured on a device.
+
+### Changed
+
+- `tvFocusPresentation`'s `focusedColor` and `restingColor` are optional and
+  are given together; they replace the colors read from the style function. A
+  label given without colors now keeps the automatic highlight (before, an
+  explicit prop turned it off).
 
 - When the device reports native focus, the application's focus and blur
   handlers still run at once, but React renders their updates afterwards,
@@ -112,30 +200,6 @@
   move from 35.0 to 31.8 ms and the 48-row catalog's from 32.0 to 30.2 ms
   (median of four and two launches each).
 
-- A directional focus move now shows the highlight in its first native update
-  for a `Pressable` whose style is a function and whose focused and resting
-  results differ only in `backgroundColor`, without passing
-  `unstable_tvFocusPresentation`. The colors are read by calling the style
-  function with `{ focused: true, pressed: false }` and
-  `{ focused: false, pressed: false }` when the card becomes the source or the
-  target of a move, one extra call per card for a function that is new on each
-  render and none once the same function has been asked (a move between two
-  cards costs 2 extra calls, or 0 for stable functions). A card is skipped when
-  any other style key differs (size, border, scale, opacity), when the function
-  reads `hovered` or throws, when its background is not the plain generated
-  one, or when it passes the explicit prop, which still wins and is the only way
-  to present a title. The ordinary React render that follows owns the final
-  fields, and a focus request the device does not confirm restores them as
-  before. Style functions should be pure. The colors are kept for a card while
-  it renders the same style as when they were derived, so an inline style
-  function is asked once per card, not once per move; a card that renders a
-  different style is asked again. A Pressable render does no extra work for
-  this. The 250 ms timer that restores a presentation no longer starts a second
-  full commit while the input still waits for the device or another commit is
-  unfinished, which could delay the focus observation of the next queued key.
-  On a Roku Ultra the first screen update after a focus key on the 24-card
-  shelf went from about 34 ms to about 6.4 ms (Solid: 5.1 ms); the title, which
-  React still renders, arrives as before.
 - When every layout change since the last calculation is inside a fixed-size
   box (numeric width and height, no percentages or auto margins; absolute, or
   in flow without flexGrow) or is a change to the box's own contents, Yoga now
@@ -148,6 +212,7 @@
   calculates from the root. On a Roku Ultra this cut the 24-card catalog's
   focus move from about 43 ms to about 37 ms (median of four launches each,
   key-down to completed swap).
+
 - During rapid single-row scrolling a FlatList may now leave its overscan up
   to half short (or long) before the next batch runs, so a run of moves shares
   one structural commit instead of one per move. The rows on screen and their
@@ -157,6 +222,7 @@
   catalog's time from key-down to the swap after a move's last native update
   went from about 120 ms to about 30 ms (median), and its worst move from
   about 255 ms to about 157 ms.
+
 - `Pressable` runs fewer hooks and allocates less on each render: its identity,
   latest-props holder and field objects live in one memo, an anonymous
   Pressable takes a counter-based id instead of calling `useId` on every
@@ -164,43 +230,12 @@
   instance. A 24-card focus move runs 205 hooks instead of 301 when the app is
   compiled. On a Roku Ultra the 24-card catalog's focus move went from about
   37 ms to about 34 ms.
-- Early focus presentation (`unstable_tvFocusPresentation`) now also writes the
-  new title of a wrapping label: one with a fixed width and automatic height,
-  alone in the flow of a fixed-size box. The renderer lays the new text out
-  with the same text layout and fonts as the ordinary path and writes the text,
-  line count and new height in the same native transaction as the focus
-  request and the colours, so a multi-line title no longer waits for React's
-  render. It writes only when the result is exactly what React's commit will
-  write: the committed geometry must match the line count times the line
-  height, the label may set no layout style but its width, the box may not
-  align, wrap or reverse its content or hold another block in flow, and no
-  baseline alignment may sit above the label. Fonts that are not ready, raster
-  or shadow text and inline or nested text keep the ordinary path. React's
-  commit still owns the final fields, and a missing native focus observation
-  restores them as before. The key-time layout uses the same paragraph cache
-  as the commit, and keeps a title it laid out for the commit that follows, so
-  a new short title is laid out once per move instead of twice (a revisited
-  title costs no layout and no native width read). After a presentation the
-  commit applies fields to the stable tree, solves layout once, reads no text
-  from Roku and writes nothing native unless the view scrolls. The shelf
-  benchmark has a `catalog-presented` workload (the catalog with presentation
-  opted in) to measure it.
-- Early focus presentation now prepares the next move. After focus settles on
-  a card (the device reported it, no focus request or key is pending and no
-  commit is being prepared), the renderer lays out, in idle time, the
-  presentation title of each card an arrow key would reach, found the way a key
-  finds it from the committed placements. It waits 32 ms, then lays out one
-  neighbour (right, down, left, up) per timer turn, 4 ms apart, using the same
-  font, width, line height, line limit and layout call as the key-time
-  presentation, so the key finds the layout in the paragraph cache and reads no
-  text width from Roku. It only fills the cache: it writes no native field,
-  requests no focus and does not call application code. It covers only
-  neighbours with an explicit `label` that would be presented early, and a
-  title that is already cached costs nothing. Any key, focus request, commit,
-  change of observed focus, suspension or unmount cancels it, and the next
-  commit or focus observation starts it again. On the 24-card catalog replay of
-  14 moves, a key laid out and read nothing, where nine of the 14 moves laid
-  out a title at key time before. Not yet measured on a device.
+
+### Deprecated
+
+- `unstable_tvFocusPresentation` is deprecated: it takes the same value as
+  `tvFocusPresentation`, keeps working and logs one warning in a development
+  build; it stays for at least one more minor release.
 
 ### Fixes
 
@@ -212,6 +247,7 @@
   each calculation that walks it, and baseline items are laid out again each
   time; layouts without baseline alignment or wrapped gaps do no other extra
   work.
+
 - Directions pressed while a focus move is still being rendered are no longer
   dropped when that render takes longer than 250 ms. The wait for the native
   focus observation now starts after the turn that sends the request. On a
