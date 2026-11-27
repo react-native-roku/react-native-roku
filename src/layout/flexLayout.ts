@@ -223,7 +223,7 @@ const YOGA_STYLE_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** Keys that only affect painting. Text measurement depends on every other text style. */
-const PAINT_STYLE_KEYS: ReadonlySet<string> = new Set([
+export const PAINT_STYLE_KEYS: ReadonlySet<string> = new Set([
   "opacity",
   "color",
   "backgroundColor",
@@ -306,6 +306,8 @@ interface LayoutRecord {
   written: number;
   /** The record was inside a display:none subtree at the last calculation. */
   hidden: boolean;
+  /** The node's own style has a gap, so its children carry gap margins. */
+  gapped: boolean;
   /** Old Yoga's cached layout of this node may not be a function of its
    * constraints alone: see {@link FlexLayoutTree.calculate}. */
   uncached: boolean;
@@ -353,15 +355,77 @@ export class FlexLayoutTree {
   private changed = false;
   private measure?: TextMeasure;
   private disposed = false;
+  /** Records whose rectangle changed in the last calculation. */
+  private moved = new Set<LayoutRecord>();
 
   constructor() {
     this.config.setPointScaleFactor(0);
     this.scratch = this.createNode();
   }
 
-  /** Whether Yoga measured this input's text for its current geometry. */
-  measured(input: LayoutInput): boolean {
-    return this.records.get(input.key ?? input)?.measured ?? false;
+  /** Whether Yoga measured this key's text for its current geometry. */
+  measured(key: object): boolean {
+    return this.records.get(key)?.measured ?? false;
+  }
+
+  /**
+   * Apply new styles and text to existing nodes, keeping the tree's structure,
+   * and recalculate. Returns the rectangles that changed, or undefined when a
+   * change needs a complete {@link layout} pass: an unknown node, a different
+   * viewport, a change between text and children, gap emulation around the
+   * node, or inherited Object.prototype fields.
+   */
+  update(
+    changes: readonly LayoutInput[],
+    viewport: { width: number; height: number },
+    measureText?: TextMeasure,
+  ): Map<object, LayoutRect> | undefined {
+    const root = this.root;
+    if (
+      this.disposed ||
+      !root ||
+      root.viewport?.width !== viewport.width ||
+      root.viewport?.height !== viewport.height ||
+      !hasOnlyBuiltinObjectPrototypeFields()
+    )
+      return undefined;
+    try {
+      this.pass++;
+      this.measure = measureText;
+      for (const input of changes) {
+        const record = this.records.get(input.key ?? input);
+        const { style } = input;
+        if (
+          !record ||
+          (record !== root && !record.parent) ||
+          (input.text != null) !== record.measuring ||
+          record.parent?.gapped ||
+          record.gapped ||
+          style.gap ||
+          style.rowGap ||
+          style.columnGap
+        )
+          return undefined;
+        record.input = { ...input, children: record.input.children };
+        if (!record.yogaStyle || !sameStyle(style, record.yogaStyle, notYogaKeys))
+          this.writeStyle(
+            record,
+            style,
+            record.gapMargins ?? noGapMargins,
+            undefined,
+            record.viewport,
+          );
+        if (input.text != null) this.updateMeasurement(record, record.input, false, false);
+      }
+      if (this.changed) this.calculate(viewport);
+      else this.moved.clear();
+      return new Map([...this.moved].map((record) => [record.key, record.rect!]));
+    } catch (error) {
+      this.clear();
+      throw error;
+    } finally {
+      this.measure = undefined;
+    }
   }
 
   layout(
@@ -439,6 +503,7 @@ export class FlexLayoutTree {
         written: 0,
         uncached: false,
         hidden: false,
+        gapped: false,
         direct: [],
         wrapped: [],
         inShim: false,
@@ -465,6 +530,7 @@ export class FlexLayoutTree {
     const wrapping =
       !!(authoredGap || authoredCrossGap) && style.flexWrap != null && style.flexWrap !== "nowrap";
     const wrapped = wrapping && input.text == null;
+    record.gapped = !!(authoredGap || authoredCrossGap);
     const container: WrappedGap | undefined = wrapped
       ? {
           gap: Number(authoredGap),
@@ -841,6 +907,7 @@ export class FlexLayoutTree {
 
   private calculate(viewport: { width: number; height: number }): void {
     const root = this.root!.node;
+    this.moved.clear();
     flexLayoutStatistics.solves++;
     // Yoga zeroes a display:none subtree but never lays it out. Its nodes can
     // stay dirty, which stops later dirty marks from reaching the root, so use
@@ -873,11 +940,13 @@ export class FlexLayoutTree {
     const relative = this.order.filter(
       (record) => record.uncached && record.parent && !hidden.has(record),
     );
-    for (const record of relative) if (record.written !== this.pass) this.invalidate(record);
+    // A style write marks a node dirty only when Yoga's style changed.
+    for (const record of relative) this.invalidate(record);
     root.calculateLayout(viewport.width, viewport.height, Yoga.DIRECTION_LTR);
     this.convergeWrappedPercentages(viewport, hidden, relative);
     for (const record of this.order) {
       if (hidden.has(record)) {
+        if (record.rect !== zeroRect) this.moved.add(record);
         record.rect = zeroRect;
         continue;
       }
@@ -891,8 +960,10 @@ export class FlexLayoutTree {
         previous.y !== y ||
         previous.width !== layout.width ||
         previous.height !== layout.height
-      )
+      ) {
         record.rect = { x, y, width: layout.width, height: layout.height };
+        this.moved.add(record);
+      }
     }
     this.changed = false;
   }

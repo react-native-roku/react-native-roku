@@ -1102,7 +1102,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
               element,
               style: captureLayoutStyle(input.style, element.type === "group"),
               text: input.text,
-              measured: layoutTree.measured(input),
+              measured: layoutTree.measured(element),
               lines: element.props.layout?.numberOfLines,
               children: input.children.map((child) => elements.get(child)!),
             }));
