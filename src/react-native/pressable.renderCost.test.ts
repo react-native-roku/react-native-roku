@@ -157,12 +157,13 @@ function measureFocusMoves(compiled: boolean) {
 }
 
 it.each([
-  // A Pressable runs 9 hooks per render (it ran 12 before its per-instance
-  // state moved into one memoized object). Uncompiled cards add 5 hooks for
-  // their label Text, and the rest is the parent and the selection label.
-  // Per move: 421 uncompiled and 301 compiled before, 349 and 229 now.
-  [false, 349],
-  [true, 229],
+  // A Pressable runs 8 hooks per render (it ran 12 before its per-instance
+  // state moved into one memoized object and its identity stopped using
+  // useId). Uncompiled cards add 5 hooks for their label Text, and the rest
+  // is the parent and the selection label. Per move: 421 uncompiled and 301
+  // compiled at first, 325 and 205 now.
+  [false, 325],
+  [true, 205],
 ])(
   "keeps the hooks and effects per focus move of 24 cards small (compiled %s)",
   async (compiled, hookBudget) => {

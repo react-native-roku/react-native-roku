@@ -115,3 +115,42 @@ it("rewrites the native focusable field when disabled toggles and back", async (
     f.dispose();
   }
 });
+
+it.each([false, true])(
+  "gives Pressables without a nativeID separate identities that keep working (StrictMode %s)",
+  async (strictMode) => {
+    const f = fixture(strictMode);
+    const pressed: string[] = [];
+    const handles: Array<NativeViewHandle | null> = [];
+    const card = (name: string) =>
+      h(
+        Pressable,
+        {
+          ref: (node: NativeViewHandle | null) => {
+            if (name === "a") handles.push(node);
+          },
+          onPress: () => pressed.push(name),
+        },
+        h(Text, null, name),
+      );
+    try {
+      f.root.render(strictMode ? h(StrictMode, null, card("a")) : card("a"));
+      await f.root.whenCommitted();
+      expect(f.input.targetCount).toBe(1);
+      const first = handles.filter(Boolean).at(-1)!;
+      expect(first.nativeID).toMatch(/^:rp\d+:$/);
+      f.input.observeFocus(first.nativeID, true);
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(pressed).toEqual(["a"]);
+      // Re-rendering keeps the same identity, so focus and the target survive.
+      f.root.render(strictMode ? h(StrictMode, null, card("a")) : card("a"));
+      await f.root.whenCommitted();
+      expect(handles.filter(Boolean).at(-1)).toBe(first);
+      expect(f.input.focusedID).toBe(first.nativeID);
+      expect(f.input.targetCount).toBe(1);
+    } finally {
+      f.dispose();
+    }
+  },
+);

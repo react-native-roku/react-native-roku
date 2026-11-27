@@ -621,7 +621,54 @@ function useLatestProps<T>(props: T): LatestProps<T> {
   return latest;
 }
 
-/** Registers the native remote target shared by Pressable and pressable Text. */
+/** Registers the native remote target shared by Pressable and pressable Text,
+ * and returns the function that removes it. */
+function registerPressTarget(
+  host: NativeHostContextValue,
+  input: NativeInput,
+  id: string,
+  nativeTag: number | null,
+  latest: { readonly props: PressHandlers },
+  setState?: Dispatch<SetStateAction<PressableState>>,
+): () => void {
+  const event = (): PressableEvent => ({
+    nativeEvent: {
+      target: nativeTag ?? undefined,
+      timestamp: Date.now(),
+    },
+  });
+  return input.register(id, {
+    tag: nativeTag ?? undefined,
+    enabled: () => {
+      const placement = host.placement(id);
+      return (
+        host.active &&
+        !!placement &&
+        placement.visible !== false &&
+        placement.modalBlocked !== true &&
+        !latest.props.disabled &&
+        latest.props.focusable !== false
+      );
+    },
+    focus(focused) {
+      setState?.((value) => (value.focused === focused ? value : { ...value, focused }));
+      if (focused) host.announceFocus(id);
+      host.dispatchFocus(id, focused);
+    },
+    pressed(pressed) {
+      setState?.((value) => (value.pressed === pressed ? value : { ...value, pressed }));
+      (pressed ? latest.props.onPressIn : latest.props.onPressOut)?.(event());
+    },
+    activate: () => latest.props.onPress?.(event()),
+    get longPress() {
+      return latest.props.onLongPress ? () => latest.props.onLongPress?.(event()) : undefined;
+    },
+    get longPressDelay() {
+      return latest.props.delayLongPress;
+    },
+  });
+}
+
 function usePressTarget(
   host: NativeHostContextValue,
   input: NativeInput,
@@ -630,45 +677,11 @@ function usePressTarget(
   latest: { readonly props: PressHandlers },
   setState?: Dispatch<SetStateAction<PressableState>>,
 ) {
-  useLayoutEffect(() => {
-    const event = (): PressableEvent => ({
-      nativeEvent: {
-        target: nativeTag ?? undefined,
-        timestamp: Date.now(),
-      },
-    });
-    return input.register(id, {
-      tag: nativeTag ?? undefined,
-      enabled: () => {
-        const placement = host.placement(id);
-        return (
-          host.active &&
-          !!placement &&
-          placement.visible !== false &&
-          placement.modalBlocked !== true &&
-          !latest.props.disabled &&
-          latest.props.focusable !== false
-        );
-      },
-      focus(focused) {
-        setState?.((value) => (value.focused === focused ? value : { ...value, focused }));
-        if (focused) host.announceFocus(id);
-        host.dispatchFocus(id, focused);
-      },
-      pressed(pressed) {
-        setState?.((value) => (value.pressed === pressed ? value : { ...value, pressed }));
-        (pressed ? latest.props.onPressIn : latest.props.onPressOut)?.(event());
-      },
-      activate: () => latest.props.onPress?.(event()),
-      get longPress() {
-        return latest.props.onLongPress ? () => latest.props.onLongPress?.(event()) : undefined;
-      },
-      get longPressDelay() {
-        return latest.props.delayLongPress;
-      },
-    });
+  useLayoutEffect(
+    () => registerPressTarget(host, input, id, nativeTag, latest, setState),
     // The handle, and with it the tag, only changes with the host or id.
-  }, [input, id, host, latest]);
+    [input, id, host, latest],
+  );
 }
 
 // Everything a Pressable keeps for one native identity, created together so a
@@ -677,6 +690,10 @@ function usePressTarget(
 type PressableInstance = ReturnType<typeof createNativeIdentity> & {
   readonly latest: LatestProps<PressableProps>;
   readonly input: NativeInput;
+  /** Layout effect that registers the remote target, built once. */
+  readonly register: () => () => void;
+  /** Passive effect that asks for the preferred focus, built once. */
+  readonly preferFocus: () => (() => void) | undefined;
   nativeProps?: PressableNativeProps;
   unfocusableNativeProps?: PressableNativeProps;
   output?: { readonly dependencies: unknown[]; readonly element: ReactElement };
@@ -686,14 +703,47 @@ interface PressableNativeProps {
   readonly events: Readonly<{ focusedChild: (value: unknown) => void }>;
 }
 
+// Pressables without a nativeID get a counter-based identity, which spares
+// every render a `useId` call. The colons keep it apart from authored IDs.
+let anonymousPressables = 0;
+const INITIAL_PRESSABLE_STATE: PressableState = {
+  pressed: false,
+  focused: false,
+  hovered: false,
+};
+
 function createPressableInstance(
   host: NativeHostContextValue,
   input: NativeInput,
-  id: string,
+  nativeID: string | undefined,
   props: PressableProps,
+  setState: Dispatch<SetStateAction<PressableState>>,
 ): PressableInstance {
+  const id = nativeID ?? `:rp${++anonymousPressables}:`;
   const latest: LatestProps<PressableProps> = { props, read: () => latest.props };
-  return { ...createNativeIdentity(host, id), latest, input };
+  const identity = createNativeIdentity(host, id);
+  // The handle, and with it the tag, only changes with the host or id.
+  const nativeTag = findNodeHandle(identity.handle);
+  return {
+    ...identity,
+    latest,
+    input,
+    register: () => registerPressTarget(host, input, id, nativeTag, latest, setState),
+    preferFocus: () => {
+      const { hasTVPreferredFocus, disabled, focusable } = latest.props;
+      if (!hasTVPreferredFocus || disabled || focusable === false) return;
+      let canceled = false;
+      void host.whenCommitted().then(
+        () => {
+          if (!canceled) host.requestFocus(id);
+        },
+        () => undefined,
+      );
+      return () => {
+        canceled = true;
+      };
+    },
+  };
 }
 
 /** The fields and events for one focusability, built once per instance. */
@@ -719,13 +769,28 @@ function pressableNativeProps(instance: PressableInstance, focusable: boolean) {
 const COMPILED_KEY_LIMIT = 12;
 const COMPILED_DEPENDENCIES = 8 + COMPILED_KEY_LIMIT;
 
+// Checking Object.prototype builds a list of its names, which every compiled
+// Pressable would repeat in a render pass. A clean result is kept until the
+// pass ends (a microtask), so an edit to Object.prototype is seen by the next
+// pass instead of by the next card in the same one.
+let prototypeVerified = false;
+function prototypeHasOnlyBuiltins(): boolean {
+  if (prototypeVerified) return true;
+  if (!hasOnlyBuiltinObjectPrototypeFields()) return false;
+  prototypeVerified = true;
+  void Promise.resolve().then(() => {
+    prototypeVerified = false;
+  });
+  return true;
+}
+
 function compiledPressableKeys(props: PressableProps, paint: LayoutStyle) {
   if (!usesScalarPressableStyle(paint) || typeof props.children === "function") return undefined;
   const keys = scalarPressableKeyOrder(props);
   return keys &&
     keys.length <= COMPILED_KEY_LIMIT &&
     Object.getPrototypeOf(props) === Object.prototype &&
-    hasOnlyBuiltinObjectPrototypeFields()
+    prototypeHasOnlyBuiltins()
     ? keys
     : undefined;
 }
@@ -842,18 +907,12 @@ export function Pressable(props: PressableProps) {
     input = host.input;
   if (!input)
     throw new RokuHostError("C07_INPUT_HOST", "Pressable requires a mounted native input port");
-  const [state, setState] = useState<PressableState>({
-    pressed: false,
-    focused: false,
-    hovered: false,
-  });
+  const [state, setState] = useState(INITIAL_PRESSABLE_STATE);
   const style = typeof props.style === "function" ? props.style(state) : props.style;
-  const reactId = useId();
-  const id = props.nativeID ?? reactId;
   const instance = useMemo(
-    () => createPressableInstance(host, input, id, props),
+    () => createPressableInstance(host, input, props.nativeID, props, setState),
     // The instance follows the host and ID; later props reach it through `latest`.
-    [host, id],
+    [host, props.nativeID],
   );
   const { latest, handle } = instance;
   // Only an effect publishes props, so an unfinished render cannot expose its
@@ -867,20 +926,13 @@ export function Pressable(props: PressableProps) {
   const nativeTag = findNodeHandle(handle);
   const focusable = !props.disabled && props.focusable !== false;
   const nativeProps = pressableNativeProps(instance, focusable);
-  usePressTarget(host, input, id, nativeTag, latest, setState);
-  useEffect(() => {
-    if (!props.hasTVPreferredFocus || props.disabled || props.focusable === false) return;
-    let canceled = false;
-    void host.whenCommitted().then(
-      () => {
-        if (!canceled) host.requestFocus(id);
-      },
-      () => undefined,
-    );
-    return () => {
-      canceled = true;
-    };
-  }, [host, id, props.hasTVPreferredFocus, props.disabled, props.focusable]);
+  useLayoutEffect(instance.register, [instance]);
+  useEffect(instance.preferFocus, [
+    instance,
+    props.hasTVPreferredFocus,
+    props.disabled,
+    props.focusable,
+  ]);
   const keys = compiledPressableKeys(props, paint);
   if (keys) {
     const cached = instance.output;
