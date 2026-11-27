@@ -88,7 +88,7 @@ it("cancels current and queued operations before a cleanup failure without reviv
   expect(() => port.dispose()).toThrow("Cleanup request failed");
   await expect(first).rejects.toThrow(/retired/);
   await expect(second).rejects.toThrow(/retired/);
-  listener(JSON.stringify({ id: old.id, uri: "tmp:/late.png" }));
+  listener(JSON.stringify({ id: old.id, version: 2, uri: "tmp:/late.png" }));
   port.dispose();
   expect(vi.getTimerCount()).toBe(0);
   expect(
@@ -122,8 +122,8 @@ it("releases a failed request's timer while its queued successor owns a differen
   const current = JSON.parse(String(boundary.fields.get("request"))),
     reply = boundary.fields.get("onReply") as (value: string) => void;
   expect(current.type).toBe("delete");
-  reply(JSON.stringify({ id: current.id - 1 }));
-  reply(JSON.stringify({ id: current.id }));
+  reply(JSON.stringify({ id: current.id - 1, version: 2 }));
+  reply(JSON.stringify({ id: current.id, version: 2 }));
   await second;
   expect(vi.getTimerCount()).toBe(0);
   port.dispose();
@@ -169,4 +169,100 @@ it("keeps raster requests on the physical font map captured by their transport",
     port.dispose();
     await expect(pending).rejects.toThrow(/retired/);
   }
+});
+
+const maskSpec = (width: number, height: number) => ({
+  fontFamily: "Body",
+  width,
+  height,
+  fontSize: 20,
+  lineHeight: 20,
+  commands: [{ text: "a", x: 0, y: 0 }],
+  inset: 0,
+  scale: 1,
+  color: "white",
+  shadowColor: "transparent",
+  shadowX: 0,
+  shadowY: 0,
+  shadowRadius: 0,
+});
+const base64 = (bytes: number[]) => Buffer.from(bytes).toString("base64");
+/** Waits for the queued request to reach the native field and returns it. */
+async function submitted() {
+  for (let step = 0; step < 4; step++) await Promise.resolve();
+  return JSON.parse(String(boundary.fields.get("request")));
+}
+const answer = (reply: Record<string, unknown>) =>
+  (boundary.fields.get("onReply") as (value: string) => void)(JSON.stringify(reply));
+
+it("sends the protocol version with every request and keeps id as the last key", async () => {
+  const port = fixture();
+  const pending = port.delete("tmp:/react-native-roku-text-fixture/text-1.png");
+  await submitted();
+  // Native code reads the id from the end of the raw text when a request does not parse.
+  expect(String(boundary.fields.get("request"))).toMatch(/,"version":2,"id":\d+\}$/);
+  port.dispose();
+  await expect(pending).rejects.toThrow(/retired/);
+});
+
+it("rejects a native error reply at once and runs the next request", async () => {
+  vi.useFakeTimers();
+  const port = fixture();
+  const failed = port.mask(maskSpec(1, 1)),
+    next = port.delete("tmp:/react-native-roku-text-fixture/text-1.png");
+  answer({ id: (await submitted()).id, version: 2, error: "Invalid native text command" });
+  await expect(failed).rejects.toThrow("[Roku C04_NATIVE_RASTER] Invalid native text command");
+  const second = await submitted();
+  expect(second.type).toBe("delete");
+  answer({ id: second.id, version: 2 });
+  await next;
+  // Neither request waited for its 20 second timeout.
+  expect(vi.getTimerCount()).toBe(0);
+  port.dispose();
+});
+
+it("rejects replies from native components built for another protocol version", async () => {
+  const port = fixture();
+  for (const version of [undefined, 1, 3]) {
+    const pending = port.mask(maskSpec(1, 1));
+    answer({ id: (await submitted()).id, version, format: "alpha8", pixels: base64([255]) });
+    await expect(pending).rejects.toThrow("C04_RASTER_PROTOCOL");
+  }
+  port.dispose();
+});
+
+it("accepts one-byte alpha masks and the four-byte RGBA fallback", async () => {
+  const port = fixture();
+  const alpha = port.mask(maskSpec(3, 1));
+  answer({
+    id: (await submitted()).id,
+    version: 2,
+    format: "alpha8",
+    pixels: base64([0, 128, 255]),
+  });
+  expect([...(await alpha)]).toEqual([0, 128, 255]);
+  const rgba = port.mask(maskSpec(2, 1));
+  answer({
+    id: (await submitted()).id,
+    version: 2,
+    format: "rgba8",
+    pixels: base64([255, 255, 255, 7, 255, 255, 255, 200]),
+  });
+  expect([...(await rgba)]).toEqual([7, 200]);
+  port.dispose();
+});
+
+it("rejects masks with an unknown format or the wrong length", async () => {
+  const port = fixture();
+  for (const [format, bytes] of [
+    ["alpha8", [1, 2]],
+    ["rgba8", [1, 2, 3]],
+    ["gray16", [1, 2, 3]],
+    [undefined, [1, 2, 3]],
+  ] as const) {
+    const pending = port.mask(maskSpec(3, 1));
+    answer({ id: (await submitted()).id, version: 2, format, pixels: base64([...bytes]) });
+    await expect(pending).rejects.toThrow("C04_RASTER_PIXELS");
+  }
+  port.dispose();
 });

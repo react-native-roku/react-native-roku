@@ -1,7 +1,7 @@
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
-import { transactionManager } from "@roku-sdk/common/transaction";
 import { RokuHostError } from "./sceneGraph.types";
+import { inSdkTransaction } from "./SdkTransaction";
 import type { SystemSnapshot } from "../react-native/NativeSystemState";
 
 /** Bounded raw DeviceInfo RPC. Codec policy lives in shared playback code. */
@@ -67,8 +67,7 @@ export class SdkDeviceFacts {
     });
   }
   private batch(work: () => void) {
-    transactionManager.startTransaction();
-    work();
+    inSdkTransaction(work);
   }
   probe(request: Readonly<Record<string, unknown>>): Promise<unknown> {
     const payload = JSON.stringify(request);
@@ -92,6 +91,8 @@ export class SdkDeviceFacts {
           }, 5000);
           this.current = { id, resolve, reject, timer };
           try {
+            // id stays the last key: native code reads it from the end of the
+            // raw text to answer a request it cannot parse.
             this.batch(() =>
               tmTransaction.setProperty(this.node, "request", JSON.stringify({ ...request, id })),
             );
