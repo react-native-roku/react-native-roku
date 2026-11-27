@@ -107,6 +107,22 @@
   from Roku and writes nothing native unless the view scrolls. The shelf
   benchmark has a `catalog-presented` workload (the catalog with presentation
   opted in) to measure it.
+- Early focus presentation now prepares the next move. After focus settles on
+  a card (the device reported it, no focus request or key is pending and no
+  commit is being prepared), the renderer lays out, in idle time, the
+  presentation title of each card an arrow key would reach, found the way a key
+  finds it from the committed placements. It waits 32 ms, then lays out one
+  neighbour (right, down, left, up) per timer turn, 4 ms apart, using the same
+  font, width, line height, line limit and layout call as the key-time
+  presentation, so the key finds the layout in the paragraph cache and reads no
+  text width from Roku. It only fills the cache: it writes no native field,
+  requests no focus and does not call application code. It covers only
+  neighbours with an explicit `label` that would be presented early, and a
+  title that is already cached costs nothing. Any key, focus request, commit,
+  change of observed focus, suspension or unmount cancels it, and the next
+  commit or focus observation starts it again. On the 24-card catalog replay of
+  14 moves, a key laid out and read nothing, where nine of the 14 moves laid
+  out a title at key time before. Not yet measured on a device.
 
 ### Fixes
 

@@ -94,12 +94,14 @@ type Step = {
   /** Counts for the key press and for React's commit after the observation. */
   key: Counts;
   catchUp: Counts;
+  /** Counts for the idle time after that commit, when `idle` was asked for. */
+  idle: Counts | undefined;
 };
 
 // One journey on one screen. Directional keys move focus the way the device
 // does: the renderer sends a native focus request, and the device later reports
 // which card has focus. Moves cover short and long titles and a scroll.
-async function journey(Screen: ComponentType) {
+async function journey(Screen: ComponentType, idle = false) {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput();
   // The device's text engine, with its width cache and paragraph cache.
@@ -147,9 +149,13 @@ async function journey(Screen: ComponentType) {
     const observed = snapshotCounts();
     input.observeFocus(idOf(scene.nodes.get(target!.node)!), true);
     await root.whenCommitted();
+    const catchUp = since(observed);
+    const quiet = snapshotCounts();
+    if (idle) await vi.advanceTimersByTimeAsync(500);
     steps.push({
       key: keyCounts,
-      catchUp: since(observed),
+      catchUp,
+      idle: idle ? since(quiet) : undefined,
       name: `${key} to ${idOf(scene.nodes.get(target!.node)!)}`,
       tree: numbered(generated, snapshot(scene.root)),
       early,
@@ -160,6 +166,7 @@ async function journey(Screen: ComponentType) {
   await root.whenCommitted();
   input.observeFocus("shelf-0", true);
   await root.whenCommitted();
+  if (idle) await vi.advanceTimersByTimeAsync(500);
   for (const key of [
     "right", // 1: long title after a short one
     "right", // 2
@@ -273,5 +280,44 @@ it("does no label work at key time for a screen that does not opt in", async () 
     expect(key.widthReads, name).toBe(0);
     expect(key.heightProbes, name).toBe(0);
     expect(key.yogaSolves, name).toBe(0);
+  }
+});
+
+it("lays the neighbours' titles out in idle time so no key lays one out", async () => {
+  vi.useFakeTimers();
+  try {
+    const unprefetched = await journey(presented.default);
+    const prefetched = await journey(presented.default, true);
+    for (const [index, expected] of unprefetched.entries()) {
+      const { name } = expected;
+      const { key, catchUp, idle } = prefetched[index];
+      // The same native tree after every move, with or without idle work.
+      expect(prefetched[index].tree, name).toEqual(expected.tree);
+      // Every move in the journey goes to a neighbour, so no key and no commit
+      // lays out or reads any text from Roku. Without prefetching only revisits
+      // are free.
+      expect(key.textLayouts, name).toBe(0);
+      expect(key.widthReads, name).toBe(0);
+      expect(catchUp.textLayouts, name).toBe(0);
+      expect(catchUp.widthReads, name).toBe(0);
+      // Idle time lays out at most the four neighbours' titles, and reads
+      // and writes nothing else natively.
+      expect(idle!.textLayouts, name).toBeLessThanOrEqual(4);
+      expect(idle!.fieldWrites, name).toBe(0);
+      expect(idle!.nativeBatches, name).toBe(0);
+      expect(idle!.yogaSolves, name).toBe(0);
+      // The work moved, it did not grow: a move costs no more layouts and
+      // native reads in total than before.
+      expect(idle!.textLayouts, name).toBeLessThanOrEqual(
+        unprefetched[index].key.textLayouts + unprefetched[index].catchUp.textLayouts + 4,
+      );
+    }
+    // Prefetching laid the long titles out in idle time.
+    expect(prefetched.reduce((total, { idle }) => total + idle!.textLayouts, 0)).toBeGreaterThan(0);
+    expect(prefetched.reduce((total, { idle }) => total + idle!.widthReads, 0)).toBeGreaterThan(0);
+    // Without idle time, a first visit to a long title laid it out at key time.
+    expect(unprefetched.some(({ key }) => key.textLayouts > 0)).toBe(true);
+  } finally {
+    vi.useRealTimers();
   }
 });

@@ -162,6 +162,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     inlineTextLines: (node) => inlineLines.get(node) ?? [],
     prepareFields: (tree, reactCommit, changes) => prepareFields(tree, reactCommit, changes),
     afterCommit(tree) {
+      // The idle layouts below were planned from the previous commit.
+      focus.cancelPrefetch();
       const plan = plans.get(tree);
       // A discarded or failed native commit never updates the committed layout.
       committed.walk = plan?.walk;
@@ -247,12 +249,17 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   const releaseEnvironment = bindNativeEnvironment(options);
   let releaseInput: (() => void) | undefined;
   let releaseNavigation: (() => void) | undefined;
+  let releaseKeys: (() => void) | undefined;
   try {
     releaseInput = options.input?.bindRenderer(root.runSync);
     releaseNavigation = options.input?.bindNavigation(focus.navigate);
+    releaseKeys = options.input?.subscribeActivity((kind) =>
+      kind === "key" ? focus.cancelPrefetch() : focus.schedulePrefetch(),
+    );
   } catch (error) {
     releaseInput?.();
     releaseNavigation?.();
+    releaseKeys?.();
     releaseEnvironment();
     throw error;
   }
@@ -289,6 +296,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         attempt(() => root.unmount(), false);
         cleanup.add(releaseInput);
         cleanup.add(releaseNavigation);
+        cleanup.add(releaseKeys);
         cleanup.add(releaseActivity);
         cleanup.add(releaseEnvironment);
         committed.placements.clear();

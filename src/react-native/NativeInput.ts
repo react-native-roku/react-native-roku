@@ -69,6 +69,7 @@ export class NativeInput {
   private selectDown = false;
   private blockedSelect = false;
   private renderer: ((work: () => void) => void) | undefined;
+  private readonly activityListeners = new Set<(kind: "key" | "focus") => void>();
   private navigation: ((direction: NativeDirection) => boolean) | undefined;
   isTargetEnabled(id: string): boolean {
     return this.targets.get(id)?.enabled() === true;
@@ -159,6 +160,32 @@ export class NativeInput {
   get focusRequestPending(): boolean {
     return this.requestedFocus !== null;
   }
+  /** True while a key, press or focus request is unfinished: a request waiting
+   * for the device, a recovery, queued keys or a held or pressed Select. */
+  get inputPending(): boolean {
+    return (
+      this.requestedFocus !== null ||
+      this.recovery !== null ||
+      this.queuedDirections.length > 0 ||
+      this.queuedSelect !== null ||
+      this.held !== null ||
+      this.selectDown ||
+      this.blockedSelect
+    );
+  }
+  /**
+   * Tells `listener` when a remote key arrives ("key", before it is handled) and
+   * after the observed focus changes ("focus"). The renderer uses it to do idle
+   * work only while the user is not pressing keys.
+   */
+  subscribeActivity(listener: (kind: "key" | "focus") => void): () => void {
+    this.assertActive();
+    this.activityListeners.add(listener);
+    return () => this.activityListeners.delete(listener);
+  }
+  private notifyActivity(kind: "key" | "focus"): void {
+    for (const listener of [...this.activityListeners]) listener(kind);
+  }
   get navigationFocusID(): string | null {
     return this.focused ?? this.recovery?.from ?? null;
   }
@@ -198,6 +225,7 @@ export class NativeInput {
   }
   observeFocus(id: string, focused: boolean): void {
     if (this.retired) return;
+    const observedRevision = this.focusRevision;
     let acknowledgedRevision: number | undefined;
     this.batch(() => {
       const target = this.targets.get(id);
@@ -239,6 +267,7 @@ export class NativeInput {
         target.focus(false);
       }
     });
+    if (this.focusRevision !== observedRevision && !this.retired) this.notifyActivity("focus");
     // Let the observed React state submit before replaying the next native
     // presentation. Its writes must not supersede the next prepared target.
     if (acknowledgedRevision === this.focusRevision && !this.retired) this.replayQueuedDirections();
@@ -260,6 +289,7 @@ export class NativeInput {
   }
   dispatch(event: NativeRemoteEvent): boolean {
     this.assertActive();
+    this.notifyActivity("key");
     if (!this.active) return false;
     if (directions.includes(event.key)) return this.dispatchDirection(event);
     if (event.key === "select" && this.queueSelect(event)) return true;
@@ -407,6 +437,7 @@ export class NativeInput {
     this.targets.clear();
     this.observers.clear();
     this.backHandlers.clear();
+    this.activityListeners.clear();
     this.focused = null;
     this.retireFocusRequest();
     this.recovery = null;
