@@ -44,12 +44,16 @@ export class ParagraphLayoutCache {
   private previous = new Map<string, Slot>();
   private readonly half: number;
   private retired = false;
-  /** Changes whenever the cache is emptied, so a layout started before the
-   * change is not stored after it. */
-  generation = 0;
+  private emptied = 0;
 
   constructor(capacity = cachedParagraphsPerFont) {
     this.half = Math.max(1, Math.ceil(capacity / 2));
+  }
+
+  /** Changes whenever the cache is emptied, so a layout started before the
+   * change is not stored after it. */
+  get generation(): number {
+    return this.emptied;
   }
 
   /** Number of stored layouts. */
@@ -116,7 +120,7 @@ export class ParagraphLayoutCache {
     fontLineHeight: number,
     layout: TextLayout,
   ): void {
-    if (this.retired || generation !== this.generation) return;
+    if (this.retired || generation !== this.emptied) return;
     const slot = this.current.get(text) ?? this.previous.get(text);
     if (typeof slot === "number" || slot === undefined) {
       if (slot !== SEEN_TWICE && !expensive) return;
@@ -141,7 +145,7 @@ export class ParagraphLayoutCache {
   }
 
   clear(): void {
-    this.generation++;
+    this.emptied++;
     this.current = new Map();
     this.previous = new Map();
   }
