@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Changed
+
+- When every layout change since the last calculation is inside a fixed-size
+  absolute box (numeric width and height, no margins or percentages) or is a
+  change to the box's own contents, Yoga now calculates from that box instead
+  of the root, and only that box's nodes are read back. A focus move that only
+  changes a title inside a fixed title frame lays out 2 nodes instead of the
+  whole screen's 56 on the 24-card catalog. Anything else, including a change
+  to a box's own style, still calculates from the root.
+
 ### Fixes
 
 - Directions pressed while a focus move is still being rendered are no longer

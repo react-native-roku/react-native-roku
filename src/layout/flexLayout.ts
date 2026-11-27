@@ -258,6 +258,15 @@ export const flexLayoutStatistics = {
   nodes: 0,
 };
 
+/** How much of the tree calculations covered, for tests and host benchmarks. */
+export const flexLayoutScope = {
+  /** Calculations that started below the root, at a layout boundary. */
+  boundarySolves: 0,
+  /** Records that calculations classified, solved and read back. A change
+   * confined to a fixed-size box counts only that box's subtree. */
+  scopeRecords: 0,
+};
+
 /** Margins that a parent's gap emulation adds to one child. */
 interface GapMargins {
   readonly edge?: Yoga.YogaEdge;
@@ -313,6 +322,11 @@ interface LayoutRecord {
   /** Old Yoga's cached layout of this node may not be a function of its
    * constraints alone: see {@link FlexLayoutTree.calculate}. */
   uncached: boolean;
+  /** A percentage in the node's own style, which resolves against its owner. */
+  percentage: boolean;
+  /** Position in the last layout order and the end of this node's subtree. */
+  index: number;
+  end: number;
   gapMargins?: GapMargins;
   viewport?: { readonly width: number; readonly height: number };
   /** Whether the record's own node was set up as a wrapped-gap container. */
@@ -359,6 +373,15 @@ export class FlexLayoutTree {
   private disposed = false;
   /** Records whose rectangle changed in the last calculation. */
   private moved = new Set<LayoutRecord>();
+  /**
+   * Records Yoga must lay out again, since the last calculation. The value is
+   * true when the change can alter the record's own size or position (a style
+   * write, a new node) and false when only its contents changed (children,
+   * text). See {@link FlexLayoutTree.boundaries}.
+   */
+  private dirt = new Map<LayoutRecord, boolean>();
+  /** Something changed that cannot be attributed to records: lay out from the root. */
+  private full = true;
 
   constructor() {
     this.config.setPointScaleFactor(0);
@@ -454,12 +477,17 @@ export class FlexLayoutTree {
       // changing an own property. Rewrite every style; Yoga ignores equal ones.
       const polluted = !hasOnlyBuiltinObjectPrototypeFields();
       const root = this.visit(input, noGapMargins, { ...viewport }, polluted, !!options.remeasure);
-      if (root.parent) this.detach(root);
+      if (root.parent) {
+        this.detach(root);
+        this.full = true;
+      }
       if (root !== this.root) {
         this.root = root;
         this.changed = true;
+        this.full = true;
       }
       this.sweep();
+      this.indexOrder();
       if (this.changed) this.calculate(viewport);
       const result = new Map<LayoutInput, LayoutRect>();
       for (const record of this.order) result.set(record.input, record.rect!);
@@ -505,6 +533,9 @@ export class FlexLayoutTree {
         written: 0,
         touched: 0,
         uncached: false,
+        percentage: false,
+        index: 0,
+        end: 0,
         hidden: false,
         gapped: false,
         direct: [],
@@ -515,7 +546,7 @@ export class FlexLayoutTree {
         measured: false,
       };
       this.records.set(key, record);
-      this.changed = true;
+      this.mark(record, true);
     }
     if (record.seen === this.pass)
       throw new RokuHostError("C03_LAYOUT_TREE", "A layout node cannot appear twice in one tree");
@@ -588,7 +619,7 @@ export class FlexLayoutTree {
       record.measuring = false;
       record.measured = false;
       record.measureInputs = undefined;
-      this.changed = true;
+      this.mark(record, true);
     }
 
     const relative = input.children.filter(
@@ -692,19 +723,20 @@ export class FlexLayoutTree {
     record.written = this.pass;
     record.touched = this.pass;
     const basis = style.flexBasis;
+    record.percentage = Object.getOwnPropertyNames(style).some((key) => {
+      const value = style[key];
+      return YOGA_STYLE_KEYS.has(key) && typeof value === "string" && value.endsWith("%");
+    });
     record.uncached =
       (basis != null && basis !== "auto") ||
       (typeof style.flex === "number" && style.flex > 0) ||
-      Object.getOwnPropertyNames(style).some((key) => {
-        const value = style[key];
-        return YOGA_STYLE_KEYS.has(key) && typeof value === "string" && value.endsWith("%");
-      });
+      record.percentage;
     // The copied style holds authored wrapped percentages again.
     if (record.parent)
       for (const entry of record.parent.percentages)
         if (entry.child === record) entry.applied = undefined;
     flexLayoutStatistics.styleWrites++;
-    this.changed = true;
+    this.mark(record, true);
   }
 
   private updateMeasurement(
@@ -743,7 +775,7 @@ export class FlexLayoutTree {
       record.measuring = true;
       record.measured = false;
       record.node.markDirty();
-      this.changed = true;
+      this.mark(record, true);
     }
     const previous = record.measureInputs;
     const same =
@@ -765,7 +797,7 @@ export class FlexLayoutTree {
       if (record.measured) {
         record.node.markDirty();
         record.measured = false;
-        this.changed = true;
+        this.mark(record, false);
       }
     }
   }
@@ -783,7 +815,7 @@ export class FlexLayoutTree {
         shim = record.shim = this.createNode();
         this.detachAll(record);
         node.insertChild(shim, 0);
-        this.changed = true;
+        this.mark(record, true);
       }
       if (!sameWrappedGap(record.shimStyle, container)) {
         const scratch = this.scratch;
@@ -802,7 +834,7 @@ export class FlexLayoutTree {
         scratch.setMargin(Yoga.EDGE_BOTTOM, -container.crossGap);
         shim.copyStyle(scratch);
         record.shimStyle = container;
-        this.changed = true;
+        this.mark(record, true);
       }
     } else if (record.shim) {
       this.detachAll(record);
@@ -811,11 +843,11 @@ export class FlexLayoutTree {
       shim.free();
       record.shim = undefined;
       record.shimStyle = undefined;
-      this.changed = true;
+      this.mark(record, true);
     }
     if (sameRecords(record.direct, direct) && sameRecords(record.wrapped, wrapped)) return;
     record.touched = this.pass;
-    this.changed = true;
+    this.mark(record, false);
     const offset = record.shim ? 1 : 0;
     this.reconcile(record, node, record.direct, direct, offset, false);
     if (record.shim) this.reconcile(record, record.shim, record.wrapped, wrapped, 0, true);
@@ -861,6 +893,7 @@ export class FlexLayoutTree {
     const parent = child.parent!;
     const owner = child.inShim ? parent.shim! : parent.node;
     owner.removeChild(child.node);
+    this.mark(parent, false);
     if (child.inShim) parent.wrapped = parent.wrapped.filter((entry) => entry !== child);
     else parent.direct = parent.direct.filter((entry) => entry !== child);
     child.parent = undefined;
@@ -881,6 +914,7 @@ export class FlexLayoutTree {
   }
 
   private release(record: LayoutRecord): void {
+    this.dirt.delete(record);
     for (const node of record.shim ? [record.shim, record.node] : [record.node]) {
       const parent = node.getParent();
       if (parent) parent.removeChild(node);
@@ -895,6 +929,7 @@ export class FlexLayoutTree {
     this.order = [];
     this.root = undefined;
     this.changed = true;
+    this.full = true;
     // Detach every child first so no freed node remains attached to an owner.
     for (const record of records) {
       for (const child of record.wrapped)
@@ -910,10 +945,98 @@ export class FlexLayoutTree {
     }
   }
 
+  /** Remember that Yoga has to lay this record out again. */
+  private mark(record: LayoutRecord, own: boolean): void {
+    this.changed = true;
+    this.dirt.set(record, own || this.dirt.get(record) === true);
+  }
+
+  /** Record each node's place in the layout order and where its subtree ends. */
+  private indexOrder(): void {
+    const { order } = this;
+    for (let index = 0; index < order.length; index++)
+      order[index].end = (order[index].index = index) + 1;
+    for (let index = order.length - 1; index > 0; index--) {
+      const record = order[index];
+      if (record.parent) record.parent.end = Math.max(record.parent.end, record.end);
+    }
+  }
+
+  /**
+   * Whether nothing inside this node can change its size or position: a
+   * visible, absolutely positioned node whose width and height are fixed
+   * numbers. An absolute node does not move its siblings and no ancestor reads
+   * its contents (baseline alignment skips absolute children). Percentages in
+   * its own style resolve against its owner, which a calculation started at the
+   * node does not know, so those are left to a calculation from the root.
+   * Old Yoga lays an absolute node out with its own size, margins included, as
+   * the owner size; {@link FlexLayoutTree.calculate} passes the same, which is
+   * only known for nodes without margins.
+   */
+  private isBoundary(record: LayoutRecord): boolean {
+    const style = record.input.style;
+    return (
+      !!record.parent &&
+      !record.hidden &&
+      !record.percentage &&
+      !record.uncached &&
+      style.position === "absolute" &&
+      style.display !== "none" &&
+      style.aspectRatio == null &&
+      record.gapMargins === noGapMargins &&
+      !Object.keys(EDGES).some((suffix) => style[`margin${suffix}`] != null) &&
+      Number.isFinite(style.width) &&
+      Number.isFinite(style.height)
+    );
+  }
+
+  /**
+   * The outermost boundaries that contain every change since the last
+   * calculation, or undefined when some change can reach beyond a boundary and
+   * the calculation must start at the root. A change to a node's own style may
+   * alter its size or position, so it needs a boundary above it; a change to its
+   * children or text only needs the node itself to be a boundary.
+   */
+  private boundaries(): LayoutRecord[] | undefined {
+    if (this.full || !this.dirt.size) return undefined;
+    const chosen = new Set<LayoutRecord>();
+    for (const [record, own] of this.dirt) {
+      let found: LayoutRecord | undefined;
+      for (let at = own ? record.parent : record; at; at = at.parent) {
+        if (this.dirt.get(at) !== true && this.isBoundary(at)) {
+          found = at;
+          break;
+        }
+      }
+      if (!found) return undefined;
+      chosen.add(found);
+    }
+    const sorted = [...chosen].sort((a, b) => a.index - b.index);
+    const outer: LayoutRecord[] = [];
+    let covered = 0;
+    for (const record of sorted) {
+      if (record.index < covered) continue;
+      outer.push(record);
+      covered = record.end;
+    }
+    // Boxes that together hold most of the tree save too little to be worth
+    // separate calculations.
+    let size = 0;
+    for (const record of outer) size += record.end - record.index;
+    return size * 4 > this.order.length * 3 ? undefined : outer;
+  }
+
   private calculate(viewport: { width: number; height: number }): void {
-    const root = this.root!.node;
+    const boundaries = this.boundaries();
     this.moved.clear();
     flexLayoutStatistics.solves++;
+    // A calculation from a boundary lays out only that node's subtree. Yoga
+    // keeps the nodes above it dirty, so a later calculation from the root
+    // lays them out again and sets the boundary's position then.
+    const scopes = boundaries
+      ? boundaries.map((boundary) => this.order.slice(boundary.index, boundary.end))
+      : [this.order];
+    if (boundaries) flexLayoutScope.boundarySolves += boundaries.length;
     // Yoga zeroes a display:none subtree but never lays it out. Its nodes can
     // stay dirty, which stops later dirty marks from reaching the root, so use
     // the zero geometry a fresh tree reports instead of Yoga's values.
@@ -923,34 +1046,15 @@ export class FlexLayoutTree {
     // subtree is laid out against sizes the cache does not compare.
     const absoluteText = new Set<LayoutRecord>();
     const underAbsolute = new Set<LayoutRecord>();
-    for (const record of this.order) {
-      if (
-        record.parent &&
-        (underAbsolute.has(record.parent) || record.parent.input.style.position === "absolute")
-      )
-        underAbsolute.add(record);
-      if (
-        record.measuring &&
-        record.measured &&
-        (underAbsolute.has(record) || record.input.style.position === "absolute")
-      )
-        absoluteText.add(record);
-      if (
-        record !== this.root &&
-        ((record.parent && hidden.has(record.parent)) || record.input.style.display === "none")
-      )
-        hidden.add(record);
-      // Zeroing also leaves a defined zero flex basis, which old Yoga keeps
-      // even when the node is dirty. Detaching resets a node's whole layout.
-      else if (record.hidden && record.parent) {
-        const owner = record.inShim ? record.parent.shim! : record.parent.node;
-        const index = record.inShim
-          ? record.parent.wrapped.indexOf(record)
-          : record.parent.direct.indexOf(record) + (record.parent.shim ? 1 : 0);
-        owner.removeChild(record.node);
-        owner.insertChild(record.node, index);
-      }
-      record.hidden = hidden.has(record);
+    for (const [position, scope] of scopes.entries()) {
+      flexLayoutScope.scopeRecords += scope.length;
+      const top = boundaries?.[position];
+      for (let up = top?.parent; up; up = up.parent)
+        if (up.input.style.position === "absolute") {
+          underAbsolute.add(top!);
+          break;
+        }
+      for (const record of scope) this.classify(record, hidden, absoluteText, underAbsolute);
     }
     // Old Yoga's cached layouts are not always a function of a node's
     // constraints: a definite flex basis (flex > 0 or an explicit basis) is kept
@@ -958,57 +1062,116 @@ export class FlexLayoutTree {
     // against owner sizes the cache does not compare. Marking such nodes dirty
     // resets both, so every calculation matches a fresh tree; all other cached
     // results depend only on constraints and are reused.
-    const relative = this.order.filter(
-      (record) =>
-        (record.uncached || absoluteText.has(record)) && record.parent && !hidden.has(record),
+    const relative = scopes.flatMap((scope) =>
+      scope.filter(
+        (record) =>
+          (record.uncached || absoluteText.has(record)) && record.parent && !hidden.has(record),
+      ),
     );
     // A style write marks a node dirty only when Yoga's style changed.
     for (const record of relative) this.invalidate(record);
     // The same reuse happens for measured text whose parent changed and is
     // laid out again with different constraints.
-    for (const record of this.order)
-      if (
-        record.measuring &&
-        record.measured &&
-        record.parent?.touched === this.pass &&
-        !hidden.has(record) &&
-        !absoluteText.has(record)
-      )
-        this.invalidate(record);
-    root.calculateLayout(viewport.width, viewport.height, Yoga.DIRECTION_LTR);
-    this.convergeWrappedPercentages(viewport, hidden, relative);
-    for (const record of this.order) {
-      if (hidden.has(record)) {
-        if (record.rect !== zeroRect) this.moved.add(record);
-        record.rect = zeroRect;
-        continue;
-      }
-      const layout = record.node.getComputedLayout();
-      const shim = record.inShim ? record.parent!.shim!.getComputedLayout() : undefined;
-      const x = layout.left + (shim?.left ?? 0),
-        y = layout.top + (shim?.top ?? 0);
-      const previous = record.rect;
-      if (
-        previous?.x !== x ||
-        previous.y !== y ||
-        previous.width !== layout.width ||
-        previous.height !== layout.height
-      ) {
-        record.rect = { x, y, width: layout.width, height: layout.height };
-        this.moved.add(record);
-      }
-    }
+    for (const scope of scopes)
+      for (const record of scope)
+        if (
+          record.measuring &&
+          record.measured &&
+          record.parent?.touched === this.pass &&
+          !hidden.has(record) &&
+          !absoluteText.has(record)
+        )
+          this.invalidate(record);
+    const solve = () => {
+      if (boundaries)
+        for (const boundary of boundaries)
+          // Old Yoga gives an absolute node its own size as the owner size.
+          boundary.node.calculateLayout(
+            boundary.input.style.width as number,
+            boundary.input.style.height as number,
+            Yoga.DIRECTION_LTR,
+          );
+      else this.root!.node.calculateLayout(viewport.width, viewport.height, Yoga.DIRECTION_LTR);
+    };
+    solve();
+    this.convergeWrappedPercentages(solve, scopes.flat(), hidden, relative);
+    // A boundary's own size and position cannot have changed. Yoga's copy of
+    // its position is not meaningful after a calculation that started there.
+    for (const scope of scopes)
+      for (const record of boundaries ? scope.slice(1) : scope) this.read(record, hidden);
     this.changed = false;
+    this.full = false;
+    this.dirt.clear();
+  }
+
+  /** Work out how the cache quirks and display:none apply to one record. */
+  private classify(
+    record: LayoutRecord,
+    hidden: Set<LayoutRecord>,
+    absoluteText: Set<LayoutRecord>,
+    underAbsolute: Set<LayoutRecord>,
+  ): void {
+    if (
+      record.parent &&
+      (underAbsolute.has(record.parent) || record.parent.input.style.position === "absolute")
+    )
+      underAbsolute.add(record);
+    if (
+      record.measuring &&
+      record.measured &&
+      (underAbsolute.has(record) || record.input.style.position === "absolute")
+    )
+      absoluteText.add(record);
+    if (
+      record !== this.root &&
+      ((record.parent && hidden.has(record.parent)) || record.input.style.display === "none")
+    )
+      hidden.add(record);
+    // Zeroing also leaves a defined zero flex basis, which old Yoga keeps
+    // even when the node is dirty. Detaching resets a node's whole layout.
+    else if (record.hidden && record.parent) {
+      const owner = record.inShim ? record.parent.shim! : record.parent.node;
+      const index = record.inShim
+        ? record.parent.wrapped.indexOf(record)
+        : record.parent.direct.indexOf(record) + (record.parent.shim ? 1 : 0);
+      owner.removeChild(record.node);
+      owner.insertChild(record.node, index);
+    }
+    record.hidden = hidden.has(record);
+  }
+
+  /** Copy Yoga's solved rectangle into the record, noting a change. */
+  private read(record: LayoutRecord, hidden: ReadonlySet<LayoutRecord>): void {
+    if (hidden.has(record)) {
+      if (record.rect !== zeroRect) this.moved.add(record);
+      record.rect = zeroRect;
+      return;
+    }
+    const layout = record.node.getComputedLayout();
+    const shim = record.inShim ? record.parent!.shim!.getComputedLayout() : undefined;
+    const x = layout.left + (shim?.left ?? 0),
+      y = layout.top + (shim?.top ?? 0);
+    const previous = record.rect;
+    if (
+      previous?.x !== x ||
+      previous.y !== y ||
+      previous.width !== layout.width ||
+      previous.height !== layout.height
+    ) {
+      record.rect = { x, y, width: layout.width, height: layout.height };
+      this.moved.add(record);
+    }
   }
 
   /** Percentages refer to the original content box, not the shim's extra
    * trailing gutter. Resolve those constraints and recalculate to convergence. */
   private convergeWrappedPercentages(
-    viewport: { width: number; height: number },
+    solve: () => void,
+    scope: readonly LayoutRecord[],
     hidden: ReadonlySet<LayoutRecord>,
     relative: readonly LayoutRecord[],
   ): void {
-    const percentages = this.order.flatMap((record) =>
+    const percentages = scope.flatMap((record) =>
       hidden.has(record) ? [] : record.percentages.map((entry) => ({ entry, parent: record.node })),
     );
     for (let pass = 0; percentages.length; pass++) {
@@ -1030,7 +1193,7 @@ export class FlexLayoutTree {
       if (pass >= 3)
         throw new RokuHostError("C03_WRAP_GAP", "Wrapped percentage constraints did not converge");
       for (const record of relative) this.invalidate(record);
-      this.root!.node.calculateLayout(viewport.width, viewport.height, Yoga.DIRECTION_LTR);
+      solve();
     }
   }
 

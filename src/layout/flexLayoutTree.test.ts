@@ -4,6 +4,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   FlexLayoutTree,
   calculateFlexLayout,
+  flexLayoutScope,
   flexLayoutStatistics,
   type LayoutInput,
   type LayoutRect,
@@ -68,11 +69,24 @@ const values: Record<string, readonly unknown[]> = {
   transform: [[{ scale: 1.1 }]],
 };
 // A few properties per node, like authored styles.
-const styles: fc.Arbitrary<LayoutStyle> = fc
+const sparse: fc.Arbitrary<LayoutStyle> = fc
   .uniqueArray(fc.constantFrom(...Object.keys(values)), { maxLength: 5 })
   .chain((keys) =>
     fc.record(Object.fromEntries(keys.map((key) => [key, fc.constantFrom(...values[key])]))),
   );
+// Fixed-size absolute boxes: the nodes a calculation can start from.
+const boxes: readonly LayoutStyle[] = [
+  { position: "absolute", width: 120, height: 44 },
+  { position: "absolute", width: 50, height: 20, overflow: "hidden" },
+  { position: "absolute", width: 120, height: 20, left: 5, top: 4 },
+];
+const box = fc.constantFrom(...boxes);
+// A box merged over random styles can still carry percentages, auto margins or
+// display:none, which must keep it from being a boundary.
+const styles: fc.Arbitrary<LayoutStyle> = fc.oneof(
+  { weight: 2, arbitrary: sparse },
+  { weight: 2, arbitrary: fc.tuple(sparse, box).map(([style, fixed]) => ({ ...style, ...fixed })) },
+);
 const property = fc.constantFrom(
   ...Object.entries(values).flatMap(([key, pool]) =>
     [...pool, undefined].map((value) => [key, value] as const),
@@ -118,18 +132,46 @@ const edit = fc.oneof(
   fc.record({ op: fc.constant("set" as const), target: fc.nat(), property }),
   fc.record({ op: fc.constant("set" as const), target: fc.nat(), property }),
   fc.record({ op: fc.constant("text" as const), target: fc.nat(), text: texts }),
+  fc.record({ op: fc.constant("text" as const), target: fc.nat(), text: texts }),
+  fc.record({ op: fc.constant("box" as const), target: fc.nat(), box }),
+  fc.record({
+    op: fc.constant("resize" as const),
+    target: fc.nat(),
+    width: fc.constantFrom(50, 120, 90),
+    height: fc.constantFrom(20, 44, 70),
+  }),
   fc.record({ op: fc.constant("insert" as const), target: fc.nat(), at: fc.nat(), child: shape }),
   fc.record({ op: fc.constant("remove" as const), target: fc.nat() }),
   fc.record({ op: fc.constant("move" as const), target: fc.nat(), at: fc.nat() }),
   fc.record({ op: fc.constant("metrics" as const), factor: fc.constantFrom(7, 9) }),
 );
 
-describe("persistent flex layout", () => {
-  it("matches a fresh Yoga tree across arbitrary sequences of edits", () => {
+/**
+ * Trees whose first child is a fixed-size absolute box around random content,
+ * next to a sibling. Most edits land inside the box, so most calculations start
+ * from it instead of the root.
+ */
+const boxedShapes: fc.Arbitrary<readonly Shape[]> = fc
+  .tuple(
+    fc.record({
+      style: fc.oneof(
+        box,
+        fc.tuple(sparse, box).map(([style, fixed]) => ({ ...style, ...fixed })),
+      ),
+      children: fc.array(shape, { minLength: 1, maxLength: 4 }),
+    }),
+    shape,
+  )
+  .map(([boxed, sibling]) => [boxed, sibling]);
+
+/** Applies edit sequences to a persistent tree and compares each result with a fresh tree. */
+function sequencesMatchFreshTrees(initials: fc.Arbitrary<readonly Shape[]>, runs: number) {
+  const boundarySolves = flexLayoutScope.boundarySolves;
+  {
     fc.assert(
-      fc.property(shape, fc.array(edit, { minLength: 1, maxLength: 12 }), (initial, edits) => {
+      fc.property(initials, fc.array(edit, { minLength: 1, maxLength: 12 }), (initial, edits) => {
         const tree = new FlexLayoutTree();
-        const root: Node = { key: {}, style: {}, children: [grow(initial)] };
+        const root: Node = { key: {}, style: {}, children: initial.map(grow) };
         let factor = 7;
         // Greedy word wrapping like layoutText: the width is the longest line.
         const measure: TextMeasure = (input, width) => {
@@ -199,6 +241,10 @@ describe("persistent flex layout", () => {
               const [key, value] = change.property;
               const { [key]: _, ...rest } = node.style;
               node.style = value === undefined ? rest : { ...rest, [key]: value };
+            } else if (change.op === "box") {
+              node.style = { ...node.style, ...change.box };
+            } else if (change.op === "resize") {
+              node.style = { ...node.style, width: change.width, height: change.height };
             } else if (change.op === "text") {
               if (node.text !== undefined) node.text = change.text;
             } else if (change.op === "insert") {
@@ -213,7 +259,11 @@ describe("persistent flex layout", () => {
             if (
               !check(
                 false,
-                change.op === "style" || change.op === "set" || change.op === "text"
+                change.op === "style" ||
+                  change.op === "set" ||
+                  change.op === "text" ||
+                  change.op === "box" ||
+                  change.op === "resize"
                   ? node
                   : undefined,
               )
@@ -226,10 +276,27 @@ describe("persistent flex layout", () => {
       }),
       // Pinned and bounded for CI. Unpinned campaigns of 350,000 sequences
       // matched fresh trees after the measurement-cache corrections.
-      { numRuns: 1500, seed: 20261126 },
+      { numRuns: runs, seed: 20261126 },
     );
+  }
+  return flexLayoutScope.boundarySolves - boundarySolves;
+}
+
+describe("persistent flex layout", () => {
+  it("matches a fresh Yoga tree across arbitrary sequences of edits", () => {
+    const boundarySolves = sequencesMatchFreshTrees(
+      shape.map((initial) => [initial]),
+      Number(process.env.RUNS ?? 1500),
+    );
+    // Some calculations must start at fixed-size boxes even in plain trees.
+    expect(boundarySolves).toBeGreaterThan(50);
     // About 2 s alone; generous for parallel full-suite runs.
-  }, 30_000);
+  }, 600_000);
+
+  it("matches a fresh Yoga tree when edits stay inside fixed-size boxes", () => {
+    const boundarySolves = sequencesMatchFreshTrees(boxedShapes, Number(process.env.RUNS ?? 1500));
+    expect(boundarySolves).toBeGreaterThan(500);
+  }, 600_000);
 
   it("writes only changed Yoga styles and measures only changed text", () => {
     const tree = new FlexLayoutTree();
