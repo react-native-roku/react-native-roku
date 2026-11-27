@@ -101,7 +101,11 @@ Release candidate `7db8a1b` (archive `391ff3e4`) against the champion
 The holdout endpoint is the first swap after the last SDK commit before the
 next key, so the gain is the complete state: its highlight and scroll now
 commit before React renders, and React's render has nothing left to write.
-Its p95 is one slow move per launch in both builds. Gates: smoke, images,
+Its p95 is one slow move per launch in both builds. Per move, the
+candidate is not faster everywhere: the first move that scrolls (Route 4)
+completes at 38–41 ms in three native applies against 27–30 ms in two, and the
+slow Route 6 move is 2–4 ms later; Routes 5, 7 and 8 complete 17–30 ms
+sooner. Gates: smoke, images,
 settings and the deep long route passed; the settings-storage gate timed out
 at its final relaunch, the device failure seen before, and is repeated on the
 merged release build.
