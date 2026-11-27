@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import {
-  calculateFlexLayout,
   FlexLayoutTree,
+  PAINT_STYLE_KEYS,
   type LayoutInput,
   type LayoutRect,
   type LayoutStyle,
@@ -16,9 +16,9 @@ import {
 import { PreparedFieldCache } from "../layout/preparedFields";
 import { layoutText, type RetainedFontMetrics } from "../layout/textLayout";
 import {
-  captureLayoutStyle,
+  captureStyle,
   hasOnlyBuiltinObjectPrototypeFields,
-  sameLayoutStyle,
+  sameStyle,
   type LayoutStyleSnapshot,
 } from "../layout/layoutReuse";
 import {
@@ -75,6 +75,9 @@ interface PlacementScroll {
 type PlacementParents = Map<SceneTreeElement, PlacementAncestor>;
 interface PlacementWalk {
   rectangles: ReadonlyMap<SceneTreeElement, LayoutRect>;
+  viewport: { readonly width: number; readonly height: number };
+  /** Props of every laid-out element when the walk was planned. */
+  snapshots: Map<SceneTreeElement, CommittedProps>;
   callbacks: readonly LayoutDelivery[];
   fields: Map<SceneTreeElement, SceneFields>;
   bases: Map<SceneTreeElement, SceneFields>;
@@ -85,31 +88,56 @@ interface PlacementWalk {
     labels: ReadonlyMap<SceneTreeElement, string>;
     visited: ReadonlySet<SceneTreeElement>;
     scrollChanges?: ReadonlyMap<SceneTreeElement, PlacementScroll>;
+    snapshots: ReadonlyMap<SceneTreeElement, CommittedProps>;
   };
   retained?: RetainedPlacement;
 }
 
-type LayoutDependency = {
-  element: SceneTreeElement;
-  style: LayoutStyleSnapshot;
-  text?: string;
-  measured: boolean;
-  lines: unknown;
-  children: readonly SceneTreeElement[];
-};
+interface CommittedProps {
+  readonly style?: LayoutStyleSnapshot;
+  readonly lines: unknown;
+}
+
+const noStyleKeys: ReadonlySet<string> = new Set();
+
+function snapshotOf(element: SceneTreeElement): CommittedProps {
+  return {
+    style: captureStyle((element.props.layout?.style ?? emptyStyle) as LayoutStyle, noStyleKeys),
+    lines: element.props.layout?.numberOfLines,
+  };
+}
+
+/** Inputs besides text and style that text measurement depends on. */
+function textMeasureKey(element: SceneTreeElement) {
+  const inline =
+    element.type === "multiStyleLabel" ||
+    element.type === "inlineText" ||
+    !!element.props.layout?.inlineRaster;
+  return {
+    type: element.type,
+    lines: element.props.layout?.numberOfLines,
+    raster: element.props.layout?.inlineRaster,
+    runs: inline ? inlineTextRuns(element) : undefined,
+  };
+}
+
+const isElement = (child: SceneTreeElement["children"][number]): child is SceneTreeElement =>
+  child.kind === "element";
+
+function sameFieldValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  return (
+    Array.isArray(a) &&
+    Array.isArray(b) &&
+    a.length === b.length &&
+    a.every((value, index) => Object.is(value, b[index]))
+  );
+}
 
 type LayoutDelivery = {
   id: string;
   rect: LayoutRect;
   callback: (event: unknown) => void;
-};
-
-type IsolatedLabel = {
-  element: SceneTreeElement;
-  index: number;
-  rect: LayoutRect;
-  text: string;
-  measured: boolean;
 };
 
 function sameRect(a: LayoutRect | undefined, b: LayoutRect): boolean {
@@ -125,96 +153,28 @@ interface RetainedPlacement {
 const emptyStyle: LayoutStyle = {};
 const fontStyleKeys = ["fontFamily", "fontSize", "fontStyle", "fontWeight", "fontVariant"] as const;
 
-function fixedLabel(dependency: LayoutDependency, style: LayoutStyle, committed?: LayoutRect) {
+/** A fixed-size label whose geometry Yoga produced without measuring its
+ * text, so new text needs no layout. */
+function textIndependentLabel(
+  label: SceneTreeElement,
+  style: LayoutStyle,
+  rect: LayoutRect,
+  measured: boolean,
+) {
   return (
-    dependency.element.type === "label" &&
-    dependency.text !== undefined &&
-    !dependency.measured &&
+    label.type === "label" &&
+    !measured &&
+    typeof style.width === "number" &&
+    style.width > 0 &&
     typeof style.height === "number" &&
     style.height > 0 &&
-    ((typeof style.width === "number" &&
-      style.width > 0 &&
-      (!committed || Object.hasOwn(style, "width"))) ||
-      // A retained Yoga solve can constrain the width through flex stretch.
-      // No measure call means glyphs did not contribute to that geometry.
-      (style.width == null &&
-        !!committed &&
-        Object.hasOwn(style, "height") &&
-        committed.width > 0 &&
-        committed.height === Math.fround(style.height) &&
-        hasOnlyBuiltinObjectPrototypeFields()))
+    rect.width === Math.fround(style.width) &&
+    rect.height === Math.fround(style.height)
   );
-}
-
-// A single child of a fixed absolute box can be laid out independently
-// when the rest of the layout inputs haven't changed.
-const isolatedBoxStyle = new Set([
-  "position",
-  "left",
-  "top",
-  "right",
-  "bottom",
-  "width",
-  "height",
-  "opacity",
-  "backgroundColor",
-]);
-
-function isolatedBox(style: LayoutStyle, rect: LayoutRect | undefined): rect is LayoutRect {
-  return (
-    !!rect &&
-    style.position === "absolute" &&
-    typeof style.width === "number" &&
-    typeof style.height === "number" &&
-    Math.fround(style.width) === rect.width &&
-    Math.fround(style.height) === rect.height &&
-    rect.width > 0 &&
-    rect.height > 0 &&
-    Object.getOwnPropertyNames(style).every((key) => isolatedBoxStyle.has(key))
-  );
-}
-
-const fixedWidthTextStyle = new Set([
-  "width",
-  "color",
-  "fontFamily",
-  "fontSize",
-  "fontStyle",
-  "fontWeight",
-  "fontVariant",
-  "lineHeight",
-  "letterSpacing",
-  "opacity",
-  "textAlign",
-  "textTransform",
-]);
-
-function intrinsicLabelRect(
-  input: LayoutInput,
-  before: LayoutRect,
-  measure: TextMeasure,
-): LayoutRect | undefined {
-  // A single fixed-width label in a default column has no flex, alignment,
-  // padding or margin constraints. Its auto height is its measured height.
-  const { width } = input.style;
-  if (
-    typeof width !== "number" ||
-    !Object.hasOwn(input.style, "width") ||
-    before.x !== 0 ||
-    before.y !== 0 ||
-    before.width <= 0 ||
-    Math.fround(width) !== before.width ||
-    !Object.getOwnPropertyNames(input.style).every((key) => fixedWidthTextStyle.has(key))
-  )
-    return undefined;
-  const text = measure(input, before.width, undefined);
-  const height = Math.fround(text.height);
-  if (!Number.isFinite(text.width) || text.width < 0 || !Number.isFinite(height)) return undefined;
-  return { ...before, height };
 }
 
 function retainPlacementInputs(
-  dependencies: readonly LayoutDependency[],
+  elements: Iterable<readonly [SceneTreeElement, LayoutStyle]>,
   bases: ReadonlyMap<SceneTreeElement, SceneFields>,
   preparedFields: PreparedFieldCache,
   text: RetainedFontMetrics,
@@ -222,8 +182,7 @@ function retainPlacementInputs(
   const readLineHeight = text.readRetainedFontLineHeight;
   if (!readLineHeight) return undefined;
   const fonts = new Map<SceneNodeRef, number>();
-  for (const dependency of dependencies) {
-    const { element } = dependency;
+  for (const [element, style] of elements) {
     const prepared = preparedFields.retained(element, bases.get(element));
     if (!prepared) return undefined;
     if (element.type !== "label") continue;
@@ -233,7 +192,7 @@ function retainPlacementInputs(
       !font ||
       lineHeight === undefined ||
       fontStyleKeys.some((key) => {
-        const value = dependency.style.values[key];
+        const value = style[key];
         return value != null && typeof value !== "string" && typeof value !== "number";
       })
     )
@@ -293,14 +252,6 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   // results for everything a commit leaves unchanged.
   const layoutTree = new FlexLayoutTree();
   const sceneKey = {};
-  let layoutCache:
-    | {
-        dependencies: LayoutDependency[];
-        rectangles: Map<SceneTreeElement, LayoutRect>;
-        width: number;
-        height: number;
-      }
-    | undefined;
   const inlineLines = new WeakMap<SceneTreeElement, readonly SceneFields[]>();
   let placements = new Map<string, NativePlacement>();
   let committedWalk: PlacementWalk | undefined;
@@ -383,7 +334,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   }
   const pending = new WeakMap<
     readonly SceneTreeElement[],
-    { entries: Map<string, NativePlacement>; local: boolean; isolated?: IsolatedLabel }
+    { entries: Map<string, NativePlacement>; local: boolean }
   >();
   const deliveries = new WeakMap<readonly SceneTreeElement[], LayoutDelivery[]>();
   const systemAllowsInput = () => {
@@ -428,7 +379,6 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       !from ||
       !to ||
       !committedWalk?.retained ||
-      !layoutCache ||
       rasterGeneration !== committedRasterGeneration ||
       opacityOverrides.size ||
       dimensionOverrides.size ||
@@ -465,17 +415,19 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     if (to.label) {
       const placement = placements.get(to.label.nativeID);
       const label = placement?.node;
-      const dependency = layoutCache.dependencies.find(({ element }) => element === label);
+      const committed = label && committedWalk.snapshots.get(label);
+      const rect = label && committedWalk.rectangles.get(label);
       const style = (label?.props.layout?.style ?? emptyStyle) as LayoutStyle;
       if (
         !label ||
         !placement ||
         placement.visible === false ||
         placement.modalBlocked ||
-        !dependency ||
-        !fixedLabel(dependency, style) ||
-        !sameLayoutStyle(style, dependency.style, false) ||
-        !Object.is(label.props.layout?.numberOfLines, dependency.lines)
+        !committed?.style ||
+        !rect ||
+        !sameStyle(style, committed.style, noStyleKeys) ||
+        !Object.is(label.props.layout?.numberOfLines, committed.lines) ||
+        !textIndependentLabel(label, style, rect, layoutTree.measured(label))
       )
         return false;
       const prepared = preparedFields.retained(label, committedWalk.bases.get(label));
@@ -488,7 +440,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         style,
         metrics,
         placement.local.width,
-        Number(dependency.lines ?? 0),
+        Number(committed.lines ?? 0),
       );
       writes.push({ node: label, fields: { text: planned.text, numLines: planned.lines.length } });
     }
@@ -724,16 +676,16 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       rasterLeases.set(tree, retained);
       const canRetainPlacement = () =>
         !opacityOverrides.size && !dimensionOverrides.size && !presentationOverrides.size;
-      const placementFor = (
-        rectangles: ReadonlyMap<SceneTreeElement, LayoutRect>,
-        scrollChanges?: Map<SceneTreeElement, PlacementScroll>,
-      ) => {
+      // Checks that a nonstructural React commit keeps every changed node's
+      // placement context, so the committed walk can be partly reused.
+      const placementFor = (scrollChanges?: Map<SceneTreeElement, PlacementScroll>) => {
         const previous = committedWalk;
         if (
           !previous ||
-          previous.rectangles !== rectangles ||
           !changes ||
           !canRetainPlacement() ||
+          previous.viewport.width !== options.viewport.width ||
+          previous.viewport.height !== options.viewport.height ||
           previous.callbacks.some(
             ({ id, rect }) => !sameRect(deliveredLayouts.get(id)?.local, rect),
           )
@@ -765,69 +717,127 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         }
         return previous;
       };
-      const retainedLayout = () => {
-        const settledLayout = layoutCache;
-        if (
-          !reactCommit ||
-          !changes ||
-          !settledLayout ||
-          settledLayout.width !== options.viewport.width ||
-          settledLayout.height !== options.viewport.height ||
-          fontStyleKeys.some((key) => Object.hasOwn(Object.prototype, key))
-        )
-          return undefined;
-        const scrollChanges = new Map<SceneTreeElement, PlacementScroll>();
-        const placement = placementFor(settledLayout.rectangles, scrollChanges);
-        const retained = placement?.retained;
-        if (!placement || !retained || retained.text !== options.text) return undefined;
-        const changedBases = new Set<SceneTreeElement>();
-        let textChange:
-          | { index: number; element: SceneTreeElement; input: LayoutInput & { text: string } }
-          | undefined;
-        for (const [index, dependency] of settledLayout.dependencies.entries()) {
-          const { element } = dependency;
-          const authored = element.props.layout;
-          const style = (authored?.style ?? emptyStyle) as LayoutStyle;
+      // Compares every committed layout element with its current props, which
+      // also catches styles mutated in place. Yoga sees layout changes through
+      // the persistent tree; field plans see the rest. zIndex and display also
+      // change native sibling order or visibility chains, which need a full walk.
+      const restyledNodes = (previous: PlacementWalk) => {
+        const restyled = new Set<SceneTreeElement>();
+        for (const [element, committed] of previous.snapshots) {
+          const style = (element.props.layout?.style ?? emptyStyle) as LayoutStyle;
           if (
-            !Object.is(authored?.numberOfLines, dependency.lines) ||
-            !sameLayoutStyle(style, dependency.style, element.type === "group")
+            committed.style &&
+            Object.is(element.props.layout?.numberOfLines, committed.lines) &&
+            sameStyle(style, committed.style, noStyleKeys)
+          )
+            continue;
+          if (
+            !committed.style ||
+            !Object.is(style.zIndex, committed.style.values.zIndex) ||
+            !Object.is(style.display, committed.style.values.display)
           )
             return undefined;
-          const base = placement.bases.get(element);
-          const opacity = typeof style.opacity === "number" ? style.opacity : undefined;
-          if (!Object.is(opacity, base?.opacity)) changedBases.add(element);
-          if (element.type !== "label" || !changes.has(element)) continue;
-          const text = labelText(element);
-          if (text === preparedFields.retained(element, base)?.content) continue;
+          restyled.add(element);
+        }
+        return restyled;
+      };
+      // The last text layout of each label measured in this pass. Field
+      // planning reuses it when Yoga settles on the measured width.
+      const measuredLabels = new Map<SceneTreeElement, MeasuredLabel>();
+      const measure: TextMeasure = (input, width) => {
+        const element = input.key as SceneTreeElement;
+        if (element.type === "inlineText")
+          return layoutInlineParagraph(
+            inlineTextRuns(element),
+            options.text,
+            width,
+            Number(element.props.layout?.numberOfLines ?? 0),
+          );
+        if (element.type === "multiStyleLabel" || element.props.layout?.inlineRaster)
+          return measureInlineText(
+            inlineTextRuns(element),
+            options.text,
+            width,
+            Number(element.props.layout?.numberOfLines ?? 0),
+            element.props.layout?.inlineRaster === true,
+          );
+        const metrics = options.text.metrics(input.style);
+        const result = layoutText(
+          input.text ?? "",
+          input.style,
+          metrics,
+          width,
+          Number(element.props.layout?.numberOfLines ?? 0),
+        );
+        measuredLabels.set(element, { width, lineHeight: metrics.lineHeight, layout: result });
+        return { width: result.width, height: result.height };
+      };
+      // A nonstructural React commit on a tree whose committed walk can be
+      // reused: send only changed styles and text to the persistent Yoga tree
+      // and walk only the changed nodes. Unchanged text needs no font
+      // preparation; its ready fonts are checked once instead.
+      const incremental = () => {
+        if (!reactCommit || !changes || !hasOnlyBuiltinObjectPrototypeFields()) return undefined;
+        const scrollChanges = new Map<SceneTreeElement, PlacementScroll>();
+        const previous = placementFor(scrollChanges);
+        const fonts = previous?.retained;
+        if (!previous || !fonts || fonts.text !== options.text) return undefined;
+        const restyled = restyledNodes(previous);
+        if (!restyled) return undefined;
+        const changedBases = new Set(restyled);
+        const updates: LayoutInput[] = [];
+        for (const element of previous.snapshots.keys()) {
+          const label = element.type === "label";
+          if (!restyled.has(element)) {
+            if (!label || !changes.has(element)) continue;
+            const base = previous.bases.get(element);
+            if (labelText(element) === preparedFields.retained(element, base)?.content) continue;
+          }
+          const style = (element.props.layout?.style ?? emptyStyle) as LayoutStyle;
+          const committed = previous.snapshots.get(element)!.style!;
+          if (label && restyled.has(element) && !sameStyle(style, committed, PAINT_STYLE_KEYS)) {
+            // A new text style can need a font that is not ready yet.
+            const preparation = options.text.prepare(style);
+            if (preparation) {
+              void preparation.catch(() => undefined);
+              return undefined;
+            }
+          }
           changedBases.add(element);
-          if (!fixedLabel(dependency, style, settledLayout.rectangles.get(element))) {
-            if (textChange) return undefined;
-            textChange = { index, element, input: { text, style, children: [] } };
+          updates.push({
+            key: element,
+            style,
+            children: [],
+            ...(label
+              ? {
+                  text: labelText(element),
+                  measureKey: textMeasureKey(element),
+                }
+              : {}),
+          });
+        }
+        for (const [font, height] of fonts.fonts)
+          if (!Object.is(fonts.readLineHeight(font), height)) return undefined;
+        const moved = layoutTree.update(updates, options.viewport, measure);
+        if (!moved) return undefined;
+        let rectangles: ReadonlyMap<SceneTreeElement, LayoutRect> = previous.rectangles;
+        if (moved.size) {
+          const changed = new Map(rectangles);
+          rectangles = changed;
+          for (const [key, rect] of moved) {
+            const element = key as SceneTreeElement;
+            // A moved container would also move its decorations and the
+            // world bounds of its subtree. Only leaves change in place.
+            if (!changed.has(element) || element.children.some(isElement)) return undefined;
+            changed.set(element, rect);
+            changedBases.add(element);
           }
         }
-        let box: { input: LayoutInput; rect: LayoutRect } | undefined;
-        if (textChange) {
-          const { element } = textChange;
-          const parent = placement.parents.get(element)?.parent;
-          const dependency = settledLayout.dependencies.find(({ element }) => element === parent);
-          if (
-            parent?.type !== "group" ||
-            dependency?.children.length !== 1 ||
-            dependency.children[0] !== element
-          )
-            return undefined;
-          const style = (parent.props.layout?.style ?? emptyStyle) as LayoutStyle;
-          const rect = settledLayout.rectangles.get(parent);
-          if (!isolatedBox(style, rect)) return undefined;
-          box = { input: { style, children: [textChange.input] }, rect };
-        }
-        for (const [font, height] of retained.fonts)
-          if (!Object.is(retained.readLineHeight(font), height)) return undefined;
-        return { changedBases, placement, layout: settledLayout, textChange, box, scrollChanges };
+        return { previous, rectangles, changedBases, restyled, scrollChanges };
       };
       // React owns structural edits. Validate authored geometry and live fonts
       // before retaining the committed placements of a nonstructural edit.
-      const settled = retainedLayout();
+      const settled = incremental();
       const inputs = new Map<SceneTreeElement, LayoutInput>();
       const elements = new Map<LayoutInput, SceneTreeElement>();
       const styles = new Map<SceneTreeElement, LayoutStyle>();
@@ -972,176 +982,43 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         if (retired || generation !== rasterGeneration)
           return new Map<SceneTreeElement, SceneFields>();
         const entries = [...inputs.entries()];
-        const measured = new Set<LayoutInput>();
-        const previousLayout = layoutCache;
-        let changedText: LayoutInput | undefined;
-        let changedTextIndex = -1;
-        let severalTextChanges = false;
-        const sameInputs =
-          !settled &&
-          reactCommit &&
-          reusableLayout &&
-          !preparations.length &&
-          previousLayout &&
-          previousLayout.width === options.viewport.width &&
-          previousLayout.height === options.viewport.height &&
-          entries.length === previousLayout.dependencies.length &&
-          entries.every(([element, input], index) => {
-            const previous = previousLayout.dependencies[index];
-            if (
-              input.text !== previous.text &&
-              !(
-                input.text !== undefined &&
-                fixedLabel(previous, input.style, previousLayout.rectangles.get(element))
-              )
-            ) {
-              severalTextChanges ||= changedText !== undefined;
-              changedText = input;
-              changedTextIndex = index;
-            }
-            return (
-              element === previous.element &&
-              input.children.length === previous.children.length &&
-              input.children.every(
-                (child, index) => elements.get(child) === previous.children[index],
-              ) &&
-              Object.is(element.props.layout?.numberOfLines, previous.lines) &&
-              sameLayoutStyle(input.style, previous.style, element.type === "group")
-            );
+        let rectangles: ReadonlyMap<SceneTreeElement, LayoutRect>;
+        let previous: PlacementWalk | undefined;
+        let restyled: ReadonlySet<SceneTreeElement> | undefined;
+        const canRetainWalk = settled
+          ? true
+          : reusableLayout &&
+            !preparations.length &&
+            !scrollPositionedByYoga &&
+            canRetainPlacement();
+        if (settled) {
+          rectangles = settled.rectangles;
+          previous = settled.previous;
+        } else {
+          const layout = layoutTree.layout(sceneInput!, options.viewport, measure, {
+            // Fonts that just became ready, or an explicit native refresh,
+            // can change metrics for unchanged text.
+            remeasure: !reactCommit || preparations.length > 0,
           });
-        const reuse = (settled && !settled.textChange) || (sameInputs && !changedText);
-        let measuredLabel: MeasuredLabel | undefined;
-        const measure: TextMeasure = (input, width) => {
-          measured.add(input);
-          const element = elements.get(input)!;
-          if (element.type === "inlineText")
-            return layoutInlineParagraph(
-              inlineTextRuns(element),
-              options.text,
-              width,
-              Number(element.props.layout?.numberOfLines ?? 0),
-            );
-          if (element.type === "multiStyleLabel" || element.props.layout?.inlineRaster)
-            return measureInlineText(
-              inlineTextRuns(element),
-              options.text,
-              width,
-              Number(element.props.layout?.numberOfLines ?? 0),
-              element.props.layout?.inlineRaster === true,
-            );
-          const metrics = options.text.metrics(input.style);
-          const result = layoutText(
-            input.text ?? "",
-            input.style,
-            metrics,
-            width,
-            Number(element.props.layout?.numberOfLines ?? 0),
-          );
-          // The retained font keeps glyph widths stable. Reuse the wrapped
-          // text only when Yoga commits exactly the measured constraint.
-          if (input === settled?.textChange?.input)
-            measuredLabel = { width, lineHeight: metrics.lineHeight, layout: result };
-          return { width: result.width, height: result.height };
-        };
-        let isolated: IsolatedLabel | undefined;
-        if (settled?.textChange && settled.box) {
-          const { element, index, input } = settled.textChange;
-          elements.set(input, element);
-          const previous = settled.layout.rectangles.get(element)!;
-          const rect =
-            intrinsicLabelRect(input, previous, measure) ??
-            calculateFlexLayout(settled.box.input, settled.box.rect, measure).get(input)!;
-          isolated = {
-            element,
-            index,
-            rect,
-            text: input.text,
-            measured: measured.has(input),
-          };
-        } else if (
-          sameInputs &&
-          options.text.preparedFieldFont &&
-          changedText?.text !== undefined &&
-          !severalTextChanges
-        ) {
-          const box = entries.find(
-            ([element, input]) =>
-              element.type === "group" &&
-              input.children.length === 1 &&
-              input.children[0] === changedText,
-          );
-          if (box) {
-            const [element, input] = box;
-            const rect = previousLayout!.rectangles.get(element);
-            if (isolatedBox(input.style, rect)) {
-              const solved = calculateFlexLayout(input, rect, measure);
-              isolated = {
-                element: elements.get(changedText)!,
-                index: changedTextIndex,
-                rect: solved.get(changedText)!,
-                text: changedText.text,
-                measured: measured.has(changedText),
-              };
+          rectangles = new Map(entries.map(([element, input]) => [element, layout.get(input)!]));
+          // A nonstructural commit whose geometry changed only in leaves can
+          // keep the committed placements and revalidate every field plan.
+          previous = canRetainWalk && reactCommit ? placementFor() : undefined;
+          restyled = previous && restyledNodes(previous);
+          if (!restyled) previous = undefined;
+          if (previous)
+            for (const [element, rect] of rectangles) {
+              const before = previous.rectangles.get(element);
+              if (!before || (!sameRect(before, rect) && element.children.some(isElement))) {
+                previous = undefined;
+                break;
+              }
             }
-          }
         }
-        const layout =
-          reuse || isolated
-            ? undefined
-            : layoutTree.layout(sceneInput!, options.viewport, measure, {
-                // Fonts that just became ready, or an explicit native refresh,
-                // can change metrics for unchanged text.
-                remeasure: !reactCommit || preparations.length > 0,
-              });
-        const reusedRectangles =
-          settled?.layout.rectangles ?? (reuse || isolated ? layoutCache!.rectangles : undefined);
-        if (layout) {
-          layoutCache = undefined;
-          if (reusableLayout && !preparations.length) {
-            const dependencies = entries.map(([element, input]) => ({
-              element,
-              style: captureLayoutStyle(input.style, element.type === "group"),
-              text: input.text,
-              measured: layoutTree.measured(element),
-              lines: element.props.layout?.numberOfLines,
-              children: input.children.map((child) => elements.get(child)!),
-            }));
-            if (dependencies.every((entry) => entry.style !== undefined))
-              layoutCache = {
-                dependencies: dependencies as LayoutDependency[],
-                rectangles: new Map(entries.map(([entry, input]) => [entry, layout.get(input)!])),
-                width: options.viewport.width,
-                height: options.viewport.height,
-              };
-          }
-        }
-        // An isolated solve changes one label's geometry. The other rectangles
-        // and field dependencies were validated against the previous layout.
-        const prepareNode = preparedFields.begin(
-          Boolean(reuse || isolated),
-          options.text,
-          isolated?.element,
-        );
-        const canRetainWalk = !!layoutCache && !scrollPositionedByYoga && canRetainPlacement();
-        const previous =
-          reusedRectangles && canRetainWalk
-            ? (settled?.placement ?? placementFor(reusedRectangles))
-            : undefined;
-        const retainedPlacement = previous?.retained;
-        const isolatedWalk = !!(
-          !settled &&
-          isolated &&
-          retainedPlacement &&
-          retainedPlacement.text === options.text &&
-          [...retainedPlacement.fonts].every(([font, height]) =>
-            Object.is(retainedPlacement.readLineHeight(font), height),
-          )
-        );
-        const sparseWalk = !!settled || isolatedWalk;
+        const prepareNode = preparedFields.begin(options.text);
+        const sparseWalk = !!settled;
         const bases = new Map<SceneTreeElement, SceneFields>();
-        const invalidatedBases = sparseWalk
-          ? (settled?.changedBases ?? new Set<SceneTreeElement>())
-          : undefined;
+        const invalidatedBases = settled?.changedBases;
         const visited = previous ? new Set<SceneTreeElement>() : undefined;
         const placementChanges = new Map<string, NativePlacement>();
         if (previous && visited && changes) {
@@ -1154,24 +1031,11 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
               current = previous.parents.get(current)?.parent;
             }
           };
-          if (sparseWalk) {
+          if (settled) {
             // React host props are current even when a sibling keeps its rectangle.
             // Only content and paint changes need the placement walk.
-            for (const node of settled?.changedBases ?? []) includeAncestry(node);
-            if (settled?.scrollChanges.size)
-              for (const node of settled.scrollChanges.keys()) includeAncestry(node);
-            for (const [node, input] of entries) {
-              const base = previous.bases.get(node);
-              const opacity =
-                typeof input.style.opacity === "number" ? input.style.opacity : undefined;
-              const textChanged =
-                node.type === "label" &&
-                input.text !== preparedFields.retained(node, base)?.content;
-              if (textChanged || !Object.is(opacity, base?.opacity)) {
-                invalidatedBases!.add(node);
-                includeAncestry(node);
-              }
-            }
+            for (const node of settled.changedBases) includeAncestry(node);
+            for (const node of settled.scrollChanges.keys()) includeAncestry(node);
             for (const node of changes) {
               if (
                 node.props.layout === plainBackgroundLayout ||
@@ -1200,17 +1064,12 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
                 });
               }
             }
-          } else for (const node of changes) includeAncestry(node);
-          if (!sparseWalk) {
+          } else {
+            for (const node of changes) includeAncestry(node);
             for (const [node, input] of entries) {
               // Other providers may replace fonts or change metrics without
               // a React mutation. Validate their normal field plans.
-              const fields = prepareNode(
-                node,
-                input.style,
-                node === isolated?.element ? isolated.rect : reusedRectangles!.get(node)!,
-                input.text,
-              );
+              const fields = prepareNode(node, input.style, rectangles.get(node)!, input.text);
               bases.set(node, fields);
               if (fields !== previous.bases.get(node)) includeAncestry(node);
             }
@@ -1395,11 +1254,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
                         ? thickness
                         : Math.max(0, parent.height - 2 * border),
                   }
-                : entry === isolated?.element
-                  ? isolated.rect
-                  : reusedRectangles
-                    ? reusedRectangles.get(entry)!
-                    : layout!.get(inputs.get(entry)!)!;
+                : rectangles.get(entry)!;
           const focusable = entry.props.fields?.focusable ?? entry.props.layout?.focusable;
           const base =
             bases.get(entry) ??
@@ -1410,8 +1265,12 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
               entry,
               styleFor(entry),
               solvedRect,
-              settled && entry.type === "label" ? labelText(entry) : inputs.get(entry)?.text,
-              entry === settled?.textChange?.element ? measuredLabel : undefined,
+              settled
+                ? entry.type === "label"
+                  ? labelText(entry)
+                  : undefined
+                : inputs.get(entry)?.text,
+              entry.type === "label" ? measuredLabels.get(entry) : undefined,
             );
           if (canRetainWalk) bases.set(entry, base);
           const native: Record<string, SceneValue> = {
@@ -1597,6 +1456,16 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
             native.visible = entry.props.layout.maskReadiness === true;
           // pointerEvents controls touch hit testing, not non-touch/TV focus.
           if (!visible && native.focusable === true) native.focusable = false;
+          // A retained walk skips unchanged descendants. When this node's own
+          // transform changed, their world bounds still move with it.
+          const before = previous?.fields.get(entry);
+          const moved =
+            !!previous &&
+            (!before ||
+              !sameFieldValue(before.translation, native.translation) ||
+              !sameFieldValue(before.scale, native.scale) ||
+              !sameFieldValue(before.rotation, native.rotation) ||
+              !sameFieldValue(before.scaleRotateCenter, native.scaleRotateCenter));
           fields.set(entry, native);
           if (typeof id === "string") {
             const global = affineBounds(world, rect.width, rect.height);
@@ -1662,7 +1531,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
                   paintPath,
                   index,
                   visible,
-                  scrolled || settled?.scrollChanges.has(entry),
+                  scrolled || moved || !!settled?.scrollChanges.has(entry),
                 );
         };
         for (const [index, entry] of tree.entries())
@@ -1746,7 +1615,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
             if (typeof id === "string" && !inside(id, modal.id) && native.focusable === true)
               fields.set(entry, { ...native, focusable: false });
           }
-        pending.set(tree, { entries: next, local, isolated });
+        pending.set(tree, { entries: next, local });
         deliveries.set(tree, callbacks);
         if (rasters.length) return Promise.all(rasters).then(() => fields);
         if (canRetainWalk) {
@@ -1754,7 +1623,17 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
             previous?.parents ?? indexPlacementParents(fields, !!options.text.preparedFieldFont);
           if (parents)
             placementWalks.set(tree, {
-              rectangles: layoutCache!.rectangles,
+              rectangles,
+              viewport: { ...options.viewport },
+              snapshots: settled
+                ? previous!.snapshots
+                : new Map(
+                    entries.map(([element]) => [
+                      element,
+                      (previous && !restyled!.has(element) && previous.snapshots.get(element)) ||
+                        snapshotOf(element),
+                    ]),
+                  ),
               callbacks,
               fields: fieldBase ?? fields,
               bases: sparseWalk ? previous!.bases : bases,
@@ -1766,19 +1645,22 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
                     labels: contentLabels!,
                     visited: visited!,
                     scrollChanges: settled?.scrollChanges,
+                    snapshots: new Map(
+                      [...settled!.restyled].map((element) => [element, snapshotOf(element)]),
+                    ),
                   }
                 : undefined,
               retained: sparseWalk
                 ? previous?.retained
                 : retainPlacementInputs(
-                    layoutCache!.dependencies,
+                    entries.map(([element, input]) => [element, input.style] as const),
                     bases,
                     preparedFields,
                     options.text,
                   ),
             });
         }
-        if ((reuse || sparseWalk) && changes) reuseSceneGeometry(fields, fieldBase);
+        if (previous && changes) reuseSceneGeometry(fields, fieldBase);
         return fields;
       };
       try {
@@ -1792,7 +1674,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       committedWalk = placementWalks.get(tree);
       // A discarded or failed native commit never updates the committed layout.
       if (committedWalk?.local) {
-        const { bases, labels, visited, scrollChanges } = committedWalk.local;
+        const { bases, labels, visited, scrollChanges, snapshots } = committedWalk.local;
+        for (const [node, snapshot] of snapshots) committedWalk.snapshots.set(node, snapshot);
         if (scrollChanges)
           for (const [node, scroll] of scrollChanges)
             Object.assign(committedWalk.parents.get(node)!, scroll);
@@ -1807,11 +1690,6 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       committedRasters = retained;
       for (const lease of retained) preparingRasters.delete(lease);
       const update = pending.get(tree);
-      if (update?.isolated && layoutCache) {
-        const { element, index, rect, text, measured } = update.isolated;
-        layoutCache.rectangles.set(element, rect);
-        layoutCache.dependencies[index] = { ...layoutCache.dependencies[index], text, measured };
-      }
       let rebuildTags = true;
       if (update?.local) {
         rebuildTags = false;
@@ -1995,7 +1873,6 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
           if (releaseActivity) pendingCleanup.add(releaseActivity);
           pendingCleanup.add(releaseEnvironment);
           placements.clear();
-          layoutCache = undefined;
           placedTags.clear();
           focusOverrides.clear();
           opacityOverrides.clear();

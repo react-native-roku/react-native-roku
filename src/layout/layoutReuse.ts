@@ -73,6 +73,7 @@ function same(left: unknown, right: unknown, depth = 0): boolean {
 export interface LayoutStyleSnapshot {
   readonly values: LayoutStyle;
   readonly count: number;
+  readonly ignored: Pick<ReadonlySet<string>, "has">;
 }
 function plainStyle(style: LayoutStyle) {
   const proto = Object.getPrototypeOf(style);
@@ -106,14 +107,21 @@ export function captureStyle(
     values[key] = item;
     count++;
   }
-  return { values, count };
+  return { values, count, ignored };
 }
+/** Compares a style with a snapshot on every key outside `ignored`. The
+ * snapshot may have been captured with fewer ignored keys. */
 export function sameStyle(
   style: LayoutStyle,
   captured: LayoutStyleSnapshot,
   ignored: Pick<ReadonlySet<string>, "has">,
 ): boolean {
   if (!plainStyle(style)) return false;
+  let expected = captured.count;
+  if (captured.ignored !== ignored) {
+    expected = 0;
+    for (const key in captured.values) if (!ignored.has(key)) expected++;
+  }
   let count = 0;
   for (const key of Object.getOwnPropertyNames(style)) {
     if (ignored.has(key)) continue;
@@ -125,23 +133,5 @@ export function sameStyle(
       return false;
     count++;
   }
-  return count === captured.count;
-}
-
-// Views paint their background after Yoga. Text metric providers may inspect
-// the complete text style, including its background.
-const viewPaint = new Set(["opacity", "backgroundColor"]);
-const textPaint = new Set(["opacity"]);
-export function captureLayoutStyle(
-  style: LayoutStyle,
-  view: boolean,
-): LayoutStyleSnapshot | undefined {
-  return captureStyle(style, view ? viewPaint : textPaint);
-}
-export function sameLayoutStyle(
-  style: LayoutStyle,
-  captured: LayoutStyleSnapshot,
-  view: boolean,
-): boolean {
-  return sameStyle(style, captured, view ? viewPaint : textPaint);
+  return count === expected;
 }

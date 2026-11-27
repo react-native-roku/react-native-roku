@@ -404,8 +404,11 @@ it.each([true, false])(
     try {
       await render("Short");
       const calculate = solveCounter();
+      const measures = flexLayoutStatistics.measures;
       await render("A much longer wrapping title with several words");
-      expect(calculate.calls).toBe(stableFont ? 0 : 1);
+      // One incremental Yoga solve that measures only the changed title.
+      expect(calculate.calls).toBe(1);
+      expect(flexLayoutStatistics.measures - measures).toBe(1);
       expect(layouts).toEqual([20, 80]);
       const independent = f.scene.snapshot();
       f.root.refreshNative();
@@ -801,8 +804,9 @@ it("matches full catalog layout across unseen titles and simultaneous React upda
 
   const full = await run(false);
   const result = await run(true);
+  // Every revision changes the title, so each one is one incremental solve.
   expect(full.inputSizes).toEqual([1, 1, 1, 1, 1]);
-  expect(result.inputSizes).toEqual([1, 0, 0, 1, 1]);
+  expect(result.inputSizes).toEqual([1, 1, 1, 1, 1]);
   expect(result.snapshots).toEqual(full.snapshots);
   expect(result.callbacks).toEqual(full.callbacks);
 });
@@ -853,7 +857,9 @@ it("combines a wrapping title with scroll placement and matches a full refresh a
     const verifyScroll = async (text: string, offset: number, height: number) => {
       calculate.clear();
       await render(text, offset);
-      expect(calculate.calls).toBe(0);
+      // The title's new text is one incremental Yoga solve; the scroll only
+      // moves retained placements.
+      expect(calculate.calls).toBe(1);
       expect(f.node("title").fields.height).toBe(height);
       expect(f.node("scroll").fields.translation).toEqual([0, 70 - offset]);
       card.current!.measureInWindow(measure);
