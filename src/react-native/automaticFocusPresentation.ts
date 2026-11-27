@@ -24,10 +24,14 @@ interface Answer {
   /** The style function last seen producing these samples. */
   style: StyleFunction;
   value: FocusPresentation | null;
-  /** The two styles the derivation saw. Absent when the function can never
-   * qualify (it reads `hovered` or throws), which stays true for any function. */
+  /** The two styles the derivation saw. Absent when the function reads
+   * `hovered` or threw, so no styles were compared. */
   focused?: LayoutStyle;
   resting?: LayoutStyle;
+  /** A call threw. Unlike reading `hovered`, which makes every function of this
+   * Pressable ineligible, a throw may belong to one render's data, so the next
+   * new style function is derived again. */
+  threw?: true;
 }
 
 const initialState: PressableState = { pressed: false, focused: false, hovered: false };
@@ -61,15 +65,18 @@ export function automaticFocusPresentation(
   const answer = source.answer;
   if (answer) {
     if (answer.style === style) return answer.value ?? undefined;
-    const { state } = source;
-    if (!answer.focused) return undefined;
-    if (
-      !state.pressed &&
-      !state.hovered &&
-      samePaintValue(source.paint, state.focused ? answer.focused : answer.resting)
-    ) {
-      answer.style = style;
-      return answer.value ?? undefined;
+    if (!answer.threw) {
+      const { state } = source;
+      // Reading `hovered` is permanent: the card never qualifies.
+      if (!answer.focused) return undefined;
+      if (
+        !state.pressed &&
+        !state.hovered &&
+        samePaintValue(source.paint, state.focused ? answer.focused : answer.resting)
+      ) {
+        answer.style = style;
+        return answer.value ?? undefined;
+      }
     }
   }
   const next = derive(style, source.paint, source.state);
@@ -119,6 +126,8 @@ function samePaintValue(a: unknown, b: unknown, depth = 0): boolean {
 /**
  * Qualifies only when the focused and resting styles are equal except for
  * `backgroundColor`, the function never reads `hovered`, and no call throws.
+ * Reading `hovered` rules the card out for good; a call that throws only rules
+ * out that function.
  */
 function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableState): Answer {
   readsHovered = false;
@@ -153,6 +162,6 @@ function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableSta
       }
     return { style, value, focused: focusedStyle, resting: restingStyle };
   } catch {
-    return { style, value: null };
+    return readsHovered ? { style, value: null } : { style, value: null, threw: true };
   }
 }
