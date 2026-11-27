@@ -647,6 +647,49 @@ describe("committed accessibility semantics (host contracts; firmware speech pen
     }
   });
 
+  it("announces already-focused content when the screen reader becomes available", async () => {
+    const f = fixture();
+    try {
+      f.system.publish({ screenReader: false, appState: "active" });
+      await f.render(
+        createElement(Pressable, {
+          nativeID: "focused",
+          accessibilityRole: "button",
+          accessibilityLabel: "Open Library",
+          onPress() {},
+        }),
+      );
+      f.focus("focused");
+      assertFocus();
+      expect(f.speech).toEqual([]);
+
+      f.system.publish({ screenReader: true });
+      f.system.publish({ screenReader: true });
+      assertFocus();
+      expect(f.speech).toEqual([{ message: "Open Library, button", queue: false }]);
+
+      f.system.publish({ screenReader: false, appState: "background" });
+      f.system.publish({ screenReader: true });
+      expect(f.speech).toHaveLength(1);
+      f.system.publish({ appState: "active" });
+      assertFocus();
+      expect(f.speech).toHaveLength(2);
+      expect(f.speech.at(-1)).toEqual({ message: "Open Library, button", queue: false });
+
+      f.system.publish({ screenReader: false, appState: "background" });
+      f.system.publish({ screenReader: true, appState: "active" });
+      assertFocus();
+      expect(f.speech).toHaveLength(3);
+      expect(f.speech.at(-1)).toEqual({ message: "Open Library, button", queue: false });
+    } finally {
+      f.dispose();
+    }
+
+    function assertFocus() {
+      expect(f.input.focusedID).toBe("focused");
+    }
+  });
+
   it("queues polite live updates, interrupts assertive ones, coalesces duplicates and retires removed regions", async () => {
     const f = fixture();
     const render = (value: string, busy = false, live: "polite" | "assertive" | "off" = "polite") =>

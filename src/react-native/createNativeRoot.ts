@@ -242,6 +242,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   syncActivity();
   const releaseActivity = options.system?.subscribe((event) => {
     if (event.type === "appState") syncActivity();
+    announcer.systemChanged(event);
   });
   return {
     render(element: ReactNode) {
