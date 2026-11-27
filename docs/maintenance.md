@@ -136,6 +136,9 @@ peer range that does not start there.
 
 ## Versions and releases
 
+The [stable release checklist](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/stable-release.md) lists the decisions and
+evidence that remain before a stable release.
+
 Before 1.0, a breaking change to a stable export bumps the minor version, and
 patch releases keep the documented behavior. Record changes in `CHANGELOG.md`.
 Every build a consumer adopts gets its own version (use prerelease versions such
