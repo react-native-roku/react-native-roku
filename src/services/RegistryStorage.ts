@@ -25,14 +25,16 @@ export class RegistryStorage implements DeviceStorage {
   ) {}
   read(section: string, key: string): Promise<string | null> {
     return this.enqueue(async () => {
-      const value = this.section(section).read(key);
+      const port = this.section(section);
+      if (!port.exists(key)) return null;
+      const value = port.read(key);
       return value == null ? null : section === "secure" ? this.codec().decode(value) : value;
     });
   }
   write(section: string, key: string, value: string | null): Promise<void> {
     return this.enqueue(async () => {
       const port = this.section(section),
-        previous = port.read(key);
+        previous = port.exists(key) ? port.read(key) : null;
       if (value === null && previous === null) return;
       let encoded = value;
       if (value !== null && section === "secure") encoded = await this.codec().encode(value);

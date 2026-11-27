@@ -14,7 +14,7 @@ const native = vi.hoisted(() => ({
 vi.mock("@roku-sdk/runtime/registry", () => ({
   getRegistry: async () => ({
     create: (section: string) => ({
-      read: (key: string) => native.values.get(`${section}/${key}`) ?? null,
+      read: (key: string) => native.values.get(`${section}/${key}`) ?? "",
       exists: (key: string) => native.values.has(`${section}/${key}`),
       write(key: string, value: string) {
         native.values.set(`${section}/${key}`, value);
@@ -73,12 +73,24 @@ it("keeps missing, empty and deleted values distinct across service instances an
   const first = await createSdkDeviceServices({ namespace: "first" });
   const other = await createSdkDeviceServices({ namespace: "other" });
   expect(await first.storage.read("secure", "key")).toBeNull();
+  expect(await first.storage.read("preferences", "key")).toBeNull();
+  expect(native.decrypt).not.toHaveBeenCalled();
+  await first.storage.write("preferences", "key", "");
+  expect(await first.storage.read("preferences", "key")).toBe("");
   await first.storage.write("secure", "key", "");
   expect(await other.storage.read("secure", "key")).toBeNull();
   const reopened = await createSdkDeviceServices({ namespace: "first" });
   expect(await reopened.storage.read("secure", "key")).toBe("");
   await reopened.storage.write("secure", "key", null);
   expect(await first.storage.read("secure", "key")).toBeNull();
+});
+
+it("restores an absent registry key after a failed first write", async () => {
+  const { storage } = await createSdkDeviceServices({ namespace: "fixture" });
+  native.flush.mockResolvedValueOnce(false);
+  await expect(storage.write("secure", "key", "new")).rejects.toThrow("C21_STORAGE_FLUSH");
+  expect(native.values.has("fixture-secure/key")).toBe(false);
+  expect(await storage.read("secure", "key")).toBeNull();
 });
 
 it("reads existing nonempty pdr1 credentials without rewriting them", async () => {
