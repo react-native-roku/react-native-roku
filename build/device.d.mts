@@ -23,6 +23,8 @@ export declare function createRokuDeviceClient(options: {
   terminate(): Promise<"terminated" | "not-running">;
   appInstalled(expectedName: string): Promise<boolean>;
   screenshot(password: string): Promise<{ data: Buffer; format: string }>;
+  install(archive: Uint8Array, password: string, options?: { timeoutMs?: number }): Promise<string>;
+  installerPage(password: string): Promise<string>;
 };
 export declare function captureRokuDiagnostics(
   host: string,

@@ -1,0 +1,80 @@
+name: Device smoke
+# Builds the hello-roku starter from this commit's packed archive and runs it on
+# the lab Roku: sideload, launch, key presses, screenshot check and a debug
+# console scan. Needs a self-hosted runner labelled roku-lab on the same network
+# as the device, with Node, pnpm, unzip and ffmpeg available.
+#
+# Secrets: ROKU_HOST (device address) and ROKU_DEV_PASSWORD (rokudev password).
+# Optional repository variables, all paths on the lab machine:
+#   ROKU_LEASE_DIR        lock directory shared with every other job using the device
+#   ROKU_SMOKE_REFERENCE  reference screenshot to compare against
+#   ROKU_ROLLBACK_ZIP     ZIP that is normally installed; reinstalled after the smoke
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+    inputs:
+      reference:
+        description: Reference screenshot path on the lab machine (blank uses ROKU_SMOKE_REFERENCE)
+        type: string
+        required: false
+      write_reference:
+        description: Save this run's screenshot as the reference instead of comparing
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: roku-lab-device-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: [self-hosted, roku-lab]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.23.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Build hello-roku from the packed archive
+        run: |
+          work="$RUNNER_TEMP/device-smoke"
+          rm -rf "$work"
+          mkdir -p "$work/unpacked"
+          pnpm pack --out "$work/react-native-roku.tgz"
+          tar -xzf "$work/react-native-roku.tgz" -C "$work/unpacked"
+          node "$work/unpacked/package/bin/react-native-roku.mjs" init "$work/hello-roku" \
+            --package="file:$work/react-native-roku.tgz"
+          cd "$work/hello-roku"
+          pnpm install
+          pnpm build
+      - name: Run the smoke on the device
+        env:
+          ROKU_HOST: ${{ secrets.ROKU_HOST }}
+          ROKU_DEV_PASSWORD: ${{ secrets.ROKU_DEV_PASSWORD }}
+          ROKU_LEASE_DIR: ${{ vars.ROKU_LEASE_DIR }}
+          ROKU_ROLLBACK_ZIP: ${{ vars.ROKU_ROLLBACK_ZIP }}
+          REFERENCE: ${{ inputs.reference || vars.ROKU_SMOKE_REFERENCE }}
+          WRITE_REFERENCE: ${{ inputs.write_reference }}
+        run: |
+          work="$RUNNER_TEMP/device-smoke"
+          args=(--zip="$work/hello-roku/dist/roku-app.zip" --output="$work/result"
+            --keys=Down,Select,Select --expect-text="Pressed 2 times")
+          if [[ -n "$REFERENCE" && "$WRITE_REFERENCE" == "true" ]]; then
+            args+=(--write-reference="$REFERENCE")
+          elif [[ -n "$REFERENCE" ]]; then
+            args+=(--reference="$REFERENCE")
+          else
+            echo "::notice::No reference screenshot configured; the screenshot is saved but not compared."
+          fi
+          if [[ -n "$ROKU_ROLLBACK_ZIP" ]]; then args+=(--rollback="$ROKU_ROLLBACK_ZIP"); fi
+          node scripts/device-smoke.mjs "${args[@]}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-smoke
+          path: ${{ runner.temp }}/device-smoke/result/
+          if-no-files-found: warn

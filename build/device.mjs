@@ -85,16 +85,16 @@ export function createRokuDeviceClient({
       throw Error("Unsupported qualification key");
     await request("/keypress/" + key, { method: "POST" });
   };
-  async function digest(path, options, password) {
+  async function digest(path, options, password, timeout = timeoutMs) {
     const url = new URL(path, installer);
     const challenge = await fetch(url, {
       ...options,
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeout),
     });
     if (challenge.ok) return challenge;
     if (challenge.status !== 401)
-      throw Error(`Developer screenshot endpoint returned ${challenge.status}`);
+      throw Error(`Developer installer ${path} returned ${challenge.status}`);
     const header = challenge.headers.get("www-authenticate") ?? "";
     const fields = Object.fromEntries(
       [...header.matchAll(/([a-z]+)=(?:"([^"]*)"|([^, ]+))/gi)].map((match) => [
@@ -148,15 +148,36 @@ export function createRokuDeviceClient({
       ...options,
       headers: { ...options.headers, Authorization: authorization },
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeout),
     });
     if (!result.ok)
-      throw Error(`Developer screenshot authentication/request failed (${result.status})`);
+      throw Error(`Developer installer ${path} authentication/request failed (${result.status})`);
     return result;
   }
+  const requirePassword = (password, action) => {
+    if (!password) throw Error(`Set ROKU_DEV_PASSWORD in the environment to ${action}`);
+  };
+  /** Sideload a channel ZIP through the developer installer and return its HTML reply. */
+  async function install(archive, password, { timeoutMs: uploadTimeoutMs = 120000 } = {}) {
+    requirePassword(password, "sideload a channel");
+    const form = new FormData();
+    form.append("mysubmit", "Install");
+    form.append("archive", new Blob([archive], { type: "application/zip" }), "channel.zip");
+    form.append("passwd", "");
+    const html = await (
+      await digest("/plugin_install", { method: "POST", body: form }, password, uploadTimeoutMs)
+    ).text();
+    const failure = /Install Failure[^<]*/i.exec(html);
+    if (failure) throw Error(`Developer installer refused the channel: ${failure[0].trim()}`);
+    return html;
+  }
+  /** Read the developer installer page, which names the installed ZIP's MD5 and size. */
+  async function installerPage(password) {
+    requirePassword(password, "read the developer installer");
+    return (await digest("/plugin_install", {}, password)).text();
+  }
   async function screenshot(password) {
-    if (!password)
-      throw Error("Set ROKU_DEV_PASSWORD in the environment to collect a developer screenshot");
+    requirePassword(password, "collect a developer screenshot");
     const form = new FormData();
     form.append("mysubmit", "Screenshot");
     form.append("archive", "");
@@ -182,6 +203,8 @@ export function createRokuDeviceClient({
     query,
     keypress,
     screenshot,
+    install,
+    installerPage,
     launch: async () => {
       await request("/launch/dev", { method: "POST" });
     },
