@@ -33,15 +33,13 @@ export { PanResponder } from "./panResponder";
 export { ActivityIndicator } from "./activityIndicator";
 export { TextInput } from "./textInput";
 export { Modal } from "./modal";
-export {
-  VirtualizedList,
-  Switch,
-  TouchableHighlight,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  StatusBar,
-  KeyboardAvoidingView,
-} from "./unsupported";
+export { TouchableHighlight, TouchableOpacity, TouchableWithoutFeedback } from "./touchables";
+export type {
+  TouchableHighlightProps,
+  TouchableOpacityProps,
+  TouchableWithoutFeedbackProps,
+} from "./touchables";
+export { VirtualizedList, Switch, StatusBar, KeyboardAvoidingView } from "./unsupported";
 export {
   Platform,
   NativeModules,

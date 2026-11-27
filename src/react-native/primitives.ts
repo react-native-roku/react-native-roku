@@ -1,6 +1,8 @@
 import {
+  createContext,
   createElement,
   forwardRef,
+  useContext,
   useId,
   useImperativeHandle,
   useInsertionEffect,
@@ -9,11 +11,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type Dispatch,
   type ForwardedRef,
   type ForwardRefExoticComponent,
   type ReactNode,
   type ReactElement,
   type RefAttributes,
+  type SetStateAction,
   Children,
   isValidElement,
 } from "react";
@@ -40,12 +44,9 @@ import {
 } from "./nativeViewHandle";
 import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
 import { hasRoundedCorners, uniformBorder, type NativeGraphics } from "../graphics/surfaces";
-import {
-  scalarPressableKeyOrder,
-  usesScalarPressableStyle,
-  type CompiledPressableKeys,
-} from "./compilerPressable";
+import { scalarPressableKeyOrder, usesScalarPressableStyle } from "./compilerPressable";
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
+import type { NativeInput } from "./NativeInput";
 import { normalizeAccessibility, type AccessibilityProps } from "./accessibility";
 
 // SceneGraph host names are strings outside React's DOM JSX namespace.
@@ -116,7 +117,14 @@ interface NativeTextProps extends NativeElementProps {
   readonly numberOfLines?: number;
   readonly allowFontScaling?: boolean;
   readonly ellipsizeMode?: "tail" | "head" | "middle" | "clip";
-  readonly onPress?: () => void;
+  /** Pressable text: a top-level Text with onPress or onLongPress becomes a
+   * focus target and activates on Select, like Pressable. */
+  readonly disabled?: boolean;
+  readonly delayLongPress?: number;
+  readonly onPress?: (event: PressableEvent) => void;
+  readonly onPressIn?: (event: PressableEvent) => void;
+  readonly onPressOut?: (event: PressableEvent) => void;
+  readonly onLongPress?: (event: PressableEvent) => void;
 }
 
 export function useElement(props: NativeElementProps, ref: ForwardedRef<NativeViewHandle>) {
@@ -411,9 +419,7 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     Object.hasOwn(props, "style") &&
     Object.hasOwn(props, "children") &&
     (typeof props.children === "string" || typeof props.children === "number");
-  const element = useNativeElement(useNativeHost(), props, ref, props.style, undefined, plain);
-  if (props.onPress)
-    throw new RokuHostError("C07_TEXT_PRESS", "Pressable text needs an input adapter");
+  const element = useNativeElement(useNativeHost(), props, ref, props.style, props.disabled, plain);
   if (props.ellipsizeMode && props.ellipsizeMode !== "tail")
     throw new RokuHostError(
       "C04_TEXT_ELLIPSIS",
@@ -437,34 +443,110 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     });
   }
   const directText = raster ? undefined : scalarText;
-  return sceneElement(
+  const type =
     inline && !raster
       ? props.numberOfLines === 1
         ? "multiStyleLabel"
         : "inlineText"
       : raster
         ? "poster"
-        : "label",
-    {
-      fields: element.fields,
-      layout: Object.assign(element.layout, {
-        textRaster: raster,
-        inlineRaster: inline && raster,
-        numberOfLines: props.numberOfLines ?? 0,
-        scalarText: directText,
-      }),
-      children: directText === undefined ? children : undefined,
-    },
-  );
+        : "label";
+  const layout = Object.assign(element.layout, {
+    textRaster: raster,
+    inlineRaster: inline && raster,
+    numberOfLines: props.numberOfLines ?? 0,
+    scalarText: directText,
+  });
+  // Nested Text has no native node of its own, so it cannot take focus. The
+  // context lets a nested pressable Text report that clearly.
+  const content =
+    directText !== undefined
+      ? undefined
+      : inline
+        ? createElement(TextAncestor.Provider, { value: true }, children)
+        : children;
+  // As in React Native, onPress or onLongPress makes Text pressable.
+  if (props.onPress || props.onLongPress)
+    return createElement(PressableTextNode, {
+      type,
+      id: element.id,
+      nativeTag: element.nativeTag,
+      text: props,
+      layout,
+      children: content,
+    });
+  return sceneElement(type, { fields: element.fields, layout, children: content });
 });
 Text.displayName = "RokuText";
 
-interface PressableState {
+const TextAncestor = createContext(false);
+
+/** The native node of a top-level Text with onPress or onLongPress. Like React
+ * Native, adding or removing both handlers replaces the native text node. */
+function PressableTextNode({
+  type,
+  id,
+  nativeTag,
+  text,
+  layout,
+  children,
+}: {
+  readonly type: string;
+  readonly id: string;
+  readonly nativeTag: number | null;
+  readonly text: NativeTextProps;
+  readonly layout: SceneElementProps["layout"];
+  readonly children?: ReactNode;
+}) {
+  if (useContext(TextAncestor))
+    throw new RokuHostError(
+      "C07_TEXT_PRESS",
+      "onPress on nested Text is not supported on Roku. Put the handler on the outer Text or use a Pressable.",
+    );
+  const host = useNativeHost(),
+    input = host.input;
+  if (!input)
+    throw new RokuHostError(
+      "C07_INPUT_HOST",
+      "Text with onPress needs a native root created with an input port",
+    );
+  const latest = useLatestProps<PressHandlers>(text);
+  usePressTarget(host, input, id, nativeTag, latest);
+  const focusable = !text.disabled && text.focusable !== false;
+  const native = useMemo(
+    () => ({
+      fields: generatedSceneFields({ id, focusable }),
+      events: Object.freeze({
+        focusedChild: (value: unknown) => input.observeFocus(id, value === id),
+      }),
+    }),
+    [id, focusable, input],
+  );
+  // React Native gives enabled pressable text the link role unless one is set.
+  const semantics =
+    text.role == null && text.accessibilityRole == null && !text.disabled
+      ? {
+          ...layout,
+          accessibility: normalizeAccessibility(
+            { ...text, accessibilityRole: "link" },
+            text.disabled,
+          ),
+        }
+      : layout;
+  return sceneElement(type, {
+    fields: native.fields,
+    events: native.events,
+    layout: semantics,
+    children,
+  });
+}
+
+export interface PressableState {
   readonly pressed: boolean;
   readonly focused: boolean;
   readonly hovered: boolean;
 }
-interface PressableEvent {
+export interface PressableEvent {
   readonly nativeEvent: {
     readonly target: number | undefined;
     readonly timestamp: number;
@@ -486,45 +568,117 @@ export interface NativePressableProps extends Omit<NativeElementProps, "style" |
 }
 
 type PressableProps = NativePressableProps & RefAttributes<NativeViewHandle>;
-type PressableLayoutCache = {
-  readonly handle: NativeViewHandle;
-  readonly nativeTag: number | null;
-  readonly style: LayoutStyle;
-  readonly content: ReactNode;
-  readonly metadata: {
-    readonly keys: CompiledPressableKeys;
-    readonly values: readonly unknown[];
-  };
-  readonly output: ReactElement;
-};
-type PressableBinding = {
-  props: PressableProps;
-  focusEvents?: () => NativeFocusHandlers;
-  output?: PressableLayoutCache;
-};
-// Branded JSX uses ordinary data props. Inherited layout or input fields
-// require the public primitive's full prop-reading path.
-function comparePressableInputs(
+type PressHandlers = Pick<
+  NativePressableProps,
+  | "disabled"
+  | "focusable"
+  | "delayLongPress"
+  | "onPress"
+  | "onPressIn"
+  | "onPressOut"
+  | "onLongPress"
+>;
+type LatestProps<T> = { props: T; readonly read: () => T };
+
+/** Holds the latest committed props for input callbacks. Only an effect writes
+ * it and only callbacks read it, so rendering stays pure and an unfinished
+ * render cannot publish its handlers. `read` is a stable getter. */
+function useLatestProps<T>(props: T): LatestProps<T> {
+  const [latest] = useState(() => {
+    const holder: LatestProps<T> = { props, read: () => holder.props };
+    return holder;
+  });
+  useInsertionEffect(() => {
+    latest.props = props;
+  }, [latest, props]);
+  return latest;
+}
+
+/** Registers the native remote target shared by Pressable and pressable Text. */
+function usePressTarget(
+  host: NativeHostContextValue,
+  input: NativeInput,
+  id: string,
+  nativeTag: number | null,
+  latest: { readonly props: PressHandlers },
+  setState?: Dispatch<SetStateAction<PressableState>>,
+) {
+  useLayoutEffect(() => {
+    const event = (): PressableEvent => ({
+      nativeEvent: {
+        target: nativeTag ?? undefined,
+        timestamp: Date.now(),
+      },
+    });
+    return input.register(id, {
+      tag: nativeTag ?? undefined,
+      enabled: () => {
+        const placement = host.placement(id);
+        return (
+          host.active &&
+          !!placement &&
+          placement.visible !== false &&
+          placement.modalBlocked !== true &&
+          !latest.props.disabled &&
+          latest.props.focusable !== false
+        );
+      },
+      focus(focused) {
+        setState?.((value) => (value.focused === focused ? value : { ...value, focused }));
+        if (focused) host.announceFocus(id);
+        host.dispatchFocus(id, focused);
+      },
+      pressed(pressed) {
+        setState?.((value) => (value.pressed === pressed ? value : { ...value, pressed }));
+        (pressed ? latest.props.onPressIn : latest.props.onPressOut)?.(event());
+      },
+      activate: () => latest.props.onPress?.(event()),
+      get longPress() {
+        return latest.props.onLongPress ? () => latest.props.onLongPress?.(event()) : undefined;
+      },
+      get longPressDelay() {
+        return latest.props.delayLongPress;
+      },
+    });
+    // The handle, and with it the tag, only changes with the host or id.
+  }, [input, id, host]);
+}
+
+// Compiled call sites (build/nativeTextMemo.mjs) pass only scalar props and a
+// marked style, so their native element can be reused while those values stay
+// the same. React then skips the unchanged native subtree, which keeps a focus
+// move from updating every card in a shelf. The dependency list has a fixed
+// length, as useMemo requires.
+const COMPILED_KEY_LIMIT = 12;
+const COMPILED_DEPENDENCIES = 8 + COMPILED_KEY_LIMIT;
+
+function compiledPressableDependencies(
   props: PressableProps,
-  baseline?: PressableLayoutCache["metadata"],
-): PressableLayoutCache["metadata"] | undefined {
+  paint: LayoutStyle,
+  handle: NativeViewHandle,
+  nativeTag: number | null,
+  nativeProps: object,
+): unknown[] | undefined {
+  if (!usesScalarPressableStyle(paint) || typeof props.children === "function") return undefined;
   const keys = scalarPressableKeyOrder(props);
   if (
     !keys ||
+    keys.length > COMPILED_KEY_LIMIT ||
     Object.getPrototypeOf(props) !== Object.prototype ||
     !hasOnlyBuiltinObjectPrototypeFields()
   )
     return undefined;
-  if (baseline?.keys === keys) {
-    for (let i = 0; i < keys.length; i++) {
-      if (!Object.is(props[keys[i]], baseline.values[i])) return undefined;
-    }
-    return baseline;
-  }
-  if (baseline) return undefined;
-  const values: unknown[] = [];
-  for (const name of keys) {
-    const value = props[name];
+  const dependencies: unknown[] = new Array(COMPILED_DEPENDENCIES);
+  dependencies[0] = handle;
+  dependencies[1] = nativeTag;
+  dependencies[2] = paint;
+  dependencies[3] = props.children;
+  dependencies[4] = nativeProps;
+  dependencies[5] = keys;
+  dependencies[6] = props.onLayout;
+  dependencies[7] = props.unstable_tvFocusPresentation;
+  for (let i = 0; i < keys.length; i++) {
+    const value = props[keys[i]];
     if (
       value != null &&
       typeof value !== "string" &&
@@ -532,9 +686,15 @@ function comparePressableInputs(
       typeof value !== "number"
     )
       return undefined;
-    values.push(value);
+    dependencies[8 + i] = value;
   }
-  return { keys, values };
+  return dependencies;
+}
+
+function uncachedDependencies(): unknown[] {
+  const dependencies: unknown[] = new Array(COMPILED_DEPENDENCIES);
+  dependencies[0] = {};
+  return dependencies;
 }
 
 export function Pressable(props: PressableProps) {
@@ -542,11 +702,7 @@ export function Pressable(props: PressableProps) {
     input = host.input;
   if (!input)
     throw new RokuHostError("C07_INPUT_HOST", "Pressable requires a mounted native input port");
-  const current = useRef<PressableBinding | null>(null);
-  const binding = (current.current ??= { props });
-  useInsertionEffect(() => {
-    binding.props = props;
-  }, [binding, props]);
+  const latest = useLatestProps<PressableProps>(props);
   const [state, setState] = useState<PressableState>({
     pressed: false,
     focused: false,
@@ -567,46 +723,7 @@ export function Pressable(props: PressableProps) {
     }),
     [id, focusable, input],
   );
-  const event = () => ({
-    nativeEvent: {
-      target: nativeTag ?? undefined,
-      timestamp: Date.now(),
-    },
-  });
-  useLayoutEffect(
-    () =>
-      input.register(id, {
-        tag: nativeTag ?? undefined,
-        enabled: () => {
-          const placement = host.placement(id);
-          return (
-            host.active &&
-            !!placement &&
-            placement.visible !== false &&
-            placement.modalBlocked !== true &&
-            !binding.props.disabled &&
-            binding.props.focusable !== false
-          );
-        },
-        focus(focused) {
-          setState((value) => (value.focused === focused ? value : { ...value, focused }));
-          if (focused) host.announceFocus(id);
-          host.dispatchFocus(id, focused);
-        },
-        pressed(pressed) {
-          setState((value) => (value.pressed === pressed ? value : { ...value, pressed }));
-          (pressed ? binding.props.onPressIn : binding.props.onPressOut)?.(event());
-        },
-        activate: () => binding.props.onPress?.(event()),
-        get longPress() {
-          return binding.props.onLongPress ? () => binding.props.onLongPress?.(event()) : undefined;
-        },
-        get longPressDelay() {
-          return binding.props.delayLongPress;
-        },
-      }),
-    [input, id, host],
-  );
+  usePressTarget(host, input, id, nativeTag, latest, setState);
   useEffect(() => {
     if (!props.hasTVPreferredFocus || props.disabled || props.focusable === false) return;
     let canceled = false;
@@ -620,66 +737,52 @@ export function Pressable(props: PressableProps) {
       canceled = true;
     };
   }, [host, id, props.hasTVPreferredFocus, props.disabled, props.focusable]);
-  const previous = binding.output;
-  if (
-    previous?.handle === identity.handle &&
-    previous.nativeTag === nativeTag &&
-    previous.style === paint &&
-    comparePressableInputs(props, previous.metadata) &&
-    previous.content === props.children
-  )
-    return previous.output;
-
-  const metadata = usesScalarPressableStyle(paint) ? comparePressableInputs(props) : undefined;
-  const cacheable = metadata && typeof props.children !== "function" ? metadata : undefined;
-  const base = nativeLayout(
-    identity,
-    nativeTag,
+  const compiled = compiledPressableDependencies(
     props,
     paint,
-    props.disabled,
-    false,
-    cacheable ? (binding.focusEvents ??= () => binding.props) : undefined,
+    identity.handle,
+    nativeTag,
+    nativeProps,
   );
-  const layout = props.unstable_tvFocusPresentation
-    ? { ...base, focusPresentation: props.unstable_tvFocusPresentation }
-    : base;
-  const rounded = hasRoundedCorners(paint);
-  const simplePaint =
-    !rounded &&
-    paint.borderWidth == null &&
-    paint.borderTopWidth == null &&
-    paint.borderBottomWidth == null &&
-    paint.borderLeftWidth == null &&
-    paint.borderRightWidth == null;
-  const backgroundFields =
-    simplePaint && paint.backgroundColor != null
-      ? plainBackgroundFields(paint.backgroundColor)
-      : undefined;
-  const decorations = simplePaint ? undefined : background(paint, host.graphics);
-  const content = typeof props.children === "function" ? props.children(state) : props.children;
-  const child =
-    paint.overflow === "hidden" && rounded
-      ? createElement(SurfaceClip, { style: paint }, content)
-      : content;
-  const { fields, events } = nativeProps;
-  let output;
-  if (!decorations?.length) {
-    output = sceneElement("group", { fields, layout, events, backgroundFields, children: child });
-  } else {
+  return useMemo(() => {
+    const base = nativeLayout(
+      identity,
+      nativeTag,
+      props,
+      paint,
+      props.disabled,
+      false,
+      // Reused output must still reach the latest committed focus handlers.
+      compiled ? latest.read : undefined,
+    );
+    const layout = props.unstable_tvFocusPresentation
+      ? { ...base, focusPresentation: props.unstable_tvFocusPresentation }
+      : base;
+    const rounded = hasRoundedCorners(paint);
+    const simplePaint =
+      !rounded &&
+      paint.borderWidth == null &&
+      paint.borderTopWidth == null &&
+      paint.borderBottomWidth == null &&
+      paint.borderLeftWidth == null &&
+      paint.borderRightWidth == null;
+    const backgroundFields =
+      simplePaint && paint.backgroundColor != null
+        ? plainBackgroundFields(paint.backgroundColor)
+        : undefined;
+    const decorations = simplePaint ? undefined : background(paint, host.graphics);
+    const content = typeof props.children === "function" ? props.children(state) : props.children;
+    const child =
+      paint.overflow === "hidden" && rounded
+        ? createElement(SurfaceClip, { style: paint }, content)
+        : content;
+    const { fields, events } = nativeProps;
+    if (!decorations?.length)
+      return sceneElement("group", { fields, layout, events, backgroundFields, children: child });
     decorations.push(child);
-    output = sceneElementWithChildren("group", { fields, layout, events, children: decorations });
-  }
-  binding.output = cacheable
-    ? {
-        handle: identity.handle,
-        nativeTag,
-        style: paint,
-        content,
-        metadata: cacheable,
-        output,
-      }
-    : undefined;
-  return output;
+    return sceneElementWithChildren("group", { fields, layout, events, children: decorations });
+    // Compiled dependencies list every input the element reads; everything
+    // else rebuilds on each render.
+  }, compiled ?? uncachedDependencies());
 }
 Pressable.displayName = "RokuPressable";

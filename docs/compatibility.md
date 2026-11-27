@@ -5,7 +5,8 @@ or third-party library compatibility. Supported versions are pinned in the
 manifest and lockfile. The adapter inventory is exported from `/build`; it is
 the source of truth for consumer bundlers and evidence tools.
 
-The implemented surface includes View/Text/Pressable, images and gradients,
+The implemented surface includes View/Text/Pressable, the Touchable
+components, images and gradients,
 scroll and input mechanics, nested text, Yoga layout, native measurements,
 focus/input transport, accessibility observations, bounded animation, SVG
 geometry/raster adapters, navigation, device services, network/web primitives,
@@ -787,6 +788,66 @@ measurement when `collapsable={false}` is used. It does not implement layout-onl
 view removal. Host contracts verify identity and measurement across prop updates;
 physical layout still needs device review. Other view props, including
 `collapsableChildren`, remain subject to the compatibility registry.
+
+## Pressable controls
+
+Pressable registers a remote-control target. It becomes focused only when Roku
+reports focus, then calls `onPressIn`, `onPressOut` and `onPress` for Select, or
+`onLongPress` after `delayLongPress`. Style and children functions receive
+`{ pressed, focused, hovered }`; `hovered` is always false because there is no
+pointer. Rendering is pure: the latest props reach input callbacks through an
+effect, so StrictMode replay and unfinished concurrent renders cannot run stale
+or uncommitted handlers. Elements from compiled call sites are reused while
+their scalar props and style are unchanged, so a focus move updates only the
+cards whose appearance changed.
+
+### Pressable text
+
+A top-level `Text` with `onPress` or `onLongPress` works like a Pressable: it
+is focusable unless `disabled` or `focusable={false}` is set, Select calls
+`onPressIn`, `onPressOut` and `onPress`, and `onFocus`/`onBlur` fire on observed
+focus. As in React Native, `onPressIn` or `onPressOut` alone does not make text
+pressable, and enabled pressable text gets the `link` accessibility role unless
+another role is set. `disabled` also marks the text as disabled for
+accessibility. Roku draws no focus highlight for text, so change its style from
+`onFocus`/`onBlur` or wrap it in a Pressable when it needs a visible focus
+state. Nested text has no native node of its own, so `onPress` on a `Text`
+inside another `Text` fails with an explanation; put the handler on the outer
+`Text` instead. Adding or removing both handlers replaces the native text node,
+as in React Native.
+
+### Touchables
+
+`TouchableOpacity`, `TouchableHighlight` and `TouchableWithoutFeedback` are thin
+wrappers over Pressable, so focus, Select, long press, `disabled`,
+`hasTVPreferredFocus`, `nextFocus*`, accessibility props and refs behave the
+same way. React Native on TV shows touchable feedback on focus rather than on
+touch-down, and so does this package; feedback is therefore visible while Select
+is held. As with Pressable here, `disabled` also takes the control out of
+focus, while React Native keeps disabled touchables focusable.
+
+- `TouchableOpacity` sets its opacity to `activeOpacity` (default 0.2) while
+  focused and enabled, and restores the style's opacity on blur. The change is
+  immediate; React Native animates it over 150–250 ms.
+- `TouchableHighlight` needs exactly one child. While focused, and only when it
+  has a press handler, it shows `underlayColor` (default black) as its
+  background, sets the child's opacity to `activeOpacity` (default 0.85) and
+  calls `onShowUnderlay`; blur hides it and calls `onHideUnderlay`.
+- `TouchableWithoutFeedback` needs exactly one child and is focusable only when
+  it has `onPress` and is enabled. A `View` child becomes the Pressable itself,
+  keeping its style, ref and layout. Any other child is wrapped in an unstyled
+  Pressable that sizes to its content. Its own `style` prop is not accepted,
+  because React Native ignores it.
+
+Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn` and
+`delayPressOut` are not accepted. `TouchableNativeFeedback` is not exported.
+
+### Unsupported core components
+
+`VirtualizedList`, `Switch`, `StatusBar` and `KeyboardAvoidingView` remain
+importable so interop libraries can register them, but rendering one fails with
+a message that suggests an alternative: FlatList, a Pressable toggle, nothing,
+or a plain View.
 
 ## Windowed collections
 
