@@ -60,3 +60,22 @@ by at least 1.5 ms against the same screen without the label change, the plain
 `catalog` (no opt-in) is not worse by more than 1 ms on either endpoint, the
 image catalog is not worse by more than 1 ms, no p95 is worse by more than
 3 ms, and all gates pass.
+
+## Addendum, 15:05 EST, before the next measured launches
+
+The official full-state scorecard (`suite.py solid-report`) now scores builds
+that complete a move in one native apply; the scorer change is in its own
+commit. Its first run, on candidate 6, gave React 9.1–9.5 ms median against
+Solid 14.3–16.2 ms on `catalog-presented`, with scrolling moves at 38–39 ms.
+
+7. Idle prefetch of the directional neighbours' presentation titles.
+8. Immediate native writes for non-animated `scrollTo` and FlatList scrolls.
+
+Measured together (each is a separate commit; the stack is the candidate) with
+the scorecard, four ABBA pairs per comparison, Solid as control, on
+`catalog-presented` and plain `catalog`. Accept when the `catalog-presented`
+React-minus-Solid p95 gap shrinks by at least 3 ms and its median gap does not
+grow by more than 1 ms against candidate 6's scorecard, plain `catalog` does not
+get worse by more than 1 ms on either statistic, and a separate full trial
+against the champion passes all gates with no workload worse by more than 1 ms
+at the median or 3 ms at p95.
