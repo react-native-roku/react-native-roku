@@ -1123,6 +1123,15 @@ export class FlexLayoutTree {
       flexLayoutScope.scopeRecords += scope.length;
       return scope;
     });
+    // A fresh tree starts every wrapped percentage from its authored value and
+    // converges from there. Starting from the previous values can settle on a
+    // different fixed point, so each calculation starts over.
+    for (const record of scopes.flat())
+      for (const entry of record.percentages)
+        if (entry.applied != null) {
+          entry.applied = undefined;
+          this.writeAuthoredStyle(entry.child);
+        }
     // Old Yoga's cached layouts are not always a function of a node's
     // constraints: a definite flex basis (flex > 0 or an explicit basis) is kept
     // from whichever earlier calculation computed it, and percentages resolve
@@ -1161,7 +1170,7 @@ export class FlexLayoutTree {
       else this.root!.node.calculateLayout(viewport.width, viewport.height, Yoga.DIRECTION_LTR);
     };
     solve();
-    this.convergeWrappedPercentages(solve, scopes.flat(), hidden, relative);
+    this.convergeWrappedPercentages(solve, scopes.flat(), hidden);
     // A boundary's own size and position cannot have changed. Yoga's copy of
     // its position is not meaningful after a calculation that started there.
     for (const scope of scopes)
@@ -1236,7 +1245,6 @@ export class FlexLayoutTree {
     solve: () => void,
     scope: readonly LayoutRecord[],
     hidden: ReadonlySet<LayoutRecord>,
-    relative: readonly LayoutRecord[],
   ): void {
     const percentages = scope.flatMap((record) =>
       hidden.has(record) ? [] : record.percentages.map((entry) => ({ entry, parent: record.node })),
@@ -1259,7 +1267,6 @@ export class FlexLayoutTree {
       if (!changed) break;
       if (pass >= 3)
         throw new RokuHostError("C03_WRAP_GAP", "Wrapped percentage constraints did not converge");
-      for (const record of relative) this.invalidate(record);
       solve();
     }
   }
@@ -1277,6 +1284,11 @@ export class FlexLayoutTree {
     // the same style back changes nothing but leaves the node dirty.
     this.scratch.reset();
     record.node.copyStyle(this.scratch);
+    this.writeAuthoredStyle(record);
+  }
+
+  /** Write the record's authored style, then any converged wrapped percentage. */
+  private writeAuthoredStyle(record: LayoutRecord): void {
     this.buildStyle(
       record.input.style,
       record.gapMargins ?? noGapMargins,
@@ -1284,7 +1296,6 @@ export class FlexLayoutTree {
       record.viewport,
     );
     record.node.copyStyle(this.scratch);
-    // Keep converged wrapped percentages.
     if (record.parent)
       for (const entry of record.parent.percentages)
         if (entry.child === record && entry.applied != null) setWrappedPercentage(entry);

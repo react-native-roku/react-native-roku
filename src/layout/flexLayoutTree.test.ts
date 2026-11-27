@@ -196,9 +196,7 @@ const containerShapes: fc.Arbitrary<readonly Shape[]> = fc
         justifyContent,
         alignItems,
         ...(flexWrap ? { flexWrap } : {}),
-        // Gaps around wrapping lines with percentage constraints can already
-        // differ from a fresh tree after a font change; keep them apart here.
-        ...(gap === undefined || flexWrap ? {} : { gap }),
+        ...(gap === undefined ? {} : { gap }),
       },
       children,
     },
@@ -342,6 +340,110 @@ describe("persistent flex layout", () => {
     const boundarySolves = sequencesMatchFreshTrees(boxedShapes, 1500);
     expect(boundarySolves).toBeGreaterThan(500);
   }, 30_000);
+
+  describe("keeps the layouts of fresh trees that old Yoga makes depend on history", () => {
+    // Wrap words like layoutText: the width is the longest line.
+    const measure: TextMeasure = (input, width) => {
+      const lines: string[] = [];
+      let line = "";
+      for (const word of input.text!.split(" ")) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (!line || width == null || candidate.length * 7 <= width) line = candidate;
+        else {
+          lines.push(line);
+          line = word;
+        }
+      }
+      lines.push(line);
+      const longest = Math.max(...lines.map((value) => value.length * 7));
+      return { width: Math.min(longest, width ?? longest), height: lines.length * 14 };
+    };
+    const abs = { position: "absolute", width: 120, height: 44 };
+    /** Lays out each step in one persistent tree and in fresh trees. */
+    function steps(
+      build: (
+        n: (
+          name: string,
+          style: LayoutStyle,
+          children?: LayoutInput[],
+          text?: string,
+        ) => LayoutInput,
+      ) => LayoutInput[],
+    ) {
+      const keys = new Map<string, object>();
+      const n = (
+        name: string,
+        style: LayoutStyle,
+        children: LayoutInput[] = [],
+        text?: string,
+      ): LayoutInput => {
+        if (!keys.has(name)) keys.set(name, {});
+        return { key: keys.get(name)!, style, children, ...(text === undefined ? {} : { text }) };
+      };
+      const tree = new FlexLayoutTree();
+      try {
+        for (const input of build(n)) {
+          const persistent = solve(() => tree.layout(input, viewport, measure));
+          expect(persistent.error).toBeUndefined();
+          expectSameLayout(
+            persistent,
+            solve(() => calculateFlexLayout(input, viewport, measure)),
+          );
+        }
+      } finally {
+        tree.dispose();
+      }
+    }
+
+    it("restarts wrapped percentages from their authored values", () => {
+      // A node leaves a wrapping container with gaps, and a percentage minimum
+      // width settles at a different value than in a fresh tree.
+      steps((n) => {
+        const row = (grown: boolean) =>
+          n("root", {}, [
+            n("c", { flexDirection: "row", flexWrap: "wrap", gap: 6 }, [
+              n("p", { minWidth: "25%" }, [
+                n(
+                  "t",
+                  { width: "auto", maxWidth: 80, position: "absolute" },
+                  [],
+                  "a longer wrapping title",
+                ),
+              ]),
+              n("a", grown ? { width: 120, height: 20, marginLeft: 5, marginTop: 3 } : abs, [
+                n("x", {}, [], "a"),
+              ]),
+            ]),
+          ]);
+        return [row(false), row(true)];
+      });
+      steps((n) => {
+        const row = (box: boolean) =>
+          n("root", {}, [
+            n("c", { flexDirection: "row", flexWrap: "wrap", gap: 6 }, [
+              n("t", { maxHeight: 30, marginLeft: "auto", width: "40%" }, [], "a"),
+              n(
+                "f",
+                box
+                  ? { flex: 1, width: 50, height: 20, alignSelf: "center", flexShrink: 0 }
+                  : { flex: 1, width: 40, height: 44, alignSelf: "center" },
+                [
+                  n("g", {
+                    minWidth: "25%",
+                    aspectRatio: 1.5,
+                    borderWidth: 2,
+                    width: 50,
+                    height: 44,
+                    flexShrink: 1,
+                  }),
+                ],
+              ),
+            ]),
+          ]);
+        return [row(false), row(true)];
+      });
+    });
+  });
 
   it("lays out from the root when a fixed box sits under baseline alignment", () => {
     // A baseline-aligned row takes each item's position from its first
