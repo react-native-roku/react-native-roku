@@ -91,7 +91,8 @@
     "release:check": "node scripts/release.mjs --check",
     "prepublishOnly": "pnpm release:check && pnpm check",
     "test:navigation": "python3 benchmarks/navigation/suite.py test",
-    "check:independence": "node scripts/check-independence.mjs"
+    "check:independence": "node scripts/check-independence.mjs",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@formatjs/intl-collator": "0.3.1",
