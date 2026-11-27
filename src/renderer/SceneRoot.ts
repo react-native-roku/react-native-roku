@@ -228,6 +228,14 @@ function resolveReferences(value: unknown): unknown {
 const EMPTY_CONTEXT = Object.freeze({});
 const ACTIVATION_FIELDS = new Set(["uri", "maskUri", "control"]);
 let currentPriority: Reconciler.EventPriority = NoEventPriority;
+/**
+ * Microtasks React queued while a deferred handler runs, for `flushDeferred`.
+ * The variable is shared by every root, on the assumption that one handler
+ * runs at a time (handlers are synchronous, and `runDeferred` restores the
+ * previous value when it returns). A microtask that another root queues from
+ * inside a handler is held with this root's and is still run: `flushDeferred`
+ * always empties the list, so that root's work only waits for this render.
+ */
 let heldMicrotasks: Array<() => void> | undefined;
 /** Handlers of one native event reach `runDeferred` within this many ms. */
 const sameEventWindowMs = 2;
