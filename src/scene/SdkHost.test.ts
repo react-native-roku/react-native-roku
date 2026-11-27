@@ -7,6 +7,7 @@ const sdk = vi.hoisted(() => ({
   invalidatePreparedFonts: vi.fn(),
   rasterDisposed: vi.fn(),
   factsDisposed: vi.fn(),
+  socketsClosing: vi.fn(async () => {}),
   serviceGate: undefined as Promise<void> | undefined,
   factsGate: undefined as Promise<{ timeZone?: string; timezone?: string }> | undefined,
   sdkTimeZone: undefined as string | undefined,
@@ -75,6 +76,9 @@ vi.mock("./SdkDeviceFacts", () => ({
       sdk.factsDisposed();
     }
   },
+}));
+vi.mock("./SdkSecureTextSocket", () => ({
+  createSecureTextSockets: () => ({ connect: async () => ({}), dispose: sdk.socketsClosing }),
 }));
 vi.mock("./SdkTextMetrics", () => ({
   SdkTextMetrics: class {
@@ -178,6 +182,28 @@ it("boots an offline SDK host with the documented firmware globals and waits for
   expect(state.dispose).toHaveBeenCalledOnce();
   expect(sdk.textDisposed).toHaveBeenCalledOnce();
   expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+});
+it("retires the native tasks before waiting for open sockets to close", async () => {
+  let socketsClosed!: () => void;
+  sdk.socketsClosing.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      socketsClosed = resolve;
+    }),
+  );
+  const state = boot(Promise.resolve(), {
+    components: { SecureTextSocketTask: "RNRSecureTextSocketTask", Audio: "RNRAudio" },
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  for (const cleanup of sdk.cleanups) cleanup();
+  // Closing a socket can take 1.5 s. A channel that is exiting may be gone by then,
+  // so the other native tasks must already have been told to stop.
+  await vi.waitFor(() => expect(sdk.factsDisposed).toHaveBeenCalledOnce());
+  expect(sdk.socketsClosing).toHaveBeenCalledOnce();
+  expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+  expect(sdk.textDisposed).toHaveBeenCalledOnce();
+  socketsClosed();
+  await Promise.resolve();
+  expect(state.error).not.toHaveBeenCalled();
 });
 it("offers native secure text sockets only when their task is registered", async () => {
   const plain = boot(Promise.resolve());

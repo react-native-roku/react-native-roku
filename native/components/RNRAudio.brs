@@ -42,7 +42,23 @@ sub onPlayingSeek()
     end if
 end sub
 
+' The Scene sets "exiting" when the channel is closing. Stop the decoder then so
+' the firmware does not have to wait for it while it tears the channel down.
+sub watchSceneExit()
+    if m.watchingExit = true then return
+    scene = m.top.getScene()
+    if scene = invalid or not scene.hasField("exiting") then return
+    m.watchingExit = true
+    scene.observeFieldScoped("exiting", "onSceneExiting")
+end sub
+
+sub onSceneExiting(event as object)
+    if event.getData() <> true then return
+    m.top.control = "stop"
+end sub
+
 sub onAudioControl()
+    watchSceneExit()
     control = m.top.rnrAudioControl
     if control = "pause" and m.seekMode = "resume"
         m.seekMode = "hold"

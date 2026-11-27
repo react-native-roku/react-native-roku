@@ -31,6 +31,15 @@
   Roku Ultra, 0.3.0-alpha.0 lost two of nine rapid Downs on the 72-card
   catalog and opened the wrong card.
 
+- A channel now stops its native tasks when it closes, instead of relying on
+  JavaScript cleanup that may never get to run. The generated `Main.brs` tells
+  the Scene the channel is closing (waiting at most 250 ms for the answer), and
+  the text raster, device facts and audio components stop their tasks on that
+  signal. Closing no longer starts a task only to stop it, no longer restarts
+  the device facts task, and no longer waits for open sockets before telling the
+  other tasks to stop. Rebuild channels to pick this up. Not yet confirmed on a
+  device: run `scripts/device-exit-probe.mjs` before and after.
+
 ### Tooling and process
 
 - `pnpm test:device-smoke` now waits for the channel to log `RNR_HOST_READY`

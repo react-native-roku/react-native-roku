@@ -220,11 +220,11 @@ export function generateSdkEntry({
   );
   write(
     resolve(directory, `native/${scene}.xml`),
-    `<?xml version="1.0" encoding="utf-8"?><component name="${scene}" extends="Scene" backExitsScene="true"><interface><field id="exitRequested" type="boolean" value="false" /></interface><children><${anchor} id="reactRoot" /></children><script type="text/brightscript" uri="${scene}.brs" /></component>`,
+    `<?xml version="1.0" encoding="utf-8"?><component name="${scene}" extends="Scene" backExitsScene="true"><interface><field id="exitRequested" type="boolean" value="false" /><field id="exiting" type="boolean" value="false" alwaysNotify="true" /><field id="exitAcknowledged" type="boolean" value="false" alwaysNotify="true" /></interface><children><${anchor} id="reactRoot" /></children><script type="text/brightscript" uri="${scene}.brs" /></component>`,
   );
   write(
     resolve(directory, `native/${scene}.brs`),
-    `sub init()\n m.top.backgroundColor = "0x${background.slice(1)}FF"\n m.top.findNode("reactRoot").setFocus(true)\nend sub\n`,
+    `sub init()\n m.top.backgroundColor = "0x${background.slice(1)}FF"\n m.top.findNode("reactRoot").setFocus(true)\n m.top.observeField("exiting", "onExiting")\nend sub\n\n' Main sets "exiting" once the channel is closing. Native components watch the same\n' field and stop their tasks. The reply tells Main that the Scene has seen it.\nsub onExiting()\n if m.top.exiting then m.top.exitAcknowledged = true\nend sub\n`,
   );
   return {
     anchor,
@@ -667,8 +667,47 @@ export async function devRokuProject(root = process.cwd(), { profile = "developm
   });
 }
 
+/** The BrightScript entry. It leaves the loop on Home, Back or an app exit request, then
+ * tells the Scene the channel is closing, so native tasks stop, and waits a short, fixed
+ * time for the Scene to answer before returning. */
+const rokuExitGraceMilliseconds = 250;
 function rokuMainSource(scene) {
-  return `sub Main()\n screen=CreateObject("roSGScreen")\n port=CreateObject("roMessagePort")\n screen.setMessagePort(port)\n scene=screen.CreateScene("${scene}")\n scene.observeField("exitRequested",port)\n screen.show()\n while true\n  message=wait(0,port)\n  if type(message)="roSGScreenEvent"\n   if message.isScreenClosed() then return\n  else if type(message)="roSGNodeEvent"\n   if message.getField()="exitRequested" and message.getData()=true then return\n  end if\n end while\nend sub\n`;
+  return [
+    "sub Main()",
+    ' screen=CreateObject("roSGScreen")',
+    ' port=CreateObject("roMessagePort")',
+    " screen.setMessagePort(port)",
+    ` scene=screen.CreateScene("${scene}")`,
+    ' scene.observeField("exitRequested",port)',
+    " screen.show()",
+    " while true",
+    "  message=wait(0,port)",
+    '  if type(message)="roSGScreenEvent"',
+    "   if message.isScreenClosed() then exit while",
+    '  else if type(message)="roSGNodeEvent"',
+    '   if message.getField()="exitRequested" and message.getData()=true then exit while',
+    "  end if",
+    " end while",
+    " announceExit(scene,port)",
+    "end sub",
+    "",
+    "sub announceExit(scene as object,port as object)",
+    ' if not scene.hasField("exiting") then return',
+    ' scene.observeField("exitAcknowledged",port)',
+    ' scene.setField("exiting",true)',
+    ' clock=CreateObject("roTimespan")',
+    " clock.Mark()",
+    ` while clock.TotalMilliseconds()<${rokuExitGraceMilliseconds}`,
+    `  remaining=${rokuExitGraceMilliseconds}-clock.TotalMilliseconds()`,
+    "  if remaining<1 then remaining=1",
+    "  message=wait(remaining,port)",
+    '  if type(message)="roSGNodeEvent"',
+    '   if message.getField()="exitAcknowledged" then return',
+    "  end if",
+    " end while",
+    "end sub",
+    "",
+  ].join("\n");
 }
 
 export function createRokuSdkConfiguration(root, preBuild) {

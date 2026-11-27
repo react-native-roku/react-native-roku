@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { Program } from "brighterscript";
+import { nativeComponents, packageRoot } from "./index.mjs";
 import {
   readRokuConfig,
   generateSdkEntry,
@@ -273,4 +275,105 @@ test("both build paths write the same manifest entries, including the configured
   const bumped = { ...expected, major_version: 10, minor_version: 0, build_version: 123 };
   assert.deepEqual(await generatedManifest(), bumped);
   assert.deepEqual(createRokuSdkConfiguration(root, preBuild).app.manifestEntries, bumped);
+});
+
+/** The generated entry, scene and every native component, validated as one channel. */
+function generatedChannel(t) {
+  const root = temporaryRoot(t, "roku-exit-");
+  const result = generateSdkEntry({ directory: root, name: "Consumer" });
+  const files = new Map([
+    ["source/Main.brs", result.mainSource],
+    [
+      "components/ConsumerScene.xml",
+      readFileSync(resolve(root, "native/ConsumerScene.xml"), "utf8"),
+    ],
+    [
+      "components/ConsumerScene.brs",
+      readFileSync(resolve(root, "native/ConsumerScene.brs"), "utf8"),
+    ],
+  ]);
+  for (const name of Object.values(nativeComponents))
+    for (const extension of ["xml", "brs"])
+      files.set(
+        `components/${name}.${extension}`,
+        readFileSync(resolve(packageRoot, "native/components", `${name}.${extension}`), "utf8"),
+      );
+  return files;
+}
+
+test("the generated BrightScript channel has no diagnostics, including the exit handshake", (t) => {
+  const program = new Program({
+    rootDir: packageRoot,
+    minFirmwareVersion: "16.0.0",
+    logLevel: "error",
+  });
+  t.after(() => program.dispose());
+  for (const [path, source] of generatedChannel(t)) program.setFile(path, source);
+  program.validate();
+  assert.deepEqual(
+    program
+      .getDiagnostics()
+      .map((d) => `${d.file?.pkgPath}:${(d.range?.start.line ?? 0) + 1}: ${d.message}`),
+    [],
+  );
+});
+
+test("Main leaves its loop on every exit signal and gives the Scene a bounded time to answer", (t) => {
+  const main = generatedChannel(t).get("source/Main.brs");
+  // Home and Back both end the loop with "exit while", never a bare return, so the
+  // Scene is always told the channel is closing before Main returns.
+  assert.equal((main.match(/exit while/g) ?? []).length, 2);
+  assert.match(main, /isScreenClosed\(\) then exit while/);
+  assert.match(main, /getField\(\)="exitRequested" and message\.getData\(\)=true then exit while/);
+  assert.match(main, /scene\.setField\("exiting",true\)/);
+  assert.match(main, /observeField\("exitAcknowledged",port\)/);
+  // A wait of 0 never times out, so the remaining time is clamped to at least 1 ms.
+  assert.doesNotMatch(main, /wait\(0,port\)\n\s*end sub/);
+  assert.match(main, /if remaining<1 then remaining=1\n\s*message=wait\(remaining,port\)/);
+  const limit = Number(/TotalMilliseconds\(\)<(\d+)/.exec(main)?.[1]);
+  assert.ok(limit > 0 && limit <= 500, "The exit wait must be short and fixed");
+  // An older Scene without the field must still exit at once.
+  assert.match(main, /if not scene\.hasField\("exiting"\) then return/);
+});
+
+test("the Scene answers the exit signal and owners of native tasks watch it", (t) => {
+  const files = generatedChannel(t);
+  const scene = files.get("components/ConsumerScene.brs");
+  assert.match(scene, /observeField\("exiting", "onExiting"\)/);
+  assert.match(scene, /if m\.top\.exiting then m\.top\.exitAcknowledged = true/);
+  for (const field of ["exiting", "exitAcknowledged"])
+    assert.match(
+      files.get("components/ConsumerScene.xml"),
+      new RegExp(`id="${field}" type="boolean"`),
+    );
+  // Each component that starts a task or a decoder stops it when the Scene announces the exit.
+  for (const name of ["RNRTextRaster", "RNRDeviceFacts", "RNRAudio"]) {
+    const source = files.get(`components/${name}.brs`);
+    assert.match(source, /observeFieldScoped\("exiting", "onSceneExiting"\)/, name);
+  }
+});
+
+test("a dispose request never starts a task, and a closing channel never restarts one", (t) => {
+  const files = generatedChannel(t);
+  const raster = files.get("components/RNRTextRaster.brs");
+  const facts = files.get("components/RNRDeviceFacts.brs");
+  // Starting a thread to dispose of a thread that never existed costs time at exit.
+  assert.match(
+    raster,
+    /if m\.task = invalid\n\s+'[^\n]*\n\s+'[^\n]*\n\s+if isDisposeRequest\(request\) then return\n\s+m\.task = CreateObject/,
+  );
+  assert.match(facts, /if m\.disposing = true and m\.task = invalid then return/);
+  assert.match(facts, /sub startTask\(command as string\)\n\s+if m\.disposing = true then return/);
+  // The restart after an unexpected stop already respects disposal; keep it that way.
+  assert.match(
+    facts,
+    /state <> "stop" and state <> "done" then return[\s\S]*if m\.disposing = true then return[\s\S]*startTask\(""\)/,
+  );
+  assert.match(raster, /if m\.task = invalid or m\.exiting = true then return/);
+  // Every exit-time command still reaches the task's own dispose branch.
+  for (const [name, source] of [
+    ["raster", raster],
+    ["facts", facts],
+  ])
+    assert.match(source, /m\.task\.command = FormatJson\(\{ type: "dispose"/, name);
 });

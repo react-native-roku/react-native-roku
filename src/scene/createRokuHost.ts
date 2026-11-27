@@ -122,16 +122,20 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       } catch (error) {
         failures.push(error);
       }
-      try {
-        await secureSockets?.dispose();
-      } catch (error) {
-        failures.push(error);
-      }
+      // Closing sockets can wait up to 1.5 s for the native task to answer. Start
+      // it, but retire the other native tasks before waiting: when the channel is
+      // exiting, the scene may be gone before a later step gets to run.
+      const socketsClosed = Promise.resolve(secureSockets?.dispose());
       attempt(() => scene.cancelFocusSample());
       attempt(() => text?.dispose());
       attempt(() => textRaster?.dispose());
       attempt(() => deviceFacts.dispose());
       attempt(() => textEntry.dispose());
+      try {
+        await socketsClosed;
+      } catch (error) {
+        failures.push(error);
+      }
       if (failures.length) throw failures[0];
     })());
   onMount(() => {

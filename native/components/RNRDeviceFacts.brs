@@ -6,6 +6,8 @@ sub onRequest()
     if type(parsed) = "roAssociativeArray"
         if GetInterface(parsed.type, "ifString") <> invalid and parsed.type = "dispose" then m.disposing = true
     end if
+    watchSceneExit()
+    if m.disposing = true and m.task = invalid then return
     if m.task = invalid
         startTask(request)
     else
@@ -13,7 +15,25 @@ sub onRequest()
     end if
 end sub
 
+' The Scene sets "exiting" when the channel is closing. The JavaScript cleanup may
+' not get to run by then, so ask the task to stop on that signal instead.
+sub watchSceneExit()
+    if m.watchingExit = true then return
+    scene = m.top.getScene()
+    if scene = invalid or not scene.hasField("exiting") then return
+    m.watchingExit = true
+    scene.observeFieldScoped("exiting", "onSceneExiting")
+end sub
+
+sub onSceneExiting(event as object)
+    if event.getData() <> true then return
+    m.disposing = true
+    if m.task = invalid then return
+    m.task.command = FormatJson({ type: "dispose", id: 0 })
+end sub
+
 sub startTask(command as string)
+    if m.disposing = true then return
     m.task = CreateObject("roSGNode", "RNRDeviceFactsTask")
     m.task.observeField("reply", "onReply")
     m.task.observeField("event", "onEvent")
