@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   cacheDir: ".local/vite-cache",
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "benchmarks/shelf/*.test.ts"],
     coverage: {
       provider: "v8",
       reportsDirectory: "coverage",

@@ -70,6 +70,23 @@ line-height and width calls. The device capture establishes render and
 completed-swap timings. First visible highlight requires synchronized display
 capture.
 
+### Catalog with the app's re-renders removed
+
+`ROKU_SHELF_WORKLOAD=catalog-ideal` (React only: `react` or `host` mode) builds
+`CatalogIdealScreen.tsx`. It draws the same native tree as the catalog, so the
+device journey, replay and scoring apply unchanged. The `catalog` workload
+re-renders all 24 cards on every move. In this screen the card window and each
+card are memoized, every callback is stable and the title is its own component,
+so a move re-renders the screen root, the title and the two cards whose focus
+changed. Measure it to find how fast React gets when the application avoids
+needless renders, then compare it with `catalog` to see what a library-side
+bailout could recover. `catalogIdeal.test.ts` drives both screens through the
+same focus, scroll, Select and Back sequence and requires identical native
+trees and writes, and it counts renders per move (24 Pressables against 2).
+The device journey needs nothing extra: `suite.py device` and `lab.mjs` score
+it with the `catalog` expectations, and the replay scripts also accept
+`ROKU_SHELF_WORKLOAD=catalog-ideal`.
+
 ## Fast host measurement
 
 ```sh

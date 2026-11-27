@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { ElementRef } from "react";
 import Catalog from "./CatalogScreen";
-import { activation, catalog, marks } from "./shelfMode";
+import CatalogIdeal from "./CatalogIdealScreen";
+import { activation, catalog, catalogIdeal, marks } from "./shelfMode";
 import { mark } from "./shelfTrace";
 import {
   cardColor,
@@ -111,4 +112,4 @@ function Shelf({ titleWorkload = "changing" }: { titleWorkload?: TitleWorkload }
   );
 }
 
-export default catalog ? Catalog : Shelf;
+export default catalog ? (catalogIdeal ? CatalogIdeal : Catalog) : Shelf;

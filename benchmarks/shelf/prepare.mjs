@@ -20,11 +20,17 @@ writeFileSync(join(output, "runtime.tgz"), bytes, { flag: "wx" });
 const root = import.meta.dirname;
 const font = "400Regular/Inter_400Regular.ttf";
 const fontSha256 = "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08ebb50";
-const catalog = process.env.ROKU_SHELF_WORKLOAD === "catalog";
+// "catalog-ideal" is the same screen with its re-renders removed by the app.
+const catalogIdeal = process.env.ROKU_SHELF_WORKLOAD === "catalog-ideal";
+const catalog = catalogIdeal || process.env.ROKU_SHELF_WORKLOAD === "catalog";
 const marks = process.env.ROKU_SHELF_MARKS === "1";
 const activation = process.env.ROKU_SHELF_ACTIVATION === "1";
 const fullTitles = mode === "solid-full";
 assert.ok(!fullTitles || catalog, "The full-title reference requires the catalog workload");
+assert.ok(
+  !catalogIdeal || mode === "react" || mode === "host",
+  "The catalog-ideal workload is a React Native screen: use the react or host mode",
+);
 const projects =
   mode === "build" ? ["react", "solid"] : fullTitles ? ["react", "solid-full"] : ["react"];
 const buildProjects = fullTitles ? ["solid-full"] : projects;
@@ -36,7 +42,7 @@ for (const name of projects) {
   copyFileSync(join(root, "diagnostic/marker.ts"), join(cwd, "src/shelfTrace.ts"));
   writeFileSync(
     join(cwd, "src/shelfMode.ts"),
-    `export const marks = ${marks};\nexport const activation = ${activation};\nexport const catalog = ${catalog};\n`,
+    `export const marks = ${marks};\nexport const activation = ${activation};\nexport const catalog = ${catalog};\nexport const catalogIdeal = ${catalogIdeal};\n`,
   );
   if (name === "solid-full") {
     writeFileSync(
@@ -92,6 +98,7 @@ writeFileSync(
       marks,
       activation,
       catalog,
+      ...(catalogIdeal && { catalogIdeal }),
       ...(fullTitles && { solidReference: "full-title-v2" }),
       fixtureSha256: hash(readFileSync(join(root, "shared/shelf.ts"))),
     },
