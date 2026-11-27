@@ -199,3 +199,29 @@ test("doctor outside an app says so in one error line and exits non-zero", (t) =
   assert.match(build.stderr, /^Error: Missing .*roku\.config\.json/);
   assert.doesNotMatch(build.stderr, /\n\s+at /);
 });
+
+test("init completion output lists install, doctor, typecheck, dev and build", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-init-output-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const result = run(["init", resolve(root, "app")]);
+  assert.equal(result.status, 0);
+  for (const step of [
+    "pnpm install",
+    "pnpm run doctor",
+    "pnpm typecheck",
+    "pnpm dev",
+    "pnpm build",
+  ])
+    assert.ok(result.stdout.includes(step), step);
+  const readme = readFileSync(resolve(root, "app/README.md"), "utf8");
+  assert.doesNotMatch(readme, /platform repository|Before publication/);
+  for (const step of [
+    "pnpm install",
+    "pnpm run doctor",
+    "pnpm typecheck",
+    "pnpm dev",
+    "pnpm build",
+  ])
+    assert.ok(readme.includes(step), `README mentions ${step}`);
+  assert.match(readme, /127\.0\.0\.1:9389/);
+});

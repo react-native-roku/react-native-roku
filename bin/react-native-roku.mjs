@@ -163,7 +163,7 @@ function init([destination, ...options], usage) {
   writeFileSync(resolve(target, ".gitignore"), "node_modules/\n.roku/\ndist/\n");
   writeFileSync(resolve(target, ".node-version"), toolchain.node.minimum + "\n");
   console.log(
-    `Created ${target}\nNext: cd ${JSON.stringify(target)}, pnpm install, pnpm typecheck, pnpm build.\nNative behavior requires a Roku device; this command performs no install or deployment.`,
+    `Created ${target}\n\nNext:\n  cd ${JSON.stringify(target)}\n  pnpm install\n  pnpm run doctor   # check the toolchain and roku.config.json\n  pnpm typecheck\n  pnpm dev          # browser preview (prints its URL)\n  pnpm build        # writes dist/roku-app.zip for a Roku\n\nNative behavior requires a Roku device; this command performs no install or deployment.`,
   );
 }
 
