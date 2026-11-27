@@ -52,6 +52,7 @@ import { normalizeAccessibility, type AccessibilityProps } from "./accessibility
 type CreateSceneElement = (
   type: string,
   props: SceneElementProps & { children?: ReactNode },
+  key?: string,
 ) => ReturnType<typeof jsx>;
 const sceneElement = jsx as CreateSceneElement;
 const sceneElementWithChildren = jsxs as CreateSceneElement;
@@ -414,11 +415,15 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
   const element = useNativeElement(useNativeHost(), props, ref, props.style, undefined, plain);
   if (props.onPress)
     throw new RokuHostError("C07_TEXT_PRESS", "Pressable text needs an input adapter");
-  if (props.ellipsizeMode && props.ellipsizeMode !== "tail")
+  if (
+    props.ellipsizeMode != null &&
+    !["tail", "head", "middle", "clip"].includes(props.ellipsizeMode)
+  )
     throw new RokuHostError(
       "C04_TEXT_ELLIPSIS",
-      `Ellipsis mode ${props.ellipsizeMode} needs conformance`,
+      `ellipsizeMode must be tail, head, middle or clip, not ${String(props.ellipsizeMode)}`,
     );
+  const ellipsizeMode = props.ellipsizeMode === "tail" ? undefined : props.ellipsizeMode;
   const raster =
     Number(element.style.letterSpacing ?? 0) !== 0 ||
     element.style.textShadowColor != null ||
@@ -452,9 +457,13 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
         inlineRaster: inline && raster,
         numberOfLines: props.numberOfLines ?? 0,
         scalarText: directText,
+        ...(ellipsizeMode ? { ellipsizeMode } : {}),
       }),
       children: directText === undefined ? children : undefined,
     },
+    // Layout reuse compares numberOfLines and style, not the ellipsis mode.
+    // A mode change mounts a new native label that is laid out from scratch.
+    ellipsizeMode && `ellipsis-${ellipsizeMode}`,
   );
 });
 Text.displayName = "RokuText";

@@ -187,9 +187,9 @@ declared physical normal face selects the group's corresponding real italic
 file at that physical weight. Conflicting mappings fail explicitly.
 
 The paragraph budget is 64 runs, 32,768 code points and 512 native lines.
-Oversized words split at Unicode code-point boundaries; full Unicode line-break
-and grapheme segmentation are not implemented. Wrapped tracked/shadowed mixed
-text still needs the raster adapter. Native shaping, baseline alignment,
+Nested and plain `Text` share one line breaker, so adding a styled run does not
+move a line break. Wrapped tracked/shadowed mixed text still needs the raster
+adapter. Native shaping, baseline alignment,
 accessibility and physical font fidelity remain device-pending. Host contracts
 and independent packed-consumer checks establish layout fields and cleanup.
 
@@ -206,6 +206,33 @@ coverage and license records, changes family identifiers, and recalculates
 checksums. Contextual/language-specific feature profiles, variable fonts and
 other `fontVariant` values require further implementation and are rejected.
 Browser font output and SDK compilation do not qualify native typography.
+
+## Text wrapping and truncation
+
+Lines break after breakable spaces (which hang past the line end), after a
+hyphen-minus or U+2010 inside a word (not before a digit or after a
+word-initial hyphen) and between ideographs or kana. No-break space, figure
+space, narrow no-break space, word joiner and U+FEFF never allow a break. Line
+breaks and truncation never split a grapheme cluster: combining marks, ZWJ
+emoji, skin tones, variation selectors, flags, tag sequences, CR LF and common
+Indic conjuncts stay whole. This is a compact subset of Unicode UAX #14 and
+UAX #29, not a full implementation: Hangul jamo sequences, prepended marks,
+Thai-style dictionary breaks and most punctuation rules are not modeled.
+
+A word wider than the line breaks between graphemes. A grapheme wider than the
+line still takes a line of its own and overflows; the measured width stays
+within the constraint. A zero-width constraint shows no text. With
+`numberOfLines`, the last visible line holds the rest of its paragraph, cut at
+a grapheme boundary before `…`; text after a newline also counts as cut
+content. Spaces before the ellipsis are dropped.
+
+`ellipsizeMode` accepts `tail` (default), `head`, `middle` and `clip`. `head`
+and `middle` apply to single-line text (`numberOfLines={1}`), where newlines
+read as spaces; with more lines they fall back to `tail`, like React Native on
+Android. `clip` cuts the last visible line at the last grapheme that fits,
+without an ellipsis, rather than clipping a glyph at the edge. Nested styled
+text always truncates at the tail. Changing only the mode remounts the native
+label.
 
 ## Text preparation failure
 

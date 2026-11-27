@@ -1,5 +1,10 @@
 import type { LayoutRect, LayoutStyle } from "./flexLayout";
-import { layoutText, type TextLayout, type TextMetricProvider } from "./textLayout";
+import {
+  layoutText,
+  type EllipsizeMode,
+  type TextLayout,
+  type TextMetricProvider,
+} from "./textLayout";
 import type { SceneTreeElement } from "../renderer/SceneRoot";
 import { RokuHostError, type SceneFields, type SceneValue } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
@@ -73,6 +78,7 @@ export function nativeNodeFields(
             metrics,
             rect.width,
             Number(node.props.layout?.numberOfLines ?? 0),
+            node.props.layout?.ellipsizeMode as EllipsizeMode | undefined,
           );
     fields.text = value.text;
     fields.color = rokuColor(style.color ?? "white");

@@ -13,7 +13,7 @@ import {
   type MeasuredLabel,
 } from "../layout/nativeNodeFields";
 import { PreparedFieldCache } from "../layout/preparedFields";
-import { layoutText, type RetainedFontMetrics } from "../layout/textLayout";
+import { layoutText, type EllipsizeMode, type RetainedFontMetrics } from "../layout/textLayout";
 import {
   captureLayoutStyle,
   hasOnlyBuiltinObjectPrototypeFields,
@@ -508,6 +508,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         metrics,
         placement.local.width,
         Number(dependency.lines ?? 0),
+        label.props.layout?.ellipsizeMode as EllipsizeMode | undefined,
       );
       writes.push({ node: label, fields: { text: planned.text, numLines: planned.lines.length } });
     }
@@ -1035,6 +1036,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
             metrics,
             width,
             Number(element.props.layout?.numberOfLines ?? 0),
+            element.props.layout?.ellipsizeMode as EllipsizeMode | undefined,
           );
           // The retained font keeps glyph widths stable. Reuse the wrapped
           // text only when Yoga commits exactly the measured constraint.
@@ -1559,6 +1561,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
               metrics,
               rect.width,
               Number(entry.props.layout?.numberOfLines ?? 0),
+              entry.props.layout?.ellipsizeMode as EllipsizeMode | undefined,
             );
             const preparation = (
               entry.props.layout?.inlineRaster
