@@ -94,6 +94,34 @@ it("moves TV focus with border color and scale without any Yoga work", async () 
   }
 });
 
+it("moves TV focus over retained placements when fonts are ready", async () => {
+  const f = fixture(true);
+  const focusStyle = (selected: boolean) => ({
+    borderWidth: 3,
+    borderColor: selected ? "#ffffff" : "#303040",
+    backgroundColor: "#202030",
+    transform: [{ scale: selected ? 1.1 : 1 }],
+  });
+  try {
+    f.root.render(h(Shelf, { focusStyle }));
+    await f.root.whenCommitted();
+    f.root.runSync(() => shelf.select!(2));
+    await f.root.whenCommitted();
+    const incremental = f.scene.snapshot();
+    expect(f.node("card-2").fields.scale).toEqual([1.1, 1.1]);
+    expect(
+      f
+        .node("card-2")
+        .children.filter((node) => node.type === "rectangle" && node.fields.color === "0xFFFFFFFF"),
+    ).toHaveLength(4);
+    f.root.refreshNative();
+    await f.root.whenCommitted();
+    expect(f.scene.snapshot()).toEqual(incremental);
+  } finally {
+    f.dispose();
+  }
+});
+
 it("lays out again when a focus style changes the border width", async () => {
   const f = fixture();
   const focusStyle = (selected: boolean) => ({

@@ -176,7 +176,16 @@ export function retainPlacementInputs(
 export function hasLocalPlacement(node: SceneTreeElement): boolean {
   if (!hasGeneratedSceneFields(node)) return false;
   const layout = node.props.layout;
-  if (node.type === "rectangle") return layout === plainBackgroundLayout;
+  if (node.type === "rectangle")
+    return (
+      layout === plainBackgroundLayout ||
+      // A border side follows its parent's rectangle and has no placement.
+      (layout?.id === undefined &&
+        (layout?.decoration === "Top" ||
+          layout?.decoration === "Bottom" ||
+          layout?.decoration === "Left" ||
+          layout?.decoration === "Right"))
+    );
   if (node.type === "poster") return layout === plainImageLayout;
   if (
     typeof layout?.id !== "string" ||
