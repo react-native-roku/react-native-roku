@@ -18,6 +18,16 @@ const MAX_QUEUED_DIRECTIONS = 8;
 const FOCUS_OBSERVATION_TIMEOUT_MS = 250;
 type QueuedSelect = { key: "select"; phase: "down" | "up"; gesture: object };
 
+/**
+ * How the renderer runs observation handlers so that their React render, and
+ * the `after` callback, happen in the next task. See `InternalSceneRoot`.
+ * @internal
+ */
+export interface DeferredRenderer {
+  run(work: () => void, after: () => void): void;
+  settle(): void;
+}
+
 export interface NativeRemoteEvent {
   readonly key: NativeRemoteKey;
   readonly phase: "down" | "repeat" | "up";
@@ -69,8 +79,7 @@ export class NativeInput {
   private selectDown = false;
   private blockedSelect = false;
   private renderer: ((work: () => void) => void) | undefined;
-  private deferredRenderer:
-    { run(work: () => void, after: () => void): void; settle(): void } | undefined;
+  private deferredRenderer: DeferredRenderer | undefined;
   private readonly activityListeners = new Set<(kind: "key" | "focus") => void>();
   private navigation: ((direction: NativeDirection) => boolean) | undefined;
   isTargetEnabled(id: string): boolean {
@@ -158,12 +167,18 @@ export class NativeInput {
   get focusedID(): string | null {
     return this.focused;
   }
-  /** True while a focus request waits for the device to report native focus. */
+  /**
+   * True while a focus request waits for the device to report native focus.
+   * @internal
+   */
   get focusRequestPending(): boolean {
     return this.requestedFocus !== null;
   }
-  /** True while a key, press or focus request is unfinished: a request waiting
-   * for the device, a recovery, queued keys or a held or pressed Select. */
+  /**
+   * True while a key, press or focus request is unfinished: a request waiting
+   * for the device, a recovery, queued keys or a held or pressed Select.
+   * @internal
+   */
   get inputPending(): boolean {
     return (
       this.requestedFocus !== null ||
@@ -179,6 +194,7 @@ export class NativeInput {
    * Tells `listener` when a remote key arrives ("key", before it is handled) and
    * after the observed focus changes ("focus"). The renderer uses it to do idle
    * work only while the user is not pressing keys.
+   * @internal
    */
   subscribeActivity(listener: (kind: "key" | "focus") => void): () => void {
     this.assertActive();
@@ -197,12 +213,12 @@ export class NativeInput {
   get observerCount(): number {
     return this.observers.size + this.backHandlers.size;
   }
+  bindRenderer(batch: (work: () => void) => void): () => void;
   /** `deferred` runs observation handlers so that their React render, and
-   * `after`, happen in the next task; see SceneRoot.runDeferred. */
-  bindRenderer(
-    batch: (work: () => void) => void,
-    deferred?: { run(work: () => void, after: () => void): void; settle(): void },
-  ): () => void {
+   * `after`, happen in the next task; see InternalSceneRoot.runDeferred.
+   * @internal */
+  bindRenderer(batch: (work: () => void) => void, deferred: DeferredRenderer): () => void;
+  bindRenderer(batch: (work: () => void) => void, deferred?: DeferredRenderer): () => void {
     this.assertActive();
     if (this.renderer)
       throw new RokuHostError("C07_INPUT_ROOT", "An input port already belongs to a mounted root");
