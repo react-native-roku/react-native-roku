@@ -133,6 +133,9 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           if (disposed) return;
           report(error, "device-facts");
         }
+        const sdkTimeZone = device?.timezone;
+        if (!system.getSnapshot().timeZone && typeof sdkTimeZone === "string" && sdkTimeZone.trim())
+          system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
         text = new SdkTextMetrics(scene, options.fonts);
         textRaster = new TextRasterCache(

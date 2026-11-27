@@ -7,7 +7,8 @@ const sdk = vi.hoisted(() => ({
   rasterDisposed: vi.fn(),
   factsDisposed: vi.fn(),
   serviceGate: undefined as Promise<void> | undefined,
-  factsGate: undefined as Promise<{ timeZone?: string }> | undefined,
+  factsGate: undefined as Promise<{ timeZone?: string; timezone?: string }> | undefined,
+  sdkTimeZone: undefined as string | undefined,
   effects: [] as Array<() => void>,
   suspend: undefined as object | undefined,
   resume: undefined as object | undefined,
@@ -47,7 +48,12 @@ vi.mock("@roku-sdk/runtime/lifecycle", () => ({
   }),
 }));
 vi.mock("@roku-sdk/runtime/audio-guide", () => ({ getAudioGuide: () => ({ say() {} }) }));
-vi.mock("@roku-sdk/runtime/device-info", () => ({ getDeviceInfo: () => null }));
+vi.mock("@roku-sdk/runtime/device-info", () => ({
+  getDeviceInfo: () =>
+    sdk.sdkTimeZone === undefined
+      ? null
+      : { model: "4850X", osVersion: { major: 16, minor: 0 }, timezone: sdk.sdkTimeZone },
+}));
 vi.mock("@roku-sdk/runtime/app-memory-monitor", () => ({ getAppMemoryMonitor: vi.fn() }));
 vi.mock("./SdkDeviceServices", () => ({
   createSdkDeviceServices: async () => {
@@ -94,6 +100,7 @@ afterEach(async () => {
   sdk.keyHandlers.length = 0;
   sdk.serviceGate = undefined;
   sdk.factsGate = undefined;
+  sdk.sdkTimeZone = undefined;
   sdk.suspend = undefined;
   sdk.resume = undefined;
   vi.unstubAllGlobals();
@@ -167,6 +174,14 @@ it("boots an offline SDK host with the documented firmware globals and waits for
   expect(state.dispose).toHaveBeenCalledOnce();
   expect(sdk.textDisposed).toHaveBeenCalledOnce();
   expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+});
+it("publishes the observed SDK time zone when the device facts omit the wire field", async () => {
+  sdk.factsGate = Promise.resolve({ timezone: "US/Eastern" });
+  sdk.sdkTimeZone = "US/Eastern";
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(state.mount.mock.calls[0][0].system.getSnapshot().timeZone).toBe("US/Eastern");
+  expect(state.error).not.toHaveBeenCalled();
 });
 it("does not mount after shutdown while initial device observations are pending", async () => {
   let finish!: (value: { timeZone: string }) => void;

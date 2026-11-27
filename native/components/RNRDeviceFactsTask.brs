@@ -12,7 +12,7 @@ sub runDeviceFacts()
     m.device.enableAppFocusEvent(true)
     m.device.enableLowGeneralMemoryEvent(true)
     m.top.observeField("command", port)
-    m.top.event = FormatJson({ type: "system", snapshot: { screenReader: m.device.isAudioGuideEnabled() } })
+    m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": m.device.isAudioGuideEnabled() } })
     command = m.top.command
     running = true
     while running
@@ -72,19 +72,21 @@ function requestId(command as string) as dynamic
     return invalid
 end function
 
+' BrightScript lowercases unquoted keys in a literal. Quote the camelCase keys
+' that the JS side reads.
 sub publishDeviceEvent(info as dynamic)
     if type(info) <> "roAssociativeArray" then return
     if info.audioCodecCapabilityChanged = true or info.videoCodecCapabilityChanged = true
         m.routeEpoch = m.routeEpoch + 1
-        m.top.event = FormatJson({ type: "capabilities", routeEpoch: m.routeEpoch })
+        m.top.event = FormatJson({ type: "capabilities", "routeEpoch": m.routeEpoch })
     end if
     if info.doesExist("audioGuideEnabled")
-        m.top.event = FormatJson({ type: "system", snapshot: { screenReader: info.audioGuideEnabled } })
+        m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": info.audioGuideEnabled } })
     end if
     if info.doesExist("appFocused")
         appState = "inactive"
         if info.appFocused = true then appState = "active"
-        m.top.event = FormatJson({ type: "system", snapshot: { appState: appState } })
+        m.top.event = FormatJson({ type: "system", snapshot: { "appState": appState } })
     end if
     if info.doesExist("generalMemoryLevel")
         m.top.event = FormatJson({ type: "memory", level: info.generalMemoryLevel })
@@ -112,7 +114,7 @@ function probeDeviceFacts(request as object) as object
     hdcp22 = false
     hdmi = CreateObject("roHdmiStatus")
     if hdmi <> invalid then hdcp22 = hdmi.isHdcpActive("2.2")
-    return { facts: { schema: "react-native-roku-device-facts/v1", timeZone: m.device.getTimeZone(), model: m.device.getModel(), firmware: m.device.getVersion(), modelType: m.device.getModelType(), videoMode: m.device.getVideoMode(), hdcp22: hdcp22, audioOutput: m.device.getAudioOutputChannel(), routeEpoch: m.routeEpoch, video: video, audio: audio, display: { hdr10: display.hdr10, hdr10plus: display.hdr10plus, dolbyvision: display.dolbyvision, hlg: display.hlg } } }
+    return { facts: { schema: "react-native-roku-device-facts/v1", "timeZone": m.device.getTimeZone(), model: m.device.getModel(), firmware: m.device.getVersion(), "modelType": m.device.getModelType(), "videoMode": m.device.getVideoMode(), hdcp22: hdcp22, "audioOutput": m.device.getAudioOutputChannel(), "routeEpoch": m.routeEpoch, video: video, audio: audio, display: { hdr10: display.hdr10, hdr10plus: display.hdr10plus, dolbyvision: display.dolbyvision, hlg: display.hlg } } }
 end function
 
 function isDecoderQuery(query as dynamic) as boolean
