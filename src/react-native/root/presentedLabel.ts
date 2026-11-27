@@ -1,4 +1,4 @@
-import type { FlexLayoutTree, LayoutRect, LayoutStyle } from "../../layout/flexLayout";
+import type { FlexLayoutTree, LayoutStyle } from "../../layout/flexLayout";
 import { sameStyle } from "../../layout/layoutReuse";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { layoutText, type TextLayout, type TextMetrics } from "../../layout/textLayout";
@@ -36,7 +36,6 @@ export interface PresentedLabel {
   readonly width: number;
   readonly lines: number;
   readonly ellipsizeMode: NonNullable<SceneTreeElement["props"]["layout"]>["ellipsizeMode"];
-  readonly rect: LayoutRect;
 }
 
 /** The label with this id as the committed tree has it, or undefined when a
@@ -95,7 +94,6 @@ export function presentedLabel(
     width: fixed ? placement.local.width : rect.width,
     lines: Number(props.lines ?? 0),
     ellipsizeMode: label.props.layout?.ellipsizeMode,
-    rect,
   };
 }
 
