@@ -10,7 +10,7 @@ import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
 
 afterEach(() => vi.restoreAllMocks());
 
-it("matches every full Yoga rectangle while replacing, resizing, removing and reordering rows", async () => {
+it("matches a fresh Yoga solve while replacing, resizing, removing and reordering rows", async () => {
   const scene = new RecordingSceneGraph();
   const input = new NativeInput();
   const viewport = { width: 640, height: 360 };
@@ -22,19 +22,34 @@ it("matches every full Yoga rectangle while replacing, resizing, removing and re
     readRetainedFontLineHeight: () => 20,
   };
   const root = createNativeRoot(scene, { viewport, input, text });
-  const fullSolve = flex.calculateFlexLayout;
+  // Every persistent, incremental solve must equal a fresh tree built from the
+  // same inputs.
+  const persistentSolve = flex.FlexLayoutTree.prototype.layout;
   const observed: {
     expected: Map<flex.LayoutInput, flex.LayoutRect>;
     actual: Map<flex.LayoutInput, flex.LayoutRect>;
-    boxes: number;
-    initialNodes: number;
+    created: number;
   }[] = [];
-  vi.spyOn(flex, "calculateFlexLayout").mockImplementation((input, view, measure, boxes) => {
-    const actual = fullSolve(input, view, measure, boxes);
-    const expected = fullSolve(input, view, (label, width) =>
-      layoutText(label.text!, label.style, metrics(), width, 2),
-    );
-    observed.push({ expected, actual, boxes: boxes?.size ?? 0, initialNodes: actual.size });
+  vi.spyOn(flex.FlexLayoutTree.prototype, "layout").mockImplementation(function (
+    this: flex.FlexLayoutTree,
+    input,
+    view,
+    measure,
+    options,
+  ) {
+    const nodes = flex.flexLayoutStatistics.nodes;
+    const actual = persistentSolve.call(this, input, view, measure, options);
+    const created = flex.flexLayoutStatistics.nodes - nodes;
+    const fresh = new flex.FlexLayoutTree();
+    let expected: Map<flex.LayoutInput, flex.LayoutRect>;
+    try {
+      expected = persistentSolve.call(fresh, input, view, (label, width) =>
+        layoutText(label.text!, label.style, metrics(), width, 2),
+      );
+    } finally {
+      fresh.dispose();
+    }
+    observed.push({ expected, actual, created });
     return actual;
   });
 
@@ -45,7 +60,9 @@ it("matches every full Yoga rectangle while replacing, resizing, removing and re
   let orderBaseline = false;
   let hidden = false;
   let titleRevision = false;
-  const render = async (phase: string, minimumBoxes: number, maximumBoxes = Infinity) => {
+  // Each row has 2 views, and each of its 4 cards has a Pressable, an Image and
+  // a label: 14 Yoga nodes per newly mounted row.
+  const render = async (phase: string, createdRows: number, createdFrame = 0) => {
     observed.length = 0;
     root.render(
       h(
@@ -108,38 +125,37 @@ it("matches every full Yoga rectangle while replacing, resizing, removing and re
     await root.whenCommitted();
     const last = observed.at(-1)!;
     expect(last.actual, phase).toEqual(last.expected);
-    expect(last.boxes, phase).toBeGreaterThanOrEqual(minimumBoxes);
-    expect(last.boxes, phase).toBeLessThanOrEqual(maximumBoxes);
-    expect(last.actual.size - last.initialNodes, phase).toBe(last.boxes * 2);
+    // Retained rows keep their Yoga nodes; only new rows allocate any.
+    expect(last.created, phase).toBe(createdRows * 14 + createdFrame);
   };
   try {
-    await render("initial", 0, 0);
+    // The first solve also creates the scene, frame and scroll content nodes.
+    await render("initial", 7, 3);
     rows = [1, 2, 3, 4, 5, 6, 7];
     offset = 88;
-    await render("replace window", 24, 24);
+    await render("replace window", 1);
     rows = [2, 3, 4, 5, 6, 7, 8];
     width = 122;
     scrollWidth = 523;
-    await render("resize content and cards", 20, 20);
+    await render("resize content and cards", 1);
     rows = [2, 3, 5, 6, 7, 8];
     offset = 176;
-    await render("remove row", 24, 24);
+    await render("remove row", 0);
     rows = [8, 3, 5, 2, 7, 6];
-    await render("reorder rows", 24, 24);
+    await render("reorder rows", 0);
     rows = [9, 8, 3, 5, 2, 7, 6];
     titleRevision = true;
-    await render("changed text in a retained row", 20, 20);
+    await render("changed text in a retained row", 1);
     rows = [10, 8, 3, 5, 2, 7, 6];
     viewport.width = 615;
-    await render("resize viewport", 0, 0);
+    await render("resize viewport", 1);
     rows = [11, 8, 3, 5, 2, 7, 6];
     orderBaseline = true;
-    await render("baseline-aligned ancestor", 0, 0);
+    await render("baseline-aligned ancestor", 1);
     rows = [12, 8, 3, 5, 2, 7, 6];
     orderBaseline = false;
     hidden = true;
-    await render("hide mounted rows", 0, 0);
-    expect(observed.some((solve) => solve.boxes > 0)).toBe(true);
+    await render("hide mounted rows", 1);
   } finally {
     root.unmount();
     input.dispose();

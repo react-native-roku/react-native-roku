@@ -6,7 +6,20 @@ import type { NativeViewHandle } from "./nativeViewHandle";
 import type { NativeRootOptions } from "./nativeRoot.types";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import * as layout from "../layout/flexLayout";
+import { flexLayoutStatistics } from "../layout/flexLayout";
+
+/** Counts Yoga calculations that had pending layout changes. */
+function solveCounter() {
+  let start = flexLayoutStatistics.solves;
+  return {
+    get calls() {
+      return flexLayoutStatistics.solves - start;
+    },
+    clear() {
+      start = flexLayoutStatistics.solves;
+    },
+  };
+}
 
 const text = {
   prepare() {},
@@ -43,7 +56,7 @@ it("changes, repeats and restores opacity with coherent fields and no layout", a
       }),
     );
     await f.root.whenCommitted();
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     for (const [value, expectedWrites] of [
       [0.2, 1],
       [0.2, 0],
@@ -56,7 +69,7 @@ it("changes, repeats and restores opacity with coherent fields and no layout", a
       expect(f.writes()).toHaveLength(expectedWrites);
       expect(f.target().fields.translation).toEqual([0, 0]);
     }
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     expect(onLayout).toHaveBeenCalledTimes(1);
     const measured = vi.fn();
     f.ref.current!.measure(measured);
@@ -122,19 +135,19 @@ it("keeps geometry overrides and uses full layout for mixed updates", async () =
       ),
     );
     await f.root.whenCommitted();
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     f.ref.current!.setNativeProps({ style: { opacity: 0.2 } });
     f.ref.current!.setNativeProps({ style: { width: 100, opacity: 0.4 } });
     await f.root.whenCommitted();
-    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(calculate.calls).toBe(1);
     expect(f.target().fields.opacity).toBe(0.4);
     expect(
       [...f.scene.nodes.values()].find((n) => n.fields.id === "sibling")!.fields.translation,
     ).toEqual([100, 0]);
-    calculate.mockClear();
+    calculate.clear();
     f.ref.current!.setNativeProps({ style: { opacity: 0.7 } });
     await f.root.whenCommitted();
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     f.root.refreshNative();
     await f.root.whenCommitted();
     expect(f.target().fields.opacity).toBe(0.7);
