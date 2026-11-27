@@ -95,6 +95,7 @@ carry the older Ultra runs.
 These are observations from one Roku Ultra (firmware 16.0.4) in the lab. They
 describe what the device did with this package and with other channels; they
 are not statements about how Roku works inside.
+The measurements are in the [exit behaviour report](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-exit-behaviour/README.md).
 
 - Closing a channel with the ECP `exit-app` command took about 5.1 seconds and
   ended in `EXIT_SYSTEM_KILL`. A channel built with this package, a Solid
