@@ -10,7 +10,7 @@ complete React Native implementation.
 Use Node 24.18.1 and pnpm 11.23.0. The preview starter includes a counter and a virtualized catalog you can navigate with a remote.
 
 ```sh
-npx --yes react-native-roku@preview init my-roku-app
+npx --yes react-native-roku@next init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
