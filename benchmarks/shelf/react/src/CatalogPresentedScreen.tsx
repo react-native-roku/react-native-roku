@@ -1,5 +1,5 @@
 // The same screen as CatalogScreen.tsx with one addition: every card opts in to
-// early presentation (`unstable_tvFocusPresentation`), so a directional focus
+// early presentation (`tvFocusPresentation`), so a directional focus
 // move writes the card colours and the new title in the first native
 // transaction instead of waiting for React to render the title from state. It
 // draws the identical native tree after every move, so the device journey and
@@ -88,7 +88,7 @@ export default function CatalogPresented() {
               nativeID={id}
               accessibilityRole="button"
               accessibilityLabel={title}
-              unstable_tvFocusPresentation={{
+              tvFocusPresentation={{
                 focusedColor: focusColor,
                 restingColor: cardColor,
                 label: { nativeID: "selection", text: catalogTitle(index) },

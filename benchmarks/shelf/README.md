@@ -91,7 +91,7 @@ it with the `catalog` expectations, and the replay scripts also accept
 
 `ROKU_SHELF_WORKLOAD=catalog-presented` (React only: `react` or `host` mode)
 builds `CatalogPresentedScreen.tsx`: the `catalog` screen plus
-`unstable_tvFocusPresentation` on every card (the card colours and
+`tvFocusPresentation` on every card (the card colours and
 `label: { nativeID: "selection", text: catalogTitle(index) }`). A directional
 focus move then writes the two card colours and the new title, with its new
 height and line count, in the same native transaction as `gainFocus`; React's

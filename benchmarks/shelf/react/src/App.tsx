@@ -72,7 +72,7 @@ function Shelf({ titleWorkload = "changing" }: { titleWorkload?: TitleWorkload }
           key={tile.id}
           ref={tile.index === 0 ? first : undefined}
           nativeID={tile.id}
-          unstable_tvFocusPresentation={{
+          tvFocusPresentation={{
             focusedColor: focusColor,
             restingColor: cardColor,
             label: { nativeID: "selection", text: titleFor(tile.index) },
