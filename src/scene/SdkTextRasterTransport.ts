@@ -7,7 +7,9 @@ import { RokuHostError } from "./sceneGraph.types";
 import { inSdkTransaction } from "./SdkTransaction";
 /**
  * Wire protocol shared with native/components/RNRTextRasterTask.brs; change
- * both together. Version 2 added the version field and one-byte alpha masks.
+ * both together. Version 2 added the version field and one-byte alpha masks,
+ * and replaced `lineHeight` with the Label's `layoutSize` and
+ * `layoutLineHeight`, which native code checks against the same face.
  * Requests put `id` last so native code can answer even a request it cannot
  * parse.
  */
@@ -127,7 +129,8 @@ export class SdkTextRasterTransport implements TextRasterTransport {
       height: spec.height,
       font,
       size: spec.fontSize,
-      lineHeight: spec.lineHeight,
+      layoutSize: spec.layoutSize,
+      layoutLineHeight: spec.layoutLineHeight,
       commands: spec.commands,
     });
     if (reply.format !== "alpha8" && reply.format !== "rgba8")

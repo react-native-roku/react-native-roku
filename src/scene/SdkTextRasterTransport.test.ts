@@ -151,11 +151,12 @@ it("keeps raster requests on the physical font map captured by their transport",
     fontFamily: "Body",
     width: 1,
     height: 1,
-    fontSize: 20,
-    lineHeight: 20,
+    fontSize: 44,
+    layoutSize: 22,
+    layoutLineHeight: 29,
     commands: [{ text: "a", x: 0, y: 0 }],
     inset: 0,
-    scale: 1,
+    scale: 2,
     color: "white",
     shadowColor: "transparent",
     shadowX: 0,
@@ -164,7 +165,12 @@ it("keeps raster requests on the physical font map captured by their transport",
   });
   try {
     await Promise.resolve();
-    expect(JSON.parse(String(boundary.fields.get("request"))).font).toBe("pkg:/original.ttf");
+    expect(JSON.parse(String(boundary.fields.get("request")))).toMatchObject({
+      font: "pkg:/original.ttf",
+      size: 44,
+      layoutSize: 22,
+      layoutLineHeight: 29,
+    });
   } finally {
     port.dispose();
     await expect(pending).rejects.toThrow(/retired/);
@@ -176,7 +182,8 @@ const maskSpec = (width: number, height: number) => ({
   width,
   height,
   fontSize: 20,
-  lineHeight: 20,
+  layoutSize: 20,
+  layoutLineHeight: 20,
   commands: [{ text: "a", x: 0, y: 0 }],
   inset: 0,
   scale: 1,
