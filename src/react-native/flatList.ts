@@ -255,15 +255,31 @@ function useBatchedWindow(
         last: Math.min(target.last, visible.last + 1),
       }
     : visible;
+  const settled =
+    retained.first > visible.first || retained.last < visible.last
+      ? visible
+      : { first: trimFirst, last: trimLast };
+  // A reset or a prepend can move mounted rows outside the old index range.
+  // Extend the window over the rows whose keys were mounted, so an offscreen
+  // batch cannot unmount and recreate a row that holds native focus.
+  const keepMountedKeys = ({ first, last }: CollectionWindow): CollectionWindow => {
+    const mounted = new Set(committedKeys.current.slice(retained.first, retained.last));
+    for (let index = target.first; index < target.last; index++) {
+      if (!mounted.has(keys[index])) continue;
+      first = Math.min(first, index);
+      last = Math.max(last, index + 1);
+    }
+    return { first, last };
+  };
   const window = !measured
     ? target
-    : nearby && (adjacent.first < trimFirst || adjacent.last > trimLast)
-      ? { first: Math.min(trimFirst, adjacent.first), last: Math.max(trimLast, adjacent.last) }
-      : retained.first > visible.first || retained.last < visible.last
-        ? visible
-        : mayDeferTrim
+    : !sameKeys
+      ? keepMountedKeys(settled)
+      : nearby && (adjacent.first < trimFirst || adjacent.last > trimLast)
+        ? { first: Math.min(trimFirst, adjacent.first), last: Math.max(trimLast, adjacent.last) }
+        : mayDeferTrim && settled !== visible
           ? retained
-          : { first: trimFirst, last: trimLast };
+          : settled;
   const { first, last } = window;
   useLayoutEffect(() => {
     committedKeys.current = keys;
