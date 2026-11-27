@@ -53,6 +53,7 @@ import { normalizeAccessibility, type AccessibilityProps } from "./accessibility
 type CreateSceneElement = (
   type: string,
   props: SceneElementProps & { children?: ReactNode },
+  key?: string,
 ) => ReturnType<typeof jsx>;
 const sceneElement = jsx as CreateSceneElement;
 const sceneElementWithChildren = jsxs as CreateSceneElement;
@@ -420,11 +421,15 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     Object.hasOwn(props, "children") &&
     (typeof props.children === "string" || typeof props.children === "number");
   const element = useNativeElement(useNativeHost(), props, ref, props.style, props.disabled, plain);
-  if (props.ellipsizeMode && props.ellipsizeMode !== "tail")
+  if (
+    props.ellipsizeMode != null &&
+    !["tail", "head", "middle", "clip"].includes(props.ellipsizeMode)
+  )
     throw new RokuHostError(
       "C04_TEXT_ELLIPSIS",
-      `Ellipsis mode ${props.ellipsizeMode} needs conformance`,
+      `ellipsizeMode must be tail, head, middle or clip, not ${String(props.ellipsizeMode)}`,
     );
+  const ellipsizeMode = props.ellipsizeMode === "tail" ? undefined : props.ellipsizeMode;
   const raster =
     Number(element.style.letterSpacing ?? 0) !== 0 ||
     element.style.textShadowColor != null ||
@@ -456,7 +461,11 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     inlineRaster: inline && raster,
     numberOfLines: props.numberOfLines ?? 0,
     scalarText: directText,
+    ...(ellipsizeMode ? { ellipsizeMode } : {}),
   });
+  // Layout reuse compares numberOfLines and style, not the ellipsis mode.
+  // A mode change mounts a new native label that is laid out from scratch.
+  const ellipsisKey = ellipsizeMode && `ellipsis-${ellipsizeMode}`;
   // Nested Text has no native node of its own, so it cannot take focus. The
   // context lets a nested pressable Text report that clearly.
   const content =
@@ -468,6 +477,7 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
   // As in React Native, onPress or onLongPress makes Text pressable.
   if (props.onPress || props.onLongPress)
     return createElement(PressableTextNode, {
+      key: ellipsisKey,
       type,
       id: element.id,
       nativeTag: element.nativeTag,
@@ -475,7 +485,7 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
       layout,
       children: content,
     });
-  return sceneElement(type, { fields: element.fields, layout, children: content });
+  return sceneElement(type, { fields: element.fields, layout, children: content }, ellipsisKey);
 });
 Text.displayName = "RokuText";
 

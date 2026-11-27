@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { layoutInlineParagraph } from "./inlineParagraph";
 import type { LayoutStyle } from "./flexLayout";
+import { layoutText } from "./textLayout";
 
 const provider = {
   prepare() {},
@@ -80,4 +81,62 @@ it("refuses invalid constraints, unsupported raster effects and oversized native
   expect(() =>
     layoutInlineParagraph([{ text: "x".repeat(32769), style: {} }], provider, 100),
   ).toThrow("C04_INLINE_SIZE");
+});
+
+it("wraps exactly like plain text once a nested run is added", () => {
+  const plain = { lineHeight: 20, width: (text: string) => Array.from(text).length * 10 };
+  const red = { color: "red" };
+  for (const [text, width, lines] of [
+    ["aaaa 10\u00A0km", 90, 0],
+    ["well-known words", 70, 0],
+    ["one two three four", 90, 2],
+    ["xe\u0301 y", 20, 0],
+    ["ab 日本語", 40, 0],
+    ["Wii", 5, 0],
+  ] as const) {
+    const split = Math.floor(text.length / 2);
+    const nested = layoutInlineParagraph(
+      [
+        { text: text.slice(0, split), style: {} },
+        { text: text.slice(split), style: red },
+      ],
+      provider,
+      width,
+      lines,
+    );
+    expect(values(nested)).toEqual(layoutText(text, {}, plain, width, lines).lines);
+  }
+});
+
+it("keeps graphemes whole in a truncated nested line and bounds measured text", () => {
+  const style = { color: "red" };
+  expect(values(layoutInlineParagraph([{ text: "ab👨‍👩‍👧c", style }], provider, 50, 1))).toEqual([
+    "ab…",
+  ]);
+  expect(
+    values(layoutInlineParagraph([{ text: "cafe\u0301 au lait", style }], provider, 50, 1)),
+  ).toEqual(["caf…"]);
+  let characters = 0;
+  const counting = {
+    prepare() {},
+    metrics: () => ({
+      lineHeight: 20,
+      width(text: string) {
+        characters += text.length;
+        return text.length * 10;
+      },
+    }),
+  };
+  const words = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor ";
+  const paragraph = words.repeat(Math.ceil(2400 / words.length)).slice(0, 2400);
+  const result = layoutInlineParagraph(
+    [
+      { text: paragraph.slice(0, 1200), style: {} },
+      { text: paragraph.slice(1200), style },
+    ],
+    counting,
+    400,
+  );
+  expect(result.lines.length).toBeGreaterThan(60);
+  expect(characters).toBeLessThan(paragraph.length * 6);
 });
