@@ -348,7 +348,12 @@ export async function runDeviceSmoke({
       report.device = { model, modelName, firmware };
       if (developerEnabled && developerEnabled !== "true")
         throw Error("Developer mode is not enabled on this Roku");
-      release = lease(leaseDirectory, serial);
+      try {
+        release = lease(leaseDirectory, serial);
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+        throw Error(`Another job holds this device's lease in ${leaseDirectory}`);
+      }
       const media = parseMediaPlayer(await client.query("media-player")).state;
       if (media && !["close", "none"].includes(media))
         throw Error(`The device is playing media (${media}); not interrupting it`);
@@ -374,15 +379,18 @@ export async function runDeviceSmoke({
       } catch (error) {
         // The installer can drop the upload connection while it restarts the
         // channel; trust the installed checksum rather than the reply.
-        if (/refused the channel/.test(error.message)) throw error;
-        log(`note installer reply lost (${error.message}); checking the installed checksum`);
+        if (/refused the channel/.test(error.message)) {
+          if (!(await isInstalled(channel).catch(() => false))) throw error;
+        } else log(`note installer reply lost (${error.message}); checking the installed checksum`);
       }
       await wait(() => isInstalled(channel), "the installer to report the new checksum");
     });
 
     await step("launch channel", async () => {
       // Sideloading starts the channel; stop it so the ECP launch is a cold start.
-      await transition("channel stop", () => client.terminate(), notDev);
+      await transition("channel stop", () => client.terminate(), notDev).catch(() =>
+        transition("Home before launch", () => client.keypress("Home"), notDev),
+      );
       await transition(
         "channel launch",
         () => client.launch(),

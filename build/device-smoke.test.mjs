@@ -16,6 +16,7 @@ import {
   runDeviceSmoke,
 } from "../scripts/device-smoke.mjs";
 import { packageRoot } from "./index.mjs";
+import { lease } from "../benchmarks/navigation/lab.mjs";
 
 const PASSWORD = "fixture-password";
 const md5 = (value) => createHash("md5").update(value).digest("hex");
@@ -333,6 +334,26 @@ test("device smoke refuses a device whose installed channel is not the rollback 
   assert.equal(roku.state.installs, 0, "Nothing is sideloaded");
   assert.equal(report.restoration, null);
   assert.deepEqual(readdirSync(files.leases), []);
+});
+
+test("device smoke waits its turn when another job holds the device lease", async (t) => {
+  const files = workspace(t);
+  const roku = await startFakeRoku({ titles: files.titles });
+  t.after(() => roku.close());
+  const held = lease(files.leases, "FAKE12345678");
+  const report = await runDeviceSmoke({
+    ...quick,
+    ...roku.ports,
+    host: "127.0.0.1",
+    password: PASSWORD,
+    zip: join(files.root, "channel.zip"),
+    output: join(files.root, "out"),
+    leaseDirectory: files.leases,
+  });
+  assert.equal(report.status, "failed");
+  assert.match(report.failures[0], /Another job holds this device's lease/);
+  assert.equal(roku.state.installs, 0);
+  held(); // Throws if the smoke touched the other job's lease file.
 });
 
 test("the device smoke command explains missing device settings", () => {
