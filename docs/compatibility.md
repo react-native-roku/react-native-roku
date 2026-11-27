@@ -286,6 +286,10 @@ is cancelled on data/window/configuration replacement, StrictMode replay and
 unmount. Existing keyed native rows and held presses survive window expansion.
 These are JavaScript-host contracts, not native-thread or device timing claims.
 
+Mounted cells are memoized: a scroll commit renders only newly mounted rows,
+while a changed item, index, `renderItem`, `extraData` or separator renders the
+cell again.
+
 `ListHeaderComponentStyle` and `ListFooterComponentStyle` apply to internal View
 wrappers, separately from each boundary component's own style. Wrapper padding
 and measured extent participate in the supported axis's index/end geometry;

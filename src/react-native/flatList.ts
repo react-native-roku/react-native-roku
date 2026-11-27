@@ -3,6 +3,7 @@ import {
   forwardRef,
   Fragment,
   isValidElement,
+  memo,
   useCallback,
   useImperativeHandle,
   useLayoutEffect,
@@ -129,13 +130,15 @@ interface CellProps<T> {
   readonly horizontal: boolean;
   readonly separator?: FlatListProps<T>["ItemSeparatorComponent"];
   readonly renderItem: FlatListProps<T>["renderItem"];
-  readonly onLayout: NativeElementProps["onLayout"];
+  /** Passed only so a changed extraData re-renders memoized cells. */
+  readonly extraData: unknown;
+  readonly measure: (key: string, length: number) => void;
   readonly updates: Map<string, SeparatorUpdate>;
 }
 
 /** Separator state and callback authority belong to one mounted keyed cell.
  * A retired callback cannot target a later cell that reuses the same key. */
-function FlatListCell<T>(props: CellProps<T>) {
+function FlatListCellContent<T>(props: CellProps<T>) {
   const host = useNativeHost(),
     current = useRef(props),
     live = useRef(false),
@@ -182,6 +185,16 @@ function FlatListCell<T>(props: CellProps<T>) {
         ),
     };
   }, [host, update]);
+  const { cellKey, horizontal, measure } = props;
+  const onLayout = useCallback(
+    (event: unknown) =>
+      measure(
+        cellKey,
+        (event as { nativeEvent: { layout: { width: number; height: number } } }).nativeEvent
+          .layout[horizontal ? "width" : "height"],
+      ),
+    [cellKey, horizontal, measure],
+  );
   const separator =
     props.separator == null
       ? null
@@ -191,13 +204,18 @@ function FlatListCell<T>(props: CellProps<T>) {
   return createElement(
     View,
     {
-      style: props.horizontal ? { flexDirection: "row", flexShrink: 0 } : undefined,
-      onLayout: props.onLayout,
+      style: horizontal ? { flexDirection: "row", flexShrink: 0 } : undefined,
+      onLayout,
     },
     props.renderItem({ item: props.item, index: props.index, separators }),
     separator,
   );
 }
+
+/** Every cell prop is stable while its row, renderItem, extraData and
+ * separator are unchanged, so scroll commits skip renderItem for retained
+ * rows. A shallow comparison of all props is the intended rule. */
+const FlatListCell = memo(FlatListCellContent) as typeof FlatListCellContent;
 
 /** Visible rows have priority. Grow the remaining retained window in bounded
  * JS batches, without replacing the existing keyed/native rows. Every queued
@@ -547,6 +565,12 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     keys,
   };
   const pendingAnchor = useRef<number | null>(null);
+  const measureCell = useCallback((key: string, length: number) => {
+    if (!latest.current.getItemLayout && length > 0 && measurements.current.get(key) !== length) {
+      measurements.current.set(key, length);
+      setMeasurementVersion((value) => value + 1);
+    }
+  }, []);
   const scrollToOffset = useCallback(
     (options: { offset: number; animated?: boolean }, preserveAnchorWindow = false) => {
       if (!Number.isFinite(options.offset) || options.offset < 0)
@@ -854,19 +878,8 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
                 updates: separatorUpdates,
                 separator: index + 1 < props.data.length ? props.ItemSeparatorComponent : undefined,
                 renderItem: props.renderItem,
-                onLayout(event) {
-                  const length = (
-                    event as { nativeEvent: { layout: { width: number; height: number } } }
-                  ).nativeEvent.layout[dimension];
-                  if (
-                    !props.getItemLayout &&
-                    length > 0 &&
-                    measurements.current.get(key) !== length
-                  ) {
-                    measurements.current.set(key, length);
-                    setMeasurementVersion((value) => value + 1);
-                  }
-                },
+                extraData: props.extraData,
+                measure: measureCell,
               });
             }),
             createElement(View, {
