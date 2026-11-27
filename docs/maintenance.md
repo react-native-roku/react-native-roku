@@ -24,9 +24,10 @@ is pnpm's own global setup command; the repository command is `setup:repo`.
 
 `check:fast` checks formatting, React and SDK types, host/build contracts,
 package boundaries, public exports, toolchain consistency and the adapter
-inventory. Package checks also parse authored BrightScript helpers before
-packing or consumer installation; the SDK lane separately parses the generated
-channel. `check` additionally qualifies independent packed consumers, an
+inventory. Package checks also parse authored BrightScript helpers and validate
+them as one brighterscript project (unknown names, argument counts, missing XML
+callbacks or scripts) before packing or consumer installation; the SDK lane
+separately parses the generated channel. `check` additionally qualifies independent packed consumers, an
 official SDK channel, and a real browser edit/error/fix/activation journey.
 It also runs the optional Metro build, reload and Fast Refresh lanes locally. The exact-archive candidate
 runner used by runtime adoption checks all six lane reports against that same

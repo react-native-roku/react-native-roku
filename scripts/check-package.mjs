@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { Parser, ParseMode } from "brighterscript";
+import { basename, resolve } from "node:path";
+import { Parser, ParseMode, Program } from "brighterscript";
 import { packageRoot, runtimeInputs, resolveRuntime, adapterModules } from "../build/index.mjs";
 const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json")));
 assert.equal(manifest.name, "react-native-roku");
@@ -30,6 +30,28 @@ for (const entry of sources.filter((entry) => entry.path.endsWith(".brs")))
     [],
     entry.path,
   );
+// Then validate the components as one BrightScript project. This catches what
+// parsing cannot: unknown functions or variables, wrong argument counts, XML
+// callbacks and script references that do not exist. It takes well under a second.
+const components = new Program({
+  rootDir: packageRoot,
+  minFirmwareVersion: "16.0.0",
+  logLevel: "error",
+});
+for (const entry of sources.filter((entry) => entry.path.startsWith("native/components/")))
+  components.setFile(
+    `components/${basename(entry.path)}`,
+    readFileSync(resolve(packageRoot, entry.path), "utf8"),
+  );
+components.validate();
+const componentDiagnostics = components
+  .getDiagnostics()
+  .map(
+    (diagnostic) =>
+      `${diagnostic.file?.pkgPath}:${diagnostic.range?.start.line + 1}: ${diagnostic.message}`,
+  );
+components.dispose();
+assert.deepEqual(componentDiagnostics, [], "BrightScript component diagnostics");
 assert.ok(sources.length > 100);
 console.log(
   JSON.stringify({
