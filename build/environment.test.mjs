@@ -58,6 +58,21 @@ test("doctor reads version metadata for packages exposing only SDK subpaths", ()
     rmSync(root, { recursive: true, force: true });
   }
 });
+test("a package that is not installed gets a plain install hint, not Node's require stack", () => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-missing-package-"));
+  try {
+    writeFileSync(resolve(root, "package.json"), "{}");
+    assert.throws(
+      () => installedPackage(root, "definitely-not-installed-package"),
+      (error) =>
+        /definitely-not-installed-package is not installed here; run pnpm install/.test(
+          error.message,
+        ) && !/Require stack/.test(error.message),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 test("supported toolchain rejects older/new-major Node and manifests use one floor", () => {
   for (const version of ["24.18.0", "24.3.0", "23.99.0", "25.0.0", "24.18.1-rc.1"])
     assert.equal(supportedNode(version), false, version);

@@ -181,3 +181,21 @@ test("user mistakes print one error line and the relevant usage, without a stack
   const debug = run(["frobnicate"], { cwd: root, env: { ...process.env, ROKU_DEBUG: "1" } });
   assert.match(debug.stderr, /\n\s+at /);
 });
+
+test("doctor outside an app says so in one error line and exits non-zero", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-doctor-outside-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const result = run(["doctor"], { cwd: root });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /^Error: There is no roku\.config\.json or package\.json in /);
+  assert.match(result.stderr, /Run it inside an app created by react-native-roku init\./);
+  assert.equal(result.stderr.trim().split("\n").length, 1);
+  assert.doesNotMatch(result.output, /Require stack/);
+  writeFileSync(resolve(root, "package.json"), "{}");
+  assert.match(run(["doctor"], { cwd: root }).stderr, /no roku\.config\.json in /);
+  const build = run(["build"], { cwd: root });
+  assert.equal(build.status, 1);
+  assert.match(build.stderr, /^Error: Missing .*roku\.config\.json/);
+  assert.doesNotMatch(build.stderr, /\n\s+at /);
+});

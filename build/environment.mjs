@@ -102,7 +102,13 @@ export function installedPackage(root, name) {
       }
     }
     if (path) return JSON.parse(readFileSync(path));
-    let directory = dirname(require.resolve(name));
+    let entry;
+    try {
+      entry = require.resolve(name);
+    } catch {
+      throw Error(`${name} is not installed here; run pnpm install in the app.`);
+    }
+    let directory = dirname(entry);
     while (directory !== dirname(directory)) {
       const candidate = resolve(directory, "package.json");
       if (existsSync(candidate) && JSON.parse(readFileSync(candidate)).name === name) {
