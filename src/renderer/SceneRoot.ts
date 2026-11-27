@@ -219,6 +219,8 @@ const EMPTY_CONTEXT = Object.freeze({});
 const ACTIVATION_FIELDS = new Set(["uri", "maskUri", "control"]);
 let currentPriority: Reconciler.EventPriority = NoEventPriority;
 let heldMicrotasks: Array<() => void> | undefined;
+/** Handlers of one native event reach `runDeferred` within this many ms. */
+const sameEventWindowMs = 2;
 
 function equalField(a: unknown, b: unknown, depth = 0): boolean {
   if (Object.is(a, b)) return true;
@@ -950,18 +952,30 @@ export function createPreparedSceneRoot(
         after: Array<() => void>;
         /** Counts the handlers that ran; only the latest queued flush renders. */
         ticket: number;
+        /** When the latest handler returned. */
+        returnedAt: number;
       }
     | undefined;
+  // Deferred handlers on the stack. Their updates, and the microtask React
+  // queues for them, still go to `deferred`, so it must outlive a flush that
+  // one of them causes (for example by asking for focus, which waits for the
+  // commit).
+  let handlerDepth = 0;
   const flushDeferred = () => {
     const waiting = deferred;
     if (!waiting) return;
-    deferred = undefined;
+    const insideHandler = handlerDepth > 0;
+    // A running handler goes on collecting into the same wait: only what it
+    // has made so far renders now, and the rest renders when it returns.
+    if (!insideHandler) deferred = undefined;
     try {
       if (mounted) flush();
     } finally {
       // React's own scheduled work must run, or it would wait for it forever.
-      for (const callback of waiting.held) callback();
-      for (const callback of waiting.after) callback();
+      // Running it can queue more, and the array stays in use by a handler
+      // that is still running, so empty it in place until nothing is left.
+      while (waiting.held.length) for (const callback of waiting.held.splice(0)) callback();
+      if (!insideHandler) for (const callback of waiting.after.splice(0)) callback();
     }
   };
   /**
@@ -1021,11 +1035,23 @@ export function createPreparedSceneRoot(
         after?.();
         return;
       }
-      const waiting = (deferred ??= { held: [], after: [], ticket: 0 });
+      // A wait left by an earlier call is rendered first when that call returned
+      // a moment ago; handlers of one native event (the blur and the focus of one
+      // move) arrive together and render together. A microtask can run late on
+      // a Roku, so a call that arrives later than that belongs to another task
+      // and must see that task's render, as it would have without deferral.
+      if (
+        deferred &&
+        handlerDepth === 0 &&
+        performance.now() - deferred.returnedAt > sameEventWindowMs
+      )
+        flushDeferred();
+      const waiting = (deferred ??= { held: [], after: [], ticket: 0, returnedAt: 0 });
       if (after) waiting.after.push(after);
       const priority = currentPriority,
         held = heldMicrotasks;
       syncDepth++;
+      handlerDepth++;
       currentPriority = DiscreteEventPriority;
       heldMicrotasks = waiting.held;
       try {
@@ -1033,7 +1059,9 @@ export function createPreparedSceneRoot(
       } finally {
         heldMicrotasks = held;
         currentPriority = priority;
+        handlerDepth--;
         syncDepth--;
+        waiting.returnedAt = performance.now();
         queueDeferredFlush(waiting);
       }
     },

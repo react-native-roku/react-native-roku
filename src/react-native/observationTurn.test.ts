@@ -148,3 +148,30 @@ it("still renders the updates made before a handler throws, and rethrows to the 
     f.input.dispose();
   }
 });
+
+it("joins the observation of the same native event, but renders first for one from a later task", async () => {
+  vi.useFakeTimers();
+  const f = await mount();
+  try {
+    // The blur and the focus of one move arrive together: one render, and the
+    // second handler sees the state the first one's render would have changed.
+    f.observe(1);
+    vi.advanceTimersByTime(1);
+    f.observe(2);
+    expect(f.log).toEqual(["blur:0", "focus:1:saw-0", "blur:1", "focus:2:saw-0"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.log.at(-1)).toBe("render:2:3");
+    f.log.length = 0;
+    // The microtask that would render the first observation has not run (a
+    // slow runtime), but the next one comes from a later task.
+    f.observe(0);
+    vi.advanceTimersByTime(20);
+    f.observe(1);
+    expect(f.log).toEqual(["blur:2", "focus:0:saw-2", "render:0:4", "blur:0", "focus:1:saw-0"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.log.at(-1)).toBe("render:1:5");
+  } finally {
+    f.root.unmount();
+    f.input.dispose();
+  }
+});
