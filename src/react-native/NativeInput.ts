@@ -103,7 +103,7 @@ export class NativeInput {
     if (origin === "imperative") this.clearQueuedInput();
     this.clearFocusRequest();
     const from = this.navigationFocusID;
-    const deadline = performance.now() + FOCUS_OBSERVATION_TIMEOUT_MS;
+    let deadline = Infinity;
     const expire = () => {
       if (this.requestedFocus?.timer !== timer) return;
       // A native timer scheduled during a delayed SDK turn can fire before
@@ -121,7 +121,17 @@ export class NativeInput {
           this.observeFocus(observedID, true);
       });
     };
-    let timer = setTimeout(expire, FOCUS_OBSERVATION_TIMEOUT_MS);
+    // The renderer sends the native focus command when it publishes this
+    // turn's commit, and on a Roku that commit can take longer than the whole
+    // observation interval. Start the interval once this turn ends, so a slow
+    // commit cannot expire the request, and discard queued keys, before
+    // native focus could be observed.
+    let timer = setTimeout(() => {
+      if (this.requestedFocus?.timer !== timer) return;
+      deadline = performance.now() + FOCUS_OBSERVATION_TIMEOUT_MS;
+      timer = setTimeout(expire, FOCUS_OBSERVATION_TIMEOUT_MS);
+      this.requestedFocus.timer = timer;
+    }, 0);
     this.requestedFocus = { id, origin, from, timer };
     this.blockedSelect ||= this.selectDown;
     this.cancelHeld(true);

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixes
+
+- Directions pressed while a focus move is still being rendered are no longer
+  dropped when that render takes longer than 250 ms. The wait for the native
+  focus observation now starts after the turn that sends the request. On a
+  Roku Ultra, 0.3.0-alpha.0 lost two of nine rapid Downs on the 72-card
+  catalog and opened the wrong card.
+
 ## [0.3.0-alpha.0] - 2026-11-26
 
 This release brings the renderer campaign, the public preview and the runtime

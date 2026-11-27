@@ -15,8 +15,11 @@ describe("observed native focus and activation", () => {
   it("keeps queued directions through an SDK timer that fires before the observation deadline", async () => {
     vi.useFakeTimers();
     const realSchedule = globalThis.setTimeout;
+    // The first timer starts the interval after the requesting turn; the
+    // second is the observation deadline, which the SDK fires early here.
     const schedule = vi
       .spyOn(globalThis, "setTimeout")
+      .mockImplementationOnce((callback, delay, ...args) => realSchedule(callback, delay, ...args))
       .mockImplementationOnce((callback, _delay, ...args) => realSchedule(callback, 1, ...args));
     const input = new NativeInput();
     const destinations: string[] = [];
@@ -42,6 +45,43 @@ describe("observed native focus and activation", () => {
     } finally {
       input.dispose();
       schedule.mockRestore();
+    }
+  });
+
+  it("keeps queued directions when the turn that sends a request outlasts the observation interval", async () => {
+    // Roku Ultra trace: the turn that requested card 43 rendered for 257 ms,
+    // two Downs queued meanwhile, the observation timer fired first and the
+    // gainFocus observation for card 43 arrived 9 ms later.
+    vi.useFakeTimers();
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const input = new NativeInput();
+    const destinations: string[] = [];
+    const next: Record<string, string> = { first: "second", second: "third", third: "fourth" };
+    for (const id of ["first", "second", "third", "fourth"]) input.register(id, target());
+    input.bindNavigation(() => {
+      const to = next[input.focusedID!]!;
+      destinations.push(to);
+      input.requestFocus(to, "directional");
+      now += 257; // The renderer commits the move before the turn ends.
+      return true;
+    });
+    try {
+      input.observeFocus("first", true);
+      input.dispatch({ key: "down", phase: "down" });
+      input.dispatch({ key: "down", phase: "down" });
+      input.dispatch({ key: "down", phase: "down" });
+      await vi.advanceTimersByTimeAsync(250);
+      input.observeFocus("second", true);
+      expect(destinations).toEqual(["second", "third"]);
+      input.observeFocus("third", true);
+      input.observeFocus("fourth", true);
+      expect(destinations).toEqual(["second", "third", "fourth"]);
+      expect(input.focusedID).toBe("fourth");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      input.dispose();
+      clock.mockRestore();
     }
   });
 
