@@ -1,6 +1,11 @@
 import { createContext, version as reactVersion, type ReactNode } from "react";
 import Reconciler from "react-reconciler";
-import { ConcurrentRoot, DefaultEventPriority, NoEventPriority } from "react-reconciler/constants";
+import {
+  ConcurrentRoot,
+  DefaultEventPriority,
+  DiscreteEventPriority,
+  NoEventPriority,
+} from "react-reconciler/constants";
 import {
   RokuHostError,
   type SceneFields,
@@ -213,6 +218,7 @@ function resolveReferences(value: unknown): unknown {
 const EMPTY_CONTEXT = Object.freeze({});
 const ACTIVATION_FIELDS = new Set(["uri", "maskUri", "control"]);
 let currentPriority: Reconciler.EventPriority = NoEventPriority;
+let heldMicrotasks: Array<() => void> | undefined;
 
 function equalField(a: unknown, b: unknown, depth = 0): boolean {
   if (Object.is(a, b)) return true;
@@ -700,7 +706,10 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   noTimeout: -1,
   supportsMicrotasks: true,
   scheduleMicrotask: (callback) => {
-    void Promise.resolve().then(callback);
+    // While an observation's handlers run, React's render waits for the next
+    // task (see runDeferred), so its microtask is held until then.
+    if (heldMicrotasks) heldMicrotasks.push(callback);
+    else void Promise.resolve().then(callback);
   },
   getInstanceFromNode: () => null,
   beforeActiveInstanceBlur: () => undefined,
@@ -787,6 +796,16 @@ export interface SceneRoot {
   portal(element: ReactNode, key: string): ReactNode;
   render(element: ReactNode): void;
   runSync(work: () => void): void;
+  /**
+   * Run event handlers whose React updates render in the next task instead of
+   * at the end of this one, so native writes the handlers make commit with this
+   * task. `after` runs once that render has finished. Inside a synchronous
+   * batch it is the same as running the work and then `after`. Any other entry
+   * to the root renders the waiting updates first, so nothing is reordered.
+   */
+  runDeferred(work: () => void, after?: () => void): void;
+  /** Render updates that deferred handlers are waiting to render, if any. */
+  settleDeferred(): void;
   flush(): void;
   refreshNative(): void;
   whenCommitted(): Promise<void>;
@@ -923,6 +942,30 @@ export function createPreparedSceneRoot(
   const assertMounted = () => {
     if (!mounted) throw new RokuHostError("RETIRED_ROOT", "A retired React root cannot be reused");
   };
+  // Updates made by deferred handlers wait here for their render.
+  let deferred:
+    | {
+        timer: ReturnType<typeof setTimeout>;
+        held: Array<() => void>;
+        after: Array<() => void>;
+        /** Still the task that started the wait; handlers of later observations
+         * in it share the render, those of a later task render it first. */
+        sameTask: boolean;
+      }
+    | undefined;
+  const flushDeferred = () => {
+    const waiting = deferred;
+    if (!waiting) return;
+    deferred = undefined;
+    clearTimeout(waiting.timer);
+    try {
+      if (mounted) flush();
+    } finally {
+      // React's own scheduled work must run, or it would wait for it forever.
+      for (const callback of waiting.held) callback();
+      for (const callback of waiting.after) callback();
+    }
+  };
   const root: SceneRoot = {
     portal(element, key) {
       assertMounted();
@@ -930,6 +973,7 @@ export function createPreparedSceneRoot(
     },
     render(element) {
       assertMounted();
+      flushDeferred();
       reconciler.updateContainerSync(element, container, null, null);
       flush();
     },
@@ -939,6 +983,7 @@ export function createPreparedSceneRoot(
         work();
         return;
       }
+      flushDeferred();
       syncDepth++;
       try {
         reconciler.flushSyncFromReconciler(work);
@@ -947,12 +992,53 @@ export function createPreparedSceneRoot(
       }
       flush();
     },
-    flush,
+    runDeferred(work, after) {
+      assertMounted();
+      if (syncDepth) {
+        work();
+        after?.();
+        return;
+      }
+      if (deferred && !deferred.sameTask) flushDeferred();
+      if (!deferred) {
+        const created = {
+          timer: setTimeout(flushDeferred, 0),
+          held: [] as Array<() => void>,
+          after: [] as Array<() => void>,
+          sameTask: true,
+        };
+        deferred = created;
+        void Promise.resolve().then(() => {
+          created.sameTask = false;
+        });
+      }
+      const waiting = deferred;
+      if (after) waiting.after.push(after);
+      const priority = currentPriority,
+        held = heldMicrotasks;
+      syncDepth++;
+      currentPriority = DiscreteEventPriority;
+      heldMicrotasks = waiting.held;
+      try {
+        work();
+      } finally {
+        heldMicrotasks = held;
+        currentPriority = priority;
+        syncDepth--;
+      }
+    },
+    settleDeferred: flushDeferred,
+    flush() {
+      flushDeferred();
+      flush();
+    },
     refreshNative() {
       assertMounted();
+      flushDeferred();
       state.commit();
     },
     async whenCommitted() {
+      flushDeferred();
       let pending: Promise<void>;
       do {
         pending = state.pending;
@@ -962,6 +1048,7 @@ export function createPreparedSceneRoot(
     },
     unmount() {
       if (!mounted) return;
+      flushDeferred();
       retiring = true;
       try {
         reconciler.updateContainerSync(null, container, null, null);

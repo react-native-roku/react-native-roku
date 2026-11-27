@@ -100,6 +100,7 @@ it("does not start a second full commit while the observed focus is still being 
     await vi.advanceTimersByTimeAsync(50);
     // The device reports focus, and React's commit waits for the title's font.
     shelf.observe(1);
+    await vi.advanceTimersByTimeAsync(0);
     const before = shelf.prepared.filter((size) => size === 21).length;
     expect(before).toBeGreaterThan(0);
     await vi.advanceTimersByTimeAsync(400);

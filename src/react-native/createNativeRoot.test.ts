@@ -501,6 +501,9 @@ describe("native primitive conformance (host evidence)", () => {
     expect(events).toEqual([]);
     port.emit(button, "focusedChild", "button");
     expect(input.focusedID).toBe("button");
+    // The focused style renders in the task after the observation.
+    expect(button.fields.opacity).toBe(0.5);
+    await root.whenCommitted();
     expect(button.fields.opacity).toBe(1);
     input.dispatch({ key: "select", phase: "down" });
     input.dispatch({ key: "select", phase: "repeat" });

@@ -544,17 +544,23 @@ it.each([false, true])(
       shelf.press("select");
       await vi.advanceTimersByTimeAsync(300);
       shelf.observe(1);
+      await vi.advanceTimersByTimeAsync(0);
       shelf.press("right");
       shelf.press("left");
       shelf.press("select");
       shelf.observe(1); // Duplicate source observation while waiting for card 2.
+      await vi.advanceTimersByTimeAsync(0);
       expect(shelf.pressed).toEqual([]);
       shelf.observe(2);
+      await vi.advanceTimersByTimeAsync(0);
       shelf.observe(2);
+      await vi.advanceTimersByTimeAsync(0);
       expect(shelf.requests()).toEqual(["card-1", "card-2", "card-1"]);
       expect(shelf.pressed).toEqual([]);
       shelf.observe(1);
+      await vi.advanceTimersByTimeAsync(0);
       shelf.observe(1);
+      await vi.advanceTimersByTimeAsync(0);
       expect(shelf.focused).toEqual([1, 2, 1]);
       expect(shelf.pressed).toEqual([1]);
     } finally {

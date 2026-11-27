@@ -4,6 +4,26 @@
 
 ### Changed
 
+- When the device reports native focus, the application's focus and blur
+  handlers still run at once, but React renders their updates in the next task
+  instead of at the end of the same one. A Roku commits the native writes of a
+  task together when the task ends, so a `scrollTo` (or any other native write)
+  made by an `onFocus` handler used to wait for React's whole render and commit
+  before it reached the device; on a Roku Ultra the immediate scroll write
+  landed about 2 ms after the key but committed 29-55 ms later for that
+  reason. Now it commits with the observation's own short task; this has not
+  been measured on a device. Handlers see the same state as before, updates
+  from the handlers (and from other observations in the same task, such as the
+  blur of the previous card) are still rendered together, and the work that
+  followed the render (replaying queued directional keys, idle prefetching) now
+  runs after it, in the next task. Anything else that enters the root first
+  renders what is waiting: a key, `render`, `flush`, `refreshNative`,
+  `whenCommitted`, an observation from a later task, and `unmount`. A handler
+  that throws still has its updates rendered and the error still reaches the
+  caller. Only focus observations are deferred. A renderer host that scheduled
+  its own timers around `observeFocus` should expect the render one task
+  later.
+
 - A scroll that is not animated (`ScrollView.scrollTo` and `scrollToEnd`, and
   `FlatList.scrollToOffset`, `scrollToIndex` and `scrollToEnd` without
   `animated`) now writes the scrolled content's native translation, and the

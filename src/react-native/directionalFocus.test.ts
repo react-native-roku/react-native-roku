@@ -241,11 +241,16 @@ it("activates the observed destination once after a queued reversal and Select",
       f.input.dispatch({ key, phase: "up" });
     }
     expect(f.requests()).toEqual(["second"]);
+    // Each observation arrives in its own task, as it does on a device, so the
+    // queued key that follows it replays after its render.
+    const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
     for (const label of ["second", "third", "fourth"]) {
       f.observe(label);
+      await nextTask();
       expect(activations).toEqual([]);
     }
     f.observe("third");
+    await nextTask();
     expect(f.requests()).toEqual(["second", "third", "fourth", "third"]);
     expect(activations).toEqual(["third"]);
   } finally {

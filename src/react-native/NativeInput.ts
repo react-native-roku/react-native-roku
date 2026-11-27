@@ -69,6 +69,8 @@ export class NativeInput {
   private selectDown = false;
   private blockedSelect = false;
   private renderer: ((work: () => void) => void) | undefined;
+  private deferredRenderer:
+    { run(work: () => void, after: () => void): void; settle(): void } | undefined;
   private readonly activityListeners = new Set<(kind: "key" | "focus") => void>();
   private navigation: ((direction: NativeDirection) => boolean) | undefined;
   isTargetEnabled(id: string): boolean {
@@ -195,13 +197,23 @@ export class NativeInput {
   get observerCount(): number {
     return this.observers.size + this.backHandlers.size;
   }
-  bindRenderer(batch: (work: () => void) => void): () => void {
+  /** `deferred` runs observation handlers so that their React render, and
+   * `after`, happen in the next task; see SceneRoot.runDeferred. */
+  bindRenderer(
+    batch: (work: () => void) => void,
+    deferred?: { run(work: () => void, after: () => void): void; settle(): void },
+  ): () => void {
     this.assertActive();
     if (this.renderer)
       throw new RokuHostError("C07_INPUT_ROOT", "An input port already belongs to a mounted root");
     this.renderer = batch;
+    this.deferredRenderer = deferred;
     return () => {
-      if (this.renderer === batch) this.renderer = undefined;
+      if (this.renderer === batch) {
+        this.renderer = undefined;
+        this.deferredRenderer = undefined;
+        this.deferredRenderer = undefined;
+      }
     };
   }
   register(id: string, target: NativeInputTarget): () => void {
@@ -227,7 +239,7 @@ export class NativeInput {
     if (this.retired) return;
     const observedRevision = this.focusRevision;
     let acknowledgedRevision: number | undefined;
-    this.batch(() => {
+    const work = () => {
       const target = this.targets.get(id);
       if (!target) return;
       const current = (revision: number) =>
@@ -266,11 +278,19 @@ export class NativeInput {
         this.focused = null;
         target.focus(false);
       }
-    });
-    if (this.focusRevision !== observedRevision && !this.retired) this.notifyActivity("focus");
-    // Let the observed React state submit before replaying the next native
-    // presentation. Its writes must not supersede the next prepared target.
-    if (acknowledgedRevision === this.focusRevision && !this.retired) this.replayQueuedDirections();
+    };
+    const finish = () => {
+      if (this.focusRevision !== observedRevision && !this.retired) this.notifyActivity("focus");
+      // Let the observed React state submit before replaying the next native
+      // presentation. Its writes must not supersede the next prepared target.
+      if (acknowledgedRevision === this.focusRevision && !this.retired)
+        this.replayQueuedDirections();
+    };
+    if (!this.retired && this.deferredRenderer) this.deferredRenderer.run(work, finish);
+    else {
+      this.batch(work);
+      finish();
+    }
   }
   subscribe(observer: (event: TVEvent) => unknown): () => void {
     this.assertActive();
@@ -289,6 +309,9 @@ export class NativeInput {
   }
   dispatch(event: NativeRemoteEvent): boolean {
     this.assertActive();
+    // An observation's React render may still be waiting for the next task.
+    // Input sees its result, as it did when the render was immediate.
+    this.deferredRenderer?.settle();
     this.notifyActivity("key");
     if (!this.active) return false;
     if (directions.includes(event.key)) return this.dispatchDirection(event);

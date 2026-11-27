@@ -79,9 +79,16 @@ interface Move {
   /** Translation writes of the content layer after the observation. */
   translations: Array<{ value: unknown; beforeRender: boolean }>;
   scrolled: boolean;
+  /** When the observation's handlers had returned: React renders so far, and
+   * translation writes (the scroll's native batch is closed by then). */
+  atHandlersDone: { renders: number; scrollWrites: number };
 }
 
-async function journey(early_: boolean, Screen: ComponentType = presented.default) {
+async function journey(
+  early_: boolean,
+  Screen: ComponentType = presented.default,
+  renderRightAway = false,
+) {
   early.enabled = early_;
   const scene = new RecordingSceneGraph(),
     input = new NativeInput();
@@ -144,6 +151,15 @@ async function journey(early_: boolean, Screen: ComponentType = presented.defaul
       const mark = scene.operations.length;
       renderedAt = [];
       input.observeFocus(idOf(scene.nodes.get(target!.node)!), true);
+      // Before the render that follows the handlers, or, as before, with it.
+      if (renderRightAway) root.flush();
+      const atHandlersDone = {
+        renders: renderedAt.length,
+        scrollWrites: scene.operations.filter(
+          (operation, index) =>
+            index >= mark && operation.node === layer.id && operation.field === "translation",
+        ).length,
+      };
       await root.whenCommitted();
       const writes = scene.operations
         .map((operation, index) => ({ operation, index }))
@@ -160,6 +176,7 @@ async function journey(early_: boolean, Screen: ComponentType = presented.defaul
           beforeRender: renderedAt.length > 0 && index < renderedAt[0],
         })),
         scrolled: writes.length > 0,
+        atHandlersDone,
       });
     }
     return moves;
@@ -220,4 +237,24 @@ it("presents every move at key time and ends in the tree of the screen without p
     for (const { beforeRender } of withPresentation[index].translations)
       expect(beforeRender, name).toBe(true);
   }
+});
+
+it("closes a scrolling move's native batch before React renders, and ends in the same tree", async () => {
+  const together = await journey(true, presented.default, true);
+  const split = await journey(true);
+  for (const [index, expected] of together.entries()) {
+    const { name } = expected;
+    expect(split[index].tree, name).toEqual(expected.tree);
+    expect(split[index].key, name).toEqual(expected.key);
+    expect(
+      split[index].translations.map(({ value }) => value),
+      name,
+    ).toEqual(expected.translations.map(({ value }) => value));
+    if (!expected.scrolled) continue;
+    // Rendering right away means the write was followed by React's render in
+    // the same task; deferring it leaves the render for the next task.
+    expect(expected.atHandlersDone.renders, name).toBeGreaterThan(0);
+    expect(split[index].atHandlersDone, name).toEqual({ renders: 0, scrollWrites: 1 });
+  }
+  expect(split.filter(({ scrolled }) => scrolled).length).toBeGreaterThanOrEqual(3);
 });

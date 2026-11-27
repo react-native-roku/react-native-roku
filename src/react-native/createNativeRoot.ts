@@ -254,7 +254,10 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   let releaseNavigation: (() => void) | undefined;
   let releaseKeys: (() => void) | undefined;
   try {
-    releaseInput = options.input?.bindRenderer(root.runSync);
+    releaseInput = options.input?.bindRenderer(root.runSync, {
+      run: root.runDeferred,
+      settle: root.settleDeferred,
+    });
     releaseNavigation = options.input?.bindNavigation(focus.navigate);
     releaseKeys = options.input?.subscribeActivity((kind) =>
       kind === "key" ? focus.cancelPrefetch() : focus.schedulePrefetch(),
@@ -281,6 +284,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       root.render(createElement(NativeHostContext.Provider, { value: host }, element));
     },
     runSync: root.runSync,
+    runDeferred: root.runDeferred,
+    settleDeferred: root.settleDeferred,
     flush: root.flush,
     refreshNative: root.refreshNative,
     whenCommitted: whenNativeCommitted,
