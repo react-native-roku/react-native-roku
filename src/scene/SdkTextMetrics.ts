@@ -8,7 +8,9 @@ import {
 import { RokuHostError, type SceneNodeRef } from "./sceneGraph.types";
 import type { SdkSceneGraph } from "./SdkSceneGraph";
 
-const cachedWidthsPerFont = 64;
+// Catalog screens measure many distinct titles per font. Keep the most
+// recently used widths so revisiting a row does not re-measure it.
+const cachedWidthsPerFont = 1024;
 const cacheableTextLength = 256;
 type FontWidths = WeakMap<SceneNodeRef, Map<string, number>>;
 
@@ -113,14 +115,20 @@ export class SdkTextMetrics extends FontResources {
               const cacheable =
                 generation === measurements.widths && text.length <= cacheableTextLength;
               const cached = cacheable ? widths.get(text) : undefined;
-              if (cached !== undefined) return cached;
+              if (cached !== undefined) {
+                // Map keeps insertion order; moving a hit to the end makes the
+                // first key the least recently used one.
+                widths.delete(text);
+                widths.set(text, cached);
+                return cached;
+              }
               const width = api.getOneLineWidth(ref, text, 2_147_483_647);
               if (!Number.isFinite(width) || width < 0)
                 throw new RokuHostError("C04_FONT_METRICS", "Roku returned invalid text width");
               if (cacheable && generation === measurements.widths) {
-                if (widths.size === cachedWidthsPerFont) {
-                  const oldest = widths.keys().next().value;
-                  if (oldest !== undefined) widths.delete(oldest);
+                if (widths.size >= cachedWidthsPerFont) {
+                  const leastRecent = widths.keys().next().value;
+                  if (leastRecent !== undefined) widths.delete(leastRecent);
                 }
                 widths.set(text, width);
               }
