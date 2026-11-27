@@ -107,7 +107,7 @@ rounded clipping, image cover, stacking, focus outline and opacity, plus the
   (PNG frames and `core-ui.json`) go to `.local/parity/<time>` unless
   `--output` is given. Passing two URLs instead compares servers you started
   yourself, and `--native-stills` scores installer screenshots; see
-  [Shared core UI comparison](qualification.md#shared-core-ui-comparison).
+  [Comparison with React Native Web](qualification.md#comparison-with-react-native-web).
 
 [`benchmarks/parity/App.tsx`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/parity/README.md)
 is a larger scene for comparing a Roku with stock React Native by hand.
