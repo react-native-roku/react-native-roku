@@ -25,6 +25,16 @@ it("composites whole-mask shadows behind ink and translates fractional offsets",
   expect([...pixels.subarray(12)]).toEqual([0, 0, 0, 0]);
 });
 
+it("composites integral shadows without sampling past the mask", () => {
+  const mask = Uint8Array.from([255, 0, 0, 0, 128, 0]);
+  const pixels = paintTextMask(mask, 3, 2, "0xFF0000FF", "0x0000FFFF", 0, 1, 1);
+  expect([...pixels.subarray(0, 4)]).toEqual([255, 0, 0, 255]);
+  expect([...pixels.subarray(16, 20)]).toEqual([128, 0, 127, 255]);
+  expect([...pixels.subarray(20, 24)]).toEqual([0, 0, 0, 0]);
+  const noShadow = paintTextMask(mask, 3, 2, "0xFF0000FF", "0x0000FF00", 6, -1, -1);
+  expect([...noShadow.subarray(16, 20)]).toEqual([255, 0, 0, 128]);
+});
+
 it("writes valid PNG scanlines across multiple stored DEFLATE blocks", () => {
   const width = 137,
     height = 163,
