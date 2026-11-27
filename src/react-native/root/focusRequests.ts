@@ -170,18 +170,13 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
   const source = options.input?.focusedID;
   const old = source ? committed.placements.get(source)?.node : undefined;
   const next = committed.placements.get(id)?.node;
-  const from = old?.props.layout?.focusPresentation;
-  const to = next?.props.layout?.focusPresentation;
-  if (
-    !old ||
-    !next ||
-    !from ||
-    !to ||
-    !walk?.retained ||
-    !context.rasters.settled ||
-    !context.overrides.empty
-  )
+  if (!old || !next || !walk?.retained || !context.rasters.settled || !context.overrides.empty)
     return false;
+  // An explicit presentation wins. Otherwise a style function that differs only
+  // in background color is asked for its two colors, once per function.
+  const from = presentationOf(old);
+  const to = from ? presentationOf(next) : undefined;
+  if (!from || !to) return false;
   const background = (node: SceneTreeElement) =>
     node.children.find(
       (child): child is SceneTreeElement =>
@@ -245,4 +240,9 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
     lifetime.publication === planPublication &&
     trySubmitFocusPresentation(context.root(), next, writes)
   );
+}
+
+function presentationOf(node: SceneTreeElement) {
+  const layout = node.props.layout;
+  return layout?.focusPresentation ?? layout?.automaticFocusPresentation?.();
 }

@@ -18,6 +18,9 @@ export interface NativeViewLayout {
   readonly focusEvents?: NativeFocusBinding;
   readonly focusTargets?: NativePlacement["focusTargets"];
   readonly focusPresentation?: FocusPresentation;
+  /** Derives a background-only presentation from a Pressable's style function,
+   * on demand. Absent when the Pressable passed `unstable_tvFocusPresentation`. */
+  readonly automaticFocusPresentation?: () => FocusPresentation | undefined;
   readonly accessibilityLabel?: string;
   readonly accessibility?: AccessibilitySemantics;
   readonly importantForAccessibility?: string;

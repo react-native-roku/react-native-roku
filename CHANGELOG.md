@@ -30,8 +30,28 @@
   ms instead of 0.16 ms. An earlier version of this change was slower on a
   48-row catalog of unique titles on a Roku Ultra (29.7 to 31.4 ms median);
   this version removes the per-layout key, bookkeeping and extra metrics
-  object that caused it, but has not been measured on a device.
+  object that caused it. On a Roku Ultra it cut the 24-card shelf's focus
+  move from 35.0 to 31.8 ms and the 48-row catalog's from 32.0 to 30.2 ms
+  (median of four and two launches each).
 
+- A directional focus move now shows the highlight in its first native update
+  for a `Pressable` whose style is a function and whose focused and resting
+  results differ only in `backgroundColor`, without passing
+  `unstable_tvFocusPresentation`. The colors are read by calling the style
+  function with `{ focused: true, pressed: false }` and
+  `{ focused: false, pressed: false }` when the card becomes the source or the
+  target of a move, one extra call per card for a function that is new on each
+  render and none once the same function has been asked (a move between two
+  cards costs 2 extra calls, or 0 for stable functions). A card is skipped when
+  any other style key differs (size, border, scale, opacity), when the function
+  reads `hovered` or throws, when its background is not the plain generated
+  one, or when it passes the explicit prop, which still wins and is the only way
+  to present a title. The ordinary React render that follows owns the final
+  fields, and a focus request the device does not confirm restores them as
+  before. Style functions should be pure. On a Roku Ultra the first screen
+  update after a focus key on the 24-card shelf went from about 34 ms to about
+  6.4 ms (Solid: 5.1 ms); the title, which React still renders, arrives as
+  before.
 - When every layout change since the last calculation is inside a fixed-size
   box (numeric width and height, no percentages or auto margins; absolute, or
   in flow without flexGrow) or is a change to the box's own contents, Yoga now
