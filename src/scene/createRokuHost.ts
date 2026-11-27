@@ -37,7 +37,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const names = options.components;
   if (
     names.TextRasterTask !== "RNRTextRasterTask" ||
-    names.DeviceFactsTask !== "RNRDeviceFactsTask"
+    names.DeviceFactsTask !== "RNRDeviceFactsTask" ||
+    (names.Audio !== undefined && names.Audio !== "RNRAudio")
   )
     throw Error("Native task registration differs from the react-native-roku contract");
   if (!(
@@ -52,7 +53,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const control = createElement(names.AppControl),
     raster = createElement(names.TextRaster),
     facts = createElement(names.DeviceFacts);
-  const scene = new SdkSceneGraph(container, control),
+  const scene = new SdkSceneGraph(container, control, names.Audio),
     keys = new RokuKeySession();
   const textEntry = new SdkTextEntry(control);
   const system = new NativeSystemState({}, (message, options) =>

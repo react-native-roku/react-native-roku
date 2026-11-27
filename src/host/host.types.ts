@@ -44,6 +44,8 @@ export interface RokuHostOptions {
     readonly TextRasterTask: string;
     readonly DeviceFacts: string;
     readonly DeviceFactsTask: string;
+    /** Native Audio component that holds seeks until playback can take them. */
+    readonly Audio?: string;
   };
   readonly fonts: FontResourcesOptions;
   readonly viewport: { readonly width: number; readonly height: number };

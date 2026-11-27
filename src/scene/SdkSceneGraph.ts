@@ -23,6 +23,14 @@ function mediaTimeObservation(field: string, value: unknown): unknown {
   return value;
 }
 
+// Fields the native Audio component (native/components/RNRAudio.xml) owns in
+// place of the SDK Audio fields, so it can hold a seek until playback can take it.
+const AUDIO_COMPONENT_FIELDS = new Map([
+  ["control", "rnrAudioControl"],
+  ["mute", "rnrRequestedMute"],
+  ["seek", "rnrPlayingSeek"],
+]);
+
 /** All unstable SDK Tree API access stays in this device-only adapter. */
 export class SdkSceneGraph implements SceneGraphPort {
   readonly root: SceneNodeRef;
@@ -35,9 +43,15 @@ export class SdkSceneGraph implements SceneGraphPort {
   private focusSampleSequence = 0;
   private releaseFocusSample?: () => void;
 
+  /**
+   * @param focusControl The app control node that answers focus samples.
+   * @param audioComponent The registered native Audio component (RNRAudio).
+   *   Without it, Audio nodes use the SDK Audio fields directly.
+   */
   constructor(
     container: DomNode,
     private readonly focusControl?: DomNode,
+    private readonly audioComponent?: string,
   ) {
     this.root = this.retain(container);
   }
@@ -80,15 +94,26 @@ export class SdkSceneGraph implements SceneGraphPort {
   // cleanup) is still committed.
   create(type: string): SceneNodeRef {
     joinSdkTransaction();
+    if (type === "audio" && this.audioComponent)
+      return this.retain(tmTransaction.createElement(this.audioComponent), type);
     return this.retain(tmTransaction.createElement(type));
   }
   set(node: SceneNodeRef, field: string, value: SceneValue): void {
+    const property =
+      node.type === "audio" && this.audioComponent
+        ? (AUDIO_COMPONENT_FIELDS.get(field) ?? field)
+        : field;
     // The SDK coerces a cleared float to zero. SceneGraph opacity defaults to one.
-    const nativeValue = field === "opacity" && value === null ? 1 : value;
+    const nativeValue = property === "opacity" && value === null ? 1 : value;
     const nativeNode = this.native(node),
       converted = this.convert(nativeValue) as TmValue;
     joinSdkTransaction();
-    tmTransaction.setProperty(nativeNode, field, converted);
+    tmTransaction.setProperty(nativeNode, property, converted);
+  }
+  /** Seek a paused Audio node without starting playback. */
+  setPausedAudioSeek(node: SceneNodeRef, seconds: number): void {
+    if (node.type !== "audio") throw new RokuHostError("C31_AUDIO_SEEK", "Expected an Audio node");
+    this.set(node, this.audioComponent ? "rnrPausedSeek" : "seek", seconds);
   }
   insert(parent: SceneNodeRef, child: SceneNodeRef, before?: SceneNodeRef): void {
     const nativeParent = this.native(parent),
@@ -119,7 +144,10 @@ export class SdkSceneGraph implements SceneGraphPort {
   }
   subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener): () => void {
     const native = this.native(node);
-    const property = `on${field.charAt(0).toUpperCase()}${field.slice(1)}`;
+    // The native Audio component republishes the decoder state it acts on.
+    const observedField =
+      node.type === "audio" && this.audioComponent && field === "state" ? "rnrAudioState" : field;
+    const property = `on${observedField.charAt(0).toUpperCase()}${observedField.slice(1)}`;
     const elapsedClock =
       (node.type === "audio" || node.type === "video") &&
       (field === "position" || field === "duration");
@@ -144,8 +172,8 @@ export class SdkSceneGraph implements SceneGraphPort {
     if (!node) throw new RokuHostError("STALE_NODE", `Unknown or retired SDK node ${ref.id}`);
     return node;
   }
-  private retain(node: DomNode): SceneNodeRef {
-    const ref = Object.freeze({ id: ++this.nextId, type: node.t ?? "anchor" });
+  private retain(node: DomNode, type = node.t ?? "anchor"): SceneNodeRef {
+    const ref = Object.freeze({ id: ++this.nextId, type });
     this.issuedRefs.add(ref);
     this.nativeNodes.set(ref, node);
     this.refs.set(node, ref);

@@ -48,6 +48,7 @@ const tree: TreeManipulationApi = {
     adapter.tm.removeNode(anchor, parent, child);
   },
   setNodePropNull: (_anchor, node, field) => recordField(node, field, null),
+  setNodePropBool: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropInt: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropFloat: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropString: (_anchor, node, field, value) => recordField(node, field, value),
@@ -206,6 +207,51 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     expect(state).toHaveBeenCalledExactlyOnceWith("playing");
     scene.set(audio, "seek", 2);
     expect(fieldsOf(scene.native(audio)).seek).toBe(2);
+  });
+
+  it("maps only Audio to its native control component and keeps seconds and mute requests", async () => {
+    transactionManager.startTransaction();
+    const scene = new SdkSceneGraph(tmTransaction.createElement("group"), undefined, "RNRAudio");
+    await settle();
+    native.calls.length = 0;
+    const audio = scene.create("audio");
+    const video = scene.create("video");
+    const position = vi.fn(),
+      state = vi.fn();
+    scene.subscribe(audio, "position", position);
+    scene.subscribe(audio, "state", state);
+    scene.set(audio, "mute", true);
+    scene.set(audio, "control", "pause");
+    scene.setPausedAudioSeek(audio, 9.125);
+    scene.set(audio, "seek", 5);
+    scene.set(video, "control", "pause");
+    const node = scene.native(audio);
+    expect(node.t).toBe("RNRAudio");
+    expect(audio.type).toBe("audio");
+    expect(fieldsOf(node)).toEqual({
+      rnrRequestedMute: true,
+      rnrAudioControl: "pause",
+      rnrPausedSeek: 9.125,
+      rnrPlayingSeek: 5,
+    });
+    // The component republishes the decoder state; the SDK field is not observed.
+    expect(native.calls).toContain("observe rnrAudioState");
+    expect(native.calls).not.toContain("observe state");
+    const field = (value: string) => adapter.intern.internString(value);
+    tmFieldChangeHandlerApi.onNodeStringFieldChange({}, node.r, field("rnrAudioState"), "paused");
+    expect(state).toHaveBeenCalledExactlyOnceWith("paused");
+    tmFieldChangeHandlerApi.onNodeIntFieldChange({}, node.r, field("position"), 9125);
+    expect(position).toHaveBeenCalledExactlyOnceWith(9.125);
+    expect(fieldsOf(scene.native(video)).control).toBe("pause");
+    expect(() => scene.setPausedAudioSeek(video, 1)).toThrow("C31_AUDIO_SEEK");
+  });
+
+  it("seeks a paused Audio node through the SDK field when no component is registered", () => {
+    const scene = createScene();
+    const audio = scene.create("audio");
+    scene.setPausedAudioSeek(audio, 3);
+    expect(scene.native(audio).t).toBe("audio");
+    expect(fieldsOf(scene.native(audio)).seek).toBe(3);
   });
 
   it("commits a batch whose callback throws, keeping the changes made before the error", async () => {

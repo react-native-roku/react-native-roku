@@ -24,7 +24,12 @@ const fieldsByType: ReadonlyMap<string, ReadonlySet<string>> = (() => {
   const map = new Map<string, Set<string>>();
   for (const [type, fields] of Object.entries(sdk)) map.set(type, new Set(fields));
   for (const [type, component] of Object.entries(sceneGraphSchema.native)) {
-    const base = component.extends === "Task" ? TASK_FIELDS : (sdk.group ?? []);
+    // A component inherits its SDK base node's fields (Group, Audio, ...).
+    const extended = component.extends ?? "Group";
+    const base =
+      extended === "Task"
+        ? TASK_FIELDS
+        : (sdk[extended.charAt(0).toLowerCase() + extended.slice(1)] ?? sdk.group ?? []);
     map.set(type, new Set([...base, ...component.fields]));
   }
   // The recording root stands in for the Scene the renderer attaches to.

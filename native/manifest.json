@@ -3,5 +3,6 @@
   "TextRaster": "RNRTextRaster",
   "TextRasterTask": "RNRTextRasterTask",
   "DeviceFacts": "RNRDeviceFacts",
-  "DeviceFactsTask": "RNRDeviceFactsTask"
+  "DeviceFactsTask": "RNRDeviceFactsTask",
+  "Audio": "RNRAudio"
 }
