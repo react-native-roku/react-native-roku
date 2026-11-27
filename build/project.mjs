@@ -285,9 +285,18 @@ export function readRokuConfig(root = process.cwd()) {
 }
 export function resolveProjectFont(root, specifier) {
   const require = createRequire(resolve(root, "package.json"));
-  return specifier.startsWith(".") || specifier.startsWith("/")
-    ? resolve(root, specifier)
-    : require.resolve(specifier);
+  if (specifier.startsWith(".") || specifier.startsWith("/")) return resolve(root, specifier);
+  try {
+    return require.resolve(specifier);
+  } catch (error) {
+    if (error?.code !== "MODULE_NOT_FOUND") throw error;
+    const installed = existsSync(resolve(root, "node_modules"));
+    throw new RokuUserError(
+      installed
+        ? `The font asset "${specifier}" in roku.config.json fonts.assets cannot be found. Check the package name and path.`
+        : `The font asset "${specifier}" cannot be found because dependencies are not installed. Run pnpm install in the app.`,
+    );
+  }
 }
 /** Generate only SDK mechanics. Existing applications can supply their own mount export. */
 export function generateSdkEntry({

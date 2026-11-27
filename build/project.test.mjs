@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Program } from "brighterscript";
@@ -12,6 +12,7 @@ import {
   generateSdkEntry,
   prepareRokuProject,
   createRokuSdkConfiguration,
+  resolveProjectFont,
 } from "./project.mjs";
 /** Creates a temporary project root that is removed when the test finishes. */
 function temporaryRoot(t, prefix) {
@@ -456,4 +457,19 @@ test("unknown configuration keys produce a warning that suggests the closest kno
   const doctor = doctorRokuProject(root);
   const check = doctor.checks.find((value) => value.name === "configuration keys");
   assert.match(check.message, /unknown key "versoin"/);
+});
+
+test("a font package that cannot be resolved names the asset and the fix", (t) => {
+  const root = temporaryRoot(t, "rnr-font-");
+  writeFileSync(resolve(root, "package.json"), "{}");
+  assert.throws(() => resolveProjectFont(root, "@fontsource/missing/files/a.ttf"), {
+    name: "RokuUserError",
+    message: /"@fontsource\/missing\/files\/a.ttf".*not installed\. Run pnpm install/,
+  });
+  mkdirSync(resolve(root, "node_modules"));
+  assert.throws(() => resolveProjectFont(root, "@fontsource/missing/files/a.ttf"), {
+    name: "RokuUserError",
+    message: /fonts\.assets cannot be found/,
+  });
+  assert.equal(resolveProjectFont(root, "./fonts/a.ttf"), resolve(root, "fonts/a.ttf"));
 });
