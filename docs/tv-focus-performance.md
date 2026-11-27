@@ -23,7 +23,9 @@ native transaction as the focus request:
 React still renders as before. Its commit follows, owns the final result and
 usually finds the fields already correct, so it writes nothing more. If Roku
 never confirms the focus request, the package restores the committed screen
-after 250 ms.
+when the request gives up. The request waits 250 ms for Roku, counted from the
+end of the turn that made it, and the package checks every 50 ms until then, so
+the restore comes shortly after that.
 
 ## The highlight is automatic
 

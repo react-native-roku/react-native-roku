@@ -1149,10 +1149,12 @@ export function createPreparedSceneRoot(
   focusPresentationReadiness.set(root, presentationReady);
   /** Start waiting for React to commit what an early write changed. Reconcile an
    * unacknowledged write through the ordinary layout/field path. The rollback
-   * is a full commit, so it never runs while the caller still waits for the
-   * device or while another commit is unfinished: that commit (or the
-   * observation that follows) carries the final fields, and a second commit
-   * would only supersede it and delay everything queued behind it. */
+   * is a full commit. It is first considered 250 ms after the write, and then
+   * every 50 ms for as long as the caller still waits for the device (a focus
+   * request, whose own 250 ms window starts after its first turn) or another
+   * commit is unfinished. That commit (or the observation that follows)
+   * carries the final fields, and a second commit would only supersede it and
+   * delay everything queued behind it. */
   const openPreview = (holdRollback?: () => boolean) => {
     const previews = new Set<ElementNode>();
     const settle = () => {
