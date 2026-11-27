@@ -263,6 +263,73 @@ describe("scrolling writes the native offset in the scrollTo call", () => {
     }
   });
 
+  it("shows the scroll indicator in the same native batch as the offset, so the render that follows writes neither", async () => {
+    vi.useFakeTimers();
+    const f = await mountScroll({ indicators: true });
+    // The indicator the first layout flashed has hidden again.
+    await vi.advanceTimersByTimeAsync(900);
+    await settle(f.root);
+    const probe = probeRenders(f.scene);
+    try {
+      const thumb = f.node("window").children[1];
+      expect(thumb.fields.opacity).toBe(0);
+      const fieldWrites = (field: string) =>
+        f.scene.operations.filter((op) => op.node === thumb.id && op.field === field);
+      f.scene.operations.length = 0;
+      const batches = f.scene.hostCommits;
+      f.scroll.scrollTo({ y: 200 });
+      const [shown] = fieldWrites("opacity");
+      expect(shown.value).toBe(1);
+      expect(fieldWrites("translation")).toHaveLength(1);
+      // Both writes were made before React rendered, in one native batch.
+      expect(f.scene.operations.indexOf(shown)).toBeLessThan(probe.renders[0].operations);
+      expect(probe.renders[0].batches - batches).toBe(1);
+      await settle(f.root);
+      expect(fieldWrites("opacity")).toHaveLength(1);
+      expect(fieldWrites("translation")).toHaveLength(1);
+      expect(thumb.fields.opacity).toBe(1);
+    } finally {
+      probe.restore();
+      f.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a scroll made by a focus handler with one native batch before React renders", async () => {
+    vi.useFakeTimers();
+    const f = await mountScroll({ indicators: true });
+    // The indicator the first layout flashed has hidden again.
+    await vi.advanceTimersByTimeAsync(900);
+    await settle(f.root);
+    const probe = probeRenders(f.scene);
+    try {
+      const thumb = f.node("window").children[1];
+      f.scene.operations.length = 0;
+      probe.renders.length = 0;
+      const batches = f.scene.hostCommits;
+      f.input.observeFocus("card-1", true);
+      // The handler ran and wrote the offset and the indicator; React has not rendered.
+      expect(probe.renders).toHaveLength(0);
+      expect(f.scene.hostCommits - batches).toBe(1);
+      expect(f.scene.operations.map((op) => `${op.node}.${op.field}`)).toEqual(
+        expect.arrayContaining([`${thumb.id}.opacity`, `${thumb.id}.translation`]),
+      );
+      const early = f.scene.operations.length;
+      await settle(f.root);
+      expect(probe.renders.length).toBeGreaterThan(0);
+      // The deferred render agrees with the early writes about the scroll.
+      const later = f.scene.operations.slice(early);
+      expect(later.filter((op) => op.node === thumb.id)).toEqual([]);
+      expect(later.filter((op) => op.node === f.layer().id && op.field === "translation")).toEqual(
+        [],
+      );
+    } finally {
+      probe.restore();
+      f.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   it("scrolls horizontally and to the end of a horizontal view", async () => {
     const f = await mountScroll({ horizontal: true, size: 600 });
     try {

@@ -10,6 +10,9 @@ import type { CommittedPlacements } from "./placementWalk";
 export interface ScrollLayerOffset {
   readonly id: string;
   readonly scroll: readonly [number, number];
+  /** Opacity the next render gives the layer, when that render changes it (a
+   * scroll indicator that the scroll makes visible). */
+  readonly opacity?: number;
 }
 
 export interface ScrollPresentationContext {
@@ -35,7 +38,7 @@ export function presentScrollLayers(
   const walk = context.committed.walk;
   if (!walk?.retained || walk.local || !context.overrides.empty) return false;
   const writes: SceneFieldWrite[] = [];
-  for (const { id, scroll } of layers) {
+  for (const { id, scroll, opacity } of layers) {
     const node = context.committed.placements.get(id)?.node;
     const committedScroll = node && walk.parents.get(node);
     const base = node && (walk.bases.get(node)?.translation as readonly number[] | undefined);
@@ -61,7 +64,13 @@ export function presentScrollLayers(
       !visibleOutsideBaseline(walk.parents, node)
     )
       return false;
-    writes.push({ node, fields: { translation: translate(scroll) } });
+    writes.push({
+      node,
+      fields:
+        opacity === undefined
+          ? { translation: translate(scroll) }
+          : { translation: translate(scroll), opacity },
+    });
   }
   return trySubmitSceneFields(context.root(), writes);
 }

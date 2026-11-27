@@ -225,6 +225,8 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
   scrollLayers.current = (nextX, nextY) => {
     const contentID = contentLayer.current?.nativeID;
     if (!translateContent || !contentID) return undefined;
+    // The scroll shows the indicators (see `flash`), so the render that follows
+    // would write their opacity as a second native commit; write it with the offset.
     const layers: ScrollLayerOffset[] = [{ id: contentID, scroll: [-nextX, -nextY] }];
     if (!frame || !extent || !(vertical || horizontal)) return layers;
     // The indicators were rendered for these sizes; other sizes need a render.
@@ -240,11 +242,19 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
       horizontal_ = horizontalLayer.current?.nativeID;
     if (vertical) {
       if (!vertical_) return undefined;
-      layers.push({ id: vertical_, scroll: [0, ((frame.height - 8) * nextY) / extent.height] });
+      layers.push({
+        id: vertical_,
+        scroll: [0, ((frame.height - 8) * nextY) / extent.height],
+        opacity: 1,
+      });
     }
     if (horizontal) {
       if (!horizontal_) return undefined;
-      layers.push({ id: horizontal_, scroll: [((frame.width - 8) * nextX) / extent.width, 0] });
+      layers.push({
+        id: horizontal_,
+        scroll: [((frame.width - 8) * nextX) / extent.width, 0],
+        opacity: 1,
+      });
     }
     return layers;
   };
