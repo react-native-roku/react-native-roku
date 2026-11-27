@@ -1,5 +1,12 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
+import {
+  breakParagraph,
+  graphemeBoundaries,
+  largestFitting,
+  trimBreakableEnd,
+  trimBreakableStart,
+} from "./textSegmentation";
 
 export interface TextMetrics {
   readonly lineHeight: number;
@@ -11,6 +18,8 @@ export interface TextLayout {
   readonly width: number;
   readonly height: number;
 }
+/** React Native `Text` ellipsizeMode. */
+export type EllipsizeMode = "tail" | "head" | "middle" | "clip";
 /** Internal capability for providers that keep ready font refs stable until disposal. */
 export type RetainedFontMetrics = TextMetricProvider & {
   readRetainedFontLineHeight?(font: import("../scene/sceneGraph.types").SceneNodeRef): number;
@@ -32,38 +41,64 @@ export interface TextMetricProvider {
 const fitsMeasuredWidth = (measured: number, available: number) =>
   Math.fround(measured) <= Math.fround(available);
 
-// Line-edge whitespace excludes spaces and other characters that bind words.
-const breakableWhitespace = /[^\S\u00A0\u2007\u202F\uFEFF]/u;
+const ellipsizeModes: readonly unknown[] = ["tail", "head", "middle", "clip"];
 
-function fittingPrefix(text: string, width: number, metrics: TextMetrics, suffix = ""): string {
-  // UTF-16 offsets are already code-point boundaries when there are no
-  // surrogates. Keep full code-point slicing for other strings.
-  const points = /[\uD800-\uDFFF]/.test(text) ? Array.from(text) : undefined;
-  const prefix = (length: number) =>
-    points ? points.slice(0, length).join("") : text.slice(0, length);
-  let low = 0,
-    high = points?.length ?? text.length;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (fitsMeasuredWidth(metrics.width(prefix(middle) + suffix), width)) low = middle;
-    else high = middle - 1;
-  }
-  return prefix(low);
+type Fits = (width: number) => boolean;
+
+/** The remaining text of the last visible line, cut at a grapheme boundary
+ * and followed by an ellipsis unless the mode is clip. */
+function cutTail(
+  rest: string,
+  metrics: TextMetrics,
+  fits: Fits,
+  guess: number,
+  clip: boolean,
+): string {
+  const boundaries = graphemeBoundaries(rest);
+  const prefix = (count: number) => trimBreakableEnd(rest.slice(0, boundaries[count]));
+  const suffix = clip ? "" : "…";
+  const kept = largestFitting(boundaries.length - 1, guess, (count) =>
+    fits(metrics.width(prefix(count) + suffix)),
+  );
+  // A clipped line still shows its first grapheme, like a wrapped line.
+  return prefix(clip ? Math.max(1, kept) : kept) + suffix;
 }
 
-function ellipsize(text: string, width: number, metrics: TextMetrics): string {
-  if (fitsMeasuredWidth(metrics.width(text), width)) return text;
-  if (!fitsMeasuredWidth(metrics.width("…"), width)) return "";
-  return fittingPrefix(text, width, metrics, "…") + "…";
+/** Single-line head or middle truncation of text that does not fit. */
+function cutHeadOrMiddle(
+  text: string,
+  metrics: TextMetrics,
+  fits: Fits,
+  guess: number,
+  middle: boolean,
+): string {
+  const boundaries = graphemeBoundaries(text);
+  const count = boundaries.length - 1;
+  const parts = (kept: number) => {
+    const before = middle ? Math.ceil(kept / 2) : 0;
+    return [
+      trimBreakableEnd(text.slice(0, boundaries[before])),
+      trimBreakableStart(text.slice(boundaries[count - (kept - before)])),
+    ];
+  };
+  const kept = largestFitting(count, guess, (value) => fits(metrics.width(parts(value).join("…"))));
+  return parts(kept).join("…");
 }
 
-/** Uses the renderer's real font widths; it never estimates glyph widths from character count. */
+/** Uses the renderer's real font widths; it never estimates glyph widths from character count.
+ *
+ * Lines break after breakable spaces, after hyphens inside words and between
+ * ideographs, never next to a no-break space or word joiner, and never inside
+ * a grapheme cluster. With `numberOfLines`, the last visible line holds the
+ * rest of its paragraph, shortened to fit with an ellipsis. Head and middle
+ * truncation apply to single-line text; other line counts use tail. */
 export function layoutText(
   text: string,
   style: LayoutStyle,
   metrics: TextMetrics,
   maxWidth = Infinity,
   numberOfLines = 0,
+  ellipsizeMode: EllipsizeMode = "tail",
 ): TextLayout {
   const spacing = Number(style.letterSpacing ?? 0);
   if (!Number.isFinite(spacing))
@@ -93,52 +128,88 @@ export function layoutText(
     throw new RokuHostError("C04_TEXT_METRICS", "Text requires valid width and line height");
   if (!Number.isInteger(numberOfLines) || numberOfLines < 0)
     throw new RokuHostError("C04_TEXT_LINES", "numberOfLines must be a nonnegative integer");
+  if (!ellipsizeModes.includes(ellipsizeMode))
+    throw new RokuHostError(
+      "C04_TEXT_ELLIPSIS",
+      `ellipsizeMode must be tail, head, middle or clip, not ${String(ellipsizeMode)}`,
+    );
+  const fits: Fits = (width) => fitsMeasuredWidth(width, maxWidth);
+  const finite = Number.isFinite(maxWidth);
   const paragraphs = text.replaceAll("\r\n", "\n").split("\n");
   const lines: string[] = [];
+  if (numberOfLines === 1 && (ellipsizeMode === "head" || ellipsizeMode === "middle")) {
+    // Like a single-line native field, newlines read as spaces.
+    const whole = paragraphs.join(" ");
+    const width = finite ? metrics.width(whole) : 0;
+    lines.push(
+      fits(width)
+        ? whole
+        : maxWidth === 0
+          ? ""
+          : cutHeadOrMiddle(
+              whole,
+              metrics,
+              fits,
+              (whole.length * maxWidth) / width,
+              ellipsizeMode === "middle",
+            ),
+    );
+    return result(lines, lineHeight, metrics, maxWidth);
+  }
+  let last = { paragraph: "", start: 0, length: 0 },
+    cut = false;
   for (const paragraph of paragraphs) {
-    if (!Number.isFinite(maxWidth) || fitsMeasuredWidth(metrics.width(paragraph), maxWidth)) {
-      lines.push(paragraph);
-      continue;
-    }
-    if (numberOfLines === 1) {
-      lines.push(ellipsize(paragraphs.join(" "), maxWidth, metrics));
+    if (numberOfLines && lines.length === numberOfLines) {
+      cut = true;
       break;
     }
-    let remaining = paragraph;
-    while (remaining.length) {
-      const fitting = fittingPrefix(remaining, maxWidth, metrics);
-      if (!fitting) {
-        lines.push("");
-        break;
-      }
-      // A fitting prefix before a separator already ends at a word boundary.
-      const withinWord =
-        fitting.length < remaining.length &&
-        !breakableWhitespace.test(remaining.charAt(fitting.length));
-      const boundary = withinWord ? fitting.search(/\s+\S*$/u) : -1;
-      const line = boundary > 0 ? fitting.slice(0, boundary) : fitting;
-      lines.push(line.trimEnd());
-      remaining = remaining.slice(line.length).trimStart();
+    const width = finite ? metrics.width(paragraph) : 0;
+    if (fits(width) || maxWidth === 0) {
+      // Zero width shows nothing. Keep one empty line per paragraph rather
+      // than stacking every grapheme on its own line.
+      lines.push(fits(width) ? paragraph : "");
+      last = { paragraph, start: 0, length: paragraph.length };
+      continue;
+    }
+    const broken = breakParagraph(
+      paragraph,
+      (start, end) => metrics.width(paragraph.slice(start, end)),
+      fits,
+      {
+        maxLines: numberOfLines ? numberOfLines - lines.length : Infinity,
+        estimate: maxWidth / width,
+      },
+    );
+    for (const line of broken.lines) lines.push(paragraph.slice(line.start, line.end));
+    const final = broken.lines.at(-1)!;
+    last = { paragraph, start: final.start, length: final.end - final.start };
+    if (broken.more) {
+      cut = true;
+      break;
     }
   }
-  if (numberOfLines && lines.length > numberOfLines) {
-    const truncated = lines.slice(0, numberOfLines);
-    // The omitted continuation requires an ellipsis even if this line happened to fit.
-    truncated[numberOfLines - 1] = ellipsize(
-      truncated[numberOfLines - 1] + " …",
-      maxWidth,
+  if (cut && maxWidth > 0)
+    lines[lines.length - 1] = cutTail(
+      last.paragraph.slice(last.start),
       metrics,
+      fits,
+      last.length,
+      ellipsizeMode === "clip",
     );
-    return result(truncated, lineHeight, metrics);
-  }
-  return result(lines, lineHeight, metrics);
+  return result(lines, lineHeight, metrics, maxWidth);
 }
 
-function result(lines: string[], lineHeight: number, metrics: TextMetrics): TextLayout {
+function result(
+  lines: string[],
+  lineHeight: number,
+  metrics: TextMetrics,
+  maxWidth: number,
+): TextLayout {
   return {
     text: lines.join("\n"),
     lines,
-    width: Math.max(0, ...lines.map((line) => metrics.width(line))),
+    // A grapheme wider than the whole line overflows; the frame stays within the constraint.
+    width: Math.min(maxWidth, Math.max(0, ...lines.map((line) => metrics.width(line)))),
     height: Math.max(1, lines.length) * lineHeight,
   };
 }
