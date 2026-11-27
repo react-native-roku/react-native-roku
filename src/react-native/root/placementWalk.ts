@@ -10,7 +10,6 @@ import {
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
 import type { SceneFields, SceneNodeRef } from "../../scene/sceneGraph.types";
-import type { AccessibilitySemantics } from "../accessibility";
 import type { NativePlacement } from "../nativeHostContext";
 
 /** Lifetime of one native root: retirement and the latest placement publication. */
@@ -68,7 +67,7 @@ export const noStyleKeys: ReadonlySet<string> = new Set();
 
 export function snapshotOf(element: SceneTreeElement): CommittedProps {
   return {
-    style: captureStyle((element.props.layout?.style ?? emptyStyle) as LayoutStyle, noStyleKeys),
+    style: captureStyle(element.props.layout?.style ?? emptyStyle, noStyleKeys),
     lines: element.props.layout?.numberOfLines,
   };
 }
@@ -188,7 +187,7 @@ export function hasLocalPlacement(node: SceneTreeElement): boolean {
     layout.maskReadiness != null
   )
     return false;
-  const semantics = layout.accessibility as AccessibilitySemantics | undefined;
+  const semantics = layout.accessibility;
   return (
     !semantics ||
     (!semantics.modal && !semantics.labelledBy.length && !semantics.describedBy.length)
@@ -206,8 +205,8 @@ export function indexPlacementParents(
     importance: node.props.layout?.importantForAccessibility,
     accessibilityElementsHidden: node.props.layout?.accessibilityElementsHidden,
     accessible: node.props.layout?.accessible,
-    scrollX: (node.props.layout?.scrollTranslation as readonly number[] | undefined)?.[0],
-    scrollY: (node.props.layout?.scrollTranslation as readonly number[] | undefined)?.[1],
+    scrollX: node.props.layout?.scrollTranslation?.[0],
+    scrollY: node.props.layout?.scrollTranslation?.[1],
   });
   for (const node of fields.keys()) {
     if (!hasLocalPlacement(node) || (node.type === "label" && !readyFonts)) return undefined;

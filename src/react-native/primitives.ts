@@ -46,6 +46,7 @@ import {
   type CompiledPressableKeys,
 } from "./compilerPressable";
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
+import type { NativeViewLayout } from "./nativeLayout";
 import { normalizeAccessibility, type AccessibilityProps } from "./accessibility";
 
 // SceneGraph host names are strings outside React's DOM JSX namespace.
@@ -164,7 +165,9 @@ function nativeLayout(
   disabled: boolean | undefined,
   plainText?: boolean,
   stableFocus?: NativeFocusBinding,
-) {
+): NativeViewLayout {
+  // Style values are untyped; a pointerEvents style is read as authored.
+  const stylePointerEvents = style.pointerEvents as string | undefined;
   if (plainText)
     return {
       id,
@@ -174,7 +177,7 @@ function nativeLayout(
       accessibility: defaultAccessibility,
       importantForAccessibility: "auto",
       accessibilityElementsHidden: false,
-      pointerEvents: style.pointerEvents ?? "auto",
+      pointerEvents: stylePointerEvents ?? "auto",
     };
   return {
     id,
@@ -198,7 +201,7 @@ function nativeLayout(
     importantForAccessibility: props.importantForAccessibility ?? "auto",
     accessibilityElementsHidden: props["aria-hidden"] ?? props.accessibilityElementsHidden ?? false,
     accessible: props.accessible,
-    pointerEvents: props.pointerEvents ?? style.pointerEvents ?? "auto",
+    pointerEvents: props.pointerEvents ?? stylePointerEvents ?? "auto",
     testID: props.testID,
     focusTargets:
       props.nextFocusUp !== undefined ||

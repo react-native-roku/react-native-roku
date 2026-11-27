@@ -1,16 +1,15 @@
-import type { LayoutRect, LayoutStyle } from "../../layout/flexLayout";
+import type { LayoutRect } from "../../layout/flexLayout";
 import { affineBounds, identityAffine, sceneWorld, type Affine } from "../../layout/affine";
 import { labelText, nativeInlineTextLines, nativeNodeFields } from "../../layout/nativeNodeFields";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { surfaceRadii } from "../../graphics/surfaces";
-import { gradientFields, type GradientSpec } from "../../graphics/gradient";
+import { gradientFields } from "../../graphics/gradient";
 import {
   plainBackgroundLayout,
   plainImageLayout,
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
 import { RokuHostError, type SceneFields, type SceneValue } from "../../scene/sceneGraph.types";
-import type { AccessibilitySemantics } from "../accessibility";
 import type { NativePlacement } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import {
@@ -101,9 +100,9 @@ export function planFields(
         if (node.props.layout === plainBackgroundLayout || node.props.layout === plainImageLayout)
           continue;
         const props = node.props.layout!;
-        const id = props.id as string;
+        const id = props.id!;
         const old = committed.placements.get(id)!;
-        const accessibility = props.accessibility as AccessibilitySemantics | undefined;
+        const accessibility = props.accessibility;
         const focusable = node.props.fields?.focusable ?? props.focusable;
         overrides.declareStyle(id, styleFor(node));
         if (
@@ -114,10 +113,10 @@ export function planFields(
         } else {
           placementChanges.set(id, {
             ...old,
-            view: props.view as NativePlacement["view"],
-            nativeTag: props.nativeTag as NativePlacement["nativeTag"],
-            focusEvents: props.focusEvents as NativePlacement["focusEvents"],
-            focusTargets: props.focusTargets as NativePlacement["focusTargets"],
+            view: props.view,
+            nativeTag: props.nativeTag ?? undefined,
+            focusEvents: props.focusEvents,
+            focusTargets: props.focusTargets,
             accessibility,
           });
         }
@@ -162,7 +161,7 @@ export function planFields(
   const relocate = (entry: SceneTreeElement, parentWorld: Affine) => {
     if (entry.props.layout === plainBackgroundLayout || entry.props.layout === plainImageLayout)
       return;
-    const id = entry.props.layout!.id as string;
+    const id = entry.props.layout!.id!;
     const placement = next.get(id) ?? originalPlacements!.get(id)!;
     const world = sceneWorld(parentWorld, previous!.fields.get(entry)!);
     next.set(id, {
@@ -203,19 +202,17 @@ export function planFields(
       return;
     }
     const paintPath = [...parentPaintPath, Number(styleFor(entry).zIndex ?? 0), siblingIndex];
-    const id = entry.props.layout?.id;
+    const props = entry.props.layout;
+    const id = props?.id;
     const declared = {
-      pointerEvents: entry.props.layout?.pointerEvents as string | undefined,
-      importantForAccessibility: entry.props.layout?.importantForAccessibility as
-        string | undefined,
-      accessibilityElementsHidden: entry.props.layout?.accessibilityElementsHidden as
-        boolean | undefined,
+      pointerEvents: props?.pointerEvents,
+      importantForAccessibility: props?.importantForAccessibility,
+      accessibilityElementsHidden: props?.accessibilityElementsHidden,
     };
-    const presentation = overrides.presentation(typeof id === "string" ? id : undefined, declared);
+    const presentation = overrides.presentation(id, declared);
     const importance =
       presentation?.importantForAccessibility ?? declared.importantForAccessibility;
-    const pointerEvents =
-      presentation?.pointerEvents ?? (entry.props.layout?.pointerEvents as string | undefined);
+    const pointerEvents = presentation?.pointerEvents ?? props?.pointerEvents;
     const pointerHidden =
       parentPointerHidden || pointerEvents === "none" || pointerEvents === "box-none";
     const pointerChildrenHidden =
@@ -320,34 +317,21 @@ export function planFields(
     if (entry.type === "effect" && entry.props.layout?.radiusStyle) {
       const inset = Number(entry.props.layout?.insetBorder ?? 0);
       native.borderRadius = surfaceRadii(
-        entry.props.layout.radiusStyle as LayoutStyle,
+        entry.props.layout.radiusStyle,
         rect.width + 2 * inset,
         rect.height + 2 * inset,
       ).map((radius) => Math.max(0, radius - inset));
     }
     if (entry.type === "effect" && entry.props.layout?.gradient)
-      Object.assign(
-        native,
-        gradientFields(entry.props.layout.gradient as GradientSpec, rect.width, rect.height),
-      );
+      Object.assign(native, gradientFields(entry.props.layout.gradient, rect.width, rect.height));
     if (entry.type === "maskGroup" && parent && entry.props.layout?.composedMask) {
-      const preparation = acquireMask(
-        options,
-        pass,
-        entry.props.layout.radiusStyle as LayoutStyle,
-        rect,
-        native,
-      );
+      const preparation = acquireMask(options, pass, entry.props.layout.radiusStyle!, rect, native);
       rasters.push(preparation);
       void preparation.catch(() => undefined);
     }
     if (entry.type === "maskGroup" && parent && entry.props.layout?.corner != null) {
       const corner = Number(entry.props.layout?.corner),
-        radius = surfaceRadii(
-          entry.props.layout?.radiusStyle as LayoutStyle,
-          rect.width,
-          rect.height,
-        )[corner];
+        radius = surfaceRadii(entry.props.layout.radiusStyle!, rect.width, rect.height)[corner];
       native.maskSize = [(257 * radius) / 256, (257 * radius) / 256];
       native.maskOffset = [
         corner === 1 || corner === 2 ? rect.width - radius : 0,
@@ -381,7 +365,7 @@ export function planFields(
       const existing = next.get(id) ?? originalPlacements?.get(id);
       if (existing && (!previous || existing.handle !== entry.handle))
         throw new RokuHostError("C03_VIEW_ID", `Duplicate native view identity ${id}`);
-      const accessibility = entry.props.layout?.accessibility as AccessibilitySemantics | undefined;
+      const accessibility = props?.accessibility;
       if (accessibility && (accessibility.labelledBy.length || accessibility.describedBy.length))
         references.push(id);
       if (accessibility?.modal && !hideDescendants && !entry.hidden) {
@@ -392,8 +376,8 @@ export function planFields(
         visible,
         modalBlocked: false,
         focusable: typeof native.focusable === "boolean" ? native.focusable : undefined,
-        view: entry.props.layout?.view as NativePlacement["view"],
-        focusEvents: entry.props.layout?.focusEvents as NativePlacement["focusEvents"],
+        view: props?.view,
+        focusEvents: props?.focusEvents,
         local: rect,
         global,
         accessibilityHidden:
@@ -407,8 +391,8 @@ export function planFields(
         world,
         handle: entry.handle,
         node: entry,
-        nativeTag: entry.props.layout?.nativeTag as number | undefined,
-        focusTargets: entry.props.layout?.focusTargets as NativePlacement["focusTargets"],
+        nativeTag: props?.nativeTag ?? undefined,
+        focusTargets: props?.focusTargets,
       });
       const callback = entry.props.layout?.onLayout;
       if (typeof callback === "function")

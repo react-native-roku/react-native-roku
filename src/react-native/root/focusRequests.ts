@@ -1,4 +1,4 @@
-import type { FlexLayoutTree, LayoutStyle } from "../../layout/flexLayout";
+import type { FlexLayoutTree } from "../../layout/flexLayout";
 import { sameStyle } from "../../layout/layoutReuse";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { layoutText } from "../../layout/textLayout";
@@ -12,7 +12,7 @@ import {
 } from "../../renderer/SceneRoot";
 import type { SceneGraphPort } from "../../scene/sceneGraph.types";
 import { directionalFocusTarget } from "../directionalFocus";
-import type { FocusPresentation, NativeHostContextValue } from "../nativeHostContext";
+import type { NativeHostContextValue } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
@@ -150,8 +150,8 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
   const source = options.input?.focusedID;
   const old = source ? committed.placements.get(source)?.node : undefined;
   const next = committed.placements.get(id)?.node;
-  const from = old?.props.layout?.focusPresentation as FocusPresentation | undefined;
-  const to = next?.props.layout?.focusPresentation as FocusPresentation | undefined;
+  const from = old?.props.layout?.focusPresentation;
+  const to = next?.props.layout?.focusPresentation;
   if (
     !old ||
     !next ||
@@ -194,7 +194,7 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
     const label = placement?.node;
     const props = label && walk.snapshots.get(label);
     const rect = label && walk.rectangles.get(label);
-    const style = (label?.props.layout?.style ?? emptyStyle) as LayoutStyle;
+    const style = label?.props.layout?.style ?? emptyStyle;
     if (
       !label ||
       !placement ||

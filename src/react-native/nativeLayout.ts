@@ -1,0 +1,73 @@
+import type { LayoutStyle } from "../layout/flexLayout";
+import type { GradientSpec } from "../graphics/gradient";
+import type { AccessibilitySemantics } from "./accessibility";
+import type { NativeFocusBinding } from "./focusEvents";
+import type { FocusPresentation, NativePlacement } from "./nativeHostContext";
+import type { NativeViewHandle } from "./nativeViewHandle";
+
+/** Semantic view: identity, focus, accessibility and layout callbacks. */
+export interface NativeViewLayout {
+  readonly id?: string;
+  readonly nativeTag?: number | null;
+  readonly view?: NativeViewHandle;
+  /** Flattened authored style; Yoga reads its layout keys. */
+  readonly style?: LayoutStyle;
+  readonly onLayout?: (event: unknown) => void;
+  readonly focusable?: boolean;
+  readonly focusEvents?: NativeFocusBinding;
+  readonly focusTargets?: NativePlacement["focusTargets"];
+  readonly focusPresentation?: FocusPresentation;
+  readonly accessibilityLabel?: string;
+  readonly accessibility?: AccessibilitySemantics;
+  readonly importantForAccessibility?: string;
+  readonly accessibilityElementsHidden?: boolean;
+  readonly accessible?: boolean;
+  readonly pointerEvents?: string;
+  readonly testID?: string;
+  /** Scroll content offset, applied after layout. */
+  readonly scrollTranslation?: readonly [number, number];
+}
+
+/** Text views: measured labels, inline runs and rasterized text. */
+export interface NativeTextLayout {
+  readonly numberOfLines?: number;
+  /** Text of a label with a single string child. */
+  readonly scalarText?: string;
+  /** Tracked or shadowed text drawn as a bitmap. */
+  readonly textRaster?: boolean;
+  /** Rasterized text with nested runs. */
+  readonly inlineRaster?: boolean;
+}
+
+/** Paint that follows its parent's rectangle instead of taking part in layout. */
+export interface NativeDecorationLayout {
+  /** A background or surface fills the parent; an edge draws one border side. */
+  readonly decoration?: "background" | "surface" | "Top" | "Bottom" | "Left" | "Right";
+  /** Width of a border side. */
+  readonly thickness?: number;
+  /** Uniform border inset of a rounded surface. */
+  readonly border?: number;
+  /** A wrapper whose children are laid out as children of its parent. */
+  readonly paintWrapper?: boolean;
+  /** Hidden until its corner masks have loaded. */
+  readonly maskReadiness?: boolean;
+  /** Rounded clip drawn with one composed mask bitmap. */
+  readonly composedMask?: boolean;
+  /** Rounded clip corner drawn with a per-corner mask, 0 to 3 clockwise from top left. */
+  readonly corner?: number;
+  /** Style supplying corner radii. */
+  readonly radiusStyle?: LayoutStyle;
+}
+
+/** A node referenced from another node's fields, not placed itself. */
+export interface NativeResourceLayout {
+  readonly resource?: boolean;
+  readonly insetBorder?: number;
+  readonly gradient?: GradientSpec;
+}
+
+/** The `layout` prop of a SceneGraph host element, read by the native root. */
+export type NativeLayout = NativeViewLayout &
+  NativeTextLayout &
+  NativeDecorationLayout &
+  NativeResourceLayout;

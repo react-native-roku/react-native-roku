@@ -1,6 +1,5 @@
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
 import type { SceneFields } from "../../scene/sceneGraph.types";
-import type { AccessibilitySemantics } from "../accessibility";
 import type { NativePlacement } from "../nativeHostContext";
 
 /** The topmost painted modal of a walk. */
@@ -122,7 +121,7 @@ export function contentTextReader(
       entry.props.layout?.importantForAccessibility === "no-hide-descendants"
     )
       return "";
-    const authored = entry.props.layout?.accessibility as AccessibilitySemantics | undefined;
+    const authored = entry.props.layout?.accessibility;
     if (authored?.label !== undefined) return authored.label;
     const scalar = entry.props.layout?.scalarText;
     if (typeof scalar === "string") return scalar.trim();

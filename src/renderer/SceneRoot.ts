@@ -8,12 +8,13 @@ import {
   type SceneGraphPort,
   type SceneNodeRef,
 } from "../scene/sceneGraph.types";
+import type { NativeLayout } from "../react-native/nativeLayout";
 
 export interface SceneElementProps {
   readonly children?: ReactNode;
   readonly fields?: SceneFields;
   readonly events?: Readonly<Record<string, SceneFieldListener>>;
-  readonly layout?: Readonly<Record<string, unknown>>;
+  readonly layout?: NativeLayout;
   readonly backgroundFields?: SceneFields;
 }
 
@@ -473,7 +474,7 @@ function commitTree(
         .map((node, index) => ({
           node,
           index,
-          z: Number((node.props.layout?.style as Record<string, unknown> | undefined)?.zIndex ?? 0),
+          z: Number(node.props.layout?.style?.zIndex ?? 0),
         }))
         .sort((a, b) => a.z - b.z || a.index - b.index)
         .map((entry) => entry.node);

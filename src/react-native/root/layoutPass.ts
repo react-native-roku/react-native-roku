@@ -107,7 +107,7 @@ export class LayoutPass {
     const { context, incremental, inputs, measuredLabels } = this;
     const entries = [...inputs.entries()];
     const styleFor = incremental
-      ? (entry: SceneTreeElement) => (entry.props.layout?.style ?? emptyStyle) as LayoutStyle
+      ? (entry: SceneTreeElement) => entry.props.layout?.style ?? emptyStyle
       : (entry: SceneTreeElement) => this.styles.get(entry) ?? emptyStyle;
     const common = {
       entries,
@@ -213,7 +213,7 @@ export class LayoutPass {
     for (const node of changes) {
       const context = previous.parents.get(node);
       const layout = node.props.layout;
-      const scroll = layout?.scrollTranslation as readonly number[] | undefined;
+      const scroll = layout?.scrollTranslation;
       if (
         !context ||
         !hasLocalPlacement(node) ||
@@ -241,7 +241,7 @@ export class LayoutPass {
   private restyledNodes(previous: PlacementWalk) {
     const restyled = new Set<SceneTreeElement>();
     for (const [element, committed] of previous.snapshots) {
-      const style = (element.props.layout?.style ?? emptyStyle) as LayoutStyle;
+      const style = element.props.layout?.style ?? emptyStyle;
       if (
         committed.style &&
         Object.is(element.props.layout?.numberOfLines, committed.lines) &&
@@ -282,7 +282,7 @@ export class LayoutPass {
         const base = previous.bases.get(element);
         if (labelText(element) === preparedFields.retained(element, base)?.content) continue;
       }
-      const style = (element.props.layout?.style ?? emptyStyle) as LayoutStyle;
+      const style = element.props.layout?.style ?? emptyStyle;
       const committed = previous.snapshots.get(element)!.style!;
       if (label && restyled.has(element) && !sameStyle(style, committed, PAINT_STYLE_KEYS)) {
         // A new text style can need a font that is not ready yet.
@@ -345,14 +345,14 @@ export class LayoutPass {
       entry.props.layout?.textRaster
     )
       this.reusableLayout = false;
-    let style = (entry.props.layout?.style ?? {}) as LayoutStyle;
+    let style: LayoutStyle = entry.props.layout?.style ?? {};
     const id = entry.props.layout?.id;
     if (typeof id === "string") style = overrides.layoutStyle(id, style);
     const baselineAlignment =
       ancestorBaseline || style.alignItems === "baseline" || style.alignSelf === "baseline";
     if (baselineAlignment && entry.props.layout?.scrollTranslation) {
       // Yoga can derive an ancestor's baseline from this child's position.
-      const [x, y] = entry.props.layout.scrollTranslation as readonly [number, number];
+      const [x, y] = entry.props.layout.scrollTranslation;
       style = {
         ...style,
         ...(typeof style.left === "number" ? { left: style.left + x } : {}),
