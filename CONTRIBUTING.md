@@ -32,3 +32,17 @@ partial result until the actual target runtime is qualified.
 Publish immutable versions from the reviewed public source revision. During local development, consumers
 can install content-addressed tarballs. No build/check command commits, pushes,
 publishes or installs a channel.
+
+## Writing commits and docs
+
+Write for a reader who has not followed the work. Commit subjects say what
+changed in ordinary words ("Fix wrapping when a word fits exactly at the line
+edge", not "Preserve the admitted boundary owner"). Avoid project jargon such as
+"retire", "admit", "attest" and "terminal evidence" in new commits, code
+comments, error messages and docs. Keep commits focused: one behavior change
+with its tests. Large measurement output does not belong in a code commit.
+
+## Device performance work
+
+Write a plan before spending device time and keep raw data out of git. See
+[device campaigns](docs/campaigns.md).
