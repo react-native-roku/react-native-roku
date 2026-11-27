@@ -96,3 +96,13 @@ by at least 10 ms at the median and the all-move p95 gap shrinks by at least
 than 1 ms on either statistic; the image catalog, measured four and four, is
 not worse by more than 1 ms; and all gates pass in a full trial against the
 champion.
+
+## Addendum, 16:45 EST, before the next measured launches
+
+The scorecard showed the SDK transaction carrying the scroll still committed
+at about 38 ms: the SDK commits a transaction in a microtask queued when it
+opens, and the Roku runtime ran the zero-delay React render before that
+microtask. Candidate 10 ends the focus handlers' transaction at once with the
+SDK's `commitEarly`, which the SDK documents for unit tests only; this is a
+production risk to resolve before release, recorded here before measurement.
+The stack 7–10 is judged by the 16:15 rule.
