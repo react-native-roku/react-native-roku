@@ -2,21 +2,34 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { toolchain } from "./environment.mjs";
+/** What each class promises is described in docs/api-stability.md. */
+export const stabilityClasses = Object.freeze(["stable", "experimental", "internal"]);
+const audiences = ["application", "advanced-host", "build", "testing", "types", "metadata"];
 export function inspectPublicApi(root) {
   const manifest = JSON.parse(readFileSync(resolve(root, "package.json"))),
     catalog = JSON.parse(readFileSync(resolve(root, "compatibility/public-api.json")));
   const failures = [];
+  if (catalog.schema !== "react-native-roku-public-api/v2")
+    failures.push("Use the react-native-roku-public-api/v2 export catalog");
+  if (!catalog.policy || !existsSync(resolve(root, catalog.policy)))
+    failures.push("Link the export catalog to its stability policy document");
+  const stability = Object.fromEntries(stabilityClasses.map((name) => [name, 0]));
   for (const name of new Set([...Object.keys(manifest.exports), ...Object.keys(catalog.exports)])) {
     const entry = catalog.exports[name];
-    if (!manifest.exports[name] || !entry) failures.push(`Classify public export ${name}`);
+    if (!entry) failures.push(`Classify public export ${name}`);
+    else if (!manifest.exports[name])
+      failures.push(`Remove the classification of missing export ${name}`);
+    else if (!stabilityClasses.includes(entry.stability))
+      failures.push(`Classify public export ${name} as ${stabilityClasses.join(", ")}`);
     else if (
-      !["application", "advanced-host", "build", "testing", "types", "metadata"].includes(
-        entry.audience,
-      ) ||
+      !audiences.includes(entry.audience) ||
       !entry.contract ||
-      !existsSync(resolve(root, entry.contract))
+      !existsSync(resolve(root, entry.contract)) ||
+      typeof entry.summary !== "string" ||
+      !entry.summary.trim()
     )
       failures.push(`Document public export ${name}`);
+    else stability[entry.stability]++;
   }
   for (const [name, version] of ["dependencies", "devDependencies", "peerDependencies"].flatMap(
     (group) => Object.entries(manifest[group] ?? {}),
@@ -30,6 +43,7 @@ export function inspectPublicApi(root) {
   return {
     status: failures.length ? "failed" : "passed",
     exports: Object.keys(catalog.exports).length,
+    stability,
     failures,
   };
 }

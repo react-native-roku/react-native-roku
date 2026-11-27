@@ -264,9 +264,11 @@ bytes are retained separately. `ROKU_QUALIFY_ARCHIVE` and
 other lanes. This is browser Canvas evidence; native SDK package reload and
 native stateful hot reload require separate mechanisms and qualification.
 
-`compatibility/public-api.json` classifies every package export by audience:
-application, advanced host, build, testing, types or metadata. All are currently
-experimental. Adding an export without a classification fails package checks.
+`compatibility/public-api.json` classifies every package export as stable,
+experimental or internal, with its audience, contract document and a one-line
+summary. [API stability](api-stability.md) explains what each class promises and
+how deprecations work. An export without a classification, or a classification
+for an export that no longer exists, fails package checks.
 Avoid consumers reaching through private filesystem paths to repair a missing
 public contract.
 

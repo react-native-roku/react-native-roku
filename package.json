@@ -162,6 +162,7 @@
     "NOTICE.md",
     "LICENSE",
     "docs/compatibility.md",
+    "docs/api-stability.md",
     "tsconfig.consumer.json",
     "docs/getting-started.md",
     "CONTRIBUTING.md",
