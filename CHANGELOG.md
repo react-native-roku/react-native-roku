@@ -17,6 +17,14 @@
 
 ### Fixes
 
+- A persistent layout tree now matches a new tree in three cases where it
+  could differ since 0.3.0-alpha.0: wrapping rows with gaps and percentage
+  widths after a node leaves or a style changes, baseline alignment with an
+  aspect-ratio box or a display:none first child, and wrapped text whose
+  width an ancestor's resize changed. Measured text is now measured again in
+  each calculation that walks it, and baseline items are laid out again each
+  time; layouts without baseline alignment or wrapped gaps do no other extra
+  work.
 - Directions pressed while a focus move is still being rendered are no longer
   dropped when that render takes longer than 250 ms. The wait for the native
   focus observation now starts after the turn that sends the request. On a

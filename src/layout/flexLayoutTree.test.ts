@@ -445,6 +445,41 @@ describe("persistent flex layout", () => {
       });
     });
 
+    it("measures text again when an ancestor's size changes", () => {
+      // A growing wrapped title keeps the width Yoga's measurement cache
+      // computed for a narrower line unless it is measured again.
+      steps((n) => {
+        const screen = (grown: boolean) =>
+          n("root", {}, [
+            n(
+              "f",
+              {
+                padding: 3,
+                maxWidth: 80,
+                width: 50,
+                height: 20,
+                flexShrink: 0,
+                overflow: "hidden",
+              },
+              [
+                n(
+                  "g",
+                  grown
+                    ? { alignItems: "center", borderWidth: 2, width: 50, height: 20, flexGrow: 1 }
+                    : { alignItems: "center", borderWidth: 2 },
+                  [
+                    n("h", {}, [
+                      n("t", { top: 4, flexGrow: 1, marginRight: 7 }, [], "short title"),
+                    ]),
+                  ],
+                ),
+              ],
+            ),
+          ]);
+        return [screen(false), screen(true)];
+      });
+    });
+
     it("reads a baseline from freshly laid out descendants", () => {
       // An aspect-ratio box shrinks its child after the child was measured.
       steps((n) => {
