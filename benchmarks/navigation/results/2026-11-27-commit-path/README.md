@@ -66,7 +66,42 @@ Scorecard 4, `catalog-presented`, four ABBA pairs, full correct state:
 Matched median gap per pair −3.2 to −4.4 ms; p95 gap per pair −3.2 to +2.2 ms.
 Plain `catalog`, which does not pass the opt-in title, is still about 20 ms
 behind Solid: its title comes from app state through React. Candidate 10
-relies on the SDK's `commitEarly`, documented for unit tests only. A later
-change removes it: React's render after a focus observation is queued as a
-microtask behind the SDK's own commit microtask, which gives the same order
-without an unsupported call (host-tested; confirm on a device).
+relied on the SDK's `commitEarly`, documented for unit tests only; the release
+candidate below replaces it.
+
+## Release candidate
+
+React's render after a focus observation is now queued as a microtask behind
+the SDK's own commit microtask, which gives candidate 10's order without
+`commitEarly` (`310d444`). Review then fixed two deferred-render bugs
+(`6725361`, `0006dae`). Rules: PLAN.md, 18:00 addendum.
+
+Scorecard 5 (four ABBA pairs, same scorer and Solid reference), judged after
+the fact against scorecard 4:
+
+| `catalog-presented` moves | React median ms | Solid median ms | Scorecard 4 React |
+| ------------------------- | --------------: | --------------: | ----------------: |
+| One-line                  |            6.76 |            8.51 |              7.09 |
+| Wrapping                  |            8.87 |           15.86 |              9.02 |
+| Scrolling                 |           12.56 |           13.03 |             13.10 |
+
+Matched median gap per pair −2.5 to −4.1 ms; p95 gap per pair −3.5 to +1.3 ms.
+Plain `catalog` remains 17 to 22 ms behind Solid.
+
+Release candidate `7db8a1b` (archive `391ff3e4`) against the champion
+(`82bae1e`), alternating launches:
+
+| Workload                           | Candidate      | Champion       | Result                 |
+| ---------------------------------- | -------------- | -------------- | ---------------------- |
+| Holdout, median per launch (4 + 4) | 9.1–9.8 ms     | 27.4–32.5 ms   | 20.6 ms faster         |
+| Holdout, p95 per launch            | 157.4–160.0 ms | 155.4–156.8 ms | 2.2 ms worse (limit 3) |
+| Shelf, after last commit (4 + 4)   | 33.2–33.9 ms   | 32.7–34.3 ms   | +0.04 ms               |
+| Shelf, first screen update         | 5.9–6.3 ms     | 6.2–6.4 ms     | equal                  |
+
+The holdout endpoint is the first swap after the last SDK commit before the
+next key, so the gain is the complete state: its highlight and scroll now
+commit before React renders, and React's render has nothing left to write.
+Its p95 is one slow move per launch in both builds. Gates: smoke, images,
+settings and the deep long route passed; the settings-storage gate timed out
+at its final relaunch, the device failure seen before, and is repeated on the
+merged release build.
