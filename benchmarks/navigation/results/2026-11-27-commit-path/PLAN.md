@@ -31,3 +31,17 @@ Candidate 3 is judged by the original rule. Candidate 4 can only help apps that
 render just what changed, so it is judged on `catalog-ideal` instead: at least
 1.5 ms saved there (two launches each, both orders), `catalog` not worse by more
 than 1 ms, no p95 worse by more than 3 ms, and all gates.
+
+## Addendum, 12:05 EST, before candidate 5's first measured launch
+
+5. Automatic early presentation: a `Pressable` whose style function differs
+   between focused and resting only in `backgroundColor` has its highlight
+   swap written in the same native transaction as `gainFocus`, as the opt-in
+   `unstable_tvFocusPresentation` path already does.
+
+Its primary metric is new: key-down to the first completed swap after the key
+(when the screen first changes), from the trace timeline, later moves, on the
+shelf `catalog`. Accept when that median improves by at least 1.5 ms, the
+existing endpoint (swap after the move's last commit) is not worse by more
+than 1 ms on either workload, no p95 is worse by more than 3 ms, and all gates
+pass.
