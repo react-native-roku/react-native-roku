@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import {
   calculateFlexLayout,
+  FlexLayoutTree,
   type LayoutInput,
   type LayoutRect,
   type LayoutStyle,
@@ -173,30 +174,6 @@ function isolatedBox(style: LayoutStyle, rect: LayoutRect | undefined): rect is 
   );
 }
 
-const fixedScrollBoxSpacing =
-  /^(?:margin|padding)(?:Left|Top|Right|Bottom|Start|End|Horizontal|Vertical)?$/;
-
-function fixedScrollBox(input: LayoutInput, rect: LayoutRect): boolean {
-  const { style, children } = input;
-  return (
-    input.text === undefined &&
-    children.length > 0 &&
-    children.every((child) => child.children.length === 0) &&
-    typeof style.width === "number" &&
-    typeof style.height === "number" &&
-    rect.width > 0 &&
-    rect.height > 0 &&
-    Math.fround(style.width) === rect.width &&
-    Math.fround(style.height) === rect.height &&
-    Object.getOwnPropertyNames(style).every((key) => {
-      if (key === "width" || key === "height" || key === "opacity" || key === "backgroundColor")
-        return true;
-      const value = style[key];
-      return typeof value === "number" && Number.isFinite(value) && fixedScrollBoxSpacing.test(key);
-    })
-  );
-}
-
 const fixedWidthTextStyle = new Set([
   "width",
   "color",
@@ -312,6 +289,10 @@ function indexPlacementParents(
 
 export function createNativeRoot(port: SceneGraphPort, options: NativeRootOptions): SceneRoot {
   const preparedFields = new PreparedFieldCache();
+  // One persistent Yoga node per host element; Yoga reuses its own cached
+  // results for everything a commit leaves unchanged.
+  const layoutTree = new FlexLayoutTree();
+  const sceneKey = {};
   let layoutCache:
     | {
         dependencies: LayoutDependency[];
@@ -917,7 +898,27 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
           (scrollPositionedByYoga ??= new Set()).add(entry);
         }
         styles.set(entry, style);
+        const inline =
+          entry.type === "multiStyleLabel" ||
+          entry.type === "inlineText" ||
+          !!entry.props.layout?.inlineRaster;
+        const measuredText =
+          entry.type === "label" ||
+          entry.type === "multiStyleLabel" ||
+          entry.type === "inlineText" ||
+          !!entry.props.layout?.textRaster;
         const input: LayoutInput = {
+          key: entry,
+          ...(measuredText
+            ? {
+                measureKey: {
+                  type: entry.type,
+                  lines: entry.props.layout?.numberOfLines,
+                  raster: entry.props.layout?.inlineRaster,
+                  runs: inline ? inlineTextRuns(entry) : undefined,
+                },
+              }
+            : {}),
           style,
           children:
             entry.type === "label" ||
@@ -963,7 +964,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       };
       const sceneInput: LayoutInput | undefined = settled
         ? undefined
-        : { style: {}, children: tree.map((entry) => build(entry, false)) };
+        : { key: sceneKey, style: {}, children: tree.map((entry) => build(entry, false)) };
       const styleFor = settled
         ? (entry: SceneTreeElement) => (entry.props.layout?.style ?? emptyStyle) as LayoutStyle
         : (entry: SceneTreeElement) => styles.get(entry) ?? emptyStyle;
@@ -1084,107 +1085,14 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
             }
           }
         }
-        // Retain local child rectangles only for a fixed, unchanged box under
-        // scroll content. Yoga still places every box in current sibling order.
-        const retainFixedChildren = () => {
-          const walk = committedWalk;
-          const retained = walk?.retained;
-          if (
-            !sceneInput ||
-            !reactCommit ||
-            changes ||
-            !reusableLayout ||
-            preparations.length ||
-            !previousLayout ||
-            previousLayout.rectangles !== walk?.rectangles ||
-            previousLayout.width !== options.viewport.width ||
-            previousLayout.height !== options.viewport.height ||
-            retained?.text !== options.text ||
-            !hasOnlyBuiltinObjectPrototypeFields()
-          )
-            return undefined;
-          const dependencies = new Map(
-            previousLayout.dependencies.map((dep) => [dep.element, dep]),
-          );
-          const retainedBoxes = new Map<
-            LayoutInput,
-            {
-              rect: LayoutRect;
-              children: { input: LayoutInput; rect: LayoutRect; measured: boolean }[];
-            }
-          >();
-          const visit = (input: LayoutInput, scroll: boolean) => {
-            if (input.style.alignItems === "baseline" || input.style.alignSelf === "baseline")
-              return;
-            const element = elements.get(input);
-            const dependency = element && dependencies.get(element);
-            const rect = element && previousLayout.rectangles.get(element);
-            if (
-              scroll &&
-              element?.type === "group" &&
-              dependency &&
-              rect &&
-              fixedScrollBox(input, rect) &&
-              input.children.length === dependency.children.length &&
-              sameLayoutStyle(input.style, dependency.style, true)
-            ) {
-              const children = [];
-              for (const [index, child] of input.children.entries()) {
-                const childElement = elements.get(child)!;
-                const before = dependencies.get(childElement);
-                const rect = previousLayout.rectangles.get(childElement);
-                if (
-                  childElement !== dependency.children[index] ||
-                  !before ||
-                  !rect ||
-                  before.children.length ||
-                  before.text !== child.text ||
-                  !Object.is(before.lines, childElement.props.layout?.numberOfLines) ||
-                  !sameLayoutStyle(child.style, before.style, childElement.type === "group")
-                )
-                  break;
-                children.push({ input: child, rect, measured: before.measured });
-              }
-              if (children.length === input.children.length) {
-                retainedBoxes.set(input, { rect, children });
-                return;
-              }
-            }
-            const content = scroll || element?.props.layout?.scrollTranslation != null;
-            for (const child of input.children) visit(child, content);
-          };
-          visit(sceneInput, false);
-          if (
-            retainedBoxes.size &&
-            [...retained.fonts].every(([font, height]) =>
-              Object.is(retained.readLineHeight(font), height),
-            )
-          )
-            return retainedBoxes;
-        };
-        const retainedBoxes = reuse || isolated ? undefined : retainFixedChildren();
-        let layout =
+        const layout =
           reuse || isolated
             ? undefined
-            : calculateFlexLayout(sceneInput!, options.viewport, measure, retainedBoxes);
-        if (layout && retainedBoxes) {
-          const solved = layout;
-          if (
-            [...retainedBoxes].some(([input, { rect }]) => {
-              const current = solved.get(input)!;
-              return current.width !== rect.width || current.height !== rect.height;
-            })
-          ) {
-            measured.clear();
-            layout = calculateFlexLayout(sceneInput!, options.viewport, measure);
-          } else {
-            for (const { children } of retainedBoxes.values())
-              for (const child of children) {
-                solved.set(child.input, child.rect);
-                if (child.measured) measured.add(child.input);
-              }
-          }
-        }
+            : layoutTree.layout(sceneInput!, options.viewport, measure, {
+                // Fonts that just became ready, or an explicit native refresh,
+                // can change metrics for unchanged text.
+                remeasure: !reactCommit || preparations.length > 0,
+              });
         const reusedRectangles =
           settled?.layout.rectangles ?? (reuse || isolated ? layoutCache!.rectangles : undefined);
         if (layout) {
@@ -1194,7 +1102,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
               element,
               style: captureLayoutStyle(input.style, element.type === "group"),
               text: input.text,
-              measured: measured.has(input),
+              measured: layoutTree.measured(input),
               lines: element.props.layout?.numberOfLines,
               children: input.children.map((child) => elements.get(child)!),
             }));
@@ -2098,6 +2006,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
           deliveredLayouts.clear();
           liveSpeech.clear();
           lastFocusSpeech = undefined;
+          pendingCleanup.add(() => layoutTree.dispose());
           pendingCleanup.add(() => options.text.dispose?.());
           pendingCleanup.add(() => {
             const errors: unknown[] = [];

@@ -1,11 +1,25 @@
 import { createElement, createRef, useState, useId } from "react";
 import { describe, expect, it, vi } from "vitest";
-import * as layout from "../layout/flexLayout";
+import { flexLayoutStatistics } from "../layout/flexLayout";
 import { createNativeRoot } from "./createNativeRoot";
 import { ScrollView, type ScrollViewHandle } from "./scrollView";
 import { FlatList, type FlatListHandle } from "./flatList";
 import { View, Text } from "./primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+
+/** Counts Yoga calculations that had pending layout changes. */
+function solveCounter() {
+  let start = flexLayoutStatistics.solves;
+  return {
+    get calls() {
+      return flexLayoutStatistics.solves - start;
+    },
+    clear() {
+      start = flexLayoutStatistics.solves;
+    },
+  };
+}
+
 const text = {
   prepare() {},
   metrics: () => ({
@@ -27,7 +41,7 @@ describe("native scrolling and keyed windows", () => {
     const child = createRef<import("./nativeViewHandle").NativeViewHandle>();
     const sizes = vi.fn();
     const events = vi.fn();
-    const solve = vi.spyOn(layout, "calculateFlexLayout");
+    const solve = solveCounter();
     function Fixture() {
       const [height, setHeight] = useState(400);
       resize = setHeight;
@@ -65,10 +79,10 @@ describe("native scrolling and keyed windows", () => {
           },
         });
       };
-      solve.mockClear();
+      solve.clear();
       scroll.current!.scrollTo({ y: 250, animated: false });
       await settle(root);
-      expect(solve).not.toHaveBeenCalled();
+      expect(solve.calls).toBe(0);
       assertPosition(250, 400);
 
       root.runSync(() => {
@@ -76,14 +90,13 @@ describe("native scrolling and keyed windows", () => {
         resize(180);
       });
       await settle(root);
-      expect(solve).toHaveBeenCalledTimes(1);
+      expect(solve.calls).toBe(1);
       expect(sizes.mock.calls).toEqual([
         [200, 400],
         [200, 180],
       ]);
       assertPosition(80, 180);
     } finally {
-      solve.mockRestore();
       root.unmount();
     }
   });
