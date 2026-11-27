@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "declarationMap": true,
+    "emitDeclarationOnly": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "rootDir": "./src",
+    "outDir": "./dist/types"
+  },
+  "exclude": [
+    "src/scene/Sdk*.ts",
+    "src/scene/createRokuHost.ts",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx"
+  ]
+}

@@ -83,12 +83,12 @@ const { packageManager, ...sourceManifest } = JSON.parse(
   readFileSync(resolve(packageRoot, "package.json")),
 );
 assert.ok(packageManager);
-// pnpm omits publish-only hooks from installed archives as well as packageManager.
-delete sourceManifest.scripts.prepublishOnly;
+// pnpm omits pack and publish hooks from installed archives as well as packageManager.
+for (const hook of ["prepublishOnly", "prepack", "postpack"]) delete sourceManifest.scripts[hook];
 assert.deepEqual(
   JSON.parse(readFileSync(resolve(helpers.packageRoot, "package.json"))),
   sourceManifest,
-  "Only pnpm's packageManager and prepublishOnly normalization is allowed",
+  "Only pnpm's packageManager and pack/publish hook normalization is allowed",
 );
 
 assert.throws(() => require.resolve("react-native-roku/src/react-native/primitives.ts"), {

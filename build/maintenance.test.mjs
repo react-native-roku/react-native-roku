@@ -61,11 +61,26 @@ test("release workflow defaults to preparation", () => {
   const { prepare, stage } = release.jobs;
   assert.equal(release.on.workflow_dispatch.inputs["preparation-run"].required, false);
   assert.equal(prepare.if, "inputs.preparation-run == ''");
-  assert.equal(stage.if, "inputs.preparation-run != ''");
+  assert.equal(stage.if, "inputs.preparation-run != '' && startsWith(github.ref, 'refs/tags/v')");
   assert.equal(stage.environment, "npm-release");
   assert.equal(stage.permissions["id-token"], "write");
   assert.equal(prepare.permissions?.["id-token"], undefined);
-  assert.ok(stage.steps.some((step) => step.run === "node scripts/release.mjs --check"));
+  assert.ok(stage.steps.some((step) => step.run?.includes("node scripts/release.mjs --check ")));
+  // Tags publish release-mode archives; other refs can only prepare snapshots.
+  const seal = prepare.steps.find((step) => step.id === "seal").run;
+  assert.match(
+    seal,
+    /if \[\[ "\$GITHUB_REF_TYPE" == tag \]\]; then mode=release; else mode=snapshot; fi/,
+  );
+  assert.match(seal, /RNR_PACK_MODE="\$mode" pnpm check --archive=/);
+  assert.match(seal, /--verify-archive="\$candidate\/react-native-roku\.tgz" --mode="\$mode"/);
+  assert.ok(
+    stage.steps.some((step) =>
+      step.run?.includes(
+        'node scripts/release.mjs --verify-archive="$candidate/react-native-roku.tgz" --mode=release',
+      ),
+    ),
+  );
   assert.ok(
     stage.steps.some(
       (step) =>
@@ -73,9 +88,11 @@ test("release workflow defaults to preparation", () => {
         step.with["run-id"] === "${{ inputs.preparation-run }}",
     ),
   );
-  const command = stage.steps.at(-1).run;
-  assert.match(command, /^npm stage publish \.local\/candidate\/react-native-roku\.tgz /);
-  assert.match(command, /--tag preview/);
+  const publish = stage.steps.at(-1);
+  const command = publish.run;
+  assert.match(command, /^npm stage publish \.local\/candidate\/react-native-roku\.tgz /m);
+  assert.match(command, /--tag "\$DIST_TAG"/);
+  assert.equal(publish.env.DIST_TAG, "${{ steps.readiness.outputs.dist-tag }}");
   assert.match(command, /--provenance/);
   assert.ok(stage.steps.every((step) => !/\b(?:npm|pnpm) pack\b/.test(step.run ?? "")));
 });

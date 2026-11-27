@@ -81,7 +81,10 @@ members and JSX props against the register. Applications list their known gaps
 with reasons and counts; never regenerate a gap list automatically.
 
 `compatibility/public-api.json` classifies every export as stable, experimental
-or internal. See [API stability](api-stability.md) for what each class promises.
+or internal, with its audience, contract document and a one-line summary.
+[API stability](api-stability.md) explains what each class promises and how
+deprecations work. An export without a classification, or a classification for
+an export that no longer exists, fails package checks.
 
 ## Optional Metro lanes
 
@@ -114,37 +117,69 @@ React, react-reconciler and scheduler move together; all `@roku-sdk/*` packages
 share one version. NativeWind/Tailwind and Yoga have their own upgrade groups.
 Dependabot proposes grouped upgrades; review them, never auto-merge, and update
 templates, adapters and the compatibility register in the same change.
+Dependencies, development dependencies and the app template use exact
+versions. The React and esbuild peer ranges start at the tested version (`~`
+and `^`); `doctor` accepts any version inside them, and package checks reject a
+peer range that does not start there.
 
 ## Versions and releases
 
 Before 1.0, a breaking change to a stable export bumps the minor version, and
-patch releases keep the documented behavior. Every build a consumer adopts gets
-its own version (use prerelease versions such as `0.3.0-alpha.1` between
-releases) and is packed from a clean, tagged commit:
+patch releases keep the documented behavior. Record changes in `CHANGELOG.md`.
+Every build a consumer adopts gets its own version (use prerelease versions such
+as `0.3.0-alpha.1` between releases) and is packed from a clean commit:
 
 ```sh
-pnpm release:prepare        # lists blockers; never publishes
-pnpm release:check          # fails on a dirty tree, missing tag or stale metadata
-git tag v<version>          # the owner tags the reviewed commit
+pnpm release:prepare     # lists blockers; never publishes; refuses a dirty tree
+pnpm release:check       # fails on a dirty tree, missing tag, wrong dist-tag or stale metadata
+pnpm release:snapshot    # packs a local alpha snapshot from a clean tree
+git tag v<version>       # the owner tags the reviewed commit
+pnpm release:pack        # packs a release; requires HEAD to carry v<version>
 ```
 
-The packed tarball records the source commit it was built from, and the
-release script prints the tarball's SHA-256. Consumers that vendor tarballs
-(such as Player) must refuse an archive whose recorded commit is missing or
-dirty. Published versions are immutable. No maintenance command commits, tags,
-pushes or publishes on its own.
+Every `pnpm pack` runs the `prepack` hook, which builds `dist/types` and writes
+`provenance.json` (commit, `v<version>` tag if present, clean or dirty tree, and
+pack mode) into the archive. `release:snapshot` and `release:pack` verify the
+archive and print its SHA-256; pass `--out=FILE` to choose the path. Packs made
+by the qualification lanes use development mode, which records the tree state
+without refusing. Check any archive with
+`node scripts/release.mjs --verify-archive=FILE --mode=release`. Consumers that
+vendor tarballs (such as Player) must refuse an archive that does not come from
+a clean, tagged commit. Published versions are immutable, and no maintenance
+command commits, tags, pushes or publishes on its own.
 
-The release workflow (`release.yml`) runs `pnpm check` on the tagged commit,
-packs once, and publishes that exact tarball. Prerelease versions publish under
-the `next` dist-tag. The first npm publication needs the owner to create the
-protected `npm-release` environment and configure
-[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+Prerelease versions publish under the `next` npm dist-tag; other versions under
+`preview`. To release:
+
+1. Tag the reviewed commit `v<version>` and dispatch `release.yml` on that tag
+   with the inputs blank. The job runs `pnpm check` against one packed archive,
+   checks its provenance, uploads the tarball and lane evidence as
+   `release-candidate`, and verifies a fresh download. On any other ref it packs
+   a snapshot that cannot be staged. Record the run ID, source commit and both
+   SHA-256 values from the run summary.
+2. Build the device app from that archive and pass the device checks (the
+   navigation journey and the [physical clipping check](qualification.md#physical-roku-clipping)).
+3. Dispatch the workflow again on the tag with `preparation-run`,
+   `tarball-sha256`, `seal-sha256` and the `clipping-receipt`. It verifies the
+   run, both digests and the release-mode provenance, then stages the same
+   tarball on npm without repacking.
+4. Download the staged version in an empty directory, compare its SHA-256 with
+   the reviewed tarball, and approve it with `npm stage approve <stage-id>`
+   (2FA). See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
+
+The first npm submission needs an approved public GitHub repository matching
+`package.json` and the protected `npm-release` environment. For a new package
+name, the owner supplies a stage-only npm token as `NPM_BOOTSTRAP_STAGE_TOKEN`;
+once the package exists, configure
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and revoke
+the token.
 
 ## Device checks
 
 The public Node device helper sends ECP requests, parses device observations and
 takes developer-installer screenshots without putting passwords in command
-arguments or reports. See [Roku ECP](https://developer.roku.com/dev/docs/external-control-api).
+arguments or reports. Retail devices need not expose the privileged ECP
+screenshot endpoint. See [Roku ECP](https://developer.roku.com/dev/docs/external-control-api).
 Use `pnpm test:device-smoke` for the automated smoke test and the
 [navigation suite](../benchmarks/navigation/README.md) for performance work.
 Supply device credentials through the environment and keep receipts outside

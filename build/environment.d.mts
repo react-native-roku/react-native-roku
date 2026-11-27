@@ -11,6 +11,7 @@ export declare function rokuBuildProfile(name?: RokuBuildProfile): {
   readonly development: boolean;
   readonly defines: Readonly<Record<string, string>>;
 };
+export declare function acceptsVersion(range: string, version: string): boolean;
 export declare function supportedNode(version?: string): boolean;
 export declare function executable(path: string): boolean;
 export declare function findCommand(name: string): string | null;
