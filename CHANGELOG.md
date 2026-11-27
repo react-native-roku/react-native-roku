@@ -4,6 +4,26 @@
 
 ### Changed
 
+- Laying out a paragraph is faster, with identical lines, widths and heights.
+  Each prepared font now keeps its last 256 complete text layouts (text up to
+  2,048 characters). A layout is reused only when the text, available width,
+  `numberOfLines`, `ellipsizeMode`, `letterSpacing`, `textTransform`, authored
+  `lineHeight` and the font's line height all match, and only with the font
+  that produced it, so size, weight, style and family never share layouts. The
+  layouts are dropped when Roku fonts are invalidated or lost, and a replaced
+  or disposed font never serves them again; every metrics request still probes
+  the native font first. Text made only of Latin-1 characters (ASCII, accented
+  letters, no-break space, the middle dot) now finds its line break
+  opportunities in one pass over the character codes, skipping Unicode
+  segmentation and the per-character helper calls; any other text takes the
+  full path. One layout also reads each substring's width from Roku once.
+  For the shelf benchmark's 212-character title at 1050 px, a first visit
+  went from 14 width reads (1,229 characters) and about 2,000 helper calls to
+  11 reads (1,019 characters) and one 212-character pass; a revisit now costs
+  nothing. Under `node --jitless` with synthetic widths, a first visit takes
+  about 0.17 ms instead of 0.22 ms and a revisit about 0.001 ms instead of
+  0.14 ms. Device timing has not been measured for this change.
+
 - When every layout change since the last calculation is inside a fixed-size
   box (numeric width and height, no percentages or auto margins; absolute, or
   in flow without flexGrow) or is a change to the box's own contents, Yoga now

@@ -21,6 +21,13 @@ const graphemePattern =
 // Code units below U+0300 never combine with a neighbor except CR LF.
 const combiningCandidate = /[\u0300-\uFFFF]/;
 
+/** Counts of how paragraphs were scanned for break opportunities, for tests and profiling. */
+export const segmentationStats = { latin1Scans: 0, unicodeScans: 0, charactersScanned: 0 };
+/** Tests turn the Latin-1 path off to compare it with the full Unicode path. */
+export const segmentationControl = { latin1: true };
+/** Longest text the Latin-1 path handles, which bounds its shared offset table. */
+const latin1TextLimit = 16384;
+
 /** UTF-16 offsets of every grapheme boundary, from 0 through `text.length`. */
 export function graphemeBoundaries(text: string): number[] {
   const boundaries = [0];
@@ -74,6 +81,55 @@ const isIdeographic = (code: number) =>
   (code >= 0x4e00 && code <= 0x9fff) ||
   (code >= 0xf900 && code <= 0xfaff) ||
   (code >= 0x20000 && code <= 0x3ffff);
+
+/**
+ * Whether every code unit is Latin-1 and no carriage return is followed by a
+ * line feed. Latin-1 has no combining marks, joiners or ideographs, so each
+ * code unit is its own grapheme and a break opportunity depends only on the
+ * code units next to it.
+ */
+export function isLatin1Text(text: string): boolean {
+  const length = text.length;
+  if (length > latin1TextLimit) return false;
+  for (let index = 0; index < length; index++) {
+    const code = text.charCodeAt(index);
+    if (code > 0xff) return false;
+    if (code === 0x0d && text.charCodeAt(index + 1) === 0x0a) return false;
+  }
+  return true;
+}
+
+const isLatin1Space = (code: number) => code === 0x20 || (code >= 0x09 && code <= 0x0d);
+
+/** 0, 1, 2 ... shared by every Latin-1 paragraph, where each offset is a boundary. */
+const identityOffsets: number[] = [0];
+function identityBoundaries(length: number): number[] {
+  while (identityOffsets.length <= length) identityOffsets.push(identityOffsets.length);
+  return identityOffsets;
+}
+
+/** `lineBreakBefore` for every index of Latin-1 text, in one pass over its code units. */
+export function latin1Opportunities(text: string): number[] {
+  const opportunities: number[] = [];
+  const length = text.length;
+  let before = text.charCodeAt(0);
+  for (let index = 1; index < length; index++) {
+    const after = text.charCodeAt(index);
+    if (!isLatin1Space(after)) {
+      if (isLatin1Space(before)) opportunities.push(index);
+      else if (before !== 0xa0 && after !== 0xa0 && after !== 0x2d && before === 0x2d) {
+        // "-5" and a hyphen that starts a word stay attached to what follows.
+        if (index >= 2 && !isDigit(after)) {
+          const earlier = text.charCodeAt(index - 2);
+          if (!isLatin1Space(earlier) && earlier !== 0xa0) opportunities.push(index);
+        }
+      }
+    }
+    before = after;
+  }
+  opportunities.push(length);
+  return opportunities;
+}
 
 /** Whether the grapheme starting at `boundaries[index]` is a single breakable space. */
 export function spaceAt(text: string, boundaries: readonly number[], index: number) {
@@ -177,14 +233,27 @@ export function breakParagraph(
   fits: (width: number) => boolean,
   options: ParagraphOptions = {},
 ): ParagraphLines {
-  const boundaries = graphemeBoundaries(text);
-  const count = boundaries.length - 1;
-  const space = (index: number) => spaceAt(text, boundaries, index);
-  // Grapheme indices where a new line may start, ending with the paragraph end.
-  const opportunities: number[] = [];
-  for (let index = 1; index < count; index++)
-    if (lineBreakBefore(text, boundaries, index)) opportunities.push(index);
-  opportunities.push(count);
+  const latin1 = segmentationControl.latin1 && isLatin1Text(text);
+  let boundaries: readonly number[], count: number, opportunities: number[];
+  let space: (index: number) => boolean;
+  segmentationStats.charactersScanned += text.length;
+  if (latin1) {
+    segmentationStats.latin1Scans++;
+    boundaries = identityBoundaries(text.length);
+    count = text.length;
+    space = (index) => isLatin1Space(text.charCodeAt(index));
+    opportunities = latin1Opportunities(text);
+  } else {
+    segmentationStats.unicodeScans++;
+    boundaries = graphemeBoundaries(text);
+    count = boundaries.length - 1;
+    space = (index) => spaceAt(text, boundaries, index);
+    // Grapheme indices where a new line may start, ending with the paragraph end.
+    opportunities = [];
+    for (let index = 1; index < count; index++)
+      if (lineBreakBefore(text, boundaries, index)) opportunities.push(index);
+    opportunities.push(count);
+  }
   const visibleEnd = (index: number, start: number) => {
     while (index > start && space(index - 1)) index--;
     return index;

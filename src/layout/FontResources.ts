@@ -1,6 +1,7 @@
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
 import type { TextMetricProvider, TextMetrics } from "./textLayout";
+import { ParagraphLayoutCache } from "./paragraphCache";
 import { fontVariantFamily } from "./fontVariants.mjs";
 import { prepareFontFamilies, fontFaceFamily, type FontFamilyGroups } from "./fontFaces.mjs";
 export { fontVariantFamily } from "./fontVariants.mjs";
@@ -29,6 +30,8 @@ interface Entry {
   retained: boolean;
   attached: boolean;
   releasing: boolean;
+  /** Layouts made with this font. Emptied when the font becomes stale and retired on release. */
+  paragraphs: ParagraphLayoutCache;
   cancel?: (reason: unknown) => void;
 }
 
@@ -81,6 +84,7 @@ export class FontResources implements TextMetricProvider {
       retained: true,
       attached: false,
       releasing: false,
+      paragraphs: new ParagraphLayoutCache(),
       pending: Promise.resolve(),
     };
     this.entries.set(key, entry);
@@ -118,6 +122,8 @@ export class FontResources implements TextMetricProvider {
   invalidatePreparedFonts(): void {
     for (const entry of this.entries.values()) {
       if (entry.readiness === "ready") entry.readiness = "stale";
+      // Widths of a font that may be lost are not trusted again.
+      entry.paragraphs.clear();
     }
   }
 
@@ -200,7 +206,14 @@ export class FontResources implements TextMetricProvider {
     return entry.pending;
   }
   metrics(style: LayoutStyle): TextMetrics {
-    return this.engine.metrics(this.font(style));
+    const font = this.font(style);
+    const metrics = this.engine.metrics(font);
+    // Each call still asks the engine, which probes the native font. Only
+    // the cached layouts are shared, and they belong to this font entry.
+    const paragraphs = this.owners.get(font)?.paragraphs;
+    return paragraphs
+      ? { lineHeight: metrics.lineHeight, width: (text) => metrics.width(text), paragraphs }
+      : metrics;
   }
   /**
    * Line height of a font ref recorded by an earlier layout. A font that was
@@ -282,6 +295,8 @@ export class FontResources implements TextMetricProvider {
   }
   private release(entry: Entry) {
     if (!entry.retained || entry.releasing) return;
+    // A replaced, failed or disposed font never serves another layout.
+    entry.paragraphs.retire();
     entry.releasing = true;
     try {
       this.scene.batch(() => {

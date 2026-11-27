@@ -1,5 +1,6 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
+import { cacheableParagraphLength, type ParagraphLayoutCache } from "./paragraphCache";
 import {
   breakParagraph,
   graphemeBoundaries,
@@ -11,6 +12,12 @@ import {
 export interface TextMetrics {
   readonly lineHeight: number;
   width(text: string): number;
+  /**
+   * Complete layouts for the font behind these metrics. A provider offers one
+   * only while the font's widths cannot change, and empties it when the font
+   * is replaced or lost. Without it, every layout is computed.
+   */
+  readonly paragraphs?: ParagraphLayoutCache;
 }
 export interface TextLayout {
   readonly text: string;
@@ -111,6 +118,53 @@ export function layoutText(
   numberOfLines = 0,
   ellipsizeMode: EllipsizeMode = "tail",
 ): TextLayout {
+  const cache = metrics.paragraphs;
+  if (!cache || typeof text !== "string" || text.length > cacheableParagraphLength)
+    return computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode);
+  const spacing = Number(style.letterSpacing ?? 0);
+  // The font is the cache's scope. Everything else that can change the lines,
+  // the width or the height is part of the key; the text comes last so no
+  // other part can run into it. Numbers keep their sign so -0 stays distinct.
+  const key =
+    `${number(maxWidth)}|${String(numberOfLines)}|${String(ellipsizeMode)}|${number(spacing)}|` +
+    `${String(style.textTransform)}|` +
+    `${typeof style.lineHeight === "number" ? number(style.lineHeight) : "-"}|` +
+    `${number(metrics.lineHeight)}|${text}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const generation = cache.generation;
+  const layout = computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode);
+  // Callers share cached layouts, so none may change one.
+  Object.freeze(layout.lines);
+  Object.freeze(layout);
+  cache.set(key, layout, generation);
+  return layout;
+}
+
+const number = (value: number) => (Object.is(value, -0) ? "-0" : String(value));
+
+/** Code points in `text`, which `Array.from(text).length` would count. */
+function codePointCount(text: string) {
+  let count = text.length;
+  for (let index = 1; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      const high = text.charCodeAt(index - 1);
+      // A pair is one code point.
+      if (high >= 0xd800 && high <= 0xdbff) count--;
+    }
+  }
+  return count;
+}
+
+function computeLayout(
+  text: string,
+  style: LayoutStyle,
+  metrics: TextMetrics,
+  maxWidth: number,
+  numberOfLines: number,
+  ellipsizeMode: EllipsizeMode,
+): TextLayout {
   const spacing = Number(style.letterSpacing ?? 0);
   if (!Number.isFinite(spacing))
     throw new RokuHostError("C04_LETTER_SPACING", "Letter spacing must be finite");
@@ -119,7 +173,24 @@ export function layoutText(
     metrics = {
       lineHeight: original.lineHeight,
       width: (value) =>
-        Math.max(0, original.width(value) + Math.max(0, Array.from(value).length - 1) * spacing),
+        Math.max(0, original.width(value) + Math.max(0, codePointCount(value) - 1) * spacing),
+    };
+  }
+  // One layout reads the same substring more than once, for example a line
+  // measured while breaking and again for the result width. Read each once.
+  {
+    const measured = metrics;
+    const widths = new Map<string, number>();
+    metrics = {
+      lineHeight: measured.lineHeight,
+      width: (value) => {
+        let width = widths.get(value);
+        if (width === undefined) {
+          width = measured.width(value);
+          widths.set(value, width);
+        }
+        return width;
+      },
     };
   }
   if (style.textTransform === "uppercase") text = text.toUpperCase();
