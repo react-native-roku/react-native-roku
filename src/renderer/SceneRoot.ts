@@ -1020,7 +1020,9 @@ export function createPreparedSceneRoot(
       currentPriority = DiscreteEventPriority;
       heldMicrotasks = waiting.held;
       try {
-        work();
+        // The handlers' native writes reach the device now, not with the render.
+        if (port.commitWrites) port.commitWrites(work);
+        else work();
       } finally {
         heldMicrotasks = held;
         currentPriority = priority;

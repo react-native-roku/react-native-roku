@@ -171,6 +171,16 @@ export class RecordingSceneGraph implements SceneGraphPort {
     for (const listener of [...(this.listeners.get(`${ref.id}:${field}`) ?? [])]) listener(value);
   }
 
+  /** Where in `operations` each early commit of handler writes happened. */
+  readonly commitMarks: number[] = [];
+  commitWrites<T>(work: () => T): T {
+    try {
+      return work();
+    } finally {
+      this.commitMarks.push(this.operations.length);
+    }
+  }
+
   batch(work: () => void): void {
     work();
     this.hostCommits++;

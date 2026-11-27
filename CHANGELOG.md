@@ -4,6 +4,21 @@
 
 ### Changed
 
+- The native writes made by a focus observation's handlers are now committed
+  to the device when the handlers return. The SDK queues a transaction's commit
+  as a microtask, and on a Roku the microtask does not run when a task ends:
+  timers that are already due run first. A device trace of build 308f015 showed
+  the scroll transaction starting 6.5 ms after the key but committing at 38 ms,
+  because the zero-delay timer that renders React's updates ran before it and
+  wrote into the same open transaction. `SceneGraphPort` has an optional
+  `commitWrites(work)` for this; the SDK port runs the work and, when the work
+  opened the turn's transaction, ends it at once with the SDK's `commitEarly`
+  (the same pre-commit hooks and native `end` as the microtask, which then finds
+  nothing to commit). A transaction that was already open is left alone, and
+  only handler writes, never tree changes, are committed this way. The SDK
+  model test covers the start/end order; the device effect has not been
+  measured.
+
 - When the device reports native focus, the application's focus and blur
   handlers still run at once, but React renders their updates in the next task
   instead of at the end of the same one. A Roku commits the native writes of a

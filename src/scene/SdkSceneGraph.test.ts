@@ -290,6 +290,58 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     expect(transactions()).toEqual(["start", "end"]);
   });
 
+  it("commits the transaction a handler's writes opened when the handler returns", async () => {
+    const scene = createScene();
+    await settle();
+    native.calls.length = 0;
+    const node = scene.create("group");
+    scene.batch(() => scene.insert(scene.root, node));
+    await settle();
+    native.calls.length = 0;
+    scene.commitWrites(() => scene.set(node, "opacity", 0.4));
+    // Committed already, before the queued microtask or any timer could run.
+    expect(transactionManager.inTransaction()).toBeFalsy();
+    expect(native.calls).toEqual(["start", "end"]);
+    // A write made right after, as a render in a timer would, is a new transaction.
+    scene.batch(() => scene.set(node, "opacity", 0.8));
+    expect(native.calls).toEqual(["start", "end", "start"]);
+    await settle();
+    // The stale microtask ended the new transaction; nothing ended twice.
+    expect(native.calls).toEqual(["start", "end", "start", "end"]);
+    expect(fieldsOf(scene.native(node)).opacity).toBeCloseTo(0.8);
+  });
+
+  it("leaves a transaction that was already open to its owner", async () => {
+    const scene = createScene();
+    await settle();
+    native.calls.length = 0;
+    const node = scene.create("group");
+    scene.batch(() => scene.insert(scene.root, node));
+    scene.commitWrites(() => scene.set(node, "visible", false));
+    expect(transactionManager.inTransaction()).toBe(true);
+    expect(native.calls).toEqual(["start"]);
+    await settle();
+    expect(native.calls).toEqual(["start", "end"]);
+  });
+
+  it("commits writes made before a handler throws and rethrows", async () => {
+    const scene = createScene();
+    await settle();
+    const node = scene.create("group");
+    scene.batch(() => scene.insert(scene.root, node));
+    await settle();
+    native.calls.length = 0;
+    expect(() =>
+      scene.commitWrites(() => {
+        scene.set(node, "visible", false);
+        throw Error("handler failed");
+      }),
+    ).toThrow("handler failed");
+    expect(native.calls).toEqual(["start", "end"]);
+    await settle();
+    expect(native.calls).toEqual(["start", "end"]);
+  });
+
   it("forgets only the removed subtree, in time proportional to its size", async () => {
     const scene = createScene();
     const groups = Array.from({ length: 200 }, () => scene.create("group"));

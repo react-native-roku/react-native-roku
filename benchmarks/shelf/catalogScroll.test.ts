@@ -82,6 +82,9 @@ interface Move {
   /** When the observation's handlers had returned: React renders so far, and
    * translation writes (the scroll's native batch is closed by then). */
   atHandlersDone: { renders: number; scrollWrites: number };
+  /** Where in the native log the handlers' writes were committed to the device,
+   * and where the first scroll write is. */
+  handlerCommit: { at: number; scrollWriteAt: number; operations: number };
 }
 
 async function journey(
@@ -160,6 +163,14 @@ async function journey(
             index >= mark && operation.node === layer.id && operation.field === "translation",
         ).length,
       };
+      const handlerCommit = {
+        at: scene.commitMarks.at(-1)!,
+        scrollWriteAt: scene.operations.findIndex(
+          (operation, index) =>
+            index >= mark && operation.node === layer.id && operation.field === "translation",
+        ),
+        operations: scene.operations.length,
+      };
       await root.whenCommitted();
       const writes = scene.operations
         .map((operation, index) => ({ operation, index }))
@@ -177,6 +188,7 @@ async function journey(
         })),
         scrolled: writes.length > 0,
         atHandlersDone,
+        handlerCommit,
       });
     }
     return moves;
@@ -255,6 +267,12 @@ it("closes a scrolling move's native batch before React renders, and ends in the
     // the same task; deferring it leaves the render for the next task.
     expect(expected.atHandlersDone.renders, name).toBeGreaterThan(0);
     expect(split[index].atHandlersDone, name).toEqual({ renders: 0, scrollWrites: 1 });
+    // The device is sent the scroll when the handlers return, before React
+    // writes anything: nothing was logged after that commit.
+    const { at, scrollWriteAt, operations } = split[index].handlerCommit;
+    expect(scrollWriteAt, name).toBeGreaterThanOrEqual(0);
+    expect(scrollWriteAt, name).toBeLessThan(at);
+    expect(at, name).toBe(operations);
   }
   expect(split.filter(({ scrolled }) => scrolled).length).toBeGreaterThanOrEqual(3);
 });

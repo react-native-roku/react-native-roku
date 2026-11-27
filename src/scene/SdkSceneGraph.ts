@@ -1,6 +1,10 @@
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
-import { inSdkTransaction, joinSdkTransaction } from "./SdkTransaction";
+import {
+  commitSdkTransactionOpenedBy,
+  inSdkTransaction,
+  joinSdkTransaction,
+} from "./SdkTransaction";
 import {
   RokuHostError,
   type SceneFieldListener,
@@ -166,6 +170,9 @@ export class SdkSceneGraph implements SceneGraphPort {
   /** Group changes into the current SDK transaction; see inSdkTransaction. */
   batch(work: () => void): void {
     inSdkTransaction(work);
+  }
+  commitWrites<T>(work: () => T): T {
+    return commitSdkTransactionOpenedBy(work);
   }
   native(ref: SceneNodeRef): DomNode {
     const node = this.nativeNodes.get(ref);
