@@ -1,354 +1,82 @@
 import { createElement, type ReactNode } from "react";
-import {
-  FlexLayoutTree,
-  PAINT_STYLE_KEYS,
-  type LayoutInput,
-  type LayoutRect,
-  type LayoutStyle,
-  type TextMeasure,
-} from "../layout/flexLayout";
-import {
-  labelText,
-  nativeInlineTextLines,
-  nativeNodeFields,
-  type MeasuredLabel,
-} from "../layout/nativeNodeFields";
+import { FlexLayoutTree } from "../layout/flexLayout";
 import { PreparedFieldCache } from "../layout/preparedFields";
-import { layoutText, type RetainedFontMetrics } from "../layout/textLayout";
-import {
-  captureStyle,
-  hasOnlyBuiltinObjectPrototypeFields,
-  sameStyle,
-  type LayoutStyleSnapshot,
-} from "../layout/layoutReuse";
 import {
   createPreparedSceneRoot,
-  hasGeneratedSceneFields,
   reuseSceneGeometry,
   tryUpdateCommittedOpacity,
-  trySubmitFocusPresentation,
-  type FocusPresentationWrite,
   type SceneRoot,
   type SceneTreeElement,
-  plainBackgroundLayout,
-  plainImageLayout,
 } from "../renderer/SceneRoot";
-import {
-  RokuHostError,
-  type SceneFields,
-  type SceneGraphPort,
-  type SceneNodeRef,
-  type SceneValue,
-} from "../scene/sceneGraph.types";
+import { RokuHostError, type SceneFields, type SceneGraphPort } from "../scene/sceneGraph.types";
 import {
   NativeHostContext,
   type NativeHostContextValue,
-  type FocusPresentation,
   type NativePlacement,
 } from "./nativeHostContext";
 import { bindNativeEnvironment } from "./environment";
-import { roundedMask, surfaceRadii } from "../graphics/surfaces";
-import { gradientFields, type GradientSpec } from "../graphics/gradient";
-import type { TextRasterLease } from "../graphics/textRaster.types";
-import { inlineTextRuns, measureInlineText } from "../layout/inlineText";
-import { layoutInlineParagraph } from "../layout/inlineParagraph";
-import { affineBounds, identityAffine, sceneWorld, type Affine } from "../layout/affine";
-import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
-import { directionalFocusTarget } from "./directionalFocus";
-
 import type { NativeRootOptions } from "./nativeRoot.types";
 import { dispatchNativeFocus } from "./focusEvents";
-import { accessibilitySpeech, type AccessibilitySemantics } from "./accessibility";
+import { RetryableCleanup } from "./root/disposal";
+import { applyRetainedWalk, planFields, type FieldPlan } from "./root/fieldWalk";
+import { createFocusRequests } from "./root/focusRequests";
+import { LayoutPass } from "./root/layoutPass";
+import { NativeOverrides } from "./root/nativeOverrides";
+import type { CommittedPlacements, RootLifetime } from "./root/placementWalk";
+import { Announcer, PublicationQueue, systemAllowsInput } from "./root/publication";
+import { RasterLeases } from "./root/textRasters";
 export type { NativeRootOptions } from "./nativeRoot.types";
 
-interface PlacementAncestor extends PlacementScroll {
-  parent?: SceneTreeElement;
-  pointerEvents: unknown;
-  importance: unknown;
-  accessibilityElementsHidden: unknown;
-  accessible: unknown;
-}
-interface PlacementScroll {
-  scrollX?: number;
-  scrollY?: number;
-}
-type PlacementParents = Map<SceneTreeElement, PlacementAncestor>;
-interface PlacementWalk {
-  rectangles: ReadonlyMap<SceneTreeElement, LayoutRect>;
-  viewport: { readonly width: number; readonly height: number };
-  /** Props of every laid-out element when the walk was planned. */
-  snapshots: Map<SceneTreeElement, CommittedProps>;
-  callbacks: readonly LayoutDelivery[];
-  fields: Map<SceneTreeElement, SceneFields>;
-  bases: Map<SceneTreeElement, SceneFields>;
-  parents: PlacementParents;
-  contentLabels: Map<SceneTreeElement, string>;
-  local?: {
-    bases: ReadonlyMap<SceneTreeElement, SceneFields>;
-    labels: ReadonlyMap<SceneTreeElement, string>;
-    visited: ReadonlySet<SceneTreeElement>;
-    scrollChanges?: ReadonlyMap<SceneTreeElement, PlacementScroll>;
-    snapshots: ReadonlyMap<SceneTreeElement, CommittedProps>;
-  };
-  retained?: RetainedPlacement;
-}
-
-interface CommittedProps {
-  readonly style?: LayoutStyleSnapshot;
-  readonly lines: unknown;
-}
-
-const noStyleKeys: ReadonlySet<string> = new Set();
-
-function snapshotOf(element: SceneTreeElement): CommittedProps {
-  return {
-    style: captureStyle((element.props.layout?.style ?? emptyStyle) as LayoutStyle, noStyleKeys),
-    lines: element.props.layout?.numberOfLines,
-  };
-}
-
-/** Inputs besides text and style that text measurement depends on. */
-function textMeasureKey(element: SceneTreeElement) {
-  const inline =
-    element.type === "multiStyleLabel" ||
-    element.type === "inlineText" ||
-    !!element.props.layout?.inlineRaster;
-  return {
-    type: element.type,
-    lines: element.props.layout?.numberOfLines,
-    raster: element.props.layout?.inlineRaster,
-    runs: inline ? inlineTextRuns(element) : undefined,
-  };
-}
-
-const isElement = (child: SceneTreeElement["children"][number]): child is SceneTreeElement =>
-  child.kind === "element";
-
-function sameFieldValue(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  return (
-    Array.isArray(a) &&
-    Array.isArray(b) &&
-    a.length === b.length &&
-    a.every((value, index) => Object.is(value, b[index]))
-  );
-}
-
-type LayoutDelivery = {
-  id: string;
-  rect: LayoutRect;
-  callback: (event: unknown) => void;
-};
-
-function sameRect(a: LayoutRect | undefined, b: LayoutRect): boolean {
-  return a?.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
-}
-
-interface RetainedPlacement {
-  readLineHeight(font: SceneNodeRef): number;
-  text: RetainedFontMetrics;
-  fonts: ReadonlyMap<SceneNodeRef, number>;
-}
-
-const emptyStyle: LayoutStyle = {};
-const fontStyleKeys = ["fontFamily", "fontSize", "fontStyle", "fontWeight", "fontVariant"] as const;
-
-/** A fixed-size label whose geometry Yoga produced without measuring its
- * text, so new text needs no layout. */
-function textIndependentLabel(
-  label: SceneTreeElement,
-  style: LayoutStyle,
-  rect: LayoutRect,
-  measured: boolean,
-) {
-  return (
-    label.type === "label" &&
-    !measured &&
-    typeof style.width === "number" &&
-    style.width > 0 &&
-    typeof style.height === "number" &&
-    style.height > 0 &&
-    rect.width === Math.fround(style.width) &&
-    rect.height === Math.fround(style.height)
-  );
-}
-
-function retainPlacementInputs(
-  elements: Iterable<readonly [SceneTreeElement, LayoutStyle]>,
-  bases: ReadonlyMap<SceneTreeElement, SceneFields>,
-  preparedFields: PreparedFieldCache,
-  text: RetainedFontMetrics,
-): RetainedPlacement | undefined {
-  const readLineHeight = text.readRetainedFontLineHeight;
-  if (!readLineHeight) return undefined;
-  const fonts = new Map<SceneNodeRef, number>();
-  for (const [element, style] of elements) {
-    const prepared = preparedFields.retained(element, bases.get(element));
-    if (!prepared) return undefined;
-    if (element.type !== "label") continue;
-    const { font, lineHeight } = prepared;
-    // Coercions and variant collections stay on the ordinary font resolution path.
-    if (
-      !font ||
-      lineHeight === undefined ||
-      fontStyleKeys.some((key) => {
-        const value = style[key];
-        return value != null && typeof value !== "string" && typeof value !== "number";
-      })
-    )
-      return undefined;
-    fonts.set(font, lineHeight);
-  }
-  return { readLineHeight: readLineHeight.bind(text), text, fonts };
-}
-
-function hasLocalPlacement(node: SceneTreeElement): boolean {
-  if (!hasGeneratedSceneFields(node)) return false;
-  const layout = node.props.layout;
-  if (node.type === "rectangle") return layout === plainBackgroundLayout;
-  if (node.type === "poster") return layout === plainImageLayout;
-  if (
-    typeof layout?.id !== "string" ||
-    layout.resource ||
-    layout.decoration ||
-    layout.paintWrapper ||
-    layout.textRaster ||
-    layout.maskReadiness != null
-  )
-    return false;
-  const semantics = layout.accessibility as AccessibilitySemantics | undefined;
-  return (
-    !semantics ||
-    (!semantics.modal && !semantics.labelledBy.length && !semantics.describedBy.length)
-  );
-}
-
-function indexPlacementParents(
-  fields: ReadonlyMap<SceneTreeElement, SceneFields>,
-  readyFonts: boolean,
-): PlacementParents | undefined {
-  const parents = new Map<SceneTreeElement, PlacementAncestor>();
-  const record = (node: SceneTreeElement, parent?: SceneTreeElement): PlacementAncestor => ({
-    parent,
-    pointerEvents: node.props.layout?.pointerEvents,
-    importance: node.props.layout?.importantForAccessibility,
-    accessibilityElementsHidden: node.props.layout?.accessibilityElementsHidden,
-    accessible: node.props.layout?.accessible,
-    scrollX: (node.props.layout?.scrollTranslation as readonly number[] | undefined)?.[0],
-    scrollY: (node.props.layout?.scrollTranslation as readonly number[] | undefined)?.[1],
-  });
-  for (const node of fields.keys()) {
-    if (!hasLocalPlacement(node) || (node.type === "label" && !readyFonts)) return undefined;
-    if (!parents.has(node)) parents.set(node, record(node));
-    for (const child of node.children)
-      if (child.kind === "element" && fields.has(child)) parents.set(child, record(child, node));
-  }
-  return parents;
-}
+const mediaCommandFields = {
+  video: "C30_VIDEO",
+  audio: "C31_AUDIO",
+} as const;
 
 export function createNativeRoot(port: SceneGraphPort, options: NativeRootOptions): SceneRoot {
+  const lifetime: RootLifetime = { retired: false, publication: 0 };
+  const committed: CommittedPlacements = {
+    placements: new Map(),
+    placedTags: new Map(),
+    deliveredLayouts: new Map(),
+  };
   const preparedFields = new PreparedFieldCache();
   // One persistent Yoga node per host element; Yoga reuses its own cached
   // results for everything a commit leaves unchanged.
   const layoutTree = new FlexLayoutTree();
-  const sceneKey = {};
+  const overrides = new NativeOverrides();
+  const rasters = new RasterLeases();
   const inlineLines = new WeakMap<SceneTreeElement, readonly SceneFields[]>();
-  let placements = new Map<string, NativePlacement>();
-  let committedWalk: PlacementWalk | undefined;
-  const placementWalks = new WeakMap<readonly SceneTreeElement[], PlacementWalk>();
-  let retired = false,
-    publication = 0;
-  const pendingCleanup = new Set<() => void>();
-  let unmounting = false;
-  let focusRequest = 0;
-  let admittedFocusRequest = 0;
-  let lastFocusSpeech: { id: string; handle: NativePlacement["handle"]; text: string } | undefined;
-  const liveSpeech = new Map<string, { handle: NativePlacement["handle"]; text: string }>();
-  const speak = (id: string, queue = false) => {
-    const placement = placements.get(id);
-    if (
-      retired ||
-      !systemAllowsInput() ||
-      !placement ||
-      placement.accessibilityHidden ||
-      options.system?.getSnapshot().screenReader !== true
-    )
-      return;
-    const message = placement.accessibility
-      ? accessibilitySpeech(placement.accessibility, placement.accessibilityLabel)
-      : (placement.accessibilityLabel ?? "");
-    if (!message) return;
-    const previous = queue
-      ? liveSpeech.get(id)
-      : lastFocusSpeech?.id === id
-        ? lastFocusSpeech
-        : undefined;
-    if (previous?.handle === placement.handle && previous.text === message) return;
-    options.system.announceForAccessibility(message, { queue });
-    if (queue) liveSpeech.set(id, { handle: placement.handle, text: message });
-    else lastFocusSpeech = { id, handle: placement.handle, text: message };
-  };
-  const focusOverrides = new Map<
-    string,
-    Partial<Record<"up" | "right" | "down" | "left", number | null>>
-  >();
-  const opacityOverrides = new Map<
-    string,
-    { value: number; baseline: unknown; initialized: boolean }
-  >();
-  const dimensionOverrides = new Map<
-    string,
-    {
-      values: Partial<Record<"width" | "height", number>>;
-      baseline: LayoutStyle;
-      initialized: boolean;
-    }
-  >();
-  type Presentation = {
-    pointerEvents?: string;
-    importantForAccessibility?: string;
-    accessibilityElementsHidden?: boolean;
-  };
-  const presentationOverrides = new Map<
-    string,
-    { values: Presentation; baseline: Presentation; initialized: boolean }
-  >();
-  const declarativePresentation = new Map<string, Presentation>();
-  const declarativeStyles = new Map<string, LayoutStyle>();
-  let placedTags = new Map<number, string>();
-  let layoutDelivery: Promise<void> = Promise.resolve();
-  const deliveredLayouts = new Map<string, NativePlacement>();
-  let rasterGeneration = 0;
-  let committedRasterGeneration = 0;
-  let committedRasters = new Set<TextRasterLease>(),
-    preparingRasters = new Set<TextRasterLease>();
-  const rasterLeases = new WeakMap<readonly SceneTreeElement[], Set<TextRasterLease>>();
-  async function whenNativeCommitted(): Promise<void> {
-    let delivery: Promise<void>;
-    do {
-      await root.whenCommitted();
-      delivery = layoutDelivery;
-      await delivery;
-      await root.whenCommitted();
-    } while (delivery !== layoutDelivery);
-  }
-  const pending = new WeakMap<
-    readonly SceneTreeElement[],
-    { entries: Map<string, NativePlacement>; local: boolean }
-  >();
-  const deliveries = new WeakMap<readonly SceneTreeElement[], LayoutDelivery[]>();
-  const systemAllowsInput = () => {
-    const state = options.system?.getSnapshot().appState;
-    return state !== "background" && state !== "inactive";
-  };
+  const announcer = new Announcer(
+    options,
+    committed,
+    () => !lifetime.retired && systemAllowsInput(options),
+  );
+  const publications = new PublicationQueue(options, committed, announcer);
+  const plans = new WeakMap<readonly SceneTreeElement[], FieldPlan>();
+  const layoutContext = { options, committed, overrides, preparedFields, layoutTree, sceneKey: {} };
+  const fieldContext = { options, committed, overrides, preparedFields, inlineLines };
+  const whenNativeCommitted = () => publications.whenCommitted(root);
+  const focus = createFocusRequests({
+    port,
+    options,
+    lifetime,
+    committed,
+    overrides,
+    preparedFields,
+    layoutTree,
+    rasters,
+    root: () => root,
+    whenCommitted: whenNativeCommitted,
+  });
+
   const mediaCommand = (
     kind: "video" | "audio",
     id: string,
     fields: Readonly<Record<string, string | number | boolean>>,
   ) => {
-    const code = kind === "video" ? "C30_VIDEO" : "C31_AUDIO";
-    const ref = placements.get(id)?.handle.nativeRef;
-    if (retired || !ref || ref.type !== kind)
+    const code = mediaCommandFields[kind];
+    const ref = committed.placements.get(id)?.handle.nativeRef;
+    if (lifetime.retired || !ref || ref.type !== kind)
       throw new RokuHostError(`${code}_RETIRED`, `The ${kind} surface is not mounted`);
     for (const [field, value] of Object.entries(fields)) {
       if (
@@ -366,89 +94,10 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       for (const [field, value] of Object.entries(fields)) port.set(ref, field, value);
     });
   };
-  const submitDirectionalPresentation = (id: string): boolean => {
-    const planPublication = publication;
-    const source = options.input?.focusedID;
-    const old = source ? placements.get(source)?.node : undefined;
-    const next = placements.get(id)?.node;
-    const from = old?.props.layout?.focusPresentation as FocusPresentation | undefined;
-    const to = next?.props.layout?.focusPresentation as FocusPresentation | undefined;
-    if (
-      !old ||
-      !next ||
-      !from ||
-      !to ||
-      !committedWalk?.retained ||
-      rasterGeneration !== committedRasterGeneration ||
-      opacityOverrides.size ||
-      dimensionOverrides.size ||
-      presentationOverrides.size
-    )
-      return false;
-    const background = (node: SceneTreeElement) =>
-      node.children.find(
-        (child): child is SceneTreeElement =>
-          child.kind === "element" && child.props.layout === plainBackgroundLayout,
-      );
-    const oldPaint = background(old),
-      nextPaint = background(next);
-    if (
-      !oldPaint ||
-      !nextPaint ||
-      oldPaint.hidden ||
-      nextPaint.hidden ||
-      !hasGeneratedSceneFields(oldPaint) ||
-      !hasGeneratedSceneFields(nextPaint)
-    )
-      return false;
-    const oldColor = rokuColor(from.restingColor),
-      nextColor = rokuColor(to.focusedColor);
-    if (
-      oldPaint.props.fields?.color !== rokuColor(from.focusedColor) ||
-      nextPaint.props.fields?.color !== rokuColor(to.restingColor)
-    )
-      return false;
-    const writes: FocusPresentationWrite[] = [
-      { node: oldPaint, fields: { color: oldColor } },
-      { node: nextPaint, fields: { color: nextColor } },
-    ];
-    if (to.label) {
-      const placement = placements.get(to.label.nativeID);
-      const label = placement?.node;
-      const committed = label && committedWalk.snapshots.get(label);
-      const rect = label && committedWalk.rectangles.get(label);
-      const style = (label?.props.layout?.style ?? emptyStyle) as LayoutStyle;
-      if (
-        !label ||
-        !placement ||
-        placement.visible === false ||
-        placement.modalBlocked ||
-        !committed?.style ||
-        !rect ||
-        !sameStyle(style, committed.style, noStyleKeys) ||
-        !Object.is(label.props.layout?.numberOfLines, committed.lines) ||
-        !textIndependentLabel(label, style, rect, layoutTree.measured(label))
-      )
-        return false;
-      const prepared = preparedFields.retained(label, committedWalk.bases.get(label));
-      if (!prepared?.font || options.text.preparedFieldFont?.(style) !== prepared.font)
-        return false;
-      const metrics = options.text.metrics(style);
-      if (!Object.is(metrics.lineHeight, prepared.lineHeight)) return false;
-      const planned = layoutText(
-        to.label.text,
-        style,
-        metrics,
-        placement.local.width,
-        Number(committed.lines ?? 0),
-      );
-      writes.push({ node: label, fields: { text: planned.text, numLines: planned.lines.length } });
-    }
-    return publication === planPublication && trySubmitFocusPresentation(root, next, writes);
-  };
+
   const host: NativeHostContextValue = {
     get active() {
-      return !retired;
+      return !lifetime.retired;
     },
     input: options.input,
     svgAtlas: options.svgAtlas,
@@ -457,195 +106,35 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     textEntry: options.textEntry ?? options.services?.textEntry,
     portal: (element, key) => root.portal(element, key),
     viewport: options.viewport,
-    placement: (id) => placements.get(id),
+    placement: (id) => committed.placements.get(id),
     whenCommitted: whenNativeCommitted,
     runSync: (work) => root.runSync(work),
     cancelInput() {
-      admittedFocusRequest = ++focusRequest;
+      focus.fence();
       options.input?.cancelPendingInput();
     },
     dispatchFocus: (id, focused) => {
-      if (!focused && lastFocusSpeech?.id === id) lastFocusSpeech = undefined;
-      dispatchNativeFocus(placements, id, focused, () => !retired);
+      if (!focused) announcer.blur(id);
+      dispatchNativeFocus(committed.placements, id, focused, () => !lifetime.retired);
     },
-    requestFocus(id, view, isCurrent, origin) {
-      if (retired || !systemAllowsInput()) return;
-      const generation = ++focusRequest;
-      const eligible = () => {
-        const placement = placements.get(id);
-        return !retired &&
-          generation >= admittedFocusRequest &&
-          systemAllowsInput() &&
-          isCurrent?.() !== false &&
-          (!view || placement?.view === view) &&
-          placement?.modalBlocked !== true &&
-          placement?.visible !== false &&
-          placement?.focusable !== false
-          ? placement?.handle.nativeRef
-          : undefined;
-      };
-      const submit = () => {
-        const ref = eligible();
-        if (!ref) return;
-        // Refused attempts cannot cancel a held press or supersede an admitted
-        // request. Fence input only when a native command can actually be sent.
-        admittedFocusRequest = generation;
-        options.input?.requestFocus(id, origin, (from, confirm) => {
-          const previous = from ? placements.get(from)?.handle.nativeRef : undefined;
-          if (eligible() !== ref) return;
-          port.sampleFocus?.(previous && previous !== ref ? [ref, previous] : [ref], (observed) => {
-            if (eligible() !== ref) return;
-            const observedID = observed === ref ? id : from;
-            if (
-              observedID &&
-              placements.get(observedID)?.handle.nativeRef === observed &&
-              options.input?.isTargetEnabled(observedID)
-            )
-              confirm(observedID);
-          });
-        });
-        // Input cancellation callbacks may retire this root or request focus again.
-        if (generation !== admittedFocusRequest || eligible() !== ref) return;
-        // Only a device observation may acknowledge focus ownership.
-        if (origin !== "directional" || !submitDirectionalPresentation(id))
-          port.batch(() => port.set(ref, "gainFocus", true));
-      };
-      if (eligible() && rasterGeneration === committedRasterGeneration) submit();
-      else {
-        // Layout effects can still see the previous native eligibility. Recheck
-        // after attachment, modal dismissal and asynchronous text preparation.
-        void whenNativeCommitted().then(submit, () => undefined);
-      }
-    },
+    requestFocus: focus.requestFocus,
     announceFocus(id) {
-      speak(id);
+      announcer.speak(id);
     },
     setNativeProps(id, props) {
-      const next = { ...focusOverrides.get(id) };
-      let opacity: number | undefined;
-      let opacityOnly = true;
-      const dimensions: Partial<Record<"width" | "height", number>> = {};
-      const prior = presentationOverrides.get(id);
-      const presentation = { ...prior?.values };
-      const baseline = { ...prior?.baseline };
-      for (const [key, value] of Object.entries(props)) {
-        if (key !== "style") opacityOnly = false;
-        if (key === "accessibilityElementsHidden") {
-          if (typeof value !== "boolean")
-            throw new RokuHostError("C03_ACCESSIBILITY", "Invalid accessibility exposure");
-          presentation.accessibilityElementsHidden = value;
-          baseline.accessibilityElementsHidden =
-            declarativePresentation.get(id)?.accessibilityElementsHidden;
-          continue;
-        }
-        if (key === "pointerEvents") {
-          if (!["auto", "none", "box-none", "box-only"].includes(String(value)))
-            throw new RokuHostError("C03_POINTER_EVENTS", "Invalid imperative pointer exposure");
-          presentation.pointerEvents = String(value);
-          baseline.pointerEvents = declarativePresentation.get(id)?.pointerEvents;
-          continue;
-        }
-        if (key === "importantForAccessibility") {
-          if (!["auto", "yes", "no", "no-hide-descendants"].includes(String(value)))
-            throw new RokuHostError("C03_ACCESSIBILITY", "Invalid accessibility exposure");
-          presentation.importantForAccessibility = String(value);
-          baseline.importantForAccessibility =
-            declarativePresentation.get(id)?.importantForAccessibility;
-          continue;
-        }
-        if (key === "style") {
-          for (const [name, field] of Object.entries(flattenStyle(value as NativeStyle) ?? {})) {
-            if (name !== "opacity") opacityOnly = false;
-            if (
-              name === "opacity" &&
-              typeof field === "number" &&
-              Number.isFinite(field) &&
-              field >= 0 &&
-              field <= 1
-            )
-              opacity = field;
-            else if (
-              (name === "width" || name === "height") &&
-              typeof field === "number" &&
-              Number.isFinite(field) &&
-              field >= 0
-            )
-              dimensions[name] = field;
-            else if (
-              name === "pointerEvents" &&
-              ["auto", "none", "box-none", "box-only"].includes(String(field))
-            ) {
-              presentation.pointerEvents = String(field);
-              baseline.pointerEvents = declarativePresentation.get(id)?.pointerEvents;
-            } else
-              throw new RokuHostError(
-                "C03_IMPERATIVE_PROPS",
-                `Imperative style ${name} needs a renderer binding`,
-              );
-          }
-          continue;
-        }
-        const direction = {
-          nextFocusUp: "up",
-          nextFocusRight: "right",
-          nextFocusDown: "down",
-          nextFocusLeft: "left",
-        }[key] as "up" | "right" | "down" | "left" | undefined;
-        if (!direction)
-          throw new RokuHostError(
-            "C03_IMPERATIVE_PROPS",
-            `Imperative prop ${key} needs a renderer binding`,
-          );
-        if (
-          value !== null &&
-          (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0)
-        )
-          throw new RokuHostError(
-            "C07_FOCUS_TAG",
-            "Directional targets require a stable view tag or null",
-          );
-        next[direction] = value as number | null;
-      }
-      focusOverrides.set(id, next);
-      presentationOverrides.set(id, {
-        values: presentation,
-        baseline,
-        initialized: declarativePresentation.has(id),
-      });
-      if (Object.keys(dimensions).length) {
-        const previous = dimensionOverrides.get(id),
-          declared = declarativeStyles.get(id);
-        dimensionOverrides.set(id, {
-          values: { ...previous?.values, ...dimensions },
-          baseline: {
-            ...previous?.baseline,
-            ...Object.fromEntries(Object.keys(dimensions).map((name) => [name, declared?.[name]])),
-          },
-          initialized: !!declared,
-        });
-      }
-      if (opacity !== undefined)
-        opacityOverrides.set(id, {
-          value: opacity,
-          baseline: declarativeStyles.get(id)?.opacity,
-          initialized: declarativeStyles.has(id),
-        });
-      const placement = placements.get(id);
+      const change = overrides.set(id, props);
+      const placement = committed.placements.get(id);
       if (
-        opacityOnly &&
-        opacity !== undefined &&
+        change.opacityOnly &&
+        change.opacity !== undefined &&
         placement &&
-        tryUpdateCommittedOpacity(root, placement.handle, opacity)
+        tryUpdateCommittedOpacity(root, placement.handle, change.opacity)
       )
         return;
       const ref = placement?.handle.nativeRef;
+      const opacity = change.opacity;
       if (ref && opacity !== undefined) port.batch(() => port.set(ref, "opacity", opacity));
-      if (
-        ref &&
-        (opacity !== undefined ||
-          Object.keys(presentation).length ||
-          Object.keys(dimensions).length)
-      )
+      if (ref && (opacity !== undefined || change.presentation || change.dimensions))
         root.refreshNative();
     },
     videoCommand(id, fields) {
@@ -655,1172 +144,77 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       mediaCommand("audio", id, fields);
     },
   };
+
   const root = createPreparedSceneRoot(port, options.onError, {
     strictMode: options.strictMode,
     inlineTextLines: (node) => inlineLines.get(node) ?? [],
     prepareFields(tree, reactCommit, changes) {
-      const generation = ++rasterGeneration;
-      for (const lease of preparingRasters) lease.release();
-      preparingRasters = new Set();
-      const retained = new Set<TextRasterLease>();
-      let preparationFailed = false;
-      const failPreparation = (error: unknown): never => {
-        preparationFailed = true;
-        for (const lease of retained) {
-          preparingRasters.delete(lease);
-          lease.release();
-        }
-        retained.clear();
-        throw error;
-      };
-      rasterLeases.set(tree, retained);
-      const canRetainPlacement = () =>
-        !opacityOverrides.size && !dimensionOverrides.size && !presentationOverrides.size;
-      // Checks that a nonstructural React commit keeps every changed node's
-      // placement context, so the committed walk can be partly reused.
-      const placementFor = (scrollChanges?: Map<SceneTreeElement, PlacementScroll>) => {
-        const previous = committedWalk;
-        if (
-          !previous ||
-          !changes ||
-          !canRetainPlacement() ||
-          previous.viewport.width !== options.viewport.width ||
-          previous.viewport.height !== options.viewport.height ||
-          previous.callbacks.some(
-            ({ id, rect }) => !sameRect(deliveredLayouts.get(id)?.local, rect),
-          )
-        )
-          return undefined;
-        for (const node of changes) {
-          const context = previous.parents.get(node);
-          const layout = node.props.layout;
-          const scroll = layout?.scrollTranslation as readonly number[] | undefined;
-          if (
-            !context ||
-            !hasLocalPlacement(node) ||
-            context.pointerEvents !== layout?.pointerEvents ||
-            context.importance !== layout?.importantForAccessibility ||
-            context.accessibilityElementsHidden !== layout?.accessibilityElementsHidden ||
-            context.accessible !== layout?.accessible
-          )
-            return undefined;
-          if (
-            !Object.is(context.scrollX, scroll?.[0]) ||
-            !Object.is(context.scrollY, scroll?.[1])
-          ) {
-            if (!scrollChanges) return undefined;
-            scrollChanges.set(node, { scrollX: scroll?.[0], scrollY: scroll?.[1] });
-          }
-          const id = layout?.id;
-          if (typeof id === "string" && placements.get(id)?.handle !== node.handle)
-            return undefined;
-        }
-        return previous;
-      };
-      // Compares every committed layout element with its current props, which
-      // also catches styles mutated in place. Yoga sees layout changes through
-      // the persistent tree; field plans see the rest. zIndex and display also
-      // change native sibling order or visibility chains, which need a full walk.
-      const restyledNodes = (previous: PlacementWalk) => {
-        const restyled = new Set<SceneTreeElement>();
-        for (const [element, committed] of previous.snapshots) {
-          const style = (element.props.layout?.style ?? emptyStyle) as LayoutStyle;
-          if (
-            committed.style &&
-            Object.is(element.props.layout?.numberOfLines, committed.lines) &&
-            sameStyle(style, committed.style, noStyleKeys)
-          )
-            continue;
-          if (
-            !committed.style ||
-            !Object.is(style.zIndex, committed.style.values.zIndex) ||
-            !Object.is(style.display, committed.style.values.display)
-          )
-            return undefined;
-          restyled.add(element);
-        }
-        return restyled;
-      };
-      // The last text layout of each label measured in this pass. Field
-      // planning reuses it when Yoga settles on the measured width.
-      const measuredLabels = new Map<SceneTreeElement, MeasuredLabel>();
-      const measure: TextMeasure = (input, width) => {
-        const element = input.key as SceneTreeElement;
-        if (element.type === "inlineText")
-          return layoutInlineParagraph(
-            inlineTextRuns(element),
-            options.text,
-            width,
-            Number(element.props.layout?.numberOfLines ?? 0),
-          );
-        if (element.type === "multiStyleLabel" || element.props.layout?.inlineRaster)
-          return measureInlineText(
-            inlineTextRuns(element),
-            options.text,
-            width,
-            Number(element.props.layout?.numberOfLines ?? 0),
-            element.props.layout?.inlineRaster === true,
-          );
-        const metrics = options.text.metrics(input.style);
-        const result = layoutText(
-          input.text ?? "",
-          input.style,
-          metrics,
-          width,
-          Number(element.props.layout?.numberOfLines ?? 0),
-        );
-        measuredLabels.set(element, { width, lineHeight: metrics.lineHeight, layout: result });
-        return { width: result.width, height: result.height };
-      };
-      // A nonstructural React commit on a tree whose committed walk can be
-      // reused: send only changed styles and text to the persistent Yoga tree
-      // and walk only the changed nodes. Unchanged text needs no font
-      // preparation; its ready fonts are checked once instead.
-      const incremental = () => {
-        if (!reactCommit || !changes || !hasOnlyBuiltinObjectPrototypeFields()) return undefined;
-        const scrollChanges = new Map<SceneTreeElement, PlacementScroll>();
-        const previous = placementFor(scrollChanges);
-        const fonts = previous?.retained;
-        if (!previous || !fonts || fonts.text !== options.text) return undefined;
-        const restyled = restyledNodes(previous);
-        if (!restyled) return undefined;
-        const changedBases = new Set(restyled);
-        const updates: LayoutInput[] = [];
-        for (const element of previous.snapshots.keys()) {
-          const label = element.type === "label";
-          if (!restyled.has(element)) {
-            if (!label || !changes.has(element)) continue;
-            const base = previous.bases.get(element);
-            if (labelText(element) === preparedFields.retained(element, base)?.content) continue;
-          }
-          const style = (element.props.layout?.style ?? emptyStyle) as LayoutStyle;
-          const committed = previous.snapshots.get(element)!.style!;
-          if (label && restyled.has(element) && !sameStyle(style, committed, PAINT_STYLE_KEYS)) {
-            // A new text style can need a font that is not ready yet.
-            const preparation = options.text.prepare(style);
-            if (preparation) {
-              void preparation.catch(() => undefined);
-              return undefined;
-            }
-          }
-          changedBases.add(element);
-          updates.push({
-            key: element,
-            style,
-            children: [],
-            ...(label
-              ? {
-                  text: labelText(element),
-                  measureKey: textMeasureKey(element),
-                }
-              : {}),
-          });
-        }
-        for (const [font, height] of fonts.fonts)
-          if (!Object.is(fonts.readLineHeight(font), height)) return undefined;
-        const moved = layoutTree.update(updates, options.viewport, measure);
-        if (!moved) return undefined;
-        let rectangles: ReadonlyMap<SceneTreeElement, LayoutRect> = previous.rectangles;
-        if (moved.size) {
-          const changed = new Map(rectangles);
-          rectangles = changed;
-          for (const [key, rect] of moved) {
-            const element = key as SceneTreeElement;
-            // A moved container would also move its decorations and the
-            // world bounds of its subtree. Only leaves change in place.
-            if (!changed.has(element) || element.children.some(isElement)) return undefined;
-            changed.set(element, rect);
-            changedBases.add(element);
-          }
-        }
-        return { previous, rectangles, changedBases, restyled, scrollChanges };
-      };
-      // React owns structural edits. Validate authored geometry and live fonts
-      // before retaining the committed placements of a nonstructural edit.
-      const settled = incremental();
-      const inputs = new Map<SceneTreeElement, LayoutInput>();
-      const elements = new Map<LayoutInput, SceneTreeElement>();
-      const styles = new Map<SceneTreeElement, LayoutStyle>();
-      let scrollPositionedByYoga: Set<SceneTreeElement> | undefined;
-      const preparations: Promise<void>[] = [];
-      let reusableLayout = true;
-      const buildChildren = (
-        entry: SceneTreeElement,
-        baselineAlignment: boolean,
-        result: LayoutInput[] = [],
-      ): LayoutInput[] => {
-        for (const child of entry.children) {
-          if (child.kind !== "element") continue;
-          const props = child.props.layout;
-          if (props?.paintWrapper) buildChildren(child, baselineAlignment, result);
-          else if (!props?.decoration && !props?.resource)
-            result.push(build(child, baselineAlignment));
-        }
-        return result;
-      };
-      const build = (entry: SceneTreeElement, ancestorBaseline: boolean): LayoutInput => {
-        // Complex inline/raster measurement has additional run/lease dependencies.
-        // Keep its existing path until separately characterized.
-        if (
-          entry.type === "multiStyleLabel" ||
-          entry.type === "inlineText" ||
-          entry.props.layout?.textRaster
-        )
-          reusableLayout = false;
-        let style = (entry.props.layout?.style ?? {}) as LayoutStyle;
-        const id = entry.props.layout?.id;
-        if (typeof id === "string") {
-          declarativeStyles.set(id, style);
-          const dimensions = dimensionOverrides.get(id);
-          if (dimensions) {
-            if (!dimensions.initialized) {
-              dimensions.baseline = { ...style };
-              dimensions.initialized = true;
-            }
-            for (const name of ["width", "height"] as const)
-              if (name in dimensions.values) {
-                if (Object.is(style[name], dimensions.baseline[name]))
-                  style = { ...style, [name]: dimensions.values[name] };
-                else delete dimensions.values[name];
-              }
-          }
-          const override = opacityOverrides.get(id);
-          if (override) {
-            if (!override.initialized) {
-              override.baseline = style.opacity;
-              override.initialized = true;
-            }
-            if (Object.is(style.opacity, override.baseline))
-              style = { ...style, opacity: override.value };
-            else opacityOverrides.delete(id);
-          }
-        }
-        const baselineAlignment =
-          ancestorBaseline || style.alignItems === "baseline" || style.alignSelf === "baseline";
-        if (baselineAlignment && entry.props.layout?.scrollTranslation) {
-          // Yoga can derive an ancestor's baseline from this child's position.
-          const [x, y] = entry.props.layout.scrollTranslation as readonly [number, number];
-          style = {
-            ...style,
-            ...(typeof style.left === "number" ? { left: style.left + x } : {}),
-            ...(typeof style.top === "number" ? { top: style.top + y } : {}),
-          };
-          (scrollPositionedByYoga ??= new Set()).add(entry);
-        }
-        styles.set(entry, style);
-        const inline =
-          entry.type === "multiStyleLabel" ||
-          entry.type === "inlineText" ||
-          !!entry.props.layout?.inlineRaster;
-        const measuredText =
-          entry.type === "label" ||
-          entry.type === "multiStyleLabel" ||
-          entry.type === "inlineText" ||
-          !!entry.props.layout?.textRaster;
-        const input: LayoutInput = {
-          key: entry,
-          ...(measuredText
-            ? {
-                measureKey: {
-                  type: entry.type,
-                  lines: entry.props.layout?.numberOfLines,
-                  raster: entry.props.layout?.inlineRaster,
-                  runs: inline ? inlineTextRuns(entry) : undefined,
-                },
-              }
-            : {}),
-          style,
-          children:
-            entry.type === "label" ||
-            entry.type === "multiStyleLabel" ||
-            entry.type === "inlineText" ||
-            entry.props.layout?.textRaster
-              ? []
-              : buildChildren(entry, baselineAlignment),
-          ...(entry.type === "multiStyleLabel" ||
-          entry.type === "inlineText" ||
-          entry.props.layout?.inlineRaster
-            ? {
-                text: inlineTextRuns(entry)
-                  .map((run) => run.text)
-                  .join(""),
-              }
-            : entry.type === "label" || entry.props.layout?.textRaster
-              ? { text: labelText(entry) }
-              : {}),
-        };
-        inputs.set(entry, input);
-        elements.set(input, entry);
-        if (
-          entry.type === "label" ||
-          entry.type === "multiStyleLabel" ||
-          entry.type === "inlineText" ||
-          entry.props.layout?.textRaster
-        )
-          for (const fontStyle of entry.type === "multiStyleLabel" ||
-          entry.type === "inlineText" ||
-          entry.props.layout?.inlineRaster
-            ? inlineTextRuns(entry).map((run) => run.style)
-            : [style]) {
-            const preparation = options.text.prepare(fontStyle);
-            if (preparation) {
-              preparations.push(preparation);
-              // A later synchronous build failure may prevent Promise.all.
-              // Keep every already-started operation observed either way.
-              void preparation.catch(() => undefined);
-            }
-          }
-        return input;
-      };
-      const sceneInput: LayoutInput | undefined = settled
-        ? undefined
-        : { key: sceneKey, style: {}, children: tree.map((entry) => build(entry, false)) };
-      const styleFor = settled
-        ? (entry: SceneTreeElement) => (entry.props.layout?.style ?? emptyStyle) as LayoutStyle
-        : (entry: SceneTreeElement) => styles.get(entry) ?? emptyStyle;
+      const pass = rasters.begin(tree, () => lifetime.retired);
       const finish = () => {
-        if (retired || generation !== rasterGeneration)
-          return new Map<SceneTreeElement, SceneFields>();
-        const entries = [...inputs.entries()];
-        let rectangles: ReadonlyMap<SceneTreeElement, LayoutRect>;
-        let previous: PlacementWalk | undefined;
-        let restyled: ReadonlySet<SceneTreeElement> | undefined;
-        const canRetainWalk = settled
-          ? true
-          : reusableLayout &&
-            !preparations.length &&
-            !scrollPositionedByYoga &&
-            canRetainPlacement();
-        if (settled) {
-          rectangles = settled.rectangles;
-          previous = settled.previous;
-        } else {
-          const layout = layoutTree.layout(sceneInput!, options.viewport, measure, {
-            // Fonts that just became ready, or an explicit native refresh,
-            // can change metrics for unchanged text.
-            remeasure: !reactCommit || preparations.length > 0,
-          });
-          rectangles = new Map(entries.map(([element, input]) => [element, layout.get(input)!]));
-          // A nonstructural commit whose geometry changed only in leaves can
-          // keep the committed placements and revalidate every field plan.
-          previous = canRetainWalk && reactCommit ? placementFor() : undefined;
-          restyled = previous && restyledNodes(previous);
-          if (!restyled) previous = undefined;
-          if (previous)
-            for (const [element, rect] of rectangles) {
-              const before = previous.rectangles.get(element);
-              if (!before || (!sameRect(before, rect) && element.children.some(isElement))) {
-                previous = undefined;
-                break;
-              }
-            }
-        }
-        const prepareNode = preparedFields.begin(options.text);
-        const sparseWalk = !!settled;
-        const bases = new Map<SceneTreeElement, SceneFields>();
-        const invalidatedBases = settled?.changedBases;
-        const visited = previous ? new Set<SceneTreeElement>() : undefined;
-        const placementChanges = new Map<string, NativePlacement>();
-        if (previous && visited && changes) {
-          // A changed child's content can supply an ancestor's accessible
-          // name. Include the ancestry of every changed field and host prop.
-          const includeAncestry = (node: SceneTreeElement) => {
-            let current: SceneTreeElement | undefined = node;
-            while (current && !visited.has(current)) {
-              visited.add(current);
-              current = previous.parents.get(current)?.parent;
-            }
-          };
-          if (settled) {
-            // React host props are current even when a sibling keeps its rectangle.
-            // Only content and paint changes need the placement walk.
-            for (const node of settled.changedBases) includeAncestry(node);
-            for (const node of settled.scrollChanges.keys()) includeAncestry(node);
-            for (const node of changes) {
-              if (
-                node.props.layout === plainBackgroundLayout ||
-                node.props.layout === plainImageLayout
-              )
-                continue;
-              const layout = node.props.layout!;
-              const id = layout.id as string;
-              const old = placements.get(id)!;
-              const accessibility = layout.accessibility as AccessibilitySemantics | undefined;
-              const focusable = node.props.fields?.focusable ?? layout.focusable;
-              declarativeStyles.set(id, styleFor(node));
-              if (
-                accessibility?.label !== old.accessibility?.label ||
-                (typeof focusable === "boolean" ? focusable : undefined) !== old.focusable
-              ) {
-                includeAncestry(node);
-              } else {
-                placementChanges.set(id, {
-                  ...old,
-                  view: layout.view as NativePlacement["view"],
-                  nativeTag: layout.nativeTag as NativePlacement["nativeTag"],
-                  focusEvents: layout.focusEvents as NativePlacement["focusEvents"],
-                  focusTargets: layout.focusTargets as NativePlacement["focusTargets"],
-                  accessibility,
-                });
-              }
-            }
-          } else {
-            for (const node of changes) includeAncestry(node);
-            for (const [node, input] of entries) {
-              // Other providers may replace fonts or change metrics without
-              // a React mutation. Validate their normal field plans.
-              const fields = prepareNode(node, input.style, rectangles.get(node)!, input.text);
-              bases.set(node, fields);
-              if (fields !== previous.bases.get(node)) includeAncestry(node);
-            }
-          }
-        }
-        // A settled walk writes only visited fields. The renderer uses the
-        // already-committed map for the rest and publishes its delta after writes.
-        let fieldBase = sparseWalk ? previous?.fields : undefined;
-        let fields = new Map<SceneTreeElement, SceneFields>(
-          fieldBase ? undefined : previous?.fields,
-        );
-        const originalPlacements = sparseWalk ? placements : undefined;
-        let next = sparseWalk
-          ? placementChanges
-          : new Map<string, NativePlacement>(previous ? placements : undefined);
-        let modal: { id: string; paintPath: readonly number[] } | undefined;
-        const references: string[] = [];
-        const paintedAbove = (left: readonly number[], right: readonly number[]) => {
-          for (let index = 0; index < Math.min(left.length, right.length); index++) {
-            const difference = left[index] - right[index];
-            if (!Number.isNaN(difference) && difference !== 0) return difference > 0;
-          }
-          return left.length >= right.length;
-        };
-        // A changed child already marks its ancestry for placement. Recompute
-        // text on that path and reuse the committed contribution of other children.
-        const contentLabels = canRetainWalk
-          ? new Map<SceneTreeElement, string>(sparseWalk ? undefined : previous?.contentLabels)
-          : undefined;
-        if (!sparseWalk && visited && contentLabels)
-          for (const node of visited) contentLabels.delete(node);
-        const readContentText = (entry: SceneTreeElement): string => {
-          if (
-            entry.hidden ||
-            entry.props.layout?.accessibilityElementsHidden ||
-            entry.props.layout?.importantForAccessibility === "no-hide-descendants"
-          )
-            return "";
-          const authored = entry.props.layout?.accessibility as AccessibilitySemantics | undefined;
-          if (authored?.label !== undefined) return authored.label;
-          const scalar = entry.props.layout?.scalarText;
-          if (typeof scalar === "string") return scalar.trim();
-          return entry.children
-            .map((child) =>
-              child.kind === "text" ? (child.hidden ? "" : child.text) : contentText(child),
-            )
-            .join(" ")
-            .trim();
-        };
-        const contentText = (entry: SceneTreeElement): string => {
-          const retained =
-            contentLabels?.get(entry) ??
-            (sparseWalk && !visited?.has(entry) ? previous?.contentLabels.get(entry) : undefined);
-          if (retained !== undefined) return retained;
-          const text = readContentText(entry);
-          contentLabels?.set(entry, text);
-          return text;
-        };
-        const rasters: Promise<void>[] = [];
-        const callbacks: LayoutDelivery[] = [];
-        let lastBackground: SceneFields | undefined;
-        // A retained scroll changes world coordinates without changing the
-        // descendants' local fields, accessibility relationships or layout.
-        const relocate = (entry: SceneTreeElement, parentWorld: Affine) => {
-          if (
-            entry.props.layout === plainBackgroundLayout ||
-            entry.props.layout === plainImageLayout
-          )
-            return;
-          const id = entry.props.layout!.id as string;
-          const placement = next.get(id) ?? originalPlacements!.get(id)!;
-          const world = sceneWorld(parentWorld, previous!.fields.get(entry)!);
-          next.set(id, {
-            ...placement,
-            world,
-            global: affineBounds(world, placement.local.width, placement.local.height),
-          });
-          for (const child of entry.children) if (child.kind === "element") relocate(child, world);
-        };
-        const walk = (
-          entry: SceneTreeElement,
-          parentWorld: Affine,
-          parent?: LayoutRect,
-          parentAccessibilityHidden = false,
-          parentPointerHidden = false,
-          parentID?: string,
-          parentPaintPath: readonly number[] = [],
-          siblingIndex = 0,
-          parentVisible = true,
-          scrolled = false,
-        ) => {
-          if (visited && !visited.has(entry)) {
-            if (scrolled) relocate(entry, parentWorld);
-            return;
-          }
-          if (
-            parent &&
-            entry.type === "rectangle" &&
-            entry.props.layout === plainBackgroundLayout &&
-            entry.children.length === 0 &&
-            typeof entry.props.fields?.focusable !== "boolean"
-          ) {
-            const width = Math.max(0, parent.width),
-              height = Math.max(0, parent.height);
-            if (
-              !lastBackground ||
-              lastBackground.width !== width ||
-              lastBackground.height !== height
-            )
-              lastBackground = nativeNodeFields(
-                entry,
-                {},
-                { x: 0, y: 0, width, height },
-                options.text,
-              );
-            fields.set(entry, lastBackground);
-            return;
-          }
-          // SceneGraph sorts siblings by z-index, then authored order. A child
-          // paints within its parent's position, not at a global z-index.
-          const paintPath = [...parentPaintPath, Number(styleFor(entry).zIndex ?? 0), siblingIndex];
-          const id = entry.props.layout?.id;
-          const declared = {
-            pointerEvents: entry.props.layout?.pointerEvents as string | undefined,
-            importantForAccessibility: entry.props.layout?.importantForAccessibility as
-              string | undefined,
-            accessibilityElementsHidden: entry.props.layout?.accessibilityElementsHidden as
-              boolean | undefined,
-          };
-          const override = typeof id === "string" ? presentationOverrides.get(id) : undefined;
-          if (override && !override.initialized) {
-            override.baseline = { ...declared };
-            override.initialized = true;
-          }
-          if (typeof id === "string") declarativePresentation.set(id, declared);
-          if (override)
-            for (const key of [
-              "pointerEvents",
-              "importantForAccessibility",
-              "accessibilityElementsHidden",
-            ] as const)
-              if (!Object.is(declared[key], override.baseline[key])) delete override.values[key];
-          const presentation = override?.values;
-          const importance =
-            presentation?.importantForAccessibility ?? declared.importantForAccessibility;
-          const pointerEvents =
-            presentation?.pointerEvents ??
-            (entry.props.layout?.pointerEvents as string | undefined);
-          const pointerHidden =
-            parentPointerHidden || pointerEvents === "none" || pointerEvents === "box-none";
-          const pointerChildrenHidden =
-            parentPointerHidden || pointerEvents === "none" || pointerEvents === "box-only";
-          const visible =
-            parentVisible && entry.hidden !== true && styleFor(entry).display !== "none";
-          const hideDescendants =
-            parentAccessibilityHidden ||
-            !visible ||
-            importance === "no-hide-descendants" ||
-            (presentation?.accessibilityElementsHidden ?? declared.accessibilityElementsHidden) ===
-              true;
-          const decoration = entry.props.layout?.decoration;
-          const thickness = Math.min(
-            Number(entry.props.layout?.thickness ?? 0),
-            decoration === "Top" || decoration === "Bottom"
-              ? (parent?.height ?? 0)
-              : (parent?.width ?? 0),
-          );
-          const border = decoration === "surface" ? Number(entry.props.layout?.border ?? 0) : 0;
-          const solvedRect =
-            entry.props.layout?.resource && parent
-              ? { x: 0, y: 0, width: parent.width, height: parent.height }
-              : decoration && parent
-                ? {
-                    x: decoration === "Right" ? parent.width - thickness : border,
-                    y: decoration === "Bottom" ? parent.height - thickness : border,
-                    width:
-                      decoration === "Left" || decoration === "Right"
-                        ? thickness
-                        : Math.max(0, parent.width - 2 * border),
-                    height:
-                      decoration === "Top" || decoration === "Bottom"
-                        ? thickness
-                        : Math.max(0, parent.height - 2 * border),
-                  }
-                : rectangles.get(entry)!;
-          const focusable = entry.props.fields?.focusable ?? entry.props.layout?.focusable;
-          const base =
-            bases.get(entry) ??
-            (sparseWalk && !invalidatedBases?.has(entry)
-              ? previous?.bases.get(entry)
-              : undefined) ??
-            prepareNode(
-              entry,
-              styleFor(entry),
-              solvedRect,
-              settled
-                ? entry.type === "label"
-                  ? labelText(entry)
-                  : undefined
-                : inputs.get(entry)?.text,
-              entry.type === "label" ? measuredLabels.get(entry) : undefined,
-            );
-          if (canRetainWalk) bases.set(entry, base);
-          const native: Record<string, SceneValue> = {
-            ...base,
-            ...(typeof focusable === "boolean" ? { focusable } : {}),
-          };
-          const scrollTranslation = entry.props.layout?.scrollTranslation as
-            readonly [number, number] | undefined;
-          let rect = solvedRect;
-          if (
-            scrollTranslation &&
-            visible &&
-            !scrollPositionedByYoga?.has(entry) &&
-            (scrollTranslation[0] || scrollTranslation[1])
-          ) {
-            const [x, y] = scrollTranslation;
-            rect = {
-              ...solvedRect,
-              x: Math.fround(solvedRect.x + Math.fround(x)),
-              y: Math.fround(solvedRect.y + Math.fround(y)),
-            };
-            const translation = native.translation as readonly number[];
-            native.translation = [
-              translation[0] + (rect.x - solvedRect.x),
-              translation[1] + (rect.y - solvedRect.y),
-            ];
-          }
-          if (entry.type === "inlineText")
-            inlineLines.set(
-              entry,
-              nativeInlineTextLines(entry, styleFor(entry), rect, options.text),
-            );
-          // Measurements describe the semantic view's transformed bounds, not
-          // a text raster's extra shadow pixels or a mask's internal geometry.
-          const world = sceneWorld(parentWorld, native);
-          if (
-            entry.type !== "multiStyleLabel" &&
-            entry.type !== "inlineText" &&
-            entry.props.layout?.textRaster &&
-            rect.width > 0 &&
-            rect.height > 0
-          ) {
-            if (!options.textRaster)
-              throw new RokuHostError(
-                "C04_TEXT_RASTER",
-                "Tracked/shadowed text requires an installed raster provider",
-              );
-            const style = styleFor(entry),
-              metrics = options.text.metrics(style);
-            const value = layoutText(
-              inputs.get(entry)?.text ?? "",
-              style,
-              metrics,
-              rect.width,
-              Number(entry.props.layout?.numberOfLines ?? 0),
-            );
-            const preparation = (
-              entry.props.layout?.inlineRaster
-                ? (() => {
-                    if (!options.textRaster!.acquireInline)
-                      throw new RokuHostError(
-                        "C04_INLINE_RASTER",
-                        "Mixed tracking requires the inline raster port",
-                      );
-                    return options.textRaster!.acquireInline({
-                      width: rect.width,
-                      height: rect.height,
-                      runs: inlineTextRuns(entry).map((run) => ({
-                        ...run,
-                        style: {
-                          ...run.style,
-                          fontFamily:
-                            options.text.fontFamily?.(run.style) ??
-                            run.style.fontFamily ??
-                            "RokuDefault",
-                        },
-                        metrics: options.text.metrics(run.style),
-                      })),
-                    });
-                  })()
-                : options.textRaster.acquire({
-                    style: {
-                      ...style,
-                      fontFamily:
-                        options.text.fontFamily?.(style) ?? style.fontFamily ?? "RokuDefault",
-                    },
-                    metrics,
-                    layout: value,
-                    width: rect.width,
-                    height: rect.height,
-                  })
-            ).then((lease) => {
-              if (preparationFailed || retired || generation !== rasterGeneration) {
-                lease.release();
-                return;
-              }
-              retained.add(lease);
-              preparingRasters.add(lease);
-              native.uri = lease.image.uri;
-              native.loadDisplayMode = "scaleToFill";
-              native.width = lease.image.width;
-              native.height = lease.image.height;
-              const translation = native.translation as number[];
-              native.translation = [
-                translation[0] - lease.image.inset,
-                translation[1] - lease.image.inset,
-              ];
-              if (native.scaleRotateCenter)
-                native.scaleRotateCenter = (native.scaleRotateCenter as number[]).map(
-                  (value) => value + lease.image.inset,
-                );
-              if (native.clippingRect)
-                native.clippingRect = [
-                  lease.image.inset,
-                  lease.image.inset,
-                  rect.width,
-                  rect.height,
-                ];
-            });
-            rasters.push(preparation);
-            // A later walk failure can bypass the normal raster join.
-            void preparation.catch(() => undefined);
-          }
-          if (entry.type === "effect" && entry.props.layout?.radiusStyle) {
-            const inset = Number(entry.props.layout?.insetBorder ?? 0);
-            native.borderRadius = surfaceRadii(
-              entry.props.layout.radiusStyle as LayoutStyle,
-              rect.width + 2 * inset,
-              rect.height + 2 * inset,
-            ).map((radius) => Math.max(0, radius - inset));
-          }
-          if (entry.type === "effect" && entry.props.layout?.gradient)
-            Object.assign(
-              native,
-              gradientFields(entry.props.layout.gradient as GradientSpec, rect.width, rect.height),
-            );
-          if (entry.type === "maskGroup" && parent && entry.props.layout?.composedMask) {
-            const provider = options.textRaster;
-            if (!provider?.acquirePixels)
-              throw new RokuHostError(
-                "C03_ROUNDED_CLIP",
-                "Rounded clipping requires a native bitmap provider",
-              );
-            const mask = roundedMask(
-              entry.props.layout.radiusStyle as LayoutStyle,
-              rect.width,
-              rect.height,
-            );
-            const preparation = provider.acquirePixels(mask).then((lease) => {
-              if (preparationFailed || retired || generation !== rasterGeneration) {
-                lease.release();
-                return;
-              }
-              retained.add(lease);
-              preparingRasters.add(lease);
-              native.maskUri = lease.image.uri;
-              native.maskSize = [rect.width, rect.height];
-            });
-            rasters.push(preparation);
-            void preparation.catch(() => undefined);
-          }
-          if (entry.type === "maskGroup" && parent && entry.props.layout?.corner != null) {
-            const corner = Number(entry.props.layout?.corner),
-              radius = surfaceRadii(
-                entry.props.layout?.radiusStyle as LayoutStyle,
-                rect.width,
-                rect.height,
-              )[corner];
-            native.maskSize = [(257 * radius) / 256, (257 * radius) / 256];
-            native.maskOffset = [
-              corner === 1 || corner === 2 ? rect.width - radius : 0,
-              corner === 2 || corner === 3 ? rect.height - radius : 0,
-            ];
-            // A zero-radius corner samples the opaque clamped half-plane.
-            // Keep its bitmap loaded so later radius changes preserve readiness.
-            if (!radius)
-              native.maskOffset = [
-                corner === 1 || corner === 2 ? rect.width + 257 : -rect.width - 257,
-                corner === 2 || corner === 3 ? rect.height + 257 : -rect.height - 257,
-              ];
-          }
-          if (entry.props.layout?.maskReadiness != null)
-            native.visible = entry.props.layout.maskReadiness === true;
-          // pointerEvents controls touch hit testing, not non-touch/TV focus.
-          if (!visible && native.focusable === true) native.focusable = false;
-          // A retained walk skips unchanged descendants. When this node's own
-          // transform changed, their world bounds still move with it.
-          const before = previous?.fields.get(entry);
-          const moved =
-            !!previous &&
-            (!before ||
-              !sameFieldValue(before.translation, native.translation) ||
-              !sameFieldValue(before.scale, native.scale) ||
-              !sameFieldValue(before.rotation, native.rotation) ||
-              !sameFieldValue(before.scaleRotateCenter, native.scaleRotateCenter));
-          fields.set(entry, native);
-          if (typeof id === "string") {
-            const global = affineBounds(world, rect.width, rect.height);
-            const existing = next.get(id) ?? originalPlacements?.get(id);
-            if (existing && (!previous || existing.handle !== entry.handle))
-              throw new RokuHostError("C03_VIEW_ID", `Duplicate native view identity ${id}`);
-            const accessibility = entry.props.layout?.accessibility as
-              AccessibilitySemantics | undefined;
-            if (
-              accessibility &&
-              (accessibility.labelledBy.length || accessibility.describedBy.length)
-            )
-              references.push(id);
-            if (accessibility?.modal && !hideDescendants && !entry.hidden) {
-              if (!modal || paintedAbove(paintPath, modal.paintPath)) modal = { id, paintPath };
-            }
-            next.set(id, {
-              parentID,
-              visible,
-              modalBlocked: false,
-              focusable: typeof native.focusable === "boolean" ? native.focusable : undefined,
-              view: entry.props.layout?.view as NativePlacement["view"],
-              focusEvents: entry.props.layout?.focusEvents as NativePlacement["focusEvents"],
-              local: rect,
-              global,
-              accessibilityHidden:
-                entry.hidden ||
-                hideDescendants ||
-                importance === "no" ||
-                entry.props.layout?.accessible === false,
-              accessibility,
-              accessibilityLabel: accessibility?.label ?? contentText(entry),
-              pointerEvents: pointerHidden ? "none" : pointerEvents,
-              world,
-              handle: entry.handle,
-              node: entry,
-              nativeTag: entry.props.layout?.nativeTag as number | undefined,
-              focusTargets: entry.props.layout?.focusTargets as NativePlacement["focusTargets"],
-            });
-            const callback = entry.props.layout?.onLayout;
-            if (typeof callback === "function")
-              callbacks.push({
-                id,
-                rect,
-                callback: callback as (event: unknown) => void,
-              });
-          }
-          if (
-            entry.type !== "label" &&
-            entry.type !== "multiStyleLabel" &&
-            entry.type !== "inlineText" &&
-            !entry.props.layout?.textRaster
-          )
-            for (const [index, child] of entry.children.entries())
-              if (child.kind === "element")
-                walk(
-                  child,
-                  world,
-                  rect,
-                  hideDescendants,
-                  pointerChildrenHidden,
-                  typeof id === "string" ? id : parentID,
-                  paintPath,
-                  index,
-                  visible,
-                  scrolled || moved || !!settled?.scrollChanges.has(entry),
-                );
-        };
-        for (const [index, entry] of tree.entries())
-          walk(entry, identityAffine, undefined, false, false, undefined, [], index);
-        const inside = (id: string, ancestor: string): boolean => {
-          let current: string | undefined = id;
-          while (current !== undefined) {
-            if (current === ancestor) return true;
-            current = next.get(current)?.parentID;
-          }
-          return false;
-        };
-        // Cross-tree accessibility passes use the complete proposed layout.
-        const local = !!originalPlacements && !modal && references.length === 0;
-        if (originalPlacements && !local) {
-          const complete = new Map(originalPlacements);
-          for (const [id, placement] of next) complete.set(id, placement);
-          next = complete;
-        }
-        if (modal) {
-          const scopeAncestors = new Set<string>();
-          for (let id = next.get(modal.id)?.parentID; id !== undefined; id = next.get(id)?.parentID)
-            scopeAncestors.add(id);
-          for (const [id, placement] of next) {
-            if (inside(id, modal.id)) continue;
-            next.set(id, {
-              ...placement,
-              accessibilityHidden: true,
-              modalBlocked: true,
-              containsActiveModalScope: scopeAncestors.has(id),
-              pointerEvents: "none",
-            });
-          }
-        }
-        // Resolve against one fully exposed, unmodified snapshot. Following a
-        // referenced node's own labelled-by again would chain cycles and make
-        // names depend on native tree order. Hidden/modal-excluded sources keep
-        // the host's explicit exposure boundary, independently of HTML naming.
-        if (references.length) {
-          const labelSources = new Map(
-            [...next].flatMap(([id, placement]) =>
-              !placement.accessibilityHidden
-                ? [[id, placement.accessibilityLabel ?? ""] as const]
-                : [],
-            ),
-          );
-          for (const id of references) {
-            const placement = next.get(id)!;
-            const labels = placement.accessibility?.labelledBy.flatMap((target) => {
-              const label = labelSources.get(target);
-              return label ? [label] : [];
-            });
-            if (labels?.length)
-              next.set(id, {
-                ...placement,
-                accessibilityLabel: labels.join(" "),
-                accessibility: { ...placement.accessibility!, label: labels.join(" ") },
-              });
-            const descriptions = placement.accessibility?.describedBy.flatMap((target) => {
-              const value = labelSources.get(target);
-              return value === undefined ? [] : [value];
-            });
-            if (descriptions?.length) {
-              const current = next.get(id)!;
-              next.set(id, {
-                ...current,
-                accessibility: { ...current.accessibility!, hint: descriptions.join(" ").trim() },
-              });
-            }
-          }
-        }
-        if (fieldBase && modal) {
-          const complete = new Map(fieldBase);
-          for (const [entry, native] of fields) complete.set(entry, native);
-          fields = complete;
-          fieldBase = undefined;
-        }
-        if (modal)
-          for (const [entry, native] of fields) {
-            const id = entry.props.layout?.id;
-            if (typeof id === "string" && !inside(id, modal.id) && native.focusable === true)
-              fields.set(entry, { ...native, focusable: false });
-          }
-        pending.set(tree, { entries: next, local });
-        deliveries.set(tree, callbacks);
-        if (rasters.length) return Promise.all(rasters).then(() => fields);
-        if (canRetainWalk) {
-          const parents =
-            previous?.parents ?? indexPlacementParents(fields, !!options.text.preparedFieldFont);
-          if (parents)
-            placementWalks.set(tree, {
-              rectangles,
-              viewport: { ...options.viewport },
-              snapshots: settled
-                ? previous!.snapshots
-                : new Map(
-                    entries.map(([element]) => [
-                      element,
-                      (previous && !restyled!.has(element) && previous.snapshots.get(element)) ||
-                        snapshotOf(element),
-                    ]),
-                  ),
-              callbacks,
-              fields: fieldBase ?? fields,
-              bases: sparseWalk ? previous!.bases : bases,
-              parents,
-              contentLabels: sparseWalk ? previous!.contentLabels : contentLabels!,
-              local: sparseWalk
-                ? {
-                    bases,
-                    labels: contentLabels!,
-                    visited: visited!,
-                    scrollChanges: settled?.scrollChanges,
-                    snapshots: new Map(
-                      [...settled!.restyled].map((element) => [element, snapshotOf(element)]),
-                    ),
-                  }
-                : undefined,
-              retained: sparseWalk
-                ? previous?.retained
-                : retainPlacementInputs(
-                    entries.map(([element, input]) => [element, input.style] as const),
-                    bases,
-                    preparedFields,
-                    options.text,
-                  ),
-            });
-        }
-        if (previous && changes) reuseSceneGeometry(fields, fieldBase);
-        return fields;
+        if (!pass.current) return new Map<SceneTreeElement, SceneFields>();
+        const plan = planFields(fieldContext, tree, layout.solve(), changes, pass);
+        plans.set(tree, plan);
+        if (plan.rasters.length) return Promise.all(plan.rasters).then(() => plan.fields);
+        if (plan.stableGeometry) reuseSceneGeometry(plan.fields, plan.fieldBase);
+        return plan.fields;
       };
+      let layout: LayoutPass;
       try {
+        layout = new LayoutPass(layoutContext, tree, reactCommit, changes);
+        const { preparations } = layout;
         const prepared = preparations.length ? Promise.all(preparations).then(finish) : finish();
-        return prepared instanceof Promise ? prepared.catch(failPreparation) : prepared;
+        return prepared instanceof Promise ? prepared.catch((error) => pass.fail(error)) : prepared;
       } catch (error) {
-        return failPreparation(error);
+        return pass.fail(error);
       }
     },
     afterCommit(tree) {
-      committedWalk = placementWalks.get(tree);
+      const plan = plans.get(tree);
       // A discarded or failed native commit never updates the committed layout.
-      if (committedWalk?.local) {
-        const { bases, labels, visited, scrollChanges, snapshots } = committedWalk.local;
-        for (const [node, snapshot] of snapshots) committedWalk.snapshots.set(node, snapshot);
-        if (scrollChanges)
-          for (const [node, scroll] of scrollChanges)
-            Object.assign(committedWalk.parents.get(node)!, scroll);
-        for (const [node, fields] of bases) committedWalk.bases.set(node, fields);
-        for (const node of visited) committedWalk.contentLabels.delete(node);
-        for (const [node, label] of labels) committedWalk.contentLabels.set(node, label);
-        committedWalk.local = undefined;
-      }
-      committedRasterGeneration = rasterGeneration;
-      const retained = rasterLeases.get(tree) ?? new Set<TextRasterLease>();
-      for (const lease of committedRasters) lease.release();
-      committedRasters = retained;
-      for (const lease of retained) preparingRasters.delete(lease);
-      const update = pending.get(tree);
-      let rebuildTags = true;
-      if (update?.local) {
-        rebuildTags = false;
-        for (const [id, placement] of update.entries) {
-          if (placements.get(id)?.nativeTag !== placement.nativeTag) rebuildTags = true;
-          placements.set(id, placement);
-        }
-      } else placements = update?.entries ?? new Map();
-      for (const [id, previous] of liveSpeech)
-        if (placements.get(id)?.handle !== previous.handle) liveSpeech.delete(id);
-      if (lastFocusSpeech && placements.get(lastFocusSpeech.id)?.handle !== lastFocusSpeech.handle)
-        lastFocusSpeech = undefined;
-      for (const [id, previous] of deliveredLayouts)
-        if (placements.get(id)?.handle !== previous.handle) deliveredLayouts.delete(id);
-      if (rebuildTags)
-        placedTags = new Map(
-          [...placements].flatMap(([id, placement]) =>
-            placement.nativeTag == null ? [] : [[placement.nativeTag, id] as const],
-          ),
-        );
-      for (const id of focusOverrides.keys()) if (!placements.has(id)) focusOverrides.delete(id);
-      for (const map of [
-        opacityOverrides,
-        dimensionOverrides,
-        presentationOverrides,
-        declarativeStyles,
-        declarativePresentation,
-      ])
-        for (const id of map.keys()) if (!placements.has(id)) map.delete(id);
-      const generation = ++publication;
-      const callbacks = deliveries.get(tree) ?? [];
-      layoutDelivery = Promise.resolve()
-        .then(() => {
-          if (retired || generation !== publication) return;
-          options.input?.reconcileTargets();
-          if (retired || generation !== publication) return;
-          const focused = options.input?.focusedID;
-          if (focused && lastFocusSpeech?.id === focused) speak(focused);
-          for (const [id, placement] of placements) {
-            if (retired || generation !== publication) return;
-            const semantics = placement.accessibility;
-            if (
-              id === focused ||
-              !semantics ||
-              semantics.live === "none" ||
-              semantics.state.busy ||
-              placement.accessibilityHidden
-            )
-              continue;
-            // Live de-duplication is independent of focus de-duplication, even
-            // when an assertive update interrupts the speech queue.
-            const message = accessibilitySpeech(semantics, placement.accessibilityLabel);
-            const previous = liveSpeech.get(id);
-            if (
-              !message ||
-              (previous?.handle === placement.handle && previous.text === message) ||
-              !systemAllowsInput() ||
-              options.system?.getSnapshot().screenReader !== true
-            )
-              continue;
-            options.system.announceForAccessibility(message, {
-              queue: semantics.live === "polite",
-            });
-            // Native ports may synchronously retire or replace this committed
-            // tree. Its remaining regions and de-duplication state then retire.
-            if (retired || generation !== publication) return;
-            liveSpeech.set(id, { handle: placement.handle, text: message });
-          }
-          // Deliver every changed layout of this publication in one synchronous
-          // React batch, so state updates from N callbacks commit (and lay out)
-          // once instead of once per callback.
-          const due = callbacks.filter(
-            ({ id, rect }) => !sameRect(deliveredLayouts.get(id)?.local, rect),
-          );
-          if (!due.length || retired || generation !== publication) return;
-          root.runSync(() => {
-            for (const { id, rect, callback } of due) {
-              if (retired || generation !== publication) return;
-              deliveredLayouts.set(id, placements.get(id)!);
-              callback({
-                nativeEvent: {
-                  layout: {
-                    x: rect.x,
-                    y: rect.y,
-                    width: rect.width,
-                    height: rect.height,
-                  },
-                },
-              });
-            }
-          });
-        })
-        .catch((error) => {
-          options.onError?.(error instanceof Error ? error : new Error(String(error)), "uncaught");
-          throw error;
-        });
-      void layoutDelivery.catch(() => undefined);
+      committed.walk = plan?.walk;
+      if (committed.walk) applyRetainedWalk(committed.walk);
+      rasters.commit(tree);
+      publishPlacements(plan);
+      const generation = ++lifetime.publication;
+      publications.publish(
+        root,
+        () => !lifetime.retired && generation === lifetime.publication,
+        plan?.callbacks ?? [],
+      );
     },
   });
+
+  /** Apply a commit's placements and forget state of views that left. */
+  function publishPlacements(plan: FieldPlan | undefined) {
+    const { placements } = committed;
+    let rebuildTags = true;
+    if (plan?.local) {
+      rebuildTags = false;
+      for (const [id, placement] of plan.placements) {
+        if (placements.get(id)?.nativeTag !== placement.nativeTag) rebuildTags = true;
+        placements.set(id, placement);
+      }
+    } else committed.placements = plan?.placements ?? new Map<string, NativePlacement>();
+    announcer.retainPlaced();
+    for (const [id, previous] of committed.deliveredLayouts)
+      if (committed.placements.get(id)?.handle !== previous.handle)
+        committed.deliveredLayouts.delete(id);
+    if (rebuildTags)
+      committed.placedTags = new Map(
+        [...committed.placements].flatMap(([id, placement]) =>
+          placement.nativeTag == null ? [] : [[placement.nativeTag, id] as const],
+        ),
+      );
+    overrides.retainOnly(committed.placements);
+  }
+
+  const cleanup = new RetryableCleanup();
   const releaseEnvironment = bindNativeEnvironment(options);
   let releaseInput: (() => void) | undefined;
   let releaseNavigation: (() => void) | undefined;
   try {
     releaseInput = options.input?.bindRenderer(root.runSync);
-    releaseNavigation = options.input?.bindNavigation((direction) => {
-      const id = options.input?.navigationFocusID;
-      if (!id || !options.input?.isTargetEnabled(id)) return false;
-      const placement = placements.get(id),
-        overrides = focusOverrides.get(id);
-      const tag =
-        overrides && Object.hasOwn(overrides, direction)
-          ? overrides[direction]
-          : placement?.focusTargets?.[direction];
-      if (tag === null) return true;
-      if (tag === undefined) {
-        if (!placement) return false;
-        const target = directionalFocusTarget(
-          placement.global,
-          direction,
-          placements,
-          (candidate) => candidate !== id && options.input?.isTargetEnabled(candidate) === true,
-        );
-        if (!target) return false;
-        host.requestFocus(target, undefined, undefined, "directional");
-        return true;
-      }
-      const target = placedTags.get(tag);
-      if (!target || !options.input?.isTargetEnabled(target)) return false;
-      if (target !== id) host.requestFocus(target, undefined, undefined, "directional");
-      return true;
-    });
+    releaseNavigation = options.input?.bindNavigation(focus.navigate);
   } catch (error) {
     releaseInput?.();
     releaseNavigation?.();
@@ -1828,8 +222,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     throw error;
   }
   const syncActivity = () => {
-    const active = systemAllowsInput();
-    if (!active) admittedFocusRequest = ++focusRequest;
+    const active = systemAllowsInput(options);
+    if (!active) focus.fence();
     options.input?.setActive(active);
   };
   syncActivity();
@@ -1846,68 +240,31 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     whenCommitted: whenNativeCommitted,
     portal: root.portal,
     unmount() {
-      if (unmounting || (retired && pendingCleanup.size === 0)) return;
-      unmounting = true;
-      const failures: unknown[] = [];
-      const attempt = (work: () => void, retain = true) => {
-        try {
-          work();
-          pendingCleanup.delete(work);
-        } catch (error) {
-          failures.push(error);
-          if (retain) pendingCleanup.add(work);
-        }
-      };
-      try {
-        if (!retired) {
-          // Revoke host authority before React cleanup can reenter retirement.
-          // The renderer owns its one unmount attempt; provider/resource cleanup
-          // remains independently retryable if that attempt reports an error.
-          retired = true;
-          publication++;
-          admittedFocusRequest = ++focusRequest;
-          rasterGeneration++;
-          attempt(() => root.unmount(), false);
-          if (releaseInput) pendingCleanup.add(releaseInput);
-          if (releaseNavigation) pendingCleanup.add(releaseNavigation);
-          if (releaseActivity) pendingCleanup.add(releaseActivity);
-          pendingCleanup.add(releaseEnvironment);
-          placements.clear();
-          placedTags.clear();
-          focusOverrides.clear();
-          opacityOverrides.clear();
-          dimensionOverrides.clear();
-          presentationOverrides.clear();
-          declarativePresentation.clear();
-          declarativeStyles.clear();
-          deliveredLayouts.clear();
-          liveSpeech.clear();
-          lastFocusSpeech = undefined;
-          pendingCleanup.add(() => layoutTree.dispose());
-          pendingCleanup.add(() => options.text.dispose?.());
-          pendingCleanup.add(() => {
-            const errors: unknown[] = [];
-            for (const lease of new Set([...committedRasters, ...preparingRasters])) {
-              try {
-                lease.release();
-                committedRasters.delete(lease);
-                preparingRasters.delete(lease);
-              } catch (error) {
-                errors.push(error);
-              }
-            }
-            if (errors.length) throw errors[0];
-          });
-          pendingCleanup.add(() => options.textRaster?.dispose());
-        }
-        // One failing owner cannot prevent another owner from retiring. Only
-        // failed actions remain for a later unmount() call; successful cleanup
-        // is never replayed, including during reentrant provider callbacks.
-        for (const work of [...pendingCleanup]) attempt(work);
-      } finally {
-        unmounting = false;
-      }
-      if (failures.length) throw failures[0];
+      if (cleanup.busy || (lifetime.retired && cleanup.empty)) return;
+      cleanup.run((attempt) => {
+        if (lifetime.retired) return;
+        // Revoke host authority before React cleanup can reenter retirement.
+        // The renderer owns its one unmount attempt; provider/resource cleanup
+        // remains independently retryable if that attempt reports an error.
+        lifetime.retired = true;
+        lifetime.publication++;
+        focus.fence();
+        rasters.invalidate();
+        attempt(() => root.unmount(), false);
+        cleanup.add(releaseInput);
+        cleanup.add(releaseNavigation);
+        cleanup.add(releaseActivity);
+        cleanup.add(releaseEnvironment);
+        committed.placements.clear();
+        committed.placedTags.clear();
+        overrides.clear();
+        committed.deliveredLayouts.clear();
+        announcer.clear();
+        cleanup.add(() => layoutTree.dispose());
+        cleanup.add(() => options.text.dispose?.());
+        cleanup.add(() => rasters.releaseAll());
+        cleanup.add(() => options.textRaster?.dispose());
+      });
     },
     get mounted() {
       return root.mounted;

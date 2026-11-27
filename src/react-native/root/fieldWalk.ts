@@ -1,0 +1,520 @@
+import type { LayoutRect, LayoutStyle } from "../../layout/flexLayout";
+import { affineBounds, identityAffine, sceneWorld, type Affine } from "../../layout/affine";
+import { labelText, nativeInlineTextLines, nativeNodeFields } from "../../layout/nativeNodeFields";
+import type { PreparedFieldCache } from "../../layout/preparedFields";
+import { surfaceRadii } from "../../graphics/surfaces";
+import { gradientFields, type GradientSpec } from "../../graphics/gradient";
+import {
+  plainBackgroundLayout,
+  plainImageLayout,
+  type SceneTreeElement,
+} from "../../renderer/SceneRoot";
+import { RokuHostError, type SceneFields, type SceneValue } from "../../scene/sceneGraph.types";
+import type { AccessibilitySemantics } from "../accessibility";
+import type { NativePlacement } from "../nativeHostContext";
+import type { NativeRootOptions } from "../nativeRoot.types";
+import {
+  applyModalScope,
+  blockFocusOutsideModal,
+  contentTextReader,
+  paintedAbove,
+  resolveRelationships,
+  type ModalScope,
+} from "./accessibilityScope";
+import type { PlannedLayout } from "./layoutPass";
+import type { NativeOverrides } from "./nativeOverrides";
+import {
+  indexPlacementParents,
+  retainPlacementInputs,
+  sameFieldValue,
+  snapshotOf,
+  type CommittedPlacements,
+  type LayoutDelivery,
+  type PlacementWalk,
+} from "./placementWalk";
+import { acquireMask, acquireTextRaster, type RasterPass } from "./textRasters";
+
+export interface FieldContext {
+  readonly options: NativeRootOptions;
+  readonly committed: CommittedPlacements;
+  readonly overrides: NativeOverrides;
+  readonly preparedFields: PreparedFieldCache;
+  /** Native lines of inline paragraphs, read by the renderer during commit. */
+  readonly inlineLines: WeakMap<SceneTreeElement, readonly SceneFields[]>;
+}
+
+/** Native fields and placements planned for one commit. */
+export interface FieldPlan {
+  /** Planned fields; with `fieldBase`, only the changed ones. */
+  readonly fields: Map<SceneTreeElement, SceneFields>;
+  /** Committed fields that `fields` changes, for a sparse walk. */
+  readonly fieldBase?: Map<SceneTreeElement, SceneFields>;
+  /** Proposed placements; with `local`, only the changed ones. */
+  readonly placements: Map<string, NativePlacement>;
+  readonly local: boolean;
+  readonly callbacks: LayoutDelivery[];
+  /** Pending text and mask bitmaps that complete `fields`. */
+  readonly rasters: Promise<void>[];
+  /** The walk to retain once this commit is applied. */
+  readonly walk?: PlacementWalk;
+  /** The commit keeps the committed native tree's structure and order. */
+  readonly stableGeometry: boolean;
+}
+
+/**
+ * Plans native fields and placements from solved geometry. A walk that reuses
+ * the committed one visits only changed nodes and their ancestry; skipped
+ * descendants keep their fields and move their window bounds when an
+ * ancestor scrolled or changed its transform.
+ */
+export function planFields(
+  context: FieldContext,
+  tree: readonly SceneTreeElement[],
+  layout: PlannedLayout,
+  changes: ReadonlySet<SceneTreeElement> | undefined,
+  pass: RasterPass,
+): FieldPlan {
+  const { options, committed, overrides, preparedFields, inlineLines } = context;
+  const { rectangles, previous, incremental, canRetainWalk, entries, inputs, styleFor } = layout;
+  const prepareNode = preparedFields.begin(options.text);
+  const sparseWalk = !!incremental;
+  const bases = new Map<SceneTreeElement, SceneFields>();
+  const invalidatedBases = incremental?.changedBases;
+  const visited = previous ? new Set<SceneTreeElement>() : undefined;
+  const placementChanges = new Map<string, NativePlacement>();
+  if (previous && visited && changes) {
+    // A changed child's content can supply an ancestor's accessible
+    // name. Include the ancestry of every changed field and host prop.
+    const includeAncestry = (node: SceneTreeElement) => {
+      let current: SceneTreeElement | undefined = node;
+      while (current && !visited.has(current)) {
+        visited.add(current);
+        current = previous.parents.get(current)?.parent;
+      }
+    };
+    if (incremental) {
+      // React host props are current even when a sibling keeps its rectangle.
+      // Only content and paint changes need the placement walk.
+      for (const node of incremental.changedBases) includeAncestry(node);
+      for (const node of incremental.scrollChanges.keys()) includeAncestry(node);
+      for (const node of changes) {
+        if (node.props.layout === plainBackgroundLayout || node.props.layout === plainImageLayout)
+          continue;
+        const props = node.props.layout!;
+        const id = props.id as string;
+        const old = committed.placements.get(id)!;
+        const accessibility = props.accessibility as AccessibilitySemantics | undefined;
+        const focusable = node.props.fields?.focusable ?? props.focusable;
+        overrides.declareStyle(id, styleFor(node));
+        if (
+          accessibility?.label !== old.accessibility?.label ||
+          (typeof focusable === "boolean" ? focusable : undefined) !== old.focusable
+        ) {
+          includeAncestry(node);
+        } else {
+          placementChanges.set(id, {
+            ...old,
+            view: props.view as NativePlacement["view"],
+            nativeTag: props.nativeTag as NativePlacement["nativeTag"],
+            focusEvents: props.focusEvents as NativePlacement["focusEvents"],
+            focusTargets: props.focusTargets as NativePlacement["focusTargets"],
+            accessibility,
+          });
+        }
+      }
+    } else {
+      for (const node of changes) includeAncestry(node);
+      for (const [node, input] of entries) {
+        // Other providers may replace fonts or change metrics without
+        // a React mutation. Validate their normal field plans.
+        const fields = prepareNode(node, input.style, rectangles.get(node)!, input.text);
+        bases.set(node, fields);
+        if (fields !== previous.bases.get(node)) includeAncestry(node);
+      }
+    }
+  }
+  // A sparse walk writes only visited fields. The renderer uses the
+  // already-committed map for the rest and publishes its delta after writes.
+  let fieldBase = sparseWalk ? previous?.fields : undefined;
+  let fields = new Map<SceneTreeElement, SceneFields>(fieldBase ? undefined : previous?.fields);
+  const originalPlacements = sparseWalk ? committed.placements : undefined;
+  let next = sparseWalk
+    ? placementChanges
+    : new Map<string, NativePlacement>(previous ? committed.placements : undefined);
+  let modal: ModalScope | undefined;
+  const references: string[] = [];
+  const contentLabels = canRetainWalk
+    ? new Map<SceneTreeElement, string>(sparseWalk ? undefined : previous?.contentLabels)
+    : undefined;
+  if (!sparseWalk && visited && contentLabels)
+    for (const node of visited) contentLabels.delete(node);
+  const contentText = contentTextReader(
+    contentLabels,
+    sparseWalk
+      ? (entry) => (!visited?.has(entry) ? previous?.contentLabels.get(entry) : undefined)
+      : undefined,
+  );
+  const rasters: Promise<void>[] = [];
+  const callbacks: LayoutDelivery[] = [];
+  let lastBackground: SceneFields | undefined;
+  // A retained scroll changes world coordinates without changing the
+  // descendants' local fields, accessibility relationships or layout.
+  const relocate = (entry: SceneTreeElement, parentWorld: Affine) => {
+    if (entry.props.layout === plainBackgroundLayout || entry.props.layout === plainImageLayout)
+      return;
+    const id = entry.props.layout!.id as string;
+    const placement = next.get(id) ?? originalPlacements!.get(id)!;
+    const world = sceneWorld(parentWorld, previous!.fields.get(entry)!);
+    next.set(id, {
+      ...placement,
+      world,
+      global: affineBounds(world, placement.local.width, placement.local.height),
+    });
+    for (const child of entry.children) if (child.kind === "element") relocate(child, world);
+  };
+  const walk = (
+    entry: SceneTreeElement,
+    parentWorld: Affine,
+    parent?: LayoutRect,
+    parentAccessibilityHidden = false,
+    parentPointerHidden = false,
+    parentID?: string,
+    parentPaintPath: readonly number[] = [],
+    siblingIndex = 0,
+    parentVisible = true,
+    scrolled = false,
+  ) => {
+    if (visited && !visited.has(entry)) {
+      if (scrolled) relocate(entry, parentWorld);
+      return;
+    }
+    if (
+      parent &&
+      entry.type === "rectangle" &&
+      entry.props.layout === plainBackgroundLayout &&
+      entry.children.length === 0 &&
+      typeof entry.props.fields?.focusable !== "boolean"
+    ) {
+      const width = Math.max(0, parent.width),
+        height = Math.max(0, parent.height);
+      if (!lastBackground || lastBackground.width !== width || lastBackground.height !== height)
+        lastBackground = nativeNodeFields(entry, {}, { x: 0, y: 0, width, height }, options.text);
+      fields.set(entry, lastBackground);
+      return;
+    }
+    const paintPath = [...parentPaintPath, Number(styleFor(entry).zIndex ?? 0), siblingIndex];
+    const id = entry.props.layout?.id;
+    const declared = {
+      pointerEvents: entry.props.layout?.pointerEvents as string | undefined,
+      importantForAccessibility: entry.props.layout?.importantForAccessibility as
+        string | undefined,
+      accessibilityElementsHidden: entry.props.layout?.accessibilityElementsHidden as
+        boolean | undefined,
+    };
+    const presentation = overrides.presentation(typeof id === "string" ? id : undefined, declared);
+    const importance =
+      presentation?.importantForAccessibility ?? declared.importantForAccessibility;
+    const pointerEvents =
+      presentation?.pointerEvents ?? (entry.props.layout?.pointerEvents as string | undefined);
+    const pointerHidden =
+      parentPointerHidden || pointerEvents === "none" || pointerEvents === "box-none";
+    const pointerChildrenHidden =
+      parentPointerHidden || pointerEvents === "none" || pointerEvents === "box-only";
+    const visible = parentVisible && entry.hidden !== true && styleFor(entry).display !== "none";
+    const hideDescendants =
+      parentAccessibilityHidden ||
+      !visible ||
+      importance === "no-hide-descendants" ||
+      (presentation?.accessibilityElementsHidden ?? declared.accessibilityElementsHidden) === true;
+    const decoration = entry.props.layout?.decoration;
+    const thickness = Math.min(
+      Number(entry.props.layout?.thickness ?? 0),
+      decoration === "Top" || decoration === "Bottom"
+        ? (parent?.height ?? 0)
+        : (parent?.width ?? 0),
+    );
+    const border = decoration === "surface" ? Number(entry.props.layout?.border ?? 0) : 0;
+    const solvedRect =
+      entry.props.layout?.resource && parent
+        ? { x: 0, y: 0, width: parent.width, height: parent.height }
+        : decoration && parent
+          ? {
+              x: decoration === "Right" ? parent.width - thickness : border,
+              y: decoration === "Bottom" ? parent.height - thickness : border,
+              width:
+                decoration === "Left" || decoration === "Right"
+                  ? thickness
+                  : Math.max(0, parent.width - 2 * border),
+              height:
+                decoration === "Top" || decoration === "Bottom"
+                  ? thickness
+                  : Math.max(0, parent.height - 2 * border),
+            }
+          : rectangles.get(entry)!;
+    const focusable = entry.props.fields?.focusable ?? entry.props.layout?.focusable;
+    const base =
+      bases.get(entry) ??
+      (sparseWalk && !invalidatedBases?.has(entry) ? previous?.bases.get(entry) : undefined) ??
+      prepareNode(
+        entry,
+        styleFor(entry),
+        solvedRect,
+        sparseWalk
+          ? entry.type === "label"
+            ? labelText(entry)
+            : undefined
+          : inputs.get(entry)?.text,
+        entry.type === "label" ? layout.measuredLabels.get(entry) : undefined,
+      );
+    if (canRetainWalk) bases.set(entry, base);
+    const native: Record<string, SceneValue> = {
+      ...base,
+      ...(typeof focusable === "boolean" ? { focusable } : {}),
+    };
+    const scrollTranslation = entry.props.layout?.scrollTranslation as
+      readonly [number, number] | undefined;
+    let rect = solvedRect;
+    if (
+      scrollTranslation &&
+      visible &&
+      !layout.scrollPositionedByYoga?.has(entry) &&
+      (scrollTranslation[0] || scrollTranslation[1])
+    ) {
+      const [x, y] = scrollTranslation;
+      rect = {
+        ...solvedRect,
+        x: Math.fround(solvedRect.x + Math.fround(x)),
+        y: Math.fround(solvedRect.y + Math.fround(y)),
+      };
+      const translation = native.translation as readonly number[];
+      native.translation = [
+        translation[0] + (rect.x - solvedRect.x),
+        translation[1] + (rect.y - solvedRect.y),
+      ];
+    }
+    if (entry.type === "inlineText")
+      inlineLines.set(entry, nativeInlineTextLines(entry, styleFor(entry), rect, options.text));
+    // Measurements describe the semantic view's transformed bounds, not
+    // a text raster's extra shadow pixels or a mask's internal geometry.
+    const world = sceneWorld(parentWorld, native);
+    if (
+      entry.type !== "multiStyleLabel" &&
+      entry.type !== "inlineText" &&
+      entry.props.layout?.textRaster &&
+      rect.width > 0 &&
+      rect.height > 0
+    ) {
+      const preparation = acquireTextRaster(
+        options,
+        pass,
+        entry,
+        styleFor(entry),
+        inputs.get(entry)?.text ?? "",
+        rect,
+        native,
+      );
+      rasters.push(preparation);
+      // A later walk failure can bypass the normal raster join.
+      void preparation.catch(() => undefined);
+    }
+    if (entry.type === "effect" && entry.props.layout?.radiusStyle) {
+      const inset = Number(entry.props.layout?.insetBorder ?? 0);
+      native.borderRadius = surfaceRadii(
+        entry.props.layout.radiusStyle as LayoutStyle,
+        rect.width + 2 * inset,
+        rect.height + 2 * inset,
+      ).map((radius) => Math.max(0, radius - inset));
+    }
+    if (entry.type === "effect" && entry.props.layout?.gradient)
+      Object.assign(
+        native,
+        gradientFields(entry.props.layout.gradient as GradientSpec, rect.width, rect.height),
+      );
+    if (entry.type === "maskGroup" && parent && entry.props.layout?.composedMask) {
+      const preparation = acquireMask(
+        options,
+        pass,
+        entry.props.layout.radiusStyle as LayoutStyle,
+        rect,
+        native,
+      );
+      rasters.push(preparation);
+      void preparation.catch(() => undefined);
+    }
+    if (entry.type === "maskGroup" && parent && entry.props.layout?.corner != null) {
+      const corner = Number(entry.props.layout?.corner),
+        radius = surfaceRadii(
+          entry.props.layout?.radiusStyle as LayoutStyle,
+          rect.width,
+          rect.height,
+        )[corner];
+      native.maskSize = [(257 * radius) / 256, (257 * radius) / 256];
+      native.maskOffset = [
+        corner === 1 || corner === 2 ? rect.width - radius : 0,
+        corner === 2 || corner === 3 ? rect.height - radius : 0,
+      ];
+      // A zero-radius corner samples the opaque clamped half-plane.
+      // Keep its bitmap loaded so later radius changes preserve readiness.
+      if (!radius)
+        native.maskOffset = [
+          corner === 1 || corner === 2 ? rect.width + 257 : -rect.width - 257,
+          corner === 2 || corner === 3 ? rect.height + 257 : -rect.height - 257,
+        ];
+    }
+    if (entry.props.layout?.maskReadiness != null)
+      native.visible = entry.props.layout.maskReadiness === true;
+    // pointerEvents controls touch hit testing, not non-touch/TV focus.
+    if (!visible && native.focusable === true) native.focusable = false;
+    // A retained walk skips unchanged descendants. When this node's own
+    // transform changed, their world bounds still move with it.
+    const before = previous?.fields.get(entry);
+    const moved =
+      !!previous &&
+      (!before ||
+        !sameFieldValue(before.translation, native.translation) ||
+        !sameFieldValue(before.scale, native.scale) ||
+        !sameFieldValue(before.rotation, native.rotation) ||
+        !sameFieldValue(before.scaleRotateCenter, native.scaleRotateCenter));
+    fields.set(entry, native);
+    if (typeof id === "string") {
+      const global = affineBounds(world, rect.width, rect.height);
+      const existing = next.get(id) ?? originalPlacements?.get(id);
+      if (existing && (!previous || existing.handle !== entry.handle))
+        throw new RokuHostError("C03_VIEW_ID", `Duplicate native view identity ${id}`);
+      const accessibility = entry.props.layout?.accessibility as AccessibilitySemantics | undefined;
+      if (accessibility && (accessibility.labelledBy.length || accessibility.describedBy.length))
+        references.push(id);
+      if (accessibility?.modal && !hideDescendants && !entry.hidden) {
+        if (!modal || paintedAbove(paintPath, modal.paintPath)) modal = { id, paintPath };
+      }
+      next.set(id, {
+        parentID,
+        visible,
+        modalBlocked: false,
+        focusable: typeof native.focusable === "boolean" ? native.focusable : undefined,
+        view: entry.props.layout?.view as NativePlacement["view"],
+        focusEvents: entry.props.layout?.focusEvents as NativePlacement["focusEvents"],
+        local: rect,
+        global,
+        accessibilityHidden:
+          entry.hidden ||
+          hideDescendants ||
+          importance === "no" ||
+          entry.props.layout?.accessible === false,
+        accessibility,
+        accessibilityLabel: accessibility?.label ?? contentText(entry),
+        pointerEvents: pointerHidden ? "none" : pointerEvents,
+        world,
+        handle: entry.handle,
+        node: entry,
+        nativeTag: entry.props.layout?.nativeTag as number | undefined,
+        focusTargets: entry.props.layout?.focusTargets as NativePlacement["focusTargets"],
+      });
+      const callback = entry.props.layout?.onLayout;
+      if (typeof callback === "function")
+        callbacks.push({ id, rect, callback: callback as (event: unknown) => void });
+    }
+    if (
+      entry.type !== "label" &&
+      entry.type !== "multiStyleLabel" &&
+      entry.type !== "inlineText" &&
+      !entry.props.layout?.textRaster
+    )
+      for (const [index, child] of entry.children.entries())
+        if (child.kind === "element")
+          walk(
+            child,
+            world,
+            rect,
+            hideDescendants,
+            pointerChildrenHidden,
+            typeof id === "string" ? id : parentID,
+            paintPath,
+            index,
+            visible,
+            scrolled || moved || !!incremental?.scrollChanges.has(entry),
+          );
+  };
+  for (const [index, entry] of tree.entries())
+    walk(entry, identityAffine, undefined, false, false, undefined, [], index);
+  // Cross-tree accessibility passes use the complete proposed layout.
+  const local = !!originalPlacements && !modal && references.length === 0;
+  if (originalPlacements && !local) {
+    const complete = new Map(originalPlacements);
+    for (const [id, placement] of next) complete.set(id, placement);
+    next = complete;
+  }
+  if (modal) applyModalScope(next, modal);
+  if (references.length) resolveRelationships(next, references);
+  if (fieldBase && modal) {
+    const complete = new Map(fieldBase);
+    for (const [entry, native] of fields) complete.set(entry, native);
+    fields = complete;
+    fieldBase = undefined;
+  }
+  if (modal) blockFocusOutsideModal(fields, next, modal);
+  const plan = { fields, placements: next, local, callbacks, rasters };
+  if (rasters.length) return { ...plan, stableGeometry: false };
+  let retainedWalk: PlacementWalk | undefined;
+  if (canRetainWalk) {
+    const parents =
+      previous?.parents ?? indexPlacementParents(fields, !!options.text.preparedFieldFont);
+    if (parents)
+      retainedWalk = {
+        rectangles,
+        viewport: { ...options.viewport },
+        snapshots: incremental
+          ? previous!.snapshots
+          : new Map(
+              entries.map(([element]) => [
+                element,
+                (previous && !layout.restyled!.has(element) && previous.snapshots.get(element)) ||
+                  snapshotOf(element),
+              ]),
+            ),
+        callbacks,
+        fields: fieldBase ?? fields,
+        bases: sparseWalk ? previous!.bases : bases,
+        parents,
+        contentLabels: sparseWalk ? previous!.contentLabels : contentLabels!,
+        local: incremental
+          ? {
+              bases,
+              labels: contentLabels!,
+              visited: visited!,
+              scrollChanges: incremental.scrollChanges,
+              snapshots: new Map(
+                [...incremental.restyled].map((element) => [element, snapshotOf(element)]),
+              ),
+            }
+          : undefined,
+        retained: sparseWalk
+          ? previous?.retained
+          : retainPlacementInputs(
+              entries.map(([element, input]) => [element, input.style] as const),
+              bases,
+              preparedFields,
+              options.text,
+            ),
+      };
+  }
+  return {
+    ...plan,
+    fieldBase,
+    walk: retainedWalk,
+    stableGeometry: !!previous && !!changes,
+  };
+}
+
+/** Merge a sparse walk's changes into the committed walk it extended. */
+export function applyRetainedWalk(walk: PlacementWalk): void {
+  if (!walk.local) return;
+  const { bases, labels, visited, scrollChanges, snapshots } = walk.local;
+  for (const [node, snapshot] of snapshots) walk.snapshots.set(node, snapshot);
+  if (scrollChanges)
+    for (const [node, scroll] of scrollChanges) Object.assign(walk.parents.get(node)!, scroll);
+  for (const [node, fields] of bases) walk.bases.set(node, fields);
+  for (const node of visited) walk.contentLabels.delete(node);
+  for (const [node, label] of labels) walk.contentLabels.set(node, label);
+  walk.local = undefined;
+}
