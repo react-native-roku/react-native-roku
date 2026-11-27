@@ -37,6 +37,8 @@ function openTextSocket(request as Dynamic, port as Object) as Dynamic
     if request.type <> "open" or not isSocketString(request.url) or not isSocketString(request.protocol) then return invalid
     if left(request.url, 6) <> "wss://" or len(request.url) > 2048 then return invalid
     if len(request.protocol) < 1 or len(request.protocol) > 128 then return invalid
+    ' roWebSocket is newer than the component list in the pinned BrighterScript.
+    ' bs:disable-next-line: 1129
     socket = CreateObject("roWebSocket")
     if socket = invalid then return invalid
     socket.SetMessagePort(port)
