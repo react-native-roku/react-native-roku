@@ -62,17 +62,14 @@ export function inspectPublicApi(root) {
       if (!expected) continue;
       if (group !== "peerDependencies" && version !== expected)
         failures.push(`Upgrade coordinated cohort ${name}: expected ${expected}, found ${version}`);
-      if (
-        group === "peerDependencies" &&
-        (![`~${expected}`, `^${expected}`].includes(version) || !acceptsVersion(version, expected))
-      )
+      if (group !== "peerDependencies") continue;
+      if (![`~${expected}`, `^${expected}`].includes(version) || !acceptsVersion(version, expected))
         failures.push(
           `Anchor peer range ${name} at the coordinated cohort: expected ~${expected} or ^${expected}, found ${version}`,
         );
+      if (manifest.devDependencies?.[name] !== expected)
+        failures.push(`Test peer ${name} with the coordinated cohort version ${expected}`);
     }
-  for (const name of Object.keys(manifest.peerDependencies ?? {}))
-    if (manifest.devDependencies?.[name] !== toolchain.packages[name])
-      failures.push(`Test peer ${name} with the coordinated cohort version`);
   return {
     status: failures.length ? "failed" : "passed",
     exports: Object.keys(catalog.exports).length,
