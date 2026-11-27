@@ -9,8 +9,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { describe, expect, it } from "vitest";
-import { createSceneRoot, type SceneHandle } from "./SceneRoot";
+import { describe, expect, it, vi } from "vitest";
+import { createPreparedSceneRoot, createSceneRoot, type SceneHandle } from "./SceneRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 describe("P01 React to SceneGraph host contracts (host evidence)", () => {
@@ -193,5 +193,51 @@ describe("P01 React to SceneGraph host contracts (host evidence)", () => {
     releases[2]();
     await Promise.resolve();
     expect(port.nodes.size).toBe(1);
+  });
+
+  describe("deferred handlers", () => {
+    it("runs every after callback when one throws, then rethrows the first error", () => {
+      const root = createPreparedSceneRoot(new RecordingSceneGraph());
+      const order: string[] = [];
+      root.runDeferred(
+        () => order.push("work 1"),
+        () => {
+          order.push("after 1");
+          throw new Error("first");
+        },
+      );
+      root.runDeferred(
+        () => order.push("work 2"),
+        () => {
+          order.push("after 2");
+          throw new Error("second");
+        },
+      );
+      root.runDeferred(
+        () => order.push("work 3"),
+        () => order.push("after 3"),
+      );
+      expect(() => root.settleDeferred()).toThrow("first");
+      expect(order).toEqual(["work 1", "work 2", "work 3", "after 1", "after 2", "after 3"]);
+      // Nothing is left waiting, so a second settle neither repeats nor throws.
+      root.settleDeferred();
+      expect(order).toHaveLength(6);
+    });
+
+    it("still runs the after callbacks when the render itself throws", () => {
+      const root = createPreparedSceneRoot(new RecordingSceneGraph());
+      const after = vi.fn();
+      let fail: (value: boolean) => void = () => undefined;
+      function Screen() {
+        const [failing, setFailing] = useState(false);
+        fail = setFailing;
+        if (failing) throw new Error("render failed");
+        return createElement("group");
+      }
+      root.render(createElement(Screen));
+      root.runDeferred(() => fail(true), after);
+      expect(() => root.settleDeferred()).toThrow("render failed");
+      expect(after).toHaveBeenCalledTimes(1);
+    });
   });
 });

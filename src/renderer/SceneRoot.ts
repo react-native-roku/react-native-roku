@@ -996,15 +996,26 @@ export function createPreparedSceneRoot(
     // A running handler goes on collecting into the same wait: only what it
     // has made so far renders now, and the rest renders when it returns.
     if (!insideHandler) deferred = undefined;
-    try {
+    // Every callback runs even if an earlier one throws: the `after` callbacks
+    // include the replay of queued remote keys, which must not be lost. The
+    // first error is rethrown once everything has run.
+    let failure: { error: unknown } | undefined;
+    const attempt = (work: () => void) => {
+      try {
+        work();
+      } catch (error) {
+        failure ??= { error };
+      }
+    };
+    attempt(() => {
       if (mounted) flush();
-    } finally {
-      // React's own scheduled work must run, or it would wait for it forever.
-      // Running it can queue more, and the array stays in use by a handler
-      // that is still running, so empty it in place until nothing is left.
-      while (waiting.held.length) for (const callback of waiting.held.splice(0)) callback();
-      if (!insideHandler) for (const callback of waiting.after.splice(0)) callback();
-    }
+    });
+    // React's own scheduled work must run, or it would wait for it forever.
+    // Running it can queue more, and the array stays in use by a handler
+    // that is still running, so empty it in place until nothing is left.
+    while (waiting.held.length) for (const callback of waiting.held.splice(0)) attempt(callback);
+    if (!insideHandler) for (const callback of waiting.after.splice(0)) attempt(callback);
+    if (failure) throw failure.error;
   };
   /**
    * Render the waiting updates from a microtask queued after the handlers ran.
