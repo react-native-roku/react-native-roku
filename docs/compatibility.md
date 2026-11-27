@@ -263,6 +263,10 @@ without an ellipsis, rather than clipping a glyph at the edge. Nested styled
 text always truncates at the tail. Changing only the mode remounts the native
 label.
 
+Text rasters sample whole-pixel shadows directly and use bilinear sampling
+for fractional offsets. The PNG writer keeps every scanline byte, encodes long
+transparent runs with fixed-Huffman DEFLATE matches and stores the rest.
+
 ## Text preparation failure
 
 A failed raster preparation releases its own successful sibling leases
