@@ -9,9 +9,8 @@ import "@formatjs/intl-datetimeformat/polyfill.js";
 import { shouldPolyfill as shouldPolyfillCollator } from "@formatjs/intl-collator/should-polyfill.js";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
-// Upstream locale/collation modules decode data before checking native support.
-// Keep those modules lazy so a native host preserves its constructors without
-// allocating fallback tables. A missing runtime receives the same full data.
+// Upstream locale modules decode data before checking native support. Load
+// those tables only when the selected formatter needs them.
 const dateTimeFormat = Intl.DateTimeFormat as typeof Intl.DateTimeFormat & {
   readonly __addLocaleData?: unknown;
 };
@@ -19,7 +18,25 @@ if (typeof dateTimeFormat.__addLocaleData === "function") {
   require("@formatjs/intl-datetimeformat/locale-data/en.js");
   require("@formatjs/intl-datetimeformat/add-golden-tz.js");
 }
-if (shouldPolyfillCollator()) require("@formatjs/intl-collator/polyfill.js");
+if (shouldPolyfillCollator()) {
+  // Keep the complete pinned collation data off the boot path until a caller
+  // actually reads the constructor. Preserve a native or caller-provided value.
+  const intl = Intl;
+  let fallback: (typeof import("@formatjs/intl-collator"))["Collator"] | undefined;
+  const setCollator = (value: unknown) => {
+    Object.defineProperty(intl, "Collator", { configurable: true, writable: true, value });
+  };
+  Object.defineProperty(intl, "Collator", {
+    configurable: true,
+    get() {
+      fallback ??= (require("@formatjs/intl-collator") as typeof import("@formatjs/intl-collator"))
+        .Collator;
+      if (Object.getOwnPropertyDescriptor(intl, "Collator")?.configurable) setCollator(fallback);
+      return fallback;
+    },
+    set: setCollator,
+  });
+}
 
 // Roku names that are not IANA identifiers; standard aliases pass through the
 // formatter's own validation. Never infer a zone from a model or current offset.
