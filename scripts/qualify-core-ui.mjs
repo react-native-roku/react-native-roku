@@ -1,17 +1,45 @@
+// Compare the shared core UI fixture (examples/minimal/src/coreUiFixture.tsx)
+// between the Roku Canvas preview and React Native Web in Chromium.
+//
+//   node scripts/qualify-core-ui.mjs [--archive=FILE.tgz] [--output=NEW_DIRECTORY] [--keep]
+//     Packs this checkout (or uses --archive), generates a Roku app from it and a
+//     React Native Web app, serves both on free loopback ports, compares them and
+//     stops the servers. This is what `pnpm test:parity` runs.
+//   node scripts/qualify-core-ui.mjs ROKU_URL RN_WEB_URL NEW_OUTPUT
+//     Compares two servers you started yourself.
+//   node scripts/qualify-core-ui.mjs --native-stills NEW_OUTPUT STATE0.jpg STATE1.jpg STATE2.jpg
+//     Scores Roku developer-installer screenshots with the same probes.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { openTestBrowser, until } from "./browserHarness.mjs";
+import { prepareQualificationRun } from "./qualificationRun.mjs";
 
+const packageRoot = resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
 const nativeStills = args[0] === "--native-stills";
-const output = nativeStills ? args[1] : args[2];
-if (args.length !== (nativeStills ? 5 : 3))
+const serve = !nativeStills && (args.length === 0 || args.every((arg) => arg.startsWith("--")));
+const option = (name) =>
+  args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) || undefined;
+if (!serve && args.length !== (nativeStills ? 5 : 3))
   throw Error(
-    "Usage: qualify-core-ui.mjs ROKU_URL RN_WEB_URL NEW_OUTPUT, or --native-stills NEW_OUTPUT STATE0.jpg STATE1.jpg STATE2.jpg",
+    "Usage: qualify-core-ui.mjs [--archive=FILE.tgz] [--output=NEW_DIRECTORY], ROKU_URL RN_WEB_URL NEW_OUTPUT, " +
+      "or --native-stills NEW_OUTPUT STATE0.jpg STATE1.jpg STATE2.jpg",
   );
+const output = resolve(
+  serve
+    ? (option("output") ??
+        resolve(packageRoot, ".local/parity", new Date().toISOString().replaceAll(":", "-")))
+    : nativeStills
+      ? args[1]
+      : args[2],
+);
+mkdirSync(dirname(output), { recursive: true });
 mkdirSync(output);
 
 // Logical viewport coordinates, at scale 1. Single-pixel samples isolate the stroke and mask from
@@ -205,12 +233,160 @@ function observeNative(paths) {
   return { states };
 }
 
+// Versions documented for the React Native Web reference in docs/qualification.md.
+const webDependencies = {
+  react: "19.2.8",
+  "react-dom": "19.2.8",
+  "react-native-web": "0.21.2",
+};
+const launcher = (mount) => `import { CoreUiFixture } from "./coreUiFixture";
+${mount === "dom" ? 'import { createRoot } from "react-dom/client";\n' : ""}
+// A stable callback, so the fixture's effects run once per real change.
+const events: string[] = [];
+(globalThis as { __CORE_UI_EVENTS__?: string[] }).__CORE_UI_EVENTS__ = events;
+const record = (event: string) => {
+  events.push(event);
+};
+${
+  mount === "dom"
+    ? 'createRoot(document.getElementById("root")!).render(<CoreUiFixture left={96} top={64} onEvent={record} />);'
+    : "export default function App() {\n  return <CoreUiFixture left={96} top={64} onEvent={record} />;\n}"
+}
+`;
+
+/**
+ * Generate a Roku app from the archive and a React Native Web app with the same
+ * fixture, and serve both on free loopback ports.
+ */
+async function startParityServers(archiveOption) {
+  const work = prepareQualificationRun({ projectRoot: packageRoot, label: "parity" });
+  const run = (command, commandArgs, cwd) => {
+    const result = spawnSync(command, commandArgs, {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, CI: "1" },
+    });
+    if (result.error) throw result.error;
+    if (result.status !== 0)
+      throw Error(`${command} ${commandArgs.join(" ")} failed\n${result.stdout}\n${result.stderr}`);
+    return result.stdout;
+  };
+  const fixture = resolve(packageRoot, "examples/minimal/src/coreUiFixture.tsx");
+  const archive = resolve(archiveOption ?? join(work, "runtime.tgz"));
+  if (!archiveOption) run("pnpm", ["pack", "--out", archive], packageRoot);
+  console.log(`Generating the Roku app from ${archive}`);
+  const unpacked = join(work, "unpacked");
+  mkdirSync(unpacked);
+  run("tar", ["-xzf", archive, "-C", unpacked], work);
+  const app = join(work, "roku-app");
+  run(
+    process.execPath,
+    [join(unpacked, "package/bin/react-native-roku.mjs"), "init", app, `--package=file:${archive}`],
+    work,
+  );
+  run("pnpm", ["install", "--prefer-offline", "--ignore-scripts"], app);
+  copyFileSync(fixture, join(app, "src/coreUiFixture.tsx"));
+  writeFileSync(join(app, "src/App.tsx"), launcher("roku"));
+  const appRequire = createRequire(join(app, "package.json"));
+  const { createRokuProjectDevServer } = await import(
+    pathToFileURL(appRequire.resolve("react-native-roku/build/project")).href
+  );
+  const roku = await createRokuProjectDevServer(app, { port: 0 });
+  let web;
+  try {
+    const built = roku.snapshot();
+    if (built.state !== "ready") throw Error(`The Roku preview did not build: ${built.error}`);
+
+    console.log("Building the React Native Web reference");
+    const webRoot = join(work, "web");
+    mkdirSync(join(webRoot, "src"), { recursive: true });
+    writeFileSync(
+      join(webRoot, "package.json"),
+      JSON.stringify({ name: "core-ui-web", private: true, dependencies: webDependencies }),
+    );
+    run(
+      "pnpm",
+      ["install", "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile"],
+      webRoot,
+    );
+    copyFileSync(fixture, join(webRoot, "src/coreUiFixture.tsx"));
+    writeFileSync(join(webRoot, "src/index.tsx"), launcher("dom"));
+    const dist = join(webRoot, "dist");
+    mkdirSync(dist);
+    // The starter's Inter 400 bytes, from the generated Roku app.
+    copyFileSync(
+      appRequire.resolve("@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"),
+      join(dist, "Inter_400Regular.ttf"),
+    );
+    const { build } = await import("esbuild");
+    await build({
+      absWorkingDir: webRoot,
+      entryPoints: [join(webRoot, "src/index.tsx")],
+      outfile: join(dist, "app.js"),
+      bundle: true,
+      format: "iife",
+      platform: "browser",
+      jsx: "automatic",
+      alias: { "react-native": "react-native-web" },
+      define: { "process.env.NODE_ENV": '"production"' },
+      logLevel: "warning",
+    });
+    writeFileSync(
+      join(dist, "index.html"),
+      '<!doctype html><html><head><meta charset="utf-8"><title>Core UI on React Native Web</title>' +
+        "<style>@font-face{font-family:Inter;src:url(/Inter_400Regular.ttf)}html,body{margin:0;background:#101014}</style>" +
+        '</head><body><div id="root"></div><script src="/app.js"></script></body></html>',
+    );
+    const types = { ".html": "text/html", ".js": "text/javascript", ".ttf": "font/ttf" };
+    web = createServer((request, response) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      const file = resolve(dist, "." + (path === "/" ? "/index.html" : path));
+      if (!file.startsWith(dist + sep) || !types[extname(file)]) {
+        response.writeHead(404).end();
+        return;
+      }
+      try {
+        const body = readFileSync(file);
+        response.writeHead(200, { "Content-Type": types[extname(file)] }).end(body);
+      } catch {
+        response.writeHead(404).end();
+      }
+    });
+    await new Promise((done) => web.listen(0, "127.0.0.1", done));
+  } catch (error) {
+    await roku.close();
+    throw error;
+  }
+  return {
+    rokuUrl: roku.url,
+    webUrl: `http://127.0.0.1:${web.address().port}/`,
+    archiveSha256: digest(readFileSync(archive)),
+    webDependencies,
+    async close() {
+      web.closeAllConnections();
+      await new Promise((done) => web.close(done));
+      await roku.close();
+    },
+  };
+}
+
+let servers;
+if (serve) servers = await startParityServers(option("archive"));
 const observations = nativeStills
   ? [Promise.resolve().then(() => observeNative(args.slice(2)))]
-  : [observe("roku-canvas", args[0]), observe("react-native-web", args[1])];
-const results = (await Promise.allSettled(observations)).map((result) =>
-  result.status === "fulfilled" ? result.value : { error: String(result.reason) },
-);
+  : [
+      observe("roku-canvas", servers?.rokuUrl ?? args[0]),
+      observe("react-native-web", servers?.webUrl ?? args[1]),
+    ];
+let results;
+try {
+  results = (await Promise.allSettled(observations)).map((result) =>
+    result.status === "fulfilled" ? result.value : { error: String(result.reason) },
+  );
+} finally {
+  await servers?.close();
+}
 const passed = results.every(
   (result) =>
     result.states?.length === 3 &&
@@ -220,6 +396,10 @@ const report = {
   status: passed ? "passed" : "failed",
   scope: nativeStills ? "installer still pixels" : "chromium comparison",
   viewport: { width, height, scale: 1 },
+  ...(servers && {
+    archiveSha256: servers.archiveSha256,
+    reactNativeWeb: servers.webDependencies,
+  }),
   results,
 };
 writeFileSync(resolve(output, "core-ui.json"), JSON.stringify(report, null, 2) + "\n", {
@@ -235,4 +415,5 @@ for (const result of results) {
         );
     }
 }
+console.log(`Core UI comparison ${report.status}. Report: ${resolve(output, "core-ui.json")}`);
 if (!passed) process.exitCode = 1;
