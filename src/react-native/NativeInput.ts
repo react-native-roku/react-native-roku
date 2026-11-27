@@ -228,7 +228,6 @@ export class NativeInput {
       if (this.renderer === batch) {
         this.renderer = undefined;
         this.deferredRenderer = undefined;
-        this.deferredRenderer = undefined;
       }
     };
   }
