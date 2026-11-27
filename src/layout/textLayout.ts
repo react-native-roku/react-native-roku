@@ -121,7 +121,7 @@ export function layoutText(
   maxWidth = Infinity,
   numberOfLines = 0,
   ellipsizeMode: EllipsizeMode = "tail",
-  reuseSoon = false,
+  reuseSoon?: boolean,
 ): TextLayout {
   const cache = metrics.paragraphs;
   if (!cache || typeof text !== "string" || text.length > cacheableParagraphLength)

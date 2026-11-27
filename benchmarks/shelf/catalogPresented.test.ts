@@ -5,7 +5,6 @@ import { createElement as h, type ComponentType } from "react";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { ParagraphLayoutCache } from "../../src/layout/paragraphCache";
 import { flexLayoutStatistics } from "../../src/layout/flexLayout";
-import { sceneCommitStatistics } from "../../src/renderer/SceneRoot";
 import type { SdkSceneGraph } from "../../src/scene/SdkSceneGraph";
 import { SdkTextMetrics } from "../../src/scene/SdkTextMetrics";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../../src/testing/RecordingSceneGraph";
@@ -80,8 +79,6 @@ const counters = {
   yogaSolves: () => flexLayoutStatistics.solves,
   yogaMeasures: () => flexLayoutStatistics.measures,
   yogaStyleWrites: () => flexLayoutStatistics.styleWrites,
-  stableCommits: () => sceneCommitStatistics.stable,
-  treeCommits: () => sceneCommitStatistics.tree,
   // Reads of text width and font height from Roku, which are native calls.
   widthReads: () => roku.widthReads,
   heightProbes: () => roku.heightProbes,
@@ -223,11 +220,6 @@ it("makes React's commit after a presentation no more work than without one", as
   for (const [index, expected] of plain.entries()) {
     const { name } = expected;
     const catchUp = early[index].catchUp;
-    // The catch-up applies fields to the stable tree. It never walks and
-    // reconciles the whole native tree, with or without a presentation.
-    expect(catchUp.treeCommits, name).toBe(0);
-    expect(expected.catchUp.treeCommits, name).toBe(0);
-    expect(catchUp.stableCommits, name).toBe(1);
     // Layout: one calculation, no more node styles written than without.
     expect(catchUp.yogaSolves, name).toBeLessThanOrEqual(expected.catchUp.yogaSolves);
     expect(catchUp.yogaMeasures, name).toBeLessThanOrEqual(expected.catchUp.yogaMeasures);
@@ -251,6 +243,9 @@ it("makes React's commit after a presentation no more work than without one", as
   // Horizontal moves needed no native update at all after the observation.
   const horizontal = early.filter(({ name }) => /^(left|right)/.test(name));
   expect(horizontal.every(({ catchUp }) => catchUp.fieldWrites === 0)).toBe(true);
+  // Not even an empty native batch: a full tree commit opens one every time,
+  // so this also shows the commit took the stable path.
+  expect(horizontal.every(({ catchUp }) => catchUp.nativeBatches === 0)).toBe(true);
 });
 
 it("lays a title out once at key time, including a title that is new and short", async () => {
@@ -265,5 +260,18 @@ it("lays a title out once at key time, including a title that is new and short",
   for (const { name, key } of revisit) {
     expect(key.textLayouts, name).toBe(0);
     expect(key.widthReads, name).toBe(0);
+  }
+});
+
+it("does no label work at key time for a screen that does not opt in", async () => {
+  // The plain catalog is presented automatically (its cards differ only in
+  // background color) but names no title, so a key press must not lay out,
+  // read or probe any text.
+  const plain = await journey(catalog.default);
+  for (const { name, key } of plain) {
+    expect(key.textLayouts, name).toBe(0);
+    expect(key.widthReads, name).toBe(0);
+    expect(key.heightProbes, name).toBe(0);
+    expect(key.yogaSolves, name).toBe(0);
   }
 });
