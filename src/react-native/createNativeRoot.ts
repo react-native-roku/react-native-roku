@@ -1972,25 +1972,29 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
             if (retired || generation !== publication) return;
             liveSpeech.set(id, { handle: placement.handle, text: message });
           }
-          for (const { id, rect, callback } of callbacks) {
-            if (retired || generation !== publication) return;
-            const old = deliveredLayouts.get(id)?.local;
-            if (!sameRect(old, rect)) {
+          // Deliver every changed layout of this publication in one synchronous
+          // React batch, so state updates from N callbacks commit (and lay out)
+          // once instead of once per callback.
+          const due = callbacks.filter(
+            ({ id, rect }) => !sameRect(deliveredLayouts.get(id)?.local, rect),
+          );
+          if (!due.length || retired || generation !== publication) return;
+          root.runSync(() => {
+            for (const { id, rect, callback } of due) {
+              if (retired || generation !== publication) return;
               deliveredLayouts.set(id, placements.get(id)!);
-              root.runSync(() =>
-                callback({
-                  nativeEvent: {
-                    layout: {
-                      x: rect.x,
-                      y: rect.y,
-                      width: rect.width,
-                      height: rect.height,
-                    },
+              callback({
+                nativeEvent: {
+                  layout: {
+                    x: rect.x,
+                    y: rect.y,
+                    width: rect.width,
+                    height: rect.height,
                   },
-                }),
-              );
+                },
+              });
             }
-          }
+          });
         })
         .catch((error) => {
           options.onError?.(error instanceof Error ? error : new Error(String(error)), "uncaught");

@@ -233,7 +233,7 @@ describe("native scrolling and keyed windows", () => {
       expect(scene.listenerCount).toBe(0);
     },
   );
-  it("delivers child layouts after a synchronous parent resize supersedes the first callback batch", async () => {
+  it("batches parent and child layouts, then delivers the child layout changed by the parent resize", async () => {
     const scene = new RecordingSceneGraph(),
       root = createNativeRoot(scene, {
         text,
@@ -261,7 +261,9 @@ describe("native scrolling and keyed windows", () => {
     }
     root.render(createElement(Resizing));
     await settle(root);
-    expect(delivered).toEqual([300]);
+    // One publication delivers both callbacks in one React batch. The parent's
+    // resize commits afterwards and the child then receives its new width.
+    expect(delivered).toEqual([200, 300]);
     root.unmount();
   });
   it("queues scroll requests until measurements exist, clamps to real content, and measures translated children", async () => {
