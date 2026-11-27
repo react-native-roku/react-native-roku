@@ -305,6 +305,10 @@ reconciler and scheduler move together; all SDK packages share one reviewed
 version. NativeWind/CSS interop/Tailwind and Yoga have explicit upgrade groups.
 Dependabot proposes grouped changes; do not auto-merge upgrades. Update the
 cohort, templates, adapters, inventory and conformance evidence together.
+Dependencies, development dependencies and the template use exact cohort
+versions. The React and esbuild peer ranges start at the cohort version (`~` and
+`^`), and `doctor` accepts any version inside them; package checks reject a peer
+range that is not anchored at the cohort.
 
 Before 1.0, a breaking public contract increments the minor version; patch
 releases preserve the documented subset. Record changes in `CHANGELOG.md`.

@@ -78,6 +78,22 @@ Because the adapter paths point at declarations, bundle frontend code with
 `rokuPlugin` or `withRoku`. A bundler that applies tsconfig `paths` on its own
 would find declaration files instead of code.
 
+## Dependencies
+
+`react` and `esbuild` are peer dependencies with ranges that start at the tested
+versions: React `~19.2.8` (the bundled reconciler pairs with React 19.2) and
+esbuild `^0.28.1`. esbuild is optional for applications that only use the Metro
+integration; the CLI and `rokuPlugin` need it. `pnpm run doctor` accepts any
+version in those ranges and names the tested version when yours differs.
+
+`typescript` is a regular dependency because the build helpers parse source
+with it while your application builds: they prepare Yoga's bindings and Intl
+data for Hermes, rewrite Metro modules and audit compatibility. It is installed
+under the name `typescript` from `@typescript/typescript6` and is used only as a
+parser; it does not type-check your code. With pnpm it stays private to this
+package. With a flat `node_modules` it can be hoisted to the top level only when
+your project does not declare its own `typescript`.
+
 ## Export list
 
 ### Stable

@@ -29,6 +29,23 @@ export function rokuBuildProfile(name = "production") {
     throw Error("Choose Roku profile production or development");
   return buildProfiles[name];
 }
+const peerRanges = Object.freeze(
+  JSON.parse(readFileSync(new URL("../package.json", import.meta.url))).peerDependencies ?? {},
+);
+/** Whether a version is inside an exact, `~` or `^` range anchored at a reviewed version. */
+export function acceptsVersion(range, version) {
+  const parse = (value) => /^(\d+)\.(\d+)\.(\d+)$/.exec(value)?.slice(1).map(Number);
+  const operator = /^[~^]/.test(range) ? range[0] : "";
+  const floor = parse(range.slice(operator.length)),
+    actual = parse(version);
+  if (!operator || !floor || !actual) return range === version;
+  const [major, minor, patch] = actual;
+  if (major !== floor[0]) return false;
+  if (minor !== floor[1]) return operator === "^" && floor[0] > 0 && minor > floor[1];
+  return (
+    patch >= floor[2] && (operator === "~" || floor[0] > 0 || floor[1] > 0 || patch === floor[2])
+  );
+}
 export function supportedNode(version = process.versions.node) {
   const parts = version.replace(/^v/, "").split(".").map(Number);
   const floor = toolchain.node.minimum.split(".").map(Number);
@@ -133,8 +150,13 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
     });
   for (const [name, version] of Object.entries(toolchain.packages))
     check(name, () => {
-      if (installedPackage(root, name).version !== version)
+      const installed = installedPackage(root, name).version,
+        range = peerRanges[name];
+      if (!range && installed !== version)
         throw Error(`Expected ${name}@${version}; reinstall the pinned graph`);
+      if (range && !acceptsVersion(range, installed))
+        throw Error(`Install ${name}@${range}; found ${installed}`);
+      if (installed !== version) return `${installed} is within ${range}; tested with ${version}`;
     });
   return {
     status: checks.every((value) => value.status === "passed") ? "passed" : "failed",

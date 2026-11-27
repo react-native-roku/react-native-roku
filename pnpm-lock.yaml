@@ -56,9 +56,6 @@ importers:
       '@roku-sdk/solid':
         specifier: 2.19.1
         version: 2.19.1
-      '@types/react-reconciler':
-        specifier: 0.33.0
-        version: 0.33.0(@types/react@19.2.18)
       react-native-url-polyfill:
         specifier: 4.0.0
         version: 4.0.0
@@ -96,6 +93,9 @@ importers:
       '@types/react':
         specifier: 19.2.18
         version: 19.2.18
+      '@types/react-reconciler':
+        specifier: 0.33.0
+        version: 0.33.0(@types/react@19.2.18)
       '@typescript/native':
         specifier: npm:typescript@7.0.2
         version: typescript@7.0.2

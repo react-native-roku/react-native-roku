@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { toolchain } from "./environment.mjs";
+import { acceptsVersion, toolchain } from "./environment.mjs";
 /** What each class promises is described in docs/api-stability.md. */
 export const stabilityClasses = Object.freeze(["stable", "experimental", "internal"]);
 const audiences = ["application", "advanced-host", "build", "testing", "types", "metadata"];
@@ -51,15 +51,27 @@ export function inspectPublicApi(root) {
       if (failure) failures.push(failure);
     }
   }
-  for (const [name, version] of ["dependencies", "devDependencies", "peerDependencies"].flatMap(
-    (group) => Object.entries(manifest[group] ?? {}),
-  )) {
-    const expected =
-      toolchain.packages[name] ??
-      (name.startsWith("@roku-sdk/") ? toolchain.packages["@roku-sdk/runtime"] : null);
-    if (expected && version !== expected)
-      failures.push(`Upgrade coordinated cohort ${name}: expected ${expected}, found ${version}`);
-  }
+  // Installed and tested versions are exact. Peer ranges start at the tested
+  // version so applications can take compatible patches without a new release.
+  for (const group of ["dependencies", "devDependencies", "peerDependencies"])
+    for (const [name, version] of Object.entries(manifest[group] ?? {})) {
+      const expected =
+        toolchain.packages[name] ??
+        (name.startsWith("@roku-sdk/") ? toolchain.packages["@roku-sdk/runtime"] : null);
+      if (!expected) continue;
+      if (group !== "peerDependencies" && version !== expected)
+        failures.push(`Upgrade coordinated cohort ${name}: expected ${expected}, found ${version}`);
+      if (
+        group === "peerDependencies" &&
+        (![`~${expected}`, `^${expected}`].includes(version) || !acceptsVersion(version, expected))
+      )
+        failures.push(
+          `Anchor peer range ${name} at the coordinated cohort: expected ~${expected} or ^${expected}, found ${version}`,
+        );
+    }
+  for (const name of Object.keys(manifest.peerDependencies ?? {}))
+    if (manifest.devDependencies?.[name] !== toolchain.packages[name])
+      failures.push(`Test peer ${name} with the coordinated cohort version`);
   return {
     status: failures.length ? "failed" : "passed",
     exports: Object.keys(catalog.exports).length,

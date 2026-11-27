@@ -1,17 +1,27 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
-import { writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve, sep } from "node:path";
 import ts from "typescript";
 import { buildDeclarations } from "./declarations.mjs";
+import { acceptsVersion } from "../build/environment.mjs";
 import { Parser, ParseMode } from "brighterscript";
 import { packageRoot, runtimeInputs, resolveRuntime, adapterModules } from "../build/index.mjs";
 const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json")));
 assert.equal(manifest.name, "react-native-roku");
+// Installed versions are exact; peer ranges are checked against the cohort by
+// inspectPublicApi below.
 for (const [name, spec] of Object.entries({
   ...manifest.dependencies,
-  ...manifest.peerDependencies,
   ...manifest.devDependencies,
 }))
   assert.match(
@@ -61,9 +71,22 @@ const template = JSON.parse(
 assert.equal(template.dependencies[manifest.name], manifest.version);
 assert.equal(
   template.dependencies.react,
-  manifest.peerDependencies.react,
-  "Template React must match the platform cohort",
+  manifest.devDependencies.react,
+  "Template React must match the tested platform cohort",
 );
+assert.equal(
+  template.devDependencies.esbuild,
+  manifest.devDependencies.esbuild,
+  "Template esbuild must match the tested platform cohort",
+);
+for (const name of ["react", "esbuild"])
+  assert.ok(acceptsVersion(manifest.peerDependencies[name], manifest.devDependencies[name]), name);
+assert.equal(
+  manifest.peerDependenciesMeta?.esbuild?.optional,
+  true,
+  "Metro-only apps omit esbuild",
+);
+
 for (const name of ["@roku-sdk/tooling", "@roku-sdk/dev-tools"])
   assert.equal(
     template.devDependencies[name],
@@ -81,6 +104,21 @@ assert.equal(template.packageManager, manifest.packageManager);
 // Consumers with stricter flags than this package uses must compile against
 // every export while reading only declarations, never the TypeScript source.
 const declarations = buildDeclarations(packageRoot);
+// Declarations may only name packages that consumers install with this one,
+// which is why type-only packages such as @types/react-reconciler stay dev-only.
+const shipped = new Set([
+  ...Object.keys(manifest.dependencies),
+  ...Object.keys(manifest.peerDependencies),
+]);
+const undeclared = new Set();
+for (const entry of readdirSync(declarations.directory, { recursive: true }))
+  if (/\.d\.[cm]?ts$/.test(entry))
+    for (const [, specifier] of readFileSync(
+      resolve(declarations.directory, entry),
+      "utf8",
+    ).matchAll(/(?:from |import\()"([^".][^"]*)"/g))
+      if (!shipped.has(specifier.match(/^(?:@[^/]+\/)?[^/]+/)[0])) undeclared.add(specifier);
+assert.deepEqual([...undeclared], [], "Declarations reference packages consumers do not install");
 const strictFlags = {
   strict: true,
   noUncheckedIndexedAccess: true,
