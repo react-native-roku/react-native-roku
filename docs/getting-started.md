@@ -125,6 +125,25 @@ Custom consumers use `rokuBuildProfile(name)` from
 `defines` object. Include the profile in consumer fingerprints and transform
 cache keys, and use its `development` boolean when configuring Babel callers.
 
+## Fast focus moves
+
+A card whose `Pressable` style function only changes `backgroundColor` shows its
+new highlight in the first update after a remote key. Pass
+`tvFocusPresentation` to move a title along with focus:
+
+```tsx
+<Pressable
+  nativeID={item.id}
+  tvFocusPresentation={{ label: { nativeID: "selection", text: item.title } }}
+  onFocus={() => setSelected(item)}
+  style={({ focused }) => ({ backgroundColor: focused ? "#3456c0" : "#303040" })}
+/>
+<Text nativeID="selection" style={{ width: 1050 }}>{selected.title}</Text>
+```
+
+The title is still rendered from state; the prop only lets the screen show it
+earlier. [When it applies and how to check it](tv-focus-performance.md).
+
 ## Sideload and debug on a Roku
 
 The benchmarked device is a Roku Ultra 4850X running Roku OS 16.0.4 build 853

@@ -3,7 +3,7 @@ import type { LayoutStyle } from "../layout/flexLayout";
 import type { GradientSpec } from "../graphics/gradient";
 import type { AccessibilitySemantics } from "./accessibility";
 import type { NativeFocusBinding } from "./focusEvents";
-import type { FocusPresentation, NativePlacement } from "./nativeHostContext";
+import type { NativePlacement, TVFocusPresentation } from "./nativeHostContext";
 import type { NativeViewHandle } from "./nativeViewHandle";
 
 /** Semantic view: identity, focus, accessibility and layout callbacks. */
@@ -17,7 +17,7 @@ export interface NativeViewLayout {
   readonly focusable?: boolean;
   readonly focusEvents?: NativeFocusBinding;
   readonly focusTargets?: NativePlacement["focusTargets"];
-  readonly focusPresentation?: FocusPresentation;
+  readonly focusPresentation?: TVFocusPresentation;
   readonly accessibilityLabel?: string;
   readonly accessibility?: AccessibilitySemantics;
   readonly importantForAccessibility?: string;

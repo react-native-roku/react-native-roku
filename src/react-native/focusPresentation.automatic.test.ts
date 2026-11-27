@@ -85,7 +85,7 @@ async function mountCatalog({
           key: index,
           nativeID: `card-${index}`,
           style: stable ? stableStyles[index] : styleFor(index),
-          unstable_tvFocusPresentation: explicit
+          tvFocusPresentation: explicit
             ? {
                 focusedColor: explicit.focusedColor,
                 restingColor: explicit.restingColor,

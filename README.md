@@ -40,6 +40,24 @@ adapter for existing Metro configurations. The separate Metro lanes cover
 packaged builds, browser reload and browser Fast Refresh. Native device
 updates require another build and sideload.
 
+## Fast focus moves
+
+A card's highlight reaches the screen in the first update after a remote key
+without any code from you, when its `Pressable` style function only changes
+`backgroundColor`. To move a title with focus too, pass its text:
+
+```tsx
+<Pressable
+  tvFocusPresentation={{ label: { nativeID: "selection", text: title(index) } }}
+  onFocus={() => setActive(index)}
+  style={({ focused }) => ({ backgroundColor: focused ? "#3456c0" : "#303040" })}
+/>
+```
+
+On a Roku Ultra a 24-card shelf's moves took 7 to 9 ms for one-line and
+wrapping titles, about 20 ms less than the same shelf without the title. [Conditions, fallbacks, how to check it
+and the measurements](docs/tv-focus-performance.md).
+
 ## Develop
 
 Use Node 24.18.1 and pnpm 11.23.0:

@@ -1,0 +1,183 @@
+# Fast focus moves on a TV
+
+A remote-control move should light the new card and change the title in the
+first screen update after the key, not after React has rendered. This page
+explains what the package does for you, what one prop adds, and when it falls
+back to the ordinary path.
+
+## What happens on a focus move
+
+When the user presses an arrow key, the package asks Roku to move focus to the
+neighbouring `Pressable`. A normal app then waits for Roku to report the new
+focus, runs `onFocus`, sets state and renders. That takes about 25 ms of
+JavaScript on a Roku Ultra before anything changes on screen.
+
+With focus presentation the package writes the visible change in the same
+native transaction as the focus request:
+
+- the old card goes back to its resting color and the new card gets its focused
+  color;
+- optionally, a title (a `Text` elsewhere on the screen) gets the new card's
+  text, line count and height.
+
+React still renders as before. Its commit follows, owns the final result and
+usually finds the fields already correct, so it writes nothing more. If Roku
+never confirms the focus request, the package restores the committed screen
+after 250 ms.
+
+## The highlight is automatic
+
+You do not pass anything for the highlight. For a `Pressable` whose `style` is a
+function, the package calls it with `{ focused: true, pressed: false }` and
+`{ focused: false, pressed: false }`. If the two results differ only in
+`backgroundColor`, the colors are used for early presentation.
+
+```tsx
+<Pressable
+  nativeID={item.id}
+  onFocus={() => setActive(item.index)}
+  style={({ focused }) => ({
+    width: 366,
+    height: 188,
+    backgroundColor: focused ? "#3456c0" : "#303040",
+  })}
+/>
+```
+
+The style function should be pure. The package calls it extra times, once per
+card while the style stays the same.
+
+## Move a title with focus
+
+When the title comes from state (`onFocus` calls `setActive` and a `Text`
+shows `titleFor(active)`), pass the title text with `tvFocusPresentation`:
+
+```tsx
+<Pressable
+  nativeID={item.id}
+  tvFocusPresentation={{ label: { nativeID: "selection", text: titleFor(item.index) } }}
+  onFocus={() => setActive(item.index)}
+  style={({ focused }) => ({ /* as above */ })}
+/>
+
+<Text nativeID="selection" style={{ width: 1050, fontSize: 30 }}>
+  {titleFor(active)}
+</Text>
+```
+
+`label.nativeID` names the `Text` that shows the title and `label.text` is
+exactly what it will show while this card has focus. The app still renders the
+same text from state; the early write only has to match it. If the two ever
+differ, the render replaces the early text.
+
+Only if the style function cannot be used (for example it reads `hovered` or
+changes other styles), pass both colors as well:
+
+```tsx
+tvFocusPresentation={{
+  focusedColor: "#3456c0",
+  restingColor: "#303040",
+  label: { nativeID: "selection", text: titleFor(item.index) },
+}}
+```
+
+Explicit colors must equal the card's real background colors. Passing only one
+of the two colors is a type error; at run time it is ignored and the colors are
+read from the style function.
+
+`unstable_tvFocusPresentation` is the earlier name of the same prop. It still
+works and logs one warning in a development build. Use `tvFocusPresentation`.
+`TouchableOpacity` and `TouchableHighlight` do not take the prop: their focus
+feedback changes opacity, which an early update does not cover.
+
+## Exact conditions
+
+A move is presented only when every one of these holds. Otherwise the package
+sends the ordinary focus request and React renders the move as usual. Nothing
+breaks; the move is just not early.
+
+For the highlight, on both the card losing focus and the card gaining it:
+
+- the card is a `Pressable` that is mounted, committed, visible and focusable;
+- its background is a plain color (no border and no rounded corners, so the
+  package draws it as one rectangle);
+- its style function returns styles that differ only in `backgroundColor`, never
+  reads `hovered`, and does not throw;
+- the card's current background is the color it had in its last commit;
+- the focus move was caused by an arrow key (not by `focus()` or a modal), and
+  no earlier early update is still waiting for its commit.
+
+For the title:
+
+- the `Text` named by `label.nativeID` is committed, visible and uses a ready
+  font; it is plain text with a string child (no nested `Text`, no shadow or
+  letter spacing, which Roku draws as an image);
+- either it has a fixed width and height, or it has a fixed width and
+  automatic height and sits alone in the flow of a box with a fixed width and
+  height (children placed with `position: "absolute"` do not count). The box
+  may not center, reverse or wrap its content, and the title sets no layout
+  style other than `width` (no margins, padding, `flexGrow`, `alignSelf`, `maxHeight`,
+  `transform`);
+- no `alignItems: "baseline"` or `alignSelf: "baseline"` is set on the title or
+  on any parent;
+- the committed title's height equals its line count times its line height.
+
+A wrapping title gets its text, line count and new height in the same update.
+When any of these does not hold, nothing is presented for that move, colors
+included.
+
+A change of `numberOfLines` that is made in the same render as the move cannot
+be known in advance. The early title uses the limit the `Text` has now, and
+the render corrects it.
+
+## What this does not cover
+
+- Scrolling. How a list's scroll offset reaches the screen is separate from
+  this feature; see the report linked below for what was measured.
+- Anything that is not a background color or a title: borders, scale, shadows,
+  opacity, images and other text on the card.
+- Moves started by `focus()` or by touch.
+
+## Check that it works
+
+Run your screen in a test on `RecordingSceneGraph` from
+`react-native-roku/testing`, press an arrow key, and look at the native writes
+before any render:
+
+```ts
+const scene = new RecordingSceneGraph();
+// ... mount the screen with createNativeRoot and a NativeInput, send "right" ...
+const writes = scene.operations.map(({ field }) => field);
+// Presented: ["color", "color", "text", "numLines", "height", "gainFocus"]
+// Not presented: ["gainFocus"]
+```
+
+`src/react-native/focusPresentation.test.ts` and
+`benchmarks/shelf/catalogPresented.test.ts` show complete examples, including the
+cases that fall back. On a device, build the `catalog-presented` workload as
+described in the [shelf benchmark](../benchmarks/shelf/README.md) and compare
+it with `catalog`.
+
+## Measured results
+
+Roku Ultra 4850X, firmware 16.0.4, 1080p, SDK 2.19.1. A 24-card shelf whose
+title is one line for a third of the cards and wraps to three lines for the
+rest. Each number is the median time from key-down to the first screen update in
+which both highlights, the full title (text, width, height, line count), focus
+and scroll offset are all correct. Four alternating launch pairs; the Solid
+version of the same screen is the control.
+
+| Moves                      | React with `tvFocusPresentation` | Solid (same screen) |
+| -------------------------- | -------------------------------: | ------------------: |
+| Title on one line          |                           7.1 ms |              9.0 ms |
+| Title wraps to three lines |                           9.0 ms |             16.8 ms |
+| Moves that scroll the list |                          13.1 ms |             16.1 ms |
+
+The same screen without the title opt-in takes about 20 ms longer on every
+move, because its title comes from state through React. The highlight alone is
+automatic and reaches the screen in about 6.4 ms.
+
+These are measurements of one screen on one device. Your numbers depend on the
+screen. The details, the rejected alternatives and the method are in the
+[commit path report](../benchmarks/navigation/results/2026-11-27-commit-path/README.md).
+Device behavior beyond that campaign is unverified.

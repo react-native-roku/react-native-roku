@@ -56,6 +56,23 @@ and follows the same steps. Promoting an export to stable is recorded in the
 changelog. A security or data-loss fix may skip the waiting period when no safe
 compatible option exists; the changelog explains why.
 
+## Focus presentation props
+
+- `tvFocusPresentation` on `Pressable` is stable.
+- `unstable_tvFocusPresentation` is a deprecated alias of it.
+
+`tvFocusPresentation` (`{ label?, focusedColor?, restingColor? }`, the type
+`TVFocusPresentation`) is part of the stable `react-native-roku/react-native`
+export. Which moves are presented early is a performance behavior that may
+widen, but a move that is presented keeps writing the same fields, and a move
+that does not qualify keeps working through the ordinary path. See
+[fast focus moves](tv-focus-performance.md).
+
+`unstable_tvFocusPresentation` was the name of the same prop before it was
+stable. It still works, logs one warning in a development build and carries
+`@deprecated` in its declaration. It stays for at least one more minor release
+(see the steps above).
+
 ## Versions and npm tags
 
 Before 1.0 a breaking change increments the minor version and patch releases

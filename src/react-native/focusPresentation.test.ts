@@ -1,10 +1,11 @@
 import { createElement as h, useState } from "react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Pressable, Text, View } from "./primitives";
+import type { TVFocusPresentation } from "./nativeHostContext";
 
 const normal = "0x1C2A38FF";
 const highlight = "0x87CEFAFF";
@@ -22,6 +23,12 @@ interface ShelfOptions {
   sibling?: boolean;
   /** Line limit the title has while this card is selected. */
   lines?: (selected: number) => number | undefined;
+  /** Replaces the presentation each card gets when `optIn` is set. */
+  presentation?: (index: number, title: string) => unknown;
+  /** Passes the presentation under the deprecated name. */
+  deprecatedName?: boolean;
+  /** Reading `hovered` keeps a style function out of automatic colors. */
+  readHovered?: boolean;
   /** Give the title a nested Text child, which makes it inline text. */
   nested?: boolean;
   /** Width of one character. */
@@ -38,6 +45,9 @@ async function mountShelf({
   titleStyle,
   sibling = false,
   nested = false,
+  presentation,
+  deprecatedName = false,
+  readHovered = false,
   lines,
   charWidth = 7,
   title,
@@ -97,20 +107,24 @@ async function mountShelf({
         h(Pressable, {
           key: index,
           nativeID: `card-${index}`,
-          style: ({ focused }) => ({
-            position: "absolute",
-            width: 120,
-            height: 70,
-            left: 140 * index,
-            top: 150,
-            backgroundColor: focused ? highlight : normal,
-          }),
-          unstable_tvFocusPresentation: optIn
-            ? {
+          style: (state: { focused: boolean; hovered: boolean }) => {
+            // Reading `hovered` keeps a style function out of automatic colors.
+            if (readHovered) void state.hovered;
+            return {
+              position: "absolute",
+              width: 120,
+              height: 70,
+              left: 140 * index,
+              top: 150,
+              backgroundColor: state.focused ? highlight : normal,
+            };
+          },
+          [deprecatedName ? "unstable_tvFocusPresentation" : "tvFocusPresentation"]: optIn
+            ? (presentation?.(index, titleFor(index)) ?? {
                 restingColor: normal,
                 focusedColor: highlight,
                 label: { nativeID: "title", text: titleFor(index) },
-              }
+              })
             : undefined,
           onFocus: () => {
             focused.push(index);
@@ -734,3 +748,138 @@ it.each([false, true])(
     }
   },
 );
+
+const fieldsOf = (shelf: Awaited<ReturnType<typeof mountShelf>>) =>
+  shelf.scene.operations.map((op) => op.field);
+const presentedFields = ["color", "color", "text", "gainFocus"];
+
+describe("the tvFocusPresentation prop", () => {
+  it("reads the colors from the style function when only a label is given", async () => {
+    const shelf = await mountShelf({
+      presentation: (_index, text) => ({ label: { nativeID: "title", text } }),
+    });
+    try {
+      shelf.press("right");
+      expect(fieldsOf(shelf)).toEqual(presentedFields);
+      expect(shelf.node("title").fields.text).toBe("Card 2");
+      expect(shelf.node("card-1").children[0].fields.color).toBe(highlight);
+      expect(shelf.node("card-0").children[0].fields.color).toBe(normal);
+      shelf.observe(1);
+      await shelf.committed();
+      expect(shelf.node("title").fields.text).toBe("Card 2");
+    } finally {
+      shelf.dispose();
+    }
+  });
+
+  it("presents the same fields with explicit colors and with derived ones", async () => {
+    const results: unknown[] = [];
+    for (const presentation of [
+      undefined,
+      (_index: number, text: string) => ({ label: { nativeID: "title", text } }),
+    ]) {
+      const shelf = await mountShelf({ presentation, intrinsic: true });
+      try {
+        shelf.press("right");
+        shelf.observe(1);
+        await shelf.committed();
+        results.push([fieldsOf(shelf).slice(0, 6), { ...shelf.node("title").fields }]);
+      } finally {
+        shelf.dispose();
+      }
+    }
+    expect(results[1]).toEqual(results[0]);
+  });
+
+  it("presents colors alone without a label", async () => {
+    const shelf = await mountShelf({
+      presentation: () => ({ focusedColor: highlight, restingColor: normal }),
+    });
+    try {
+      shelf.press("right");
+      expect(fieldsOf(shelf)).toEqual(["color", "color", "gainFocus"]);
+    } finally {
+      shelf.dispose();
+    }
+  });
+
+  it("uses explicit colors even when the style function would give others", async () => {
+    // The card is painted with `highlight` when focused. Explicit colors that do
+    // not match its real background decline the presentation instead of lying.
+    const shelf = await mountShelf({
+      presentation: (_index, text) => ({
+        focusedColor: "0xFF0000FF",
+        restingColor: normal,
+        label: { nativeID: "title", text },
+      }),
+    });
+    try {
+      shelf.press("right");
+      expect(fieldsOf(shelf)).toEqual(["gainFocus"]);
+    } finally {
+      shelf.dispose();
+    }
+  });
+
+  it("ignores one color given alone and reads both from the style function", async () => {
+    const shelf = await mountShelf({
+      presentation: (_index, text) => ({
+        focusedColor: "0xFF0000FF",
+        label: { nativeID: "title", text },
+      }),
+    });
+    try {
+      shelf.press("right");
+      expect(fieldsOf(shelf)).toEqual(presentedFields);
+    } finally {
+      shelf.dispose();
+    }
+  });
+
+  it("falls back to the focus request alone when the colors cannot be read", async () => {
+    const shelf = await mountShelf({
+      readHovered: true,
+      presentation: (_index, text) => ({ label: { nativeID: "title", text } }),
+    });
+    try {
+      shelf.press("right");
+      expect(fieldsOf(shelf)).toEqual(["gainFocus"]);
+      shelf.observe(1);
+      await shelf.committed();
+      expect(shelf.node("title").fields.text).toBe("Card 2");
+    } finally {
+      shelf.dispose();
+    }
+  });
+
+  it("accepts a single color only as a type error", () => {
+    const valid: TVFocusPresentation[] = [
+      {},
+      { label: { nativeID: "a", text: "b" } },
+      { focusedColor: "red", restingColor: "blue" },
+      { focusedColor: 1, restingColor: 2, label: { nativeID: "a", text: "b" } },
+    ];
+    // @ts-expect-error A focused color needs a resting color.
+    const invalid: TVFocusPresentation = { focusedColor: "red" };
+    expect(valid.length + Object.keys(invalid).length).toBe(5);
+  });
+});
+
+describe("the deprecated unstable_tvFocusPresentation name", () => {
+  it("presents the same fields as the stable name", async () => {
+    const results: unknown[] = [];
+    for (const deprecatedName of [false, true]) {
+      const shelf = await mountShelf({ deprecatedName, intrinsic: true });
+      try {
+        shelf.press("right");
+        shelf.observe(1);
+        await shelf.committed();
+        results.push([fieldsOf(shelf).slice(0, 6), { ...shelf.node("title").fields }]);
+      } finally {
+        shelf.dispose();
+      }
+    }
+    expect(results[1]).toEqual(results[0]);
+    expect((results[0] as string[][])[0]).toContain("height");
+  });
+});

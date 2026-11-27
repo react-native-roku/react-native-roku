@@ -33,7 +33,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { RoundedBorder } from "../graphics/RoundedBorder";
 import {
   useNativeHost,
-  type FocusPresentation,
+  type TVFocusPresentation,
   type NativeHostContextValue,
 } from "./nativeHostContext";
 import {
@@ -572,6 +572,25 @@ function PressableTextNode({
   });
 }
 
+let warnedDeprecatedPresentation = false;
+/** The Pressable's presentation prop, accepting the deprecated spelling. */
+function presentationProp(props: PressableProps): TVFocusPresentation | undefined {
+  const deprecated = props.unstable_tvFocusPresentation;
+  if (deprecated !== undefined && !warnedDeprecatedPresentation) {
+    warnedDeprecatedPresentation = true;
+    if (typeof __DEV__ !== "undefined" && __DEV__)
+      console.warn(
+        "RNR_TV_FOCUS_PRESENTATION",
+        "unstable_tvFocusPresentation is deprecated; pass the same value as tvFocusPresentation.",
+      );
+  }
+  return props.tvFocusPresentation ?? deprecated;
+}
+
+/** Explicit colors replace the ones read from the style function. */
+const hasExplicitColors = (presentation: TVFocusPresentation | undefined) =>
+  presentation?.focusedColor !== undefined && presentation.restingColor !== undefined;
+
 export interface PressableState {
   readonly pressed: boolean;
   readonly focused: boolean;
@@ -584,9 +603,16 @@ export interface PressableEvent {
   };
 }
 export interface NativePressableProps extends Omit<NativeElementProps, "style" | "children"> {
-  /** Experimental early presentation for already-mounted native focus moves.
-   * The ordinary React focus callback still owns the final render. */
-  readonly unstable_tvFocusPresentation?: FocusPresentation;
+  /**
+   * What a directional focus move shows in its first native update, before
+   * React renders it. The highlight needs no prop: it is read from the style
+   * function when the focused and resting styles differ only in
+   * `backgroundColor`. Pass `label` to move a title with focus. The ordinary
+   * `onFocus` render still owns the final screen. See docs/tv-focus-performance.md.
+   */
+  readonly tvFocusPresentation?: TVFocusPresentation;
+  /** @deprecated Use `tvFocusPresentation`, which takes the same value. */
+  readonly unstable_tvFocusPresentation?: TVFocusPresentation;
   readonly style?: NativeStyle | ((state: PressableState) => NativeStyle);
   readonly children?: ReactNode | ((state: PressableState) => ReactNode);
   readonly disabled?: boolean;
@@ -822,7 +848,7 @@ function sameCompiledDependencies(
     dependencies[4] !== nativeProps ||
     dependencies[5] !== keys ||
     dependencies[6] !== props.onLayout ||
-    dependencies[7] !== props.unstable_tvFocusPresentation
+    dependencies[7] !== presentationProp(props)
   )
     return false;
   for (let i = 0; i < keys.length; i++)
@@ -846,7 +872,7 @@ function compiledPressableDependencies(
   dependencies[4] = nativeProps;
   dependencies[5] = keys;
   dependencies[6] = props.onLayout;
-  dependencies[7] = props.unstable_tvFocusPresentation;
+  dependencies[7] = presentationProp(props);
   for (let i = 0; i < keys.length; i++) {
     const value = props[keys[i]];
     if (
@@ -880,9 +906,8 @@ function pressableElement(
     // Reused output must still reach the latest committed focus handlers.
     stableFocus ? instance.latest.read : undefined,
   );
-  const layout = props.unstable_tvFocusPresentation
-    ? { ...base, focusPresentation: props.unstable_tvFocusPresentation }
-    : base;
+  const presentation = presentationProp(props);
+  const layout = presentation ? { ...base, focusPresentation: presentation } : base;
   const rounded = hasRoundedCorners(paint);
   const simplePaint =
     !rounded &&
@@ -931,7 +956,7 @@ export function Pressable(props: PressableProps) {
     const { automatic } = instance;
     automatic.style =
       typeof props.style === "function" &&
-      !props.unstable_tvFocusPresentation &&
+      !hasExplicitColors(presentationProp(props)) &&
       !props.disabled &&
       props.focusable !== false
         ? props.style

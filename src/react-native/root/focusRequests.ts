@@ -12,7 +12,7 @@ import {
 import type { SceneGraphPort } from "../../scene/sceneGraph.types";
 import { automaticFocusPresentation } from "../automaticFocusPresentation";
 import { directionalFocusTarget } from "../directionalFocus";
-import type { NativeHostContextValue } from "../nativeHostContext";
+import type { FocusPresentation, NativeHostContextValue } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
@@ -265,7 +265,14 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
   );
 }
 
-function presentationOf(node: SceneTreeElement) {
+/** The colors and title a focus move uses for this Pressable. Explicit colors
+ * win; otherwise they come from its style function, and a title given without
+ * colors is added to those. */
+function presentationOf(node: SceneTreeElement): FocusPresentation | undefined {
   const layout = node.props.layout;
-  return layout?.focusPresentation ?? automaticFocusPresentation(layout?.view);
+  const given = layout?.focusPresentation;
+  if (given?.focusedColor !== undefined && given.restingColor !== undefined)
+    return given as FocusPresentation;
+  const derived = automaticFocusPresentation(layout?.view);
+  return derived && given?.label ? { ...derived, label: given.label } : derived;
 }

@@ -13,10 +13,39 @@ import type { NativeFocusBinding } from "./focusEvents";
 import type { AccessibilitySemantics } from "./accessibility";
 import type { ScrollLayerOffset } from "./root/scrollPresentation";
 
+/** The title a focus move shows early: the text of the `Text` with this
+ * `nativeID` while the Pressable that owns the presentation has focus. */
+export interface TVFocusPresentationLabel {
+  readonly nativeID: string;
+  readonly text: string;
+}
+
+/**
+ * Focus presentation of a Pressable: what the screen shows in the first native
+ * update after a directional key, before React renders the move. Pass `label`
+ * for the title that follows focus. The two colors are optional; leave them out
+ * and they are read from the style function, which is the usual case. Pass both
+ * only when the style function cannot be used to find them.
+ */
+export type TVFocusPresentation =
+  | {
+      readonly label?: TVFocusPresentationLabel;
+      readonly focusedColor?: undefined;
+      readonly restingColor?: undefined;
+    }
+  | {
+      readonly label?: TVFocusPresentationLabel;
+      /** Background color while the Pressable has focus. */
+      readonly focusedColor: string | number;
+      /** Background color while it does not. */
+      readonly restingColor: string | number;
+    };
+
+/** A presentation with its colors resolved, as a focus move uses it. */
 export interface FocusPresentation {
   readonly focusedColor: string | number;
   readonly restingColor: string | number;
-  readonly label?: { readonly nativeID: string; readonly text: string };
+  readonly label?: TVFocusPresentationLabel;
 }
 
 export interface NativePlacement {

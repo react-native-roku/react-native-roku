@@ -126,6 +126,20 @@ assert.equal(template.packageManager, manifest.packageManager);
 // Consumers with stricter flags than this package uses must compile against
 // every export while reading only declarations, never the TypeScript source.
 const declarations = buildDeclarations(packageRoot);
+// The stable focus presentation prop and its deprecated alias are in the declarations
+// consumers compile against.
+{
+  const read = (path) => readFileSync(resolve(declarations.directory, path), "utf8");
+  assert.match(
+    read("react-native/primitives.d.ts"),
+    /readonly tvFocusPresentation\?: TVFocusPresentation/,
+  );
+  assert.match(
+    read("react-native/primitives.d.ts"),
+    /@deprecated[^\n]*\n\s*readonly unstable_tvFocusPresentation\?: TVFocusPresentation/,
+  );
+  assert.match(read("react-native/index.d.ts"), /TVFocusPresentation/);
+}
 // Declarations may only name packages that consumers install with this one,
 // which is why type-only packages such as @types/react-reconciler stay dev-only.
 const shipped = new Set([

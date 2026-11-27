@@ -921,6 +921,7 @@
             "role",
             "style",
             "testID",
+            "tvFocusPresentation",
             "unstable_tvFocusPresentation"
           ],
           "openProps": false,

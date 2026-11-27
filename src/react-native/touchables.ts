@@ -21,9 +21,11 @@ import type { NativeStyle } from "./styleSheet";
 // their feedback while focused (which includes while Select is held), because
 // a TV remote has no touch-down state to show.
 
+// Their focus feedback changes opacity, which a focus move does not present
+// early, so they do not take the Pressable's focus presentation props.
 type TouchableProps = Omit<
   NativePressableProps,
-  "style" | "children" | "unstable_tvFocusPresentation"
+  "style" | "children" | "tvFocusPresentation" | "unstable_tvFocusPresentation"
 > & {
   readonly ref?: Ref<NativeViewHandle>;
 };

@@ -76,7 +76,7 @@ async function mountGrid({ optIn = true }: { optIn?: boolean } = {}) {
             top: 100 + 90 * Math.floor(index / 3),
             backgroundColor: focused ? highlight : normal,
           }),
-          unstable_tvFocusPresentation: optIn
+          tvFocusPresentation: optIn
             ? {
                 restingColor: normal,
                 focusedColor: highlight,

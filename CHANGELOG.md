@@ -4,6 +4,20 @@
 
 ### Changed
 
+- Focus presentation is now a stable API. `Pressable` takes
+  `tvFocusPresentation` (type `TVFocusPresentation`, exported from
+  `react-native-roku/react-native`): `{ label: { nativeID, text } }` moves a
+  title with focus, and the highlight colors are read from the style function.
+  `focusedColor` and `restingColor` are optional and are given together; they
+  replace the colors read from the style function. A label given without colors
+  now keeps the automatic highlight (before, an explicit prop turned it off).
+  `unstable_tvFocusPresentation` is deprecated: it takes the same value, keeps
+  working and logs one warning in a development build; it stays for at least one
+  more minor release. `TouchableOpacity` and `TouchableHighlight` do not take
+  the prop. New guide: [fast focus moves](docs/tv-focus-performance.md), with the
+  exact conditions, the fallbacks, how to check them and the Roku Ultra
+  measurements. The `catalog-presented` shelf workload uses the stable name.
+
 - When the device reports native focus, the application's focus and blur
   handlers still run at once, but React renders their updates afterwards,
   from a microtask queued once the handlers have run, instead of at the end of
