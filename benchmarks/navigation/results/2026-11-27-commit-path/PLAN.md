@@ -106,3 +106,22 @@ microtask. Candidate 10 ends the focus handlers' transaction at once with the
 SDK's `commitEarly`, which the SDK documents for unit tests only; this is a
 production risk to resolve before release, recorded here before measurement.
 The stack 7–10 is judged by the 16:15 rule.
+
+## Addendum, 18:00 EST, release candidate
+
+Candidate 10's `commitEarly` call is replaced by queuing React's render as a
+microtask behind the SDK's own commit microtask (`310d444`), and two
+deferred-render bugs found in review are fixed (`6725361`, `0006dae`).
+Scorecard 5 (four ABBA pairs, same scorer and Solid reference as scorecard 4)
+had already run on the replacement when this was written, so its judgement is
+post hoc: keep the replacement if no `catalog-presented` move class is worse
+than scorecard 4 by more than 1 ms at the median.
+
+Rules for the release candidate (`7db8a1b` runtime, archive `391ff3e4`),
+written while its gate trial was running and before any of its timing was
+read: every gate passes (smoke, images, settings, settings storage, deep long
+route); the shelf (4 + 4) and holdout (4 + 4) medians are not worse than the
+champion (`82bae1e`) by more than 1 ms, and holdout p95 not by more than 3 ms;
+a 100-round residency soak of the initializer catalog completes every round
+with no failed input, and its SceneGraph node count and resident bytes stop
+growing: the last checkpoint is within 10% of the 50-round checkpoint.
