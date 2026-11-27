@@ -3,25 +3,85 @@ import { existsSync, readFileSync, writeFileSync, cpSync, rmSync } from "node:fs
 import { resolve, basename, relative, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { supportedNode, toolchain, rokuBuildProfile } from "../build/environment.mjs";
-if (!supportedNode())
-  throw Error(`Use Node >=${toolchain.node.minimum} <25 before running react-native-roku`);
+import { RokuUserError } from "../build/errors.mjs";
 
-const [command, destination, ...options] = process.argv.slice(2);
-if (command === "--help" || !command) {
-  console.log(
-    "Usage: react-native-roku <init|dev|build|doctor>\ninit <new-directory> [--package=<version-or-file:archive>] [--bundler=esbuild|metro]\nbuild|dev [--profile=production|development]\nBuild defaults to production React; dev defaults to development. Neither installs or deploys a channel.",
-  );
-} else if (["build", "dev", "doctor"].includes(command)) {
-  const flags = [destination, ...options].filter((value) => value !== undefined);
+const root = fileURLToPath(new URL("../", import.meta.url));
+const initUsage =
+  "Usage: react-native-roku init <new-directory> [--package=<version-or-file:archive>] [--bundler=esbuild|metro]";
+const profileUsage = (command) =>
+  `Usage: react-native-roku ${command} [--profile=production|development]\n${
+    command === "build"
+      ? "Builds the channel ZIP; defaults to production React."
+      : "Starts the browser preview; defaults to development React."
+  } Neither installs or deploys a channel.`;
+const usages = {
+  init: `${initUsage}\nCreates a new app in <new-directory>, which must not exist yet.`,
+  build: profileUsage("build"),
+  dev: profileUsage("dev"),
+  doctor:
+    "Usage: react-native-roku doctor\nChecks the toolchain and this app's configuration. Run it inside an app created by init.",
+};
+const topUsage = `Usage: react-native-roku <command> [options]
+
+Commands:
+  init <new-directory>   Create a new app
+  dev                    Start the browser preview with reload on change
+  build                  Build the channel ZIP
+  doctor                 Check the toolchain and this app's configuration
+
+Run react-native-roku <command> --help for a command's options.
+Options: -h, --help  Show help.  --version  Print the package version.
+Set ROKU_DEBUG=1 to print stack traces for errors.`;
+const isHelp = (value) => value === "-h" || value === "--help";
+
+function packageVersion() {
+  return JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version;
+}
+
+async function main(args) {
+  if (!supportedNode())
+    throw new RokuUserError(
+      `Use Node >=${toolchain.node.minimum} <25 before running react-native-roku (found ${process.versions.node}).`,
+    );
+  const [command, ...rest] = args;
+  if (!command || isHelp(command)) {
+    console.log(topUsage);
+    return;
+  }
+  if (command === "--version") {
+    console.log(packageVersion());
+    return;
+  }
+  if (!Object.hasOwn(usages, command))
+    throw new RokuUserError(`Unknown command "${command}".`, { usage: topUsage });
+  if (rest.some(isHelp)) {
+    console.log(usages[command]);
+    return;
+  }
+  const usage = usages[command];
+  if (command === "init") return init(rest, usage);
+  const flags = rest;
   if (
     command === "doctor"
       ? flags.length
-      : flags.length > 1 || flags.some((value) => !value.startsWith("--profile="))
+      : flags.length > 1 || flags.some((v) => !v.startsWith("--profile="))
   )
-    throw Error("This command accepts only --profile=production|development on build/dev");
-  const profile = rokuBuildProfile(
-    flags[0]?.slice(10) ?? (command === "dev" ? "development" : "production"),
-  ).name;
+    throw new RokuUserError(
+      command === "doctor"
+        ? `doctor takes no arguments; got "${flags[0]}".`
+        : `${command} accepts only --profile=production|development; got "${flags.find((v) => !v.startsWith("--profile=")) ?? flags[1]}".`,
+      { usage },
+    );
+  const requested =
+    flags[0]?.slice("--profile=".length) ?? (command === "dev" ? "development" : "production");
+  let profile;
+  try {
+    profile = rokuBuildProfile(requested).name;
+  } catch {
+    throw new RokuUserError(`Choose Roku profile production or development; got "${requested}".`, {
+      usage,
+    });
+  }
   const api = await import("../build/project.mjs");
   if (command === "doctor") {
     const result = api.doctorRokuProject();
@@ -30,28 +90,34 @@ if (command === "--help" || !command) {
   } else if (command === "build")
     console.log(JSON.stringify(await api.buildRokuProject(process.cwd(), { profile })));
   else await api.devRokuProject(process.cwd(), { profile });
-} else {
-  if (
-    command !== "init" ||
-    !destination ||
-    options.some((value) => !value.startsWith("--package=") && !value.startsWith("--bundler=")) ||
-    options.length > 2 ||
-    new Set(options.map((value) => value.split("=")[0])).size !== options.length
-  )
-    throw Error(
-      "Usage: react-native-roku init <new-directory> [--package=<version-or-file:archive>] [--bundler=esbuild|metro]",
+}
+
+function init([destination, ...options], usage) {
+  if (!destination) throw new RokuUserError("init needs a new directory name.", { usage });
+  if (destination.startsWith("-"))
+    throw new RokuUserError(
+      `"${destination}" is an option, not a directory. Put the new directory name first (to use a name that starts with "-", write ./${destination}).`,
+      { usage },
     );
+  const unknown = options.find(
+    (value) => !value.startsWith("--package=") && !value.startsWith("--bundler="),
+  );
+  if (unknown !== undefined) throw new RokuUserError(`Unknown option "${unknown}".`, { usage });
+  if (new Set(options.map((value) => value.split("=")[0])).size !== options.length)
+    throw new RokuUserError("Each option may be given only once.", { usage });
   const target = resolve(destination);
-  if (existsSync(target)) throw Error("The destination already exists; choose a new directory.");
-  const root = fileURLToPath(new URL("../", import.meta.url));
-  const version = JSON.parse(readFileSync(resolve(root, "package.json"))).version;
+  if (existsSync(target))
+    throw new RokuUserError(`The destination ${target} already exists; choose a new directory.`);
+  const version = packageVersion();
   const packageSpecifier =
     options.find((value) => value.startsWith("--package="))?.slice("--package=".length) ?? version;
   const bundler =
     options.find((value) => value.startsWith("--bundler="))?.slice("--bundler=".length) ??
     "esbuild";
-  if (!["esbuild", "metro"].includes(bundler)) throw Error("Choose Roku bundler esbuild or metro");
-  if (!packageSpecifier.trim()) throw Error("The package specifier must not be empty.");
+  if (!["esbuild", "metro"].includes(bundler))
+    throw new RokuUserError(`Choose bundler esbuild or metro; got "${bundler}".`, { usage });
+  if (!packageSpecifier.trim())
+    throw new RokuUserError("The package specifier must not be empty.", { usage });
   const starter = resolve(root, "examples/hello-roku");
   const excluded = new Set(["node_modules", "dist", ".roku", join("src", "generated")]);
   cpSync(starter, target, {
@@ -88,4 +154,18 @@ if (command === "--help" || !command) {
   console.log(
     `Created ${target}\nNext: cd ${JSON.stringify(target)}, pnpm install, pnpm typecheck, pnpm build.\nNative behavior requires a Roku device; this command performs no install or deployment.`,
   );
+}
+
+try {
+  await main(process.argv.slice(2));
+} catch (error) {
+  if (error instanceof RokuUserError) {
+    console.error(`Error: ${error.message}`);
+    if (error.usage) console.error(`\n${error.usage}`);
+    if (process.env.ROKU_DEBUG) console.error(`\n${error.stack}`);
+    process.exitCode = error.usage ? 2 : 1;
+  } else {
+    console.error(error?.stack ?? String(error));
+    process.exitCode = 1;
+  }
 }

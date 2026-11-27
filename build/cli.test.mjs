@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
   mkdirSync,
@@ -8,6 +8,7 @@ import {
   readFileSync,
   writeFileSync,
   existsSync,
+  readdirSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -106,6 +107,7 @@ test("an installed CLI copies the starter and skips generated starter directorie
     "bin",
     "config",
     "build/environment.mjs",
+    "build/errors.mjs",
     "examples/hello-roku",
   ]) {
     cpSync(resolve(packageRoot, file), resolve(installed, file), { recursive: true });
@@ -125,4 +127,57 @@ test("an installed CLI copies the starter and skips generated starter directorie
     JSON.parse(readFileSync(resolve(installed, "package.json"))).version,
   );
   for (const directory of generated) assert.ok(!existsSync(resolve(app, directory)), directory);
+});
+
+const run = (args, options = {}) => {
+  const result = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", ...options });
+  return { ...result, output: `${result.stdout}${result.stderr}` };
+};
+test("help and version flags print usage or the version without creating anything", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-help-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const version = JSON.parse(readFileSync(resolve(packageRoot, "package.json"))).version;
+  for (const args of [["-h"], ["--help"], []]) {
+    const result = run(args, { cwd: root });
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /^Usage: react-native-roku <command>/);
+    assert.doesNotMatch(result.output, /\n\s+at /);
+  }
+  const versionResult = run(["--version"], { cwd: root });
+  assert.equal(versionResult.status, 0);
+  assert.equal(versionResult.stdout.trim(), version);
+  for (const command of ["init", "build", "dev", "doctor"])
+    for (const flag of ["-h", "--help"]) {
+      const result = run([command, flag], { cwd: root });
+      assert.equal(result.status, 0);
+      assert.match(result.stdout, new RegExp(`^Usage: react-native-roku ${command}`));
+    }
+  assert.deepEqual(readdirSync(root), []);
+});
+test("user mistakes print one error line and the relevant usage, without a stack trace", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-errors-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const cases = [
+    [["frobnicate"], /^Error: Unknown command "frobnicate"\./, /Commands:/],
+    [["init"], /^Error: init needs a new directory/, /Usage: react-native-roku init/],
+    [["init", "--bundler=metro"], /^Error: "--bundler=metro" is an option/, /init <new-directory>/],
+    [["init", "-x"], /^Error: "-x" is an option/, /init <new-directory>/],
+    [["init", "app", "--nope"], /^Error: Unknown option "--nope"/, /init <new-directory>/],
+    [
+      ["build", "--profile=release"],
+      /^Error: Choose Roku profile/,
+      /Usage: react-native-roku build/,
+    ],
+    [["doctor", "extra"], /^Error: doctor takes no arguments/, /Usage: react-native-roku doctor/],
+  ];
+  for (const [args, first, usage] of cases) {
+    const result = run(args, { cwd: root });
+    assert.equal(result.status, 2, args.join(" "));
+    assert.match(result.stderr, first, args.join(" "));
+    assert.match(result.stderr, usage, args.join(" "));
+    assert.doesNotMatch(result.stderr, /\n\s+at /, args.join(" "));
+  }
+  assert.deepEqual(readdirSync(root), [], "no directory such as --help is created");
+  const debug = run(["frobnicate"], { cwd: root, env: { ...process.env, ROKU_DEBUG: "1" } });
+  assert.match(debug.stderr, /\n\s+at /);
 });
