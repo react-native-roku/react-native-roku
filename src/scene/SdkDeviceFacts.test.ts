@@ -120,3 +120,27 @@ it("serializes raw probes, fences reply IDs, routes native observations and disp
   expect(system).toHaveLength(1);
   await expect(facts.probe({})).rejects.toThrow("retired");
 });
+
+it("rejects a native error reply at once and runs the next probe", async () => {
+  vi.useFakeTimers();
+  const facts = new SdkDeviceFacts(
+    {} as DomNode,
+    () => {},
+    () => {},
+  );
+  const first = facts.probe({ video: [{ id: "bad" }], audio: [] }),
+    second = facts.probe({ video: [], audio: [] });
+  await Promise.resolve();
+  // Native code reads the id from the end of the raw text when a request does not parse.
+  expect(String(bridge.fields.get("request"))).toMatch(/,"id":1\}$/);
+  const reply = bridge.fields.get("onReply") as (value: unknown) => void;
+  reply(JSON.stringify({ id: 1, error: "Invalid decoder query" }));
+  await expect(first).rejects.toThrow("[Roku C31_DEVICE_FACTS] Invalid decoder query");
+  await Promise.resolve();
+  expect(bridge.requests.at(-1)?.id).toBe(2);
+  reply(JSON.stringify({ id: 2, facts: { native: true } }));
+  expect(await second).toEqual({ native: true });
+  // Neither probe waited for its timeout.
+  expect(vi.getTimerCount()).toBe(0);
+  facts.dispose();
+});

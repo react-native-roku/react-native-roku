@@ -4,6 +4,12 @@ export interface RokuProjectConfig {
   name: string;
   entry: string;
   displayName?: string;
+  /**
+   * Channel version as "MAJOR.MINOR.BUILD", written to the manifest's
+   * major_version, minor_version and build_version. Defaults to the numeric
+   * part of the app's package.json version, then "0.1.0".
+   */
+  version?: string;
   entryMode?: "component" | "registry" | "mount";
   bundler?: "esbuild" | "metro";
   reactCompiler?: boolean;
@@ -23,6 +29,7 @@ export declare function readRokuConfig(root?: string): RokuProjectConfig & {
   fonts: NonNullable<RokuProjectConfig["fonts"]>;
   viewport: { width: number; height: number };
   background: string;
+  version: string;
   displayName: string;
   bundler: "esbuild" | "metro";
 };

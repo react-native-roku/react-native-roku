@@ -44,6 +44,61 @@ const developmentConfigFiles = [
   ),
 ];
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+/** Channel version used when neither roku.config.json nor package.json has one. */
+const defaultChannelVersion = "0.1.0";
+const channelVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+/**
+ * Resolve the channel version as "MAJOR.MINOR.BUILD". roku.config.json `version`
+ * wins; otherwise the numeric part of the app's package.json version is used, so
+ * "1.4.0-beta.2" becomes "1.4.0". Roku manifests have no prerelease field.
+ */
+function resolveChannelVersion(root, configured) {
+  if (configured !== undefined) {
+    if (
+      typeof configured !== "string" ||
+      !channelVersionPattern.test(configured) ||
+      !configured.split(".").every((part) => Number.isSafeInteger(Number(part)))
+    )
+      throw Error(
+        'Roku version must be "MAJOR.MINOR.BUILD" with whole numbers, for example "1.2.3"',
+      );
+    return configured;
+  }
+  const packagePath = resolve(root, "package.json");
+  const packageVersion = existsSync(packagePath) ? json(packagePath).version : undefined;
+  const numeric =
+    typeof packageVersion === "string" && /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(packageVersion);
+  if (!numeric || !numeric.slice(1).every((part) => Number.isSafeInteger(Number(part))))
+    return defaultChannelVersion;
+  return numeric.slice(1).map(Number).join(".");
+}
+/** Roku manifest entries shared by the CLI build and custom SDK pipelines. */
+function rokuManifestEntries(config) {
+  const [major, minor, build] = config.version.split(".").map(Number);
+  return {
+    title: config.displayName,
+    major_version: major,
+    minor_version: minor,
+    build_version: build,
+    ui_resolutions: "fhd",
+    rsg_version: "2.0",
+    run_as_process: 1,
+    sdk_instant_resume: 1,
+    splash_color: `0x${config.background.slice(1)}FF`,
+    splash_min_time: 0,
+  };
+}
+/** The SDK app configuration both build paths start from. */
+function rokuSdkAppConfiguration(config) {
+  return {
+    outDir: "dist/sdk",
+    app: {
+      entryPoint: "src/generated/entry.ts",
+      images: { convertToWebp: false, generateHd: false },
+      manifestEntries: rokuManifestEntries(config),
+    },
+  };
+}
 export function readRokuConfig(root = process.cwd()) {
   const path = resolve(root, "roku.config.json");
   if (!existsSync(path))
@@ -109,6 +164,7 @@ export function readRokuConfig(root = process.cwd()) {
     fonts,
     viewport,
     background,
+    version: resolveChannelVersion(root, value.version),
     displayName: value.displayName ?? name,
     entryMode: value.entryMode ?? "component",
     bundler: value.bundler ?? "esbuild",
@@ -222,7 +278,28 @@ export async function prepareRokuProject(
   const images = createRokuImageAssets({ root, generatedDirectory: imageDirectory, reset: true });
   let imageMetafile;
   let refreshGraph;
-  const contents = `import {AppRegistry} from "react-native-roku/app-registry";import {mountRegisteredApplication} from "react-native-roku/application";import type {RokuHostContext} from "react-native-roku/host";\nexport function mountApplication(context:RokuHostContext){return mountRegisteredApplication(context,{appKey:${key},webRuntime:typeof document==='undefined'?'portable':'host',load(){const entry=require(${entry});${config.entryMode === "registry" ? "" : `AppRegistry.registerComponent(${key},()=>entry.default);`}}});}\n`;
+  // In registry mode the entry module calls AppRegistry itself.
+  const registerEntry =
+    config.entryMode === "registry"
+      ? []
+      : [`      AppRegistry.registerComponent(${key}, () => entry.default);`];
+  const contents = [
+    'import { AppRegistry } from "react-native-roku/app-registry";',
+    'import { mountRegisteredApplication } from "react-native-roku/application";',
+    'import type { RokuHostContext } from "react-native-roku/host";',
+    "",
+    "export function mountApplication(context: RokuHostContext) {",
+    "  return mountRegisteredApplication(context, {",
+    `    appKey: ${key},`,
+    '    webRuntime: typeof document === "undefined" ? "portable" : "host",',
+    "    load() {",
+    `      const entry = require(${entry});`,
+    ...registerEntry,
+    "    },",
+    "  });",
+    "}",
+    "",
+  ].join("\n");
   if (frontend) {
     await buildSurfaceAssets(root, generated);
     const entryPath = refresh
@@ -299,7 +376,12 @@ export async function prepareRokuProject(
 
   write(
     resolve(outputDirectory, "roku-config.ts"),
-    `import type {RokuConfig} from "@roku-sdk/rsg-ts/roku-config";export default {outDir:"dist/sdk",app:{entryPoint:"src/generated/entry.ts",images:{convertToWebp:false,generateHd:false},manifestEntries:{title:${JSON.stringify(config.displayName)},major_version:0,minor_version:1,build_version:0,ui_resolutions:"fhd",rsg_version:"2.0",run_as_process:1,sdk_instant_resume:1}}} satisfies RokuConfig;\n`,
+    [
+      'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
+      "",
+      `export default ${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)} satisfies RokuConfig;`,
+      "",
+    ].join("\n"),
   );
   write(
     resolve(outputDirectory, "tsconfig.json"),
@@ -590,26 +672,10 @@ function rokuMainSource(scene) {
 }
 
 export function createRokuSdkConfiguration(root, preBuild) {
-  const config = readRokuConfig(root);
+  const { outDir, app } = rokuSdkAppConfiguration(readRokuConfig(root));
   return {
-    outDir: "dist/sdk",
+    outDir,
     pipeline: { build: { preBuild } },
-    app: {
-      entryPoint: "src/generated/entry.ts",
-      images: { convertToWebp: false, generateHd: false },
-      logger: { baseLogLevel: "INFO", currentLogLevel: "INFO" },
-      manifestEntries: {
-        title: config.displayName,
-        major_version: 0,
-        minor_version: 1,
-        build_version: 0,
-        ui_resolutions: "fhd",
-        rsg_version: "2.0",
-        run_as_process: 1,
-        sdk_instant_resume: 1,
-        splash_color: `0x${config.background.slice(1)}FF`,
-        splash_min_time: 0,
-      },
-    },
+    app: { ...app, logger: { baseLogLevel: "INFO", currentLogLevel: "INFO" } },
   };
 }

@@ -1,13 +1,23 @@
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
-import { transactionManager } from "@roku-sdk/common/transaction";
 import type { TextRasterTransport } from "../graphics/TextRasterCache";
 import type { TextRasterSpec } from "../graphics/textRaster.types";
 import { decodeBase64, encodeBase64 } from "../services/base64";
 import { RokuHostError } from "./sceneGraph.types";
+import { inSdkTransaction } from "./SdkTransaction";
+/**
+ * Wire protocol shared with native/components/RNRTextRasterTask.brs; change
+ * both together. Version 2 added the version field and one-byte alpha masks.
+ * Requests put `id` last so native code can answer even a request it cannot
+ * parse.
+ */
+const textRasterProtocol = 2;
 interface Reply {
   readonly id: number;
+  readonly version?: number;
   readonly error?: string;
+  /** "alpha8": one alpha byte per pixel. "rgba8": four bytes per pixel, alpha last. */
+  readonly format?: string;
   readonly pixels?: string;
   readonly uri?: string;
 }
@@ -36,7 +46,15 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     if (!pending || reply.id !== pending.id) return;
     this.current = undefined;
     clearTimeout(pending.timer);
-    if (reply.error) pending.reject(new RokuHostError("C04_NATIVE_RASTER", reply.error));
+    // Native error replies reject at once instead of waiting for the timeout.
+    if (reply.version !== textRasterProtocol)
+      pending.reject(
+        new RokuHostError(
+          "C04_RASTER_PROTOCOL",
+          `Native text raster uses protocol ${reply.version ?? 1}, expected ${textRasterProtocol}; rebuild the channel so its native components match this package`,
+        ),
+      );
+    else if (reply.error) pending.reject(new RokuHostError("C04_NATIVE_RASTER", reply.error));
     else pending.resolve(reply);
   };
   constructor(
@@ -53,8 +71,7 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     });
   }
   private batch(work: () => void): void {
-    transactionManager.startTransaction();
-    work();
+    inSdkTransaction(work);
   }
   private request(payload: Record<string, unknown>): Promise<Reply> {
     if (this.disposed)
@@ -81,7 +98,11 @@ export class SdkTextRasterTransport implements TextRasterTransport {
           this.current = { id, resolve, reject, timer };
           try {
             this.batch(() =>
-              tmTransaction.setProperty(this.node, "request", JSON.stringify({ ...payload, id })),
+              tmTransaction.setProperty(
+                this.node,
+                "request",
+                JSON.stringify({ ...payload, version: textRasterProtocol, id }),
+              ),
             );
           } catch (error) {
             clearTimeout(timer);
@@ -109,11 +130,19 @@ export class SdkTextRasterTransport implements TextRasterTransport {
       lineHeight: spec.lineHeight,
       commands: spec.commands,
     });
-    const rgba = decodeBase64(reply.pixels ?? "");
-    if (rgba.length !== spec.width * spec.height * 4)
+    if (reply.format !== "alpha8" && reply.format !== "rgba8")
+      throw new RokuHostError(
+        "C04_RASTER_PIXELS",
+        `Unknown native font mask format ${JSON.stringify(reply.format)}`,
+      );
+    const pixels = decodeBase64(reply.pixels ?? ""),
+      count = spec.width * spec.height;
+    if (pixels.length !== (reply.format === "alpha8" ? count : count * 4))
       throw new RokuHostError("C04_RASTER_PIXELS", "Native font mask has the wrong byte length");
-    const alpha = new Uint8Array(spec.width * spec.height);
-    for (let index = 0; index < alpha.length; index++) alpha[index] = rgba[index * 4 + 3];
+    if (reply.format === "alpha8") return pixels;
+    // Native falls back to RGBA when it cannot extract the alpha channel.
+    const alpha = new Uint8Array(count);
+    for (let index = 0; index < count; index++) alpha[index] = pixels[index * 4 + 3];
     return alpha;
   }
   async write(name: string, bytes: Uint8Array): Promise<string> {

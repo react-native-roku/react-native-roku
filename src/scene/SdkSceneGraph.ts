@@ -1,6 +1,6 @@
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
-import { transactionManager } from "@roku-sdk/common/transaction";
 import { tmTransaction } from "@roku-sdk/solid";
+import { inSdkTransaction, joinSdkTransaction } from "./SdkTransaction";
 import {
   RokuHostError,
   type SceneFieldListener,
@@ -14,6 +14,8 @@ export class SdkSceneGraph implements SceneGraphPort {
   readonly root: SceneNodeRef;
   private nextId = 0;
   private readonly nativeNodes = new Map<SceneNodeRef, DomNode>();
+  /** Reverse of nativeNodes, so removal only visits the removed subtree. */
+  private readonly refs = new WeakMap<DomNode, SceneNodeRef>();
   private readonly issuedRefs = new WeakSet<object>();
 
   private focusSampleSequence = 0;
@@ -59,46 +61,61 @@ export class SdkSceneGraph implements SceneGraphPort {
       tmTransaction.setProperty(control, "focusSampleTicket", ticket);
     });
   }
+  // Every tree operation joins the current SDK transaction, as the SDK's own
+  // renderer does, so work outside batch() (for example an unsubscribe during
+  // cleanup) is still committed.
   create(type: string): SceneNodeRef {
+    joinSdkTransaction();
     return this.retain(tmTransaction.createElement(type));
   }
   set(node: SceneNodeRef, field: string, value: SceneValue): void {
     // The SDK coerces a cleared float to zero. SceneGraph opacity defaults to one.
     const nativeValue = field === "opacity" && value === null ? 1 : value;
-    tmTransaction.setProperty(this.native(node), field, this.convert(nativeValue) as TmValue);
+    const nativeNode = this.native(node),
+      converted = this.convert(nativeValue) as TmValue;
+    joinSdkTransaction();
+    tmTransaction.setProperty(nativeNode, field, converted);
   }
   insert(parent: SceneNodeRef, child: SceneNodeRef, before?: SceneNodeRef): void {
     const nativeParent = this.native(parent),
-      nativeChild = this.native(child);
+      nativeChild = this.native(child),
+      nativeBefore = before && this.native(before);
+    joinSdkTransaction();
     // The SDK maintains parent.c for same-parent moves only. Detach a moved node
     // from the old bookkeeping tree before insertion cancels deferred removal.
     if (nativeChild.parent && nativeChild.parent !== nativeParent)
       tmTransaction.removeNode(nativeChild.parent, nativeChild);
-    tmTransaction.insertNode(nativeParent, nativeChild, before && this.native(before));
+    tmTransaction.insertNode(nativeParent, nativeChild, nativeBefore);
   }
   remove(parent: SceneNodeRef, child: SceneNodeRef): void {
-    const nativeChild = this.native(child);
-    tmTransaction.removeNode(this.native(parent), nativeChild);
-    const retired = new Set<DomNode>();
-    const visit = (node: DomNode) => {
-      retired.add(node);
-      for (const descendant of node.c ?? []) visit(descendant);
-    };
-    visit(nativeChild);
-    for (const [ref, native] of this.nativeNodes)
-      if (retired.has(native)) this.nativeNodes.delete(ref);
+    const nativeParent = this.native(parent),
+      nativeChild = this.native(child);
+    joinSdkTransaction();
+    tmTransaction.removeNode(nativeParent, nativeChild);
+    // Forget the removed subtree. Iterative, so deep trees cannot overflow the stack.
+    const pending: DomNode[] = [nativeChild];
+    for (let node = pending.pop(); node; node = pending.pop()) {
+      const ref = this.refs.get(node);
+      if (ref) {
+        this.refs.delete(node);
+        this.nativeNodes.delete(ref);
+      }
+      for (const descendant of node.c ?? []) pending.push(descendant);
+    }
   }
   subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener): () => void {
     const native = this.native(node);
     const property = `on${field.charAt(0).toUpperCase()}${field.slice(1)}`;
+    joinSdkTransaction();
     tmTransaction.setProperty(native, property, listener as TmValue);
     return () => {
+      joinSdkTransaction();
       tmTransaction.setProperty(native, property, null as unknown as TmValue, listener as TmValue);
     };
   }
+  /** Group changes into the current SDK transaction; see inSdkTransaction. */
   batch(work: () => void): void {
-    transactionManager.startTransaction();
-    work();
+    inSdkTransaction(work);
   }
   native(ref: SceneNodeRef): DomNode {
     const node = this.nativeNodes.get(ref);
@@ -109,6 +126,7 @@ export class SdkSceneGraph implements SceneGraphPort {
     const ref = Object.freeze({ id: ++this.nextId, type: node.t ?? "anchor" });
     this.issuedRefs.add(ref);
     this.nativeNodes.set(ref, node);
+    this.refs.set(node, ref);
     return ref;
   }
   private convert(value: unknown): unknown {

@@ -14,38 +14,21 @@ sub runDeviceFacts()
     m.top.observeField("command", port)
     m.top.event = FormatJson({ type: "system", snapshot: { screenReader: m.device.isAudioGuideEnabled() } })
     command = m.top.command
-    while true
-        if command <> ""
-            request = ParseJson(command)
-            if type(request) = "roAssociativeArray"
-                if request.type = "dispose" then exit while
-                reply = probeDeviceFacts(request)
-                reply.id = request.id
-                m.top.reply = FormatJson(reply)
-            end if
-        end if
-        command = ""
-        message = wait(0, port)
-        if type(message) = "roSGNodeEvent"
-            command = message.getData()
-        else if type(message) = "roDeviceInfoEvent"
-            info = message.getInfo()
-            if type(info) = "roAssociativeArray"
-                if info.audioCodecCapabilityChanged = true or info.videoCodecCapabilityChanged = true
-                    m.routeEpoch = m.routeEpoch + 1
-                    m.top.event = FormatJson({ type: "capabilities", routeEpoch: m.routeEpoch })
-                end if
-                if info.doesExist("audioGuideEnabled")
-                    m.top.event = FormatJson({ type: "system", snapshot: { screenReader: info.audioGuideEnabled } })
-                end if
-                if info.doesExist("appFocused")
-                    appState = "inactive"
-                    if info.appFocused = true then appState = "active"
-                    m.top.event = FormatJson({ type: "system", snapshot: { appState: appState } })
-                end if
-                if info.doesExist("generalMemoryLevel")
-                    m.top.event = FormatJson({ type: "memory", level: info.generalMemoryLevel })
-                end if
+    running = true
+    while running
+        if command <> "" then running = handleCommand(command)
+        if running
+            command = ""
+            message = wait(0, port)
+            if type(message) = "roSGNodeEvent"
+                command = message.getData()
+            else if type(message) = "roDeviceInfoEvent"
+                ' One unexpected event must not stop later requests and events.
+                try
+                    publishDeviceEvent(message.getInfo())
+                catch failure
+                    print "react-native-roku: device event failed: "; failure.message
+                end try
             end if
         end if
     end while
@@ -55,9 +38,68 @@ sub runDeviceFacts()
     m.device.enableLowGeneralMemoryEvent(false)
 end sub
 
-function probeDeviceFacts(request as Object) as Object
+' Answers one request, always with a reply, so a bad request fails on its own
+' instead of stopping the task. Returns false for a dispose request.
+function handleCommand(command as string) as boolean
+    id = requestId(command)
+    reply = invalid
+    running = true
+    try
+        request = ParseJson(command)
+        if type(request) <> "roAssociativeArray"
+            reply = { error: "Malformed device facts request" }
+        else if isString(request.type) and request.type = "dispose"
+            running = false
+        else
+            if request.id <> invalid then id = request.id
+            reply = probeDeviceFacts(request)
+        end if
+    catch failure
+        reply = { error: "Device facts request failed: " + failure.message }
+    end try
+    if running
+        reply.id = id
+        m.top.reply = FormatJson(reply)
+    end if
+    return running
+end function
+
+' The JS side writes id as the last key, so it can be read even from a request
+' that does not parse.
+function requestId(command as string) as dynamic
+    match = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "").match(Right(command, 32))
+    if match.count() = 2 then return ParseJson(match[1])
+    return invalid
+end function
+
+sub publishDeviceEvent(info as dynamic)
+    if type(info) <> "roAssociativeArray" then return
+    if info.audioCodecCapabilityChanged = true or info.videoCodecCapabilityChanged = true
+        m.routeEpoch = m.routeEpoch + 1
+        m.top.event = FormatJson({ type: "capabilities", routeEpoch: m.routeEpoch })
+    end if
+    if info.doesExist("audioGuideEnabled")
+        m.top.event = FormatJson({ type: "system", snapshot: { screenReader: info.audioGuideEnabled } })
+    end if
+    if info.doesExist("appFocused")
+        appState = "inactive"
+        if info.appFocused = true then appState = "active"
+        m.top.event = FormatJson({ type: "system", snapshot: { appState: appState } })
+    end if
+    if info.doesExist("generalMemoryLevel")
+        m.top.event = FormatJson({ type: "memory", level: info.generalMemoryLevel })
+    end if
+end sub
+
+function probeDeviceFacts(request as object) as object
     if type(request.video) <> "roArray" or type(request.audio) <> "roArray" then return { error: "Invalid decoder query arrays" }
     if request.video.count() > 32 or request.audio.count() > 32 then return { error: "Decoder query limit exceeded" }
+    for each query in request.video
+        if not isDecoderQuery(query) then return { error: "Invalid decoder query" }
+    end for
+    for each query in request.audio
+        if not isDecoderQuery(query) then return { error: "Invalid decoder query" }
+    end for
     video = {}
     audio = {}
     for each query in request.video
@@ -71,4 +113,13 @@ function probeDeviceFacts(request as Object) as Object
     hdmi = CreateObject("roHdmiStatus")
     if hdmi <> invalid then hdcp22 = hdmi.isHdcpActive("2.2")
     return { facts: { schema: "react-native-roku-device-facts/v1", timeZone: m.device.getTimeZone(), model: m.device.getModel(), firmware: m.device.getVersion(), modelType: m.device.getModelType(), videoMode: m.device.getVideoMode(), hdcp22: hdcp22, audioOutput: m.device.getAudioOutputChannel(), routeEpoch: m.routeEpoch, video: video, audio: audio, display: { hdr10: display.hdr10, hdr10plus: display.hdr10plus, dolbyvision: display.dolbyvision, hlg: display.hlg } } }
+end function
+
+function isDecoderQuery(query as dynamic) as boolean
+    if type(query) <> "roAssociativeArray" then return false
+    return isString(query.id) and type(query.format) = "roAssociativeArray"
+end function
+
+function isString(value as dynamic) as boolean
+    return GetInterface(value, "ifString") <> invalid
 end function

@@ -1,3 +1,8 @@
+' Wire protocol shared with src/scene/SdkTextRasterTransport.ts. Change both together.
+function rasterProtocol() as integer
+    return 2
+end function
+
 sub init()
     m.top.functionName = "runRaster"
 end sub
@@ -8,70 +13,191 @@ sub runRaster()
     m.directory = "tmp:/react-native-roku-text-" + namespace
     m.fs = CreateObject("roFileSystem")
     m.fs.createDirectory(m.directory)
-    m.paths = {}
     m.fonts = {}
+    m.assetName = CreateObject("roRegex", "^text-[0-9]+\.png$", "")
+    ' Matches one RGBA pixel in hex text and captures its alpha byte.
+    m.alphaByte = CreateObject("roRegex", ".{6}(.{2})", "")
     port = CreateObject("roMessagePort")
     m.top.observeField("command", port)
     command = m.top.command
-    while true
-        if command <> ""
-            request = ParseJson(command)
-            if request <> invalid
-                if request.type = "dispose" then exit while
-                reply = rasterOperation(request)
-                reply.id = request.id
-                m.top.reply = FormatJson(reply)
-            end if
+    running = true
+    while running
+        if command <> "" then running = handleCommand(command)
+        if running
+            message = wait(0, port)
+            if type(message) = "roSGNodeEvent" then command = message.getData() else command = ""
         end if
-        message = wait(0, port)
-        if type(message) = "roSGNodeEvent" then command = message.getData() else command = ""
     end while
-    for each path in m.paths
-        m.fs.delete(path)
-    end for
-    m.fs.delete(m.directory)
+    removeTextAssets()
 end sub
 
-function rasterOperation(request as Object) as Object
-    if request.type = "mask"
-        if request.width < 1 or request.height < 1 or request.width > 2048 or request.height > 2048 then return { error: "Invalid native text bitmap dimensions" }
-        if request.size < 1 or request.size > 512 then return { error: "Invalid native text font size" }
-        if left(request.font, 11) <> "pkg:/fonts/" then return { error: "Text raster font must be packaged" }
-        registry = m.fonts[request.font]
-        if registry = invalid
-            registry = CreateObject("roFontRegistry")
-            if not registry.register(request.font) then return { error: "Native raster font registration failed" }
-            m.fonts[request.font] = registry
+' Answers one request, always with a reply, so a bad request fails on its own
+' instead of stopping the task. Returns false for a dispose request.
+function handleCommand(command as string) as boolean
+    id = requestId(command)
+    reply = invalid
+    running = true
+    try
+        request = ParseJson(command)
+        if type(request) <> "roAssociativeArray"
+            reply = { error: "Malformed native text raster request" }
+        else if isString(request.type) and request.type = "dispose"
+            running = false
+        else
+            if request.id <> invalid then id = request.id
+            if not isNumber(request.version) or request.version <> rasterProtocol()
+                reply = { error: "Native text raster protocol mismatch: rebuild the channel with matching react-native-roku sources" }
+            else
+                reply = rasterOperation(request)
+            end if
         end if
-        families = registry.getFamilies()
-        if families.count() <> 1 then return { error: "Native raster font family is ambiguous" }
-        font = registry.getFont(families[0], request.size, false, false)
-        if font = invalid then return { error: "Native raster font creation failed" }
-        if abs(font.getOneLineHeight() - request.lineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
-        bitmap = CreateObject("roBitmap", { width: request.width, height: request.height, alphaEnable: true })
-        if bitmap = invalid then return { error: "Native text bitmap allocation failed" }
-        bitmap.clear(&h00000000)
-        if request.commands.count() > 4096 then return { error: "Native text command budget exceeded" }
-        for each draw in request.commands
-            if not bitmap.drawText(draw.text, int(draw.x + 0.5), int(draw.y + 0.5), &hFFFFFFFF, font) then return { error: "Native text drawing failed" }
-        end for
-        pixels = bitmap.getByteArray(0, 0, request.width, request.height)
-        if pixels = invalid then return { error: "Native text bitmap readback failed" }
-        return { pixels: pixels.toBase64String() }
-    else if request.type = "write"
-        if not CreateObject("roRegex", "^text-[0-9]+\.png$", "").isMatch(request.name) then return { error: "Invalid native text asset name" }
-        path = m.directory + "/" + request.name
-        bytes = CreateObject("roByteArray")
-        bytes.fromBase64String(request.data)
-        if not bytes.writeFile(path) then return { error: "Native text asset write failed" }
-        m.paths[path] = true
-        return { uri: path }
-    else if request.type = "delete"
-        if m.paths[request.uri] <> invalid
-            if not m.fs.delete(request.uri) then return { error: "Native text asset removal failed" }
-            m.paths.delete(request.uri)
-        end if
-        return {}
+    catch failure
+        reply = { error: "Native text raster request failed: " + failure.message }
+    end try
+    if running
+        reply.id = id
+        reply.version = rasterProtocol()
+        m.top.reply = FormatJson(reply)
     end if
+    return running
+end function
+
+' The JS side writes id as the last key, so it can be read even from a request
+' that does not parse. Only the tail is searched; write requests can be large.
+function requestId(command as string) as dynamic
+    match = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "").match(Right(command, 32))
+    if match.count() = 2 then return ParseJson(match[1])
+    return invalid
+end function
+
+function rasterOperation(request as object) as object
+    if not isString(request.type) then return { error: "Unsupported native text operation" }
+    if request.type = "mask" then return rasterMask(request)
+    if request.type = "write" then return writeTextAsset(request)
+    if request.type = "delete" then return deleteTextAsset(request)
     return { error: "Unsupported native text operation" }
+end function
+
+function rasterMask(request as object) as object
+    ' Validate everything before allocating a bitmap of up to 16 MB.
+    if not isNumber(request.width) or not isNumber(request.height) then return { error: "Invalid native text bitmap dimensions" }
+    if request.width < 1 or request.height < 1 or request.width > 2048 or request.height > 2048 then return { error: "Invalid native text bitmap dimensions" }
+    width = Int(request.width)
+    height = Int(request.height)
+    if width <> request.width or height <> request.height then return { error: "Invalid native text bitmap dimensions" }
+    if not isNumber(request.size) or not isNumber(request.lineHeight) then return { error: "Invalid native text font size" }
+    if request.size < 1 or request.size > 512 then return { error: "Invalid native text font size" }
+    if not isString(request.font) or Left(request.font, 11) <> "pkg:/fonts/" then return { error: "Text raster font must be packaged" }
+    commands = request.commands
+    if type(commands) <> "roArray" then return { error: "Native text commands must be a list" }
+    if commands.count() > 4096 then return { error: "Native text command budget exceeded" }
+    for each draw in commands
+        if type(draw) <> "roAssociativeArray" then return { error: "Invalid native text command" }
+        if not isString(draw.text) or not isNumber(draw.x) or not isNumber(draw.y) then return { error: "Invalid native text command" }
+    end for
+    registry = m.fonts[request.font]
+    if registry = invalid
+        registry = CreateObject("roFontRegistry")
+        if not registry.register(request.font) then return { error: "Native raster font registration failed" }
+        m.fonts[request.font] = registry
+    end if
+    families = registry.getFamilies()
+    if families.count() <> 1 then return { error: "Native raster font family is ambiguous" }
+    font = registry.getFont(families[0], request.size, false, false)
+    if font = invalid then return { error: "Native raster font creation failed" }
+    if Abs(font.getOneLineHeight() - request.lineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
+    bitmap = CreateObject("roBitmap", { width: width, height: height, alphaEnable: true })
+    if bitmap = invalid then return { error: "Native text bitmap allocation failed" }
+    bitmap.clear(&h00000000)
+    for each draw in commands
+        if not bitmap.drawText(draw.text, Int(draw.x + 0.5), Int(draw.y + 0.5), &hFFFFFFFF, font) then return { error: "Native text drawing failed" }
+    end for
+    return maskPixels(bitmap, width, height)
+end function
+
+' JS only uses the alpha channel, so send one byte per pixel when possible.
+' Fall back to full RGBA (four times larger) if alpha extraction fails.
+function maskPixels(bitmap as object, width as integer, height as integer) as object
+    alpha = invalid
+    try
+        alpha = alphaBase64(bitmap, width, height)
+    catch failure
+        alpha = invalid
+    end try
+    if alpha <> invalid then return { format: "alpha8", pixels: alpha }
+    rgba = bitmap.getByteArray(0, 0, width, height)
+    if rgba = invalid then return { error: "Native text bitmap readback failed" }
+    return { format: "rgba8", pixels: rgba.toBase64String() }
+end function
+
+' There is no native call that copies one channel, and a BrightScript loop over
+' up to four million pixels would cost more than sending RGBA. Each band of rows
+' therefore goes through native calls only: RGBA bytes -> hex text -> a regex
+' keeps every fourth byte -> bytes -> base64. Bands keep the temporary hex text
+' near 0.5 MB, and every band except the last holds a multiple of three pixels,
+' so the base64 pieces join without padding in the middle.
+function alphaBase64(bitmap as object, width as integer, height as integer) as dynamic
+    rows = Int(65536 / width / 3) * 3
+    if rows < 3 then rows = 3
+    parts = []
+    bytes = CreateObject("roByteArray")
+    y = 0
+    while y < height
+        count = rows
+        if y + count > height then count = height - y
+        rgba = bitmap.getByteArray(0, y, width, count)
+        if rgba = invalid then return invalid
+        bytes.fromHexString(m.alphaByte.replaceAll(rgba.toHexString(), "\1"))
+        if bytes.count() <> width * count then return invalid
+        parts.push(bytes.toBase64String())
+        y = y + count
+    end while
+    return parts.join("")
+end function
+
+function writeTextAsset(request as object) as object
+    if not isString(request.name) or not m.assetName.isMatch(request.name) then return { error: "Invalid native text asset name" }
+    if not isString(request.data) then return { error: "Invalid native text asset data" }
+    path = m.directory + "/" + request.name
+    bytes = CreateObject("roByteArray")
+    bytes.fromBase64String(request.data)
+    if not bytes.writeFile(path) then return { error: "Native text asset write failed" }
+    return { uri: path }
+end function
+
+' Only files written by this transport (text-N.png in its own directory) can be
+' removed. Removing a file that is already gone succeeds.
+function deleteTextAsset(request as object) as object
+    prefix = m.directory + "/"
+    uri = request.uri
+    if not isString(uri) or Left(uri, Len(prefix)) <> prefix then return { error: "Invalid native text asset path" }
+    if not m.assetName.isMatch(Mid(uri, Len(prefix) + 1)) then return { error: "Invalid native text asset path" }
+    if m.fs.exists(uri)
+        if not m.fs.delete(uri) then return { error: "Native text asset removal failed" }
+    end if
+    return {}
+end function
+
+' Lists the directory rather than remembering paths, so files left by an earlier
+' task that stopped unexpectedly are removed too.
+sub removeTextAssets()
+    try
+        for each name in m.fs.getDirectoryListing(m.directory)
+            m.fs.delete(m.directory + "/" + name)
+        end for
+        m.fs.delete(m.directory)
+    catch failure
+        print "react-native-roku: text asset cleanup failed: "; failure.message
+    end try
+end sub
+
+function isString(value as dynamic) as boolean
+    return GetInterface(value, "ifString") <> invalid
+end function
+
+function isNumber(value as dynamic) as boolean
+    for each name in ["ifInt", "ifLongInt", "ifFloat", "ifDouble"]
+        if GetInterface(value, name) <> invalid then return true
+    end for
+    return false
 end function
