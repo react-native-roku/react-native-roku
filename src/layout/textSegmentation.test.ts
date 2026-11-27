@@ -22,6 +22,8 @@ describe("grapheme clusters", () => {
     ["variation selectors", "❤️☺︎1️⃣"],
     ["tag sequence flag", "a🏴󠁧󠁢󠁳󠁣󠁴󠁿b"],
     ["mark after a line feed", "a\n\u0301"],
+    ["marks after controls and joiners", "\t\u{1F3FD}a\u2060\u0301\uFEFFb"],
+    ["space carrying a mark", "a \u{1F3FD}"],
     ["CJK and no-break spaces", "日本\u00A0語 10\u202Fkm"],
     ["spacing marks", "क्षि हिन्दी"],
   ])("matches ICU for %s", (_name, text) => {

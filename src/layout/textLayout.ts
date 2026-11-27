@@ -4,8 +4,8 @@ import {
   breakParagraph,
   graphemeBoundaries,
   largestFitting,
+  spaceAt,
   trimBreakableEnd,
-  trimBreakableStart,
 } from "./textSegmentation";
 
 export interface TextMetrics {
@@ -76,10 +76,9 @@ function cutHeadOrMiddle(
   const count = boundaries.length - 1;
   const parts = (kept: number) => {
     const before = middle ? Math.ceil(kept / 2) : 0;
-    return [
-      trimBreakableEnd(text.slice(0, boundaries[before])),
-      trimBreakableStart(text.slice(boundaries[count - (kept - before)])),
-    ];
+    let after = count - (kept - before);
+    while (after < count && spaceAt(text, boundaries, after)) after++;
+    return [trimBreakableEnd(text.slice(0, boundaries[before])), text.slice(boundaries[after])];
   };
   const kept = largestFitting(count, guess, (value) => fits(metrics.width(parts(value).join("…"))));
   return parts(kept).join("…");

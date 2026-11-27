@@ -9,14 +9,15 @@
  * the same cluster, which matches emoji sequences and never splits a pair.
  */
 
-// One cluster: CR LF, a lone CR or LF, a regional-indicator pair (a flag) or
-// any code point, followed by combining marks (including variation
-// selectors), zero width non-joiners, emoji skin-tone modifiers, tag
-// characters, zero width joiner continuations and Indic conjuncts (a virama
-// followed by a consonant in Devanagari, Bengali, Gujarati, Oriya, Telugu or
-// Malayalam).
+// One cluster: CR LF, a lone control or format character (tab, line feed,
+// word joiner, byte order mark and similar), a regional-indicator pair (a
+// flag) or any other code point, followed by combining marks (including
+// variation selectors), zero width non-joiners, emoji skin-tone modifiers,
+// tag characters, zero width joiner continuations and Indic conjuncts (a
+// virama followed by a consonant in Devanagari, Bengali, Gujarati, Oriya,
+// Telugu or Malayalam).
 const graphemePattern =
-  /\r\n|[\r\n]|(?:[\u{1F1E6}-\u{1F1FF}]{2}|[^])(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?[\u0915-\u0939\u0995-\u09B9\u0A95-\u0AB9\u0B15-\u0B39\u0C15-\u0C39\u0D15-\u0D3A]|[\p{M}\u200C\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\u200D[^\s]?)*/gu;
+  /\r\n|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|(?:[\u{1F1E6}-\u{1F1FF}]{2}|[^])(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?[\u0915-\u0939\u0995-\u09B9\u0A95-\u0AB9\u0B15-\u0B39\u0C15-\u0C39\u0D15-\u0D3A]|[\p{M}\u200C\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\u200D[^\s]?)*/gu;
 // Code units below U+0300 never combine with a neighbor except CR LF.
 const combiningCandidate = /[\u0300-\uFFFF]/;
 
@@ -75,7 +76,7 @@ const isIdeographic = (code: number) =>
   (code >= 0x20000 && code <= 0x3ffff);
 
 /** Whether the grapheme starting at `boundaries[index]` is a single breakable space. */
-function spaceAt(text: string, boundaries: readonly number[], index: number) {
+export function spaceAt(text: string, boundaries: readonly number[], index: number) {
   return (
     boundaries[index + 1] - boundaries[index] === 1 &&
     isBreakableSpace(text.charCodeAt(boundaries[index]))
@@ -206,7 +207,7 @@ export function breakParagraph(
     // A word wider than the line breaks between graphemes.
     const breakWord = (graphemes: number) => {
       following = start + Math.max(1, graphemes);
-      end = graphemes ? Math.max(start + 1, visibleEnd(following, start)) : following;
+      end = visibleEnd(following, start);
     };
     // Search the break opportunities inside a window about twice the previous
     // line's length. Widen it only when the window's whole text fits, so a long
@@ -243,14 +244,9 @@ export function breakParagraph(
   return { lines, more: start < count };
 }
 
+/** Removes trailing breakable spaces. A space at the end is always a whole grapheme. */
 export function trimBreakableEnd(text: string) {
   let end = text.length;
   while (end > 0 && isBreakableSpace(text.charCodeAt(end - 1))) end--;
   return text.slice(0, end);
-}
-
-export function trimBreakableStart(text: string) {
-  let start = 0;
-  while (start < text.length && isBreakableSpace(text.charCodeAt(start))) start++;
-  return text.slice(start);
 }
