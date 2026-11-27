@@ -97,6 +97,31 @@ replay finishes. The lab records the settled native tree and resource
 inventory before attachment, before the snapshot, and after the attempt.
 Use the unmarked replay without the inspector for process RSS comparisons.
 
+## Reproduce the full-title Solid scorecard
+
+The [archived Ultra comparison](results/2026-11-25-solid-shelf/README.md) includes [every timed move](results/2026-11-25-solid-shelf/scorecard.json). A reader can recalculate its statistics without access to the device. To collect a new comparison, use one developer-enabled Roku and a computer with the pinned repo tools and Perfetto trace processor. The physical endpoint is a completed SDK swap. Settled pixel fidelity has its own [Roku screenshot test](../clipping/README.md).
+
+1. Freeze the package tarball, SDK, catalog, font, output configuration and route. Build the ordinary React shelf and full-title Solid reference with the commands below.
+2. From those exact ZIPs build field observers with `probe.py`. Run one `warm-fields` journey per framework. The scorer learns which native transaction completes both highlights, full text, wrapping height, focus and offset for each marked move. One framework may use a single transaction and the other may split its update. A changed transaction count on an ordinary launch requires new field evidence. The paced shelf scorer currently has a 200 ms device-clock observation window per input. A missing endpoint fails scoring and the attempt belongs in the record. Use separate fresh launches of the ordinary ZIPs for timed `warm` journeys.
+3. Declare at least two launch pairs in each order before running, for example React/Solid, Solid/React, Solid/React, React/Solid. Use the same physical Roku throughout. Record every attempt, retaining the trace, replay, build receipts and reason for each exclusion. Enter the `journey` directory of each accepted run in a blocks manifest following the example above. Include failed attempts in `excludedAttempts`. The tool can check supplied evidence. Completeness of the attempt log remains the collector's responsibility.
+4. Run the scorecard command. It regenerates trace tables with the supplied processor, verifies the marked ZIP derived from each timed ZIP, enforces actual launch order, rejects reused traces and checks native state per move. It writes the report to stdout. `--format json` includes the full route, individual timings, ZIP and trace identities, per-launch tails, paired differences and same-build variation. Only selected public device fields appear in the output.
+
+```sh
+export ROKU_SHELF_WORKLOAD=catalog ROKU_SHELF_MARKS=0 ROKU_SHELF_ACTIVATION=0
+node benchmarks/shelf/prepare.mjs "$RUN/runtime.tgz" "$RUN/react-build" react
+node benchmarks/shelf/prepare.mjs "$RUN/runtime.tgz" "$RUN/solid-build" solid-full
+python3 benchmarks/navigation/probe.py "$RUN/react-build/react.zip" "$RUN/react-fields.zip" react
+python3 benchmarks/navigation/probe.py "$RUN/solid-build/solid-full.zip" "$RUN/solid-fields.zip" solid
+# For each fresh launch, use lab.mjs with the appropriate renderer, ZIP and new output directory.
+node benchmarks/navigation/lab.mjs warm-fields react "$RUN/react-fields.zip" "$ROLLBACK_ZIP" "$RUN/react-fields" --rk "$PWD/node_modules/.bin/rk" --processor "$TRACE_PROCESSOR"
+node benchmarks/navigation/lab.mjs warm-fields solid "$RUN/solid-fields.zip" "$ROLLBACK_ZIP" "$RUN/solid-fields" --rk "$PWD/node_modules/.bin/rk" --processor "$TRACE_PROCESSOR"
+# Repeat this warm command for each slot in the predeclared order, choosing its renderer and timed ZIP.
+node benchmarks/navigation/lab.mjs warm react "$RUN/react-build/react.zip" "$ROLLBACK_ZIP" "$RUN/pair-1-react" --rk "$PWD/node_modules/.bin/rk" --processor "$TRACE_PROCESSOR"
+python3 benchmarks/navigation/suite.py solid-report "$RUN/blocks.json" --react-build "$RUN/react-build" --solid-build "$RUN/solid-build" --react-fields "$RUN/react-fields/journey" --solid-fields "$RUN/solid-fields/journey" --processor "$TRACE_PROCESSOR"
+```
+
+Report scrolling and stationary medians separately. For a speedup claim, compare the candidate to the previous React build in both orders, report same-build variation and p95, and repeat on the independent image-backed screen below. For a parity claim, declare the acceptable median and p95 gaps before collecting and apply them to both workloads. Report correctness, bursts, soaks and model coverage alongside timing. A shelf result supports a claim about that shelf on that device.
+
 ## Exercise the independent screen
 
 ```sh

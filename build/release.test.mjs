@@ -31,6 +31,18 @@ test("release preparation blocks unlicensed, uncommitted and unclassified packag
       }).ready,
       true,
     );
+    const git = { head: "fixture", clean: true, tags: [`v${manifest.version}`] };
+    const repository = JSON.parse(readFileSync(resolve(root, "config/release.json")))
+      .trustedPublisher.repository;
+    assert.equal(inspectRelease(root, { git, workflowRepository: repository }).ready, true);
+    assert.equal(inspectRelease(root, { git, workflowRepository: "fork/example" }).ready, false);
+    const originalUrl = manifest.repository.url;
+    manifest.repository.url = "https://github.com/fork/example.git";
+    writeFileSync(resolve(root, "package.json"), JSON.stringify(manifest));
+    assert.ok(
+      inspectRelease(root, { git }).blockers.some((value) => value.includes("Package repository")),
+    );
+    manifest.repository.url = originalUrl;
     manifest.publishConfig.tag = "latest";
     writeFileSync(resolve(root, "package.json"), JSON.stringify(manifest));
     assert.ok(

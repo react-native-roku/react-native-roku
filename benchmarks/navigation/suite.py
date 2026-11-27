@@ -8,6 +8,7 @@ from pathlib import Path
 
 from burst import score
 from compare import compare
+from solid_report import markdown, scorecard
 from warm import measure
 from holdout_startup import measure_startup
 from holdout_timing import measure_holdout
@@ -49,6 +50,12 @@ def main():
     comparison.add_argument("manifest", type=Path)
     comparison.add_argument("--post-apply", action="store_true",
                             help="score the two-apply endpoint after native field attribution")
+    report = commands.add_parser("solid-report", help="verify and report a full-title shelf comparison offline")
+    report.add_argument("manifest", type=Path)
+    for arg in ("react-build", "solid-build", "react-fields", "solid-fields"):
+        report.add_argument("--" + arg, type=Path, required=True)
+    report.add_argument("--processor", type=Path, required=True, help="compatible trace_processor_shell executable")
+    report.add_argument("--format", choices=("json", "markdown"), default="markdown")
     paced = commands.add_parser("post-apply", help="score traced paced catalog applies")
     paced.add_argument("run", type=Path)
     paced.add_argument("--marked", action="store_true", help="verify actual native field contents")
@@ -61,7 +68,7 @@ def main():
     process.add_argument("run", type=Path)
     process.add_argument("--processor", required=True)
     live = commands.add_parser("device", help="run a journey on an already-installed fixture")
-    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "holdout-startup", "cold", "catalog-cold", "recovery", "images", "settings") + DEEP)
+    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "holdout-startup", "cold", "catalog-cold", "recovery", "images", "settings", "settings-storage", "clipping") + DEEP)
     live.add_argument("renderer", choices=("react", "solid"))
     live.add_argument("zip", type=Path)
     live.add_argument("receipt", type=Path)
@@ -81,6 +88,10 @@ def main():
         results = [score(p) for p in args.runs]
         print(json.dumps(results, indent=2))
         return int(any(r["status"] != "PASS" for r in results))
+    if args.command == "solid-report":
+        result = scorecard(args.manifest, args.react_build, args.solid_build, args.react_fields, args.solid_fields, args.processor.resolve())
+        print(markdown(result) if args.format == "markdown" else json.dumps(result, indent=2))
+        return 0
     if args.command == "compare":
         print(json.dumps(compare(args.manifest, args.post_apply), indent=2))
         return 0
@@ -99,10 +110,13 @@ def main():
     paths = [str(p.resolve()) for p in (args.zip, args.receipt, args.output)]
     if args.rounds is not None and (args.scenario != "catalog" or not 1 <= args.rounds <= 2000):
         parser.error("--rounds applies to catalog and must be between 1 and 2000")
-    if args.scenario in ("images", "settings"):
+    if args.scenario in ("images", "settings", "settings-storage", "clipping"):
         if args.renderer != "react":
             parser.error("the public fixture requires React")
-        subprocess.run(["node", str(HERE.parent / "consumers/replay.mjs"), args.scenario, *paths], env=env, check=True)
+        if args.scenario == "clipping":
+            subprocess.run(["node", str(HERE.parent / "clipping/replay.mjs"), *paths], env=env, check=True)
+        else:
+            subprocess.run(["node", str(HERE.parent / "consumers/replay.mjs"), args.scenario, *paths], env=env, check=True)
         return 0
     if args.scenario in ("held", "catalog", "holdout", "cold", "catalog-cold", "recovery"):
         if args.scenario in ("catalog", "catalog-cold") and args.renderer != "react":

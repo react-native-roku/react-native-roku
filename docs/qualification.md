@@ -215,7 +215,16 @@ Pass a stable `onEvent` callback from the launcher and expose its events as
 app. The trace distinguishes each list mount, row focus request and observation,
 and Select down/up leading to `onPressIn`, `onPressOut` and `onPress`.
 
-For physical stills, capture the same initial state and the states after
+### Physical Roku clipping
+
+Run the [paired installer screenshot test](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/clipping/README.md)
+against the exact archive. One developer-mode Roku supplies the install, input,
+native state and original screenshots. All four corners in three states must
+pass in two captures each, with a visible square control and verified restoration.
+An inconclusive result leaves the gate open. The six software lanes and the
+fresh device app journey have separate evidence.
+
+For the historical per-pixel JPEG diagnostic, capture the same initial state and the states after
 one and two spaced Select presses with the Roku developer installer. Preserve
 the original JPEGs, installer checksum, exact ZIP and native input observations.
 Score the stills with the same coordinate table and a twelve-level RGB allowance

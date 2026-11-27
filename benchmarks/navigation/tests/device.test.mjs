@@ -192,3 +192,44 @@ test("a retained lease is exclusive and retires only after verified restoration"
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("settings persists the opposite value through exit and restores the original preference", async () => {
+  const { verifySavedLayout } = await import("../../consumers/settings-storage.mjs");
+  async function replay(initial, durable, correctFocus) {
+    let saved = initial,
+      value = saved,
+      focus = "settings-edit",
+      launches = 0;
+    const client = {
+      keypress: async (key) => {
+        if (key === "Down") focus = correctFocus ? "settings-layout" : "settings-edit";
+        else {
+          assert.equal(key, "Select");
+          value = value === "Compact" ? "Comfortable" : "Compact";
+          if (durable) saved = value;
+        }
+      },
+      terminate: async () => {},
+      query: async (k) =>
+        k === "active-app"
+          ? "<active-app><app>Roku</app></active-app>"
+          : "<app-state><state>inactive</state></app-state>",
+      launch: async () => {
+        launches++;
+        focus = "settings-edit";
+        value = saved;
+      },
+    };
+    async function expect(name, predicate) {
+      const xml = `<topscreen><plugin id="dev"/><group name="${focus}" focused="true"/><label name="settings-layout-value" text="${value}"/></topscreen>`;
+      assert.ok(predicate(xml), name);
+      return xml;
+    }
+    await verifySavedLayout(client, expect, () => {});
+    assert.equal(launches, 2);
+    assert.equal(saved, initial);
+  }
+  for (const initial of ["Compact", "Comfortable"]) await replay(initial, true, true);
+  await assert.rejects(replay("Comfortable", false, true), /change-after-cold-launch/);
+  await assert.rejects(replay("Compact", true, false), /change-focused/);
+});

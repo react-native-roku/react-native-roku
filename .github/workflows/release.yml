@@ -14,6 +14,10 @@ on:
         description: SHA-256 of evidence/files.json recorded by preparation
         type: string
         required: false
+      clipping-receipt:
+        description: Compact verified physical clipping JSON for this tarball (staging only)
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -128,6 +132,11 @@ jobs:
           node scripts/qualify-package.mjs --verify-only \
             --archive="$candidate/react-native-roku.tgz" \
             --output="$candidate/evidence" --manifest-sha256="$RELEASE_MANIFEST_SHA256"
+      - name: Check the reviewed Roku clipping measurements
+        env:
+          CLIPPING_RECEIPT: ${{ inputs.clipping-receipt }}
+          ARCHIVE_SHA256: ${{ inputs.tarball-sha256 }}
+        run: printf '%s' "$CLIPPING_RECEIPT" | node benchmarks/clipping/verify.mjs --receipt "$ARCHIVE_SHA256"
       - name: Stage the exact archive for owner approval
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_STAGE_TOKEN }}

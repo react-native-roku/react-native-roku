@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 
 const [archive, directory, screen = "catalog"] = process.argv.slice(2);
 assert.ok(
-  archive && directory && ["catalog", "images", "settings"].includes(screen),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings]",
+  archive && directory && ["catalog", "images", "settings", "clipping"].includes(screen),
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -28,11 +28,24 @@ execFileSync(
   ],
   { stdio: "inherit" },
 );
-const entry =
-  screen === "catalog" ? "Catalog.tsx" : screen === "images" ? "Gallery.tsx" : "Settings.tsx";
-if (screen !== "catalog") copyFileSync(join(import.meta.dirname, entry), join(app, "src", entry));
+const entry = {
+  catalog: "Catalog.tsx",
+  images: "Gallery.tsx",
+  settings: "Settings.tsx",
+  clipping: "Clipping.tsx",
+}[screen];
+if (screen === "clipping") {
+  for (const file of [entry, "coreUiFixture.tsx"])
+    copyFileSync(
+      join(import.meta.dirname, "../../examples/minimal/src", file),
+      join(app, "src", file),
+    );
+} else if (screen !== "catalog") {
+  copyFileSync(join(import.meta.dirname, entry), join(app, "src", entry));
+}
 const config = join(app, "roku.config.json");
 const manifest = JSON.parse(readFileSync(config));
+if (screen === "settings") manifest.storageNamespace = "rnr_settings_fixture";
 manifest.entry = "src/" + entry;
 writeFileSync(config, JSON.stringify(manifest, null, 2) + "\n");
 const lock = readFileSync(join(import.meta.dirname, "pnpm-lock.yaml"), "utf8");

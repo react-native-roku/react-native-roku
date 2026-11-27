@@ -396,8 +396,12 @@ async function main() {
       {
         stdio: "inherit",
         detached: true,
-        ...(startupLaunchNs && {
-          env: { ...process.env, ROKU_HOLDOUT_STARTUP_LAUNCH_NS: startupLaunchNs },
+        ...((startupLaunchNs || scenario === "clipping") && {
+          env: {
+            ...process.env,
+            ...(startupLaunchNs && { ROKU_HOLDOUT_STARTUP_LAUNCH_NS: startupLaunchNs }),
+            ...(scenario === "clipping" && { ROKU_DEV_PASSWORD: target.password }),
+          },
         }),
       },
     );

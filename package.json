@@ -94,14 +94,14 @@
     "check:independence": "node scripts/check-independence.mjs"
   },
   "dependencies": {
-    "@jridgewell/gen-mapping": "0.3.13",
-    "@jridgewell/trace-mapping": "0.3.31",
     "@formatjs/intl-collator": "0.3.1",
     "@formatjs/intl-datetimeformat": "8.0.2",
     "@formatjs/intl-getcanonicallocales": "3.3.0",
     "@formatjs/intl-locale": "5.4.2",
     "@formatjs/intl-numberformat": "10.0.2",
     "@formatjs/intl-pluralrules": "7.0.2",
+    "@jridgewell/gen-mapping": "0.3.13",
+    "@jridgewell/trace-mapping": "0.3.31",
     "@react-native/normalize-colors": "0.86.2",
     "@roku-sdk/common": "2.19.1",
     "@roku-sdk/components": "2.19.1",
@@ -135,7 +135,7 @@
     "react": "19.2.8",
     "react-native-css-interop": "0.2.6",
     "tailwindcss": "3.4.19",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "description": "Experimental React Native-compatible renderer and platform adapters for Roku SceneGraph.",
   "license": "MIT",
@@ -146,7 +146,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/alexmichaelkeith/react-native-roku.git"
+    "url": "https://github.com/react-native-roku/react-native-roku.git"
+  },
+  "homepage": "https://github.com/react-native-roku/react-native-roku#readme",
+  "bugs": {
+    "url": "https://github.com/react-native-roku/react-native-roku/issues"
   },
   "files": [
     "src",
@@ -165,6 +169,7 @@
     "compatibility",
     "CHANGELOG.md",
     "docs/maintenance.md",
+    "docs/qualification.md",
     "docs/standalone-testing.md"
   ],
   "engines": {

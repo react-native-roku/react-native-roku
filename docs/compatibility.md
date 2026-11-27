@@ -38,12 +38,13 @@ Chromium for the input fixture. This is a bounded
 contract, not the complete HTML name/description algorithm or native assistive
 traversal/speech qualification.
 
-Preview acceptance requires the physical rounded child clipping check on the
-Roku Ultra 4850X. The original corner probe measured a maximum JPEG deviation
-of 14 against a tolerance of 12. Its JPEG encoding control could also exceed
-tolerance. Rerun the same probe and scorer with validated lossless capture to
-establish the settled clipping result. First visible highlight remains
-unmeasured.
+The preview requires a physical Roku to pass the paired rounded-poster check
+using the device's built-in developer installer screenshots. It compares every
+corner with the same poster rendered square, verifies the visible state and
+records the model and firmware. The older JPEG probe measured 14 against a
+tolerance of 12. A known-good frame can exceed that tolerance during JPEG
+encoding. See [qualification](qualification.md#physical-roku-clipping).
+First visible highlight remains unmeasured.
 
 The 360 × 660 parity scene used the same Inter Regular file on the Ultra
 and stock React Native 0.86.2 on iOS. Six authored Yoga frames matched.

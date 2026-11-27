@@ -52,12 +52,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -91,12 +89,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -130,12 +126,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -169,12 +163,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -232,12 +224,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -271,12 +261,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -310,12 +298,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -349,12 +335,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -414,12 +398,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -453,12 +435,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -492,12 +472,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -531,12 +509,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -594,12 +570,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -633,12 +607,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -672,12 +644,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -711,12 +681,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -774,12 +742,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -813,12 +779,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -852,12 +816,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -891,12 +853,10 @@
             "unattempted": 0,
             "identity": {
               "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-              "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "model": "4850X",
               "firmware": "16.0.4"
             },
             "restoration": {
-              "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
               "installed": true,
               "foreground": "rollback",
               "playbackClosed": true
@@ -1655,12 +1615,10 @@
     "baseline-deep": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -1755,12 +1713,10 @@
     "baseline-deep-fields": {
       "identity": {
         "sha256": "877c25d11a5d8d3b84469661c4c93466abfa9463e87ac517b3377763d4ead203",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -1882,12 +1838,10 @@
     "combined-first-deep": {
       "identity": {
         "sha256": "a3081c090a6e56b714c78be61c79c238509c9a1f39f54ba83cb62a622a1cd232",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -1982,12 +1936,10 @@
     "correctness-deep-second": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -2245,12 +2197,10 @@
     "correctness-deep-triple": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -2315,12 +2265,10 @@
     "correctness-first-deep": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -2435,12 +2383,10 @@
     "correctness-marked-long": {
       "identity": {
         "sha256": "bbd84bd5ddfbe1ed60633ab5cc4c962a7113a984e94362b3feb39a2098691a7a",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -2562,12 +2508,10 @@
     "deep-pairs-01-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -2662,12 +2606,10 @@
     "deep-pairs-02-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -2782,12 +2724,10 @@
     "deep-pairs-03-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -2902,12 +2842,10 @@
     "deep-pairs-04-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3002,12 +2940,10 @@
     "deep-pairs-05-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3102,12 +3038,10 @@
     "deep-pairs-06-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3222,12 +3156,10 @@
     "deep-pairs-07-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3342,12 +3274,10 @@
     "deep-pairs-08-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3442,12 +3372,10 @@
     "diagnostic-deep": {
       "identity": {
         "sha256": "ea7fb5f2cdfe69f4202466125359113a137a0ea6cefc67d5b0fff52371821ce8",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3541,7 +3469,6 @@
     },
     "signed-baseline-deep": {
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3555,12 +3482,10 @@
     "signed-baseline-deep-retry": {
       "identity": {
         "sha256": "ccb3fbb246915a6f8c7fe84c071f16c3a0c47d2be297f5f4b5bdaf06bccda1c2",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3655,12 +3580,10 @@
     "trial-v2-deep": {
       "identity": {
         "sha256": "9ef1343b046b095e36e0ea9bf9774fc9e3268a46dfefd7ce5fe148f92a43ee80",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3755,12 +3678,10 @@
     "trial-v2-deep-phase": {
       "identity": {
         "sha256": "255d4cfcb51cb3b971a5b48f287376ccb0a68cc8a8cbe8b51b5fc5f7595ea34f",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3859,12 +3780,10 @@
       "role": "control",
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3880,12 +3799,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "ad313f375cb89b2233f478669e342fdc3d2d63db5fb70e2fb37a91c14b0d21d3",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3901,12 +3818,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3921,7 +3836,6 @@
       "launch": "correctness-resize-in-scroll",
       "role": "candidate",
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3937,12 +3851,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "f65ffb9c3ee7b1a6fd2a4dd1d1d96411f238d44ae5702deb0047ddc1cb7287ec",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3958,12 +3870,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -3979,12 +3889,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "fc7dc76a76e577cfc4afa966aaded50cdcdaa06b5b958063043db4fd3eb3d516",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4000,12 +3908,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4021,12 +3927,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "ef00f606723198bcd5d686d02a3db4c99e721702acc19655905cdb697ab80c87",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4042,12 +3946,10 @@
       "role": "control",
       "identity": {
         "sha256": "0f31dc8be6ca1e7442dcdcb97c72d1a24c2dea2e64ac4f8a209ad449299e8f3a",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4062,7 +3964,6 @@
       "launch": "paced-holdout-01-control",
       "role": "control",
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4083,7 +3984,6 @@
       "launch": "paced-holdout-02-candidate",
       "role": "candidate",
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4104,7 +4004,6 @@
       "launch": "paced-holdout-03-candidate",
       "role": "candidate",
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4126,12 +4025,10 @@
       "role": "control",
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4169,12 +4066,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4212,12 +4107,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4255,12 +4148,10 @@
       "role": "control",
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4297,7 +4188,6 @@
       "launch": "signed-baseline-unpaced",
       "role": "control",
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4313,12 +4203,10 @@
       "role": "control",
       "identity": {
         "sha256": "2515b042503b3c9bd65ea6dcd062b9f753b4917fe7ddcfd22537e7dc10c16de7",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4334,12 +4222,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "1d19a236bb40ed28af7a5b004ff9dfecd7eb244a349b0f1ec6c57c037f67ae1f",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4355,12 +4241,10 @@
       "role": "candidate",
       "identity": {
         "sha256": "bb9229c01031283a68d7c17feb3be3d67e29ad82191b2eeb34d3b5789a09c850",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4376,12 +4260,10 @@
     "cold-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4400,12 +4282,10 @@
     "cold-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4424,12 +4304,10 @@
     "correctness-gallery": {
       "identity": {
         "sha256": "d042ee6759ef12a882b9cbae5436c464aaf1fd1cf63eceb3c0efe04188a1955b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4443,12 +4321,10 @@
     "correctness-modal": {
       "identity": {
         "sha256": "bbfd118c2b2b586e70e3e32c26556611c0df4bd4e3a6494a4fb32dcfbc0a3e71",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4462,12 +4338,10 @@
     "correctness-recovery": {
       "identity": {
         "sha256": "3a5e58134eb23e92133e2fd1fca999a95d1bef6789dcafd71ac27c473138563c",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4481,12 +4355,10 @@
     "soak-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4595,12 +4467,10 @@
     "soak-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4709,12 +4579,10 @@
     "pixels-control": {
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -4907,12 +4775,10 @@
     "pixels-candidate": {
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5107,12 +4973,10 @@
     "baseline-01-react": {
       "identity": {
         "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5121,12 +4985,10 @@
     "baseline-02-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5135,12 +4997,10 @@
     "baseline-03-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5149,12 +5009,10 @@
     "baseline-deep": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5163,12 +5021,10 @@
     "baseline-deep-fields": {
       "identity": {
         "sha256": "877c25d11a5d8d3b84469661c4c93466abfa9463e87ac517b3377763d4ead203",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5177,12 +5033,10 @@
     "baseline-holdout": {
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5191,12 +5045,10 @@
     "baseline-react-fields": {
       "identity": {
         "sha256": "77c609db1e67adb974ef041c106316a34ff97f242e14977a826e47cd51fb7fb0",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5205,12 +5057,10 @@
     "baseline-solid-fields": {
       "identity": {
         "sha256": "06608425d7ff01065870dda4426e8d95af2b368fa2c0043ec92dc54f32e8c398",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5219,12 +5069,10 @@
     "cold-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5233,12 +5081,10 @@
     "cold-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5247,12 +5093,10 @@
     "combined-first-deep": {
       "identity": {
         "sha256": "a3081c090a6e56b714c78be61c79c238509c9a1f39f54ba83cb62a622a1cd232",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5261,12 +5105,10 @@
     "combined-first-holdout": {
       "identity": {
         "sha256": "ad313f375cb89b2233f478669e342fdc3d2d63db5fb70e2fb37a91c14b0d21d3",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5275,12 +5117,10 @@
     "correctness-deep-second": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5289,12 +5129,10 @@
     "correctness-deep-triple": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5303,12 +5141,10 @@
     "correctness-first-deep": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5317,12 +5153,10 @@
     "correctness-first-holdout": {
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5331,12 +5165,10 @@
     "correctness-gallery": {
       "identity": {
         "sha256": "d042ee6759ef12a882b9cbae5436c464aaf1fd1cf63eceb3c0efe04188a1955b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5345,12 +5177,10 @@
     "correctness-marked-long": {
       "identity": {
         "sha256": "bbd84bd5ddfbe1ed60633ab5cc4c962a7113a984e94362b3feb39a2098691a7a",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5359,12 +5189,10 @@
     "correctness-modal": {
       "identity": {
         "sha256": "bbfd118c2b2b586e70e3e32c26556611c0df4bd4e3a6494a4fb32dcfbc0a3e71",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5373,12 +5201,10 @@
     "correctness-recovery": {
       "identity": {
         "sha256": "3a5e58134eb23e92133e2fd1fca999a95d1bef6789dcafd71ac27c473138563c",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5386,7 +5212,6 @@
     },
     "correctness-resize-in-scroll": {
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5395,12 +5220,10 @@
     "correctness-resize-in-scroll-retry": {
       "identity": {
         "sha256": "f65ffb9c3ee7b1a6fd2a4dd1d1d96411f238d44ae5702deb0047ddc1cb7287ec",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5409,12 +5232,10 @@
     "correctness-shelf-fields": {
       "identity": {
         "sha256": "358e8fed69e99b7da3903dee759ed490de5b814a6546299c1ebf67facadb6c27",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5423,12 +5244,10 @@
     "correctness-unpaced-verification": {
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5437,12 +5256,10 @@
     "deep-pairs-01-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5451,12 +5268,10 @@
     "deep-pairs-02-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5465,12 +5280,10 @@
     "deep-pairs-03-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5479,12 +5292,10 @@
     "deep-pairs-04-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5493,12 +5304,10 @@
     "deep-pairs-05-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5507,12 +5316,10 @@
     "deep-pairs-06-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5521,12 +5328,10 @@
     "deep-pairs-07-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5535,12 +5340,10 @@
     "deep-pairs-08-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5549,12 +5352,10 @@
     "diagnostic-deep": {
       "identity": {
         "sha256": "ea7fb5f2cdfe69f4202466125359113a137a0ea6cefc67d5b0fff52371821ce8",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5563,12 +5364,10 @@
     "diagnostic-holdout": {
       "identity": {
         "sha256": "fc7dc76a76e577cfc4afa966aaded50cdcdaa06b5b958063043db4fd3eb3d516",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5577,12 +5376,10 @@
     "exact-holdout-unpaced-trace": {
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5591,12 +5388,10 @@
     "holdout-candidate-fields": {
       "identity": {
         "sha256": "ef00f606723198bcd5d686d02a3db4c99e721702acc19655905cdb697ab80c87",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5605,12 +5400,10 @@
     "holdout-control-fields": {
       "identity": {
         "sha256": "0f31dc8be6ca1e7442dcdcb97c72d1a24c2dea2e64ac4f8a209ad449299e8f3a",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5618,7 +5411,6 @@
     },
     "paced-holdout-01-control": {
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5626,7 +5418,6 @@
     },
     "paced-holdout-02-candidate": {
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5634,7 +5425,6 @@
     },
     "paced-holdout-03-candidate": {
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5643,12 +5433,10 @@
     "paced-holdout-retry-01-control": {
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5657,12 +5445,10 @@
     "paced-holdout-retry-02-candidate": {
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5671,12 +5457,10 @@
     "paced-holdout-retry-03-candidate": {
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5685,12 +5469,10 @@
     "paced-holdout-retry-04-control": {
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5699,12 +5481,10 @@
     "pixels-candidate": {
       "identity": {
         "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5713,12 +5493,10 @@
     "pixels-control": {
       "identity": {
         "sha256": "1b96c72e1a0e007c55201c737ac5e87dacf6bab04ff3eab93aaf18148bfb24a9",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5727,12 +5505,10 @@
     "shelf-baseline-diagnostic": {
       "identity": {
         "sha256": "8501ee04fd13e1deb2441a4ead4a90cacc28c706205690918f973599e2029963",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5740,7 +5516,6 @@
     },
     "signed-baseline-deep": {
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5749,12 +5524,10 @@
     "signed-baseline-deep-retry": {
       "identity": {
         "sha256": "ccb3fbb246915a6f8c7fe84c071f16c3a0c47d2be297f5f4b5bdaf06bccda1c2",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5762,7 +5535,6 @@
     },
     "signed-baseline-unpaced": {
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5771,12 +5543,10 @@
     "signed-baseline-unpaced-retry": {
       "identity": {
         "sha256": "2515b042503b3c9bd65ea6dcd062b9f753b4917fe7ddcfd22537e7dc10c16de7",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5785,12 +5555,10 @@
     "soak-candidate": {
       "identity": {
         "sha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5799,12 +5567,10 @@
     "soak-control": {
       "identity": {
         "sha256": "56ab0a06987fe3cb32926c8551556395fe3115e7aa4d67307617a689ac5c249d",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5813,12 +5579,10 @@
     "trial-v2-deep": {
       "identity": {
         "sha256": "9ef1343b046b095e36e0ea9bf9774fc9e3268a46dfefd7ce5fe148f92a43ee80",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5827,12 +5591,10 @@
     "trial-v2-deep-phase": {
       "identity": {
         "sha256": "255d4cfcb51cb3b971a5b48f287376ccb0a68cc8a8cbe8b51b5fc5f7595ea34f",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5841,12 +5603,10 @@
     "trial-v2-holdout-phase": {
       "identity": {
         "sha256": "1d19a236bb40ed28af7a5b004ff9dfecd7eb244a349b0f1ec6c57c037f67ae1f",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5855,12 +5615,10 @@
     "trial-v2-holdout-unpaced": {
       "identity": {
         "sha256": "bb9229c01031283a68d7c17feb3be3d67e29ad82191b2eeb34d3b5789a09c850",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5869,12 +5627,10 @@
     "warm-baseline-01-react": {
       "identity": {
         "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5883,12 +5639,10 @@
     "warm-baseline-02-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5897,12 +5651,10 @@
     "warm-baseline-03-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5911,12 +5663,10 @@
     "warm-baseline-04-react": {
       "identity": {
         "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5925,12 +5675,10 @@
     "warm-baseline-05-react": {
       "identity": {
         "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5939,12 +5687,10 @@
     "warm-baseline-06-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5953,12 +5699,10 @@
     "warm-baseline-07-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5967,12 +5711,10 @@
     "warm-baseline-08-react": {
       "identity": {
         "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5981,12 +5723,10 @@
     "warm-followup-01-control": {
       "identity": {
         "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -5995,12 +5735,10 @@
     "warm-followup-02-candidate": {
       "identity": {
         "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6009,12 +5747,10 @@
     "warm-followup-03-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6023,12 +5759,10 @@
     "warm-followup-04-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6037,12 +5771,10 @@
     "warm-followup-05-candidate": {
       "identity": {
         "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6051,12 +5783,10 @@
     "warm-followup-06-control": {
       "identity": {
         "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6065,12 +5795,10 @@
     "warm-followup-07-control": {
       "identity": {
         "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6079,12 +5807,10 @@
     "warm-followup-08-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6093,12 +5819,10 @@
     "warm-followup-09-candidate": {
       "identity": {
         "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6107,12 +5831,10 @@
     "warm-followup-10-candidate": {
       "identity": {
         "sha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6121,12 +5843,10 @@
     "warm-followup-11-solid": {
       "identity": {
         "sha256": "4085057050dd571746c2d76db13e4847badbcbb5b52f3c478199964ae1dfa300",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6135,12 +5855,10 @@
     "warm-followup-12-control": {
       "identity": {
         "sha256": "d3ceb908e0fc2b789f2fc9a2ac594c540e224d96fa3691241780e7de04969cb1",
-        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "model": "4850X",
         "firmware": "16.0.4"
       },
       "restoration": {
-        "sha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
         "installed": true,
         "foreground": "rollback",
         "playbackClosed": true
@@ -6205,11 +5923,9 @@
   },
   "finalRestoration": {
     "observedAt": "2026-11-25T19:09:05.111Z",
-    "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
     "installedDigestAndBytesMatch": true,
     "foreground": "rollback",
     "playback": "none",
     "leaseReleased": true
-  },
-  "privateEvidenceDirectory": ".local/sustained-navigation-20261125"
+  }
 }

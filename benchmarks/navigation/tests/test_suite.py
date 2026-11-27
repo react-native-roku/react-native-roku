@@ -12,7 +12,7 @@ sys.path.insert(0, str(HERE.parent))
 from burst import Unmeasured, epochs, frames, score, score_moves, trace_clean
 from catalog import ACTIVE, REST, expected, title, validate_replay
 from compare import compare
-from warm import timed_moves
+from warm import linked_moves, post_apply_frame
 from holdout_timing import complete_state, measure_holdout
 
 
@@ -168,10 +168,13 @@ class WarmApplyTiming(unittest.TestCase):
             row("j", "swapBuffers", 180, dur=5),
         ]
         samples = [{"deviceKeyMs": .0001, "keyToSwapCompleteMs": .000065}]
-        self.assertEqual(timed_moves(samples, rows)[0][2:], ([(120, 130), (151, 155)], 165, (170, 185)))
+        _, _, applies, first, candidates = linked_moves(samples, rows)[0]
+        self.assertEqual(applies, [(120, 130), (151, 155)])
+        self.assertEqual(first, 165)
+        self.assertEqual(post_apply_frame(applies, 2, candidates), (170, 185))
         rows[7]["flow_from"] = "different update"
         with self.assertRaisesRegex(Unmeasured, "ambiguous SDK apply"):
-            timed_moves(samples, rows)
+            linked_moves(samples, rows)
 
 
 

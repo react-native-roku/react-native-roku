@@ -33,7 +33,7 @@ export function inspectPublicApi(root) {
     failures,
   };
 }
-export function inspectRelease(root, { git, tag } = {}) {
+export function inspectRelease(root, { git, tag, workflowRepository } = {}) {
   const manifest = JSON.parse(readFileSync(resolve(root, "package.json"))),
     policy = JSON.parse(readFileSync(resolve(root, "config/release.json"))),
     api = inspectPublicApi(root),
@@ -46,6 +46,11 @@ export function inspectRelease(root, { git, tag } = {}) {
     );
   if (manifest.license === "UNLICENSED" || !existsSync(resolve(root, "LICENSE")))
     blockers.push("Public license selection is pending; publishing is disabled");
+  const repository = policy.trustedPublisher.repository;
+  if (manifest.repository?.url !== `https://github.com/${repository}.git`)
+    blockers.push("Package repository must match the configured npm trusted publisher");
+  if (workflowRepository !== undefined && workflowRepository !== repository)
+    blockers.push("Release workflow must run in the configured npm trusted publisher repository");
   if (policy.distTag && manifest.publishConfig?.tag !== policy.distTag)
     blockers.push(`Release must use the ${policy.distTag} npm dist-tag`);
   if (!readFileSync(resolve(root, "CHANGELOG.md"), "utf8").includes(`## [${manifest.version}]`))

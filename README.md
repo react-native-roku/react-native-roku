@@ -5,27 +5,23 @@ Experimental, source-distributed React Native-compatible host for Roku SceneGrap
 Yoga layout, native text metrics, and explicit platform adapters. It is not a
 complete React Native implementation.
 
-## Develop
+## Create your first Roku app
 
-Use Node 24.18.1 and pnpm 11.23.0:
+Use Node 24.18.1 and pnpm 11.23.0. The preview starter includes a counter and a virtualized catalog you can navigate with a remote.
 
 ```sh
-pnpm setup:repo
-pnpm check:fast
-pnpm check
+npx --yes react-native-roku@preview init my-roku-app
+cd my-roku-app
+pnpm install
+pnpm run doctor
+pnpm dev
 ```
 
-`pnpm check` runs both TypeScript boundaries, runtime/build tests, package hygiene,
-and an independent consumer installed from the actual tarball. The consumer runs
-outside this repository and imports only public exports.
+Edit `src/App.tsx` in the browser preview. Stop the preview and run `pnpm build` to create `dist/roku-app.zip` for a Roku in developer mode. Follow the [device setup and sideload guide](docs/getting-started.md).
 
-## Build your own app
+## What the preview supports
 
-Use the included `react-native-roku init` generator to start a new app.
-The starter builds a complete SDK channel from a packed install. It includes
-a counter and an optional virtualized catalog with detail navigation. Follow
-the standalone install, build, sideload and debug walkthrough.
-[Independent app guide](docs/getting-started.md)
+The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Physical navigation testing covers the Roku Ultra 4850X. Performance on lower-tier hardware, long-session memory behavior, and spoken screen-reader output need further testing.
 
 The public `rokuPlugin` from `react-native-roku/build/esbuild` owns platform
 resolution and pinned compatibility transforms. React code can extend
@@ -44,6 +40,20 @@ adapter for existing Metro configurations. The separate Metro lanes cover
 packaged builds, browser reload and browser Fast Refresh. Native device
 updates require another build and sideload.
 
+## Develop
+
+Use Node 24.18.1 and pnpm 11.23.0:
+
+```sh
+pnpm setup:repo
+pnpm check:fast
+pnpm check
+```
+
+`pnpm check` runs both TypeScript boundaries, runtime/build tests, package hygiene,
+and an independent consumer installed from the actual tarball. The consumer runs
+outside this repository and imports only public exports.
+
 `pnpm check` includes both packed consumers, the official SDK build and a real
 headless-browser edit/error/recovery loop. The
 complete example's source has no imports from a consuming application.
@@ -54,4 +64,4 @@ See [maintenance](docs/maintenance.md) for the executable compatibility register
 CI, packed consumer updates, development cleanup, device capture and
 release preparation. This developer preview uses the [MIT License](LICENSE).
 
-For maintainer benchmarks, device setup and coverage, see the [standalone test guide](docs/standalone-testing.md).
+See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.

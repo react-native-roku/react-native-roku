@@ -8,7 +8,7 @@
   "deviceRequiredForStable": true,
   "trustedPublisher": {
     "provider": "github",
-    "repository": "alexmichaelkeith/react-native-roku",
+    "repository": "react-native-roku/react-native-roku",
     "workflow": "release.yml",
     "environment": "npm-release"
   }

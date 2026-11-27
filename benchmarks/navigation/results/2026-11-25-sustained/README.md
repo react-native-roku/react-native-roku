@@ -77,13 +77,12 @@ First visible highlight, compositor frame contents and physical screen-reader ou
 
 ## Reproduce
 
-The private checkout directory `.local/sustained-navigation-20261125` holds the exact input artifacts, raw launch captures, build receipts, probes and SHA-256 manifest. The baseline archive is `a304bfbaed6c85cb680012d18295e25e0ab5929d677fdbe46671930235c2869e`. The original frozen standalone ZIPs were built from `04e21bdec15b075fd1e233141332a092679cbba385767af9ed2869c72b3782b9`. The two archives differ only in `package/docs/maintenance.md`. The compiled deep and holdout programs matched the rebuilds from the requested archive after normalizing their build directories. In separate post-reboot runs from the rebuilt ZIPs, the deep baseline stopped at Card 56 and the unpaced holdout passed 16/16 checks. These runs were outside the counterbalanced cohorts. The signed candidate repacked byte-for-byte as `6eb59875d6d5df01097214037902170df531b998cf09a718ca4fd7fc23f7af57`. Exact ZIP hashes and per-launch scores are in [results.json](results.json) and the private manifest.
+The baseline archive is `a304bfbaed6c85cb680012d18295e25e0ab5929d677fdbe46671930235c2869e`. The original frozen standalone ZIPs were built from `04e21bdec15b075fd1e233141332a092679cbba385767af9ed2869c72b3782b9`. The two archives differ only in `package/docs/maintenance.md`. The compiled deep and holdout programs matched the rebuilds from the requested archive after normalizing their build directories. In separate post-reboot runs from the rebuilt ZIPs, the deep baseline stopped at Card 56 and the unpaced holdout passed 16/16 checks. These runs were outside the counterbalanced cohorts. The signed candidate repacked byte-for-byte as `6eb59875d6d5df01097214037902170df531b998cf09a718ca4fd7fc23f7af57`. Exact ZIP hashes and per-launch scores are in [results.json](results.json).
 
-Use the configured shared lease, the authorized developer-login configuration and an exact rollback installer ZIP. The runner verifies installer digest and bytes before touching the channel and again after restoring. Set `TRACE_PROCESSOR` to the public Perfetto executable and `DEVICE` to the configured Ultra host.
+Follow the [standalone test guide](../../../../docs/standalone-testing.md) to set up the device. Use the configured shared lease, the authorized developer-login configuration and an exact rollback installer ZIP. The runner verifies installer digest and bytes before touching the channel and again after restoring. Set `TRACE_PROCESSOR` to the public Perfetto executable and `DEVICE` to the configured Ultra host.
 
 ```sh
 RUN="$(mktemp -d)"
-EVIDENCE="$PWD/.local/sustained-navigation-20261125"
 export ROKU_BENCHMARK_HOST="$DEVICE"
 export ROKU_LEASE_DIR="$SHARED_LEASE"
 export ROKU_BENCHMARK_OUTPUT_MODE="1080p UI reported by device-info"
@@ -93,6 +92,7 @@ pnpm pack --out "$RUN/candidate.tgz"
 shasum -a 256 "$RUN/candidate.tgz" "$ROLLBACK_ZIP"
 node benchmarks/consumers/prepare.mjs "$RUN/candidate.tgz" "$RUN/catalog" catalog
 ROKU_SHELF_WORKLOAD=catalog node benchmarks/shelf/prepare.mjs "$RUN/candidate.tgz" "$RUN/shelf" react
+ROKU_SHELF_WORKLOAD=catalog node benchmarks/shelf/prepare.mjs "$RUN/candidate.tgz" "$RUN/reference" solid-full
 node benchmarks/navigation/holdout/prepare.mjs "$RUN/candidate.tgz" "$RUN/holdout" react
 
 node benchmarks/navigation/lab.mjs deep-long react "$RUN/catalog/fixture.zip" "$ROLLBACK_ZIP" "$RUN/deep" --restore-dev --rk "$PWD/node_modules/.bin/rk" --processor "$TRACE_PROCESSOR"
@@ -100,16 +100,13 @@ python3 benchmarks/navigation/deep/mark-directions.py "$RUN/catalog/fixture.zip"
 node benchmarks/navigation/lab.mjs deep-long-fields react "$RUN/catalog-marked.zip" "$ROLLBACK_ZIP" "$RUN/deep-marked" --restore-dev --rk "$PWD/node_modules/.bin/rk" --processor "$TRACE_PROCESSOR"
 node benchmarks/navigation/lab.mjs holdout react "$RUN/holdout/react.zip" "$ROLLBACK_ZIP" "$RUN/holdout-unpaced" --restore-dev
 node benchmarks/navigation/lab.mjs warm react "$RUN/shelf/react.zip" "$ROLLBACK_ZIP" "$RUN/shelf-react" --restore-dev --rk "$PWD/node_modules/.bin/rk" --processor "$TRACE_PROCESSOR"
-node benchmarks/navigation/lab.mjs warm solid "$EVIDENCE/artifacts/baseline-solid-full.zip" "$ROLLBACK_ZIP" "$RUN/shelf-solid" --restore-dev --rk "$PWD/node_modules/.bin/rk" --processor "$TRACE_PROCESSOR"
+node benchmarks/navigation/lab.mjs warm solid "$RUN/reference/solid-full.zip" "$ROLLBACK_ZIP" "$RUN/shelf-solid" --restore-dev --rk "$PWD/node_modules/.bin/rk" --processor "$TRACE_PROCESSOR"
 
 python3 benchmarks/navigation/suite.py post-apply "$RUN/shelf-react/journey"
-python3 benchmarks/navigation/suite.py compare "$EVIDENCE/baseline-blocks.json" --post-apply
-python3 benchmarks/navigation/suite.py compare "$EVIDENCE/followup-control-blocks.json" --post-apply
 node benchmarks/navigation/lab.mjs catalog-cold react "$RUN/catalog/fixture.zip" "$ROLLBACK_ZIP" "$RUN/cold" --restore-dev
 ROKU_CATALOG_CHECKPOINT_EVERY=3 ROKU_CATALOG_IDLE_SAMPLE_MS=30000 node benchmarks/navigation/lab.mjs catalog react "$RUN/catalog/fixture.zip" "$ROLLBACK_ZIP" "$RUN/soak" --restore-dev --rounds 9
-(cd "$EVIDENCE" && shasum -a 256 -c SHA256SUMS)
 ```
 
-The private launch plans record the actual comparison orders. The offline scorer consumes the original attempts and retains missing samples and failed replays. The initial shelf attempts that lacked the required display label were excluded before scoring any inputs. The later unpaced diagnostic invoked the paced scorer for trace extraction. That status is separate from its replay result. The first resize launch and three initial paced holdout attempts failed startup before sending inputs. They were preserved separately from the post-reboot runs. A candidate route can satisfy the terminal state and single-activation requirements while some intermediate swaps lack the native state or flow evidence the strict timing scorer requires.
+The results file records the launch order and individual scores. The offline scorer consumes the original attempts and retains missing samples and failed replays. The initial shelf attempts that lacked the required display label were excluded before scoring any inputs. The later unpaced diagnostic invoked the paced scorer for trace extraction. That status is separate from its replay result. The first resize launch and three initial paced holdout attempts failed startup before sending inputs. They were preserved separately from the post-reboot runs. A candidate route can satisfy the terminal state and single-activation requirements while some intermediate swaps lack the native state or flow evidence the strict timing scorer requires.
 
-The final rollback returned to the original developer channel, matched the input ZIP, verified playback closed and released the shared lease. The rollback SHA-256 was ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284. Recovery receipts for the intervening launches and any failed run are in the private evidence.
+The final rollback returned to the original developer channel, matched the input ZIP, verified playback closed and released the shared lease.

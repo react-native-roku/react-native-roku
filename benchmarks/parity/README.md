@@ -11,5 +11,5 @@ identities. Compare native bounds and wrapping separately from rendered
 colors, stacking, transforms, clipping and focus paint. Compare accessibility
 exposure separately from pixel output.
 
-The original physical rounded-clipping acceptance probe remains authoritative.
+The [physical Roku clipping test](../clipping/README.md) uses paired installer screenshots for preview acceptance.
 This scene exercises ordinary app composition across the other cases.
