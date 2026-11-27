@@ -1,30 +1,239 @@
 # Standalone testing
 
-A maintainer needs the source repository, a supported Node installation, pinned pnpm and public registry access. Hardware work additionally needs a developer-enabled Roku. Tests use package-owned screens, assets, routes, expected results and scoring code. The release archive contains the public initializer. The benchmark suite lives in the source distribution.
-
-## Clean host and package
-
-Run these from a fresh clone. Choose a new directory outside the checkout for each experiment.
+Everything here runs from one checkout with the Node version in `.node-version`,
+pnpm 11.23.0 and public registry access. Device work also needs a
+developer-mode Roku. Tests use package-owned screens, assets, expected results
+and scoring code; nothing depends on a private application.
 
 ```sh
-pnpm install --frozen-lockfile --registry=https://registry.npmjs.org
-pnpm check:independence
-pnpm test:navigation
-node scripts/check-independence.mjs --coverage > /tmp/roku-coverage.json
+pnpm install --frozen-lockfile
 pnpm check:fast
+```
+
+## The test layers
+
+The layers below go from fast and narrow to slow and close to a real TV. Each
+one catches problems the layers above it cannot see, and none of them stands
+in for the ones below it. Durations were measured on an Apple M2 laptop with a
+warm pnpm store; hosted CI runners are usually slower.
+
+| Layer                             | Command                                | Typical time              | Runs in             |
+| --------------------------------- | -------------------------------------- | ------------------------- | ------------------- |
+| Unit host tests                   | `pnpm test:coverage` (or `pnpm test`)  | 10 s                      | every push          |
+| Build tests                       | `node --test build/…` (or `pnpm test`) | 6 s                       | every push          |
+| Fast check: the above plus checks | `pnpm check:fast`                      | 35–60 s                   | every push          |
+| Packed consumer and browser lanes | `pnpm check`                           | tens of minutes           | nightly             |
+| Parity with React Native Web      | `pnpm test:parity`                     | 35 s                      | nightly             |
+| Host performance trend            | `node scripts/host-performance.mjs …`  | 45 s, or 70 s with a base | nightly             |
+| Device smoke                      | `pnpm test:device-smoke --zip=…`       | about 1–2 min (estimate)  | nightly, lab runner |
+| Device campaigns                  | `node benchmarks/navigation/lab.mjs …` | minutes to hours          | by hand             |
+
+### Unit host tests
+
+Vitest runs `src/**/*.test.ts` against in-memory scene graphs
+(`RecordingSceneGraph`, synthetic native ports and fake timers).
+
+- **Proves:** the React renderer, layout, focus, input, text, media and service
+  adapters behave as specified on the host, including cleanup and error paths.
+- **Does not prove:** anything about real SceneGraph nodes, BrightScript,
+  firmware timing or pixels.
+- **Run:** `pnpm test` runs these and the build tests. `pnpm test:coverage`
+  runs only Vitest with V8 coverage and writes `coverage/index.html`,
+  `coverage/coverage-summary.json` and a text summary. It fails if total
+  statements, branches, functions or lines fall below the thresholds in
+  `vitest.config.ts`, which sit just under the measured totals (November 2026:
+  84.7% lines, 81.5% branches). Raise them when coverage goes up.
+
+Coverage includes everything under `src/` except tests and declaration files.
+`src/testing` is included on purpose: `RecordingSceneGraph` and the Canvas
+preview are public exports. The Canvas preview's text entry and much of
+`CanvasSceneGraph` show low unit coverage because the browser lanes exercise
+them instead.
+
+### Build tests
+
+`node --test` runs `build/*.test.mjs` and `build/testing/node.test.mjs`. Run
+one file with `node --test build/dev.test.mjs`.
+
+- **Proves:** the CLI, project generator, esbuild and Metro adapters, the
+  development server, release and compatibility checks, the device client and
+  device smoke logic (against a fake Roku), the host benchmark comparison and
+  the shape of the CI workflows.
+- **Does not prove:** that an installed archive works in a separate project
+  (see packed lanes) or anything on a device.
+- **Writing them:** wait for a condition with a deadline instead of sleeping
+  for a fixed time, drive polling code with `t.mock.timers` where possible, and
+  remove every temporary directory with `t.after(() => rmSync(...))`.
+
+`pnpm check:fast` adds formatting, both TypeScript configurations, package
+contents, public exports and toolchain versions (`check:package`,
+`check:compatibility`), source independence (`check:independence`) and the
+offline navigation scorer regressions (`pnpm test:navigation`, Python 3.9+).
+
+### Packed consumer and browser lanes
+
+`pnpm check` runs `check:fast`, packs the package once and runs six lanes
+against that exact archive, each in a fresh temporary project: the npm
+consumer, the official SDK channel build, the browser development loop
+(edit, compile error, fix, activation), the Metro consumer, Metro development
+and Fast Refresh. [Exact-archive lanes](qualification.md) describes running
+them one at a time.
+
+- **Proves:** the published bytes install from a clean project, type-check,
+  build a channel ZIP with the pinned Roku SDK, and run in the Canvas preview
+  in a real Chromium with live reload.
+- **Does not prove:** device rendering, focus, performance or memory.
+- **Needs:** Chromium (set `ROKU_TEST_CHROMIUM` for a non-standard path),
+  `zip`/`unzip`, 2 GiB free disk (`RNR_QUALIFICATION_MIN_FREE_GIB` changes the
+  minimum). A failed lane keeps its temporary directory and prints its path.
+
+### Parity with React Native Web
+
+`pnpm test:parity` packs the checkout, generates a Roku app from the archive
+and a React Native Web 0.21.2 app, both rendering
+`examples/minimal/src/coreUiFixture.tsx` at the same origin with the same
+Inter font. It serves them on free loopback ports, captures three states of
+each at 1920 × 1080 in Chromium, and scores named pixel probes for wrapping,
+rounded clipping, image cover, stacking, focus outline and opacity, plus the
+`Pressable` event order. It stops both servers when done.
+
+- **Proves:** the Canvas preview and React Native Web agree on this fixture's
+  layout, paint and press events.
+- **Does not prove:** that a Roku draws the same pixels; use the device
+  campaigns for that.
+- **Run:** `pnpm test:parity` or
+  `node scripts/qualify-core-ui.mjs --archive=FILE.tgz --output=NEW_DIR`.
+  Needs Chromium, ffmpeg and registry access for the first install. Results
+  (PNG frames and `core-ui.json`) go to `.local/parity/<time>` unless
+  `--output` is given. Passing two URLs instead compares servers you started
+  yourself, and `--native-stills` scores installer screenshots; see
+  [Shared core UI comparison](qualification.md#shared-core-ui-comparison).
+
+[`benchmarks/parity/App.tsx`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/parity/README.md)
+is a larger scene for comparing a Roku with stock React Native by hand.
+
+### Host performance trend
+
+`scripts/host-performance.mjs` installs the packed archive into the shelf
+benchmark consumer and times host work (mount, unmount, focus and style
+updates, unchanged renders and list scrolling at three sizes) through a
+synchronous in-memory scene graph.
+
+```sh
+pnpm pack --out "$RUN/runtime.tgz"
+node scripts/host-performance.mjs --archive="$RUN/runtime.tgz" --output="$RUN/perf" \
+  --timing-only --repeat=3 --baseline=benchmarks/host-baseline.json
+# Or compare two archives in one job:
+node scripts/host-performance.mjs --archive="$RUN/new.tgz" --base-archive="$RUN/old.tgz" \
+  --output="$RUN/perf" --timing-only --repeat=3
+```
+
+- **Proves:** host-side renderer cost has not jumped. A metric fails when its
+  median is more than 1.5 times the reference (`--threshold`) and also more
+  than 0.1 ms slower (`--min-delta-ms`), which keeps tiny, noisy timings from
+  failing the run. `--repeat` alternates base and candidate runs and keeps each
+  metric's fastest median.
+- **Does not prove:** anything about device frame times; the scene graph here
+  is a JavaScript stand-in.
+- **Output:** `trend.json` with every metric, ratio and status, plus the raw
+  readings in `results/`. `node scripts/host-performance-trend.mjs NEW.json
+OLD.json` compares two saved files.
+
+`benchmarks/host-baseline.json` was measured on an Apple M2 with Node 24.18.1
+and is only meaningful on similar hardware. CI compares this commit with the
+commit from a day earlier in the same job (`--base-archive`) instead. Refresh
+the baseline with `--write-baseline=benchmarks/host-baseline.json` on the same
+machine after an intended change. Two same-archive runs with `--repeat=3`
+differed by at most 1.26 times on any metric on the M2.
+
+### Device smoke
+
+`scripts/device-smoke.mjs` takes a channel ZIP and a developer-mode Roku on the
+local network. It:
+
+1. reads `device-info`, takes the shared device lease and refuses to interrupt
+   playing media;
+2. connects to the BrightScript debug console (port 8085);
+3. sideloads the ZIP through the developer installer
+   (`POST /plugin_install`, digest auth) and waits for the installed MD5 and
+   size to match;
+4. stops the channel and launches it over ECP (`POST :8060/launch/dev`), then
+   waits until `query/active-app` shows it and its first scene renders;
+5. sends the key presses (default `Down,Select,Select`) and checks that every
+   `--expect-text` appears in `query/app-ui`;
+6. takes a developer installer screenshot and compares it with `--reference`;
+   a pixel differs when a color channel is off by more than 32, and the run
+   fails when more than 1% of pixels differ (`--channel-tolerance`,
+   `--tolerance`);
+7. fails on any crash or error line from the console (runtime errors,
+   `BRIGHTSCRIPT: ERROR`, the Micro Debugger);
+8. reinstalls and relaunches `--rollback` if given, or returns to Home, and
+   releases the lease. If restoring fails, the lease stays so no other job
+   uses a device in an unknown state.
+
+```sh
+ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=... \
+  pnpm test:device-smoke --zip=dist/roku-app.zip --expect-text="Pressed 2 times" \
+  --reference=hello-reference.jpg --rollback="$ROLLBACK_ZIP"
+```
+
+`report.json`, the screenshot, `difference.png` (differing pixels in magenta)
+and the console lines go to `--output` or `.local/device-smoke/<time>`. Create a
+reference with `--write-reference=PATH` on a known-good run; references are
+specific to the device model and display resolution. `ROKU_LEASE_DIR` defaults
+to `~/.roku-leases`; point it at the directory every lab job shares. JPEG
+screenshots are decoded with ffmpeg.
+
+- **Proves:** the channel installs, starts, reacts to keys, draws roughly the
+  expected screen and does not crash on that device and firmware.
+- **Does not prove:** timing, memory, long sessions, other models or
+  accessibility.
+
+`.github/workflows/device-smoke.yml` runs this nightly on a self-hosted runner
+labelled `roku-lab`. It builds `hello-roku` from this commit's packed archive
+with the package CLI (as in [getting started](getting-started.md)), then runs
+the smoke. Set the `ROKU_HOST` and `ROKU_DEV_PASSWORD` secrets, and optionally
+the `ROKU_LEASE_DIR`, `ROKU_SMOKE_REFERENCE` and `ROKU_ROLLBACK_ZIP` repository
+variables (paths on the lab machine). A manual run can save a new reference.
+
+### Device campaigns
+
+Longer, measured device sessions use the navigation lab and the clipping test.
+They take a rollback ZIP and the shared lease like the smoke, and keep raw
+evidence for later scoring.
+
+#### Prepare consumers from an archive
+
+Set `RUN` to a new private directory first.
+
+```sh
 pnpm pack --out "$RUN/runtime.tgz"
 node benchmarks/consumers/prepare.mjs "$RUN/runtime.tgz" "$RUN/catalog" catalog
 node benchmarks/consumers/prepare.mjs "$RUN/runtime.tgz" "$RUN/images" images
 node benchmarks/consumers/prepare.mjs "$RUN/runtime.tgz" "$RUN/settings" settings
 ```
 
-Set `RUN` to an existing, private experiment directory first. Each consumer runs the initializer from the selected archive, installs its pinned dependency graph, typechecks, and builds a ZIP. Its input receipt records the archive, ZIP, entry and lock hashes. To compare with full-title Solid, use `ROKU_SHELF_WORKLOAD=catalog node benchmarks/shelf/prepare.mjs "$RUN/runtime.tgz" "$RUN/shelf" solid-full`. The frozen 24-card React and 48-row image holdout have their own recipes in [navigation](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md). Use ordinary default rendering for the primary React cohort.
+Each consumer runs the initializer from the archive, installs its pinned
+dependencies, type-checks and builds a ZIP. Its input record lists the archive,
+ZIP, entry and lock hashes. To compare with full-title Solid, use
+`ROKU_SHELF_WORKLOAD=catalog node benchmarks/shelf/prepare.mjs "$RUN/runtime.tgz" "$RUN/shelf" solid-full`.
+The frozen 24-card React catalog and 48-row image holdout have their own
+recipes in the
+[navigation suite](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md),
+which also documents the
+[Solid scorecard](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard).
 
-The [Solid scorecard and measured example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) document the endpoint, collection design and raw-trace verification. Run `pnpm test:navigation` for offline scorer and device-protocol regressions. This entry point runs independently of storage admission for the exact-package seal.
+#### Run journeys on a device
 
-## Physical runs
-
-Set `ROKU_BENCHMARK_HOST` to the device address and `ROKU_LEASE_DIR` to the lock directory shared by **all** jobs using that device. Configure the public SDK developer login locally or set `ROKU_DEV_PASSWORD`. The runner requires an idle channel whose installed digest and byte count match your rollback ZIP. On a new dedicated device, install your own public starter as the rollback channel once. Supply its ZIP on subsequent runs. The runner locks the device by serial, checks the installed artifact, launches the requested fixture, restores the original, and verifies media is idle. A failed restoration retains the lock for recovery. Recheck the installed digest and idle state before clearing an abandoned lock. Keep raw receipts and credentials out of Git.
+Set `ROKU_BENCHMARK_HOST` to the device address and `ROKU_LEASE_DIR` to the
+lock directory shared by **all** jobs using that device. Configure the SDK
+developer login locally or set `ROKU_DEV_PASSWORD`. The runner needs an idle
+channel whose installed digest and size match your rollback ZIP; on a new
+dedicated device, install your own starter once and use its ZIP from then on.
+The runner locks the device by serial, checks the installed channel, launches
+the fixture, restores the original and checks that media is idle. If
+restoring fails it keeps the lock; check the installed digest and idle state
+before deleting an abandoned lock. Keep raw results and credentials out of Git.
 
 ```sh
 node benchmarks/navigation/lab.mjs images react "$RUN/images/fixture.zip" "$ROLLBACK_ZIP" "$RUN/gallery-device"
@@ -33,24 +242,62 @@ node benchmarks/navigation/lab.mjs settings-storage react "$RUN/settings/fixture
 node benchmarks/navigation/lab.mjs deep-long react "$RUN/catalog/fixture.zip" "$ROLLBACK_ZIP" "$RUN/sustained" --rk "$PWD/node_modules/.bin/rk" --processor "$TRACE_PROCESSOR"
 ```
 
-Set `TRACE_PROCESSOR` to an executable Perfetto trace processor. `--restore-dev` requests the verified rollback channel in the foreground even when the run starts on Home. `--reboot-before` requests a single SDK reboot under the same lease before fixture installation. `ROKU_STARTUP_DIAGNOSTICS=1` collects startup console diagnostics separately. The suite can also replay on a fixture installed by a different lab operator using its authenticated installer receipt. Output directories must be new.
+Set `TRACE_PROCESSOR` to a Perfetto trace processor executable. `--restore-dev`
+brings the rollback channel to the foreground even when the run started on
+Home. `--reboot-before` reboots the device once, under the same lease, before
+installing the fixture. `ROKU_STARTUP_DIAGNOSTICS=1` collects startup console
+diagnostics separately. Output directories must be new.
 
-The `settings-storage` journey reads the existing fixture preference, changes it through a focused control, waits for the storage write, terminates the dev channel, verifies that it left the foreground, and relaunches it. It requires the changed value and restored default focus. It then restores the original value and verifies it through a second cold launch. This uses the fixture's own registry namespace. Text entry and spoken accessibility remain separate checks.
+The `settings-storage` journey changes the fixture's saved preference through
+a focused control, waits for the write, stops the channel, relaunches it and
+checks the changed value and default focus. It then restores the original value
+and checks it after a second cold launch.
 
-Run `deep-window` for mounted row geometry, `deep-second` for rapid Down, reversal and paced control, `deep-triple` for a following Select and `deep-long` for nine directions. The sustained route checks Card 64 before Select, opens its Detail and verifies restored focus, scroll offset and mounted rows after Back. A mismatch fails the run. Use `python3 benchmarks/navigation/deep/mark-directions.py INPUT.zip MARKED.zip` for callback and field attribution, and the matching scenario with `-fields`. Use `python3 benchmarks/navigation/deep/mark-window.py` for the structural window trace. Keep marked and unmarked results separate. For saved traces use `suite.py extract deep-long RUN --processor EXECUTABLE` in a fresh copy containing the trace, then `python3 benchmarks/navigation/deep/directions.py RUN --output SCORE.json` with the corresponding replay. Use `python3 benchmarks/navigation/deep/window.py RUN --marked-zip-proof PROOF.json` or `--attribution MARKED_SCORE.json` for structural window timing.
+Run `deep-window` for mounted row geometry, `deep-second` for rapid Down,
+reversal and paced control, `deep-triple` for a following Select and
+`deep-long` for nine directions. The long route checks Card 64 before Select,
+opens its detail screen and checks restored focus, scroll offset and mounted
+rows after Back. Marking, trace extraction and scoring commands are in the
+navigation suite README.
 
-## Coverage and acceptance
+The
+[clipping test](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/clipping/README.md)
+compares rounded and square corners in paired installer screenshots.
 
-The compatibility registry maps supported APIs to contracts and checked-in tests. The coverage command expands those references per API. Scope descriptions distinguish host behavior from physical support. A test path is a way to reproduce evidence. A release claim requires a result for the selected artifact and target.
+Benchmark changes with the same fixture, key schedule, SDK and display
+settings. Run A/A comparisons for noise and fresh launches in both A/B orders.
+Compare matched steps and per-launch medians, p95 and worst cases, and count
+failures and missing results. A completed SDK swap is a device-clock
+measurement; a visible frame needs separate display evidence.
 
-| Area                                                | Package-owned exercises                                                                                                                 | Additional physical evidence                                                                                                                                                        |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-pad, focus, lists and scroll                      | Shelf, full-title Solid, cross-row and reversal bursts, missed focus, deep routes, Back and residency soak                              | Capture dispatch, apply and eligible swap per key. Require the correct destination, single activation and restored offset.                                                          |
-| Text, images and rendering                          | Wrapping titles, resize, image holdout, packaged gallery load, missing image, removal and remount                                       | Score settled pixel crops, field lifetimes and clip bounds. Use the paired installer screenshot test for rounded clipping. First-visible latency is a separate display measurement. |
-| Input, overlays and accessibility                   | Settings modal, editable field, preferred focus, accessible labels, dismissal and focus return, host text-input and accessibility tests | Enter and submit text with a physical keyboard/dialog and verify spoken focus separately.                                                                                           |
-| Animation, surfaces, navigation, services and media | Registry-linked tests, public composed UI and SDK fixtures                                                                              | Track supported device/firmware observations individually, including animation pacing, playback and speech.                                                                         |
-| Developer experience                                | Packed initializer, clean builds, both bundlers, reload and public compatibility checks                                                 | Cold launch, lower-tier hardware, memory, long sessions and failure recovery require their own receipts.                                                                            |
+## Continuous integration
 
-Benchmark changes against the same fixture, command schedule, SDK and display configuration. Run A/A for noise and fresh launches in both A/B orders. Compare matched steps and per-launch medians, p95 and worst. Record failures and missing endpoints in the denominator. Promote an optimization only after correctness, tail latency and an independent workload agree. A completed SDK swap is a device-clock endpoint. A visible frame needs separate display evidence.
+- `.github/workflows/ci.yml`: `pnpm check:fast` and `pnpm test:coverage` on
+  Ubuntu for every push to `standalone-main` and every pull request, with a
+  10-minute limit. The coverage report is uploaded as the `coverage` artifact.
+- `.github/workflows/nightly.yml`: `pnpm check` on Ubuntu and macOS with
+  Chrome, uploading `.local/ci-qualification/` and any kept temporary
+  directories (without `node_modules`) when it fails; the host performance
+  trend against the commit from a day earlier; and `pnpm test:parity`. It can
+  also be started by hand.
+- `.github/workflows/device-smoke.yml`: the device smoke on the lab runner.
+- `.github/workflows/release.yml`: release preparation; see
+  [maintenance](maintenance.md).
 
-Run `pnpm check` or the manual full CI workflow for the exact six-lane seal. It requires the documented storage admission. If storage is short, point `RNR_QUALIFICATION_STORAGE_ROOT` at a sufficiently provisioned canonical store under the documented volume rules, use a clean worker with sufficient disk, or run the documented storage maintenance. Preserve failed runs and continue independent checks. Report seal status separately.
+A workflow file is not a result. Link the run and its artifacts when you
+report a remote pass.
+
+## API coverage and evidence
+
+The compatibility registry maps supported APIs to contracts and checked-in
+tests; `node scripts/check-independence.mjs --coverage` lists the tests behind
+each API. A test path shows how to reproduce a result; a release claim needs a
+result for the selected archive and target.
+
+| Area                                                | Package-owned exercises                                                                                                                 | Device evidence still needed                                                                                                                                    |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-pad, focus, lists and scroll                      | Shelf, full-title Solid, cross-row and reversal bursts, missed focus, deep routes, Back and residency soak                              | Dispatch, apply and swap per key, with the correct destination, a single activation and restored offset.                                                        |
+| Text, images and rendering                          | Wrapping titles, resize, image holdout, packaged gallery load, missing image, removal and remount, React Native Web parity              | Settled pixel crops, field lifetimes and clip bounds; the paired screenshot test for rounded clipping. First-visible latency is a separate display measurement. |
+| Input, overlays and accessibility                   | Settings modal, editable field, preferred focus, accessible labels, dismissal and focus return, host text-input and accessibility tests | Text entry with a physical keyboard or dialog, and spoken focus.                                                                                                |
+| Animation, surfaces, navigation, services and media | Registry-linked tests, public composed UI and SDK fixtures                                                                              | Per device and firmware: animation pacing, playback and speech.                                                                                                 |
+| Developer experience                                | Packed initializer, clean builds, both bundlers, reload, public compatibility checks, device smoke                                      | Cold launch, lower-end hardware, memory, long sessions and failure recovery.                                                                                    |
