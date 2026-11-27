@@ -82,7 +82,6 @@ async function main(args) {
       usage,
     });
   }
-  const api = await import("../build/project.mjs");
   if (command === "doctor") {
     const missing = ["roku.config.json", "package.json"].filter(
       (file) => !existsSync(resolve(file)),
@@ -91,6 +90,9 @@ async function main(args) {
       throw new RokuUserError(
         `There is no ${missing.join(" or ")} in ${process.cwd()}, so doctor has no app to check. Run it inside an app created by react-native-roku init.`,
       );
+  }
+  const api = await import("../build/project.mjs");
+  if (command === "doctor") {
     const result = api.doctorRokuProject();
     console.log(JSON.stringify(result, null, 2));
     if (result.status !== "passed") process.exitCode = 1;
