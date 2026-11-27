@@ -158,7 +158,10 @@ local network. It:
    (`POST /plugin_install`, digest auth) and waits for the installed MD5 and
    size to match;
 4. stops the channel and launches it over ECP (`POST :8060/launch/dev`), then
-   waits until `query/active-app` shows it and its first scene renders;
+   waits until `query/active-app` shows it, its first scene renders and the
+   console shows `RNR_HOST_READY` from this launch. The generated host logs
+   that line after React's first commit. Keys sent before it are dropped,
+   even though the Scene is already on screen;
 5. sends the key presses (default `Down,Select,Select`) and checks that every
    `--expect-text` appears in `query/app-ui`;
 6. takes a developer installer screenshot and compares it with `--reference`;

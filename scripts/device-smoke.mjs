@@ -271,10 +271,16 @@ export async function runDeviceSmoke({
   ecpPort = 8060,
   installerPort = 80,
   consolePort = 8085,
+  // Console text that shows the app can take keys. Channels built by this
+  // package log it once React has committed; null waits only for the Scene.
+  // Only console lines containing "RNR_" are kept, so a marker must too.
+  readyMarker = "RNR_HOST_READY",
   log = (line) => console.log(line),
 }) {
   if (!host || !password) throw Error("Device smoke needs a host and developer password");
   if (!zip) throw Error("Choose the channel ZIP to sideload");
+  if (readyMarker && !readyMarker.includes("RNR_"))
+    throw Error('The ready marker must contain "RNR_" to be kept from the console');
   const channel = identify(resolve(zip));
   const original = rollback ? identify(resolve(rollback)) : null;
   const referenceImage = reference ? decodeImage(readFileSync(reference)) : null;
@@ -391,6 +397,11 @@ export async function runDeviceSmoke({
       await transition("channel stop", () => client.terminate(), notDev).catch(() =>
         transition("Home before launch", () => client.keypress("Home"), notDev),
       );
+      // The channel the installer started may already have logged the ready
+      // marker, so only a marker logged after this launch counts.
+      const readyLines = () =>
+        diagnostics.snapshot().lines.filter((line) => line.includes(readyMarker)).length;
+      const readyBefore = readyMarker ? readyLines() : 0;
       await transition(
         "channel launch",
         () => client.launch(),
@@ -401,6 +412,14 @@ export async function runDeviceSmoke({
           /<(?:RenderableNode|Scene|Label|Rectangle|Poster)\b/.test(await client.query("app-ui")),
         "the channel to render its first scene",
       );
+      // The Scene exists seconds before React's first commit, and keys sent
+      // before that commit are dropped. The generated host logs the marker
+      // from createRokuHost's onReady, after that commit.
+      if (readyMarker)
+        await wait(
+          async () => readyLines() > readyBefore,
+          `the channel to log ${readyMarker} after its first React commit`,
+        );
     });
 
     await step("send keys", async () => {

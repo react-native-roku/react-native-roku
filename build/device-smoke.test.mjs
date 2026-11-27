@@ -78,13 +78,21 @@ function screen(count, { background = [16, 16, 20] } = {}) {
   return { width: WIDTH, height: HEIGHT, rgb };
 }
 
-/** Minimal Roku: ECP, a digest-protected developer installer and a debug console. */
-async function startFakeRoku({ titles, installedZip, initialApp = "home" }) {
+/**
+ * Minimal Roku: ECP, a digest-protected developer installer and a debug console.
+ * Like a real channel, a launched app shows its Scene at once but drops keys
+ * until it logs RNR_HOST_READY `readyDelayMs` later (never when null). The
+ * channel the installer starts logs its marker straight away.
+ */
+async function startFakeRoku({ titles, installedZip, initialApp = "home", readyDelayMs = 40 }) {
   const state = {
     installed: installedZip ? { md5: md5(installedZip), size: installedZip.length } : null,
     active: initialApp,
     count: 0,
+    ready: initialApp === "dev",
+    launches: 0,
     keys: [],
+    droppedKeys: [],
     installs: 0,
     onKey: () => {},
   };
@@ -93,6 +101,29 @@ async function startFakeRoku({ titles, installedZip, initialApp = "home" }) {
     consoles.add(socket);
     socket.on("close", () => consoles.delete(socket));
   });
+  const writeConsole = (line) => {
+    for (const socket of consoles) socket.write(line + "\n");
+  };
+  const timers = new Set();
+  const start = (delayMs) => {
+    const launch = ++state.launches;
+    state.active = "dev";
+    state.count = 0;
+    state.ready = false;
+    const ready = () => {
+      if (state.launches !== launch || state.active !== "dev") return;
+      state.ready = true;
+      writeConsole('[TS]: RNR_HOST_READY {"application":"Fixture"}');
+    };
+    if (delayMs === 0) ready();
+    else if (delayMs !== null) {
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        ready();
+      }, delayMs);
+      timers.add(timer);
+    }
+  };
   const title = () => titles[state.installed?.md5] ?? "Unknown";
   const server = createServer(async (request, response) => {
     const chunks = [];
@@ -122,8 +153,7 @@ async function startFakeRoku({ titles, installedZip, initialApp = "home" }) {
           : "<app-ui/>",
       );
     if (path === "/launch/dev") {
-      state.active = "dev";
-      state.count = 0;
+      start(readyDelayMs);
       return send("");
     }
     if (path === "/exit-app/dev/true") {
@@ -135,7 +165,8 @@ async function startFakeRoku({ titles, installedZip, initialApp = "home" }) {
       const key = path.slice("/keypress/".length);
       state.keys.push(key);
       if (key === "Home") state.active = "home";
-      if (key === "Select" && state.active === "dev") state.count++;
+      if (state.active === "dev" && !state.ready) state.droppedKeys.push(key);
+      else if (key === "Select" && state.active === "dev") state.count++;
       state.onKey(key);
       return send("");
     }
@@ -161,8 +192,7 @@ async function startFakeRoku({ titles, installedZip, initialApp = "home" }) {
       const archive = Buffer.from(await form.get("archive").arrayBuffer());
       state.installed = { md5: md5(archive), size: archive.length };
       state.installs++;
-      state.active = "dev";
-      state.count = 0;
+      start(0);
       return send("<html>Install Success.</html>", 200, "text/html");
     }
     if (path === "/plugin_install")
@@ -190,10 +220,9 @@ async function startFakeRoku({ titles, installedZip, initialApp = "home" }) {
       installerPort: server.address().port,
       consolePort: consoleServer.address().port,
     },
-    writeConsole: (line) => {
-      for (const socket of consoles) socket.write(line + "\n");
-    },
+    writeConsole,
     async close() {
+      for (const timer of timers) clearTimeout(timer);
       for (const socket of consoles) socket.destroy();
       server.closeAllConnections();
       await new Promise((done) => server.close(done));
@@ -266,6 +295,7 @@ test("device smoke sideloads, launches, presses keys, compares the screenshot an
     ],
   );
   assert.deepEqual(roku.state.keys, ["Down", "Select", "Select"]);
+  assert.deepEqual(roku.state.droppedKeys, [], "No key arrives before the channel is ready");
   assert.equal(report.screenshot.comparison.differentPixels, 1);
   assert.equal(report.console.available, true);
   assert.deepEqual(report.console.errors, []);
@@ -313,6 +343,58 @@ test("device smoke reports console crashes, missing text and screenshot differen
   assert.equal(roku.state.active, "home");
   assert.equal(report.restoration.foreground, "home");
   assert.deepEqual(readdirSync(files.leases), []);
+});
+
+test("device smoke presses keys only after this launch logs RNR_HOST_READY", async (t) => {
+  const files = workspace(t);
+  // The Scene is up at once, the installer's channel has already logged a
+  // marker, and this launch becomes ready well after the first poll.
+  const roku = await startFakeRoku({ titles: files.titles, readyDelayMs: 300 });
+  t.after(() => roku.close());
+  const report = await runDeviceSmoke({
+    ...quick,
+    ...roku.ports,
+    host: "127.0.0.1",
+    password: PASSWORD,
+    zip: join(files.root, "channel.zip"),
+    expectText: ["Pressed 2 times"],
+    output: join(files.root, "out"),
+    leaseDirectory: files.leases,
+  });
+  assert.deepEqual(report.failures, []);
+  assert.deepEqual(roku.state.droppedKeys, []);
+  assert.ok(report.steps.find((step) => step.name === "launch channel").ms >= 250);
+});
+
+test("device smoke fails before pressing keys when the channel never logs RNR_HOST_READY", async (t) => {
+  const files = workspace(t);
+  const roku = await startFakeRoku({ titles: files.titles, readyDelayMs: null });
+  t.after(() => roku.close());
+  const report = await runDeviceSmoke({
+    ...quick,
+    ...roku.ports,
+    host: "127.0.0.1",
+    password: PASSWORD,
+    zip: join(files.root, "channel.zip"),
+    timeoutMs: 200,
+    output: join(files.root, "out"),
+    leaseDirectory: files.leases,
+  });
+  assert.equal(report.status, "failed");
+  assert.match(report.failures[0], /launch channel: .*RNR_HOST_READY after its first React commit/);
+  assert.deepEqual(roku.state.keys, ["Home"], "Only restoration presses a key");
+  assert.equal(roku.state.active, "home");
+  assert.deepEqual(readdirSync(files.leases), []);
+  await assert.rejects(
+    runDeviceSmoke({
+      ...quick,
+      host: "127.0.0.1",
+      password: PASSWORD,
+      zip: "x.zip",
+      readyMarker: "READY",
+    }),
+    /must contain "RNR_"/,
+  );
 });
 
 test("device smoke refuses a device whose installed channel is not the rollback ZIP", async (t) => {
