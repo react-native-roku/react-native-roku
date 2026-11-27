@@ -1,10 +1,21 @@
-import { createElement, forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import {
+  createElement,
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { NativeStyle } from "../react-native/styleSheet";
 import { useElement } from "../react-native/primitives";
 import { useNativeHost } from "../react-native/nativeHostContext";
 import type { SceneElementProps } from "../renderer/SceneRoot";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { createVideoSession, type VideoObservation } from "./videoSession";
+import { createDownloadedVideoRanges, type DownloadedVideoRanges } from "./downloadedVideoRanges";
+import { resolveSceneMediaControl, type SceneMediaControl } from "./sceneMediaControl";
 
 export interface SceneVideoSource {
   readonly uri: string;
@@ -19,6 +30,7 @@ export interface SceneGraphVideoRef {
   stop(): void;
   setMuted(muted: boolean): void;
   getCurrentPosition(): Promise<number>;
+  getDownloadedTimeRanges(): DownloadedVideoRanges | undefined;
 }
 export interface SceneGraphVideoProps {
   readonly source: SceneVideoSource;
@@ -29,10 +41,13 @@ export interface SceneGraphVideoProps {
   readonly progressUpdateInterval?: number;
   readonly audioTrack?: string;
   readonly onObservation?: (event: VideoObservation) => void;
+  readonly onBufferingProgress?: (percentage: number) => void;
   readonly onAudioTracks?: (tracks: unknown) => void;
   readonly onCurrentAudioTrack?: (id: unknown) => void;
   readonly onError?: (error: Error) => void;
 }
+
+const HEVC_SYNC_FRAME_CATCHUP_MS = 2_500;
 
 const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoProps>(
   (props, ref) => {
@@ -40,12 +55,24 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
       element = useElement({ style: props.style }, null);
     const latest = useRef(props);
     latest.current = props;
-    const session = useMemo(
-      () => createVideoSession((event) => latest.current.onObservation?.(event)),
-      [],
-    );
+    const observe = useRef<(event: VideoObservation) => void>(undefined);
+    const session = useMemo(() => createVideoSession((event) => observe.current?.(event)), []);
+    const downloaded = useMemo(createDownloadedVideoRanges, []);
     const alive = useRef(false);
     const generation = useRef(0);
+    // Roku's accurate seek can stall MP4 HEVC streams; they use the default
+    // (sync frame) seek once the decoder reports the format. The mode is a
+    // declared field, so a seek command never overrides it.
+    const [hevc, setHevc] = useState(false);
+    const reportedHevc = useRef(false);
+    const seekMode = props.source.format === "mp4" && hevc ? "default" : "accurate";
+    const syncSeek = useRef(false);
+    useLayoutEffect(() => {
+      syncSeek.current = seekMode === "default";
+    });
+    const pauseAfterSeek = useRef<"playing" | "presented" | undefined>(undefined);
+    const pauseDeadline = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const lastControl = useRef<SceneMediaControl | undefined>(undefined);
     const command = (fields: Readonly<Record<string, string | number | boolean>>) => {
       const owner = generation.current;
       // Retirement must reach the native transaction before the OS freezes JS.
@@ -65,26 +92,79 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
             latest.current.onError?.(error instanceof Error ? error : new Error(String(error)));
         });
     };
+    const clearPauseDeadline = () => {
+      clearTimeout(pauseDeadline.current);
+      pauseDeadline.current = undefined;
+    };
+    const submitControl = (control: SceneMediaControl) => {
+      const previous = lastControl.current;
+      clearPauseDeadline();
+      pauseAfterSeek.current = undefined;
+      lastControl.current = control;
+      try {
+        command({ control });
+      } catch (error) {
+        lastControl.current = previous;
+        throw error;
+      }
+    };
+    const setPaused = (paused: boolean, preload = false) => {
+      const control = resolveSceneMediaControl({
+        paused,
+        preload,
+        previous: lastControl.current,
+        state: session.snapshot.state,
+      });
+      if (control) submitControl(control);
+    };
+    observe.current = (event) => {
+      // Roku's sync seek may restart playback at an earlier HEVC frame. Allow
+      // a bounded advance to the requested frame before restoring Pause.
+      if (pauseAfterSeek.current && event.kind === "seek") pauseAfterSeek.current = "playing";
+      if (pauseAfterSeek.current && event.snapshot.state === "playing") {
+        if (
+          pauseAfterSeek.current === "playing" &&
+          (event.kind === "state" || event.kind === "seek")
+        )
+          submitControl("pause");
+        else if (
+          pauseAfterSeek.current === "presented" &&
+          event.kind === "state" &&
+          pauseDeadline.current === undefined
+        )
+          pauseDeadline.current = setTimeout(
+            () => submitControl("pause"),
+            HEVC_SYNC_FRAME_CATCHUP_MS,
+          );
+      }
+      latest.current.onObservation?.(event);
+    };
     useImperativeHandle(ref, () => ({
       seek(time) {
         session.seek(time);
+        clearPauseDeadline();
+        pauseAfterSeek.current =
+          lastControl.current === "pause" || lastControl.current === "prebuffer"
+            ? syncSeek.current
+              ? "presented"
+              : "playing"
+            : undefined;
         command({ seek: time });
       },
       pause() {
-        command({ control: "pause" });
+        setPaused(true);
       },
       resume() {
-        command({
-          control: session.snapshot.state === "paused" ? "resume" : "play",
-        });
+        setPaused(false);
       },
       stop() {
-        command({ control: "stop" });
+        submitControl("stop");
       },
       setMuted(mute) {
         command({ mute });
       },
       getCurrentPosition: () => session.position(),
+      getDownloadedTimeRanges: () => downloaded.snapshot(),
     }));
     useEffect(() => {
       alive.current = true;
@@ -92,19 +172,15 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
       return () => {
         alive.current = false;
         generation.current++;
+        lastControl.current = undefined;
+        pauseAfterSeek.current = undefined;
+        clearPauseDeadline();
         session.retire();
+        downloaded.reset();
       };
-    }, [session]);
+    }, [downloaded, session]);
     useEffect(() => {
-      command({
-        control: props.paused
-          ? session.snapshot.state === "none"
-            ? "prebuffer"
-            : "pause"
-          : session.snapshot.state === "paused"
-            ? "resume"
-            : "play",
-      });
+      setPaused(props.paused === true, true);
     }, [props.paused]);
     const source = props.source;
     if (!/^(https?|pkg):\//.test(source.uri))
@@ -126,6 +202,7 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
           ...element.fields,
           enableUI: false,
           enableTrickPlay: false,
+          seekMode,
           mute: props.muted ?? false,
           loop: props.repeat ?? false,
           suppressCaptions: true,
@@ -135,8 +212,35 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
         },
         layout: element.layout,
         events: {
-          state: (value) => session.observe("state", value),
+          state: (value) => {
+            if (value === "stopped" || value === "finished" || value === "error")
+              downloaded.reset();
+            session.observe("state", value);
+          },
+          ...(source.format === "hls" ? { downloadedSegment: downloaded.observe } : {}),
+          ...(props.onBufferingProgress
+            ? {
+                bufferingStatus: (value: unknown) => {
+                  const percentage = (value as { percentage?: unknown } | null)?.percentage;
+                  if (
+                    session.snapshot.state === "buffering" &&
+                    typeof percentage === "number" &&
+                    Number.isInteger(percentage) &&
+                    percentage >= 0 &&
+                    percentage <= 100
+                  )
+                    latest.current.onBufferingProgress?.(percentage);
+                },
+              }
+            : {}),
           duration: (value) => session.observe("duration", value),
+          videoFormat: (value) => {
+            const next = value === "hevc";
+            if (next === reportedHevc.current) return;
+            reportedHevc.current = next;
+            // Commit the seek mode before a later seek command can use it.
+            host.runSync(() => setHevc(next));
+          },
           position: (value) => session.observe("position", value),
           positionInfo: (value) => session.observe("positionInfo", value),
           errorCode: (value) => session.observe("errorCode", value),

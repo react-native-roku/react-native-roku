@@ -1,5 +1,5 @@
 import { createElement, createRef, StrictMode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -141,6 +141,94 @@ describe("audio resources (host protocol, no decoder qualification)", () => {
     expect(scene.nodes.size).toBe(1);
     expect(scene.listenerCount).toBe(0);
   });
+
+  it("coalesces a committed pause and resume with the imperative controls", async () => {
+    const scene = new RecordingSceneGraph();
+    const ref = createRef<SceneGraphAudioRef>();
+    const source = { uri: "https://fixture.invalid/music", format: "mp3" as const };
+    const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+    const render = async (paused: boolean) => {
+      root.render(createElement(SceneGraphAudio, { ref, source, paused }));
+      await root.whenCommitted();
+      await tick();
+    };
+    try {
+      await render(false);
+      const audio = [...scene.nodes.values()].find((node) => node.type === "audio")!;
+      const commands = () =>
+        scene.operations
+          .filter((operation) => operation.node === audio.id && operation.field === "control")
+          .map((operation) => operation.value);
+      scene.emit(audio, "state", "playing");
+
+      ref.current!.pause();
+      scene.emit(audio, "state", "paused");
+      await render(true);
+      expect(audio.fields.autoplayAfterSeek).toBe(false);
+
+      ref.current!.resume();
+      scene.emit(audio, "state", "playing");
+      await render(false);
+      expect(commands()).toEqual(["play", "pause", "resume"]);
+      expect(audio.fields.autoplayAfterSeek).toBe(true);
+
+      scene.emit(audio, "state", "finished");
+      ref.current!.resume();
+      expect(commands()).toEqual(["play", "pause", "resume", "play"]);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it.each([
+    { interrupt: "clock holds", seeks: [12] },
+    { interrupt: "clock advances", seeks: [] },
+    { interrupt: "pause", seeks: [] },
+    { interrupt: "explicit seek", seeks: [20] },
+    { interrupt: "finish", seeks: [] },
+  ])(
+    "tries one same-track seek after a stalled resume ($interrupt)",
+    async ({ interrupt, seeks }) => {
+      const scene = new RecordingSceneGraph();
+      const ref = createRef<SceneGraphAudioRef>();
+      const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+      root.render(
+        createElement(SceneGraphAudio, {
+          ref,
+          paused: true,
+          source: { uri: "https://fixture.invalid/music", format: "mp4" },
+        }),
+      );
+      await root.whenCommitted();
+      await tick();
+      const audio = [...scene.nodes.values()].find((node) => node.type === "audio")!;
+      const nativeSeeks = () =>
+        scene.operations
+          .filter((operation) => operation.node === audio.id && operation.field === "seek")
+          .map((operation) => operation.value);
+      try {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        scene.emit(audio, "position", 12);
+        scene.emit(audio, "state", "paused");
+        ref.current!.resume();
+        scene.emit(audio, "state", "playing");
+        if (interrupt === "clock advances") scene.emit(audio, "position", 12.5);
+        if (interrupt === "pause") ref.current!.pause();
+        if (interrupt === "explicit seek") ref.current!.seek(20);
+        if (interrupt === "finish") scene.emit(audio, "state", "finished");
+
+        vi.advanceTimersByTime(2_999);
+        expect(nativeSeeks()).toEqual(interrupt === "explicit seek" ? seeks : []);
+        vi.advanceTimersByTime(1);
+        expect(nativeSeeks()).toEqual(seeks);
+        vi.advanceTimersByTime(9_000);
+        expect(nativeSeeks()).toEqual(seeks);
+      } finally {
+        vi.useRealTimers();
+        root.unmount();
+      }
+    },
+  );
 
   it.each([
     { source: { uri: "file:/private/audio", format: "mp3" }, code: "C31_AUDIO_URI" },
