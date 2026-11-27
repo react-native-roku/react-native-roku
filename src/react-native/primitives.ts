@@ -608,7 +608,9 @@ export interface NativePressableProps extends Omit<NativeElementProps, "style" |
    * React renders it. The highlight needs no prop: it is read from the style
    * function when the focused and resting styles differ only in
    * `backgroundColor`. Pass `label` to move a title with focus. The ordinary
-   * `onFocus` render still owns the final screen. See docs/tv-focus-performance.md.
+   * `onFocus` render still owns the final screen.
+   *
+   * @see https://github.com/react-native-roku/react-native-roku/blob/main/docs/tv-focus-performance.md
    */
   readonly tvFocusPresentation?: TVFocusPresentation;
   /** @deprecated Use `tvFocusPresentation`, which takes the same value. */
