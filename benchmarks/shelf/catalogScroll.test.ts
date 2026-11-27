@@ -35,7 +35,7 @@ vi.mock("@roku-sdk/runtime/font", () => ({
 const here = fileURLToPath(new URL(".", import.meta.url));
 const scratchParent = join(here, "../../.local");
 let scratch = "";
-let presented: { default: ComponentType };
+let presented: { default: ComponentType }, plainScreen: { default: ComponentType };
 beforeAll(async () => {
   mkdirSync(scratchParent, { recursive: true });
   scratch = mkdtempSync(join(scratchParent, "catalog-scroll-test-"));
@@ -44,6 +44,8 @@ beforeAll(async () => {
     join(here, "react/src/CatalogPresentedScreen.tsx"),
     join(scratch, "CatalogPresentedScreen.tsx"),
   );
+  copyFileSync(join(here, "react/src/CatalogScreen.tsx"), join(scratch, "CatalogScreen.tsx"));
+  plainScreen = await import(/* @vite-ignore */ join(scratch, "CatalogScreen.tsx"));
   presented = await import(/* @vite-ignore */ join(scratch, "CatalogPresentedScreen.tsx"));
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -79,7 +81,7 @@ interface Move {
   scrolled: boolean;
 }
 
-async function journey(early_: boolean) {
+async function journey(early_: boolean, Screen: ComponentType = presented.default) {
   early.enabled = early_;
   const scene = new RecordingSceneGraph(),
     input = new NativeInput();
@@ -109,7 +111,7 @@ async function journey(early_: boolean) {
   const idOf = (node: RecordedSceneNode) => String(node.fields.id);
   const find = (id: string) => [...scene.nodes.values()].find((node) => node.fields.id === id)!;
   try {
-    root.render(h(presented.default));
+    root.render(h(Screen));
     await root.whenCommitted();
     input.observeFocus("shelf-0", true);
     await root.whenCommitted();
@@ -118,7 +120,7 @@ async function journey(early_: boolean) {
       "right",
       "down", // 10: scrolls to the second row
       "right",
-      "down", // 18: scrolls to the third row
+      "down", // 19: the card is in the third row, below the visible window
       "left",
       "up", // 10
       "up", // 2: scrolls back to the top
@@ -189,6 +191,33 @@ it("writes every scrolling move's offset before React renders it, and ends in th
     for (const { beforeRender } of expected.translations) expect(beforeRender, name).toBe(false);
     for (const { beforeRender } of ahead[index].translations) expect(beforeRender, name).toBe(true);
   }
+  // The card in the next, not yet visible row is presented at key time and its
+  // scroll follows with the focus observation.
+  const hidden = ahead.find(({ name }) => name === "down to shelf-19")!;
+  expect(hidden.scrolled).toBe(true);
+  expect(hidden.key.map(([field]) => field)).toEqual(["color", "color", "text", "gainFocus"]);
   // The journey scrolled down twice and back up.
   expect(ahead.filter(({ scrolled }) => scrolled).length).toBeGreaterThanOrEqual(3);
+});
+
+it("presents every move at key time and ends in the tree of the screen without presentation", async () => {
+  const withoutPresentation = await journey(true, plainScreen.default);
+  const withPresentation = await journey(true);
+  for (const [index, expected] of withoutPresentation.entries()) {
+    const { name } = expected;
+    expect(withPresentation[index].tree, name).toEqual(expected.tree);
+    // Without the opt-in a key writes the highlight (automatic) but not the title.
+    expect(
+      expected.key.map(([field]) => field),
+      name,
+    ).not.toContain("text");
+    // With it the colours and title come in the same batch as the request.
+    const fields = withPresentation[index].key.map(([field]) => field);
+    expect(fields.slice(0, 3), name).toEqual(["color", "color", "text"]);
+    expect(fields.at(-1), name).toBe("gainFocus");
+    // The scroll comes with the focus observation, before React renders it.
+    expect(withPresentation[index].scrolled, name).toBe(expected.scrolled);
+    for (const { beforeRender } of withPresentation[index].translations)
+      expect(beforeRender, name).toBe(true);
+  }
 });
