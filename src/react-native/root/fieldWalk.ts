@@ -4,11 +4,7 @@ import { labelText, nativeInlineTextLines, nativeNodeFields } from "../../layout
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { surfaceRadii } from "../../graphics/surfaces";
 import { gradientFields } from "../../graphics/gradient";
-import {
-  plainBackgroundLayout,
-  plainImageLayout,
-  type SceneTreeElement,
-} from "../../renderer/SceneRoot";
+import { plainBackgroundLayout, type SceneTreeElement } from "../../renderer/SceneRoot";
 import { RokuHostError, type SceneFields, type SceneValue } from "../../scene/sceneGraph.types";
 import type { NativePlacement } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
@@ -97,10 +93,10 @@ export function planFields(
       for (const node of incremental.changedBases) includeAncestry(node);
       for (const node of incremental.scrollChanges.keys()) includeAncestry(node);
       for (const node of changes) {
-        if (node.props.layout === plainBackgroundLayout || node.props.layout === plainImageLayout)
-          continue;
-        const props = node.props.layout!;
-        const id = props.id!;
+        // Backgrounds, images and border sides have no placement.
+        const props = node.props.layout;
+        const id = props?.id;
+        if (!props || id === undefined) continue;
         const old = committed.placements.get(id)!;
         const accessibility = props.accessibility;
         const focusable = node.props.fields?.focusable ?? props.focusable;
@@ -159,9 +155,9 @@ export function planFields(
   // A retained scroll changes world coordinates without changing the
   // descendants' local fields, accessibility relationships or layout.
   const relocate = (entry: SceneTreeElement, parentWorld: Affine) => {
-    if (entry.props.layout === plainBackgroundLayout || entry.props.layout === plainImageLayout)
-      return;
-    const id = entry.props.layout!.id!;
+    // Paint without a placement moves with its parent's native node.
+    const id = entry.props.layout?.id;
+    if (id === undefined) return;
     const placement = next.get(id) ?? originalPlacements!.get(id)!;
     const world = sceneWorld(parentWorld, previous!.fields.get(entry)!);
     next.set(id, {

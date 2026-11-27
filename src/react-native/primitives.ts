@@ -95,6 +95,18 @@ function plainBackgroundFields(color: unknown) {
   return fields;
 }
 
+const borderFieldsByColor = new Map<string, Readonly<{ color: string }>>();
+
+// Generated scalar fields let a border color change reuse the committed
+// native walk instead of planning every field again.
+function borderFields(color: string) {
+  const previous = borderFieldsByColor.get(color);
+  if (previous) return previous;
+  const fields = generatedSceneFields({ color });
+  if (borderFieldsByColor.size < 64) borderFieldsByColor.set(color, fields);
+  return fields;
+}
+
 export interface NativeElementProps extends NativeFocusHandlers, AccessibilityProps {
   readonly children?: ReactNode;
   readonly style?: NativeStyle;
@@ -288,11 +300,10 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
     if (typeof border !== "number" || !Number.isFinite(border) || border < 0)
       throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
     if (border > 0) {
-      const color = rokuColor(style[colorField] ?? style.borderColor ?? "black");
       result.push(
         createElement("rectangle", {
           key: `border-${edge}`,
-          fields: { color },
+          fields: borderFields(rokuColor(style[colorField] ?? style.borderColor ?? "black")),
           layout: { decoration: edge, thickness: border },
         } satisfies SceneElementProps & { key: string }),
       );

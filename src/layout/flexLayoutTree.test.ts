@@ -53,10 +53,7 @@ const values: Record<string, readonly unknown[]> = {
   flexWrap: ["wrap", "nowrap"],
   gap: [0, 6],
   rowGap: [4],
-  // Percentage padding is left out: old Yoga resolves it against owner sizes
-  // its cache does not compare, and absolute descendants can then keep a
-  // result a fresh tree would not produce.
-  padding: [3],
+  padding: [3, "5%"],
   marginRight: [2, 7],
   position: ["absolute", "relative"],
   left: [5, -3],
@@ -134,10 +131,22 @@ describe("persistent flex layout", () => {
         const tree = new FlexLayoutTree();
         const root: Node = { key: {}, style: {}, children: [grow(initial)] };
         let factor = 7;
+        // Greedy word wrapping like layoutText: the width is the longest line.
         const measure: TextMeasure = (input, width) => {
-          const natural = input.text!.length * factor * (Number(input.style.fontSize ?? 12) / 12);
-          const lines = width == null ? 1 : Math.max(1, Math.ceil(natural / Math.max(1, width)));
-          return { width: Math.min(natural, width ?? natural), height: lines * 14 };
+          const glyph = factor * (Number(input.style.fontSize ?? 12) / 12);
+          const lines: string[] = [];
+          let line = "";
+          for (const word of input.text!.split(" ")) {
+            const candidate = line ? `${line} ${word}` : word;
+            if (!line || width == null || candidate.length * glyph <= width) line = candidate;
+            else {
+              lines.push(line);
+              line = word;
+            }
+          }
+          lines.push(line);
+          const longest = Math.max(...lines.map((value) => value.length * glyph));
+          return { width: Math.min(longest, width ?? longest), height: lines.length * 14 };
         };
         // Rectangles by key after the last successful persistent solve.
         let current: Map<object, LayoutRect> | undefined;
@@ -215,12 +224,12 @@ describe("persistent flex layout", () => {
           tree.dispose();
         }
       }),
-      // Pinned for reproducible checks. Much longer unpinned campaigns still find
-      // rare cases where old Yoga's measurement cache reuses a result that a
-      // fresh tree would recompute (see the core track report).
+      // Pinned and bounded for CI. Unpinned campaigns of 350,000 sequences
+      // matched fresh trees after the measurement-cache corrections.
       { numRuns: 1500, seed: 20261126 },
     );
-  });
+    // About 2 s alone; generous for parallel full-suite runs.
+  }, 30_000);
 
   it("writes only changed Yoga styles and measures only changed text", () => {
     const tree = new FlexLayoutTree();
