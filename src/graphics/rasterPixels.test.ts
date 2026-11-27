@@ -59,6 +59,44 @@ it("writes valid PNG scanlines across multiple stored DEFLATE blocks", () => {
   }
 });
 
+it("compresses long transparent runs while keeping every scanline byte exact", () => {
+  const width = 300,
+    height = 220,
+    pixels = new Uint8Array(width * height * 4);
+  // Ink on a few rows and columns; the rest is transparent, as in a text mask.
+  for (let row = 0; row < height; row += 37)
+    for (let column = 0; column < width; column += 3) {
+      const at = (row * width + column) * 4;
+      pixels.set([255, 255, 255, (row + column) & 255], at);
+    }
+  pixels.set([1, 2, 3, 4], pixels.length - 4);
+  const png = rgbaPng(width, height, pixels),
+    view = new DataView(png.buffer);
+  const compressed: Uint8Array[] = [];
+  for (let offset = 8; offset < png.length;) {
+    const size = view.getUint32(offset),
+      name = String.fromCharCode(...png.subarray(offset + 4, offset + 8));
+    if (name === "IDAT") compressed.push(png.subarray(offset + 8, offset + 8 + size));
+    offset += size + 12;
+  }
+  const idat = Buffer.concat(compressed);
+  // Stored blocks alone would need more than the raw scanlines.
+  expect(idat.length).toBeLessThan(((width * 4 + 1) * height) / 2);
+  const raw = inflateSync(idat);
+  expect(raw.length).toBe((width * 4 + 1) * height);
+  for (let row = 0; row < height; row++) {
+    const at = row * (width * 4 + 1);
+    expect(raw[at]).toBe(0);
+    expect(new Uint8Array(raw.subarray(at + 1, at + 1 + width * 4))).toEqual(
+      pixels.subarray(row * width * 4, (row + 1) * width * 4),
+    );
+  }
+  // A mask without long zero runs keeps the stored-block encoding.
+  const dense = Uint8Array.from({ length: 16 * 16 * 4 }, (_, index) => (index % 251) + 1);
+  const densePng = rgbaPng(16, 16, dense);
+  expect(densePng.length).toBeGreaterThan(dense.length);
+});
+
 it("round-trips binary payloads and rejects corrupt/noncanonical base64", () => {
   for (const length of [0, 1, 2, 3, 31, 8193, 65539]) {
     const bytes = Uint8Array.from({ length }, (_, index) => (index * 37) & 255);
