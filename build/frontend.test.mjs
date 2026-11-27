@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { resolve, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -151,4 +158,40 @@ test("bounded frontend preserves one shared module instance and the original app
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("partitioning finds its output when the project is reached through a symlink", async (t) => {
+  const real = mkdtempSync(resolve(tmpdir(), "rnr-partition-real-"));
+  const linkParent = mkdtempSync(resolve(tmpdir(), "rnr-partition-link-"));
+  t.after(() => {
+    rmSync(real, { recursive: true, force: true });
+    rmSync(linkParent, { recursive: true, force: true });
+  });
+  const root = resolve(linkParent, "project");
+  symlinkSync(real, root, "dir");
+  for (let n = 0; n < 40; n++)
+    writeFileSync(
+      resolve(root, `module-${n}.mjs`),
+      `export const data=${JSON.stringify(String(n).repeat(2048))};`,
+    );
+  writeFileSync(
+    resolve(root, "entry.mjs"),
+    Array.from({ length: 40 }, (_, n) => `import {data as d${n}} from './module-${n}.mjs';`).join(
+      "\n",
+    ) + `\nexport const total=[${Array.from({ length: 40 }, (_, n) => `d${n}.length`).join(",")}];`,
+  );
+  // An absolute outfile under the symlinked path, as project builds pass it.
+  const result = await buildRokuReactModules(
+    {
+      absWorkingDir: root,
+      entryPoints: ["entry.mjs"],
+      outfile: resolve(root, "dist/application.mjs"),
+      bundle: true,
+      format: "esm",
+    },
+    { maxModuleBytes: 24 * 1024 },
+  );
+  assert.ok(Object.values(result.metafile.outputs).every((file) => file.bytes <= 24 * 1024));
+  const { total } = await import(pathToFileURL(resolve(real, "dist/application.mjs")));
+  assert.equal(total.length, 40);
 });

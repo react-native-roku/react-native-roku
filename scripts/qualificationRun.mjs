@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, statfsSync } from "node:fs";
+import { mkdtempSync, readdirSync, realpathSync, rmSync, statfsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
@@ -25,7 +25,9 @@ export function prepareQualificationRun({ projectRoot, label = "qualification" }
       `Qualification needs ${minimum} GiB free; ${available.toFixed(1)} GiB is available. ` +
         "Free space or set RNR_QUALIFICATION_MIN_FREE_GIB.",
     );
-  const directory = mkdtempSync(join(tmpdir(), `rnr-${label}-`));
+  // Use the canonical path: on macOS the temp folder is reached through the
+  // /var -> /private/var symlink, and tools disagree about which form to report.
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), `rnr-${label}-`)));
   for (const name of ["TMPDIR", "TMP", "TEMP"]) process.env[name] = directory;
   process.env[SESSION] = directory;
   const keep = process.argv.includes("--keep");

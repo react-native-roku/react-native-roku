@@ -1,7 +1,29 @@
-import { basename, relative, resolve, sep } from "node:path";
-import { rmSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
+import { realpathSync, rmSync } from "node:fs";
 export { buildRokuMetroModules } from "./metroFrontend.mjs";
 export { createRokuMetroRefreshSession, writeRokuRefreshBootstrap } from "./metroRefresh.mjs";
+
+const realPath = (path) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
+/**
+ * Find the metafile key for an output file. esbuild writes keys relative to
+ * the real working directory, so a project reached through a symlink (such as
+ * macOS /var -> /private/var) yields keys like "../../var/..." that a plain
+ * relative() from the symlinked root does not reproduce.
+ */
+function metafileOutputKey(metafile, root, output) {
+  const targets = new Set([output, resolve(realPath(dirname(output)), basename(output))]);
+  for (const base of new Set([root, realPath(root)]))
+    for (const key of Object.keys(metafile.outputs))
+      if (targets.has(resolve(base, key)) || targets.has(resolve(realPath(base), key))) return key;
+  return undefined;
+}
 
 /** SDK transformations run per input module. Bound frontend modules for every
  * consumer while retaining a single application entry and linker-owned state. */
@@ -44,7 +66,7 @@ export async function buildRokuReactModules(
   if (!oversizedModules(result).length) return finish(result);
   const output = resolve(root, configuration.outfile);
   const weights = Object.entries(
-    result.metafile.outputs[relative(root, output).split(sep).join("/")]?.inputs ?? {},
+    result.metafile.outputs[metafileOutputKey(result.metafile, root, output)]?.inputs ?? {},
   )
     .filter(([path]) => /\.[cm]?[jt]sx?$/.test(path) && !path.startsWith("<"))
     .sort((a, b) => b[1].bytesInOutput - a[1].bytesInOutput);
