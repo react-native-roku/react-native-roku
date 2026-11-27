@@ -89,6 +89,26 @@ it.each([false, true])(
   },
 );
 
+it("gives enabled pressable Text the link role and needs onPress or onLongPress", async () => {
+  const f = fixture();
+  try {
+    await f.render([
+      h(Text, { key: "a", nativeID: "link", onPress() {} }, "Link"),
+      h(Text, { key: "b", nativeID: "button", role: "button", onLongPress() {} }, "Button"),
+      h(Text, { key: "c", nativeID: "plain", onPressIn() {}, onPressOut() {} }, "Plain"),
+    ]);
+    expect(f.host().placement("link")?.accessibility?.role).toBe("link");
+    expect(f.host().placement("button")?.accessibility?.role).toBe("button");
+    expect(f.node("button")!.fields.focusable).toBe(true);
+    // onPressIn and onPressOut alone do not make text pressable, as in React Native.
+    expect(f.host().placement("plain")?.accessibility?.role).toBeUndefined();
+    expect(f.node("plain")!.fields.focusable).toBeUndefined();
+    expect(f.input.targetCount).toBe(2);
+  } finally {
+    f.dispose();
+  }
+});
+
 it("keeps a disabled pressable Text out of focus and reports it as disabled", async () => {
   const f = fixture(),
     press = vi.fn();
@@ -96,6 +116,7 @@ it("keeps a disabled pressable Text out of focus and reports it as disabled", as
     await f.render(h(Text, { nativeID: "link", disabled: true, onPress: press }, "Unavailable"));
     expect(f.node("link")!.fields.focusable).toBe(false);
     expect(f.host().placement("link")?.accessibility?.state.disabled).toBe(true);
+    expect(f.host().placement("link")?.accessibility?.role).toBeUndefined();
     f.input.observeFocus("link", true);
     f.select();
     expect(press).not.toHaveBeenCalled();

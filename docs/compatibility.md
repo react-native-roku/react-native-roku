@@ -794,15 +794,18 @@ cards whose appearance changed.
 
 ### Pressable text
 
-A top-level `Text` with `onPress`, `onPressIn`, `onPressOut` or `onLongPress`
-works like a Pressable: it is focusable unless `disabled` or `focusable={false}`
-is set, Select activates it and `onFocus`/`onBlur` fire on observed focus.
-`disabled` also marks the text as disabled for accessibility. Roku draws no
-focus highlight for text, so change its style from `onFocus`/`onBlur` or wrap
-it in a Pressable when it needs a visible focus state. Nested text has no
-native node of its own, so `onPress` on a `Text` inside another `Text` fails
-with an explanation; put the handler on the outer `Text` instead. Adding or
-removing every press handler replaces the native text node, as in React Native.
+A top-level `Text` with `onPress` or `onLongPress` works like a Pressable: it
+is focusable unless `disabled` or `focusable={false}` is set, Select calls
+`onPressIn`, `onPressOut` and `onPress`, and `onFocus`/`onBlur` fire on observed
+focus. As in React Native, `onPressIn` or `onPressOut` alone does not make text
+pressable, and enabled pressable text gets the `link` accessibility role unless
+another role is set. `disabled` also marks the text as disabled for
+accessibility. Roku draws no focus highlight for text, so change its style from
+`onFocus`/`onBlur` or wrap it in a Pressable when it needs a visible focus
+state. Nested text has no native node of its own, so `onPress` on a `Text`
+inside another `Text` fails with an explanation; put the handler on the outer
+`Text` instead. Adding or removing both handlers replaces the native text node,
+as in React Native.
 
 ### Touchables
 
@@ -811,7 +814,8 @@ wrappers over Pressable, so focus, Select, long press, `disabled`,
 `hasTVPreferredFocus`, `nextFocus*`, accessibility props and refs behave the
 same way. React Native on TV shows touchable feedback on focus rather than on
 touch-down, and so does this package; feedback is therefore visible while Select
-is held.
+is held. As with Pressable here, `disabled` also takes the control out of
+focus, while React Native keeps disabled touchables focusable.
 
 - `TouchableOpacity` sets its opacity to `activeOpacity` (default 0.2) while
   focused and enabled, and restores the style's opacity on blur. The change is

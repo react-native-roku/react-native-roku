@@ -1240,7 +1240,7 @@
           ],
           "openProps": false,
           "status": "partial",
-          "limitations": "Built on Pressable. As in React Native on TV, the underlay and child activeOpacity show while focused when a press handler is set. Requires exactly one child element. Touch-only props such as hitSlop and delayPressIn are not supported."
+          "limitations": "Built on Pressable. As in React Native on TV, the underlay and child activeOpacity show while focused when a press handler is set. Requires exactly one child element. Touch-only props such as hitSlop and delayPressIn are not supported. As with Pressable, disabled also removes it from focus."
         },
         "TouchableOpacity": {
           "members": [],
@@ -1307,7 +1307,7 @@
           ],
           "openProps": false,
           "status": "partial",
-          "limitations": "Built on Pressable. As in React Native on TV, it dims to activeOpacity while focused, including while Select is held; the change is immediate rather than animated. Touch-only props such as hitSlop, delayPressIn and pressRetentionOffset are not supported."
+          "limitations": "Built on Pressable. As in React Native on TV, it dims to activeOpacity while focused, including while Select is held; the change is immediate rather than animated. Touch-only props such as hitSlop, delayPressIn and pressRetentionOffset are not supported. As with Pressable, disabled also removes it from focus."
         },
         "TouchableWithoutFeedback": {
           "members": [],

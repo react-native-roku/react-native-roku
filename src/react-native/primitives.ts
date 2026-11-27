@@ -117,8 +117,8 @@ interface NativeTextProps extends NativeElementProps {
   readonly numberOfLines?: number;
   readonly allowFontScaling?: boolean;
   readonly ellipsizeMode?: "tail" | "head" | "middle" | "clip";
-  /** Pressable text: a top-level Text with a press handler becomes a focus
-   * target and activates on Select, like Pressable. */
+  /** Pressable text: a top-level Text with onPress or onLongPress becomes a
+   * focus target and activates on Select, like Pressable. */
   readonly disabled?: boolean;
   readonly delayLongPress?: number;
   readonly onPress?: (event: PressableEvent) => void;
@@ -465,7 +465,8 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
       : inline
         ? createElement(TextAncestor.Provider, { value: true }, children)
         : children;
-  if (props.onPress || props.onPressIn || props.onPressOut || props.onLongPress)
+  // As in React Native, onPress or onLongPress makes Text pressable.
+  if (props.onPress || props.onLongPress)
     return createElement(PressableTextNode, {
       type,
       id: element.id,
@@ -480,8 +481,8 @@ Text.displayName = "RokuText";
 
 const TextAncestor = createContext(false);
 
-/** The native node of a top-level Text with press handlers. Like React Native,
- * adding or removing every press handler replaces the native text node. */
+/** The native node of a top-level Text with onPress or onLongPress. Like React
+ * Native, adding or removing both handlers replaces the native text node. */
 function PressableTextNode({
   type,
   id,
@@ -521,7 +522,23 @@ function PressableTextNode({
     }),
     [id, focusable, input],
   );
-  return sceneElement(type, { fields: native.fields, events: native.events, layout, children });
+  // React Native gives enabled pressable text the link role unless one is set.
+  const semantics =
+    text.role == null && text.accessibilityRole == null && !text.disabled
+      ? {
+          ...layout,
+          accessibility: normalizeAccessibility(
+            { ...text, accessibilityRole: "link" },
+            text.disabled,
+          ),
+        }
+      : layout;
+  return sceneElement(type, {
+    fields: native.fields,
+    events: native.events,
+    layout: semantics,
+    children,
+  });
 }
 
 export interface PressableState {
