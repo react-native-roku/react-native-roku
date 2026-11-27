@@ -1,5 +1,5 @@
 import { createElement, createRef } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { FlatList, type FlatListHandle } from "./flatList";
@@ -84,15 +84,21 @@ it("uses current row height and item identity after replacing and reversing the 
   }
 });
 
-it("revalidates the key extractor for replaced data and rejects a duplicate", async () => {
+it("revalidates the key extractor for replaced data and warns about a duplicate", async () => {
   const scene = new RecordingSceneGraph(),
-    errors: Error[] = [];
+    errors: Error[] = [],
+    warnings: unknown[][] = [];
   const root = createNativeRoot(scene, {
     viewport: { width: 200, height: 120 },
     text,
     onError: (error) => errors.push(error),
   });
   const geom = layout(20);
+  const warn = vi.spyOn(console, "warn").mockImplementation((...args) => warnings.push(args));
+  const ids = () =>
+    [...scene.nodes.values()]
+      .map((node) => node.fields.id)
+      .filter((id): id is string => typeof id === "string" && id.startsWith("row-"));
   function render(data: readonly Item[]) {
     root.render(
       createElement(FlatList<Item>, {
@@ -100,17 +106,49 @@ it("revalidates the key extractor for replaced data and rejects a duplicate", as
         keyExtractor: key,
         getItemLayout: geom,
         style: { height: 80, flexGrow: 0 },
-        renderItem: ({ item }) => createElement(View, { nativeID: item.id, style: { height: 20 } }),
+        renderItem: ({ item, index }) =>
+          createElement(View, { nativeID: item.id + "@" + index, style: { height: 20 } }),
       }),
     );
   }
   try {
     render(items);
     await settle(root);
+    expect(warnings).toEqual([]);
+    const repeated = [{ ...items[1] }, ...items];
+    render(repeated);
+    await settle(root);
     expect(errors).toEqual([]);
-    expect(() => render([{ ...items[1] }, ...items])).toThrow(/C05_LIST_KEY/);
-    expect(errors.some((error) => "code" in error && error.code === "C05_LIST_KEY")).toBe(true);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0][0]).toBe("C05_LIST_KEY");
+    expect(String(warnings[0][1])).toContain('"row-1"');
+    // Both rows with the repeated key stay mounted in data order.
+    expect(ids().sort()).toEqual([
+      "row-0@1",
+      "row-1@0",
+      "row-1@2",
+      "row-2@3",
+      "row-3@4",
+      "row-4@5",
+    ]);
+    render(repeated);
+    await settle(root);
+    render([...repeated]);
+    await settle(root);
+    expect(warnings).toHaveLength(1);
+    render(items);
+    await settle(root);
+    expect(ids().sort()).toEqual([
+      "row-0@0",
+      "row-1@1",
+      "row-2@2",
+      "row-3@3",
+      "row-4@4",
+      "row-5@5",
+    ]);
+    expect(errors).toEqual([]);
   } finally {
+    warn.mockRestore();
     root.unmount();
     await root.whenCommitted().catch(() => undefined);
     expect([scene.nodes.size, scene.listenerCount]).toEqual([1, 0]);

@@ -286,6 +286,15 @@ is cancelled on data/window/configuration replacement, StrictMode replay and
 unmount. Existing keyed native rows and held presses survive window expansion.
 These are JavaScript-host contracts, not native-thread or device timing claims.
 
+Mounted cells are memoized: a scroll commit renders only newly mounted rows,
+while a changed item, index, `renderItem`, `extraData` or separator renders the
+cell again. New data rebuilds every key and frame. When only a callback identity
+or `extraData` changes, as with inline `keyExtractor` or `getItemLayout`
+functions, the cached keys and frames are compared over the mounted rows, their
+neighbours and both list ends, and rebuilt only if they differ there. Repeated
+keys log a `C05_LIST_KEY` warning instead of failing, as React Native only
+warns; later rows with a repeated key render under a generated unique key.
+
 `ListHeaderComponentStyle` and `ListFooterComponentStyle` apply to internal View
 wrappers, separately from each boundary component's own style. Wrapper padding
 and measured extent participate in the supported axis's index/end geometry;

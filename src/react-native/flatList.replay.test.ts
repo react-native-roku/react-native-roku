@@ -1,4 +1,5 @@
 import { createElement, createRef } from "react";
+import fc from "fast-check";
 import { afterEach, expect, it, vi } from "vitest";
 import { FlatList, type FlatListHandle, type FlatListProps } from "./flatList";
 import { createNativeRoot } from "./createNativeRoot";
@@ -12,12 +13,6 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
     await root.whenCommitted();
     root.flush();
   }
-};
-const generator = (seed: number) => () => {
-  seed ^= seed << 13;
-  seed ^= seed >>> 17;
-  seed ^= seed << 5;
-  return seed >>> 0;
 };
 type Item = { id: string };
 function fixture(horizontal: boolean, columns: number, initialScrollIndex = 0) {
@@ -376,6 +371,97 @@ it.each([false, true])(
   },
 );
 
+type ReplayAction =
+  | {
+      readonly action: "index";
+      readonly row: number;
+      readonly position: number;
+      readonly inset: number;
+    }
+  | { readonly action: "offset"; readonly offset: number }
+  | { readonly action: "end" }
+  | { readonly action: "viewport"; readonly value: number }
+  | { readonly action: "boundaries"; readonly header: number; readonly footer: number }
+  | { readonly action: "insets"; readonly leading: number; readonly trailing: number }
+  | { readonly action: "data"; readonly operation: number }
+  | { readonly action: "retire-return-held" };
+
+// Row and offset values are reduced against the current data and extent when
+// the action runs, so every generated or shrunk sequence stays in bounds.
+const replayAction: fc.Arbitrary<ReplayAction> = fc.oneof(
+  fc.record({
+    action: fc.constant("index" as const),
+    row: fc.nat({ max: 1 << 16 }),
+    position: fc.constantFrom(0, 0.5, 1),
+    inset: fc.integer({ min: 0, max: 3 }),
+  }),
+  fc.record({ action: fc.constant("offset" as const), offset: fc.nat({ max: 1 << 16 }) }),
+  fc.constant({ action: "end" as const }),
+  fc.record({ action: fc.constant("viewport" as const), value: fc.constantFrom(40, 60, 80, 100) }),
+  fc.record({
+    action: fc.constant("boundaries" as const),
+    header: fc.constantFrom(0, 13, 27),
+    footer: fc.constantFrom(0, 9, 19),
+  }),
+  fc.record({
+    action: fc.constant("insets" as const),
+    leading: fc.constantFrom(0, 5, 11),
+    trailing: fc.constantFrom(0, 7, 15),
+  }),
+  fc.record({ action: fc.constant("data" as const), operation: fc.integer({ min: 0, max: 3 }) }),
+  fc.constant({ action: "retire-return-held" as const }),
+);
+
+async function perform(f: ReturnType<typeof fixture>, columns: number, step: ReplayAction) {
+  if (step.action === "index") {
+    await f.index(step.row % Math.ceil(f.state.data.length / columns), step.position, step.inset);
+  } else if (step.action === "offset") {
+    const offset = step.offset % Math.ceil(f.maximum() + 30);
+    f.state.offset = Math.min(offset, f.maximum());
+    f.list.current!.scrollToOffset({ offset, animated: false });
+    await settle(f.root);
+  } else if (step.action === "end") {
+    f.state.offset = f.maximum();
+    f.list.current!.scrollToEnd({ animated: false });
+    await settle(f.root);
+  } else if (step.action === "viewport") {
+    f.state.viewport = step.value;
+    f.state.offset = Math.min(f.state.offset, f.maximum());
+    await f.render();
+  } else if (step.action === "boundaries") {
+    f.state.header = step.header;
+    f.state.footer = step.footer;
+    f.state.offset = Math.min(f.state.offset, f.maximum());
+    await f.render();
+  } else if (step.action === "insets") {
+    f.state.leading = step.leading;
+    f.state.trailing = step.trailing;
+    f.state.offset = Math.min(f.state.offset, f.maximum());
+    await f.render();
+  } else if (step.action === "data") {
+    f.replace(step.operation);
+    await f.render();
+  } else {
+    await f.index(0);
+    const item = f.state.data[0],
+      node = [...f.scene.nodes.values()].find((entry) => entry.fields.id === "replay-" + item.id)!;
+    f.scene.emit(node, "focusedChild", "replay-" + item.id);
+    f.input.dispatch({ key: "select", phase: "down" });
+    const count = f.activations.length;
+    f.state.data = f.state.data.slice(1);
+    f.state.offset = Math.min(f.state.offset, f.maximum());
+    await f.render();
+    f.state.data = [item, ...f.state.data];
+    await f.render();
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(f.activations).toHaveLength(count);
+  }
+}
+
+// Each configuration replays one fixed-seed 64-action sequence. Any action can
+// shrink to a skipped slot (never generated in practice), so fast-check reduces
+// a failure to the few actions that still reproduce it and reports them with
+// the seed and path needed to replay it.
 it.each([
   [false, 1, 0x51eed],
   [false, 2, 0xc011ec7],
@@ -385,81 +471,33 @@ it.each([
   "replays bounded collection geometry and retired input (axis=%s columns=%s seed=%s)",
   async (horizontal, columns, seed) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const f = fixture(horizontal, columns),
-      random = generator(seed),
-      trace: unknown[] = [];
-    try {
-      await f.render();
-      f.check();
-      for (let step = 0; step < 64; step++) {
-        const action = random() % 8;
-        if (action === 0) {
-          const row = random() % Math.ceil(f.state.data.length / columns),
-            position = [0, 0.5, 1][random() % 3],
-            inset = random() % 4;
-          trace.push({ action: "index", row, position, inset });
-          await f.index(row, position, inset);
-        } else if (action === 1) {
-          const offset = random() % Math.ceil(f.maximum() + 30);
-          trace.push({ action: "offset", offset });
-          f.state.offset = Math.min(offset, f.maximum());
-          f.list.current!.scrollToOffset({ offset, animated: false });
-          await settle(f.root);
-        } else if (action === 2) {
-          trace.push({ action: "end" });
-          f.state.offset = f.maximum();
-          f.list.current!.scrollToEnd({ animated: false });
-          await settle(f.root);
-        } else if (action === 3) {
-          f.state.viewport = [40, 60, 80, 100][random() % 4];
-          trace.push({ action: "viewport", value: f.state.viewport });
-          f.state.offset = Math.min(f.state.offset, f.maximum());
-          await f.render();
-        } else if (action === 4) {
-          f.state.header = [0, 13, 27][random() % 3];
-          f.state.footer = [0, 9, 19][random() % 3];
-          trace.push({ action: "boundaries", header: f.state.header, footer: f.state.footer });
-          f.state.offset = Math.min(f.state.offset, f.maximum());
-          await f.render();
-        } else if (action === 5) {
-          f.state.leading = [0, 5, 11][random() % 3];
-          f.state.trailing = [0, 7, 15][random() % 3];
-          trace.push({ action: "insets", leading: f.state.leading, trailing: f.state.trailing });
-          f.state.offset = Math.min(f.state.offset, f.maximum());
-          await f.render();
-        } else if (action === 6) {
-          const operation = random() % 4;
-          trace.push({ action: "data", operation });
-          f.replace(operation);
-          await f.render();
-        } else {
-          await f.index(0);
-          const item = f.state.data[0],
-            node = [...f.scene.nodes.values()].find(
-              (entry) => entry.fields.id === "replay-" + item.id,
-            )!;
-          f.scene.emit(node, "focusedChild", "replay-" + item.id);
-          f.input.dispatch({ key: "select", phase: "down" });
-          const count = f.activations.length;
-          f.state.data = f.state.data.slice(1);
-          f.state.offset = Math.min(f.state.offset, f.maximum());
-          await f.render();
-          f.state.data = [item, ...f.state.data];
-          await f.render();
-          f.input.dispatch({ key: "select", phase: "up" });
-          expect(f.activations).toHaveLength(count);
-          trace.push({ action: "retire-return-held", id: item.id });
-        }
-        f.check();
-      }
-    } catch (error) {
-      throw Error(
-        `Collection replay seed=${seed} axis=${horizontal ? "x" : "y"} columns=${columns} trace=${JSON.stringify(trace)}`,
-        { cause: error },
-      );
-    } finally {
-      f.dispose();
-    }
-    expect(vi.getTimerCount()).toBe(0);
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.option(replayAction, { freq: 1 << 20, nil: undefined }), {
+          minLength: 64,
+          maxLength: 64,
+        }),
+        async (actions) => {
+          const steps = actions.filter((step) => step !== undefined),
+            f = fixture(horizontal, columns);
+          try {
+            await f.render();
+            f.check();
+            for (const step of steps) {
+              await perform(f, columns, step);
+              f.check();
+            }
+          } catch (error) {
+            throw Error(`Collection replay actions=${JSON.stringify(steps)}`, { cause: error });
+          } finally {
+            f.dispose();
+          }
+          expect(vi.getTimerCount()).toBe(0);
+        },
+      ),
+      // Leave room for shrinking within the test timeout.
+      { seed, numRuns: 1, interruptAfterTimeLimit: 45_000 },
+    );
   },
+  60_000,
 );

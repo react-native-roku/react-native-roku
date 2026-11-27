@@ -3,6 +3,7 @@ import {
   forwardRef,
   Fragment,
   isValidElement,
+  memo,
   useCallback,
   useImperativeHandle,
   useLayoutEffect,
@@ -16,6 +17,13 @@ import {
 } from "react";
 import { View, type NativeElementProps } from "./primitives";
 import { firstFrameMatch } from "./flatListBounds";
+import {
+  itemKey,
+  resolveKeys,
+  resolveLayout,
+  type CollectionKeys,
+  type CollectionLayoutState,
+} from "./flatListFrames";
 import {
   ScrollView,
   type ScrollEvent,
@@ -106,15 +114,6 @@ function boundary(value?: Boundary): ReactElement | null {
   return value == null ? null : isValidElement(value) ? value : createElement(value);
 }
 
-function itemKey<T>(item: T, index: number): string {
-  if (typeof item === "object" && item !== null) {
-    const keyed = item as { key?: unknown; id?: unknown };
-    if (keyed.key != null) return String(keyed.key);
-    if (keyed.id != null) return String(keyed.id);
-  }
-  return String(index);
-}
-
 interface CollectionWindow {
   readonly first: number;
   readonly last: number;
@@ -129,13 +128,15 @@ interface CellProps<T> {
   readonly horizontal: boolean;
   readonly separator?: FlatListProps<T>["ItemSeparatorComponent"];
   readonly renderItem: FlatListProps<T>["renderItem"];
-  readonly onLayout: NativeElementProps["onLayout"];
+  /** Passed only so a changed extraData re-renders memoized cells. */
+  readonly extraData: unknown;
+  readonly measure: (key: string, length: number) => void;
   readonly updates: Map<string, SeparatorUpdate>;
 }
 
 /** Separator state and callback authority belong to one mounted keyed cell.
  * A retired callback cannot target a later cell that reuses the same key. */
-function FlatListCell<T>(props: CellProps<T>) {
+function FlatListCellContent<T>(props: CellProps<T>) {
   const host = useNativeHost(),
     current = useRef(props),
     live = useRef(false),
@@ -182,6 +183,16 @@ function FlatListCell<T>(props: CellProps<T>) {
         ),
     };
   }, [host, update]);
+  const { cellKey, horizontal, measure } = props;
+  const onLayout = useCallback(
+    (event: unknown) =>
+      measure(
+        cellKey,
+        (event as { nativeEvent: { layout: { width: number; height: number } } }).nativeEvent
+          .layout[horizontal ? "width" : "height"],
+      ),
+    [cellKey, horizontal, measure],
+  );
   const separator =
     props.separator == null
       ? null
@@ -191,13 +202,18 @@ function FlatListCell<T>(props: CellProps<T>) {
   return createElement(
     View,
     {
-      style: props.horizontal ? { flexDirection: "row", flexShrink: 0 } : undefined,
-      onLayout: props.onLayout,
+      style: horizontal ? { flexDirection: "row", flexShrink: 0 } : undefined,
+      onLayout,
     },
     props.renderItem({ item: props.item, index: props.index, separators }),
     separator,
   );
 }
+
+/** Every cell prop is stable while its row, renderItem, extraData and
+ * separator are unchanged, so scroll commits skip renderItem for retained
+ * rows. A shallow comparison of all props is the intended rule. */
+const FlatListCell = memo(FlatListCellContent) as typeof FlatListCellContent;
 
 /** Visible rows have priority. Grow the remaining retained window in bounded
  * JS batches, without replacing the existing keyed/native rows. Every queued
@@ -220,10 +236,8 @@ function useBatchedWindow(
   // A nearby scroll can reuse the mounted window for its visible update. One
   // retiring edge row can go with the next offscreen batch instead of forcing
   // two structural commits. Larger jumps and changed keys use the usual window.
-  const sameKeys =
-    keys === committedKeys.current ||
-    (keys.length === committedKeys.current.length &&
-      keys.every((key, index) => key === committedKeys.current[index]));
+  // Derived keys keep their array identity while their contents are equal.
+  const sameKeys = keys === committedKeys.current;
   const mayDeferTrim = surplus === 1 && retained.last <= keys.length && sameKeys;
   const previous = committedVisible.current;
   const nearby =
@@ -352,19 +366,25 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     firstRows = Math.max(1, Math.floor(props.initialNumToRender ?? 6));
   const anchor = useRef<{
     keys: readonly string[];
+    data: readonly T[];
     key?: string;
     intra: number;
     minimum: number;
     enabled: boolean;
   } | null>(null);
-  const keys = useMemo(() => {
-    const derived = props.data.map(
-      (item, index) => props.keyExtractor?.(item, index) ?? itemKey(item, index),
-    );
-    if (new Set(derived).size !== derived.length)
-      throw new RokuHostError("C05_LIST_KEY", "Collection keys must be unique");
-    return derived;
-  }, [props.data, props.keyExtractor]);
+  // Callback identity is compared over the last committed window. A scroll
+  // commit keeps the same props, so it reuses both caches without callbacks.
+  const committedWindow = useRef<CollectionWindow>({ first: 0, last: 0 });
+  const keyCache = useRef<CollectionKeys<T> | null>(null);
+  const keyState = resolveKeys(
+    keyCache.current,
+    props.data,
+    props.keyExtractor,
+    props.extraData,
+    committedWindow.current,
+  );
+  keyCache.current = keyState;
+  const { keys: reportedKeys, cellKeys: keys, duplicates } = keyState;
   const style = flattenStyle(props.contentContainerStyle),
     padding = Number(
       (horizontal
@@ -378,76 +398,30 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       "C05_LIST_INSET",
       "Collection leading padding must be finite and nonnegative",
     );
-  const layout = useMemo(() => {
-    const known = [...measurements.current.values()],
-      average = known.length
-        ? known.reduce((sum, value) => sum + value, 0) / known.length
-        : Math.max(1, host.viewport[dimension] / firstRows);
-    const start =
-      props.data.length && props.getItemLayout ? props.getItemLayout(props.data, 0).offset : 0;
-    let cursor = 0,
-      frameCount = 0,
-      lastOffset = -Infinity,
-      ordered = props.data.length >= 64;
-    const frames = props.data.map((_item, index) => {
-      frameCount++;
-      const declared = props.getItemLayout?.(props.data, index),
-        next =
-          props.ItemSeparatorComponent && index + 1 < props.data.length
-            ? props.getItemLayout?.(props.data, index + 1)
-            : undefined,
-        measured = measurements.current.get(keys[index]);
-      const length =
-          (declared && next ? next.offset - declared.offset : declared?.length) ??
-          measured ??
-          average,
-        position = declared ? declared.offset - start : cursor;
-      const alignmentLength = declared?.length ?? length;
-      if (
-        !Number.isFinite(length) ||
-        length < 0 ||
-        !Number.isFinite(alignmentLength) ||
-        alignmentLength < 0 ||
-        !Number.isFinite(position) ||
-        position < cursor - 0.5
-      )
-        throw new RokuHostError(
-          "C05_LIST_GEOMETRY",
-          "Collection geometry must be finite and ordered",
-        );
-      const end = position + length;
-      // Geometry tolerates fractional overlap. Compare offsets and ends
-      // independently before selecting binary search for either boundary.
-      if (ordered && position < cursor && (position < lastOffset || end < cursor)) ordered = false;
-      lastOffset = position;
-      cursor = end;
-      return {
-        offset: position,
-        length,
-        alignmentLength,
-        measured: declared != null || measured != null,
-      };
-    });
-    // Array.map can omit sparse slots. Linear checks may stop before reaching
-    // one, while binary search could read it immediately.
-    return { frames, total: cursor, average, ordered: ordered && frameCount === frames.length };
-  }, [
-    props.data,
-    props.getItemLayout,
-    props.ItemSeparatorComponent,
-    keys,
-    measurementVersion,
-    firstRows,
-    host,
-    dimension,
-  ]);
+  const layoutCache = useRef<CollectionLayoutState<T> | null>(null);
+  const layoutState = resolveLayout(
+    layoutCache.current,
+    {
+      data: props.data,
+      getItemLayout: props.getItemLayout,
+      separated: props.ItemSeparatorComponent != null,
+      cellKeys: keys,
+      measurements: measurements.current,
+      measurementVersion,
+      estimate: Math.max(1, host.viewport[dimension] / firstRows),
+      extraData: props.extraData,
+    },
+    committedWindow.current,
+  );
+  layoutCache.current = layoutState;
+  const { layout } = layoutState;
   const previousAnchor = anchor.current,
     anchorFrame =
       !initialPending.current &&
       props.maintainVisibleContentPosition &&
       previousAnchor?.enabled &&
       previousAnchor.key &&
-      previousAnchor.keys !== keys &&
+      (previousAnchor.keys !== keys || previousAnchor.data !== props.data) &&
       previousAnchor.minimum === anchorMinimum
         ? layout.frames[keys.indexOf(previousAnchor.key)]
         : undefined;
@@ -534,7 +508,6 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     viewportMeasured,
     offset,
     first,
-    keys,
   });
   windowState.current = {
     layout,
@@ -544,9 +517,14 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     viewportMeasured,
     offset,
     first,
-    keys,
   };
   const pendingAnchor = useRef<number | null>(null);
+  const measureCell = useCallback((key: string, length: number) => {
+    if (!latest.current.getItemLayout && length > 0 && measurements.current.get(key) !== length) {
+      measurements.current.set(key, length);
+      setMeasurementVersion((value) => value + 1);
+    }
+  }, []);
   const scrollToOffset = useCallback(
     (options: { offset: number; animated?: boolean }, preserveAnchorWindow = false) => {
       if (!Number.isFinite(options.offset) || options.offset < 0)
@@ -656,26 +634,56 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       if (!currentKeys.has(key)) measurements.current.delete(key);
   }, [keys]);
   useLayoutEffect(() => {
-    const previous = anchor.current;
-    const visible = layout.frames.findIndex(
-      (frame, index) =>
-        index >= anchorMinimum &&
-        frame.offset + frame.length > relative &&
-        frame.offset < visibleExtentEnd,
+    committedWindow.current = { first, last };
+  }, [first, last]);
+  const warnedDuplicates = useRef<readonly string[]>([]);
+  useLayoutEffect(() => {
+    if (duplicates.length === 0 || warnedDuplicates.current === duplicates) return;
+    warnedDuplicates.current = duplicates;
+    const shown = duplicates.slice(0, 3).map((key) => JSON.stringify(key));
+    console.warn(
+      "C05_LIST_KEY",
+      `FlatList keys should be unique; found repeated key${duplicates.length === 1 ? "" : "s"} ` +
+        shown.join(", ") +
+        (duplicates.length > shown.length ? ` and ${duplicates.length - shown.length} more` : "") +
+        ". Later rows with a repeated key use a generated key.",
     );
+  }, [duplicates]);
+  useLayoutEffect(() => {
+    const previous = anchor.current,
+      enabled = props.maintainVisibleContentPosition != null;
+    // Only an enabled anchor needs the first visible eligible row. It cannot
+    // precede visibleStart, and ordered frames end the search at the first
+    // row beyond the viewport, so scroll commits avoid a scan from row 0.
+    let visible = -1;
+    if (enabled && visibleStart >= 0)
+      for (
+        let index = Math.max(anchorMinimum, visibleStart);
+        index < layout.frames.length;
+        index++
+      ) {
+        const frame = layout.frames[index];
+        if (!frame) continue;
+        if (frame.offset + frame.length > relative && frame.offset < visibleExtentEnd) {
+          visible = index;
+          break;
+        }
+        if (layout.ordered && frame.offset >= visibleExtentEnd) break;
+      }
     anchor.current = {
       keys,
+      data: props.data,
       key: visible < 0 ? undefined : keys[visible],
       intra: offset - header - padding - (layout.frames[visible]?.offset ?? 0),
       minimum: anchorMinimum,
-      enabled: props.maintainVisibleContentPosition != null,
+      enabled,
     };
     if (
       initialPending.current ||
-      !props.maintainVisibleContentPosition ||
+      !enabled ||
       !previous?.enabled ||
       !previous.key ||
-      previous.keys === keys ||
+      (previous.keys === keys && previous.data === props.data) ||
       previous.minimum !== anchorMinimum
     )
       return;
@@ -690,11 +698,13 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     pendingAnchor.current = desired;
   }, [
     keys,
+    props.data,
     layout,
     offset,
     header,
     padding,
     relative,
+    visibleStart,
     visibleExtentEnd,
     props.maintainVisibleContentPosition,
     anchorMinimum,
@@ -707,7 +717,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     props.extraData,
     {
       data: props.data,
-      keys,
+      keys: reportedKeys,
       frames: layout.frames,
       first,
       last,
@@ -732,12 +742,11 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
           frame = layout.frames[index];
         if (!frame || !Number.isFinite(options.index) || index !== options.index)
           throw new RokuHostError("C05_LIST_INDEX", "Collection index is outside the current data");
-        const knownThrough = layout.frames.slice(0, index + 1).every((value) => value.measured);
-        if (!knownThrough) {
+        if (index >= layout.firstUnmeasured) {
           latest.current.onScrollToIndexFailed?.({
             averageItemLength: layout.average,
             index,
-            highestMeasuredFrameIndex: layout.frames.findIndex((value) => !value.measured) - 1,
+            highestMeasuredFrameIndex: layout.firstUnmeasured - 1,
           });
           return;
         }
@@ -854,19 +863,8 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
                 updates: separatorUpdates,
                 separator: index + 1 < props.data.length ? props.ItemSeparatorComponent : undefined,
                 renderItem: props.renderItem,
-                onLayout(event) {
-                  const length = (
-                    event as { nativeEvent: { layout: { width: number; height: number } } }
-                  ).nativeEvent.layout[dimension];
-                  if (
-                    !props.getItemLayout &&
-                    length > 0 &&
-                    measurements.current.get(key) !== length
-                  ) {
-                    measurements.current.set(key, length);
-                    setMeasurementVersion((value) => value + 1);
-                  }
-                },
+                extraData: props.extraData,
+                measure: measureCell,
               });
             }),
             createElement(View, {
