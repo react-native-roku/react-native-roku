@@ -353,6 +353,7 @@ interface LayoutRecord {
   rect?: LayoutRect;
 }
 
+const EDGE_SUFFIXES = Object.keys(EDGES);
 const zeroRect: LayoutRect = Object.freeze({ x: 0, y: 0, width: 0, height: 0 });
 
 /**
@@ -380,6 +381,8 @@ export class FlexLayoutTree {
    * text). See {@link FlexLayoutTree.boundaries}.
    */
   private dirt = new Map<LayoutRecord, boolean>();
+  /** Running count of records with percentages in layout order; see percentBelow. */
+  private percentPrefix?: number[];
   /** Something changed that cannot be attributed to records: lay out from the root. */
   private full = true;
 
@@ -723,10 +726,12 @@ export class FlexLayoutTree {
     record.written = this.pass;
     record.touched = this.pass;
     const basis = style.flexBasis;
-    record.percentage = Object.getOwnPropertyNames(style).some((key) => {
+    const percentage = Object.getOwnPropertyNames(style).some((key) => {
       const value = style[key];
       return YOGA_STYLE_KEYS.has(key) && typeof value === "string" && value.endsWith("%");
     });
+    if (percentage !== record.percentage) this.percentPrefix = undefined;
+    record.percentage = percentage;
     record.uncached =
       (basis != null && basis !== "auto") ||
       (typeof style.flex === "number" && style.flex > 0) ||
@@ -954,6 +959,7 @@ export class FlexLayoutTree {
   /** Record each node's place in the layout order and where its subtree ends. */
   private indexOrder(): void {
     const { order } = this;
+    this.percentPrefix = undefined;
     for (let index = 0; index < order.length; index++)
       order[index].end = (order[index].index = index) + 1;
     for (let index = order.length - 1; index > 0; index--) {
@@ -963,31 +969,74 @@ export class FlexLayoutTree {
   }
 
   /**
-   * Whether nothing inside this node can change its size or position: a
-   * visible, absolutely positioned node whose width and height are fixed
-   * numbers. An absolute node does not move its siblings and no ancestor reads
-   * its contents (baseline alignment skips absolute children). Percentages in
-   * its own style resolve against its owner, which a calculation started at the
-   * node does not know, so those are left to a calculation from the root.
-   * Old Yoga lays an absolute node out with its own size, margins included, as
-   * the owner size; {@link FlexLayoutTree.calculate} passes the same, which is
-   * only known for nodes without margins.
+   * Whether this node's box is fixed: nothing inside it can change its size, so
+   * nothing outside it can notice a change inside. It is visible and has a
+   * numeric width and height. Every other part of the style is checked
+   * because old Yoga reads it from outside the node:
+   *
+   * - Percentages, auto margins and aspect ratio can tie the size to the
+   *   owner or the contents.
+   * - An absolute node does not move its siblings, and baseline alignment
+   *   skips it. An in-flow node must not grow, and with `strict` must not
+   *   shrink either. Without `strict`, a shrinkable node counts only while
+   *   its last solved size equals its style, which holds as long as nothing
+   *   outside the boundaries changed (see {@link FlexLayoutTree.boundaries}).
+   * - A baseline-aligned node, or one under a baseline-aligned ancestor,
+   *   takes its parent's alignment from its first child.
+   *
+   * Old Yoga resolves percentages of the children against the owner size it
+   * was given, which a calculation started at the node does not know. An
+   * absolute node is laid out with its own size as the owner size, so a
+   * calculation from it passes the same, but only without margins. For any
+   * other node percentages anywhere below it keep it from being fixed.
    */
-  private isBoundary(record: LayoutRecord): boolean {
+  private isFixedBox(record: LayoutRecord, strict: boolean): boolean {
     const style = record.input.style;
-    return (
-      !!record.parent &&
-      !record.hidden &&
-      !record.percentage &&
-      !record.uncached &&
-      style.position === "absolute" &&
-      style.display !== "none" &&
-      style.aspectRatio == null &&
-      record.gapMargins === noGapMargins &&
-      !Object.keys(EDGES).some((suffix) => style[`margin${suffix}`] != null) &&
-      Number.isFinite(style.width) &&
-      Number.isFinite(style.height)
-    );
+    const { parent, rect } = record;
+    if (
+      !parent ||
+      !rect ||
+      record.hidden ||
+      record.percentage ||
+      record.uncached ||
+      record.inShim ||
+      style.display === "none" ||
+      style.aspectRatio != null ||
+      !(rect.width === style.width && rect.height === style.height) ||
+      !Number.isFinite(style.width) ||
+      !Number.isFinite(style.height)
+    )
+      return false;
+    if (style.position === "absolute")
+      return (
+        record.gapMargins === noGapMargins &&
+        !EDGE_SUFFIXES.some((suffix) => style[`margin${suffix}`] != null)
+      );
+    if (
+      Number(style.flexGrow) > 0 ||
+      (style.flex != null && style.flex !== 0) ||
+      (strict && style.flexShrink != null && style.flexShrink !== 0) ||
+      EDGE_SUFFIXES.some((suffix) => style[`margin${suffix}`] === "auto")
+    )
+      return false;
+    for (let at: LayoutRecord | undefined = record; at; at = at.parent)
+      if (
+        at.input.style.alignSelf === "baseline" ||
+        (at !== record && at.input.style.alignItems === "baseline")
+      )
+        return false;
+    return !this.percentBelow(record);
+  }
+
+  /** Whether a style below this node has a percentage. */
+  private percentBelow(record: LayoutRecord): boolean {
+    let prefix = this.percentPrefix;
+    if (!prefix) {
+      prefix = this.percentPrefix = [0];
+      for (const entry of this.order)
+        prefix.push(prefix[prefix.length - 1] + (entry.percentage ? 1 : 0));
+    }
+    return prefix[record.end] - prefix[record.index + 1] > 0;
   }
 
   /**
@@ -1003,7 +1052,7 @@ export class FlexLayoutTree {
     for (const [record, own] of this.dirt) {
       let found: LayoutRecord | undefined;
       for (let at = own ? record.parent : record; at; at = at.parent) {
-        if (this.dirt.get(at) !== true && this.isBoundary(at)) {
+        if (this.dirt.get(at) !== true && this.isFixedBox(at, false)) {
           found = at;
           break;
         }
@@ -1019,23 +1068,13 @@ export class FlexLayoutTree {
       outer.push(record);
       covered = record.end;
     }
-    // Boxes that together hold most of the tree save too little to be worth
-    // separate calculations.
-    let size = 0;
-    for (const record of outer) size += record.end - record.index;
-    return size * 4 > this.order.length * 3 ? undefined : outer;
+    return outer;
   }
 
   private calculate(viewport: { width: number; height: number }): void {
     const boundaries = this.boundaries();
     this.moved.clear();
     flexLayoutStatistics.solves++;
-    // A calculation from a boundary lays out only that node's subtree. Yoga
-    // keeps the nodes above it dirty, so a later calculation from the root
-    // lays them out again and sets the boundary's position then.
-    const scopes = boundaries
-      ? boundaries.map((boundary) => this.order.slice(boundary.index, boundary.end))
-      : [this.order];
     if (boundaries) flexLayoutScope.boundarySolves += boundaries.length;
     // Yoga zeroes a display:none subtree but never lays it out. Its nodes can
     // stay dirty, which stops later dirty marks from reaching the root, so use
@@ -1046,16 +1085,44 @@ export class FlexLayoutTree {
     // subtree is laid out against sizes the cache does not compare.
     const absoluteText = new Set<LayoutRecord>();
     const underAbsolute = new Set<LayoutRecord>();
-    for (const [position, scope] of scopes.entries()) {
+    // A fixed box that nothing inside changed keeps its contents' layout: they
+    // depend only on its size. Such boxes are read back themselves, since their
+    // position can change, but not their descendants. Every node that changed,
+    // and every ancestor of one, is walked.
+    const changedPath = new Set<LayoutRecord>();
+    const freeze = !this.full && this.dirt.size > 0;
+    if (freeze)
+      for (const record of this.dirt.keys())
+        for (let at: LayoutRecord | undefined = record; at && !changedPath.has(at); at = at.parent)
+          changedPath.add(at);
+    // A calculation from a boundary lays out only that node's subtree. Yoga
+    // keeps the nodes above it dirty, so a later calculation from the root
+    // lays them out again and sets the boundary's position then.
+    const scopes = (boundaries ?? [this.root!]).map((top) => {
+      if (boundaries)
+        for (let up = top.parent; up; up = up.parent)
+          if (up.input.style.position === "absolute") {
+            underAbsolute.add(top);
+            break;
+          }
+      const scope: LayoutRecord[] = [];
+      for (let index = top.index; index < top.end;) {
+        const record = this.order[index];
+        const wasHidden = record.hidden;
+        this.classify(record, hidden, absoluteText, underAbsolute);
+        scope.push(record);
+        index =
+          freeze &&
+          !changedPath.has(record) &&
+          !wasHidden &&
+          !hidden.has(record) &&
+          this.isFixedBox(record, true)
+            ? record.end
+            : index + 1;
+      }
       flexLayoutScope.scopeRecords += scope.length;
-      const top = boundaries?.[position];
-      for (let up = top?.parent; up; up = up.parent)
-        if (up.input.style.position === "absolute") {
-          underAbsolute.add(top!);
-          break;
-        }
-      for (const record of scope) this.classify(record, hidden, absoluteText, underAbsolute);
-    }
+      return scope;
+    });
     // Old Yoga's cached layouts are not always a function of a node's
     // constraints: a definite flex basis (flex > 0 or an explicit basis) is kept
     // from whichever earlier calculation computed it, and percentages resolve

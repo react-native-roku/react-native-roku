@@ -5,12 +5,15 @@
 ### Changed
 
 - When every layout change since the last calculation is inside a fixed-size
-  absolute box (numeric width and height, no margins or percentages) or is a
-  change to the box's own contents, Yoga now calculates from that box instead
-  of the root, and only that box's nodes are read back. A focus move that only
-  changes a title inside a fixed title frame lays out 2 nodes instead of the
-  whole screen's 56 on the 24-card catalog. Anything else, including a change
-  to a box's own style, still calculates from the root.
+  box (numeric width and height, no percentages or auto margins; absolute, or
+  in flow without flexGrow) or is a change to the box's own contents, Yoga now
+  calculates from that box instead of the root, and only that box's nodes are
+  read back. Fixed-size boxes that did not change are read back themselves but
+  not walked. A focus move that only changes a title inside a fixed title frame
+  lays out 2 nodes instead of the whole screen's 56 on the 24-card catalog, and
+  a scrolling move in the 48-row route catalog reads back about 23 records
+  instead of 38. Anything else, including a change to a box's own style, still
+  calculates from the root.
 
 ### Fixes
 
