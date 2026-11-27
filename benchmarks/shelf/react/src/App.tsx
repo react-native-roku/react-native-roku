@@ -3,7 +3,8 @@ import { Pressable, Text, View } from "react-native";
 import type { ElementRef } from "react";
 import Catalog from "./CatalogScreen";
 import CatalogIdeal from "./CatalogIdealScreen";
-import { activation, catalog, catalogIdeal, marks } from "./shelfMode";
+import CatalogPresented from "./CatalogPresentedScreen";
+import { activation, catalog, catalogIdeal, catalogPresented, marks } from "./shelfMode";
 import { mark } from "./shelfTrace";
 import {
   cardColor,
@@ -112,4 +113,10 @@ function Shelf({ titleWorkload = "changing" }: { titleWorkload?: TitleWorkload }
   );
 }
 
-export default catalog ? (catalogIdeal ? CatalogIdeal : Catalog) : Shelf;
+export default catalog
+  ? catalogIdeal
+    ? CatalogIdeal
+    : catalogPresented
+      ? CatalogPresented
+      : Catalog
+  : Shelf;

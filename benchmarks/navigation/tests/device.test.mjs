@@ -91,7 +91,11 @@ test("cold launch verifies inactivity after lost acknowledgement and observes th
         actions.push("left foreground");
         return '<active-app><app id="home">Home</app></active-app>';
       }
-      const text = process.env.ROKU_SHELF_WORKLOAD === "catalog" ? catalogTitle(card) : title(card);
+      const text = ["catalog", "catalog-ideal", "catalog-presented"].includes(
+        process.env.ROKU_SHELF_WORKLOAD ?? "",
+      )
+        ? catalogTitle(card)
+        : title(card);
       return (
         '<topscreen><plugin id="dev"/><label name="selection" text="' +
         text +

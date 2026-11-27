@@ -164,7 +164,11 @@ try {
   }
   if (cohort === "journey") {
     phase = "scroll catalog";
-    assert.ok(["catalog", "catalog-ideal"].includes(process.env.ROKU_SHELF_WORKLOAD ?? ""));
+    assert.ok(
+      ["catalog", "catalog-ideal", "catalog-presented"].includes(
+        process.env.ROKU_SHELF_WORKLOAD ?? "",
+      ),
+    );
     const steps = [];
     ready = await move({ key: "Down", from: 0, to: 8 }, steps, ready);
     ready = await move({ key: "Down", from: 8, to: 16 }, steps, ready);

@@ -87,6 +87,21 @@ The device journey needs nothing extra: `suite.py device` and `lab.mjs` score
 it with the `catalog` expectations, and the replay scripts also accept
 `ROKU_SHELF_WORKLOAD=catalog-ideal`.
 
+### Catalog with early focus presentation
+
+`ROKU_SHELF_WORKLOAD=catalog-presented` (React only: `react` or `host` mode)
+builds `CatalogPresentedScreen.tsx`: the `catalog` screen plus
+`unstable_tvFocusPresentation` on every card (the card colours and
+`label: { nativeID: "selection", text: catalogTitle(index) }`). A directional
+focus move then writes the two card colours and the new title, with its new
+height and line count, in the same native transaction as `gainFocus`; React's
+render and commit follow and write nothing more when they agree. The title is
+a fixed-width, automatic-height label in a fixed-size frame, so it is
+presented only when the renderer can lay the new text out exactly as the
+commit will. `catalogPresented.test.ts` drives the plain and presented screens
+through the same journey and requires the same native tree after every move.
+Scripts that accept `catalog-ideal` accept this name too.
+
 ## Fast host measurement
 
 ```sh

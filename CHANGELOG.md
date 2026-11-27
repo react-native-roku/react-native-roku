@@ -86,6 +86,21 @@
   instance. A 24-card focus move runs 205 hooks instead of 301 when the app is
   compiled. On a Roku Ultra the 24-card catalog's focus move went from about
   37 ms to about 34 ms.
+- Early focus presentation (`unstable_tvFocusPresentation`) now also writes the
+  new title of a wrapping label: one with a fixed width and automatic height,
+  alone in the flow of a fixed-size box. The renderer lays the new text out
+  with the same text layout and fonts as the ordinary path and writes the text,
+  line count and new height in the same native transaction as the focus
+  request and the colours, so a multi-line title no longer waits for React's
+  render. It writes only when the result is exactly what React's commit will
+  write: the committed geometry must match the line count times the line
+  height, the label may set no layout style but its width, the box may not
+  align, wrap or reverse its content or hold another block in flow, and no
+  baseline alignment may sit above the label. Fonts that are not ready, raster
+  or shadow text and inline or nested text keep the ordinary path. React's
+  commit still owns the final fields, and a missing native focus observation
+  restores them as before. The shelf benchmark has a `catalog-presented`
+  workload (the catalog with presentation opted in) to measure it.
 
 ### Fixes
 

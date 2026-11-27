@@ -9,7 +9,9 @@ import {
   titleFrame,
 } from "./shared/shelf.ts";
 
-const catalog = ["catalog", "catalog-ideal"].includes(process.env.ROKU_SHELF_WORKLOAD ?? "");
+const catalog = ["catalog", "catalog-ideal", "catalog-presented"].includes(
+  process.env.ROKU_SHELF_WORKLOAD ?? "",
+);
 const keys = [
   "Right",
   "Right",
