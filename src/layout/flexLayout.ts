@@ -304,6 +304,8 @@ interface LayoutRecord {
   yogaStyle?: LayoutStyleSnapshot;
   /** Pass in which the style was last written. */
   written: number;
+  /** Pass in which the node's style, children or dirtiness last changed. */
+  touched: number;
   /** The record was inside a display:none subtree at the last calculation. */
   hidden: boolean;
   /** The node's own style has a gap, so its children carry gap margins. */
@@ -501,6 +503,7 @@ export class FlexLayoutTree {
         input,
         seen: 0,
         written: 0,
+        touched: 0,
         uncached: false,
         hidden: false,
         gapped: false,
@@ -687,6 +690,7 @@ export class FlexLayoutTree {
     record.wrappedContainer = container;
     record.viewport = viewport;
     record.written = this.pass;
+    record.touched = this.pass;
     const basis = style.flexBasis;
     record.uncached =
       (basis != null && basis !== "auto") ||
@@ -810,6 +814,7 @@ export class FlexLayoutTree {
       this.changed = true;
     }
     if (sameRecords(record.direct, direct) && sameRecords(record.wrapped, wrapped)) return;
+    record.touched = this.pass;
     this.changed = true;
     const offset = record.shim ? 1 : 0;
     this.reconcile(record, node, record.direct, direct, offset, false);
@@ -913,7 +918,23 @@ export class FlexLayoutTree {
     // stay dirty, which stops later dirty marks from reaching the root, so use
     // the zero geometry a fresh tree reports instead of Yoga's values.
     const hidden = new Set<LayoutRecord>();
+    // Old Yoga's measurement cache can also hand a text node a size measured
+    // under other constraints: an absolute node or one inside an absolute
+    // subtree is laid out against sizes the cache does not compare.
+    const absoluteText = new Set<LayoutRecord>();
+    const underAbsolute = new Set<LayoutRecord>();
     for (const record of this.order) {
+      if (
+        record.parent &&
+        (underAbsolute.has(record.parent) || record.parent.input.style.position === "absolute")
+      )
+        underAbsolute.add(record);
+      if (
+        record.measuring &&
+        record.measured &&
+        (underAbsolute.has(record) || record.input.style.position === "absolute")
+      )
+        absoluteText.add(record);
       if (
         record !== this.root &&
         ((record.parent && hidden.has(record.parent)) || record.input.style.display === "none")
@@ -938,10 +959,22 @@ export class FlexLayoutTree {
     // resets both, so every calculation matches a fresh tree; all other cached
     // results depend only on constraints and are reused.
     const relative = this.order.filter(
-      (record) => record.uncached && record.parent && !hidden.has(record),
+      (record) =>
+        (record.uncached || absoluteText.has(record)) && record.parent && !hidden.has(record),
     );
     // A style write marks a node dirty only when Yoga's style changed.
     for (const record of relative) this.invalidate(record);
+    // The same reuse happens for measured text whose parent changed and is
+    // laid out again with different constraints.
+    for (const record of this.order)
+      if (
+        record.measuring &&
+        record.measured &&
+        record.parent?.touched === this.pass &&
+        !hidden.has(record) &&
+        !absoluteText.has(record)
+      )
+        this.invalidate(record);
     root.calculateLayout(viewport.width, viewport.height, Yoga.DIRECTION_LTR);
     this.convergeWrappedPercentages(viewport, hidden, relative);
     for (const record of this.order) {
@@ -1004,6 +1037,7 @@ export class FlexLayoutTree {
   /** Mark one node dirty, so Yoga lays it out again in the next calculation. */
   private invalidate(record: LayoutRecord): void {
     this.changed = true;
+    record.touched = this.pass;
     if (record.measuring) {
       record.node.markDirty();
       record.measured = false;
