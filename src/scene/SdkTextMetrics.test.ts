@@ -218,3 +218,39 @@ it("lays text out again after resume instead of reusing an invalidated font", as
     root.unmount();
   }
 });
+
+it("recovers a commit when Roku drops a prepared font during layout", async () => {
+  const { scene, fonts } = setup();
+  const errors = vi.fn();
+  const root = createNativeRoot(scene, {
+    text: fonts,
+    viewport: { width: 640, height: 360 },
+    onError: errors,
+  });
+  const style = { fontSize: 12 };
+  const render = async (title: string) => {
+    root.render(
+      h(Text, { nativeID: "title", style: { ...style, alignSelf: "flex-start" } }, title),
+    );
+    await root.whenCommitted();
+  };
+  const label = () => [...scene.nodes.values()].find((node) => node.fields.id === "title")!.fields;
+  try {
+    await render("One");
+    const lost = fonts.font(style);
+    // Native video can drop the font without a suspend; the SDK then throws
+    // its plain font error for every measurement of that font.
+    sdk.width.mockImplementation(((font: SceneNodeRef) => {
+      if (font === lost) throw { message: "TypeError", stack: "Font is not yet loaded" };
+      return 120;
+    }) as () => number);
+    await render("Two");
+    expect(errors).not.toHaveBeenCalled();
+    const replacement = fonts.font(style);
+    expect(replacement).not.toBe(lost);
+    expect(label()).toMatchObject({ text: "Two", font: replacement });
+  } finally {
+    sdk.width.mockReset().mockReturnValue(120);
+    root.unmount();
+  }
+});
