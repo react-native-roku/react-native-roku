@@ -88,6 +88,7 @@ const boxes: readonly LayoutStyle[] = [
   { width: 50, height: 20, flexGrow: 1 },
   { width: 120, height: 20, marginLeft: 5, marginTop: 3 },
   { width: 40, height: 44, alignSelf: "center" },
+  { width: 40, height: 30, alignSelf: "baseline" },
 ];
 const box = fc.constantFrom(...boxes);
 // A box merged over random styles can still carry percentages, auto margins or
@@ -182,7 +183,7 @@ const containerShapes: fc.Arbitrary<readonly Shape[]> = fc
       sparse,
       fc.constantFrom("row", "column", "row-reverse", "column-reverse"),
       fc.constantFrom("flex-start", "center", "flex-end", "space-between", "space-around"),
-      fc.constantFrom("stretch", "center", "flex-start", "flex-end"),
+      fc.constantFrom("stretch", "center", "flex-start", "flex-end", "baseline"),
       fc.constantFrom(undefined, "wrap"),
       fc.constantFrom(undefined, 0, 6),
     ),
@@ -441,6 +442,48 @@ describe("persistent flex layout", () => {
             ]),
           ]);
         return [row(false), row(true)];
+      });
+    });
+
+    it("reads a baseline from freshly laid out descendants", () => {
+      // An aspect-ratio box shrinks its child after the child was measured.
+      steps((n) => {
+        const row = (inserted: boolean) =>
+          n("root", {}, [
+            n("c", { flexDirection: "row", alignItems: "baseline" }, [
+              ...(inserted
+                ? [n("i", { width: 40, height: 44, alignSelf: "center" }, [], "a")]
+                : []),
+              n("r", { aspectRatio: 1.5 }, [
+                n("t", { width: 50, height: 44, flexShrink: 1 }, [], "a"),
+              ]),
+              n("w", {}, [], "a"),
+            ]),
+          ]);
+        return [row(false), row(true)];
+      });
+      // The first child of a baseline item is display:none and its children
+      // were reordered.
+      steps((n) => {
+        const row = (moved: boolean, boxed: boolean) =>
+          n("root", {}, [
+            n("c", { flexDirection: "row", alignItems: "baseline", ...(boxed ? abs : {}) }, [
+              n("b", { width: 50, height: 20, flexShrink: 0, overflow: "hidden" }, [
+                n("h", { display: "none" }, [
+                  n(
+                    "m",
+                    {},
+                    moved
+                      ? [n("t", {}, [], "a"), n("p", abs, [], "a"), n("q", abs, [], "a")]
+                      : [n("p", abs, [], "a"), n("q", abs, [], "a"), n("t", {}, [], "a")],
+                  ),
+                ]),
+                n("e", abs),
+              ]),
+              n("w", { width: 50 }, [], "a"),
+            ]),
+          ]);
+        return [row(false, false), row(true, false), row(true, true)];
       });
     });
   });

@@ -1132,6 +1132,14 @@ export class FlexLayoutTree {
           entry.applied = undefined;
           this.writeAuthoredStyle(entry.child);
         }
+    // Old Yoga reads a baseline from the layout state its descendants were last
+    // left in, which depends on which of its earlier passes ran. Laying the nodes
+    // a baseline comes from out again leaves the state a fresh tree has.
+    for (const scope of scopes)
+      for (const record of scope)
+        if (!hidden.has(record) && this.alignedByBaseline(record))
+          for (let at: LayoutRecord | undefined = record; at; at = this.baselineChild(at))
+            if (at.parent) this.invalidate(at);
     // Old Yoga's cached layouts are not always a function of a node's
     // constraints: a definite flex basis (flex > 0 or an explicit basis) is kept
     // from whichever earlier calculation computed it, and percentages resolve
@@ -1214,6 +1222,31 @@ export class FlexLayoutTree {
       owner.insertChild(record.node, index);
     }
     record.hidden = hidden.has(record);
+  }
+
+  /** Whether the record's parent lines it up with its siblings by baseline. */
+  private alignedByBaseline(record: LayoutRecord): boolean {
+    const { parent } = record;
+    if (!parent || record.input.style.position === "absolute") return false;
+    const align = record.input.style.alignSelf;
+    return (
+      align === "baseline" ||
+      ((align == null || align === "auto") && parent.input.style.alignItems === "baseline")
+    );
+  }
+
+  /**
+   * The child a node's baseline comes from: the first one aligned by baseline,
+   * else the first in flow. Old Yoga does not skip display:none children.
+   */
+  private baselineChild(record: LayoutRecord): LayoutRecord | undefined {
+    let first: LayoutRecord | undefined;
+    for (const child of record.shim ? record.wrapped : record.direct) {
+      if (child.input.style.position === "absolute") continue;
+      if (this.alignedByBaseline(child)) return child;
+      first ??= child;
+    }
+    return first;
   }
 
   /** Copy Yoga's solved rectangle into the record, noting a change. */
