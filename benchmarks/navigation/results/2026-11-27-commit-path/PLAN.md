@@ -79,3 +79,20 @@ grow by more than 1 ms against candidate 6's scorecard, plain `catalog` does not
 get worse by more than 1 ms on either statistic, and a separate full trial
 against the champion passes all gates with no workload worse by more than 1 ms
 at the median or 3 ms at p95.
+
+## Addendum, 16:15 EST, before the next measured launches
+
+Device traces showed why candidate 8 did not help: the immediate scroll write
+joined a native transaction that stayed open until React's synchronous render
+in the same task finished. Candidate 9 runs the app's focus handlers when focus
+is observed and renders React's updates in the next task, so writes the
+handlers make (the scroll) commit first.
+
+Candidates 7, 8 and 9 are measured together as a stack on top of the branch
+(text cache, automatic highlight, early title) with the scorecard, four ABBA
+pairs per comparison. Accept when `catalog-presented` scrolling moves improve
+by at least 10 ms at the median and the all-move p95 gap shrinks by at least
+3 ms against candidate 6's scorecard; plain `catalog` is not worse by more
+than 1 ms on either statistic; the image catalog, measured four and four, is
+not worse by more than 1 ms; and all gates pass in a full trial against the
+champion.
