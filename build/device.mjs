@@ -31,6 +31,7 @@ export function parseDeviceFacts(xml) {
     model: xmlText(xml, "model-number"),
     modelName: xmlText(xml, "model-name"),
     firmware: xmlText(xml, "software-version"),
+    firmwareBuild: xmlText(xml, "software-build"),
     developerEnabled: xmlText(xml, "developer-enabled"),
   };
 }
