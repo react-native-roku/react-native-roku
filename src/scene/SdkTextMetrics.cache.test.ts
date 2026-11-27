@@ -82,13 +82,13 @@ it("reads native widths once for a revisited paragraph and drops the layout when
   try {
     await fonts.prepare(style);
     api.getOneLineWidth.mockClear();
-    const first = layoutText(text, style, fonts.metrics(style), 400);
+    const first = layoutText(text, style, fonts.metrics(style), 40);
     const firstReads = api.getOneLineWidth.mock.calls.length;
     expect(firstReads).toBeGreaterThan(0);
     // The same substring is never read twice from Roku in one layout.
     const substrings = api.getOneLineWidth.mock.calls.map((call) => call[1]);
     expect(new Set(substrings).size).toBe(substrings.length);
-    expect(layoutText(text, style, fonts.metrics(style), 400)).toBe(first);
+    expect(layoutText(text, style, fonts.metrics(style), 40)).toBe(first);
     expect(api.getOneLineWidth).toHaveBeenCalledTimes(firstReads);
     // Roku loses the font: the probe fails before any cached layout is served.
     api.getOneLineHeight.mockImplementationOnce(() => {
@@ -104,7 +104,7 @@ it("reads native widths once for a revisited paragraph and drops the layout when
     expect(() => fonts.metrics(style)).toThrow(/readiness/);
     await fonts.prepare(style);
     api.getOneLineWidth.mockClear();
-    const again = layoutText(text, style, fonts.metrics(style), 400);
+    const again = layoutText(text, style, fonts.metrics(style), 40);
     expect(again).not.toBe(first);
     expect(again).toEqual(first);
     expect(api.getOneLineWidth.mock.calls.length).toBeGreaterThan(0);

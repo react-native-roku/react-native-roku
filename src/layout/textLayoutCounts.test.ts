@@ -85,3 +85,32 @@ describe("laying out the 212-character shelf title at 1050 px", () => {
     expect(counts.widthCalls).toBe(1);
   });
 });
+
+describe("a catalog of unique row titles next to one revisited wrapped title", () => {
+  // Row titles are laid out once each, so every layout misses. A miss must stay
+  // as cheap as before the cache: one width read per fitting title (it used to
+  // be two), no scans, and nothing stored or built for a later hit.
+  it("makes a one-off layout cost one width read and store nothing", () => {
+    const cache = new ParagraphLayoutCache();
+    const { metrics, counts } = metricsWithCounts(cache);
+    const start = scans();
+    for (let row = 0; row < 48; row++)
+      layoutText(`Row ${row} · a card title of about forty`, style, metrics, 1050, 0);
+    expect(counts.widthCalls).toBe(48);
+    expect(cache.size).toBe(0);
+    expect(difference(start)).toEqual({ latin1Scans: 0, unicodeScans: 0, charactersScanned: 0 });
+  });
+
+  it("still serves the wrapped title from the cache while the rows miss", () => {
+    const cache = new ParagraphLayoutCache();
+    const { metrics, counts } = metricsWithCounts(cache);
+    const wrapped = layoutText(long, style, metrics, 1050);
+    expect(counts.widthCalls).toBe(11);
+    for (let row = 0; row < 48; row++) {
+      layoutText(`Row ${row} · a card title of about forty`, style, metrics, 1050, 0);
+      expect(layoutText(long, style, metrics, 1050)).toBe(wrapped);
+    }
+    expect(counts.widthCalls).toBe(11 + 48);
+    expect(cache.size).toBe(1);
+  });
+});

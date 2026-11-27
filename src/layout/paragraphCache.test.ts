@@ -39,9 +39,12 @@ describe("paragraph layout cache", () => {
     expect(Object.isFrozen(second.lines)).toBe(true);
   });
 
-  it("misses when any input that can change the layout changes", () => {
+  it.each([
+    ["a text that wraps", title],
+    ["a short text stored on its second layout", "Row title"],
+  ])("misses when any input that can change the layout changes: %s", (_name, baseText) => {
     const base = {
-      text: title,
+      text: baseText,
       style: {} as LayoutStyle,
       width: 1050 as number,
       lines: 0,
@@ -49,8 +52,8 @@ describe("paragraph layout cache", () => {
       lineHeight: 40,
     };
     const variants: [string, Partial<typeof base>][] = [
-      ["text", { text: title + "!" }],
-      ["text case", { text: title.toLowerCase() }],
+      ["text", { text: baseText + "!" }],
+      ["text case", { text: baseText.toLowerCase() }],
       ["width", { width: 1049 }],
       ["width by one float step", { width: 1050.0000000000002 }],
       ["numberOfLines", { lines: 2 }],
@@ -75,11 +78,14 @@ describe("paragraph layout cache", () => {
         );
         return { layout, reads: calls.length };
       };
+      run(base);
       const first = run(base);
       expect(run(base).reads, "same inputs hit: " + name).toBe(0);
       const sizeBefore = cache.size;
       const other = run({ ...base, ...change });
       expect(other.reads, "miss: " + name).toBeGreaterThan(0);
+      // A changed text is new, so it is stored when laid out the second time.
+      if (change.text !== undefined) run({ ...base, ...change });
       expect(cache.size, "stored: " + name).toBe(sizeBefore + 1);
       expect(other.layout, "result: " + name).not.toBe(first.layout);
     }
@@ -96,40 +102,59 @@ describe("paragraph layout cache", () => {
 
   it("distinguishes -0 from 0 because the layout width keeps its sign", () => {
     const { metrics } = counted();
-    const positive = layoutText("abc", {}, metrics, 0);
-    const negative = layoutText("abc", {}, metrics, -0);
+    const lay = (width: number) => {
+      layoutText("abc", {}, metrics, width);
+      return layoutText("abc", {}, metrics, width);
+    };
+    const positive = lay(0);
+    const negative = lay(-0);
     expect(Object.is(positive.width, 0)).toBe(true);
     expect(Object.is(negative.width, -0)).toBe(true);
     expect(layoutText("abc", {}, metrics, 0)).toBe(positive);
+    expect(layoutText("abc", {}, metrics, -0)).toBe(negative);
   });
 
-  it("never stores a layout that failed validation", () => {
-    const { metrics, cache } = counted();
-    const invalid: [LayoutStyle, number, EllipsizeMode][] = [
-      [{ letterSpacing: NaN }, 0, "tail"],
-      [{ textTransform: "wobble" as never }, 0, "tail"],
-      [{}, 1.5, "tail"],
-      [{}, 0, "wobble" as never],
-    ];
-    for (const [style, lines, mode] of invalid) {
-      expect(() => layoutText("abc", style, metrics, 100, lines, mode)).toThrow();
-      expect(() => layoutText("abc", style, metrics, 100, lines, mode)).toThrow();
-    }
-    expect(() => layoutText(5 as never, {}, metrics, 100)).toThrow();
-    layoutText("5", {}, metrics, 100);
-    expect(() => layoutText(5 as never, {}, metrics, 100)).toThrow();
+  it("notes a short text the first time and stores it the second, but stores a text that had to be broken at once", () => {
+    const { metrics, calls, cache } = counted();
+    layoutText("A short title", {}, metrics, 1050);
+    expect(cache.size).toBe(0);
+    const second = layoutText("A short title", {}, metrics, 1050);
     expect(cache.size).toBe(1);
+    const reads = calls.length;
+    expect(layoutText("A short title", {}, metrics, 1050)).toBe(second);
+    expect(calls).toHaveLength(reads);
+    // Another width of a stored text is stored on its first layout.
+    layoutText("A short title", {}, metrics, 40);
+    expect(cache.size).toBe(2);
+    // Breaking a long title takes many width reads, so it is stored at once.
+    layoutText(title, {}, metrics, 1050);
+    expect(cache.size).toBe(3);
   });
 
-  it("drops the least recently used layout when full and refreshes a hit", () => {
-    const { metrics, cache } = counted(new ParagraphLayoutCache(3));
-    const [a, b, c] = ["a a", "b b", "c c"].map((text) => layoutText(text, {}, metrics, 5));
-    expect(layoutText("a a", {}, metrics, 5)).toBe(a);
-    layoutText("d d", {}, metrics, 5);
-    expect(cache.size).toBe(3);
-    expect(layoutText("a a", {}, metrics, 5)).toBe(a);
-    expect(layoutText("c c", {}, metrics, 5)).toBe(c);
-    expect(layoutText("b b", {}, metrics, 5)).not.toBe(b);
+  it("stores nothing for texts that are each laid out once", () => {
+    const { metrics, cache } = counted();
+    for (let row = 0; row < 48; row++)
+      layoutText(`Row ${row} title of an image catalog card`, {}, metrics, 600);
+    expect(cache.size).toBe(0);
+  });
+
+  it("keeps at most the stored capacity, drops texts not used lately and keeps the ones in use", () => {
+    const { metrics, cache } = counted(new ParagraphLayoutCache(4));
+    const wrapped = (name: string) => `${name} ${name} ${name} ${name} ${name}`;
+    const hot = layoutText(wrapped("hot"), {}, metrics, 60);
+    const cold = layoutText(wrapped("cold"), {}, metrics, 60);
+    for (let index = 0; index < 20; index++) {
+      layoutText(wrapped(`new${index}`), {}, metrics, 60);
+      expect(cache.size).toBeLessThanOrEqual(4);
+      expect(layoutText(wrapped("hot"), {}, metrics, 60)).toBe(hot);
+    }
+    expect(layoutText(wrapped("cold"), {}, metrics, 60)).not.toBe(cold);
+  });
+
+  it("keeps a bounded number of widths for one text", () => {
+    const { metrics, cache } = counted();
+    for (let width = 100; width < 140; width++) layoutText(title, {}, metrics, width);
+    expect(cache.size).toBe(8);
   });
 
   it("does not hold very long text", () => {

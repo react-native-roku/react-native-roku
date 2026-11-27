@@ -14,7 +14,11 @@ export interface FontCancellation {
 }
 export interface FontEngine {
   ready(font: SceneNodeRef, signal: FontCancellation): Promise<void>;
-  metrics(font: SceneNodeRef): TextMetrics;
+  /**
+   * `paragraphs`, when given, is the font's layout cache. An engine that
+   * builds a fresh metrics object per call may return it as `paragraphs`.
+   */
+  metrics(font: SceneNodeRef, paragraphs?: ParagraphLayoutCache): TextMetrics;
 }
 export interface FontResourcesOptions {
   readonly assets: Readonly<Record<string, string>>;
@@ -206,14 +210,17 @@ export class FontResources implements TextMetricProvider {
     return entry.pending;
   }
   metrics(style: LayoutStyle): TextMetrics {
-    const font = this.font(style);
-    const metrics = this.engine.metrics(font);
+    const entry = this.readyEntry(style);
     // Each call still asks the engine, which probes the native font. Only
     // the cached layouts are shared, and they belong to this font entry.
-    const paragraphs = this.owners.get(font)?.paragraphs;
-    return paragraphs
-      ? { lineHeight: metrics.lineHeight, width: (text) => metrics.width(text), paragraphs }
-      : metrics;
+    const metrics = this.engine.metrics(entry.ref, entry.paragraphs);
+    return metrics.paragraphs === entry.paragraphs
+      ? metrics
+      : {
+          lineHeight: metrics.lineHeight,
+          width: (text) => metrics.width(text),
+          paragraphs: entry.paragraphs,
+        };
   }
   /**
    * Line height of a font ref recorded by an earlier layout. A font that was
@@ -236,11 +243,14 @@ export class FontResources implements TextMetricProvider {
     return this.font(style);
   }
   font(style: LayoutStyle): SceneNodeRef {
+    return this.readyEntry(style).ref;
+  }
+  private readyEntry(style: LayoutStyle): Entry {
     this.assertActive();
     const entry = this.entries.get(this.identity(style).key);
     if (entry?.readiness !== "ready")
       throw new RokuHostError("C04_FONT_PENDING", "Font metrics were requested before readiness");
-    return entry.ref;
+    return entry;
   }
   fontAsset(style: LayoutStyle): string {
     return this.options.assets[this.identity(style).family];

@@ -122,26 +122,42 @@ export function layoutText(
   if (!cache || typeof text !== "string" || text.length > cacheableParagraphLength)
     return computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode);
   const spacing = Number(style.letterSpacing ?? 0);
+  const lineHeight = typeof style.lineHeight === "number" ? style.lineHeight : undefined;
   // The font is the cache's scope. Everything else that can change the lines,
-  // the width or the height is part of the key; the text comes last so no
-  // other part can run into it. Numbers keep their sign so -0 stays distinct.
-  const key =
-    `${number(maxWidth)}|${String(numberOfLines)}|${String(ellipsizeMode)}|${number(spacing)}|` +
-    `${String(style.textTransform)}|` +
-    `${typeof style.lineHeight === "number" ? number(style.lineHeight) : "-"}|` +
-    `${number(metrics.lineHeight)}|${text}`;
-  const cached = cache.get(key);
+  // the width or the height is compared with each stored layout of this text.
+  const cached = cache.find(
+    text,
+    maxWidth,
+    numberOfLines,
+    ellipsizeMode,
+    spacing,
+    style.textTransform,
+    lineHeight,
+    metrics.lineHeight,
+  );
   if (cached) return cached;
   const generation = cache.generation;
+  const reads = widthReads;
   const layout = computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode);
-  // Callers share cached layouts, so none may change one.
-  Object.freeze(layout.lines);
-  Object.freeze(layout);
-  cache.set(key, layout, generation);
+  cache.store(
+    generation,
+    // More than a whole-text read and a line read means the text had to be broken.
+    widthReads - reads > 2,
+    text,
+    maxWidth,
+    numberOfLines,
+    ellipsizeMode,
+    spacing,
+    style.textTransform,
+    lineHeight,
+    metrics.lineHeight,
+    layout,
+  );
   return layout;
 }
 
-const number = (value: number) => (Object.is(value, -0) ? "-0" : String(value));
+/** Widths read from the font by `computeLayout` so far. */
+let widthReads = 0;
 
 /** Code points in `text`, which `Array.from(text).length` would count. */
 function codePointCount(text: string) {
@@ -178,17 +194,24 @@ function computeLayout(
   }
   // One layout reads the same substring more than once, for example a line
   // measured while breaking and again for the result width. Read each once.
+  // The first width sits in two variables; a map is only built for a second.
   {
     const measured = metrics;
-    const widths = new Map<string, number>();
+    let firstText: string | undefined,
+      firstWidth = 0;
+    let others: Map<string, number> | undefined;
     metrics = {
       lineHeight: measured.lineHeight,
       width: (value) => {
-        let width = widths.get(value);
-        if (width === undefined) {
-          width = measured.width(value);
-          widths.set(value, width);
-        }
+        if (value === firstText) return firstWidth;
+        let width = others?.get(value);
+        if (width !== undefined) return width;
+        width = measured.width(value);
+        widthReads++;
+        if (firstText === undefined) {
+          firstText = value;
+          firstWidth = width;
+        } else (others ??= new Map()).set(value, width);
         return width;
       },
     };

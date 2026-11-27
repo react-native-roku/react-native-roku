@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import type { LayoutStyle } from "./flexLayout";
+import { ParagraphLayoutCache } from "./paragraphCache";
 import { layoutText, type EllipsizeMode, type TextMetrics } from "./textLayout";
 import {
   breakParagraph,
@@ -176,6 +177,27 @@ describe("Latin-1 fast path layout", () => {
           );
           expectSame(fast, full);
           expect(fast).toEqual(full);
+        },
+      ),
+      runs,
+    );
+  });
+
+  it("returns the same layout from the cache as from a fresh computation, on every visit", () => {
+    fc.assert(
+      fc.property(
+        anyText,
+        metricsArbitrary,
+        fc.nat(),
+        fc.nat(),
+        fc.integer({ min: 0, max: 4 }),
+        fc.constantFrom(...modes),
+        (text, metrics, pick, delta, numberOfLines, mode) => {
+          const width = nearBoundary(text, metrics, pick, delta);
+          const cached = { ...metrics, paragraphs: new ParagraphLayoutCache() };
+          const fresh = layoutText(text, {}, metrics, width, numberOfLines, mode);
+          for (let visit = 0; visit < 3; visit++)
+            expectSame(layoutText(text, {}, cached, width, numberOfLines, mode), fresh);
         },
       ),
       runs,

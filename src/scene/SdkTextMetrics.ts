@@ -112,7 +112,7 @@ export class SdkTextMetrics extends FontResources {
             if (attached) scene.batch(() => scene.remove(scene.root, label));
           }
         },
-        metrics(font) {
+        metrics(font, paragraphs) {
           const ref = scene.native(font).r,
             api = getFontMeasure();
           // Probe the native font on each metrics request, even for cached widths.
@@ -125,6 +125,7 @@ export class SdkTextMetrics extends FontResources {
           }
           return {
             lineHeight,
+            paragraphs,
             width(text) {
               const cacheable =
                 generation === measurements.widths && text.length <= cacheableTextLength;

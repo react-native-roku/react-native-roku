@@ -5,24 +5,32 @@
 ### Changed
 
 - Laying out a paragraph is faster, with identical lines, widths and heights.
-  Each prepared font now keeps its last 256 complete text layouts (text up to
-  2,048 characters). A layout is reused only when the text, available width,
-  `numberOfLines`, `ellipsizeMode`, `letterSpacing`, `textTransform`, authored
-  `lineHeight` and the font's line height all match, and only with the font
-  that produced it, so size, weight, style and family never share layouts. The
-  layouts are dropped when Roku fonts are invalidated or lost, and a replaced
-  or disposed font never serves them again; every metrics request still probes
-  the native font first. Text made only of Latin-1 characters (ASCII, accented
-  letters, no-break space, the middle dot) now finds its line break
-  opportunities in one pass over the character codes, skipping Unicode
-  segmentation and the per-character helper calls; any other text takes the
-  full path. One layout also reads each substring's width from Roku once.
-  For the shelf benchmark's 212-character title at 1050 px, a first visit
-  went from 14 width reads (1,229 characters) and about 2,000 helper calls to
-  11 reads (1,019 characters) and one 212-character pass; a revisit now costs
-  nothing. Under `node --jitless` with synthetic widths, a first visit takes
-  about 0.17 ms instead of 0.22 ms and a revisit about 0.001 ms instead of
-  0.14 ms. Device timing has not been measured for this change.
+  Each prepared font now keeps its last 256 text layouts (text up to 2,048
+  characters, up to 8 widths or line limits per text). Layouts are found by
+  the text itself and then compared on available width, `numberOfLines`,
+  `ellipsizeMode`, `letterSpacing`, `textTransform`, authored `lineHeight` and
+  the font's line height, so a lookup builds no key and a layout is reused only
+  with the font that produced it (size, weight, style and family never share
+  layouts). A text is stored when it is laid out a second time, or at once when
+  breaking it took more than two width reads, so titles shown once cost
+  almost nothing extra. The layouts are dropped when Roku fonts are
+  invalidated or lost, and a replaced or disposed font never serves them
+  again; every metrics request still probes the native font first. Text made
+  only of Latin-1 characters (ASCII, accented letters, no-break space, the
+  middle dot) now finds its line break opportunities in one pass over the
+  character codes, skipping Unicode segmentation and the per-character helper
+  calls; any other text takes the full path. One layout also reads each
+  substring's width from Roku once. For the shelf benchmark's 212-character
+  title at 1050 px, a first visit went from 14 width reads (1,229 characters)
+  and about 2,000 helper calls to 11 reads (1,019 characters) and one
+  212-character pass; a revisit costs nothing. A one-line title now needs one
+  width read instead of two. Under `node --jitless` with synthetic widths
+  (`benchmarks/text-layout/paragraph-cost.mjs`), a layout that misses costs
+  about 0.0028 ms instead of 0.0036 ms and a repeated long title about 0.0003
+  ms instead of 0.16 ms. An earlier version of this change was slower on a
+  48-row catalog of unique titles on a Roku Ultra (29.7 to 31.4 ms median);
+  this version removes the per-layout key, bookkeeping and extra metrics
+  object that caused it, but has not been measured on a device.
 
 - When every layout change since the last calculation is inside a fixed-size
   box (numeric width and height, no percentages or auto margins; absolute, or
