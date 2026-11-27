@@ -62,8 +62,9 @@ package is built, tested and released.
 
 - Layout keeps one persistent Yoga node per element and sends Yoga only real
   changes. Paint and transform focus styles (border colour, scale) no longer
-  trigger layout work; host focus moves on a 240-card catalog went from about
-  13 ms to 6 ms. onLayout callbacks from one native commit run in one React
+  trigger layout work. On a host benchmark of a 240-card catalog with a
+  border-colour and scale focus style, a focus move went from about 13 ms to
+  0.6 ms once fonts are ready (about 6 ms before fonts are ready). onLayout callbacks from one native commit run in one React
   batch. `createNativeRoot` is split into modules under `src/react-native/root/`.
 - Exports carry generated `.d.ts` types (`dist/types`), every export is
   classified stable, experimental or internal (docs/api-stability.md), React
