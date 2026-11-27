@@ -27,7 +27,7 @@ import { registerInternStringApi } from "@roku-sdk/common/string-interner";
 import { makeReferenceAdapter } from "@roku-sdk/interfaces/tm/v1/conformance";
 import { makeSolidRenderer, tmTransaction } from "@roku-sdk/solid";
 import { createElement as h, useState } from "react";
-import { createSceneRoot } from "../renderer/SceneRoot";
+import { createPreparedSceneRoot } from "../renderer/SceneRoot";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 
 const adapter = makeReferenceAdapter();
@@ -302,7 +302,7 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     try {
       const scene = createScene();
       await Promise.resolve();
-      const root = createSceneRoot(scene);
+      const root = createPreparedSceneRoot(scene);
       let select: (value: number) => void = () => undefined;
       function Screen() {
         const [selected, setSelected] = useState(0);
@@ -345,7 +345,7 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     try {
       const scene = createScene();
       await Promise.resolve();
-      const root = createSceneRoot(scene);
+      const root = createPreparedSceneRoot(scene);
       let select: (value: number) => void = () => undefined;
       function Screen() {
         const [selected, setSelected] = useState(0);

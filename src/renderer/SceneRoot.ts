@@ -818,6 +818,15 @@ export interface SceneRoot {
   portal(element: ReactNode, key: string): ReactNode;
   render(element: ReactNode): void;
   runSync(work: () => void): void;
+  flush(): void;
+  refreshNative(): void;
+  whenCommitted(): Promise<void>;
+  unmount(): void;
+  readonly mounted: boolean;
+}
+
+/** What the native root and `NativeInput` use beyond the public `SceneRoot`. */
+export interface InternalSceneRoot extends SceneRoot {
   /**
    * Run event handlers whose React updates render afterwards, from a microtask
    * queued once they have run, so the native writes the handlers make commit
@@ -829,11 +838,6 @@ export interface SceneRoot {
   runDeferred(work: () => void, after?: () => void): void;
   /** Render updates that deferred handlers are waiting to render, if any. */
   settleDeferred(): void;
-  flush(): void;
-  refreshNative(): void;
-  whenCommitted(): Promise<void>;
-  unmount(): void;
-  readonly mounted: boolean;
 }
 
 export function createSceneRoot(
@@ -848,7 +852,7 @@ export function createPreparedSceneRoot(
   port: SceneGraphPort,
   onError: (error: Error, kind: "uncaught" | "caught" | "recoverable") => void = () => undefined,
   options: PreparedSceneRootOptions = {},
-): SceneRoot {
+): InternalSceneRoot {
   let mounted = true;
   let retiring = false;
   let syncDepth = 0;
@@ -1026,7 +1030,7 @@ export function createPreparedSceneRoot(
       }
     });
   };
-  const root: SceneRoot = {
+  const root: InternalSceneRoot = {
     portal(element, key) {
       assertMounted();
       return reconciler.createPortal(element, state, null, key) as unknown as ReactNode;

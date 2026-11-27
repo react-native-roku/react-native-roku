@@ -284,8 +284,6 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       root.render(createElement(NativeHostContext.Provider, { value: host }, element));
     },
     runSync: root.runSync,
-    runDeferred: root.runDeferred,
-    settleDeferred: root.settleDeferred,
     flush: root.flush,
     refreshNative: root.refreshNative,
     whenCommitted: whenNativeCommitted,
