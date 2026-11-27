@@ -9,9 +9,13 @@ sections below give each change in full.
 
 - A focus key lights the new card in the first screen update. On the 24-card
   shelf that update went from about 34 ms to about 6.4 ms (Solid: 5.1 ms), and
-  with `tvFocusPresentation` the title arrives with it: 7.1 ms for a one-line
-  title, 9.0 ms for a title that wraps to three lines and 13.1 ms for a move
-  that scrolls the list (Solid on the same screen: 9.0, 16.8 and 16.1 ms).
+  with `tvFocusPresentation` the title arrives with it: 6.8 ms for a one-line
+  title, 8.9 ms for a title that wraps to three lines and 12.6 ms for a move
+  that scrolls the list (Solid on the same screen: 8.5, 15.9 and 13.0 ms).
+- On the independent holdout screen (a FlatList of image rows, no opt-in), a
+  focus move's complete state arrives at a median 9.4 ms per launch instead of
+  30.0 ms, because the highlight and the scroll now commit before React
+  renders.
 - The time from key-down to the completed swap after a move's last native
   update fell from 42.8 to 34.0 ms (median) on the 24-card shelf, and from
   120.4 to 30.3 ms (median) and 256.1 to 156.9 ms (p95) on the 48-row image
@@ -45,7 +49,8 @@ text } }` moves a title with focus, and the highlight colors are read from the
   render and none once the same function has been asked (a move between two
   cards costs 2 extra calls, or 0 for stable functions). A card is skipped when
   any other style key differs (size, border, scale, opacity), when the function
-  reads `hovered` or throws, when its background is not the plain generated
+  reads `hovered` or throws (a throw rules out only that function; the next
+  new function is asked again), when its background is not the plain generated
   one, or when it passes the explicit prop, which still wins and is the only way
   to present a title. The ordinary React render that follows owns the final
   fields, and a focus request the device does not confirm restores them as
@@ -98,6 +103,17 @@ text } }` moves a title with focus, and the highlight colors are read from the
   commit or focus observation starts it again. On the 24-card catalog replay of
   14 moves, a key laid out and read nothing, where nine of the 14 moves laid
   out a title at key time before. Not yet measured on a device.
+
+- The CLI answers `-h`, `--help` (for each command too) and `--version`. A
+  mistake such as an unknown command or `init --help` prints one `Error:` line
+  and the usage (exit code 2) instead of a stack trace, and never creates a
+  directory named after an option; set `ROKU_DEBUG=1` to see the stack.
+- `roku.config.json` keys that the package does not know are reported as a
+  warning naming the key and the closest known key (`"versoin"`: did you mean
+  `"version"`?) by `build`, `dev` and `doctor`.
+- The getting-started guide has a Navigation section: a two-screen app with
+  state and `BackHandler`, and what the experimental `expo-router` wiring
+  supports. The starter's README now describes the generated app.
 
 ### Changed
 
@@ -231,6 +247,11 @@ text } }` moves a title with focus, and the highlight colors are read from the
   compiled. On a Roku Ultra the 24-card catalog's focus move went from about
   37 ms to about 34 ms.
 
+- Configuration errors name the file, the field and the value (for example
+  `roku.config.json: "name" is "Hello Roku", which is not valid`). `doctor` run
+  outside an app says there is no app to check instead of printing a require
+  stack, and a missing dependency or font package says to run `pnpm install`.
+
 ### Deprecated
 
 - `unstable_tvFocusPresentation` is deprecated: it takes the same value as
@@ -265,7 +286,20 @@ text } }` moves a title with focus, and the highlight colors are read from the
   channel rather than closing it, and a device check of the close path is
   still to do.
 
+- A scroll that shows the scroll indicator writes the indicator's opacity in
+  the same native batch as the offset. Before, React's render wrote it
+  separately afterwards, and the first scrolling move after the indicator had
+  hidden completed only with that render.
+- If a deferred focus handler's update, or a callback waiting for it, throws,
+  the remaining callbacks still run (they include the replay of directions
+  queued during the move), and the first error is reported afterwards.
+
 ### Tooling and process
+
+- Seeded fuzz tests check that random key sequences, with focus confirmed after
+  random delays and in random orders, end in the same state as a clean render,
+  that unmounting at a random moment leaves no timers or errors, and that random
+  FlatList scrolls keep visible rows mounted.
 
 - `pnpm test:device-smoke` now waits for the channel to log `RNR_HOST_READY`
   from the current launch before pressing keys. The Scene appears seconds
