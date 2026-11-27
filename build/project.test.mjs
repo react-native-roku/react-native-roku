@@ -4,8 +4,14 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { readRokuConfig, generateSdkEntry, prepareRokuProject } from "./project.mjs";
-test("config rejects absent entry/assets and generates literal native registration from data", () => {
-  const root = mkdtempSync(resolve(tmpdir(), "roku-config-"));
+/** Creates a temporary project root that is removed when the test finishes. */
+function temporaryRoot(t, prefix) {
+  const root = mkdtempSync(resolve(tmpdir(), prefix));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+test("config rejects absent entry/assets and generates literal native registration from data", (t) => {
+  const root = temporaryRoot(t, "roku-config-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");
   writeFileSync(
     resolve(root, "roku.config.json"),
