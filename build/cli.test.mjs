@@ -71,9 +71,10 @@ test("build/dev profiles reject unknown or repeated flags before creating a proj
     rmSync(root, { recursive: true, force: true });
   }
 });
-test("project initialization keeps existing files intact and creates an app with explicit package selection", () => {
+test("project initialization keeps existing files intact and creates an app with explicit package selection", (t) => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-init-")),
     target = resolve(root, "new-app");
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync(process.execPath, [cli, "init", target, "--package=file:/tmp/platform.tgz"]);
   const manifest = JSON.parse(readFileSync(resolve(target, "package.json")));
   assert.equal(manifest.dependencies["react-native-roku"], "file:/tmp/platform.tgz");

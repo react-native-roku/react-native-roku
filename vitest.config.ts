@@ -3,7 +3,22 @@ import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   cacheDir: ".local/vite-cache",
-  test: { include: ["src/**/*.test.ts"] },
+  test: {
+    include: ["src/**/*.test.ts"],
+    coverage: {
+      provider: "v8",
+      reportsDirectory: "coverage",
+      reporter: ["text-summary", "json-summary", "html"],
+      include: ["src/**/*.{ts,tsx,mts,mjs}"],
+      // Declaration files have no runtime code. src/testing stays included:
+      // RecordingSceneGraph and CanvasSceneGraph are public exports, not fakes.
+      exclude: ["src/**/*.test.ts", "src/**/*.d.ts", "src/**/*.d.mts"],
+      // Set just under the measured totals (November 2026: statements 83.2%,
+      // branches 81.5%, functions 81.4%, lines 84.7%) so coverage cannot drop
+      // unnoticed. Raise them when coverage improves.
+      thresholds: { statements: 82.5, branches: 80.5, functions: 80.5, lines: 84 },
+    },
+  },
   resolve: {
     alias: {
       "react-native": fileURLToPath(new URL("./src/react-native/index.ts", import.meta.url)),

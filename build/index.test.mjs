@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import {
@@ -14,8 +14,9 @@ test("public adapter manifest resolves every supported integration", () => {
   for (const name of Object.keys(adapterModules)) assert.ok(resolveAdapter(name));
   assert.equal(resolveAdapter("unsupported-native-module"), null);
 });
-test("native package assets use one registration manifest and generate consumer imports", () => {
+test("native package assets use one registration manifest and generate consumer imports", (t) => {
   const directory = mkdtempSync(resolve(tmpdir(), "roku-native-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
   const result = prepareNativeComponents(directory);
   assert.equal(result.files.length, 10);
   const imports = readFileSync(resolve(directory, "nativeComponents.ts"), "utf8");
