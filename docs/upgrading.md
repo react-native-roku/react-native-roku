@@ -1,0 +1,119 @@
+# Upgrading to 0.3
+
+This guide is for an app that runs on 0.2.x or on 0.3.0-alpha.0 and moves to the
+next 0.3 build. It lists what changes for application code and for the channel
+you ship. The full list of changes is the [changelog](../CHANGELOG.md); the
+rules for what may change in a release are in [API stability](api-stability.md).
+Prereleases publish under the `next` npm tag.
+
+## Steps
+
+1. Save your manifest, lockfile and the last working channel ZIP, so you can roll
+   back (see [getting started](getting-started.md#register-an-existing-react-application)).
+2. Install the new build: `pnpm add react-native-roku@next`, or the archive you
+   were given. React is a peer dependency in the range `~19.2.8`, and esbuild
+   (optional if you only use Metro) in `^0.28.1`. Node 24.18.1 and pnpm 11.23.0
+   are required.
+3. Run `pnpm run doctor`, `pnpm typecheck`, the preview and a production build.
+4. Build a new channel. Several fixes below only reach a device in a rebuilt
+   channel, because the Scene, `Main.brs` and native helpers are generated.
+5. Sideload it and walk your main journeys on a device. Host tests do not cover
+   firmware behaviour.
+
+## Behaviour changes
+
+### Text
+
+- **Truncation follows React Native.** With `numberOfLines`, the last visible
+  line is cut to fit before the ellipsis, even inside a word ("three fo…", not
+  "three …"). Titles that used to end at a word boundary can now end mid-word.
+  Update screenshots and tests that expect the old text. Plain and nested text
+  wrap the same way, and line breaks keep accented letters, emoji sequences and
+  flags whole.
+- **`ellipsizeMode`** accepts `head`, `middle` and `clip` for single-line text.
+- **`Text` can take `onPress`.** A top-level `Text` with `onPress` or
+  `onLongPress` is focusable and activates on Select, so it joins your focus
+  order. `onPress` on a nested `Text` fails with a clear message.
+
+### Lists
+
+- **Duplicate FlatList keys warn.** Repeated keys log a `C05_LIST_KEY` warning
+  instead of throwing. Fix the keys; the warning is not a supported state.
+- **FlatList cells are memoized.** A scroll commit no longer re-renders every
+  mounted cell. A cell renders again when its item, index, `renderItem` or
+  `extraData` changes, so pass anything else it reads through `extraData`, as in
+  React Native.
+- **The window can lag during fast scrolling.** While rows scroll one after
+  another the overscan may be up to half short or long, so a run of moves shares
+  one commit. After 400 ms without scrolling the list fills the same window as
+  before, matching `windowSize` at rest. The rows on screen and their neighbours
+  are always mounted.
+
+### Focus
+
+- **`tvFocusPresentation` replaces `unstable_tvFocusPresentation`.** The new
+  name is stable and takes the same value. The old name still works, logs one
+  warning in a development build and stays for at least one more minor release.
+  Rename it. `focusedColor` and `restingColor` are optional, given together, and
+  replace the colors read from the style function. A label given without colors
+  now keeps the automatic highlight; before, passing the prop turned it off.
+  `TouchableOpacity` and `TouchableHighlight` do not take the prop. See
+  [fast focus moves](tv-focus-performance.md).
+- **The highlight is automatic.** For a `Pressable` whose `style` is a function
+  and whose focused and resting results differ only in `backgroundColor`, the
+  focus move shows the highlight in its first screen update. The package calls
+  your style function with `{ focused: true, pressed: false }` and
+  `{ focused: false, pressed: false }`, so keep it pure: no side effects and no
+  reads of state that changes between calls.
+- **React renders `onFocus` and `onBlur` updates afterwards.** Your handlers
+  still run at once when the device reports focus, but the state they set is
+  rendered from a microtask queued after the handlers have run, not at the end of
+  the same call. Handlers see the same state as before. Code that enters the
+  root (a key, `render`, `flush`, `refreshNative`, `whenCommitted`, `unmount`)
+  renders what is waiting first, so tests that call those need no change. A test
+  that reads the tree straight after a focus observation, without calling any
+  of them, may need `flush` or `whenCommitted` first. An error thrown by that render is rethrown
+  from a timer and stays uncaught.
+- **Rapid keys are no longer dropped.** On 0.3.0-alpha.0, a focus move whose
+  render took longer than 250 ms could lose the keys pressed after it. Nothing
+  to change; if you worked around it with delays between keys, remove them.
+
+### Scrolling and layout
+
+- **A scroll that is not animated reaches the native tree at once.**
+  `scrollTo`, `scrollToEnd` and `FlatList.scrollToOffset`, `scrollToIndex` and
+  `scrollToEnd` without `animated` write the new offset in the same native
+  batch as the call. `onScroll` arrives at the same time with the same values.
+- **Layout uses one persistent Yoga tree.** It sends Yoga only real changes and
+  matches a fresh tree in the wrapped-gap, baseline-alignment and resized-text
+  cases that differed in 0.3.0-alpha.0, so a layout that depended on those
+  differences now gives the result a fresh tree gives.
+
+### The channel
+
+- **Generated channels set `sdk_instant_resume=1`.** Home suspends the channel
+  and a later launch resumes it. This is unchanged, but it affects the next
+  point: a suspended channel keeps its JavaScript state.
+- **Native tasks stop when the channel closes.** The generated `Main.brs` tells
+  the Scene the channel is closing (waiting at most 250 ms), and the text raster,
+  device facts and audio components stop their tasks on that signal. Rebuild to
+  get this. On the Ultra, closing a channel was ended by the system, so do not
+  depend on JavaScript cleanup running at close; see
+  [known platform behaviour](compatibility.md#known-platform-behaviour).
+
+## Tests and tooling
+
+- `RecordingSceneGraph` rejects node types, field names and NaN or Infinity
+  values that the pinned Roku SDK and this package do not define. Pass
+  `{ strict: false }` for tests that use synthetic nodes.
+- `pnpm test:device-smoke` waits for `RNR_HOST_READY` from the current launch
+  before pressing keys. Channels built with this package log it after React's
+  first commit.
+- `roku.config.json` accepts `"version": "MAJOR.MINOR.BUILD"` for the channel
+  manifest; without it the app's `package.json` version is used.
+
+## If something looks wrong
+
+Compare the behaviour with the list above first. For a Roku result, include the
+model, firmware and archive SHA-256 in your report, as described in
+[getting started](getting-started.md#report-a-preview-issue).
