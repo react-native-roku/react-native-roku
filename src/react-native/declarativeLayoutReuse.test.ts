@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { TextRasterCache } from "../graphics/TextRasterCache";
 import { flexLayoutStatistics } from "../layout/flexLayout";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { markPressableElement, markPressableStyle } from "./compilerPressable";
@@ -151,6 +152,234 @@ it("recalculates structural, width, text and line-limit changes and delivers the
     expect(measured[0]).toEqual({ revision: 1, width: 100 });
     expect(measured.at(-1)).toEqual({ revision: 5, width: 120 });
     expect(f.node("new")).toBeDefined();
+  } finally {
+    f.dispose();
+  }
+});
+
+/** Counts Yoga nodes created since the counter was made or cleared. */
+function nodeCounter() {
+  let start = flexLayoutStatistics.nodes;
+  return {
+    get created() {
+      return flexLayoutStatistics.nodes - start;
+    },
+    clear() {
+      start = flexLayoutStatistics.nodes;
+    },
+  };
+}
+
+it("retains inline layout and remeasures a nested font change without new Yoga nodes", async () => {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 640, height: 360 },
+    input,
+    text: {
+      prepare() {},
+      metrics: (style) => ({
+        lineHeight: 20,
+        width: (value) => value.length * (style.fontFamily === "wide" ? 10 : 7),
+      }),
+      fontAsset: (style) => `fixture:/${String(style.fontFamily)}.ttf`,
+    },
+  });
+  const render = async (opacity: number, fontFamily: string) => {
+    root.render(
+      h(
+        View,
+        { style: { opacity } },
+        h(
+          Text,
+          {
+            nativeID: "mixed",
+            numberOfLines: 1,
+            style: { alignSelf: "flex-start", fontFamily: "regular" },
+          },
+          h(Text, { style: { fontFamily } }, "AA"),
+          "B",
+        ),
+      ),
+    );
+    await root.whenCommitted();
+    return [...scene.nodes.values()].find((node) => node.fields.id === "mixed")!;
+  };
+  try {
+    const first = await render(1, "medium");
+    expect(first.fields.width).toBe(21);
+    const nodes = nodeCounter(),
+      calculate = solveCounter();
+
+    const unchanged = await render(0.8, "medium");
+    expect(unchanged.fields.width).toBe(21);
+    expect(calculate.calls).toBe(0);
+
+    const widened = await render(0.8, "wide");
+    expect(widened.fields.width).toBe(27);
+    expect(widened.fields.drawingStyles).toMatchObject({ s0: { fontUri: "fixture:/wide.ttf" } });
+    expect(nodes.created).toBe(0);
+  } finally {
+    root.unmount();
+    await root.whenCommitted();
+    input.dispose();
+  }
+  expect(scene.nodes.size).toBe(1);
+  expect(scene.listenerCount).toBe(0);
+});
+
+it("reuses plain raster label layout for opacity changes and remeasures new text", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 640, height: 360 },
+    text: { prepare() {}, metrics },
+    textRaster: new TextRasterCache({
+      mask: async (spec) => new Uint8Array(spec.width * spec.height).fill(255),
+      write: async (name) => `fixture:/${name}`,
+      delete: async () => {},
+      dispose() {},
+    }),
+  });
+  const node = (id: string) => [...scene.nodes.values()].find((item) => item.fields.id === id)!;
+  const render = async (opacity: number, title: string) => {
+    root.render(
+      h(
+        View,
+        { nativeID: "wrapper", style: { opacity } },
+        h(Text, { nativeID: "caption", style: { letterSpacing: 1 } }, title),
+      ),
+    );
+    await root.whenCommitted();
+  };
+  try {
+    await render(1, "Caption");
+    const poster = node("caption"),
+      initialImage = poster.fields.uri;
+    expect(initialImage).toBeDefined();
+    const calculate = solveCounter();
+
+    await render(0.6, "Caption");
+    expect(calculate.calls).toBe(0);
+    expect(node("wrapper").fields.opacity).toBe(0.6);
+    expect(poster.fields.uri).toBe(initialImage);
+
+    await render(0.6, "A different caption");
+    expect(calculate.calls).toBe(1);
+    expect(poster.fields.uri).not.toBe(initialImage);
+  } finally {
+    root.unmount();
+    await root.whenCommitted();
+  }
+  expect(scene.nodes.size).toBe(1);
+});
+
+it("updates a progress width and measured label without new Yoga nodes", async () => {
+  const f = fixture(),
+    progress = createRef<NativeViewHandle>();
+  const render = async (width: `${number}%` | undefined, time: string) => {
+    f.root.render(
+      h(
+        View,
+        { style: { width: 200 } },
+        h(View, { ref: progress, style: { width, height: 3 } }),
+        h(Text, { nativeID: "time", style: { alignSelf: "flex-start" } }, time),
+      ),
+    );
+    await f.root.whenCommitted();
+  };
+  const width = () => {
+    const measurements: number[] = [];
+    progress.current!.measureInWindow((_x, _y, width) => measurements.push(width));
+    return measurements[0];
+  };
+  try {
+    await render("20%", "0:07");
+    expect(width()).toBe(40);
+    const nodes = nodeCounter();
+    await render("75%", "10:07");
+    expect(width()).toBe(150);
+    expect(f.node("time").fields.width).toBe(35);
+    expect(f.node("time").fields.text).toBe("10:07");
+    await render(undefined, "1:00");
+    expect(width()).toBe(200);
+    expect(f.node("time").fields.width).toBe(28);
+    expect(nodes.created).toBe(0);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps unaffected Yoga nodes when an overlay changes its children and frame", async () => {
+  const f = fixture(),
+    anchor = createRef<NativeViewHandle>();
+  const render = async (badgeCount: number, top: number) => {
+    const library = Array.from({ length: 30 }, (_, index) =>
+      h(Text, { key: index }, `Library ${index}`),
+    );
+    const badges = Array.from({ length: badgeCount }, (_, index) =>
+      h(View, {
+        key: index,
+        ref: index === 0 ? anchor : null,
+        style: { width: 20, height: 10 },
+      }),
+    );
+    f.root.render(
+      h(
+        View,
+        null,
+        h(View, null, library),
+        h(
+          View,
+          { style: { position: "absolute", top, left: 22, flexDirection: "row", gap: 5 } },
+          badges,
+        ),
+      ),
+    );
+    await f.root.whenCommitted();
+  };
+  const box = () => {
+    const values: number[][] = [];
+    anchor.current!.measureInWindow((...coordinates) => values.push(coordinates));
+    return values[0];
+  };
+  try {
+    await render(2, 18);
+    expect(box()).toEqual([22, 18, 20, 10]);
+    const nodes = nodeCounter();
+    await render(8, 34);
+    expect(box()).toEqual([22, 34, 20, 10]);
+    // Only the six new badges need Yoga nodes.
+    expect(nodes.created).toBe(6);
+    await render(1, 12);
+    expect(box()).toEqual([22, 12, 20, 10]);
+    expect(nodes.created).toBe(6);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("moves measured bounds with a mutated view transform without a Yoga solve", async () => {
+  const f = fixture(),
+    ref = createRef<NativeViewHandle>();
+  const transform = [{ translateX: 0 }];
+  const measurements: number[][] = [];
+  const render = () =>
+    f.root.render(h(View, { ref, nativeID: "target", style: { height: 30, transform } }));
+  try {
+    render();
+    await f.root.whenCommitted();
+    ref.current!.measureInWindow((...values) => measurements.push(values));
+    const calculate = solveCounter();
+    transform[0].translateX = 17;
+    render();
+    await f.root.whenCommitted();
+    expect(calculate.calls).toBe(0);
+    expect(f.node("target").fields.translation).toEqual([17, 0]);
+    ref.current!.measureInWindow((...values) => measurements.push(values));
+    expect(measurements).toEqual([
+      [0, 0, 640, 30],
+      [17, 0, 640, 30],
+    ]);
   } finally {
     f.dispose();
   }
