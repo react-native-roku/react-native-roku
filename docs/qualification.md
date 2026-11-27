@@ -1,6 +1,7 @@
 # Packed-consumer lanes
 
-This is maintainer tooling. Consumer setup lives in
+This is maintainer tooling for the [package repository](https://github.com/react-native-roku/react-native-roku); its commands
+run only in a clone of that repository. Consumer setup lives in
 [getting-started.md](getting-started.md).
 
 Unit tests run against the source tree. The packed-consumer lanes check what a

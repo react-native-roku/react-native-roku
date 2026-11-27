@@ -106,7 +106,8 @@ Prereleases publish under the `next` npm tag.
 - `RecordingSceneGraph` rejects node types, field names and NaN or Infinity
   values that the pinned Roku SDK and this package do not define. Pass
   `{ strict: false }` for tests that use synthetic nodes.
-- `pnpm test:device-smoke` waits for `RNR_HOST_READY` from the current launch
+- `pnpm test:device-smoke` (a script in a clone of the
+  [package repository](https://github.com/react-native-roku/react-native-roku), not in your app) waits for `RNR_HOST_READY` from the current launch
   before pressing keys. Channels built with this package log it after React's
   first commit.
 - `roku.config.json` accepts `"version": "MAJOR.MINOR.BUILD"` for the channel

@@ -3,7 +3,8 @@
 react-native-roku is before 1.0. Every subpath in the `exports` field of
 `package.json` belongs to one of three classes: **stable**, **experimental** or
 **internal**. `compatibility/public-api.json` records the class, the audience,
-the document that describes the export and a one-line summary. `pnpm check:fast`
+the document that describes the export and a one-line summary. In a clone of
+the [package repository](https://github.com/react-native-roku/react-native-roku), `pnpm check:fast`
 fails when an export has no class or when a class names an export that no
 longer exists.
 
@@ -96,7 +97,7 @@ adapter paths in `react-native-roku/tsconfig` point at those declarations, so
 your compiler checks only your own code, with your own flags. Keep
 `skipLibCheck` enabled.
 
-`pnpm check:package` compiles two small consumers with `strict`,
+In that repository, `pnpm check:package` compiles two small consumers with `strict`,
 `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `skipLibCheck`: a
 React consumer that imports every frontend export, and an SDK consumer that
 imports `sdk-host` under the Roku SDK configuration. Neither reads this

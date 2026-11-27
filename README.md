@@ -60,9 +60,15 @@ On a Roku Ultra a 24-card shelf's moves took 7 to 9 ms for one-line and
 wrapping titles, about 20 ms less than the same shelf without the title. [Conditions, fallbacks, how to check it
 and the measurements](docs/tv-focus-performance.md).
 
-## Develop
+## Develop the package itself
 
-Use Node 24.18.1 and pnpm 11.23.0:
+This section is for contributors working in the
+[package repository](https://github.com/react-native-roku/react-native-roku). The
+commands below exist only in that checkout; they are not in your app or in the
+installed package. To build an app, use the commands in
+[getting started](docs/getting-started.md).
+
+In a clone of the repository, use Node 24.18.1 and pnpm 11.23.0:
 
 ```sh
 pnpm setup:repo

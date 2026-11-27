@@ -285,7 +285,8 @@ A custom upstream's `getCacheKey` must cover its own configuration/dependencies.
 No Metro or Babel dependency is required by the ordinary CLI/esbuild workflow.
 
 The optional reviewed tool versions live in `config/toolchain.json` under
-`optionalPackages.metro`. `pnpm test:metro` in the platform repository installs
+`optionalPackages.metro`. `pnpm test:metro` in a clone of the
+[package repository](https://github.com/react-native-roku/react-native-roku) (not available in your app) installs
 an independent archived-package consumer and checks cold production/development
 Metro output and SDK integration. Set `ROKU_HERMES_EXECUTABLE` to also execute
 that output in a local host Hermes CLI. Reports retain generated source, runners,
@@ -362,7 +363,8 @@ configuration, runtime, image and font bytes. Return its plan to
 generation is published, discard abandoned generations and dispose on close.
 Configuration changes must never be represented as safe component updates.
 
-The repository's `pnpm test:metro-development` separately qualifies the generated
+The package repository's `pnpm test:metro-development` (repository-only, like
+the other `pnpm test:*` and `pnpm check` commands here) separately qualifies the generated
 Metro app's browser development loop through the same font/edit/error/fix/session
 and activation journey as the default frontend. `pnpm check` and exact-archive
 candidate qualification include the Metro build/reload lanes and a separate
@@ -430,10 +432,11 @@ can retire out of order; an older async cleanup cannot clear a newer host's
 globals or resurrect a retired installation. Consumer setup still owns any
 additional global policy and must honor its own overlap requirements.
 
-`examples/minimal/src/applicationOwnership.ts` is an executable packed-consumer
-example with input, asynchronous disposal and original-error cleanup controls.
-Run `pnpm test:consumer` in the producer to install and execute it outside the
-producer checkout. It uses only public package imports and its own fixture
+[`examples/minimal/src/applicationOwnership.ts`](https://github.com/react-native-roku/react-native-roku/blob/main/examples/minimal/src/applicationOwnership.ts)
+in the package repository is an executable packed-consumer example with input,
+asynchronous disposal and original-error cleanup controls. Run
+`pnpm test:consumer` in a clone of that repository to install and execute it
+outside the checkout. It uses only public package imports and its own fixture
 identities.
 
 NativeWind className compilation still needs the app's Tailwind/CSS and Babel
@@ -474,7 +477,7 @@ The compiler loads the reviewed SDK tooling's `sharp` dependency when needed.
 
 ## Qualification
 
-`pnpm check` in the platform repository runs both type boundaries, host/build
+`pnpm check` in a clone of the [package repository](https://github.com/react-native-roku/react-native-roku) runs both type boundaries, host/build
 contracts, package hygiene, independent packed React and SDK consumers, and a
 fresh-profile headless Chromium edit/reload/error/fix/activation journey. Set
 `ROKU_TEST_CHROMIUM` if Chrome/Chromium is not in a standard location. Evidence

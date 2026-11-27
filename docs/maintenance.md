@@ -5,6 +5,11 @@ routes, server contracts, data policy and focus topology: the application owns
 those decisions, and this package owns the renderer and the native mechanics.
 The developer preview uses the MIT license.
 
+This guide is for working on the [package repository](https://github.com/react-native-roku/react-native-roku). Its commands
+(`pnpm setup:repo`, `pnpm check`, `pnpm test:*`) exist only in a clone of that
+repository, not in an app or the installed package. App setup is in
+[getting started](getting-started.md).
+
 ## Setup and checks
 
 Use the Node version in `.node-version` and pnpm from `packageManager`:

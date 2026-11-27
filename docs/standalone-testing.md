@@ -1,6 +1,7 @@
 # Standalone testing
 
-Everything here runs from one checkout with the Node version in `.node-version`,
+Everything here runs from one checkout of the
+[package repository](https://github.com/react-native-roku/react-native-roku), not from an app, with the Node version in `.node-version`,
 pnpm 11.23.0 and public registry access. Device work also needs a
 developer-mode Roku. Tests use package-owned screens, assets, expected results
 and scoring code; nothing depends on a private application.
