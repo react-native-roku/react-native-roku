@@ -25,11 +25,6 @@ export interface SceneGraphPort {
   remove(parent: SceneNodeRef, child: SceneNodeRef): void;
   subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener): () => void;
   batch(work: () => void): void;
-  /**
-   * Optional. Run `work`, whose writes (no tree changes) reach the device when
-   * it returns rather than when the current task's native transaction ends.
-   */
-  commitWrites?<T>(work: () => T): T;
   /** Optional native readback after a focus event was missed. */
   sampleFocus?(nodes: readonly SceneNodeRef[], receive: (node: SceneNodeRef) => void): void;
 }

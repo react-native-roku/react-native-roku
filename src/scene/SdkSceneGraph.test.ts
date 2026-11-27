@@ -26,6 +26,8 @@ import { registerTransactionApi, transactionManager } from "@roku-sdk/common/tra
 import { registerInternStringApi } from "@roku-sdk/common/string-interner";
 import { makeReferenceAdapter } from "@roku-sdk/interfaces/tm/v1/conformance";
 import { makeSolidRenderer, tmTransaction } from "@roku-sdk/solid";
+import { createElement as h, useState } from "react";
+import { createSceneRoot } from "../renderer/SceneRoot";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 
 const adapter = makeReferenceAdapter();
@@ -35,10 +37,13 @@ const native = {
   calls: [] as string[],
   fields: new WeakMap<TmNodeRef, Record<string, unknown>>(),
   removed: [] as TmNodeRef[],
+  /** Transaction boundaries and field writes in order, for ordering tests. */
+  order: [] as string[],
 };
 const recordField = (node: TmNodeRef, field: TmStringRef, value: unknown) => {
   const fields = native.fields.get(node) ?? {};
   fields[name(field)] = value;
+  native.order.push(`${name(field)}=${String(value)}`);
   native.fields.set(node, fields);
 };
 const tree: TreeManipulationApi = {
@@ -64,8 +69,8 @@ const tree: TreeManipulationApi = {
 };
 registerInternStringApi(adapter.intern);
 registerTransactionApi({
-  start: () => native.calls.push("start"),
-  end: () => native.calls.push("end"),
+  start: () => (native.calls.push("start"), native.order.push("start")),
+  end: () => (native.calls.push("end"), native.order.push("end")),
 });
 const { tmFieldChangeHandlerApi } = makeSolidRenderer(
   tree,
@@ -290,56 +295,87 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     expect(transactions()).toEqual(["start", "end"]);
   });
 
-  it("commits the transaction a handler's writes opened when the handler returns", async () => {
-    const scene = createScene();
-    await settle();
-    native.calls.length = 0;
-    const node = scene.create("group");
-    scene.batch(() => scene.insert(scene.root, node));
-    await settle();
-    native.calls.length = 0;
-    scene.commitWrites(() => scene.set(node, "opacity", 0.4));
-    // Committed already, before the queued microtask or any timer could run.
-    expect(transactionManager.inTransaction()).toBeFalsy();
-    expect(native.calls).toEqual(["start", "end"]);
-    // A write made right after, as a render in a timer would, is a new transaction.
-    scene.batch(() => scene.set(node, "opacity", 0.8));
-    expect(native.calls).toEqual(["start", "end", "start"]);
-    await settle();
-    // The stale microtask ended the new transaction; nothing ended twice.
-    expect(native.calls).toEqual(["start", "end", "start", "end"]);
-    expect(fieldsOf(scene.native(node)).opacity).toBeCloseTo(0.8);
+  it("renders a deferred observation's updates only after the handlers' transaction committed", async () => {
+    // Timers are frozen: the render must not depend on one, and the SDK's queued
+    // commit and the root's queued render must run in the order they were queued.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const scene = createScene();
+      await Promise.resolve();
+      const root = createSceneRoot(scene);
+      let select: (value: number) => void = () => undefined;
+      function Screen() {
+        const [selected, setSelected] = useState(0);
+        select = setSelected;
+        return h("group", { fields: { opacity: selected ? 0.75 : 0.5 } });
+      }
+      root.render(h(Screen));
+      await Promise.resolve();
+      const handled = scene.create("group");
+      scene.batch(() => scene.insert(scene.root, handled));
+      await Promise.resolve();
+      native.order.length = 0;
+      // The handler writes a native field (a scroll) and sets state.
+      root.runDeferred(() => {
+        scene.batch(() => scene.set(handled, "opacity", 0.25));
+        select(1);
+      });
+      // Nothing rendered yet and the handlers' transaction is still open.
+      expect(native.order).toEqual(["start", "opacity=0.25"]);
+      expect(transactionManager.inTransaction()).toBe(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      // The handlers' transaction ended first; the render is a transaction of its own.
+      expect(native.order).toEqual([
+        "start",
+        "opacity=0.25",
+        "end",
+        "start",
+        "opacity=0.75",
+        "end",
+      ]);
+      root.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("leaves a transaction that was already open to its owner", async () => {
-    const scene = createScene();
-    await settle();
-    native.calls.length = 0;
-    const node = scene.create("group");
-    scene.batch(() => scene.insert(scene.root, node));
-    scene.commitWrites(() => scene.set(node, "visible", false));
-    expect(transactionManager.inTransaction()).toBe(true);
-    expect(native.calls).toEqual(["start"]);
-    await settle();
-    expect(native.calls).toEqual(["start", "end"]);
-  });
-
-  it("commits writes made before a handler throws and rethrows", async () => {
-    const scene = createScene();
-    await settle();
-    const node = scene.create("group");
-    scene.batch(() => scene.insert(scene.root, node));
-    await settle();
-    native.calls.length = 0;
-    expect(() =>
-      scene.commitWrites(() => {
-        scene.set(node, "visible", false);
-        throw Error("handler failed");
-      }),
-    ).toThrow("handler failed");
-    expect(native.calls).toEqual(["start", "end"]);
-    await settle();
-    expect(native.calls).toEqual(["start", "end"]);
+  it("renders an observation's updates after the transactions of every handler in the same drain", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const scene = createScene();
+      await Promise.resolve();
+      const root = createSceneRoot(scene);
+      let select: (value: number) => void = () => undefined;
+      function Screen() {
+        const [selected, setSelected] = useState(0);
+        select = setSelected;
+        return h("group", { fields: { opacity: selected ? 0.75 : 0.5 } });
+      }
+      root.render(h(Screen));
+      await Promise.resolve();
+      const first = scene.create("group");
+      scene.batch(() => scene.insert(scene.root, first));
+      await Promise.resolve();
+      native.order.length = 0;
+      // Blur and focus of one move: the first handler only sets state; the
+      // second writes natively after a microtask boundary was queued.
+      root.runDeferred(() => select(1));
+      root.runDeferred(() => scene.batch(() => scene.set(first, "opacity", 0.25)));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(native.order).toEqual([
+        "start",
+        "opacity=0.25",
+        "end",
+        "start",
+        "opacity=0.75",
+        "end",
+      ]);
+      root.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("forgets only the removed subtree, in time proportional to its size", async () => {

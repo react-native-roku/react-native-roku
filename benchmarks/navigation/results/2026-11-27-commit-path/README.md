@@ -66,5 +66,7 @@ Scorecard 4, `catalog-presented`, four ABBA pairs, full correct state:
 Matched median gap per pair −3.2 to −4.4 ms; p95 gap per pair −3.2 to +2.2 ms.
 Plain `catalog`, which does not pass the opt-in title, is still about 20 ms
 behind Solid: its title comes from app state through React. Candidate 10
-relies on the SDK's `commitEarly`, documented for unit tests only; replacing
-it with a supported mechanism is required before release.
+relies on the SDK's `commitEarly`, documented for unit tests only. A later
+change removes it: React's render after a focus observation is queued as a
+microtask behind the SDK's own commit microtask, which gives the same order
+without an unsupported call (host-tested; confirm on a device).

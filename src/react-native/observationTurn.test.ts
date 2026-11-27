@@ -148,22 +148,3 @@ it("still renders the updates made before a handler throws, and rethrows to the 
     f.input.dispose();
   }
 });
-
-it("commits the handlers' native writes before React renders their updates", async () => {
-  vi.useFakeTimers();
-  const f = await mount();
-  try {
-    const before = f.scene.commitMarks.length;
-    f.observe(1);
-    // One commit when the handlers returned; the render has written nothing.
-    expect(f.scene.commitMarks).toHaveLength(before + 1);
-    expect(f.scene.commitMarks.at(-1)).toBe(f.scene.operations.length);
-    const committed = f.scene.operations.length;
-    await vi.advanceTimersByTimeAsync(0);
-    expect(f.scene.operations.length).toBeGreaterThan(committed);
-    expect(f.scene.commitMarks).toHaveLength(before + 1);
-  } finally {
-    f.root.unmount();
-    f.input.dispose();
-  }
-});

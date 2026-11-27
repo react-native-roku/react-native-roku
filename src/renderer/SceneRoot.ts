@@ -797,11 +797,12 @@ export interface SceneRoot {
   render(element: ReactNode): void;
   runSync(work: () => void): void;
   /**
-   * Run event handlers whose React updates render in the next task instead of
-   * at the end of this one, so native writes the handlers make commit with this
-   * task. `after` runs once that render has finished. Inside a synchronous
-   * batch it is the same as running the work and then `after`. Any other entry
-   * to the root renders the waiting updates first, so nothing is reordered.
+   * Run event handlers whose React updates render afterwards, from a microtask
+   * queued once they have run, so the native writes the handlers make commit
+   * as a transaction before the render writes anything (see queueDeferredFlush).
+   * `after` runs once that render has finished. Inside a synchronous batch it is
+   * the same as running the work and then `after`. Any other entry to the root
+   * renders the waiting updates first, so nothing is reordered.
    */
   runDeferred(work: () => void, after?: () => void): void;
   /** Render updates that deferred handlers are waiting to render, if any. */
@@ -945,19 +946,16 @@ export function createPreparedSceneRoot(
   // Updates made by deferred handlers wait here for their render.
   let deferred:
     | {
-        timer: ReturnType<typeof setTimeout>;
         held: Array<() => void>;
         after: Array<() => void>;
-        /** Still the task that started the wait; handlers of later observations
-         * in it share the render, those of a later task render it first. */
-        sameTask: boolean;
+        /** Counts the handlers that ran; only the latest queued flush renders. */
+        ticket: number;
       }
     | undefined;
   const flushDeferred = () => {
     const waiting = deferred;
     if (!waiting) return;
     deferred = undefined;
-    clearTimeout(waiting.timer);
     try {
       if (mounted) flush();
     } finally {
@@ -965,6 +963,30 @@ export function createPreparedSceneRoot(
       for (const callback of waiting.held) callback();
       for (const callback of waiting.after) callback();
     }
+  };
+  /**
+   * Render the waiting updates from a microtask queued after the handlers ran.
+   * Microtasks run in the order they were queued, and the handlers' native
+   * writes opened the SDK transaction, whose commit was queued when its first
+   * write was made, before this one. The render therefore starts only after
+   * that transaction committed, whatever order the runtime runs timers in. A
+   * handler of the same drain that runs later queues a newer flush, so the
+   * render also follows any transaction that handler opened.
+   */
+  const queueDeferredFlush = (waiting: NonNullable<typeof deferred>) => {
+    const ticket = ++waiting.ticket;
+    void Promise.resolve().then(() => {
+      if (deferred !== waiting || waiting.ticket !== ticket) return;
+      try {
+        flushDeferred();
+      } catch (error) {
+        // A microtask cannot throw to the host. Report it as an uncaught error,
+        // as a timer callback would have.
+        setTimeout(() => {
+          throw error;
+        }, 0);
+      }
+    });
   };
   const root: SceneRoot = {
     portal(element, key) {
@@ -999,20 +1021,7 @@ export function createPreparedSceneRoot(
         after?.();
         return;
       }
-      if (deferred && !deferred.sameTask) flushDeferred();
-      if (!deferred) {
-        const created = {
-          timer: setTimeout(flushDeferred, 0),
-          held: [] as Array<() => void>,
-          after: [] as Array<() => void>,
-          sameTask: true,
-        };
-        deferred = created;
-        void Promise.resolve().then(() => {
-          created.sameTask = false;
-        });
-      }
-      const waiting = deferred;
+      const waiting = (deferred ??= { held: [], after: [], ticket: 0 });
       if (after) waiting.after.push(after);
       const priority = currentPriority,
         held = heldMicrotasks;
@@ -1020,13 +1029,12 @@ export function createPreparedSceneRoot(
       currentPriority = DiscreteEventPriority;
       heldMicrotasks = waiting.held;
       try {
-        // The handlers' native writes reach the device now, not with the render.
-        if (port.commitWrites) port.commitWrites(work);
-        else work();
+        work();
       } finally {
         heldMicrotasks = held;
         currentPriority = priority;
         syncDepth--;
+        queueDeferredFlush(waiting);
       }
     },
     settleDeferred: flushDeferred,

@@ -4,40 +4,30 @@
 
 ### Changed
 
-- The native writes made by a focus observation's handlers are now committed
-  to the device when the handlers return. The SDK queues a transaction's commit
-  as a microtask, and on a Roku the microtask does not run when a task ends:
-  timers that are already due run first. A device trace of build 308f015 showed
-  the scroll transaction starting 6.5 ms after the key but committing at 38 ms,
-  because the zero-delay timer that renders React's updates ran before it and
-  wrote into the same open transaction. `SceneGraphPort` has an optional
-  `commitWrites(work)` for this; the SDK port runs the work and, when the work
-  opened the turn's transaction, ends it at once with the SDK's `commitEarly`
-  (the same pre-commit hooks and native `end` as the microtask, which then finds
-  nothing to commit). A transaction that was already open is left alone, and
-  only handler writes, never tree changes, are committed this way. The SDK
-  model test covers the start/end order; the device effect has not been
-  measured.
-
 - When the device reports native focus, the application's focus and blur
-  handlers still run at once, but React renders their updates in the next task
-  instead of at the end of the same one. A Roku commits the native writes of a
-  task together when the task ends, so a `scrollTo` (or any other native write)
-  made by an `onFocus` handler used to wait for React's whole render and commit
-  before it reached the device; on a Roku Ultra the immediate scroll write
-  landed about 2 ms after the key but committed 29-55 ms later for that
-  reason. Now it commits with the observation's own short task; this has not
-  been measured on a device. Handlers see the same state as before, updates
-  from the handlers (and from other observations in the same task, such as the
-  blur of the previous card) are still rendered together, and the work that
-  followed the render (replaying queued directional keys, idle prefetching) now
-  runs after it, in the next task. Anything else that enters the root first
-  renders what is waiting: a key, `render`, `flush`, `refreshNative`,
-  `whenCommitted`, an observation from a later task, and `unmount`. A handler
-  that throws still has its updates rendered and the error still reaches the
-  caller. Only focus observations are deferred. A renderer host that scheduled
-  its own timers around `observeFocus` should expect the render one task
-  later.
+  handlers still run at once, but React renders their updates afterwards,
+  from a microtask queued once the handlers have run, instead of at the end of
+  the same call. A native write made by an `onFocus` handler (a `scrollTo`, for
+  one) used to share one SDK transaction with React's whole render and commit,
+  so on a Roku Ultra it reached the device 29-55 ms after it was made. The SDK
+  queues a transaction's commit as a microtask when its first write is made,
+  and microtasks run in the order they were queued, so the render now always
+  starts after the handlers' transaction has committed and is a transaction of
+  its own. This does not depend on timers: a build that rendered from a
+  zero-delay timer instead was measured committing the handlers' transaction at
+  38 ms, because the Roku runs timers that are already due before the SDK's
+  microtask. The render also follows the transaction of any handler of another
+  observation in the same drain, such as the blur of the previous card, whose
+  updates are still rendered together with the first's. Handlers see the same
+  state as before. The work that followed the render (replaying queued
+  directional keys, idle prefetching) runs after it. Anything else that enters
+  the root first renders what is waiting: a key, `render`, `flush`,
+  `refreshNative`, `whenCommitted` and `unmount`. A handler that throws still
+  has its updates rendered and the error still reaches the caller; an error
+  thrown by the render is rethrown from a timer so it stays uncaught. Only
+  focus observations are deferred. The SDK transaction manager's order is
+  covered by a host test that runs the real SDK transaction manager; the
+  device effect of this change has not been measured.
 
 - A scroll that is not animated (`ScrollView.scrollTo` and `scrollToEnd`, and
   `FlatList.scrollToOffset`, `scrollToIndex` and `scrollToEnd` without
