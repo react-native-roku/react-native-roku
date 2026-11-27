@@ -1,6 +1,6 @@
 // The 48-row route catalog from benchmarks/navigation/holdout, with its geometry.
 import { createElement as h, useRef, useState } from "react";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { flexLayoutScope, flexLayoutStatistics } from "../layout/flexLayout";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
@@ -71,15 +71,20 @@ function Holdout() {
       ),
   });
 }
+// Timers are fake so that the list's batching and quiet-period timers (50 and
+// 400 ms) cannot fire part way through a measured move on a slow machine.
+// Each settle only runs work that is already due.
+afterEach(() => vi.useRealTimers());
 const settle = async (root: ReturnType<typeof createNativeRoot>) => {
   for (let index = 0; index < 4; index++) {
     await root.whenCommitted();
     root.flush();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.advanceTimersByTimeAsync(0);
   }
 };
 
 it("reads back about half the tree when the route catalog scrolls", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   const scene = new RecordingSceneGraph(),
     input = new NativeInput();
   const root = createNativeRoot(scene, {
