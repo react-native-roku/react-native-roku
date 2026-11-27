@@ -70,41 +70,61 @@ function same(left: unknown, right: unknown, depth = 0): boolean {
   );
 }
 
-// Views paint their background after Yoga. Text metric providers may inspect
-// the complete text style, including its background.
 export interface LayoutStyleSnapshot {
   readonly values: LayoutStyle;
   readonly count: number;
+  readonly ignored: Pick<ReadonlySet<string>, "has">;
 }
 function plainStyle(style: LayoutStyle) {
   const proto = Object.getPrototypeOf(style);
   return proto === Object.prototype || proto === null;
 }
-export function captureLayoutStyle(
+
+/** Detached copy of a value for later comparison, or `uncapturable` when the
+ * value holds objects other than plain objects and arrays. */
+export const uncapturable: unique symbol = Symbol("uncapturable value");
+export function captureValue(value: unknown): unknown {
+  const captured = capture(value);
+  return captured === unsupported ? uncapturable : captured;
+}
+export function sameCapturedValue(value: unknown, captured: unknown): boolean {
+  return captured !== uncapturable && same(value, captured);
+}
+
+/** Snapshot of a style's own properties except `ignored` keys. Styles with a
+ * custom prototype or uncapturable values have no snapshot. */
+export function captureStyle(
   style: LayoutStyle,
-  view: boolean,
+  ignored: Pick<ReadonlySet<string>, "has">,
 ): LayoutStyleSnapshot | undefined {
   if (!plainStyle(style)) return undefined;
   const values: Record<string, unknown> = Object.create(null);
   let count = 0;
   for (const key of Object.getOwnPropertyNames(style)) {
-    if (key === "opacity" || (view && key === "backgroundColor")) continue;
+    if (ignored.has(key)) continue;
     const item = capture(style[key]);
     if (item === unsupported) return undefined;
     values[key] = item;
     count++;
   }
-  return { values, count };
+  return { values, count, ignored };
 }
-export function sameLayoutStyle(
+/** Compares a style with a snapshot on every key outside `ignored`. The
+ * snapshot may have been captured with fewer ignored keys. */
+export function sameStyle(
   style: LayoutStyle,
   captured: LayoutStyleSnapshot,
-  view: boolean,
+  ignored: Pick<ReadonlySet<string>, "has">,
 ): boolean {
   if (!plainStyle(style)) return false;
+  let expected = captured.count;
+  if (captured.ignored !== ignored) {
+    expected = 0;
+    for (const key in captured.values) if (!ignored.has(key)) expected++;
+  }
   let count = 0;
   for (const key of Object.getOwnPropertyNames(style)) {
-    if (key === "opacity" || (view && key === "backgroundColor")) continue;
+    if (ignored.has(key)) continue;
     const previous = captured.values[key];
     if (
       (previous === undefined && !Object.hasOwn(captured.values, key)) ||
@@ -113,5 +133,5 @@ export function sameLayoutStyle(
       return false;
     count++;
   }
-  return count === captured.count;
+  return count === expected;
 }

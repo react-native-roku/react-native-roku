@@ -1,4 +1,4 @@
-import { createElement, createRef, useLayoutEffect, type ElementRef } from "react";
+import { createElement, createRef, useLayoutEffect, useState, type ElementRef } from "react";
 import { describe, expect, it } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { View, Text, Pressable } from "./primitives";
@@ -575,6 +575,51 @@ it("preserves View ref, native identity and measurement across collapse hints", 
     await root.whenCommitted();
     expect(ref.current).toBe(handle);
     expect([...scene.nodes.values()].find((node) => node.fields.id === "measured")).toBe(node);
+  } finally {
+    root.unmount();
+  }
+  expect(scene.nodes.size).toBe(1);
+});
+
+it("delivers every pending onLayout of a publication in one synchronous commit", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+  const rows = 12;
+  const delivered: number[] = [];
+  let renders = 0;
+  function List() {
+    const [heights, setHeights] = useState<Readonly<Record<number, number>>>({});
+    renders++;
+    const total = Object.values(heights).reduce((sum, value) => sum + value, 0);
+    return createElement(
+      View,
+      null,
+      createElement(Text, { nativeID: "total" }, `total ${total}`),
+      ...Array.from({ length: rows }, (_, index) =>
+        createElement(View, {
+          key: index,
+          style: { height: 10 + index },
+          onLayout: (event: unknown) => {
+            const { height } = (event as { nativeEvent: { layout: { height: number } } })
+              .nativeEvent.layout;
+            delivered.push(index);
+            setHeights((previous) => ({ ...previous, [index]: height }));
+          },
+        }),
+      ),
+    );
+  }
+  try {
+    root.render(createElement(List));
+    const mounted = scene.hostCommits;
+    expect(renders).toBe(1);
+    await root.whenCommitted();
+    // Twelve state updates from one publication render and commit once.
+    expect(delivered).toEqual(Array.from({ length: rows }, (_, index) => index));
+    expect(renders).toBe(2);
+    expect(scene.hostCommits - mounted).toBe(1);
+    const total = [...scene.nodes.values()].find((node) => node.fields.id === "total");
+    expect(total?.fields.text).toBe(`total ${12 * 10 + (11 * 12) / 2}`);
   } finally {
     root.unmount();
   }

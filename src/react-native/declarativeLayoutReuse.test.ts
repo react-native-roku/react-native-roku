@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import * as layout from "../layout/flexLayout";
+import { flexLayoutStatistics } from "../layout/flexLayout";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { markPressableElement, markPressableStyle } from "./compilerPressable";
 import { createNativeRoot } from "./createNativeRoot";
@@ -16,6 +16,19 @@ import { Image } from "./image";
 import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
+
+/** Counts Yoga calculations that had pending layout changes. */
+function solveCounter() {
+  let start = flexLayoutStatistics.solves;
+  return {
+    get calls() {
+      return flexLayoutStatistics.solves - start;
+    },
+    clear() {
+      start = flexLayoutStatistics.solves;
+    },
+  };
+}
 
 afterEach(() => vi.restoreAllMocks());
 const metrics = () => ({ lineHeight: 20, width: (value: string) => value.length * 7 });
@@ -71,11 +84,11 @@ it("reuses layout for declarative opacity while committing effects and replaceme
   try {
     f.root.render(h(App, { opacity: 1, revision: 0 }));
     await f.root.whenCommitted();
-    const calculate = vi.spyOn(layout, "calculateFlexLayout"),
+    const calculate = solveCounter(),
       before = f.scene.operations.length;
     f.root.render(h(App, { opacity: 0.4, revision: 1 }));
     await f.root.whenCommitted();
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     expect(
       f.scene.operations.slice(before).filter((operation) => operation.operation === "set"),
     ).toEqual([{ operation: "set", node: f.node("target").id, field: "opacity", value: 0.4 }]);
@@ -88,7 +101,7 @@ it("reuses layout for declarative opacity while committing effects and replaceme
     const writes = f.scene.operations.length;
     f.root.render(h(App, { opacity: 0.4, revision: 2 }));
     await f.root.whenCommitted();
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     expect(
       f.scene.operations.slice(writes).filter((operation) => operation.operation === "set"),
     ).toEqual([]);
@@ -123,16 +136,16 @@ it("recalculates structural, width, text and line-limit changes and delivers the
   };
   try {
     await render(100, "first");
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     for (const [width, value, lines, child] of [
       [120, "first", 0, false],
       [120, "replacement text", 0, false],
       [120, "replacement text", 1, false],
       [120, "replacement text", 1, true],
     ] as const) {
-      calculate.mockClear();
+      calculate.clear();
       await render(width, value, lines, child);
-      expect(calculate).toHaveBeenCalledTimes(1);
+      expect(calculate.calls).toBe(1);
       expect(measured.at(-1)?.width).toBe(width);
     }
     expect(measured[0]).toEqual({ revision: 1, width: 100 });
@@ -167,9 +180,9 @@ it("recalculates keyed structural reordering while retaining the same native nod
       second = f.node("second");
     expect(first.fields.translation).toEqual([0, 0]);
     expect(second.fields.translation).toEqual([20, 0]);
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     await render(true);
-    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(calculate.calls).toBe(1);
     expect(f.node("first")).toBe(first);
     expect(f.node("second")).toBe(second);
     expect(first.fields.translation).toEqual([30, 0]);
@@ -203,13 +216,13 @@ it("retains portal geometry and imperative/declarative opacity precedence with c
   try {
     await render(1);
     ref.current!.setNativeProps({ style: { opacity: 0.2 } });
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     await render(1);
     expect(f.node("target").fields.opacity).toBe(0.2);
     await render(0.7);
     expect(f.node("target").fields.opacity).toBe(0.7);
     expect(f.node("portal").fields.opacity).toBe(0.7);
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     const measurements: number[][] = [];
     portal.current!.measureInWindow((...values) => measurements.push(values));
     expect(measurements).toEqual([[25, 10, 50, 20]]);
@@ -250,27 +263,27 @@ it("waits for asynchronous font work and forces explicit native refresh even wit
   try {
     render(1);
     await root.whenCommitted();
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     pending = new Promise<void>((resolve) => {
       complete = resolve;
     });
     render(0.5);
     expect(node().fields.opacity).toBe(1);
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     glyph = 10;
     complete();
     await root.whenCommitted();
-    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(calculate.calls).toBe(1);
     expect(node().fields.opacity).toBe(0.5);
     expect(widths.at(-1)).toBe(40);
     pending = undefined;
     render(0.7);
     await root.whenCommitted();
-    calculate.mockClear();
+    calculate.clear();
     glyph = 12;
     root.refreshNative();
     await root.whenCommitted();
-    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(calculate.calls).toBe(1);
     expect(widths.at(-1)).toBe(48);
     const before = scene.operations.length;
     root.unmount();
@@ -293,11 +306,14 @@ it("does not equate invalid numeric dimensions with null or hide in-place nested
   try {
     render(null);
     await f.root.whenCommitted();
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
+    expect(f.node("target").fields.scale).toEqual([1, 1]);
     transform[0].scale = 2;
     render(null);
     await f.root.whenCommitted();
-    expect(calculate).toHaveBeenCalledTimes(1);
+    // Transforms never affect layout, but the in-place change still reaches the node.
+    expect(calculate.calls).toBe(0);
+    expect(f.node("target").fields.scale).toEqual([2, 2]);
     render(NaN);
     await expect(f.root.whenCommitted()).rejects.toThrow("supported dimension");
   } finally {
@@ -320,13 +336,13 @@ it("reuses fixed label geometry across text changes and solves after removing th
   };
   try {
     await render("short", 50);
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     await render("longer", 50);
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     expect(f.node("value").fields.text).toBe("longer");
     expect(f.node("value").fields.height).toBe(50);
     await render("longer");
-    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(calculate.calls).toBe(1);
     expect(f.node("value").fields.height).toBe(20);
   } finally {
     f.dispose();
@@ -341,13 +357,13 @@ it("reuses view geometry for a recolor while still submitting paint and resizing
   };
   try {
     await render("#223344", 80);
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     const rectangle = f.node("card").children[0];
     await render("#445566", 80);
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     expect(rectangle.fields.color).toBe("0x445566FF");
     await render("#445566", 85);
-    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(calculate.calls).toBe(1);
     expect(rectangle.fields.width).toBe(85);
   } finally {
     f.dispose();
@@ -387,15 +403,12 @@ it.each([true, false])(
     };
     try {
       await render("Short");
-      const calculate = vi.spyOn(layout, "calculateFlexLayout");
+      const calculate = solveCounter();
+      const measures = flexLayoutStatistics.measures;
       await render("A much longer wrapping title with several words");
-      if (stableFont) expect(calculate).not.toHaveBeenCalled();
-      else {
-        expect(calculate).toHaveBeenCalledTimes(1);
-        expect(calculate.mock.calls[0][0].children.map((child) => child.children.length)).toEqual([
-          2,
-        ]);
-      }
+      // One incremental Yoga solve that measures only the changed title.
+      expect(calculate.calls).toBe(1);
+      expect(flexLayoutStatistics.measures - measures).toBe(1);
       expect(layouts).toEqual([20, 80]);
       const independent = f.scene.snapshot();
       f.root.refreshNative();
@@ -677,12 +690,10 @@ it("matches full catalog layout across unseen titles and simultaneous React upda
     const refs: Array<[number, boolean]> = [];
     const presses: number[] = [];
     const callbacks: unknown[] = [];
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     const inputSizes: number[] = [];
     const snapshots: unknown[] = [];
     const focused: number[] = [];
-    const measureNodes = (input: layout.LayoutInput): number =>
-      1 + input.children.reduce((size, child) => size + measureNodes(child), 0);
     const Probe = () => {
       host = useNativeHost();
       return null;
@@ -692,7 +703,7 @@ it("matches full catalog layout across unseen titles and simultaneous React upda
         const { title, width, left, disabled, next } = scenario;
         const oldSecond = host?.placement("second")?.global;
         const oldThird = host?.placement("third")?.global;
-        calculate.mockClear();
+        calculate.clear();
         f.root.render(
           h(
             View,
@@ -745,7 +756,7 @@ it("matches full catalog layout across unseen titles and simultaneous React upda
           ),
         );
         await f.root.whenCommitted();
-        inputSizes.push(calculate.mock.calls.length ? measureNodes(calculate.mock.calls[0][0]) : 0);
+        inputSizes.push(calculate.calls);
         if (isolated && revision === 1) {
           expect(host.placement("second")?.global).toBe(oldSecond);
           expect(host.placement("third")?.global).toBe(oldThird);
@@ -793,8 +804,9 @@ it("matches full catalog layout across unseen titles and simultaneous React upda
 
   const full = await run(false);
   const result = await run(true);
-  expect(full.inputSizes).toEqual([8, 8, 8, 8, 8]);
-  expect(result.inputSizes).toEqual([8, 0, 0, 8, 8]);
+  // Every revision changes the title, so each one is one incremental solve.
+  expect(full.inputSizes).toEqual([1, 1, 1, 1, 1]);
+  expect(result.inputSizes).toEqual([1, 1, 1, 1, 1]);
   expect(result.snapshots).toEqual(full.snapshots);
   expect(result.callbacks).toEqual(full.callbacks);
 });
@@ -841,11 +853,13 @@ it("combines a wrapping title with scroll placement and matches a full refresh a
   };
   try {
     await render("Short", 0);
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     const verifyScroll = async (text: string, offset: number, height: number) => {
-      calculate.mockClear();
+      calculate.clear();
       await render(text, offset);
-      expect(calculate).not.toHaveBeenCalled();
+      // The title's new text is one incremental Yoga solve; the scroll only
+      // moves retained placements.
+      expect(calculate.calls).toBe(1);
       expect(f.node("title").fields.height).toBe(height);
       expect(f.node("scroll").fields.translation).toEqual([0, 70 - offset]);
       card.current!.measureInWindow(measure);
@@ -891,10 +905,10 @@ it("keeps an image mounted while scrolling and publishes the latest load callbac
   }
   try {
     const poster = await render(0, 0);
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     const before = f.scene.operations.length;
     expect(await render(20, 1)).toBe(poster);
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     expect(f.scene.operations.slice(before).some((op) => op.node === poster.id)).toBe(false);
     image.current!.measureInWindow(measured);
     expect(measured).toHaveBeenLastCalledWith(0, -20, 96, 96);
@@ -925,10 +939,10 @@ it("keeps Yoga authoritative when an isolated label has layout constraints", asy
   try {
     render("Short");
     await f.root.whenCommitted();
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     render("A wrapping title remains constrained by its authored maximum height");
     await f.root.whenCommitted();
-    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(calculate.calls).toBe(1);
     expect(f.node("title").fields.translation).toEqual([5, 0]);
     expect(f.node("title").fields.height).toBe(35);
     const incremental = f.scene.snapshot();
@@ -1187,34 +1201,34 @@ it("retains a stretched status label's geometry while replacing text and remeasu
   try {
     await render("1", 550);
     expect(f.node("position").fields).toMatchObject({ text: "1 of 72", width: 550, height: 54 });
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     await render("An updated wider position", 550);
-    expect(calculate).not.toHaveBeenCalled();
+    expect(calculate.calls).toBe(0);
     const retained = { ...f.node("position").fields };
     f.root.refreshNative();
     await f.root.whenCommitted();
     expect(f.node("position").fields).toEqual(retained);
-    calculate.mockClear();
+    calculate.clear();
     await render("3", 320);
-    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(calculate.calls).toBe(1);
     expect(f.node("position").fields).toMatchObject({ text: "3 of 72", width: 320 });
-    calculate.mockClear();
+    calculate.clear();
     Object.defineProperty(Object.prototype, "alignSelf", {
       configurable: true,
       value: "flex-start",
     });
     try {
       await render("Inherited alignment", 320);
-      expect(calculate).toHaveBeenCalledTimes(1);
+      expect(calculate.calls).toBe(1);
       expect(f.node("position").fields.width).toBeLessThan(320);
     } finally {
       Reflect.deleteProperty(Object.prototype, "alignSelf");
     }
     await render("3", 320, "flex-start");
     expect(f.node("position").fields.width).toBeLessThan(320);
-    calculate.mockClear();
+    calculate.clear();
     await render("A wider position", 320, "flex-start");
-    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(calculate.calls).toBe(1);
     expect(f.node("position").fields.width).toBeGreaterThan(54);
   } finally {
     f.dispose();
