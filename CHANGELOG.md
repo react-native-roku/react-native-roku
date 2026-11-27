@@ -99,8 +99,14 @@
   baseline alignment may sit above the label. Fonts that are not ready, raster
   or shadow text and inline or nested text keep the ordinary path. React's
   commit still owns the final fields, and a missing native focus observation
-  restores them as before. The shelf benchmark has a `catalog-presented`
-  workload (the catalog with presentation opted in) to measure it.
+  restores them as before. The key-time layout uses the same paragraph cache
+  as the commit, and keeps a title it laid out for the commit that follows, so
+  a new short title is laid out once per move instead of twice (a revisited
+  title costs no layout and no native width read). After a presentation the
+  commit applies fields to the stable tree, solves layout once, reads no text
+  from Roku and writes nothing native unless the view scrolls. The shelf
+  benchmark has a `catalog-presented` workload (the catalog with presentation
+  opted in) to measure it.
 
 ### Fixes
 

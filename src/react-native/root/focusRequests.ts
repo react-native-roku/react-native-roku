@@ -264,6 +264,8 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
       fixed ? placement.local.width : rect.width,
       Number(props.lines ?? 0),
       label.props.layout?.ellipsizeMode,
+      // React's commit lays out this same text next. Keep the layout for it.
+      true,
     );
     writes.push({
       node: label,

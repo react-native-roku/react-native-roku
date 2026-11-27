@@ -109,7 +109,11 @@ function cutHeadOrMiddle(
  * ideographs, never next to a no-break space or word joiner, and never inside
  * a grapheme cluster. With `numberOfLines`, the last visible line holds the
  * rest of its paragraph, shortened to fit with an ellipsis. Head and middle
- * truncation apply to single-line text; other line counts use tail. */
+ * truncation apply to single-line text; other line counts use tail.
+ *
+ * `reuseSoon` says the same layout is about to be asked for again (an early
+ * presentation, whose React commit follows), so it is kept even when it was
+ * cheap and the text is new. */
 export function layoutText(
   text: string,
   style: LayoutStyle,
@@ -117,6 +121,7 @@ export function layoutText(
   maxWidth = Infinity,
   numberOfLines = 0,
   ellipsizeMode: EllipsizeMode = "tail",
+  reuseSoon = false,
 ): TextLayout {
   const cache = metrics.paragraphs;
   if (!cache || typeof text !== "string" || text.length > cacheableParagraphLength)
@@ -142,7 +147,7 @@ export function layoutText(
   cache.store(
     generation,
     // More than a whole-text read and a line read means the text had to be broken.
-    widthReads - reads > 2,
+    reuseSoon || widthReads - reads > 2,
     text,
     maxWidth,
     numberOfLines,

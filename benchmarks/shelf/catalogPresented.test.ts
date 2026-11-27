@@ -2,11 +2,33 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement as h, type ComponentType } from "react";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { ParagraphLayoutCache } from "../../src/layout/paragraphCache";
+import { flexLayoutStatistics } from "../../src/layout/flexLayout";
+import { sceneCommitStatistics } from "../../src/renderer/SceneRoot";
+import type { SdkSceneGraph } from "../../src/scene/SdkSceneGraph";
+import { SdkTextMetrics } from "../../src/scene/SdkTextMetrics";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../../src/testing/RecordingSceneGraph";
 import { createNativeRoot } from "../../src/react-native/createNativeRoot";
 import { NativeInput } from "../../src/react-native/NativeInput";
 import { catalogTitle, viewport } from "./shared/shelf";
+
+// Roku measures text through this module. Count the reads, which are native
+// calls on a device, and give each font a line height of 1.3 times its size.
+const roku = vi.hoisted(() => ({
+  widthReads: 0,
+  heightProbes: 0,
+  size: (font: unknown) => Number((font as { fields: { size: number } }).fields.size),
+}));
+vi.mock("@roku-sdk/runtime/font", () => ({
+  getFontMeasure: () => ({
+    getOneLineHeight: (font: unknown) => (roku.heightProbes++, roku.size(font) * 1.3),
+    getOneLineWidth: (font: unknown, text: string) => (
+      roku.widthReads++,
+      text.length * roku.size(font) * 0.52
+    ),
+  }),
+}));
 
 // Same setup as catalogIdeal.test.ts: the consumer copies shared/shelf.ts next
 // to the screens as ./shelf, so do the same in a scratch folder inside the
@@ -29,7 +51,16 @@ beforeAll(async () => {
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 function snapshot(node: RecordedSceneNode): unknown {
-  return { type: node.type, fields: node.fields, children: node.children.map(snapshot) };
+  // A field can refer to another node (a font); compare it by kind.
+  const fields = Object.fromEntries(
+    Object.entries(node.fields).map(([name, value]) => [
+      name,
+      value && typeof value === "object" && "children" in value
+        ? `node:${(value as RecordedSceneNode).type}`
+        : value,
+    ]),
+  );
+  return { type: node.type, fields, children: node.children.map(snapshot) };
 }
 
 // Generated ids come from a counter shared by every root. Number them by first
@@ -44,7 +75,29 @@ function numbered(generated: Map<string, string>, value: unknown): unknown {
   );
 }
 
-type Step = { name: string; tree: unknown; early: boolean };
+/** Work counted over one phase of a move. */
+const counters = {
+  yogaSolves: () => flexLayoutStatistics.solves,
+  yogaMeasures: () => flexLayoutStatistics.measures,
+  yogaStyleWrites: () => flexLayoutStatistics.styleWrites,
+  stableCommits: () => sceneCommitStatistics.stable,
+  treeCommits: () => sceneCommitStatistics.tree,
+  // Reads of text width and font height from Roku, which are native calls.
+  widthReads: () => roku.widthReads,
+  heightProbes: () => roku.heightProbes,
+  // Text layouts that missed the paragraph cache and were computed.
+  textLayouts: () => layoutsComputed.count,
+};
+const layoutsComputed = { count: 0 };
+type Counts = Record<keyof typeof counters | "fieldWrites" | "nativeBatches", number>;
+type Step = {
+  name: string;
+  tree: unknown;
+  early: boolean;
+  /** Counts for the key press and for React's commit after the observation. */
+  key: Counts;
+  catchUp: Counts;
+};
 
 // One journey on one screen. Directional keys move focus the way the device
 // does: the renderer sends a native focus request, and the device later reports
@@ -52,33 +105,17 @@ type Step = { name: string; tree: unknown; early: boolean };
 async function journey(Screen: ComponentType) {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput();
-  // Fonts are per size, like the device's: the title and the card labels have
-  // different line heights.
-  const sizes = new Map<unknown, number>();
-  const fonts = new Map<number, ReturnType<typeof scene.create>>();
-  const sizeOf = (style: { fontSize?: number }) => Number(style.fontSize ?? 20);
-  const font = (style: { fontSize?: number }) => {
-    const size = sizeOf(style);
-    if (!fonts.has(size)) {
-      const created = scene.create("font");
-      fonts.set(size, created);
-      sizes.set(created, size);
-    }
-    return fonts.get(size)!;
-  };
+  // The device's text engine, with its width cache and paragraph cache.
+  const text = new SdkTextMetrics(
+    Object.assign(scene, { native: (ref: unknown) => ({ r: ref }) }) as unknown as SdkSceneGraph,
+    { assets: { Inter: "pkg:/fonts/font.ttf" }, defaultFamily: "Inter" },
+  );
+  await text.prepare({ fontSize: 30 });
+  await text.prepare({ fontSize: 20 });
   const root = createNativeRoot(scene, {
     viewport,
     input,
-    text: {
-      prepare() {},
-      font,
-      preparedFieldFont: font,
-      readRetainedFontLineHeight: (ref) => Number(sizes.get(ref)) * 1.3,
-      metrics: (style: { fontSize?: number }) => ({
-        lineHeight: sizeOf(style) * 1.3,
-        width: (value: string) => value.length * sizeOf(style) * 0.52,
-      }),
-    },
+    text,
     onError(error) {
       throw error;
     },
@@ -87,8 +124,21 @@ async function journey(Screen: ComponentType) {
   const generated = new Map<string, string>();
   const idOf = (node: RecordedSceneNode) => String(node.fields.id);
   const selection = () => [...scene.nodes.values()].find((node) => node.fields.id === "selection")!;
+  const snapshotCounts = () =>
+    ({
+      ...Object.fromEntries(Object.entries(counters).map(([name, read]) => [name, read()])),
+      fieldWrites: scene.operations.filter(({ operation }) => operation === "set").length,
+      nativeBatches: scene.hostCommits,
+    }) as Counts;
+  const since = (before: Counts) => {
+    const now = snapshotCounts();
+    return Object.fromEntries(
+      Object.entries(now).map(([name, value]) => [name, value - before[name as keyof Counts]]),
+    ) as Counts;
+  };
   async function move(key: "up" | "down" | "left" | "right") {
     const mark = scene.operations.length;
+    const start = snapshotCounts();
     expect(input.dispatch({ key, phase: "down" })).toBe(true);
     input.dispatch({ key, phase: "up" });
     const requests = scene.operations.slice(mark);
@@ -96,9 +146,13 @@ async function journey(Screen: ComponentType) {
     const early = requests.some(({ node, field }) => node === selection().id && field === "text");
     const target = requests.find(({ field, value }) => field === "gainFocus" && value === true);
     expect(target, key).toBeDefined();
+    const keyCounts = since(start);
+    const observed = snapshotCounts();
     input.observeFocus(idOf(scene.nodes.get(target!.node)!), true);
     await root.whenCommitted();
     steps.push({
+      key: keyCounts,
+      catchUp: since(observed),
       name: `${key} to ${idOf(scene.nodes.get(target!.node)!)}`,
       tree: numbered(generated, snapshot(scene.root)),
       early,
@@ -132,6 +186,18 @@ async function journey(Screen: ComponentType) {
   return steps;
 }
 
+beforeAll(() => {
+  const store = ParagraphLayoutCache.prototype.store;
+  vi.spyOn(ParagraphLayoutCache.prototype, "store").mockImplementation(function (
+    this: unknown,
+    ...args
+  ) {
+    layoutsComputed.count++;
+    return store.apply(this as ParagraphLayoutCache, args);
+  });
+});
+afterAll(() => vi.restoreAllMocks());
+
 it("draws the same native tree as the plain catalog after every move", async () => {
   const plain = await journey(catalog.default);
   const early = await journey(presented.default);
@@ -146,4 +212,58 @@ it("draws the same native tree as the plain catalog after every move", async () 
   const text = JSON.stringify(plain.map(({ tree }) => tree));
   expect(text).toContain("translation");
   expect(text).toContain("A feature-length selection");
+});
+
+const sum = (counts: Counts, names: Array<keyof Counts>) =>
+  names.reduce((total, name) => total + counts[name], 0);
+
+it("makes React's commit after a presentation no more work than without one", async () => {
+  const plain = await journey(catalog.default);
+  const early = await journey(presented.default);
+  for (const [index, expected] of plain.entries()) {
+    const { name } = expected;
+    const catchUp = early[index].catchUp;
+    // The catch-up applies fields to the stable tree. It never walks and
+    // reconciles the whole native tree, with or without a presentation.
+    expect(catchUp.treeCommits, name).toBe(0);
+    expect(expected.catchUp.treeCommits, name).toBe(0);
+    expect(catchUp.stableCommits, name).toBe(1);
+    // Layout: one calculation, no more node styles written than without.
+    expect(catchUp.yogaSolves, name).toBeLessThanOrEqual(expected.catchUp.yogaSolves);
+    expect(catchUp.yogaMeasures, name).toBeLessThanOrEqual(expected.catchUp.yogaMeasures);
+    expect(catchUp.yogaStyleWrites, name).toBeLessThanOrEqual(expected.catchUp.yogaStyleWrites);
+    // The title was laid out at key time and is not read or laid out again.
+    expect(catchUp.widthReads, name).toBe(0);
+    expect(catchUp.textLayouts, name).toBe(0);
+    // The presentation already wrote the title and colours, so the catch-up
+    // writes at most what a scroll needs.
+    expect(catchUp.fieldWrites, name).toBeLessThanOrEqual(expected.catchUp.fieldWrites);
+    expect(catchUp.nativeBatches, name).toBeLessThanOrEqual(expected.catchUp.nativeBatches);
+    // Every native read of a move happens once, at key time or in the commit.
+    const reads: Array<keyof Counts> = ["widthReads", "textLayouts"];
+    expect(sum(early[index].key, reads) + sum(catchUp, reads), name).toBeLessThanOrEqual(
+      sum(expected.key, reads) + sum(expected.catchUp, reads),
+    );
+    // Key time adds one font probe for its layout and no layout solve.
+    expect(early[index].key.yogaSolves, name).toBe(0);
+    expect(early[index].key.heightProbes, name).toBeLessThanOrEqual(1);
+  }
+  // Horizontal moves needed no native update at all after the observation.
+  const horizontal = early.filter(({ name }) => /^(left|right)/.test(name));
+  expect(horizontal.every(({ catchUp }) => catchUp.fieldWrites === 0)).toBe(true);
+});
+
+it("lays a title out once at key time, including a title that is new and short", async () => {
+  const early = await journey(presented.default);
+  // Every move laid out its title at most once in total. A short title shown
+  // for the first time is kept for the commit instead of being laid out twice.
+  for (const { name, key, catchUp } of early)
+    expect(key.textLayouts + catchUp.textLayouts, name).toBeLessThanOrEqual(1);
+  // A title shown again costs no layout and no native read at key time.
+  const revisit = early.filter(({ name }) => ["left to shelf-2", "left to shelf-1"].includes(name));
+  expect(revisit.length).toBe(3);
+  for (const { name, key } of revisit) {
+    expect(key.textLayouts, name).toBe(0);
+    expect(key.widthReads, name).toBe(0);
+  }
 });

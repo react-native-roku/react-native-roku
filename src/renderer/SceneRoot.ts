@@ -393,6 +393,14 @@ export function hasGeneratedSceneFields(node: SceneTreeElement): boolean {
   );
 }
 
+/** Counters for tests: how each native commit was applied. */
+export const sceneCommitStatistics = {
+  /** Commits that wrote only the changed fields of a stable tree. */
+  stable: 0,
+  /** Commits that walked and reconciled the whole native tree. */
+  tree: 0,
+};
+
 function commitStableFields(
   root: RootState,
   previous: PreparedFields,
@@ -821,10 +829,11 @@ export function createPreparedSceneRoot(
           (base != null && base !== committedFields) ||
           !commitStableFields(state, committedFields, fields, changes, base != null)
         ) {
+          sceneCommitStatistics.tree++;
           const complete = base ? new Map(base) : undefined;
           if (complete) for (const [node, next] of fields) complete.set(node, next);
           commitTree(state, complete ?? fields, options.inlineTextLines);
-        }
+        } else sceneCommitStatistics.stable++;
         if (base) {
           if (generation !== state.generation) return;
           for (const [node, next] of fields) base.set(node, next);
