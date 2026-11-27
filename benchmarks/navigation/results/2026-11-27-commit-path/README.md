@@ -52,3 +52,19 @@ With the opt-in label, React's matched median is 1.4–3.5 ms faster than Solid
 per pair. Scrolling moves remain slow: the scroll offset is written about 6 ms
 after the key, but the SDK transaction that carries it commits only after
 React's render, at about 38 ms.
+
+## Final stack (candidates 3b, 5, 6 and 7–10)
+
+Scorecard 4, `catalog-presented`, four ABBA pairs, full correct state:
+
+| Moves     | React median ms | Solid median ms | React − Solid |
+| --------- | --------------: | --------------: | ------------: |
+| One-line  |            7.09 |            8.95 |         −1.86 |
+| Wrapping  |            9.02 |           16.78 |         −7.76 |
+| Scrolling |           13.10 |           16.06 |         −2.95 |
+
+Matched median gap per pair −3.2 to −4.4 ms; p95 gap per pair −3.2 to +2.2 ms.
+Plain `catalog`, which does not pass the opt-in title, is still about 20 ms
+behind Solid: its title comes from app state through React. Candidate 10
+relies on the SDK's `commitEarly`, documented for unit tests only; replacing
+it with a supported mechanism is required before release.
