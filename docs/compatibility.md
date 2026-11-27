@@ -86,7 +86,11 @@ use only the props and methods their fixtures use. Everything else is covered by
 host tests only, and the following have never run on a device: video and audio
 playback, SVG, Reanimated and worklets, Expo Router, safe-area insets,
 `expo-secure-store`, `expo-crypto`, physical text entry, spoken accessibility
-output, lower-tier hardware and long-session memory. The earlier
+output and lower-tier hardware. A 100-round navigation soak (2,400 inputs, about
+ten minutes) held React's mounted tree constant, and the channel's resident
+memory levelled off near 250 MiB
+([commit path](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-commit-path/README.md#merged-release-build-and-residency-soak));
+sessions of hours have not been measured. The earlier
 [standalone reports](https://github.com/react-native-roku/react-native-roku/tree/HEAD/benchmarks/navigation/results)
 carry the older Ultra runs.
 

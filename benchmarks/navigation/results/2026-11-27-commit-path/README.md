@@ -109,3 +109,24 @@ sooner. Gates: smoke, images,
 settings and the deep long route passed; the settings-storage gate timed out
 at its final relaunch, the device failure seen before, and is repeated on the
 merged release build.
+
+## Merged release build and residency soak
+
+The merged build (`0fe9fbd`: the release candidate plus the public type
+fixes, the deferred-callback and automatic-highlight fixes and the CLI work)
+passed every gate; settings storage passed on its rerun after a reboot.
+
+A 100-round soak of the initializer catalog (2,400 inputs across grid edges,
+the disabled card, row eviction, Detail and Back, and the modal) completed
+every round:
+
+| Checkpoint (rounds)            |      0 |     10 |     50 |     80 |    100 | 30 s idle |
+| ------------------------------ | -----: | -----: | -----: | -----: | -----: | --------: |
+| Resident memory, MiB           |  102.8 |  182.6 |  235.7 |  248.2 |  250.3 |     250.3 |
+| SceneGraph nodes               |    180 |  3,284 |  4,236 |  2,065 |    390 |       390 |
+| Mounted cards / observed nodes | 20/131 | 32/197 | 32/197 | 32/197 | 32/197 |    28/175 |
+
+React's tree held the same mounted cards and nodes at every checkpoint.
+SceneGraph nodes are reclaimed in waves. Resident memory levels off: the last
+checkpoint is 6.2% above round 50 (rule: within 10%), and rounds 80 to 100
+added 2.1 MiB.

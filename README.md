@@ -23,7 +23,7 @@ Moving an existing app from 0.2 or 0.3.0-alpha.0? Read [upgrading](docs/upgradin
 
 ## What the preview supports
 
-The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Physical navigation testing covers the Roku Ultra 4850X. Performance on lower-tier hardware, long-session memory behavior, and spoken screen-reader output need further testing.
+The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Physical navigation testing covers the Roku Ultra 4850X, including a 2,400-input navigation soak whose memory levelled off. Performance on lower-tier hardware, sessions of hours, and spoken screen-reader output need further testing.
 
 The public `rokuPlugin` from `react-native-roku/build/esbuild` owns platform
 resolution and pinned compatibility transforms. React code can extend
@@ -56,8 +56,9 @@ without any code from you, when its `Pressable` style function only changes
 />
 ```
 
-On a Roku Ultra a 24-card shelf's moves took 7 to 9 ms for one-line and
-wrapping titles, about 20 ms less than the same shelf without the title. [Conditions, fallbacks, how to check it
+On a Roku Ultra a 24-card shelf's moves completed in 6.8 ms for one-line
+titles and 8.9 ms for wrapping titles (Solid on the same screen: 8.5 and
+15.9 ms), 17 to 22 ms sooner than the same shelf without the title. [Conditions, fallbacks, how to check it
 and the measurements](docs/tv-focus-performance.md).
 
 ## Develop the package itself
