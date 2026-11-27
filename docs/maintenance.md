@@ -317,20 +317,36 @@ Published versions are immutable.
 ```sh
 pnpm release:prepare
 pnpm release:check
+pnpm release:snapshot
+pnpm release:pack
 ```
 
-Preparation prints blockers without publishing. The check fails while the
-package is private/UNLICENSED, lacks a source commit, has a dirty tree, lacks the exact
-version tag, or has inconsistent public API/cohort/changelog metadata. Stable
+Preparation prints blockers without publishing and exits with an error from a
+dirty tree. The check fails while the package is private/UNLICENSED, lacks a
+source commit, has a dirty tree, lacks the exact version tag, uses the wrong
+npm dist-tag, or has inconsistent public API/cohort/changelog metadata. Stable
 1.0+ releases additionally need an explicit qualified release policy and device
 evidence. No maintenance command commits, tags, pushes or publishes.
 
-Dispatch `release.yml` at the reviewed source ref with the inputs blank to
-prepare. The job packs once through `pnpm check --archive=ABSOLUTE_TGZ --output=ABSOLUTE_EVIDENCE`,
-uploads the tarball and six-lane evidence as `release-candidate`, and verifies
-a fresh download. Record the run ID, source commit and both SHA-256 values from
-the run summary. Verify an independent download before building the device
-consumer from it:
+Every `pnpm pack` runs the `prepack` hook, which builds `dist/types` and writes
+`provenance.json` (commit, `v<version>` tag if present, clean or dirty tree, and
+pack mode) into the archive. `release:snapshot` packs a local alpha snapshot and
+refuses a dirty tree. `release:pack` also requires HEAD to carry the
+`v<version>` tag. Both verify the archive and print its SHA-256; pass
+`--out=FILE` to choose the path. Ordinary packs from qualification lanes use
+development mode, which records the tree state without refusing. Check any
+archive with `node scripts/release.mjs --verify-archive=FILE --mode=release`.
+Prerelease versions such as `0.3.0-alpha.0` use the `next` dist-tag in
+`publishConfig`; other versions use `preview`.
+
+Tag the reviewed commit `v<version>` first, then dispatch `release.yml` on that
+tag with the inputs blank to prepare. On any other ref the job packs a snapshot
+that cannot be staged. The job packs once through
+`pnpm check --archive=ABSOLUTE_TGZ --output=ABSOLUTE_EVIDENCE`, checks the
+archive's provenance, uploads the tarball and six-lane evidence as
+`release-candidate`, and verifies a fresh download. Record the run ID, source
+commit and both SHA-256 values from the run summary. Verify an independent
+download before building the device consumer from it:
 
 ```sh
 node scripts/qualify-package.mjs --verify-only --archive=DOWNLOADED_TGZ \
@@ -349,12 +365,15 @@ the bootstrap secret and revoke the token.
 After the fresh Ultra journey and [physical Roku clipping check](qualification.md#physical-roku-clipping)
 pass on ZIPs built from that archive, obtain owner authorization. Supply the compact verified JSON as the staging input `clipping-receipt`. Dispatch the same workflow
 on `v<version>` with `preparation-run`, `tarball-sha256` and `seal-sha256` from
-the original run. The job checks the run's source commit and both digests,
-downloads and verifies the sealed files, and stages the tarball with public
-access, provenance, and the `preview` dist-tag. It does not repack. Inspect the
+the original run. The job runs only on a `v` tag. It checks the run's source
+commit and both digests, downloads and verifies the sealed files, confirms the
+archive was packed in release mode from that tag's clean commit, and stages the
+tarball with public access, provenance, and the dist-tag from release readiness
+(`next` for prereleases, otherwise `preview`). It does not repack. Inspect the
 staged version and download it in an empty directory to compare its SHA-256
 with the reviewed tarball. The owner uses `npm stage approve <stage-id>` with 2FA
-to publish those bytes and can verify the tag with `npm view react-native-roku@preview version`.
+to publish those bytes and can verify the tag with `npm view react-native-roku@next version`
+(or `@preview`).
 See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
 
 ## Device evidence

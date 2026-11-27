@@ -1,6 +1,6 @@
 {
   "name": "react-native-roku",
-  "version": "0.2.0",
+  "version": "0.3.0-alpha.0",
   "type": "module",
   "main": "src/index.ts",
   "types": "dist/types/index.d.ts",
@@ -223,10 +223,13 @@
     "setup:repo": "node scripts/setup.mjs",
     "release:prepare": "node scripts/release.mjs --prepare",
     "release:check": "node scripts/release.mjs --check",
+    "release:pack": "node scripts/release.mjs --pack",
+    "release:snapshot": "node scripts/release.mjs --pack --snapshot",
     "prepublishOnly": "pnpm release:check && pnpm check",
     "test:navigation": "python3 benchmarks/navigation/suite.py test",
     "check:independence": "node scripts/check-independence.mjs",
-    "prepack": "node scripts/declarations.mjs"
+    "prepack": "node scripts/release.mjs --prepack",
+    "postpack": "node scripts/release.mjs --postpack"
   },
   "dependencies": {
     "@formatjs/intl-collator": "0.3.1",
@@ -278,7 +281,7 @@
   "license": "MIT",
   "publishConfig": {
     "access": "public",
-    "tag": "preview",
+    "tag": "next",
     "provenance": true
   },
   "repository": {
@@ -309,7 +312,8 @@
     "CHANGELOG.md",
     "docs/maintenance.md",
     "docs/qualification.md",
-    "docs/standalone-testing.md"
+    "docs/standalone-testing.md",
+    "provenance.json"
   ],
   "engines": {
     "node": ">=24.18.1 <25",

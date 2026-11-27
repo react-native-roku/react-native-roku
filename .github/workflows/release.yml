@@ -1,4 +1,4 @@
-name: Prepare or stage npm preview
+name: Prepare or stage an npm release
 on:
   workflow_dispatch:
     inputs:
@@ -51,14 +51,19 @@ jobs:
       - name: Qualify and seal the release archive
         id: seal
         run: |
+          # Only a tag can produce a publishable archive; other refs pack a
+          # snapshot. Both modes refuse a dirty tree and record provenance.json.
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then mode=release; else mode=snapshot; fi
           candidate="$PWD/.local/release-candidate"
-          pnpm check --archive="$candidate/react-native-roku.tgz" --output="$candidate/evidence"
+          RNR_PACK_MODE="$mode" pnpm check --archive="$candidate/react-native-roku.tgz" --output="$candidate/evidence"
+          node scripts/release.mjs --verify-archive="$candidate/react-native-roku.tgz" --mode="$mode" > "$candidate/archive-provenance.json"
           node scripts/release.mjs --prepare > "$candidate/release-readiness.json"
           manifest_sha256="$(sha256sum "$candidate/evidence/files.json" | cut -d ' ' -f 1)"
           archive_sha256="$(sha256sum "$candidate/react-native-roku.tgz" | cut -d ' ' -f 1)"
           echo "manifest-sha256=$manifest_sha256" >> "$GITHUB_OUTPUT"
           {
             echo "Source commit: $GITHUB_SHA"
+            echo "Pack mode: $mode"
             echo "Tarball SHA-256: $archive_sha256"
             echo "Seal SHA-256: $manifest_sha256"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -82,7 +87,7 @@ jobs:
             --archive=.local/rehearsal/react-native-roku.tgz \
             --output=.local/rehearsal/evidence --manifest-sha256="$RELEASE_MANIFEST_SHA256"
   stage:
-    if: inputs.preparation-run != ''
+    if: inputs.preparation-run != '' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: npm-release
     permissions:
@@ -115,7 +120,11 @@ jobs:
           node-version-file: .node-version
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      - run: node scripts/release.mjs --check
+      - name: Check release readiness and choose the npm dist-tag
+        id: readiness
+        run: |
+          node scripts/release.mjs --check > "$RUNNER_TEMP/release-readiness.json"
+          echo "dist-tag=$(jq -r .distTag "$RUNNER_TEMP/release-readiness.json")" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: release-candidate
@@ -132,6 +141,8 @@ jobs:
           node scripts/qualify-package.mjs --verify-only \
             --archive="$candidate/react-native-roku.tgz" \
             --output="$candidate/evidence" --manifest-sha256="$RELEASE_MANIFEST_SHA256"
+          # The archive must have been packed in release mode from this tag's clean commit.
+          node scripts/release.mjs --verify-archive="$candidate/react-native-roku.tgz" --mode=release
       - name: Check the reviewed Roku clipping measurements
         env:
           CLIPPING_RECEIPT: ${{ inputs.clipping-receipt }}
@@ -140,4 +151,7 @@ jobs:
       - name: Stage the exact archive for owner approval
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_STAGE_TOKEN }}
-        run: npm stage publish .local/candidate/react-native-roku.tgz --access public --tag preview --provenance --ignore-scripts
+          DIST_TAG: ${{ steps.readiness.outputs.dist-tag }}
+        run: |
+          [[ "$DIST_TAG" =~ ^(next|preview)$ ]]
+          npm stage publish .local/candidate/react-native-roku.tgz --access public --tag "$DIST_TAG" --provenance --ignore-scripts

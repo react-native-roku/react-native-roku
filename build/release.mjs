@@ -1,5 +1,6 @@
-import { readFileSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { acceptsVersion, toolchain } from "./environment.mjs";
 /** What each class promises is described in docs/api-stability.md. */
@@ -97,21 +98,12 @@ export function inspectRelease(root, { git, tag, workflowRepository } = {}) {
     blockers.push("Package repository must match the configured npm trusted publisher");
   if (workflowRepository !== undefined && workflowRepository !== repository)
     blockers.push("Release workflow must run in the configured npm trusted publisher repository");
-  if (policy.distTag && manifest.publishConfig?.tag !== policy.distTag)
-    blockers.push(`Release must use the ${policy.distTag} npm dist-tag`);
+  const distTag = releaseDistTag(manifest.version, policy);
+  if (manifest.publishConfig?.tag !== distTag)
+    blockers.push(`Release must use the ${distTag} npm dist-tag`);
   if (!readFileSync(resolve(root, "CHANGELOG.md"), "utf8").includes(`## [${manifest.version}]`))
     blockers.push(`Add changelog entry ${manifest.version}`);
-  if (!git) {
-    const run = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
-    const head = run(["rev-parse", "HEAD"]),
-      status = run(["status", "--porcelain"]),
-      tags = run(["tag", "--points-at", "HEAD"]);
-    git = {
-      head: head.status === 0 ? head.stdout.trim() : null,
-      clean: status.status === 0 && !status.stdout.trim(),
-      tags: tags.status === 0 ? tags.stdout.trim().split("\n") : [],
-    };
-  }
+  git ??= readGitState(root);
   if (!git.head) blockers.push("Release requires an existing source commit");
   if (Number.parseInt(manifest.version, 10) >= 1 && policy.deviceRequiredForStable) {
     let device;
@@ -136,10 +128,155 @@ export function inspectRelease(root, { git, tag, workflowRepository } = {}) {
     ready: !blockers.length,
     publishPerformed: false,
     version: manifest.version,
+    distTag,
     license: manifest.license,
     phase: policy.phase,
     blockers,
     api,
     sourceCommit: git.head,
   };
+}
+
+/** Commit, cleanliness and tags of the working tree at `root`. */
+export function readGitState(root) {
+  const run = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  const head = run(["rev-parse", "HEAD"]),
+    status = run(["status", "--porcelain", "--untracked-files=all"]),
+    tags = run(["tag", "--points-at", "HEAD"]);
+  const changes = status.status === 0 ? status.stdout.split("\n").filter(Boolean) : null;
+  return {
+    head: head.status === 0 ? head.stdout.trim() : null,
+    clean: changes?.length === 0,
+    changes: changes ?? ["(git status failed)"],
+    tags: tags.status === 0 ? tags.stdout.split("\n").filter(Boolean) : [],
+  };
+}
+
+/** Prereleases such as 0.3.0-alpha.0 publish under `next`; others use the policy tag. */
+export function releaseDistTag(version, policy) {
+  return version.includes("-") ? policy.prereleaseDistTag : policy.distTag;
+}
+
+/**
+ * Pack modes. `release` and `snapshot` refuse a dirty tree; `release` also
+ * needs HEAD tagged v<version>. `development` is any other `pnpm pack`, such
+ * as a qualification lane, and records the tree state without refusing.
+ */
+export const packModes = Object.freeze(["development", "snapshot", "release"]);
+
+export function packBlockers(root, { git = readGitState(root), mode = "development" } = {}) {
+  if (!packModes.includes(mode)) throw Error(`Choose a pack mode: ${packModes.join(", ")}`);
+  const { version } = JSON.parse(readFileSync(resolve(root, "package.json")));
+  const blockers = [];
+  if (mode === "development") return blockers;
+  if (!git.head) blockers.push(`A ${mode} pack needs a git commit`);
+  if (!git.clean)
+    blockers.push(
+      `A ${mode} pack needs a clean working tree; commit or remove: ${git.changes.slice(0, 10).join(", ")}`,
+    );
+  if (mode === "release" && !git.tags.includes(`v${version}`))
+    blockers.push(
+      `A release pack needs HEAD tagged v${version}; use --snapshot for a local alpha snapshot`,
+    );
+  return blockers;
+}
+
+/** Source provenance written into every packed archive as provenance.json. */
+export function sourceProvenance(root, { git = readGitState(root), mode = "development" } = {}) {
+  const { name, version } = JSON.parse(readFileSync(resolve(root, "package.json")));
+  return {
+    schema: "react-native-roku-provenance/v1",
+    name,
+    version,
+    mode,
+    commit: git.head,
+    tag: git.tags.includes(`v${version}`) ? `v${version}` : null,
+    clean: git.clean,
+  };
+}
+
+/** prepack: refuse a blocked release/snapshot, then record provenance. */
+export function writeProvenance(root, { git = readGitState(root), mode = "development" } = {}) {
+  const blockers = packBlockers(root, { git, mode });
+  if (blockers.length) throw Error(blockers.join("\n"));
+  const provenance = sourceProvenance(root, { git, mode });
+  writeFileSync(resolve(root, "provenance.json"), JSON.stringify(provenance, null, 2) + "\n");
+  return provenance;
+}
+
+export function removeProvenance(root) {
+  rmSync(resolve(root, "provenance.json"), { force: true });
+}
+
+export function sha256File(path) {
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
+}
+
+/**
+ * Check a packed archive's embedded provenance against the expected source and
+ * that every declaration named by the export map was packed.
+ */
+export function verifyArchive(archive, { commit, mode, version } = {}) {
+  const tar = (args) => {
+    const result = spawnSync("tar", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (result.status !== 0) throw Error(`Cannot read ${archive}: ${result.stderr}`);
+    return result.stdout;
+  };
+  const listing = new Set(tar(["-tzf", archive]).split("\n").filter(Boolean));
+  const read = (path) => {
+    if (!listing.has(`package/${path}`)) throw Error(`${archive} does not contain ${path}`);
+    return JSON.parse(tar(["-xzOf", archive, `package/${path}`]));
+  };
+  const manifest = read("package.json"),
+    provenance = read("provenance.json"),
+    failures = [];
+  if (provenance.schema !== "react-native-roku-provenance/v1")
+    failures.push("Unknown provenance schema");
+  if (provenance.name !== manifest.name || provenance.version !== manifest.version)
+    failures.push("Provenance names a different package or version");
+  if (version !== undefined && manifest.version !== version)
+    failures.push(`Archive version ${manifest.version} is not ${version}`);
+  if (commit !== undefined && provenance.commit !== commit)
+    failures.push(`Archive was packed from ${provenance.commit}, not ${commit}`);
+  if (mode !== undefined && provenance.mode !== mode)
+    failures.push(`Archive was packed in ${provenance.mode} mode, not ${mode}`);
+  if (mode !== undefined && mode !== "development" && provenance.clean !== true)
+    failures.push("Archive was packed from a dirty working tree");
+  if (mode === "release" && provenance.tag !== `v${manifest.version}`)
+    failures.push(`Archive was not packed at tag v${manifest.version}`);
+  for (const target of Object.values(manifest.exports ?? {}))
+    if (typeof target === "object" && !listing.has(`package/${target.types.slice(2)}`))
+      failures.push(`Archive is missing declarations ${target.types}`);
+  if (failures.length) throw Error(failures.join("\n"));
+  return { archive, sha256: sha256File(archive), provenance };
+}
+
+function pnpmPack({ root, out, env }) {
+  const result = spawnSync("pnpm", ["pack", "--out", out], { cwd: root, env, stdio: "inherit" });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw Error(`pnpm pack exited with ${result.status}`);
+}
+
+/**
+ * Pack a release (clean tree, HEAD tagged v<version>) or a local snapshot
+ * (clean tree). The prepack hook repeats the same checks and writes
+ * provenance.json; this verifies the result and returns its SHA-256.
+ */
+export function packArchive(root, { mode = "release", out, pack = pnpmPack } = {}) {
+  if (mode !== "release" && mode !== "snapshot") throw Error("Pack a release or a snapshot");
+  const git = readGitState(root);
+  const blockers = packBlockers(root, { git, mode });
+  if (blockers.length) throw Error(blockers.join("\n"));
+  const { version } = JSON.parse(readFileSync(resolve(root, "package.json")));
+  const suffix = mode === "snapshot" ? `-snapshot-${git.head.slice(0, 12)}` : "";
+  const archive = resolve(root, out ?? `.local/release/react-native-roku-${version}${suffix}.tgz`);
+  if (existsSync(archive)) throw Error(`Choose a new archive path; ${archive} already exists`);
+  mkdirSync(dirname(archive), { recursive: true });
+  pack({ root, out: archive, env: { ...process.env, RNR_PACK_MODE: mode } });
+  const after = readGitState(root);
+  // The archive itself may be written inside the checkout.
+  const changes = after.changes.filter((line) => resolve(root, line.slice(3)) !== archive);
+  if (changes.length || after.head !== git.head)
+    throw Error(`Packing changed the working tree: ${changes.slice(0, 10).join(", ")}`);
+  return verifyArchive(archive, { commit: git.head, mode, version });
 }

@@ -56,6 +56,20 @@ and follows the same steps. Promoting an export to stable is recorded in the
 changelog. A security or data-loss fix may skip the waiting period when no safe
 compatible option exists; the changelog explains why.
 
+## Versions and npm tags
+
+Before 1.0 a breaking change increments the minor version and patch releases
+keep the documented contracts. Prereleases such as `0.3.0-alpha.0` are
+snapshots for early testing: anything may change between two prereleases of the
+same version. They are published under the npm `next` tag; other 0.x releases
+use the `preview` tag. Published versions never change. A 1.0 release also
+needs the qualified release policy and device evidence described in
+[maintenance](maintenance.md#dependency-and-release-policy).
+
+Each packed archive contains `provenance.json` with the source commit, the
+release tag (if any), whether the working tree was clean, and whether it was
+packed as a release, a local snapshot or a development build.
+
 ## TypeScript
 
 The package ships its TypeScript source, which bundlers and the Roku SDK

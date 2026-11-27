@@ -11,3 +11,5 @@ examples/*/src/generated/
 
 __pycache__/
 *.pyc
+
+/provenance.json
