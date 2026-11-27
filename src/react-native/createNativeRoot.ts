@@ -24,6 +24,7 @@ import { LayoutPass } from "./root/layoutPass";
 import { NativeOverrides } from "./root/nativeOverrides";
 import type { CommittedPlacements, RootLifetime } from "./root/placementWalk";
 import { Announcer, PublicationQueue, systemAllowsInput } from "./root/publication";
+import { presentScrollLayers } from "./root/scrollPresentation";
 import { RasterLeases } from "./root/textRasters";
 export type { NativeRootOptions } from "./nativeRoot.types";
 
@@ -121,6 +122,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     placement: (id) => committed.placements.get(id),
     whenCommitted: whenNativeCommitted,
     runSync: (work) => root.runSync(work),
+    presentScroll: (layers) =>
+      !lifetime.retired && presentScrollLayers({ committed, overrides, root: () => root }, layers),
     cancelInput() {
       focus.fence();
       options.input?.cancelPendingInput();

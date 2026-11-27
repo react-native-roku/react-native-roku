@@ -14,6 +14,7 @@ import { ScrollViewLayer, View, type NativeElementProps } from "./primitives";
 import { useNativeHost } from "./nativeHostContext";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import type { ScrollLayerOffset } from "./root/scrollPresentation";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 export interface ScrollEvent {
   readonly nativeEvent: {
@@ -68,6 +69,14 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
     y?: number;
     animated?: boolean;
   } | null>(null);
+  // The layers the latest render translated, for writing a new offset's
+  // translation before that offset renders.
+  const contentLayer = useRef<NativeViewHandle>(null),
+    verticalLayer = useRef<NativeViewHandle>(null),
+    horizontalLayer = useRef<NativeViewHandle>(null),
+    scrollLayers = useRef<(x: number, y: number) => ScrollLayerOffset[] | undefined>(
+      () => undefined,
+    );
   const generation = useRef(0),
     live = useRef(true),
     [indicator, setIndicator] = useState(false),
@@ -90,7 +99,7 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
       if (live.current) host.runSync(() => setIndicator(false));
     }, 800);
   };
-  const apply = (options: { x?: number; y?: number; animated?: boolean }) => {
+  const apply = (options: { x?: number; y?: number; animated?: boolean }, present = true) => {
     for (const value of [options.x, options.y])
       if (value != null && (!Number.isFinite(value) || value < 0))
         throw new RokuHostError(
@@ -123,6 +132,13 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
           easing: (value) => 1 - (1 - value) ** 3,
         };
       } else {
+        // The native translation does not need to wait for React to render
+        // the offset. When the committed layout cannot resolve it, or the
+        // content is being resized, React's commit writes it as before.
+        if (present) {
+          const layers = scrollLayers.current(nextX, nextY);
+          if (layers) host.presentScroll(layers);
+        }
         x.value = nextX;
         y.value = nextY;
       }
@@ -185,7 +201,8 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
       clearTimeout(indicatorTimer.current);
     };
   }, [x, y]);
-  const sizeChanged = () => apply(pending.current ?? { x: x.get(), y: y.get(), animated: false });
+  const sizeChanged = () =>
+    apply(pending.current ?? { x: x.get(), y: y.get(), animated: false }, false);
   const extent = content.current,
     frame = viewport.current;
   const vertical =
@@ -205,6 +222,32 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
     contentStyle?.insetInlineStart == null;
   const indicatorY = vertical ? ((frame.height - 8) * offsetY) / extent.height : 0;
   const indicatorX = horizontal ? ((frame.width - 8) * offsetX) / extent.width : 0;
+  scrollLayers.current = (nextX, nextY) => {
+    const contentID = contentLayer.current?.nativeID;
+    if (!translateContent || !contentID) return undefined;
+    const layers: ScrollLayerOffset[] = [{ id: contentID, scroll: [-nextX, -nextY] }];
+    if (!frame || !extent || !(vertical || horizontal)) return layers;
+    // The indicators were rendered for these sizes; other sizes need a render.
+    const now = { frame: viewport.current, extent: content.current };
+    if (
+      now.frame?.width !== frame.width ||
+      now.frame.height !== frame.height ||
+      now.extent?.width !== extent.width ||
+      now.extent.height !== extent.height
+    )
+      return undefined;
+    const vertical_ = verticalLayer.current?.nativeID,
+      horizontal_ = horizontalLayer.current?.nativeID;
+    if (vertical) {
+      if (!vertical_) return undefined;
+      layers.push({ id: vertical_, scroll: [0, ((frame.height - 8) * nextY) / extent.height] });
+    }
+    if (horizontal) {
+      if (!horizontal_) return undefined;
+      layers.push({ id: horizontal_, scroll: [((frame.width - 8) * nextX) / extent.width, 0] });
+    }
+    return layers;
+  };
   return createElement(
     View,
     {
@@ -230,6 +273,7 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
     createElement(
       ScrollViewLayer,
       {
+        ref: contentLayer,
         scrollTranslation: translateContent ? [-offsetX, -offsetY] : undefined,
         style: [
           {
@@ -258,6 +302,7 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
     ),
     vertical
       ? createElement(ScrollViewLayer, {
+          ref: verticalLayer,
           scrollTranslation: [0, indicatorY],
           style: {
             position: "absolute",
@@ -272,6 +317,7 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
       : null,
     horizontal
       ? createElement(ScrollViewLayer, {
+          ref: horizontalLayer,
           scrollTranslation: [indicatorX, 0],
           style: {
             position: "absolute",

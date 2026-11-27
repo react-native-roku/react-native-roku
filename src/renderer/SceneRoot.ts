@@ -7,6 +7,7 @@ import {
   type SceneFieldListener,
   type SceneGraphPort,
   type SceneNodeRef,
+  type SceneValue,
 } from "../scene/sceneGraph.types";
 import type { NativeLayout } from "../react-native/nativeLayout";
 
@@ -147,6 +148,11 @@ const focusPresentations = new WeakMap<
   ) => boolean
 >();
 const focusPresentationReadiness = new WeakMap<SceneRoot, () => boolean>();
+export type SceneFieldWrite = {
+  readonly node: SceneTreeElement;
+  readonly fields: Readonly<Record<string, SceneValue>>;
+};
+const sceneFieldWrites = new WeakMap<SceneRoot, (writes: readonly SceneFieldWrite[]) => boolean>();
 
 /** True when a presentation would not be declined for the root's own state: no
  * unfinished commit and no earlier presentation waiting for React. Callers check
@@ -163,6 +169,17 @@ export function trySubmitFocusPresentation(
   holdRollback?: () => boolean,
 ): boolean {
   return focusPresentations.get(root)?.(target, writes, holdRollback) ?? false;
+}
+
+/**
+ * Write layout-owner-approved fields of committed nodes in one native batch,
+ * ahead of the React commit that owns them. Joins the presentation that is
+ * waiting for React, if any. Declines (writing nothing) while a commit is
+ * unfinished or a node is not realized. Writing nothing because every field
+ * already has its value also succeeds.
+ */
+export function trySubmitSceneFields(root: SceneRoot, writes: readonly SceneFieldWrite[]): boolean {
+  return sceneFieldWrites.get(root)?.(writes) ?? false;
 }
 
 /** Internal native-host bridge. Decline unless the entire native commit is stable. */
@@ -966,22 +983,14 @@ export function createPreparedSceneRoot(
     committedGeneration === state.generation &&
     !state.focusPresentation;
   focusPresentationReadiness.set(root, presentationReady);
-  focusPresentations.set(root, (target, writes, holdRollback) => {
-    if (!presentationReady()) return false;
-    const focus = elementsByHandle.get(target.handle);
-    if (!focus?.ref || state.realized.get(focus) !== focus.ref) return false;
-    const staged: Array<{ element: ElementNode; ref: SceneNodeRef; fields: SceneFields }> = [];
-    for (const { node, fields } of writes) {
-      const element = elementsByHandle.get(node.handle);
-      if (!element?.ref || state.realized.get(element) !== element.ref) return false;
-      staged.push({ element, ref: element.ref, fields });
-    }
+  /** Start waiting for React to commit what an early write changed. Reconcile an
+   * unacknowledged write through the ordinary layout/field path. The rollback
+   * is a full commit, so it never runs while the caller still waits for the
+   * device or while another commit is unfinished: that commit (or the
+   * observation that follows) carries the final fields, and a second commit
+   * would only supersede it and delay everything queued behind it. */
+  const openPreview = (holdRollback?: () => boolean) => {
     const previews = new Set<ElementNode>();
-    // Reconcile an unacknowledged request through the ordinary layout/field path.
-    // The rollback is a full commit, so it never runs while the input still waits
-    // for the device or while another commit is unfinished: that commit (or the
-    // observation that follows) carries the final fields, and a second commit
-    // would only supersede it and delay everything queued behind it.
     const settle = () => {
       if (!mounted || state.focusPresentation?.timer !== timer) return;
       if (state.error) {
@@ -997,28 +1006,69 @@ export function createPreparedSceneRoot(
       state.commit();
     };
     let timer = setTimeout(settle, 250);
-    state.focusPresentation = { nodes: previews, timer };
-    port.batch(() => {
-      for (const { element, ref, fields } of staged) {
-        for (const [field, value] of Object.entries(fields)) {
-          if (Object.is(element.appliedFields[field], value)) continue;
-          previews.add(element);
-          const applied = { ...element.appliedFields };
-          try {
-            port.set(ref, field, value);
-            applied[field] = value;
-          } catch (error) {
-            // The port may have thrown after a native set. Require the next
-            // commit to assert the canonical field again.
-            delete applied[field];
-            throw error;
-          } finally {
-            element.appliedFields = applied;
-          }
+    return (state.focusPresentation = { nodes: previews, timer });
+  };
+  /** Write fields that differ from the applied ones; the next commit owns them. */
+  const writePreview = (
+    preview: NonNullable<RootState["focusPresentation"]>,
+    staged: ReadonlyArray<{ element: ElementNode; ref: SceneNodeRef; fields: SceneFields }>,
+  ) => {
+    for (const { element, ref, fields } of staged) {
+      for (const [field, value] of Object.entries(fields)) {
+        if (equalField(value, element.appliedFields[field])) continue;
+        preview.nodes.add(element);
+        const applied = { ...element.appliedFields };
+        try {
+          port.set(ref, field, value);
+          applied[field] = value;
+        } catch (error) {
+          // The port may have thrown after a native set. Require the next
+          // commit to assert the canonical field again.
+          delete applied[field];
+          throw error;
+        } finally {
+          element.appliedFields = applied;
         }
       }
+    }
+  };
+  const stage = (writes: readonly { node: SceneTreeElement; fields: SceneFields }[]) => {
+    const staged: Array<{ element: ElementNode; ref: SceneNodeRef; fields: SceneFields }> = [];
+    for (const { node, fields } of writes) {
+      const element = elementsByHandle.get(node.handle);
+      if (!element?.ref || state.realized.get(element) !== element.ref) return undefined;
+      staged.push({ element, ref: element.ref, fields });
+    }
+    return staged;
+  };
+  focusPresentations.set(root, (target, writes, holdRollback) => {
+    if (!presentationReady()) return false;
+    const focus = elementsByHandle.get(target.handle);
+    if (!focus?.ref || state.realized.get(focus) !== focus.ref) return false;
+    const staged = stage(writes);
+    if (!staged) return false;
+    const preview = openPreview(holdRollback);
+    port.batch(() => {
+      writePreview(preview, staged);
       port.set(focus.ref!, "gainFocus", true);
     });
+    return true;
+  });
+  sceneFieldWrites.set(root, (writes) => {
+    if (!mounted || retiring || state.error || committedGeneration !== state.generation)
+      return false;
+    const staged = stage(writes);
+    if (!staged) return false;
+    if (
+      staged.every(({ element, fields }) =>
+        Object.entries(fields).every(([field, value]) =>
+          equalField(value, element.appliedFields[field]),
+        ),
+      )
+    )
+      return true;
+    const preview = state.focusPresentation ?? openPreview();
+    port.batch(() => writePreview(preview, staged));
     return true;
   });
   opacityUpdates.set(root, (handle, value) => {

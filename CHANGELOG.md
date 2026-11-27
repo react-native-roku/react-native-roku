@@ -4,6 +4,30 @@
 
 ### Changed
 
+- A scroll that is not animated (`ScrollView.scrollTo` and `scrollToEnd`, and
+  `FlatList.scrollToOffset`, `scrollToIndex` and `scrollToEnd` without
+  `animated`) now writes the scrolled content's native translation, and the
+  scroll indicator's, in the same native batch as the call, instead of when
+  React renders the new offset. The values are the ones React's commit writes
+  for that offset: the committed unscrolled translation plus the clamped
+  offset, computed the way the field walk does. On a Roku Ultra a focus move
+  that scrolled reached its complete state in 38-39 ms while a move that did
+  not scroll took 8-9 ms, because the offset only reached the native tree
+  through React's commit; this change has not been measured on a device. The
+  commit that follows writes nothing more for that offset and leaves the same
+  native tree as before, `onScroll` is delivered at the same time with the same
+  values, and animated scrolls keep their animation. The write is skipped, and
+  React's commit writes the offset as before, when the committed layout cannot
+  resolve it: no committed viewport or content size yet, an unfinished commit,
+  a committed layout the renderer does not retain (a text provider without
+  prepared field fonts), a hidden view or one inside a baseline-aligned
+  ancestor, content that is positioned rather than translated, or indicators
+  that have not rendered the current sizes. A scroll issued while an early
+  focus presentation waits for React shares its rollback, so a `scrollTo` in a
+  focus handler needs no extra commit. A focus handler runs when the device
+  reports focus, after the presentation's batch has ended, so the write cannot
+  join that batch and has one of its own.
+
 - Laying out a paragraph is faster, with identical lines, widths and heights.
   Each prepared font now keeps its last 256 text layouts (text up to 2,048
   characters, up to 8 widths or line limits per text). Layouts are found by

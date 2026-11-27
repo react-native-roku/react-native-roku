@@ -11,6 +11,7 @@ import type { TextEntryPort } from "../services/DeviceServices";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import type { NativeFocusBinding } from "./focusEvents";
 import type { AccessibilitySemantics } from "./accessibility";
+import type { ScrollLayerOffset } from "./root/scrollPresentation";
 
 export interface FocusPresentation {
   readonly focusedColor: string | number;
@@ -57,6 +58,10 @@ export interface NativeHostContextValue {
   placement(id: string): NativePlacement | undefined;
   whenCommitted(): Promise<void>;
   runSync(work: () => void): void;
+  /** Write the native translation of scrolled layers for the offsets the next
+   * render will use. False, with nothing written, when the committed state
+   * cannot resolve them; React's commit then owns the write. */
+  presentScroll(layers: readonly ScrollLayerOffset[]): boolean;
   cancelInput(): void;
   requestFocus(
     id: string,
