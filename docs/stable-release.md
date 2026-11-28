@@ -8,26 +8,34 @@ step. It has not run that script, and nothing here has been published.
 
 ## Evidence on the release candidate
 
-- Host: `pnpm check:fast` (1,417 unit tests, including seeded fuzzing of
-  focus confirmation order, unmount timing and FlatList windows),
-  `pnpm test:consumer`, and `pnpm release:prepare` with the API classification
-  passing (64 exports: 16 stable, 29 experimental, 19 internal, after the
-  promotions listed below).
-- A first-time-user walkthrough from the packed archive: `init`, install,
-  `doctor`, `typecheck`, `build`, the development preview, and a screen
-  written only from the docs (Pressable grid with `tvFocusPresentation`,
-  FlatList, Image, navigation).
-- Roku Ultra 4850X, firmware 16.0.4: device smoke, image catalog, settings,
-  settings storage and the deep long route; shelf and holdout timing against
-  the previous champion; the full-state Solid scorecard; and residency soaks of
-  100 and 600 rounds (the hour-long one ended with flat memory and reclaimed
-  SceneGraph nodes).
-- The final head (`341c547`, after the last CLI changes) passed every device
-  gate again; its smoke test needed a second try after the developer installer
-  lost the upload's reply.
-- The full `pnpm check`: every packed lane passed; the last lane (fast
-  refresh) failed once when the disk ran out and passed when rerun alone.
-  Results: [commit path report](../benchmarks/navigation/results/2026-11-27-commit-path/README.md).
+Branch `stable/1.0`, November 28, 2026. Device results are from one Roku Ultra
+4850X on Roku OS 16.0.4. Details: the
+[stability report](../benchmarks/navigation/results/2026-11-28-stability/README.md)
+and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-path/README.md).
+
+- Host: `pnpm check:fast` (1,633 unit tests, 210 build tests and the
+  navigation suites), and the packed qualification lanes: consumer, SDK,
+  development, Metro, Metro development, fast refresh and core UI parity.
+  `pnpm release:prepare` classifies 64 exports (16 stable, 29 experimental,
+  19 internal).
+- Device gates on the minified, lowered build: smoke, image catalog, settings,
+  settings storage and the deep long route all pass (storage and deep long
+  each after one reboot when the lab runner's own relaunch froze the device).
+- Timing against the previous champion: the plain catalog shelf completes its
+  focus moves in the same time (33.4 against 33.6 ms with the title, 6.7
+  against 6.4 ms to the first swap), and the holdout screen's median move
+  takes 8.5 ms against 32.0 ms.
+- New on this branch, measured on the device: an opacity and scale highlight
+  is drawn 7.2 ms after the key instead of 41.5 ms; the default React Compiler
+  completes a plain screen's moves in 33.7 ms instead of 44.1 ms; the
+  starter's time from `Main` to host ready fell from 7.3 s to 5.1 s with
+  minified, lowered builds; Back on the root screen closes the app.
+- End-user soak: 72 sessions of cold launch, navigation and Back to exit,
+  with one freeze when the next launch followed the exit by about 1.5 s
+  (none of 36 at about 8 s).
+- Earlier on the same day's candidate: the full-state Solid scorecard and
+  residency soaks of 100 and 600 rounds (flat memory, reclaimed SceneGraph
+  nodes).
 
 ## Resolved on this branch
 

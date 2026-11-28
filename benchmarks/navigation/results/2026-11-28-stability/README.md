@@ -53,6 +53,24 @@ which is why the gate runs met it so often. Automation should wait for a
 developer channel to finish starting, or to finish exiting, before sending
 another launch or close.
 
+### Relaunching soon after Back
+
+A launch can also freeze when it follows a clean exit closely. In the
+minified starter's startup run, a launch 1.8 s after Back had closed the
+previous instance (`EXIT_USER_NAV`, no forced close) compiled and never ran
+`Main`, and only a reboot cleared it. An end-user soak then installed the
+image catalog once and ran 72 sessions: cold launch from Home, 15 s of remote
+navigation, Back to exit. The next launch came about 1.5 s after the exit in
+blocks of 12 sessions alternating with blocks where it came about 8 s after.
+
+| Relaunch after Back | Sessions | Froze |
+| ------------------- | -------: | ----: |
+| about 1.5 s         |       36 |     1 |
+| about 8 s           |       36 |     0 |
+
+Every other session launched, navigated and closed with `EXIT_USER_NAV`
+(median 275 ms after Back), with no console errors and no forced close.
+
 ## Back and exit
 
 Back on an app's root screen did not close it, and neither did
