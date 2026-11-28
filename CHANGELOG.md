@@ -29,6 +29,21 @@ sections below give each change in full.
 - `tvFocusPresentation` is a stable `Pressable` prop with a
   [guide](docs/tv-focus-performance.md); `unstable_tvFocusPresentation` is
   deprecated. See [upgrading](docs/upgrading.md) for behaviour changes.
+- Fast without hand-tuning: the React Compiler runs on app source by default
+  (a plain 24-card screen finished its focus moves in 33.7 ms instead of
+  44.1 ms), and a highlight that changes `opacity` or a `scale` transform is
+  drawn early too (7.2 ms instead of 41.5 ms). Development builds name the
+  style property that keeps a card from being drawn early.
+- Back on the root screen and `BackHandler.exitApp()` close the app; before,
+  neither did.
+- Cold start is about 2 s shorter: production builds are minified and every
+  device build lowers `let` and `const`, which Roku's JavaScript engine gives
+  function scope (the starter's time from `Main` to host ready fell from 7.3 s
+  to 5.1 s).
+- `react-native-roku run` builds, sideloads, launches and confirms the app
+  (including its React host) on a Roku; the host signals Roku's
+  `AppLaunchComplete` beacon; instant resume is opt-in because Home during
+  startup broke an instant-resume app on return.
 
 ### Added
 
