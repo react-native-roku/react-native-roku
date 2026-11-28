@@ -485,6 +485,49 @@ can set `"bundler": "metro"` (see [Metro](#existing-build-pipelines-and-metro)).
 The registration key must be a Roku app name: letters, digits or underscores,
 starting with a letter. React Native's own templates already use such names.
 
+## Porting a react-native-tvos app
+
+Most TV screens run unchanged. Checked on a Roku Ultra with an unmodified
+react-native-tvos screen installed with npm:
+
+- `View`, `Text`, `Image`, `ScrollView`, `FlatList` (including
+  `onEndReached`), `Pressable`, the Touchables, `Modal`, `TextInput`,
+  `StyleSheet`, `Dimensions`, `AppRegistry` and `BackHandler`.
+- Remote focus: `hasTVPreferredFocus`, `nextFocusUp/Down/Left/Right`,
+  `onFocus`/`onBlur`, Pressable's `focused` style state, `TVFocusGuideView`,
+  and lists that scroll the focused item into view.
+- `Animated` (`timing`, `spring`, `decay`, `loop`, `sequence`, `parallel`,
+  `stagger`, `ValueXY`, interpolation and the `Easing` curves), `Alert`,
+  `Button`, and `StatusBar`, `LogBox` and `KeyboardAvoidingView` as harmless
+  no-ops.
+
+What differs:
+
+- `Platform.OS` is `"roku"` and `Platform.isTV` is true (`isTVOS` is false).
+  `Platform.select` reads `roku`, then `native`, then `default`; an
+  `{ ios, android }` object without `default` gives `undefined`. React
+  Native's own types do not include `"roku"`, so for Roku-only code prefer
+  files ending in `.roku.tsx` (or `.tv.tsx` for code shared with other TV
+  platforms), which replace their shared versions in the Roku build.
+- The remote: arrows, `select`, `playPause`, `rewind` and `fastForward` arrive
+  as in react-native-tvos through `useTVEventHandler`. Back is
+  `hardwareBackPress` and the event `back` (not tvOS's `menu`); the ✱ key is
+  `options`. There are no long-press variants such as `longSelect`;
+  Pressable's `onLongPress` still fires after `delayLongPress`.
+- Text draws only the fonts packaged through `roku.config.json`. `add`
+  configures Inter with real bold and italic faces; a weight or style that is
+  not declared uses the nearest declared face. Add your own font files under
+  `fonts` to match your design.
+- There is no native-module bridge: libraries that need Java, Kotlin,
+  Objective-C or Swift code do not run on Roku, while JavaScript-only libraries
+  do (the [compatibility registry](../compatibility/registry.json) lists the
+  tested ones). `useNativeDriver` is accepted, and animations run on the
+  JavaScript frame clock.
+- `Switch`, `VirtualizedList` and `SectionList` are not available yet; build a
+  toggle from `Pressable` and sections from `FlatList`.
+- `react-native-roku run --logs` streams the device console. An uncaught error
+  shows an error screen with Reload instead of a blank channel.
+
 ## Register an existing React application
 
 An app can use a familiar registration entry instead of a default export:
