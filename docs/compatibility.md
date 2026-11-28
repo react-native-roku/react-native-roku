@@ -124,10 +124,24 @@ The measurements are in the [exit behaviour report](https://github.com/react-nat
   after `screen.show()`.
 - Generated channels set `sdk_instant_resume=1`, so Home suspends the channel
   and a later launch resumes it instead of starting it again.
-- Repeated cycles of sideloading, launching and exiting occasionally left the
-  device unable to run the next channel until it was rebooted. The lab saw this
-  with every channel it tried, not only this package's. Device campaigns here
-  reboot at the start and wait for Home between launches.
+- A developer channel that is launched while a previous instance is still
+  starting, or is being force-closed, can leave the device unable to start any
+  channel until it is rebooted: the console shows both instances ending in
+  `EXIT_SYSTEM_KILL` and nothing runs afterwards. A plain BrightScript channel
+  with no code from this package froze the same way, so this is device
+  behaviour, and only automation that closes and relaunches the installer's
+  launch within seconds produced it. `react-native-roku run` uses the
+  installer's launch and never closes or relaunches it; scripts that drive a
+  Roku over ECP should wait for a channel to finish starting or exiting before
+  the next launch or close. If a Roku stops starting apps, restart it
+  (`react-native-roku run --reboot`, or Settings > System > Power > System
+  restart). Measurements:
+  [stability report](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-stability/README.md).
+- A cold launch of the starter took about 7.8 s on the Ultra before React
+  first rendered, about 5 s of it before `Main` ran, because Roku OS compiles
+  the app's JavaScript (2.1 MB, unminified) at every launch. Startup grows with
+  the bundle. Minified builds do not run on the device yet, so production
+  builds are not minified.
 
 ## Motion
 
