@@ -19,6 +19,9 @@ publication are owner decisions; nothing here has been changed for them.
   the previous champion; the full-state Solid scorecard; and residency soaks of
   100 and 600 rounds (the hour-long one ended with flat memory and reclaimed
   SceneGraph nodes).
+- The final head (`341c547`, after the last CLI changes) passed every device
+  gate again; its smoke test needed a second try after the developer installer
+  lost the upload's reply.
 - The full `pnpm check`: every packed lane passed; the last lane (fast
   refresh) failed once when the disk ran out and passed when rerun alone.
   Results: [commit path report](../benchmarks/navigation/results/2026-11-27-commit-path/README.md).
