@@ -25,6 +25,7 @@ const defaultTiming = {
   rebootDownMs: 30000,
   rebootUpMs: 240000,
   settleMs: 1500,
+  installerLaunchMs: 10000,
 };
 
 /** Parse `run`'s arguments. Throws a usage error for anything unrecognized. */
@@ -116,6 +117,7 @@ function streamConsole(host, port, { stdout, stderr, signal }) {
     let connected = false;
     const finish = () => {
       signal?.removeEventListener("abort", finish);
+      socket.removeAllListeners("close");
       socket.destroy();
       resolve();
     };
@@ -215,7 +217,10 @@ export async function runRokuDeviceCommand(
 
   let zip = zipPath;
   if (options.build) {
-    const built = await build(root, { profile: options.profile });
+    const built = await build(root, {
+      profile: options.profile,
+      sdkOutput: human ? "inherit" : "stderr",
+    });
     zip = built.zip;
     say(`Built ${relative(root, zip)} (${built.profile} profile).`);
   } else say(`Using ${relative(root, zip)} (${options.profile} profile).`);
@@ -299,11 +304,19 @@ export async function runRokuDeviceCommand(
   // leave the foreground before launching (a launch that overlaps a starting or closing
   // channel can leave the device unable to start any channel until a reboot).
   const identical = /Identical to previous version/i.test(installerReply ?? "");
+  const isTitle = async () => {
+    const active = parseActiveApp(await client.query("active-app"));
+    return active.id === "dev" && decodeEntities(active.name ?? "") === title;
+  };
+  // With the reply lost, an identical ZIP looks like a confirmed install that never
+  // launches. Launch it only once the installer has clearly not started anything.
+  if (
+    replyLost &&
+    !(await waitUntil(isTitle, time.installerLaunchMs, time.pollMs)) &&
+    !(await isTitle())
+  )
+    await client.launch();
   if (identical) {
-    const isTitle = async () => {
-      const active = parseActiveApp(await client.query("active-app"));
-      return active.id === "dev" && decodeEntities(active.name ?? "") === title;
-    };
     if (await isTitle()) {
       say(`The same build is already on ${host}; restarting it.`);
       await client.terminate().catch(() => {});

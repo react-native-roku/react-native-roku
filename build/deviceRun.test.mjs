@@ -13,6 +13,7 @@ const password = "fixture-password";
 const title = "Fixture App";
 const md5 = (bytes) => createHash("md5").update(bytes).digest("hex");
 const quick = {
+  installerLaunchMs: 100,
   settleMs: 5,
   pollMs: 10,
   launchMs: 500,
@@ -126,6 +127,7 @@ async function fakeRoku({
         const archive = raw.subarray(start, end);
         if (state.installed?.md5 === md5(archive)) {
           state.events.push("identical");
+          if (mode === "lose-reply") return request.socket.destroy();
           return send("<html>Received: Identical to previous version -- not replacing.</html>");
         }
         state.events.push("install");
@@ -247,6 +249,21 @@ test("an identical ZIP, which the installer does not replace, is started or rest
   await call;
   assert.deepEqual(roku.state.events.slice(4), ["identical", "launch"]);
   assert.match(out.text, /The same build is already on 127\.0\.0\.1; starting it\./);
+});
+
+test("a lost reply for an identical ZIP launches the app once nothing has started", async (t) => {
+  const files = project(t);
+  const roku = await fakeRoku({ mode: "lose-reply" });
+  t.after(() => roku.close());
+  await (
+    await run(t, roku, files, [])
+  ).call;
+  roku.state.app = { id: "home", name: "Roku", type: "home" };
+  roku.state.drawn = false;
+  const result = await (await run(t, roku, files, [])).call;
+  assert.equal(result.status, "running");
+  assert.equal(result.installerReplyLost, true);
+  assert.deepEqual(roku.state.events, ["install", "identical", "launch"]);
 });
 
 test("run prints sentences in a terminal and takes the device from ROKU_HOST", async (t) => {

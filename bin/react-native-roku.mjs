@@ -125,7 +125,10 @@ async function main(args) {
     if (result.status !== "passed") process.exitCode = 1;
   } else if (command === "build") {
     for (const warning of api.rokuConfigWarnings()) console.error(`Warning: ${warning}`);
-    const result = await api.buildRokuProject(process.cwd(), { profile });
+    const result = await api.buildRokuProject(process.cwd(), {
+      profile,
+      sdkOutput: human ? "inherit" : "stderr",
+    });
     console.log(
       human
         ? `Built ${relative(process.cwd(), result.zip)} (${result.profile} profile).`

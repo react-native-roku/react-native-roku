@@ -595,7 +595,10 @@ export function rokuSdkBuildArguments(profile = "production") {
     ? ["build", "--debug", "--local"]
     : ["build", "--debug", "--minify", "--local"];
 }
-export async function buildRokuProject(root = process.cwd(), { profile = "production" } = {}) {
+export async function buildRokuProject(
+  root = process.cwd(),
+  { profile = "production", sdkOutput = "inherit" } = {},
+) {
   const result = await prepareRokuProject(root, { profile });
   write(
     resolve(result.directory, "package.json"),
@@ -606,15 +609,21 @@ export async function buildRokuProject(root = process.cwd(), { profile = "produc
     }),
   );
   const command = resolve(root, "node_modules/@roku-sdk/tooling/bin/rk.mjs");
+  // With sdkOutput "stderr" the SDK's progress goes to stderr, so a caller printing JSON
+  // keeps stdout to that one object.
   const built = spawnSync(process.execPath, [command, ...rokuSdkBuildArguments(profile)], {
     cwd: result.directory,
-    stdio: "inherit",
+    stdio: sdkOutput === "stderr" ? ["inherit", 2, 2] : "inherit",
   });
   if (built.status !== 0) throw Error(`Roku SDK build exited ${built.status}`);
   const bundle = resolve(result.directory, "dist/sdk/bundle"),
     zip = rokuZipPath(root, profile);
   // Roku's Hermes gives let and const function scope; lower them before packaging.
-  lowerBlockScoping(resolve(bundle, "source/compiled"), { compact: profile !== "development" });
+  const lowered = lowerBlockScoping(resolve(bundle, "source/compiled"), {
+    compact: profile !== "development",
+  });
+  if (!lowered.length)
+    throw Error(`The Roku SDK build left no JavaScript in ${resolve(bundle, "source/compiled")}`);
   copyFileSync(
     resolve(result.directory, "build-profile.json"),
     resolve(bundle, "build-profile.json"),

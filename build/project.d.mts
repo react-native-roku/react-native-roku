@@ -103,7 +103,11 @@ export declare function lowerBlockScoping(
 export declare function rokuSdkBuildArguments(profile?: "production" | "development"): string[];
 export declare function buildRokuProject(
   root?: string,
-  options?: { profile?: RokuBuildProfile },
+  options?: {
+    profile?: RokuBuildProfile;
+    /** "stderr" sends the Roku SDK build's own output to stderr (for JSON callers). */
+    sdkOutput?: "inherit" | "stderr";
+  },
 ): Promise<{ bundle: string; zip: string; profile: RokuBuildProfile }>;
 export declare function doctorRokuProject(root?: string): {
   status: string;

@@ -82,7 +82,15 @@ function checkSmoke(file, buildDirectory, archiveSha256) {
   const failed = report.steps?.find((step) => step.status !== "passed");
   if (report.status !== "passed" || report.failures?.length || failed)
     fail(`The device smoke did not pass${report.failures?.[0] ? `: ${report.failures[0]}` : ""}`);
-  if (report.restoration?.verified === false) fail("The device smoke did not restore the device");
+  // device-smoke records { rollback, foreground, ... } once it has verified the restore and
+  // { verified: false, error } when it could not; an older or edited report may have neither.
+  const restored = report.restoration;
+  if (
+    !restored ||
+    restored.verified === false ||
+    (restored.rollback !== true && !restored.foreground)
+  )
+    fail("The device smoke report does not show the device restored");
   const inputs = readBuild(buildDirectory, "The smoke ZIP", archiveSha256);
   if (report.channel?.sha256 !== inputs.zipSha256)
     fail(`The device smoke ran ${report.channel?.sha256}, not the ZIP built from the archive`);
@@ -126,7 +134,9 @@ function checkJourney(spec, archiveSha256) {
     verdict.name === "direction-score.json"
       ? value.status === "PASS"
       : value.passed === true ||
-        (value.rounds !== undefined && value.completedRounds === value.rounds);
+        (Number.isInteger(value.rounds) &&
+          value.rounds > 0 &&
+          value.completedRounds === value.rounds);
   if (!passed) fail(`${what} did not pass`);
   return {
     receipt: {
