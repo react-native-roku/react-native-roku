@@ -13,6 +13,7 @@ const password = "fixture-password";
 const title = "Fixture App";
 const md5 = (bytes) => createHash("md5").update(bytes).digest("hex");
 const quick = {
+  settleMs: 5,
   pollMs: 10,
   launchMs: 500,
   installConfirmMs: 500,
@@ -75,6 +76,20 @@ async function fakeRoku({
           return send(state.drawn ? "<app-ui><Scene><Label/></Scene></app-ui>" : "<app-ui/>");
         return send("", 404);
       }
+      if (request.method === "POST" && path === "/launch/dev") {
+        state.events.push("launch");
+        later(startDelayMs, () => {
+          state.app = { id: "dev", name: title, type: "appl" };
+          later(drawDelayMs, () => (state.drawn = true));
+        });
+        return send("");
+      }
+      if (request.method === "POST" && path.startsWith("/exit-app/dev")) {
+        state.events.push("exit");
+        state.app = { id: "home", name: "Roku", type: "home" };
+        state.drawn = false;
+        return send("");
+      }
       if (!request.headers.authorization)
         return response
           .writeHead(401, {
@@ -109,6 +124,10 @@ async function fakeRoku({
         const start = text.indexOf("\r\n\r\n", text.indexOf('name="archive"')) + 4;
         const end = text.indexOf("\r\n--", start);
         const archive = raw.subarray(start, end);
+        if (state.installed?.md5 === md5(archive)) {
+          state.events.push("identical");
+          return send("<html>Received: Identical to previous version -- not replacing.</html>");
+        }
         state.events.push("install");
         state.installed = { md5: md5(archive), bytes: archive.length };
         later(startDelayMs, () => {
@@ -182,6 +201,7 @@ test("run installs, confirms an installer reply that was lost, and reports the a
     "app",
     "bytes",
     "device",
+    "identical",
     "installerReplyLost",
     "md5",
     "profile",
@@ -205,6 +225,28 @@ test("run installs, confirms an installer reply that was lost, and reports the a
     roku.state.requests.filter((value) => /launch|exit-app|keypress/.test(value)),
     [],
   );
+});
+
+test("an identical ZIP, which the installer does not replace, is started or restarted", async (t) => {
+  const files = project(t);
+  const roku = await fakeRoku();
+  t.after(() => roku.close());
+  await (
+    await run(t, roku, files, [])
+  ).call;
+  assert.deepEqual(roku.state.events, ["install"]);
+  // Running already: close it, wait for it to leave, then launch.
+  const again = await (await run(t, roku, files, [], { human: true })).call;
+  assert.equal(again.identical, true);
+  assert.equal(again.status, "running");
+  assert.deepEqual(roku.state.events.slice(1), ["identical", "exit", "launch"]);
+  // Not running: launch it without closing anything.
+  roku.state.app = { id: "home", name: "Roku", type: "home" };
+  roku.state.drawn = false;
+  const { call, out } = await run(t, roku, files, [], { human: true });
+  await call;
+  assert.deepEqual(roku.state.events.slice(4), ["identical", "launch"]);
+  assert.match(out.text, /The same build is already on 127\.0\.0\.1; starting it\./);
 });
 
 test("run prints sentences in a terminal and takes the device from ROKU_HOST", async (t) => {

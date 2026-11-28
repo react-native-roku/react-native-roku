@@ -24,6 +24,7 @@ const defaultTiming = {
   installerReadyMs: 60000,
   rebootDownMs: 30000,
   rebootUpMs: 240000,
+  settleMs: 1500,
 };
 
 /** Parse `run`'s arguments. Throws a usage error for anything unrecognized. */
@@ -269,9 +270,10 @@ export async function runRokuDeviceCommand(
   }
 
   // The installer launches the channel itself; never close and relaunch it.
-  let replyLost = false;
+  let replyLost = false,
+    installerReply = "";
   try {
-    await client.install(archive, password);
+    installerReply = await client.install(archive, password);
   } catch (error) {
     const message = error?.message ?? String(error);
     if (/^Developer installer refused/.test(message)) throw new RokuUserError(message);
@@ -291,6 +293,24 @@ export async function runRokuDeviceCommand(
       throw new RokuUserError(
         `The install on ${host} could not be confirmed (${message}). Check the installer page at http://${host}/ and run again.`,
       );
+  }
+  // The installer neither replaces nor launches a ZIP identical to the installed one. Start
+  // it, restarting a running copy: close it only once it is running, and wait for it to
+  // leave the foreground before launching (a launch that overlaps a starting or closing
+  // channel can leave the device unable to start any channel until a reboot).
+  const identical = /Identical to previous version/i.test(installerReply ?? "");
+  if (identical) {
+    const isTitle = async () => {
+      const active = parseActiveApp(await client.query("active-app"));
+      return active.id === "dev" && decodeEntities(active.name ?? "") === title;
+    };
+    if (await isTitle()) {
+      say(`The same build is already on ${host}; restarting it.`);
+      await client.terminate().catch(() => {});
+      await waitUntil(async () => !(await isTitle()), time.launchMs, time.pollMs);
+      await new Promise((done) => setTimeout(done, time.settleMs));
+    } else say(`The same build is already on ${host}; starting it.`);
+    await client.launch();
   }
   const launched = performance.now();
   say(`Installed on ${host} (md5 ${expected.md5}).`);
@@ -328,6 +348,7 @@ export async function runRokuDeviceCommand(
     bytes: expected.bytes,
     rebooted: options.reboot,
     installerReplyLost: replyLost,
+    identical,
     seconds,
   };
   if (human) say(`Running in ${seconds.toFixed(1)} s.`);
