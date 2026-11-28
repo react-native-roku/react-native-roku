@@ -16,8 +16,13 @@
 // tag characters, zero width joiner continuations and Indic conjuncts (a
 // virama followed by a consonant in Devanagari, Bengali, Gujarati, Oriya,
 // Telugu or Malayalam).
-const graphemePattern =
-  /\r\n|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|(?:[\u{1F1E6}-\u{1F1FF}]{2}|[^])(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?[\u0915-\u0939\u0995-\u09B9\u0A95-\u0AB9\u0B15-\u0B39\u0C15-\u0C39\u0D15-\u0D3A]|[\p{M}\u200C\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\u200D[^\s]?)*/gu;
+//
+// Built at run time: Roku's Hermes accepts property escapes (\p{...}), but
+// the SDK's bytecode compiler rejects them in a literal.
+const graphemePattern = new RegExp(
+  String.raw`\r\n|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|(?:[\u{1F1E6}-\u{1F1FF}]{2}|[^])(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?[\u0915-\u0939\u0995-\u09B9\u0A95-\u0AB9\u0B15-\u0B39\u0C15-\u0C39\u0D15-\u0D3A]|[\p{M}\u200C\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\u200D[^\s]?)*`,
+  "gu",
+);
 // Code units below U+0300 never combine with a neighbor except CR LF.
 const combiningCandidate = /[\u0300-\uFFFF]/;
 

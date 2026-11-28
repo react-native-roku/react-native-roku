@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import {
+  chmodSync,
   mkdtempSync,
   existsSync,
   mkdirSync,
@@ -171,6 +172,36 @@ assert.ok(
   program.includes("fixture-columns"),
   "The bounded column fixture must reach SDK compilation",
 );
+// Store packages can carry Hermes bytecode (rk build --compile-ts). The SDK's
+// compiler must accept the program; it rejects syntax the device parses, such
+// as regular expression property escapes, so the runtime avoids that syntax.
+const hermesc = resolve(
+  consumer,
+  "node_modules/@roku-sdk/tooling/bin",
+  process.platform,
+  process.arch,
+  process.platform === "win32" ? "hermesc.exe" : "hermesc",
+);
+if (existsSync(hermesc)) {
+  // As the SDK does: package installs do not keep the binary's executable bit.
+  if (process.platform !== "win32") chmodSync(hermesc, 0o755);
+  const compiled = spawnSync(
+    hermesc,
+    [
+      "-emit-binary",
+      "-w",
+      "-out",
+      resolve(temporary, "index.hbc"),
+      resolve(bundle, "source/compiled/index.js"),
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(
+    compiled.status,
+    0,
+    `hermesc rejected the program:\n${compiled.error?.message ?? compiled.stderr.slice(0, 2000)}`,
+  );
+} else console.log(`No hermesc for ${process.platform}-${process.arch}; bytecode check skipped`);
 
 const native = files.filter((path) => path.endsWith(".brs"));
 for (const path of native)
