@@ -82,7 +82,7 @@ describe("native environment facts and subscriptions", () => {
     expect(input.observerCount).toBe(0);
     input.dispose();
   });
-  it("requires a real exit/version capability and does not leak a failed root binding", () => {
+  it("requires a real exit capability, reads an unknown version as 0, and does not leak a failed root binding", () => {
     const input = new NativeInput();
     input.dispose();
     expect(() =>
@@ -97,7 +97,8 @@ describe("native environment facts and subscriptions", () => {
       viewport: { width: 800, height: 600 },
       text,
     });
-    expect(() => Platform.Version).toThrow(/not been supplied/);
+    // An unknown firmware version reads as 0 rather than throwing.
+    expect(Platform.Version).toBe(0);
     expect(() => BackHandler.exitApp()).toThrow(/exit capability/);
     root.unmount();
   });

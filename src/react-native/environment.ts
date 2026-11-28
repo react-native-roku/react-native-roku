@@ -118,6 +118,12 @@ export const Appearance = Object.freeze({
     };
   },
 });
+export function useColorScheme(): ColorSchemeName {
+  return useSyncExternalStore(
+    (callback) => Appearance.addChangeListener(callback).remove,
+    Appearance.getColorScheme,
+  );
+}
 export const AppState = Object.freeze({
   get currentState(): AppStateStatus | null {
     return system().getSnapshot().appState;
@@ -179,19 +185,39 @@ export const AccessibilityInfo = Object.freeze({
   },
 });
 
+/** The React Native release cohort whose public API this package follows. */
+const reactNativeVersion = Object.freeze({
+  major: 0,
+  minor: 86,
+  patch: 2,
+  prerelease: null as string | null,
+});
+export interface PlatformConstants {
+  readonly isTesting: boolean;
+  readonly reactNativeVersion: typeof reactNativeVersion;
+  /** Roku OS version, present only when the device adapter supplied it. */
+  readonly osVersion?: string;
+}
+// Platform facts must stay readable before a root is mounted (module scope, tests).
+const platformVersion = () => bindings[bindings.length - 1]?.platformVersion;
 export const Platform = Object.freeze({
   OS: "roku" as const,
   isTV: true,
+  isTVOS: false,
+  isVision: false,
+  isTesting: false,
   isPad: false,
-  constants: Object.freeze({}),
-  get Version() {
-    const version = current().platformVersion;
-    if (version == null)
-      throw new RokuHostError(
-        "C01_PLATFORM_VERSION",
-        "Roku firmware version has not been supplied by the device adapter",
-      );
-    return version;
+  get constants(): PlatformConstants {
+    const version = platformVersion();
+    return Object.freeze({
+      isTesting: false,
+      reactNativeVersion,
+      ...(version == null ? {} : { osVersion: String(version) }),
+    });
+  },
+  /** The Roku OS version when the device adapter supplied it, otherwise 0. */
+  get Version(): string | number {
+    return platformVersion() ?? 0;
   },
   select<T>(specifics: { roku?: T; native?: T; default?: T }): T | undefined {
     if (Object.prototype.hasOwnProperty.call(specifics, "roku")) return specifics.roku;
