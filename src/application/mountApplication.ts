@@ -12,6 +12,7 @@ import type { SceneRoot } from "../renderer/SceneRoot";
 import type { SceneGraphPort } from "../scene/sceneGraph.types";
 import type { WebTransport } from "../services/webRuntime";
 import { startupMark } from "../scene/startupTrace";
+import { RokuErrorScreen } from "./errorScreen";
 
 export interface RokuApplicationContent {
   readonly element: ReactNode;
@@ -32,6 +33,13 @@ export interface RokuApplicationOptions<Content extends RokuApplicationContent> 
   createContent(): Content;
   /** Host mode preserves the caller's fetch/global policy. */
   webRuntime?: "portable" | "host";
+  /**
+   * After an uncaught render or native error, show an error screen with a
+   * Reload button instead of a blank screen (the default). A render error
+   * during startup then leaves the application mounted instead of throwing.
+   * Pass false to keep the tree empty and have startup render errors throw.
+   */
+  errorScreen?: boolean;
 }
 
 export interface MountedApplication<
@@ -56,7 +64,30 @@ export function mountApplication<Content extends RokuApplicationContent>(
   let root: SceneRoot | undefined, content: Content | undefined;
   let releaseWeb: (() => void) | undefined, releaseSetup: (() => void) | void;
   let retired = false,
-    disposal: Promise<void> | undefined;
+    disposal: Promise<void> | undefined,
+    showingError = false;
+  const app = () => createElement(Fragment, null, content!.element, createElement(AlertHost));
+  // An uncaught render or native error leaves React with no tree. Show an
+  // error screen instead of a blank one; Reload renders the app again.
+  const onError: NonNullable<RokuApplicationContext["onError"]> = (error, kind) => {
+    context.onError?.(error, kind);
+    if (kind !== "uncaught" || options.errorScreen === false || showingError || retired || !content)
+      return;
+    showingError = true;
+    setTimeout(() => {
+      if (retired) return;
+      root!.render(
+        createElement(RokuErrorScreen, {
+          error,
+          onReload() {
+            if (retired || !showingError) return;
+            showingError = false;
+            root!.render(app());
+          },
+        }),
+      );
+    }, 0);
+  };
   const dispose = (): Promise<void> => {
     if (disposal) return disposal;
     // Publish the transaction before invoking consumer or React cleanup, both
@@ -98,13 +129,18 @@ export function mountApplication<Content extends RokuApplicationContent>(
   };
   try {
     startupMark("root-create-start");
-    root = createNativeRoot(context.scene, { ...context, system, input });
+    root = createNativeRoot(context.scene, { ...context, system, input, onError });
     if (options.webRuntime !== "host") releaseWeb = installWebRuntime(context.webTransport);
     releaseSetup = options.setup?.();
     startupMark("app-load-start");
     content = options.createContent();
     startupMark("render-start");
-    root.render(createElement(Fragment, null, content.element, createElement(AlertHost)));
+    try {
+      root.render(app());
+    } catch (error) {
+      // The error screen replaces a tree that failed to render; the app lives on.
+      if (!showingError) throw error;
+    }
     startupMark("render-returned");
   } catch (error) {
     // Startup remains synchronous. Observe asynchronous cleanup without

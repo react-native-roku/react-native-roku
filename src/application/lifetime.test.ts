@@ -213,6 +213,7 @@ it.each(["setup", "content", "render"] as const)(
     expect(() =>
       mountApplication(f.context, {
         webRuntime: "host",
+        errorScreen: false,
         setup: stage === "setup" ? fail : () => cleanup,
         createContent:
           stage === "content"

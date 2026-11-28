@@ -380,6 +380,17 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
 | Font preparation reports a missing face                   | Check the physical face name and asset path in `fonts.assets`, then map the requested weight and style in `fonts.families`. Run `pnpm run doctor` and rebuild.                                |
 | Bundling reports an unsupported import                    | Use a public React Native entry point and compare the imported API with the [compatibility matrix](compatibility.md). Keep SDK imports in native host code.                                   |
 
+## Errors on the device
+
+When rendering fails with an uncaught error, or a native commit fails (for
+example an unsupported style), the app shows an error screen instead of a blank
+one, as React Native does. A development build shows the message; a production
+build shows only the error code (for example `C03_ROUNDED_SURFACE`). Select
+on Reload renders the app again; Back closes it. The device console (port 8085)
+and `react-native-roku run` report the full error either way. Custom hosts that
+mount with `mountApplication` can pass `errorScreen: false` to keep the old
+behavior, where a render error during startup throws.
+
 ## Launch beacon
 
 Roku measures an app's launch time up to its `AppLaunchComplete` beacon. The

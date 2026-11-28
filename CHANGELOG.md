@@ -58,6 +58,10 @@ sections below give each change in full.
 - A ScrollView, and so a FlatList, scrolls a focused descendant into view, as
   React Native does on Android TV and tvOS. Apps that place the scroll
   themselves keep doing so (see the compatibility notes).
+- An uncaught render or native error shows an error screen with a Reload
+  button instead of a blank screen (the message in development builds, the
+  error code in production). A render error during startup no longer throws
+  out of `mountApplication` unless it is given `errorScreen: false`.
 - `TVFocusGuideView` with `destinations`, `autoFocus`, `trapFocus*` and
   `setDestinations`, as in react-native-tvos.
 - A Modal returns focus to the control that opened it when it closes, and text
