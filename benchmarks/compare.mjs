@@ -27,7 +27,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { buildFixtures, mediaOrigin } from "./fixtures.mjs";
+import { leasePath } from "./navigation/lab.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const lab = join(root, "benchmarks/navigation/lab.mjs");
@@ -106,8 +108,30 @@ async function main() {
     started: new Date().toISOString(),
     steps: {},
   };
-  const timed = async (name, work) => {
+  // The Roku is checked before every device step. When it stops answering, the run waits
+  // for it, then reports the remaining steps as skipped instead of failing each one.
+  const ecp = (path, init) =>
+    fetch(`http://${host}:8060${path}`, { ...init, signal: AbortSignal.timeout(5000) }).then(
+      (response) => response.text(),
+    );
+  const deviceUp = async (patienceMs = 300000) => {
     const begin = Date.now();
+    do {
+      if (/<serial-number>/.test(await ecp("/query/device-info").catch(() => ""))) return true;
+      await sleep(10000);
+    } while (Date.now() - begin < patienceMs);
+    return false;
+  };
+  let unreachable = false;
+  const timed = async (name, work, { device = true } = {}) => {
+    const begin = Date.now();
+    if (device && (unreachable || !(await deviceUp()))) {
+      unreachable = true;
+      summary.steps[name] = { skipped: `The Roku at ${host} stopped answering` };
+      console.log(`${name}: skipped, the Roku stopped answering`);
+      writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
+      return;
+    }
     try {
       summary.steps[name] = { ...(await work()), seconds: Math.round((Date.now() - begin) / 1000) };
     } catch (error) {
@@ -120,20 +144,60 @@ async function main() {
     writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   };
 
-  let fixtures, controlFixtures;
-  await timed("fixtures", async () => {
-    const built = await buildFixtures(candidate, join(out, "candidate"));
-    fixtures = built.output;
-    const result = { candidate: { cached: built.hit, seconds: built.seconds } };
-    if (control) {
-      const controlBuilt = await buildFixtures(control, join(out, "control"), {
-        only: ["shelf", "holdout", "hello-trace"],
-      });
-      controlFixtures = controlBuilt.output;
-      result.control = { cached: controlBuilt.hit, seconds: controlBuilt.seconds };
+  // Preflight: a lock left by a run whose restoration was not verified means the device
+  // state is unknown; a running channel (an instant-resume rollback, say) is closed and
+  // the device left to settle, so the first sideload never lands on it.
+  const serial = /<serial-number>([^<]+)</.exec(
+    await ecp("/query/device-info").catch(() => ""),
+  )?.[1];
+  assert.ok(serial, `The Roku at ${host} does not answer`);
+  const lock = leasePath(process.env.ROKU_LEASE_DIR, serial);
+  if (existsSync(lock)) {
+    const owner = JSON.parse(readFileSync(lock, "utf8"));
+    let alive = true;
+    try {
+      process.kill(owner.pid, 0);
+    } catch {
+      alive = false;
     }
-    return result;
-  });
+    throw Error(
+      alive
+        ? `Another job holds the Roku's lease (pid ${owner.pid})`
+        : `A run whose restoration was not verified left the Roku's lease (run ${owner.runId}). ` +
+            `Check the device, then: node benchmarks/navigation/lab.mjs restore ${rollbackZip} NEW_OUT --recover-run=${owner.runId} --restore-dev`,
+    );
+  }
+  if (
+    !/<(?:state|channel-state)>\s*inactive\s*</i.test(
+      await ecp("/query/app-state/dev").catch(() => ""),
+    )
+  ) {
+    await ecp("/exit-app/dev/true", { method: "POST" }).catch(() => "");
+    for (let i = 0; i < 40; i++) {
+      if (/type="home"/.test(await ecp("/query/active-app").catch(() => ""))) break;
+      await sleep(500);
+    }
+    await sleep(1500);
+  }
+
+  let fixtures, controlFixtures;
+  await timed(
+    "fixtures",
+    async () => {
+      const built = await buildFixtures(candidate, join(out, "candidate"));
+      fixtures = built.output;
+      const result = { candidate: { cached: built.hit, seconds: built.seconds } };
+      if (control) {
+        const controlBuilt = await buildFixtures(control, join(out, "control"), {
+          only: ["shelf", "holdout", "hello-trace"],
+        });
+        controlFixtures = controlBuilt.output;
+        result.control = { cached: controlBuilt.hit, seconds: controlBuilt.seconds };
+      }
+      return result;
+    },
+    { device: false },
+  );
   if (!fixtures) throw Error("Fixtures could not be built; see summary.json");
 
   const retries = [];

@@ -250,7 +250,14 @@ function workspace(t) {
   };
 }
 
-const quick = { pollMs: 5, keyDelayMs: 0, settleMs: 20, timeoutMs: 3000, log: () => {} };
+const quick = {
+  pollMs: 5,
+  keyDelayMs: 0,
+  settleMs: 20,
+  quietMs: 0,
+  timeoutMs: 3000,
+  log: () => {},
+};
 
 test("device smoke sideloads, launches, presses keys, compares the screenshot and restores the rollback channel", async (t) => {
   const files = workspace(t);
@@ -382,7 +389,8 @@ test("device smoke fails before pressing keys when the channel never logs RNR_HO
   });
   assert.equal(report.status, "failed");
   assert.match(report.failures[0], /launch channel: .*RNR_HOST_READY after its first React commit/);
-  assert.deepEqual(roku.state.keys, ["Home"], "Only restoration presses a key");
+  // Restoration closes the channel; Home would suspend an instant-resume channel.
+  assert.deepEqual(roku.state.keys, [], "No key is pressed");
   assert.equal(roku.state.active, "home");
   assert.deepEqual(readdirSync(files.leases), []);
   await assert.rejects(

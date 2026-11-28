@@ -95,7 +95,7 @@ export function batchInstalled(state, html, rollback) {
   );
 }
 
-function leasePath(directory, serial) {
+export function leasePath(directory, serial) {
   assert.match(serial, /^[\da-z-]{8,128}$/i);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const stat = lstatSync(directory);

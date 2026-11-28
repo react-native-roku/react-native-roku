@@ -265,6 +265,9 @@ export async function runDeviceSmoke({
   maxDifferentRatio = defaults.maxDifferentRatio,
   keyDelayMs = defaults.keyDelayMs,
   settleMs = defaults.settleMs,
+  // A launch or sideload that reaches the device while a channel is still starting or
+  // ending can leave it unable to start anything until a reboot; closes wait this long.
+  quietMs = 1500,
   pollMs = defaults.pollMs,
   timeoutMs = defaults.timeoutMs,
   leaseDirectory = process.env.ROKU_LEASE_DIR || join(homedir(), ".roku-leases"),
@@ -339,6 +342,22 @@ export async function runDeviceSmoke({
     }
     await wait(observed, label);
   }
+  const drawn = async () =>
+    /<(?:RenderableNode|Scene|Label|Rectangle|Poster)\b/.test(await client.query("app-ui"));
+  /** Ends a running developer channel and lets the device settle before the next command. */
+  async function closeDev(label) {
+    if (await notDev()) return;
+    await transition(label, () => client.terminate(), notDev);
+    await new Promise((done) => setTimeout(done, quietMs));
+  }
+  /** The installer launches what it installed; let that launch draw before closing it. */
+  async function settleInstallerLaunch(want) {
+    await wait(
+      async () => (await foreground(want)) && (await drawn()),
+      "the installer's own launch to draw",
+      Math.max(timeoutMs, 45000),
+    ).catch(() => log("note the installer's own launch did not draw"));
+  }
 
   let release,
     touched = false,
@@ -380,6 +399,8 @@ export async function runDeviceSmoke({
 
     touched = true;
     await step("sideload channel", async () => {
+      // A running channel, such as an instant-resume rollback, is never replaced while it runs.
+      await closeDev("channel stop before sideload");
       try {
         await client.install(channel.bytes, password);
       } catch (error) {
@@ -393,10 +414,10 @@ export async function runDeviceSmoke({
     });
 
     await step("launch channel", async () => {
-      // Sideloading starts the channel; stop it so the ECP launch is a cold start.
-      await transition("channel stop", () => client.terminate(), notDev).catch(() =>
-        transition("Home before launch", () => client.keypress("Home"), notDev),
-      );
+      // Sideloading starts the channel; stop it once it has drawn, so the ECP
+      // launch is a cold start that does not overlap the installer's launch.
+      await settleInstallerLaunch(channel);
+      await closeDev("channel stop");
       // The channel the installer started may already have logged the ready
       // marker, so only a marker logged after this launch counts.
       const readyLines = () =>
@@ -517,8 +538,12 @@ export async function runDeviceSmoke({
               () => client.launch(),
               () => foreground(original),
             );
-        } else if (!(await notDev()))
-          await transition("return to Home", () => client.keypress("Home"), notDev);
+        } else {
+          // Home would suspend an instant-resume rollback; a later sideload over a
+          // suspended channel could stop the device starting anything.
+          if (original) await settleInstallerLaunch(original);
+          await closeDev("return to Home");
+        }
         restored = true;
         report.restoration = {
           rollback: Boolean(original),
