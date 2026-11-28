@@ -16,7 +16,11 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { packageRoot } from "../build/index.mjs";
-import { prepareQualificationRun, removeLaneDependencies } from "./qualificationRun.mjs";
+import {
+  assertQualificationSpace,
+  prepareQualificationRun,
+  removeLaneDependencies,
+} from "./qualificationRun.mjs";
 
 export const qualificationLanes = [
   ["qualify-consumer.mjs", "consumer-proof.json"],
@@ -369,6 +373,8 @@ export function qualifyPackage(argv = process.argv.slice(2)) {
       lanes: qualificationLanes.map(([script, proof]) => ({ script: "scripts/" + script, proof })),
     };
   for (const [script, proofName] of qualificationLanes) {
+    // Earlier lanes' evidence stays on disk, so check the room for each lane.
+    assertQualificationSpace({ projectRoot: packageRoot, before: script });
     const result = spawnSync(process.execPath, [resolve(packageRoot, "scripts", script)], {
       cwd: packageRoot,
       encoding: "utf8",

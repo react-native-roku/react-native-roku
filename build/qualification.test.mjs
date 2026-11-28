@@ -341,3 +341,13 @@ test("a newly anchored passed summary cannot conceal omitted retained consumer p
     rmSync(f.root, { recursive: true, force: true });
   }
 });
+
+test("the packed check names the lane it lacks disk space for", async () => {
+  const { assertQualificationSpace } = await import("../scripts/qualificationRun.mjs");
+  const statfs = (gib) => () => ({ bavail: gib * 1024, bsize: 1024 ** 2 });
+  assert.doesNotThrow(() => assertQualificationSpace({ statfs: statfs(3) }));
+  assert.throws(
+    () => assertQualificationSpace({ before: "qualify-fast-refresh.mjs", statfs: statfs(0.5) }),
+    /needs 2 GiB free before qualify-fast-refresh\.mjs; 0\.5 GiB is available/,
+  );
+});

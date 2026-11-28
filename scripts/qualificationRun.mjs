@@ -16,15 +16,7 @@ const SESSION = "RNR_QUALIFICATION_RUN";
  */
 export function prepareQualificationRun({ projectRoot, label = "qualification" } = {}) {
   if (process.env[SESSION]) return process.env[SESSION];
-  const minimum = Number(process.env.RNR_QUALIFICATION_MIN_FREE_GIB ?? 2);
-  if (!(minimum >= 0)) throw Error("RNR_QUALIFICATION_MIN_FREE_GIB must be a non-negative number");
-  const { bavail, bsize } = statfsSync(resolve(projectRoot ?? "."));
-  const available = (bavail * bsize) / GIB;
-  if (available < minimum)
-    throw Error(
-      `Qualification needs ${minimum} GiB free; ${available.toFixed(1)} GiB is available. ` +
-        "Free space or set RNR_QUALIFICATION_MIN_FREE_GIB.",
-    );
+  assertQualificationSpace({ projectRoot });
   // Use the canonical path: on macOS the temp folder is reached through the
   // /var -> /private/var symlink, and tools disagree about which form to report.
   const directory = realpathSync(mkdtempSync(join(tmpdir(), `rnr-${label}-`)));
@@ -36,6 +28,25 @@ export function prepareQualificationRun({ projectRoot, label = "qualification" }
     else console.error(`Qualification scratch kept at ${directory}`);
   });
   return directory;
+}
+
+/**
+ * Throws unless the disk holding `projectRoot` has room for one lane (default
+ * 2 GiB, override with RNR_QUALIFICATION_MIN_FREE_GIB). `before` names the lane
+ * in the message. The packed check keeps each lane's evidence until the end, so
+ * it calls this before every lane, not only once.
+ */
+export function assertQualificationSpace({ projectRoot, before, statfs = statfsSync } = {}) {
+  const minimum = Number(process.env.RNR_QUALIFICATION_MIN_FREE_GIB ?? 2);
+  if (!(minimum >= 0)) throw Error("RNR_QUALIFICATION_MIN_FREE_GIB must be a non-negative number");
+  const { bavail, bsize } = statfs(resolve(projectRoot ?? "."));
+  const available = (bavail * bsize) / GIB;
+  if (available < minimum)
+    throw Error(
+      `Qualification needs ${minimum} GiB free${before ? ` before ${before}` : ""}; ` +
+        `${available.toFixed(1)} GiB is available. ` +
+        "Free space or set RNR_QUALIFICATION_MIN_FREE_GIB.",
+    );
 }
 
 /** Remove reinstallable `node_modules` trees from a finished lane's workspace. */
