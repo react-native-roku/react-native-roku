@@ -13,14 +13,17 @@ Branch `stable/1.0`, November 28, 2026. Device results are from one Roku Ultra
 [stability report](../benchmarks/navigation/results/2026-11-28-stability/README.md)
 and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-path/README.md).
 
-- Host: `pnpm check:fast` (1,633 unit tests, 210 build tests and the
-  navigation suites), and the packed qualification lanes: consumer, SDK,
-  development, Metro, Metro development, fast refresh and core UI parity.
-  `pnpm release:prepare` classifies 64 exports (16 stable, 29 experimental,
-  19 internal).
-- Device gates on the minified, lowered build: smoke, image catalog, settings,
-  settings storage and the deep long route all pass (storage and deep long
-  each after one reboot when the lab runner's own relaunch froze the device).
+- Release candidate `8a90777` (archive SHA-256 `327dc5e1…`): `pnpm check:fast`
+  (1,633 unit tests, 211 build tests and the navigation suites) and every
+  packed qualification lane (consumer, SDK, development, Metro, Metro
+  development, fast refresh, core UI parity) pass; `pnpm release:prepare`
+  classifies 64 exports (16 stable, 29 experimental, 19 internal) with no API
+  failures, and its only blocker is the release tag.
+- Device gates on that candidate: smoke, image catalog, settings, settings
+  storage and the deep long route all pass (images, storage and deep long each
+  after one reboot, when the lab runner's own relaunch froze the device), and
+  the physical clipping check on the same archive passed all 24 corner
+  observations.
 - Timing against the previous champion: the plain catalog shelf completes its
   focus moves in the same time (33.4 against 33.6 ms with the title, 6.7
   against 6.4 ms to the first swap), and the holdout screen's median move
@@ -88,10 +91,10 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
 3. **Tag.** Tag the reviewed commit `v<version>` and run `pnpm release:check`.
 4. **Run `release.yml`** on the tag, then build the device app from that
    archive, pass the navigation journey and the physical clipping check, then
-   stage and approve. The clipping check passed on a development pack of this
-   branch (archive `e80b70ed`, all 24 corner observations); the receipt the
-   workflow takes must come from the tagged release archive, so it has to be
-   run again on that archive.
+   stage and approve. The clipping check passed on the release candidate's
+   archive (`8a90777`, `327dc5e1…`, all 24 corner observations); the receipt
+   the workflow takes must come from the tagged release archive, so it has to
+   be run again on that archive.
 5. **Release notes.** Copy the known limitations below, and say that the
    adapters listed as experimental are host-tested only.
 
