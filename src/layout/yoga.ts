@@ -1,3 +1,4 @@
+import { startupMark } from "../scene/startupTrace";
 import loadYoga from "./yogaAssembly.mjs";
 
 /**
@@ -85,7 +86,9 @@ interface YogaLibrary {
   MeasureCallback: { implement(methods: { measure: YogaMeasure }): unknown };
 }
 
+startupMark("yoga-load-start");
 const lib = loadYoga() as unknown as YogaLibrary;
+startupMark("yoga-load-end");
 
 /** Sets a node's measure function through an embind callback, which Yoga owns. */
 export function setMeasureFunc(node: YogaNode, measure: YogaMeasure): void {

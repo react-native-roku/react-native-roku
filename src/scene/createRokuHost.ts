@@ -22,6 +22,7 @@ import { createSecureTextSockets } from "./SdkSecureTextSocket";
 import { SdkTextEntry } from "./SdkTextEntry";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
+import { startupMark } from "./startupTrace";
 import { NativeSystemState, type SystemSnapshot } from "../react-native/NativeSystemState";
 
 export type {
@@ -36,6 +37,7 @@ import type { RokuHostOptions, MountedRokuApplication, RokuHostPhase } from "../
 /** Call inside an SDK defineAnchorNode callback. The consumer keeps its literal
  * anchor/Scene names, application composition and packaged asset configuration. */
 export function createRokuHost(options: RokuHostOptions): JSX.Element {
+  startupMark("host-create");
   const names = options.components;
   if (
     names.TextRasterTask !== "RNRTextRasterTask" ||
@@ -140,12 +142,15 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       if (failures.length) throw failures[0];
     })());
   onMount(() => {
+    startupMark("on-mount");
     void createSdkDeviceServices({ namespace: options.storageNamespace })
       .then(async (services) => {
+        startupMark("services");
         if (disposed) return;
         const device = getDeviceInfo();
         try {
           const facts = await deviceFacts.probe({ video: [], audio: [] });
+          startupMark("facts");
           if (disposed) return;
           const timeZone = (facts as { timeZone?: unknown } | null)?.timeZone;
           if (typeof timeZone === "string" && timeZone.trim()) system.publish({ timeZone });
@@ -161,6 +166,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         textRaster = new TextRasterCache(
           new SdkTextRasterTransport(raster, options.fonts.assets, services.randomUUID()),
         );
+        startupMark("mount-start");
         application = options.mount({
           scene,
           system,
@@ -182,7 +188,9 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           },
           viewport: options.viewport,
         });
+        startupMark("mount-returned");
         await application.whenCommitted();
+        startupMark("committed");
         if (disposed) return;
         // Roku measures launch time to this beacon; the first committed screen is on display.
         if (options.launchCompleteBeacon !== false) {

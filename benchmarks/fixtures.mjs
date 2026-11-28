@@ -49,7 +49,13 @@ export const fixtures = {
   holdout: {
     command: (tgz, dir) => ["node", ["benchmarks/navigation/holdout/prepare.mjs", tgz, dir]],
   },
-  hello: { nested: ["dist/roku-app.zip"] },
+  hello: { nested: ["dist/roku-app.zip"], starter: true },
+  // The starter with the host's startup phase markers (src/scene/startupTrace.ts).
+  "hello-trace": {
+    nested: ["dist/roku-app.zip"],
+    starter: true,
+    env: { RNR_STARTUP_TRACE: "1" },
+  },
   images: {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "images"]],
   },
@@ -121,8 +127,8 @@ function run(program, args, env, log) {
 
 async function buildOne(name, tgz, dir, logs) {
   const log = join(logs, name + ".log");
-  if (name === "hello") {
-    const tool = join(dirname(dir), "hello-tool");
+  if (fixtures[name].starter) {
+    const tool = join(dirname(dir), name + "-tool");
     mkdirSync(tool, { recursive: true });
     execFileSync("tar", ["-xzf", tgz, "-C", tool]);
     await run(
@@ -134,7 +140,10 @@ async function buildOne(name, tgz, dir, logs) {
     for (const step of ["install", "build"])
       await new Promise((resolvePromise, reject) => {
         const out = [];
-        const child = spawn("pnpm", [step], { cwd: dir });
+        const child = spawn("pnpm", [step], {
+          cwd: dir,
+          env: { ...process.env, ...fixtures[name].env },
+        });
         child.stdout.on("data", (chunk) => out.push(chunk));
         child.stderr.on("data", (chunk) => out.push(chunk));
         child.once("error", reject);
@@ -142,7 +151,7 @@ async function buildOne(name, tgz, dir, logs) {
           writeFileSync(log + "." + step, Buffer.concat(out));
           code === 0
             ? resolvePromise()
-            : reject(Error(`pnpm ${step} for hello exited ${code}; see ${log}.${step}`));
+            : reject(Error(`pnpm ${step} for ${name} exited ${code}; see ${log}.${step}`));
         });
       });
     return;

@@ -206,6 +206,40 @@ Longer, measured device sessions use the navigation lab and the clipping test.
 They take a rollback ZIP and the shared lease like the smoke, and keep raw
 evidence for later scoring.
 
+#### Qualify a candidate in one command
+
+```sh
+pnpm pack --out "$RUN/candidate.tgz"
+node benchmarks/compare.mjs --candidate="$RUN/candidate.tgz" --control="$CONTROL_TGZ" \
+  --rollback="$ROLLBACK_ZIP" --out="$RUN/qualification" --processor="$TRACE_PROCESSOR"
+```
+
+`compare.mjs` builds the fixtures, then runs, in one lab batch: the device
+gates (starter smoke, image catalog, settings, saved settings across a cold
+launch, the 64-card deep route), the focus A/B against the control (the shelf
+eight times and the holdout FlatList four times, alternating C B B C), cold
+starts of both starters and the video journey. `--skip=gates,ab,startup,video`
+leaves steps out; without `--control` there is no A/B. It writes
+`summary.json` and `summary.md`, with each step's time. A run that fails
+because the Roku stopped starting channels is retried once after a reboot,
+and the retry is listed.
+
+- `benchmarks/fixtures.mjs RUNTIME.tgz OUT` builds the device fixtures at
+  once and keeps only what device runs read (ZIPs and their input records),
+  cached under `.local/fixture-cache` by archive and fixture sources.
+- `benchmarks/startup.mjs OUT LAUNCHES label=zip …` compares cold starts from
+  Home with Back exits: Roku's `AppLaunchComplete` and `AppLaunchChainComplete`
+  beacons and `Main` to host ready (after the first React commit), from one
+  console capture. A channel built with `RNR_STARTUP_TRACE=1` (the
+  `hello-trace` fixture) also logs the host's startup phases.
+- `benchmarks/media` holds the video journey; see its README.
+
+In a batch (`lab.mjs … --batch`) a fixture stays installed between launches and
+uploads only when its ZIP changes; `lab.mjs restore ROLLBACK_ZIP OUT` reinstalls
+the rollback once at the end and closes it rather than pressing Home. A rollback
+built with instant resume is suspended by Home, and a sideload over a suspended
+channel can leave the Roku unable to start anything until a reboot.
+
 #### Prepare consumers from an archive
 
 Set `RUN` to a new private directory first.

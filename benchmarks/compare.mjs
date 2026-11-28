@@ -127,7 +127,7 @@ async function main() {
     const result = { candidate: { cached: built.hit, seconds: built.seconds } };
     if (control) {
       const controlBuilt = await buildFixtures(control, join(out, "control"), {
-        only: ["shelf", "holdout", "hello"],
+        only: ["shelf", "holdout", "hello-trace"],
       });
       controlFixtures = controlBuilt.output;
       result.control = { cached: controlBuilt.hit, seconds: controlBuilt.seconds };
@@ -237,9 +237,9 @@ async function main() {
 
   if (!skip.has("startup"))
     await timed("startup", async () => {
-      const apps = [`candidate=${join(fixtures, "hello/dist/roku-app.zip")}`];
+      const apps = [`candidate=${join(fixtures, "hello-trace/dist/roku-app.zip")}`];
       if (controlFixtures)
-        apps.unshift(`control=${join(controlFixtures, "hello/dist/roku-app.zip")}`);
+        apps.unshift(`control=${join(controlFixtures, "hello-trace/dist/roku-app.zip")}`);
       const dir = join(out, "startup");
       const code = await run(
         "node",

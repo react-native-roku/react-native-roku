@@ -10,6 +10,7 @@ import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 import type { SceneRoot } from "../renderer/SceneRoot";
 import type { SceneGraphPort } from "../scene/sceneGraph.types";
 import type { WebTransport } from "../services/webRuntime";
+import { startupMark } from "../scene/startupTrace";
 
 export interface RokuApplicationContent {
   readonly element: ReactNode;
@@ -94,11 +95,15 @@ export function mountApplication<Content extends RokuApplicationContent>(
     return disposal;
   };
   try {
+    startupMark("root-create-start");
     root = createNativeRoot(context.scene, { ...context, system, input });
     if (options.webRuntime !== "host") releaseWeb = installWebRuntime(context.webTransport);
     releaseSetup = options.setup?.();
+    startupMark("app-load-start");
     content = options.createContent();
+    startupMark("render-start");
     root.render(content.element);
+    startupMark("render-returned");
   } catch (error) {
     // Startup remains synchronous. Observe asynchronous cleanup without
     // replacing the allocation/setup/content/render error that the caller sees.
