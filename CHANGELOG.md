@@ -42,7 +42,7 @@ sections below give each change in full.
   `"reactCompiler": false` in `roku.config.json` to opt out. Metro apps add the
   plugin to their own Babel config (see the getting-started guide).
 - `react-native-roku run [--device <ip>] [--profile=production|development]
-  [--no-build] [--reboot] [--logs]` builds the channel, sideloads it on a Roku in
+[--no-build] [--reboot] [--logs]` builds the channel, sideloads it on a Roku in
   developer mode, lets the installer launch it and confirms the app is the
   active app and has drawn (up to 45 s), then prints `Running in 6.8 s.` or one
   JSON object when piped. It reads the installer page for the ZIP's MD5 when
