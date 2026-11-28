@@ -996,7 +996,10 @@ instances, while `nativeEvent.target` retains the numeric tag. Propagation can
 be stopped; a focus command does not synthesize an event. Portalled modal controls
 use their mounted ancestry, leaving background scroll hosts untouched. This is
 a bounded focus-event adapter, not complete React synthetic-event support.
-Consumers retain focus topology. As on Android TV and tvOS, a ScrollView (and
+When a Modal closes, focus returns to the control that had it when the modal
+opened, as a dialog does on Android TV and tvOS, unless `onDismiss` or the app
+moved focus first, focus is already outside the modal, or that control has
+unmounted. Consumers retain focus topology. As on Android TV and tvOS, a ScrollView (and
 so a FlatList) scrolls a focused descendant into view with the smallest move
 that shows all of it, or its start when it is larger than the viewport. It
 leaves the offset alone when `scrollEnabled` is false, when a focus handler

@@ -4,6 +4,7 @@ import { BackHandler } from "./environment";
 import { Animated, Easing } from "../animation/legacyAnimated";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { AccessibilityProps } from "./accessibility";
+import type { NativeFocusEvent } from "./focusEvents";
 let sequence = 0;
 interface ModalProps extends AccessibilityProps {
   readonly children?: ReactNode;
@@ -32,6 +33,9 @@ export function Modal({
     [progress] = useState(() => new Animated.Value(animationType === "none" ? 1 : 0));
   const callbacks = useRef({ onShow, onRequestClose, onDismiss });
   const presentation = useRef(0);
+  // The last control focused inside this modal, to tell whether focus is still
+  // inside when it closes.
+  const focusedInside = useRef<string | null>(null);
   callbacks.current = { onShow, onRequestClose, onDismiss };
   // A newly presented sibling belongs above already presented siblings.
   // Adjust this component's state before reconciling its portal children so
@@ -51,6 +55,10 @@ export function Modal({
   useEffect(() => {
     if (!mounted) return;
     presentation.current++;
+    // Like a dialog on Android TV and tvOS, closing returns focus to the
+    // control that had it when the modal opened.
+    const returnTo = host.input?.focusedID ?? null;
+    focusedInside.current = null;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       // Effect registration order can differ from paint order. The presented
       // portal keeps Back when a dialog inside it isolates accessibility or
@@ -71,7 +79,21 @@ export function Modal({
       const generation = ++presentation.current;
       void host.whenCommitted().then(
         () => {
-          if (presentation.current === generation) callbacks.current.onDismiss?.();
+          if (presentation.current !== generation) return;
+          callbacks.current.onDismiss?.();
+          const input = host.input,
+            focused = input?.focusedID ?? null;
+          // Leave focus that onDismiss or the app already moved, or that is
+          // still on a control outside the modal.
+          if (
+            !host.active ||
+            !input ||
+            !returnTo ||
+            input.focusRequestPending ||
+            (focused !== null && focused !== focusedInside.current && host.placement(focused))
+          )
+            return;
+          host.placement(returnTo)?.view?.requestTVFocus();
         },
         () => {},
       );
@@ -116,6 +138,9 @@ export function Modal({
           {
             ...accessibility,
             nativeID: modalID,
+            onFocusCapture: (event: NativeFocusEvent) => {
+              focusedInside.current = event.target.nativeID;
+            },
             accessibilityViewIsModal: true,
             "aria-modal": true,
             style: {
