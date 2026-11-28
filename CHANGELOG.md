@@ -58,6 +58,11 @@ sections below give each change in full.
 - A ScrollView, and so a FlatList, scrolls a focused descendant into view, as
   React Native does on Android TV and tvOS. Apps that place the scroll
   themselves keep doing so (see the compatibility notes).
+- `TVFocusGuideView` with `destinations`, `autoFocus`, `trapFocus*` and
+  `setDestinations`, as in react-native-tvos.
+- A Modal returns focus to the control that opened it when it closes, and text
+  asking for a weight or italic the font configuration lacks draws with the
+  nearest real face instead of failing.
 - Small React Native APIs so ordinary app code runs unmodified:
   `StatusBar`, `KeyboardAvoidingView`, `Button`, `Alert` (a focusable dialog),
   `Linking`, `LogBox`, `Vibration`, `I18nManager`, `TVEventControl`,

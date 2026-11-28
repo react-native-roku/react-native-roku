@@ -136,6 +136,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       dispatchNativeFocus(committed.placements, id, focused, () => !lifetime.retired);
     },
     requestFocus: focus.requestFocus,
+    registerFocusGuide: focus.registerFocusGuide,
     announceFocus(id) {
       announcer.speak(id);
     },

@@ -31,6 +31,17 @@ import type { RasterLeases } from "./textRasters";
 
 declare const __DEV__: boolean;
 
+/** What a TVFocusGuideView tells directional navigation, read when a key arrives. */
+export interface FocusGuide {
+  /** Placement IDs focus entering the guide goes to, first enabled one wins. */
+  destinations(): readonly string[];
+  /** Entering focus returns to the descendant that last had it. */
+  readonly autoFocus: boolean;
+  /** Directions in which focus cannot leave the guide. */
+  trapped(direction: FocusDirection): boolean;
+  lastFocused(): string | undefined;
+}
+
 export interface FocusContext {
   readonly port: SceneGraphPort;
   readonly options: NativeRootOptions;
@@ -63,6 +74,78 @@ export function createFocusRequests(context: FocusContext) {
    * to present, until a commit shows whether a Text changed with it. */
   let titleWatch: string | undefined;
   const deferred = new Set<() => void>();
+  const guides = new Map<string, FocusGuide>();
+  const enabled = (id: string) => options.input?.isTargetEnabled(id) === true;
+  /** Whether `id` is `ancestor` or placed inside it. */
+  const within = (id: string, ancestor: string) => {
+    const seen = new Set<string>();
+    for (
+      let at: string | undefined = id;
+      at !== undefined && !seen.has(at);
+      at = committed.placements.get(at)?.parentID
+    ) {
+      if (at === ancestor) return true;
+      seen.add(at);
+    }
+    return false;
+  };
+  /** Guides containing `id`, innermost first. */
+  const guidesOf = (id: string) => {
+    const result: string[] = [];
+    const seen = new Set<string>();
+    for (
+      let at: string | undefined = id;
+      at !== undefined && !seen.has(at);
+      at = committed.placements.get(at)?.parentID
+    ) {
+      if (guides.has(at)) result.push(at);
+      seen.add(at);
+    }
+    return result;
+  };
+  /** Where focus entering guide `guide` from `origin` lands: a destination, the
+   * descendant that last had focus, or the nearest focusable descendant. */
+  const entry = (guide: string, origin: string, direction: FocusDirection) => {
+    const state = guides.get(guide)!;
+    const destination = state
+      .destinations()
+      .find((candidate) => candidate !== origin && enabled(candidate));
+    if (destination) return destination;
+    const last = state.autoFocus ? state.lastFocused() : undefined;
+    if (last && last !== origin && enabled(last) && within(last, guide)) return last;
+    const placement = committed.placements.get(origin);
+    return placement
+      ? directionalFocusTarget(
+          placement.global,
+          direction,
+          committed.placements,
+          (candidate) => candidate !== origin && enabled(candidate) && within(candidate, guide),
+        )
+      : undefined;
+  };
+  /** A guide whose own region takes a spatial move: one with somewhere to send it. */
+  const catches = (id: string) => {
+    const guide = guides.get(id);
+    if (!guide) return false;
+    const last = guide.autoFocus ? guide.lastFocused() : undefined;
+    return guide.destinations().some(enabled) || (last !== undefined && enabled(last));
+  };
+  /** Applies TVFocusGuideView rules to a spatial move from `id` that found `target`. */
+  const guided = (id: string, direction: FocusDirection, target: string | undefined) => {
+    if (!guides.size) return target;
+    // Focus entering a guide from outside goes where the guide says; the
+    // outermost guide entered decides.
+    if (target !== undefined) {
+      const entered = guidesOf(target).filter((guide) => !within(id, guide));
+      const outermost = entered.at(-1);
+      if (outermost !== undefined) target = entry(outermost, id, direction);
+    }
+    // A trapped direction keeps focus inside the guide.
+    for (const guide of guidesOf(id))
+      if (guides.get(guide)!.trapped(direction) && (target === undefined || !within(target, guide)))
+        return id;
+    return target;
+  };
 
   /** The card a directional key would move focus to, and whether the key is
    * handled at all. It requests nothing. */
@@ -76,12 +159,20 @@ export function createFocusRequests(context: FocusContext) {
     if (tag === null) return { handled: true };
     if (tag === undefined) {
       if (!placement) return { handled: false };
-      const target = directionalFocusTarget(
-        placement.global,
+      // An empty guide region can catch a move too, when it has somewhere to send it.
+      const target = guided(
+        id,
         direction,
-        committed.placements,
-        (candidate) => candidate !== id && options.input?.isTargetEnabled(candidate) === true,
+        directionalFocusTarget(
+          placement.global,
+          direction,
+          committed.placements,
+          (candidate) =>
+            candidate !== id &&
+            (enabled(candidate) || (catches(candidate) && !within(id, candidate))),
+        ),
       );
+      if (target === id) return { handled: true };
       return target ? { handled: true, target } : { handled: false };
     }
     const target = committed.placedTags.get(tag);
@@ -170,6 +261,13 @@ export function createFocusRequests(context: FocusContext) {
 
   return {
     requestFocus,
+    /** Register a TVFocusGuideView's rules for directional moves. */
+    registerFocusGuide(id: string, guide: FocusGuide): () => void {
+      guides.set(id, guide);
+      return () => {
+        if (guides.get(id) === guide) guides.delete(id);
+      };
+    },
     /** Supersede every pending request, for input cancellation or suspension. */
     fence() {
       prefetch.cancel();

@@ -236,6 +236,18 @@ actual Chromium checks the pinned web manager's Escape routing separately.
 The packed SDK/Canvas fixture verifies visible sibling layering and Back cleanup.
 These are host lifetimes; native modal ordering remains device-pending.
 
+## TVFocusGuideView
+
+`TVFocusGuideView` follows react-native-tvos on Roku's JavaScript directional
+navigation. A spatial move into the guide's region goes to the first mounted,
+focusable entry of `destinations` (handles or refs; `setDestinations` on its
+ref replaces them), or with `autoFocus` back to the descendant that last had
+focus, otherwise to the nearest focusable descendant. An empty guide with
+destinations catches moves into its area, which is how tvOS layouts bridge
+gaps between rows. `trapFocusUp`, `trapFocusDown`, `trapFocusLeft` and
+`trapFocusRight` keep focus from leaving in that direction. Explicit
+`nextFocus*` links are not changed, and `safePadding` is accepted and ignored.
+
 ## Everyday React Native APIs
 
 These small `react-native` APIs exist so ordinary app code runs unmodified. They
@@ -1070,10 +1082,9 @@ Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn` and
 
 ### Unsupported core components
 
-`VirtualizedList`, `Switch`, `StatusBar` and `KeyboardAvoidingView` remain
-importable so interop libraries can register them, but rendering one fails with
-a message that suggests an alternative: FlatList, a Pressable toggle, nothing,
-or a plain View.
+`VirtualizedList` and `Switch` remain importable so interop libraries can
+register them, but rendering one fails with a message that suggests an
+alternative: FlatList or a Pressable toggle.
 
 ## Windowed collections
 

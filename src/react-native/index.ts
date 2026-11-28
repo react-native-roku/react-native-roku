@@ -53,6 +53,8 @@ export { Linking } from "./linking";
 export type { LinkingSubscription } from "./linking";
 export { useAnimatedValue } from "./useAnimatedValue";
 export { Alert } from "./alert";
+export { TVFocusGuideView } from "./tvFocusGuide";
+export type { TVFocusGuideViewProps, TVFocusGuideViewHandle } from "./tvFocusGuide";
 export type { AlertButton, AlertOptions } from "./alert";
 export {
   Platform,
