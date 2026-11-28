@@ -200,7 +200,9 @@ try {
     env: { ...process.env, CI: "1", ROKU_DEV_PORT: String(occupied.address().port) },
   });
   assert.equal(failure.status, 1, failure.stdout + failure.stderr);
-  assert.match(failure.stderr, /EADDRINUSE/);
+  // The CLI reports a busy port in one line that names the port and the ways to change it.
+  assert.match(failure.stderr, /^Error: Port \d+ is already in use\..*ROKU_DEV_PORT/m);
+  assert.doesNotMatch(failure.stderr, /\n\s+at /, "A busy port must not print a stack trace");
   assert.deepEqual(
     readdirSync(resolve(consumer, ".roku/dev")),
     [],
