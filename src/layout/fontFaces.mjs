@@ -50,9 +50,9 @@ export function prepareFontFamilies(assets, families = {}) {
  * heavier; below 400 lighter, then heavier; above 500 heavier, then lighter.
  */
 export function nearestFontWeight(requested, declared) {
+  if (declared.includes(requested)) return requested;
   const weight = Number(requested),
     weights = declared.map(Number).sort((a, b) => a - b);
-  if (weights.includes(weight)) return String(weight);
   const lighter = weights.filter((value) => value < weight).reverse(),
     heavier = weights.filter((value) => value > weight);
   const order =
@@ -97,6 +97,9 @@ export function fontFaceFamily(family, style, assets, families) {
   if (slant !== "normal" && slant !== "italic")
     fail("C04_FONT_STYLE", "Only configured normal and italic faces are admitted");
   if (Object.hasOwn(families, family)) {
+    // Text layout asks on every measurement: a declared face is one lookup.
+    const exact = families[family][slant]?.[weight];
+    if (exact) return exact;
     // A missing weight or italic uses the nearest real face, as browsers and
     // Android do; faces are never synthesized.
     const selected = groupFace(families[family], slant, weight);
