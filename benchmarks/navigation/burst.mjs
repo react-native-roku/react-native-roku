@@ -11,7 +11,9 @@ const host = process.env.ROKU_BENCHMARK_HOST;
 const spacingMs = Number(process.env.ROKU_BURST_SPACING_MS ?? "42");
 assert(Number.isFinite(spacingMs) && spacingMs >= 35 && spacingMs <= 100);
 assert.ok(
-  ["catalog", "catalog-ideal", "catalog-presented"].includes(process.env.ROKU_SHELF_WORKLOAD ?? ""),
+  ["catalog", "catalog-ideal", "catalog-presented", "catalog-scale"].includes(
+    process.env.ROKU_SHELF_WORKLOAD ?? "",
+  ),
 );
 mkdirSync(output, { mode: 0o700 });
 const { client: send, sha256 } = await fixture(zip, receiptPath, host);

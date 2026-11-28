@@ -4,7 +4,15 @@ import type { ElementRef } from "react";
 import Catalog from "./CatalogScreen";
 import CatalogIdeal from "./CatalogIdealScreen";
 import CatalogPresented from "./CatalogPresentedScreen";
-import { activation, catalog, catalogIdeal, catalogPresented, marks } from "./shelfMode";
+import CatalogScale from "./CatalogScaleScreen";
+import {
+  activation,
+  catalog,
+  catalogIdeal,
+  catalogPresented,
+  catalogScale,
+  marks,
+} from "./shelfMode";
 import { mark } from "./shelfTrace";
 import {
   cardColor,
@@ -118,5 +126,7 @@ export default catalog
     ? CatalogIdeal
     : catalogPresented
       ? CatalogPresented
-      : Catalog
+      : catalogScale
+        ? CatalogScale
+        : Catalog
   : Shelf;

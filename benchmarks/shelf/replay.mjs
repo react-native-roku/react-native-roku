@@ -165,7 +165,7 @@ try {
   if (cohort === "journey") {
     phase = "scroll catalog";
     assert.ok(
-      ["catalog", "catalog-ideal", "catalog-presented"].includes(
+      ["catalog", "catalog-ideal", "catalog-presented", "catalog-scale"].includes(
         process.env.ROKU_SHELF_WORKLOAD ?? "",
       ),
     );

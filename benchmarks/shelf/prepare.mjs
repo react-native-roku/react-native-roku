@@ -24,7 +24,10 @@ const fontSha256 = "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08e
 const catalogIdeal = process.env.ROKU_SHELF_WORKLOAD === "catalog-ideal";
 // "catalog-presented" is the same screen with early focus presentation opted in.
 const catalogPresented = process.env.ROKU_SHELF_WORKLOAD === "catalog-presented";
-const catalog = catalogIdeal || catalogPresented || process.env.ROKU_SHELF_WORKLOAD === "catalog";
+// "catalog-scale" is the plain catalog whose cards also grow when focused.
+const catalogScale = process.env.ROKU_SHELF_WORKLOAD === "catalog-scale";
+const catalog =
+  catalogIdeal || catalogPresented || catalogScale || process.env.ROKU_SHELF_WORKLOAD === "catalog";
 const marks = process.env.ROKU_SHELF_MARKS === "1";
 const activation = process.env.ROKU_SHELF_ACTIVATION === "1";
 const fullTitles = mode === "solid-full";
@@ -37,6 +40,10 @@ assert.ok(
   !catalogPresented || mode === "react" || mode === "host",
   "The catalog-presented workload is a React Native screen: use the react or host mode",
 );
+assert.ok(
+  !catalogScale || mode === "react" || mode === "host",
+  "The catalog-scale workload is a React Native screen: use the react or host mode",
+);
 const projects =
   mode === "build" ? ["react", "solid"] : fullTitles ? ["react", "solid-full"] : ["react"];
 const buildProjects = fullTitles ? ["solid-full"] : projects;
@@ -48,7 +55,7 @@ for (const name of projects) {
   copyFileSync(join(root, "diagnostic/marker.ts"), join(cwd, "src/shelfTrace.ts"));
   writeFileSync(
     join(cwd, "src/shelfMode.ts"),
-    `export const marks = ${marks};\nexport const activation = ${activation};\nexport const catalog = ${catalog};\nexport const catalogIdeal = ${catalogIdeal};\nexport const catalogPresented = ${catalogPresented};\n`,
+    `export const marks = ${marks};\nexport const activation = ${activation};\nexport const catalog = ${catalog};\nexport const catalogIdeal = ${catalogIdeal};\nexport const catalogPresented = ${catalogPresented};\nexport const catalogScale = ${catalogScale};\n`,
   );
   if (name === "solid-full") {
     writeFileSync(
@@ -106,6 +113,7 @@ writeFileSync(
       catalog,
       ...(catalogIdeal && { catalogIdeal }),
       ...(catalogPresented && { catalogPresented }),
+      ...(catalogScale && { catalogScale }),
       ...(fullTitles && { solidReference: "full-title-v2" }),
       fixtureSha256: hash(readFileSync(join(root, "shared/shelf.ts"))),
     },

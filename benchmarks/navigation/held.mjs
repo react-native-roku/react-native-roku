@@ -26,7 +26,7 @@ export async function holdRight(edge, durationMs, delay = wait, injectedRepeats 
 
 async function run(zip, receipt, output) {
   assert.ok(
-    ["catalog", "catalog-ideal", "catalog-presented"].includes(
+    ["catalog", "catalog-ideal", "catalog-presented", "catalog-scale"].includes(
       process.env.ROKU_SHELF_WORKLOAD ?? "",
     ),
   );

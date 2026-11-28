@@ -98,6 +98,10 @@ text } }` moves a title with focus, and the highlight colors are read from the
   style function exactly as before. See the
   [guide](docs/tv-focus-performance.md#hints-in-a-development-build).
 
+- The shelf benchmark has a `catalog-scale` workload (React only): the plain
+  catalog whose card style also scales the focused card by 1.06, to measure the
+  automatic early presentation of a color and scale highlight.
+
 - Early focus presentation (`tvFocusPresentation`) now also writes the
   new title of a wrapping label: one with a fixed width and automatic height,
   alone in the flow of a fixed-size box. The renderer lays the new text out

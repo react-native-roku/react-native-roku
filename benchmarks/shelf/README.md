@@ -102,6 +102,18 @@ commit will. `catalogPresented.test.ts` drives the plain and presented screens
 through the same journey and requires the same native tree after every move.
 Scripts that accept `catalog-ideal` accept this name too.
 
+### Catalog with a scale highlight
+
+`ROKU_SHELF_WORKLOAD=catalog-scale` (React only: `react` or `host` mode)
+builds `CatalogScaleScreen.tsx`: the plain `catalog` screen whose card style
+function also sets `transform: [{ scale: focused ? 1.06 : 1 }]`, a common TV
+focus style. It passes no `tvFocusPresentation`, so it measures what the
+package draws early on its own for a color and scale highlight. Every nativeID
+and the structure are the plain catalog's, so the device journey, replay and
+scoring apply unchanged. `catalogScale.test.ts` checks that a move writes both
+cards' colors and scale before React renders and that React's commit writes
+neither again. Scripts that accept `catalog-ideal` accept this name too.
+
 ## Fast host measurement
 
 ```sh
