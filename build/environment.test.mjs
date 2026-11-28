@@ -1,11 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { supportedNode, toolchain, installedPackage, rokuBuildProfile } from "./environment.mjs";
+import {
+  supportedNode,
+  toolchain,
+  installedPackage,
+  projectPackageManager,
+  rokuBuildProfile,
+} from "./environment.mjs";
 import { buildSync } from "esbuild";
 import { runInNewContext } from "node:vm";
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 test("profiles compile real React and environment branches without ambient process globals", () => {
   for (const name of ["production", "development"]) {
     const profile = rokuBuildProfile(name);
@@ -84,4 +90,21 @@ test("supported toolchain rejects older/new-major Node and manifests use one flo
     readFileSync(new URL("../.node-version", import.meta.url), "utf8").trim(),
     toolchain.node.minimum,
   );
+});
+
+test("doctor reads the project's own package manager from its manifest or lockfile", () => {
+  const root = mkdtempSync(join(tmpdir(), "roku-package-manager-"));
+  try {
+    assert.equal(projectPackageManager(root), "pnpm");
+    writeFileSync(join(root, "package-lock.json"), "{}");
+    assert.equal(projectPackageManager(root), "npm");
+    writeFileSync(join(root, "yarn.lock"), "");
+    assert.equal(projectPackageManager(root), "yarn");
+    writeFileSync(join(root, "package.json"), JSON.stringify({ packageManager: "bun@1.3.0" }));
+    assert.equal(projectPackageManager(root), "bun");
+    writeFileSync(join(root, "package.json"), JSON.stringify({ packageManager: "npm@11.6.0" }));
+    assert.equal(projectPackageManager(root), "npm");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

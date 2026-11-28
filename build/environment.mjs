@@ -124,6 +124,26 @@ export function installedPackage(root, name) {
   if (!path) throw Error(`Cannot locate ${name}`);
   return JSON.parse(readFileSync(path));
 }
+/** The package manager a project uses: its packageManager field, else its lockfile, else pnpm. */
+export function projectPackageManager(root = process.cwd()) {
+  try {
+    const declared = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).packageManager;
+    const name = typeof declared === "string" ? declared.split("@")[0] : undefined;
+    if (["pnpm", "npm", "yarn", "bun"].includes(name)) return name;
+  } catch {
+    // No readable manifest: fall back to lockfiles.
+  }
+  for (const [file, name] of [
+    ["pnpm-lock.yaml", "pnpm"],
+    ["yarn.lock", "yarn"],
+    ["bun.lock", "bun"],
+    ["bun.lockb", "bun"],
+    ["package-lock.json", "npm"],
+  ])
+    if (existsSync(resolve(root, file))) return name;
+  return "pnpm";
+}
+
 export function doctorEnvironment(root = process.cwd(), { browser = true } = {}) {
   const checks = [];
   const check = (name, work) => {
@@ -142,10 +162,17 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
     if (!["darwin", "linux"].includes(process.platform))
       throw Error("Build/development qualification supports macOS and Linux");
   });
-  check("pnpm", () => {
-    const result = spawnSync("pnpm", ["--version"], { encoding: "utf8", timeout: 10000 });
-    if (result.status !== 0 || result.stdout.trim() !== toolchain.pnpm)
-      throw Error(`Use pnpm ${toolchain.pnpm}`);
+  check("package manager", () => {
+    const manager = projectPackageManager(root);
+    const result = spawnSync(manager, ["--version"], { encoding: "utf8", timeout: 10000 });
+    const version = result.status === 0 ? result.stdout.trim() : undefined;
+    if (manager !== "pnpm") {
+      if (!version) throw Error(`This project uses ${manager}, which is not on PATH`);
+      // npm, Yarn and Bun projects build the same way; pnpm is what the package is tested with.
+      return `${manager} ${version}; tested with pnpm ${toolchain.pnpm}`;
+    }
+    if (version !== toolchain.pnpm) throw Error(`Use pnpm ${toolchain.pnpm}`);
+    return `pnpm ${version}`;
   });
   for (const name of ["zip", "unzip", "tar"])
     check(name, () => {
