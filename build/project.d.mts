@@ -92,6 +92,13 @@ export declare function prepareRokuProject(
   refreshGraph?: import("./metroRefresh.mjs").RokuMetroRefreshGraph;
   native: { anchor: string; scene: string; entry: string; mainSource: string };
 }>;
+/** Rewrites let and const in each built `.js` file of `directory` as function-scoped var
+ * (Roku's Hermes gives them function scope), composing each `.map`. Custom pipelines that
+ * build with `createRokuSdkConfiguration` run it on `dist/sdk/bundle/source/compiled`. */
+export declare function lowerBlockScoping(
+  directory: string,
+  options?: { compact?: boolean },
+): string[];
 /** Roku SDK `rk` arguments for building the generated host in this profile. */
 export declare function rokuSdkBuildArguments(profile?: "production" | "development"): string[];
 export declare function buildRokuProject(

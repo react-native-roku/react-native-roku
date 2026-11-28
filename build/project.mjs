@@ -1,5 +1,6 @@
 import { createRokuDevWorkspace } from "./devWorkspace.mjs";
 import { lowerBlockScoping } from "./blockScoping.mjs";
+export { lowerBlockScoping };
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, rmSync } from "node:fs";
 import { resolve, dirname, relative } from "node:path";
 import { createRequire } from "node:module";

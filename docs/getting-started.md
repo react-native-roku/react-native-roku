@@ -590,6 +590,11 @@ generate the same native mechanics. A custom mount pipeline can use entryMode
 `mount`; the default CLI app builder requires `component` or `registry`.
 `prepareNativeComponents` from `/build` copies generic helpers into a generated
 tree. SDK compilation remains separate from the React frontend typecheck.
+After the SDK build, call `lowerBlockScoping` from `/build/project` on
+`dist/sdk/bundle/source/compiled` (as `react-native-roku build` does): Roku's
+JavaScript engine gives `let` and `const` function scope, so closures made in a
+loop share one variable and minified code that reuses names in sibling blocks
+breaks on the device unless they are lowered to `var` first.
 
 Applications own routes, providers, queries, assets and product focus topology.
 The host owns native lifecycle, key transport, fonts/raster setup, native service
