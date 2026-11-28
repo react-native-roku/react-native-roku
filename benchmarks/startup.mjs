@@ -11,12 +11,12 @@
 //
 // Needs ROKU_HOST, ROKU_DEV_PASSWORD and ROKU_LEASE_DIR (see benchmarks/navigation/lab.mjs).
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createRokuDeviceClient, parseActiveApp } from "../build/device.mjs";
+import { reboot as rebootDevice } from "./navigation/deviceHealth.mjs";
 import { identify, installed, lease } from "./navigation/lab.mjs";
 
 /** Reads one launch's measurements from console lines that follow its launch request. */
@@ -96,8 +96,11 @@ async function main() {
     "Usage: see the header of benchmarks/startup.mjs",
   );
   assert.ok(host && password && directory, "Set ROKU_HOST, ROKU_DEV_PASSWORD and ROKU_LEASE_DIR");
+  // Relaunching 1.7 s after a clean Back exit once left the Roku unable to start
+  // channels; launches are spaced by `gap` seconds after each exit.
   const blocks = flag("blocks", 2),
-    dwell = flag("dwell", 3);
+    dwell = flag("dwell", 3),
+    gap = flag("gap", 8);
   const apps = appArgs.map((arg) => {
     const [label, zip] = arg.split("=");
     return { label, ...identify(resolve(zip)) };
@@ -178,21 +181,6 @@ async function main() {
     await until(home, 10000);
     await sleep(1500);
   };
-  const reboot = async () => {
-    const uptime = async () => Number(/<uptime>(\d+)</.exec(await query("device-info"))?.[1]);
-    const before = await uptime();
-    execFileSync(
-      resolve(import.meta.dirname, "../node_modules/.bin/rk"),
-      ["device", "reboot", host, "--local", "--json"],
-      {
-        stdio: "pipe",
-        timeout: 25000,
-      },
-    );
-    await until(async () => (await uptime()) < before, 180000, 2000);
-    await until(home, 120000, 1000);
-    await sleep(8000);
-  };
   const install = async (app) => {
     if (installed(await client.installerPage(password), app)) return false;
     await close("/exit-app/dev/true");
@@ -231,11 +219,16 @@ async function main() {
             ...readLaunch(lines.slice(from)),
           };
           if (record.frozen) {
-            // Soft recovery first, then a reboot, so later launches start clean.
+            // Only a reboot clears a Roku that stopped starting channels; Home still works
+            // on one, so it proves nothing.
             await post("/keypress/Home");
-            await close("/exit-app/dev/true");
-            if (!(await home())) await reboot();
-            record.recovery = (await home()) ? "home" : "reboot";
+            await sleep(2000);
+            record.recovery = (await rebootDevice(host)) ? "reboot" : "reboot failed";
+            if (record.recovery === "reboot failed") {
+              launches.push(record);
+              appendFileSync(join(out, "launches.jsonl"), JSON.stringify(record) + "\n");
+              throw Error("The Roku did not come back from a reboot; power-cycle it");
+            }
           } else {
             const backAt = now();
             await post("/keypress/Back");
@@ -243,7 +236,7 @@ async function main() {
             const exit = lines.find((line) => line.t >= backAt && /UI: Exiting '/.test(line.text));
             record.exitReason = exit ? /(EXIT_[A-Z_]+)/.exec(exit.text)?.[1] : undefined;
             if (record.backExitMs === null) await close("/exit-app/dev/true");
-            await sleep(1500);
+            await sleep(gap * 1000);
           }
           delete record.marks;
           launches.push(record);

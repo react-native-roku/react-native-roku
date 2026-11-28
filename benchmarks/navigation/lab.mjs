@@ -366,7 +366,8 @@ async function main() {
         if (Date.now() - sent < 6000) await wait(6000 - (Date.now() - sent));
       }
       await until(async () => (await active()).id !== "dev", 20000).catch(() => {});
-      await wait(1500);
+      // A relaunch 1.7 s after a clean exit once left the Roku unable to start channels.
+      await wait(4000);
     }
   };
   let touched = false,

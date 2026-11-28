@@ -29,6 +29,7 @@ import {
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { buildFixtures, mediaOrigin } from "./fixtures.mjs";
+import { ensureHealthy } from "./navigation/deviceHealth.mjs";
 import { assertRestingChannel, identify, leasePath } from "./navigation/lab.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -128,8 +129,10 @@ async function main() {
     const begin = Date.now();
     if (device && (unreachable || !(await deviceUp()))) {
       unreachable = true;
-      summary.steps[name] = { skipped: `The Roku at ${host} stopped answering` };
-      console.log(`${name}: skipped, the Roku stopped answering`);
+      summary.steps[name] = {
+        skipped: `The Roku at ${host} cannot start channels or stopped answering`,
+      };
+      console.log(`${name}: skipped, the Roku cannot start channels or stopped answering`);
       writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
       return;
     }
@@ -141,7 +144,20 @@ async function main() {
         seconds: Math.round((Date.now() - begin) / 1000),
       };
     }
-    console.log(`${name}: ${JSON.stringify(summary.steps[name])}`);
+    // A failed device step may have left the Roku unable to start channels; later steps
+    // get a Roku that is known to work, or are skipped.
+    const step = summary.steps[name];
+    const failed =
+      step.error ||
+      step.passed === false ||
+      (typeof step.code === "number" && step.code !== 0) ||
+      step.runs?.some((run) => run.code !== 0) ||
+      step.failed > 0;
+    if (device && failed) {
+      step.health = await ensureHealthy(host, console.log);
+      if (!step.health.healthy) unreachable = true;
+    }
+    console.log(`${name}: ${JSON.stringify(step)}`);
     writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   };
 
@@ -168,18 +184,20 @@ async function main() {
             `Check the device, then: node benchmarks/navigation/lab.mjs restore ${rollbackZip} NEW_OUT --recover-run=${owner.runId} --restore-dev`,
     );
   }
-  if (
-    !/<(?:state|channel-state)>\s*inactive\s*</i.test(
-      await ecp("/query/app-state/dev").catch(() => ""),
-    )
-  ) {
-    await ecp("/exit-app/dev/true", { method: "POST" }).catch(() => "");
-    for (let i = 0; i < 40; i++) {
-      if (/type="home"/.test(await ecp("/query/active-app").catch(() => ""))) break;
-      await sleep(500);
-    }
-    await sleep(1500);
-  }
+  // The rollback channel installed and closed, and proof that the Roku starts channels:
+  // a frozen Roku still answers ECP and shows Home, so only a launch shows it can start one.
+  const preflight = await run(
+    "node",
+    [lab, "restore", rollbackZip, join(out, "preflight-restore")],
+    join(out, "preflight-restore.log"),
+    env,
+  );
+  assert.equal(preflight, 0, "Could not install the rollback channel; see preflight-restore.log");
+  summary.preflight = await ensureHealthy(host, console.log);
+  assert.ok(
+    summary.preflight.healthy,
+    "The Roku cannot start channels even after a reboot; power-cycle it",
+  );
 
   let fixtures, controlFixtures;
   await timed(
@@ -207,7 +225,7 @@ async function main() {
     const dir = join(out, "runs", name);
     mkdirSync(join(out, "runs"), { recursive: true });
     const base = [lab, scenario, "react", zip, rollbackZip, dir, "--batch"];
-    const traced = ["warm", "holdout-timing"].includes(scenario)
+    const traced = ["warm", "holdout-timing", "deep-long", "catalog"].includes(scenario)
       ? ["--rk", join(root, "node_modules/.bin/rk"), "--processor", processor]
       : [];
     let code = await run("node", [...base, ...traced], dir + ".log", env);
@@ -276,7 +294,7 @@ async function main() {
           const zip = join(who === "C" ? fixtures : controlFixtures, kind, "react.zip");
           const name = `ab-${String(++index).padStart(2, "0")}-${kind}-${who === "C" ? "candidate" : "control"}`;
           const { code, dir } = await labRun(scenario, zip, name);
-          runs.push({ name, kind, who, code, ...(code === 0 ? scoreRun(dir) : {}) });
+          runs.push({ ...(code === 0 ? scoreRun(dir) : {}), name, kind, who, code });
         }
       const compare = (kind) => {
         const pick = (who) =>
@@ -339,9 +357,13 @@ async function main() {
         stdio: "ignore",
       });
       try {
-        const reachable = await fetch(mediaOrigin() + "/hls/index.m3u8")
-          .then((response) => response.ok)
-          .catch(() => false);
+        let reachable = false;
+        for (let attempt = 0; attempt < 20 && !reachable; attempt++) {
+          await sleep(500);
+          reachable = await fetch(mediaOrigin() + "/hls/index.m3u8")
+            .then((response) => response.ok)
+            .catch(() => false);
+        }
         assert.ok(reachable, `The media server is not reachable at ${mediaOrigin()}`);
         const dir = join(out, "video");
         const code = await run(
