@@ -66,3 +66,19 @@ publication are owner decisions; nothing here has been changed for them.
 - With `exactOptionalPropertyTypes`, `@roku-sdk/solid` 2.19.1 reports one type
   error of its own; `rk build` prints Babel "deoptimised styling" notes from
   `@roku-sdk/tooling`.
+- A structural commit (for example a FlatList window mounting new rows) walks,
+  lays out and plans the whole mounted tree, so its cost grows with the window.
+  On the holdout screen the commit that mounts three offscreen rows lands about
+  157 ms after the key on the Ultra; a key pressed during it waits.
+  `src/react-native/holdoutWindowGrowth.test.ts` breaks it down by phase on the
+  host (no single hot spot; smaller batches shorten each commit by only about
+  28% and double the total work).
+- Settings storage on the Ultra: after several channel exits in a row, the
+  device sometimes stops answering after a relaunch; a reboot clears it. The
+  saved values were correct in every run that reached the check.
+
+## Next performance work
+
+Reusing the previous walk, layout and native plan for unchanged subtrees in a
+structural commit is the largest remaining saving for list-heavy screens. It
+touches placements, accessibility and scrolling, so it needs its own campaign.
