@@ -34,7 +34,7 @@ export function readLaunch(lines) {
     )
       result.launchCompleteMs ??= Number(match[1]);
     else if (text.includes("RNR_HOST_READY") && result.readyAt === undefined) result.readyAt = t;
-    else if ((match = /RNR_T ([a-z-]+) (\d+)/.exec(text)) && !(match[1] in result.marks))
+    else if ((match = /RNR_T ([a-z0-9-]+) (\d+)/.exec(text)) && !(match[1] in result.marks))
       result.marks[match[1]] = Number(match[2]);
   }
   if (result.mainAt !== undefined && result.readyAt !== undefined)

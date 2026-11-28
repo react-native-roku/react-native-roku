@@ -1,4 +1,5 @@
 import type { LayoutStyle } from "../layout/flexLayout";
+import { startupMark } from "./startupTrace";
 import { getFontMeasure } from "@roku-sdk/runtime/font";
 import {
   FontResources,
@@ -58,6 +59,9 @@ function waitForMeasurableFont(scene: SdkSceneGraph, font: SceneNodeRef, signal:
   });
 }
 
+// RNR_STARTUP_TRACE builds mark the first font's preparation.
+let fontTraced = false;
+
 /** Device metrics, measured by Roku from the exact packaged font used by Labels. */
 export class SdkTextMetrics extends FontResources {
   private readonly measurements: { widths: FontWidths };
@@ -95,6 +99,9 @@ export class SdkTextMetrics extends FontResources {
       scene,
       {
         async ready(font, signal) {
+          const traced = !fontTraced;
+          fontTraced = true;
+          if (traced) startupMark("font-ready-start");
           // Roku OS initializes a packaged font when a Label references it.
           // Keep the Label transparent and retire it once the font is measurable.
           const label = scene.create("label");
@@ -108,6 +115,7 @@ export class SdkTextMetrics extends FontResources {
               scene.set(label, "font", font);
             });
             await waitForMeasurableFont(scene, font, signal);
+            if (traced) startupMark("font-ready-end");
           } finally {
             if (attached) scene.batch(() => scene.remove(scene.root, label));
           }

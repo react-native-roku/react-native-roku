@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from "react";
+import { startupMark } from "../scene/startupTrace";
 import { FlexLayoutTree } from "../layout/flexLayout";
 import { PreparedFieldCache } from "../layout/preparedFields";
 import {
@@ -188,6 +189,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   });
 
   type PreparedFields = ReadonlyMap<SceneTreeElement, SceneFields>;
+  // RNR_STARTUP_TRACE builds mark the stages of the first commit only.
+  let traceFirstCommit = true;
   function prepareFields(
     tree: readonly SceneTreeElement[],
     reactCommit: boolean | undefined,
@@ -209,9 +212,15 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       }
       return prepareFields(tree, reactCommit, changes, false);
     };
+    const traced = traceFirstCommit;
+    traceFirstCommit = false;
     const finish = () => {
       if (!pass.current) return new Map<SceneTreeElement, SceneFields>();
-      const plan = planFields(fieldContext, tree, layout.solve(), changes, pass);
+      if (traced) startupMark("commit-preparations-ready");
+      const solved = layout.solve();
+      if (traced) startupMark("commit-layout-solved");
+      const plan = planFields(fieldContext, tree, solved, changes, pass);
+      if (traced) startupMark(`commit-fields-planned-${plan.rasters.length}-rasters`);
       plans.set(tree, plan);
       if (plan.rasters.length) return Promise.all(plan.rasters).then(() => plan.fields);
       if (plan.stableGeometry) reuseSceneGeometry(plan.fields, plan.fieldBase);
@@ -219,8 +228,10 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     };
     let layout: LayoutPass;
     try {
+      if (traced) startupMark("commit-prepare-start");
       layout = new LayoutPass(layoutContext, tree, reactCommit, changes);
       const { preparations } = layout;
+      if (traced) startupMark(`commit-preparations-${preparations.length}`);
       const prepared = preparations.length ? Promise.all(preparations).then(finish) : finish();
       return prepared instanceof Promise ? prepared.catch(fail) : prepared;
     } catch (error) {
