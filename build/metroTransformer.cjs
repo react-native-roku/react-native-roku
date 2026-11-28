@@ -3,7 +3,6 @@ const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
 const { resolve } = require("node:path");
 const { runtimeInputs, resolveRuntime } = require("./index.mjs");
-const { prepareHermesYoga } = require("./yoga.mjs");
 const { prepareIntlDataModules } = require("./intl.mjs");
 const {
   prepareNativewindInterop,
@@ -57,12 +56,6 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
       }
       if (/@formatjs[/\\]intl-collator[/\\](?:index|polyfill(?:-force)?)\.js$/.test(path))
         src = prepareIntlDataModules(path, generatedDirectory, { source: src }).contents;
-      else if (
-        /yoga-layout-prebuilt[/\\]yoga-layout[/\\]build[/\\]Release[/\\]nbind\.js$/.test(path)
-      )
-        // Metro hashes args.src. Rereading this file could cache newer bytes under
-        // the hash of an older snapshot during an editor save.
-        src = prepareHermesYoga(path, { source: src }).contents;
       else if (/react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]api\.js$/.test(path))
         src = prepareNativewindInterop(src, resolveRuntime("interop/nativewind"));
       else if (
@@ -117,18 +110,6 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
           fastRefresh: fastRefresh ?? false,
         }),
       );
-      // Yoga's finite signature discovery also executes these trusted build-time
-      // inputs. Their changes must invalidate a previously prepared binding.
-      for (const name of ["entry-common.js", "YGEnums.js"]) {
-        const specifier = "yoga-layout-prebuilt/yoga-layout/dist/" + name;
-        const paths = new Set([platformRequire.resolve(specifier)]);
-        try {
-          paths.add(require.resolve(specifier));
-        } catch (error) {
-          if (error.code !== "MODULE_NOT_FOUND") throw error;
-        }
-        for (const path of paths) hash.update(readFileSync(path));
-      }
       return hash.digest("hex");
     },
   };

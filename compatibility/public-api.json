@@ -261,12 +261,6 @@
       "contract": "docs/getting-started.md",
       "summary": "Adapter resolution and native helper preparation for custom pipelines."
     },
-    "./build/yoga": {
-      "stability": "internal",
-      "audience": "build",
-      "contract": "docs/getting-started.md",
-      "summary": "Yoga preparation used by rokuPlugin and the Metro transformer."
-    },
     "./build/nativewind": {
       "stability": "internal",
       "audience": "build",

@@ -192,7 +192,7 @@ your project does not declare its own `typescript`.
 `./text`, `./text-raster-cache`, `./sdk`, `./sdk-text`, `./sdk-text-raster`,
 `./sdk-services`, `./sdk-web`, `./sdk-device-facts`, `./keys`, `./timers`,
 `./registry-storage`, `./interop/nativewind`, `./svg-key`, `./native/manifest`,
-`./build/yoga`, `./build/nativewind`, `./build/surfaces`, `./build/resolution`
+`./build/nativewind`, `./build/surfaces`, `./build/resolution`
 and `./build/dev-workspace`.
 
 `TextMetricProvider`, `TextMetrics` and the common SceneGraph port types are

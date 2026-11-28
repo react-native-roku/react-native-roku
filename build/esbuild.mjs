@@ -3,7 +3,6 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { resolveAdapter, resolveRuntime } from "./index.mjs";
-import { prepareHermesYoga } from "./yoga.mjs";
 import { prepareIntlDataModules } from "./intl.mjs";
 import {
   nativewindLeaf,
@@ -63,15 +62,6 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
         (args) => ({
           loader: "js",
           contents: prepareNativewindPreferences(readFileSync(args.path, "utf8")),
-        }),
-      );
-      builder.onLoad(
-        {
-          filter: /yoga-layout-prebuilt[/\\]yoga-layout[/\\]build[/\\]Release[/\\]nbind\.js$/,
-        },
-        (args) => ({
-          loader: "js",
-          contents: prepareHermesYoga(args.path).contents,
         }),
       );
       builder.onResolve({ filter: /.*/ }, async (args) => {

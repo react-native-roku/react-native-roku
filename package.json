@@ -165,7 +165,6 @@
       "default": "./src/interop/nativewind.ts"
     },
     "./build": "./build/index.mjs",
-    "./build/yoga": "./build/yoga.mjs",
     "./build/nativewind": "./build/nativewind.mjs",
     "./build/surfaces": "./build/surfaces.mjs",
     "./native/manifest": "./native/manifest.json",
@@ -258,8 +257,7 @@
     "react-native-url-polyfill": "4.0.0",
     "react-reconciler": "0.33.0",
     "scheduler": "0.27.0",
-    "typescript": "npm:@typescript/typescript6@6.0.2",
-    "yoga-layout-prebuilt": "1.10.0"
+    "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "peerDependencies": {
     "esbuild": "^0.28.1",

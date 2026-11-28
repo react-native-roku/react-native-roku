@@ -44,9 +44,12 @@ test("Metro adapter selects Roku only for its target and preserves other native 
   assert.deepEqual(config.resolver.platforms, ["android", "ios", "roku"]);
 });
 
-test("Metro prepares Yoga from its immutable source and preserves upstream transform behavior", async () => {
-  const binding = require.resolve("yoga-layout-prebuilt/yoga-layout/build/Release/nbind.js");
-  const source = readFileSync(binding, "utf8");
+test("Metro preserves upstream transform behavior", async () => {
+  // The vendored Yoga build is an ordinary module: Hermes cannot run local eval
+  // or the Function constructor, and Metro passes the module through unchanged.
+  const module = resolve(packageRoot, "src/layout/yogaAssembly.mjs");
+  const source = readFileSync(module, "utf8");
+  assert.doesNotMatch(source, /\beval\(|new Function/);
   const upstream = {
     marker: "upstream identity",
     async transform(args) {
@@ -61,7 +64,7 @@ test("Metro prepares Yoga from its immutable source and preserves upstream trans
   const transformer = withRokuBabelTransformer(upstream, { root: packageRoot });
   assert.equal(transformer.marker, upstream.marker);
   const args = {
-    filename: relative(packageRoot, binding),
+    filename: relative(packageRoot, module),
     src: source + "\n// Metro snapshot\n",
     options: { projectRoot: packageRoot, platform: "roku", dev: false },
     plugins: ["preserved"],
@@ -71,21 +74,15 @@ test("Metro prepares Yoga from its immutable source and preserves upstream trans
     (await withRokuBabelTransformer(transformer, { root: packageRoot }).transform(args)).ast,
     transformed.ast,
   );
-  assert.doesNotMatch(transformed.ast, /\beval\(/);
   assert.ok(transformed.ast.endsWith("// Metro snapshot\n"));
   assert.equal(transformed.metadata, args.options);
   assert.equal(args.src, source + "\n// Metro snapshot\n");
-  assert.equal(readFileSync(binding, "utf8"), source);
   assert.equal(transformer.getCacheKey("a"), transformer.getCacheKey("a"));
   assert.notEqual(transformer.getCacheKey("a"), transformer.getCacheKey("b"));
   for (const platform of ["android", "ios", "web", undefined]) {
     const other = { ...args, options: { ...args.options, platform } };
     assert.equal((await transformer.transform(other)).ast, other.src);
   }
-  assert.throws(
-    () => transformer.transform({ ...args, src: source.replace("eval(", "changedEval(") }),
-    /pinned Yoga binding changed/,
-  );
 });
 
 test("Metro uses the common pinned NativeWind preparation only on Roku", () => {
@@ -206,25 +203,4 @@ test("Roku syntax plugins compose with upstream plugins and participate in the c
   );
   const android = { ...args, options: { platform: "android" } };
   assert.equal(transformer.transform(android), android);
-});
-
-test("Metro transformer cache includes its pinned Yoga preparation inputs", () => {
-  const root = mkdtempSync(resolve(tmpdir(), "roku-metro-cache-"));
-  try {
-    const directory = resolve(root, "node_modules/yoga-layout-prebuilt/yoga-layout/dist");
-    require("node:fs").mkdirSync(directory, { recursive: true });
-    writeFileSync(resolve(root, "package.json"), "{}");
-    assert.equal(
-      typeof withRokuBabelTransformer({ transform: (args) => args }, { root }).getCacheKey(),
-      "string",
-    );
-    writeFileSync(resolve(directory, "entry-common.js"), "module.exports = 1;");
-    writeFileSync(resolve(directory, "YGEnums.js"), "module.exports = 2;");
-    const transformer = withRokuBabelTransformer({ transform: (args) => args }, { root });
-    const before = transformer.getCacheKey();
-    writeFileSync(resolve(directory, "YGEnums.js"), "module.exports = 3;");
-    assert.notEqual(transformer.getCacheKey(), before);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
 });
