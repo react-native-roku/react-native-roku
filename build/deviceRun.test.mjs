@@ -383,7 +383,7 @@ test("an app that is in the foreground but never draws gets one actionable messa
     assert.ok(error instanceof RokuUserError);
     assert.ok(!error.message.includes("\n"));
     assert.match(error.message, /^The app did not start on 127\.0\.0\.1: it is in the foreground/);
-    assert.match(error.message, /needs a restart after repeated sideloads/);
+    assert.match(error.message, /stops starting apps until it restarts/);
     assert.match(error.message, /--reboot/);
     assert.match(error.message, /Settings > System > Power > System restart/);
     assert.match(error.message, /console is on port 8085/);

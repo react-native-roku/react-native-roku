@@ -6,7 +6,7 @@ confirms it is running.
                   in roku.config.json.
   --profile=...   Which build to install; defaults to production React.
   --no-build      Install the ZIP that an earlier build left in dist/.
-  --reboot        Restart the device before sideloading, for a device that stops
-                  starting apps after repeated sideloads.
+  --reboot        Restart the device before sideloading, for a device that has
+                  stopped starting apps.
   --logs          Keep streaming the device console (port 8085) until Ctrl+C.
 Set ROKU_DEV_PASSWORD to the developer password you chose on the Roku.`;

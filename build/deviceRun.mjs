@@ -412,7 +412,7 @@ export async function runRokuDeviceCommand(
         ? `it is in the foreground but drew nothing after ${seconds} s`
         : `it did not become the active app within ${seconds} s${last.active?.name ? ` (active: ${last.active.name})` : ""}`;
       throw new RokuUserError(
-        `The app did not start on ${host}: ${state}. The device sometimes needs a restart after repeated sideloads; run again with --reboot or restart it from Settings > System > Power > System restart. The device console is on port ${consolePort}.`,
+        `The app did not start on ${host}: ${state}. A Roku stops starting apps until it restarts when a launch overlaps a channel that is still starting or closing; run again with --reboot or restart it from Settings > System > Power > System restart. The device console is on port ${consolePort}.`,
       );
     }
     // The SceneGraph tree exists before React has rendered; the host logs when it is ready.
