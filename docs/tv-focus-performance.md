@@ -69,6 +69,12 @@ A property that changes has to have a value in both states. Write
 `transform: [{ scale: focused ? 1.08 : 1 }]`, not a transform that only the
 focused state has. Everything else in the style must be the same in both states.
 
+On a Roku Ultra, the 24-card catalog benchmark whose focused card also scales by
+1.06 (`catalog-scale`) drew the new highlight and scale 7.2 ms after the key
+(median of four launches, 7.0–7.2), against 41.5 ms (40.2–43.2) on the build
+before scale was presented early, when both waited for React. Its title, which
+comes from React state, still arrives with the commit (about 46 ms).
+
 The style function should be pure. The package calls it extra times, once per
 card while the style stays the same.
 
