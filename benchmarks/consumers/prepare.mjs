@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 
 const [archive, directory, screen = "catalog"] = process.argv.slice(2);
 assert.ok(
-  archive && directory && ["catalog", "images", "settings", "clipping"].includes(screen),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping]",
+  archive && directory && ["catalog", "images", "settings", "clipping", "video"].includes(screen),
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -33,6 +33,7 @@ const entry = {
   images: "Gallery.tsx",
   settings: "Settings.tsx",
   clipping: "Clipping.tsx",
+  video: "Video.tsx",
 }[screen];
 if (screen === "clipping") {
   for (const file of [entry, "coreUiFixture.tsx"])
@@ -42,6 +43,19 @@ if (screen === "clipping") {
     );
 } else if (screen !== "catalog") {
   copyFileSync(join(import.meta.dirname, entry), join(app, "src", entry));
+}
+if (screen === "video") {
+  // The media server (benchmarks/media/serve.mjs) must be reachable from the Roku.
+  const origin = process.env.ROKU_MEDIA_ORIGIN;
+  assert.match(
+    origin ?? "",
+    /^https?:\/\/[^/]+$/,
+    "Set ROKU_MEDIA_ORIGIN, e.g. http://192.168.1.15:8099",
+  );
+  writeFileSync(
+    join(app, "src", "videoOrigin.ts"),
+    "export const MEDIA_ORIGIN = " + JSON.stringify(origin) + ";\n",
+  );
 }
 const config = join(app, "roku.config.json");
 const manifest = JSON.parse(readFileSync(config));

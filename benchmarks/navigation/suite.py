@@ -82,7 +82,8 @@ def main():
         test_env = dict(os.environ)
         test_env.pop("ROKU_SHELF_WORKLOAD", None)
         subprocess.run(["node", "--test", str(HERE / "tests/device.test.mjs"),
-                        str(SHELF / "score.test.mjs"), str(SHELF / "burst.test.mjs")], env=test_env, check=True)
+                        str(SHELF / "score.test.mjs"), str(SHELF / "burst.test.mjs"),
+                        str(HERE.parent / "media/video-journey.test.mjs")], env=test_env, check=True)
         return 0
     if args.command == "rescore":
         results = [score(p) for p in args.runs]

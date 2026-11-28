@@ -21,9 +21,20 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { networkInterfaces } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
+
+/** Where the Roku reaches benchmarks/media/serve.mjs: ROKU_MEDIA_ORIGIN, else this host's LAN address. */
+export function mediaOrigin() {
+  if (process.env.ROKU_MEDIA_ORIGIN) return process.env.ROKU_MEDIA_ORIGIN;
+  const address = Object.values(networkInterfaces())
+    .flat()
+    .find((entry) => entry?.family === "IPv4" && !entry.internal)?.address;
+  assert.ok(address, "No LAN address for the media server; set ROKU_MEDIA_ORIGIN");
+  return `http://${address}:8099`;
+}
 const shelfEnv = {
   ROKU_SHELF_WORKLOAD: "catalog",
   ROKU_SHELF_MARKS: "0",
@@ -48,6 +59,13 @@ export const fixtures = {
   catalog: {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "catalog"]],
   },
+  video: {
+    command: (tgz, dir) => [
+      "node",
+      ["benchmarks/consumers/prepare.mjs", tgz, dir, "video"],
+      { ROKU_MEDIA_ORIGIN: mediaOrigin() },
+    ],
+  },
   clipping: {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "clipping"]],
   },
@@ -64,7 +82,9 @@ const sourceRoots = [
 export function cacheKey(runtimeBytes, names) {
   const hash = createHash("sha256")
     .update(runtimeBytes)
-    .update(JSON.stringify({ names, shelfEnv }));
+    .update(
+      JSON.stringify({ names, shelfEnv, media: names.includes("video") ? mediaOrigin() : null }),
+    );
   const files = execFileSync(
     "git",
     ["ls-files", "-z", "--cached", "--others", "--exclude-standard", ...sourceRoots],
