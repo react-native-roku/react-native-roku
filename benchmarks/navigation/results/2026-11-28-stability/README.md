@@ -7,6 +7,16 @@ checkout.
 
 ## Launch freezes
 
+**Correction, later on November 28.** The freezes below were not device
+behaviour triggered by overlapping launches. Every lab launch here ran with
+Perfetto tracing enabled for the developer channel (`lab.mjs --rk`), which lasts
+until a reboot, and with nothing reading the trace the seventh launch never runs
+`Main`: reproduced at launches 7 and 14 of 20, and never in 36 launches with a
+recording session, 36 with tracing off or 128 launch-exit-relaunch cycles at
+gaps down to 0.5 s ([Yoga 2 report](../2026-11-28-yoga2/README.md)). The
+journeys that froze most (the gates) enabled tracing without reading it; the
+shelf and holdout journeys, which record the trace, never froze.
+
 On November 27 the lab logged 57 launches that never drew: the developer
 channel came to the foreground (52 times) or not at all (3 times), and nothing
 started again until a reboot. All 57 were launches of React channels by the

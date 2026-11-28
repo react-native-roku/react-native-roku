@@ -123,17 +123,13 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
   `src/react-native/holdoutWindowGrowth.test.ts` breaks it down by phase on the
   host (no single hot spot; smaller batches shorten each commit by only about
   28% and double the total work).
-- Launch freezes: a developer channel launched while a previous instance is
-  still starting or being force-closed can leave the Ultra unable to start any
-  channel until a reboot. A plain BrightScript channel froze the same way, and
-  automation that closes and relaunches the installer's launch produced it
-  most often; `react-native-roku run` does not do that. The same freeze
-  followed 2 of 100 relaunches of instant-resume builds made about 1.5 s
-  after a clean Back exit, and none of 179 such relaunches without instant
-  resume (the default) or 36 made later
-  ([stability report](../benchmarks/navigation/results/2026-11-28-stability/README.md)).
-  A person who relaunches an app the moment it closed can meet it; a restart
-  clears it.
+- Launch freezes: Perfetto tracing enabled for the developer channel lasts
+  until a reboot, and with nothing reading the trace the seventh launch never
+  runs `Main`; the Roku then starts no channel until it reboots. The lab
+  freezes earlier attributed to overlapping launches came from automation that
+  enabled tracing for journeys that never read it (see
+  [compatibility](compatibility.md)). People using a store channel cannot
+  enable tracing; a restart clears it.
 - Instant resume is opt-in (`"instantResume": true`): with it, Home pressed
   while the app is still loading left the resumed app hung or failing with
   `C04_FONT_TIMEOUT` in every try. Without it (the default), returning after

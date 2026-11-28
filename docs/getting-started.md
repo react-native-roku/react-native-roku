@@ -344,8 +344,8 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    sessions first. A Roku has one sideload slot, so this replaces the channel you
    sideloaded before. Use `--profile=development` for development React,
    `--no-build` to install the ZIP already in `dist/`, `--reboot` to restart the
-   device first (a Roku can stop starting apps after a launch overlaps a
-   channel that is still starting or closing) and
+   device first (a Roku stops starting apps after Perfetto tracing that
+   nothing reads, until it restarts) and
    `--logs` to keep printing the device console until Ctrl+C. If the app is
    foreground but never draws, the command says so and exits non-zero without
    retrying; restart the device with `--reboot` or Settings > System > Power >

@@ -130,21 +130,20 @@ The measurements are in the [exit behaviour report](https://github.com/react-nat
   pressed a moment later, while the host was preparing its fonts, ended in
   `C04_FONT_TIMEOUT` in 4 of 4; without it, the same sequence started normally
   in 4 of 4.
-- A developer channel that is launched while a previous instance is still
-  starting, or is being force-closed, can leave the device unable to start any
-  channel until it is rebooted: the console shows both instances ending in
-  `EXIT_SYSTEM_KILL` and nothing runs afterwards. A plain BrightScript channel
-  with no code from this package froze the same way, so this is device
-  behaviour. Automation that closes and relaunches the installer's launch
-  within seconds produced it most often; a relaunch about 1.5 s after Back
-  closed an instant-resume app froze it 2 times in 100, and none of 179 such
-  relaunches without instant resume (the default) did. `react-native-roku run` uses the
-  installer's launch and never closes or relaunches it; scripts that drive a
-  Roku over ECP should wait for a channel to finish starting or exiting before
-  the next launch or close. If a Roku stops starting apps, restart it
-  (`react-native-roku run --reboot`, or Settings > System > Power > System
-  restart). Measurements:
-  [stability report](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-stability/README.md).
+- A Roku can stop starting developer channels until it reboots: the channel
+  comes to the foreground, compiles and never runs `Main`. On the Ultra this
+  follows Perfetto tracing. Tracing enabled for the developer channel (ECP
+  `POST /perfetto/enable/dev`, which `rk perfetto enable` sends) lasts until a
+  reboot, and with nothing reading the trace the seventh launch freezes:
+  launches 7 and 14 of 20 froze, while 36 launches with a recording session
+  reading the trace, 36 with tracing off and 128 launch, Back, relaunch cycles
+  at gaps down to 0.5 s did not. A sideload over a suspended instant-resume
+  channel froze it as well. The lab freezes earlier attributed to overlapping
+  launches came from automation that enabled tracing for journeys that never
+  read it. After tracing, reboot before launching untraced channels. If a Roku
+  stops starting apps, restart it (`react-native-roku run --reboot`, or
+  Settings > System > Power > System restart). Measurements:
+  [Yoga 2 report](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-yoga2/README.md).
 - A cold launch of the starter took about 5.6 s on the Ultra before React
   first rendered, 3.8 s of it before `Main` ran, because Roku OS compiles the
   app's JavaScript (about 0.9 MB, minified) at every launch; startup grows with
