@@ -719,9 +719,18 @@ export async function runJourney(options, { log = console.log } = {}) {
         // Closing a channel that is still starting ends in a system kill; give the
         // installer's launch time to finish first.
         if (Date.now() - installedAt < 8000) await sleep(8000 - (Date.now() - installedAt));
-        const terminated = (await inDev())
-          ? await client.terminate().catch((e) => `terminate failed: ${e.message}`)
-          : "not running";
+        // Back is the channel's own exit; ECP exit-app ends in a forced teardown about 5 s
+        // later that must not overlap the launch below, so it is the waited-out fallback.
+        let terminated = "not running";
+        for (let press = 0; press < 3 && (await inDev()); press++) {
+          await client.keypress("Back").catch(() => {});
+          await until(async () => !(await inDev()), Boolean, { timeoutMs: 3000, pollMs: 250 });
+          terminated = "back";
+        }
+        if (await inDev()) {
+          terminated = await client.terminate().catch((e) => `terminate failed: ${e.message}`);
+          await sleep(6000);
+        }
         await until(async () => !(await inDev()), Boolean, { timeoutMs: 20_000, pollMs: 500 });
         await sleep(2000);
         diagnostics?.clear();

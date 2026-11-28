@@ -353,7 +353,18 @@ async function main() {
     if (!(await inactive())) {
       const age = Date.now() - startedAt;
       if (age < minimumAgeMs) await wait(minimumAgeMs - age);
-      await transition("Developer channel termination", () => client.terminate(), inactive);
+      // Back is the channel's own exit (Main returns in about 0.3 s). ECP exit-app ends in
+      // a forced teardown about 5 s later, and a sideload or launch during that teardown
+      // can leave the Roku unable to start channels, so it is the fallback and is waited out.
+      for (let press = 0; press < 3 && !(await inactive()); press++) {
+        await client.keypress("Back").catch(() => {});
+        await until(inactive, 3000).catch(() => {});
+      }
+      if (!(await inactive())) {
+        const sent = Date.now();
+        await transition("Developer channel termination", () => client.terminate(), inactive);
+        if (Date.now() - sent < 6000) await wait(6000 - (Date.now() - sent));
+      }
       await until(async () => (await active()).id !== "dev", 20000).catch(() => {});
       await wait(1500);
     }

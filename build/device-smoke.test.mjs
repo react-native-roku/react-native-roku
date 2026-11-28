@@ -93,6 +93,7 @@ async function startFakeRoku({ titles, installedZip, initialApp = "home", readyD
     launches: 0,
     keys: [],
     droppedKeys: [],
+    exits: [],
     installs: 0,
     onKey: () => {},
   };
@@ -163,6 +164,12 @@ async function startFakeRoku({ titles, installedZip, initialApp = "home", readyD
     }
     if (path.startsWith("/keypress/")) {
       const key = path.slice("/keypress/".length);
+      // Back on the channel's root screen is its own exit, as on a Roku.
+      if (key === "Back" && state.active === "dev") {
+        state.active = "home";
+        state.exits.push("Back");
+        return send("");
+      }
       state.keys.push(key);
       if (key === "Home") state.active = "home";
       if (state.active === "dev" && !state.ready) state.droppedKeys.push(key);

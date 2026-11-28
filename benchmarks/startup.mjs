@@ -164,8 +164,17 @@ async function main() {
     if (!(await running())) return;
     const age = Date.now() - startedAt;
     if (age < 8000) await sleep(8000 - age);
-    await post(path);
-    await until(async () => !(await running()), 20000);
+    // Back is the channel's own exit; ECP exit-app (`path`) ends in a forced teardown
+    // about 5 s later, so it is the fallback and is waited out.
+    for (let press = 0; press < 3 && (await running()); press++) {
+      await post("/keypress/Back");
+      await until(async () => !(await running()), 3000);
+    }
+    if (await running()) {
+      await post(path);
+      await until(async () => !(await running()), 20000);
+      await sleep(6000);
+    }
     await until(home, 10000);
     await sleep(1500);
   };

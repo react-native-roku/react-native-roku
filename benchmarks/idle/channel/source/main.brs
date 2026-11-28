@@ -6,6 +6,8 @@ sub Main()
   screen.SetMessagePort(port)
   scene = screen.CreateScene("LabIdleScene")
   screen.Show()
+  ' A Scene receives keys only with focus; then Back at the root closes the channel.
+  scene.SetFocus(true)
   scene.signalBeacon("AppLaunchComplete")
   while true
     message = Wait(0, port)

@@ -352,9 +352,20 @@ export async function runDeviceSmoke({
   async function closeDev(label) {
     if (await notDev()) return;
     const age = Date.now() - startedAt;
-    if (age < quietMs * 5) await new Promise((done) => setTimeout(done, quietMs * 5 - age));
-    await transition(label, () => client.terminate(), notDev);
-    await new Promise((done) => setTimeout(done, quietMs));
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    if (age < quietMs * 5) await pause(quietMs * 5 - age);
+    // Back is the channel's own exit; ECP exit-app ends in a forced teardown about 5 s
+    // later that must not overlap a sideload or launch, so it is the waited-out fallback.
+    for (let press = 0; press < 3 && !(await notDev()); press++) {
+      await client.keypress("Back").catch(() => {});
+      await wait(notDev, label + " (Back)", Math.min(timeoutMs, 3000)).catch(() => {});
+    }
+    if (!(await notDev())) {
+      const sent = Date.now();
+      await transition(label, () => client.terminate(), notDev);
+      if (Date.now() - sent < quietMs * 4) await pause(quietMs * 4 - (Date.now() - sent));
+    }
+    await pause(quietMs);
   }
   /** The installer launches what it installed; let that launch draw before closing it. */
   async function settleInstallerLaunch(want) {
