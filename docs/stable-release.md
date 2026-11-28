@@ -115,13 +115,16 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
   `src/react-native/holdoutWindowGrowth.test.ts` breaks it down by phase on the
   host (no single hot spot; smaller batches shorten each commit by only about
   28% and double the total work).
-- Launch freezes in the lab: a developer channel launched while a previous
-  instance is still starting or being force-closed can leave the Ultra unable
-  to start any channel until a reboot. A plain BrightScript channel froze the
-  same way, and only automation that closes and relaunches the installer's
-  launch produced it; `react-native-roku run` does not. The settings-storage
-  timeouts were this. Saved values were correct in every run that reached the
-  check ([stability report](../benchmarks/navigation/results/2026-11-28-stability/README.md)).
+- Launch freezes: a developer channel launched while a previous instance is
+  still starting or being force-closed can leave the Ultra unable to start any
+  channel until a reboot. A plain BrightScript channel froze the same way, and
+  automation that closes and relaunches the installer's launch produced it
+  most often; `react-native-roku run` does not do that. The same freeze
+  followed 2 of 100 relaunches made about 1.5 s after a clean Back exit, and
+  none of 96 made later or without instant resume
+  ([stability report](../benchmarks/navigation/results/2026-11-28-stability/README.md)).
+  A person who relaunches an app the moment it closed can meet it; a restart
+  clears it.
 - Cold start: the starter takes about 5.6 s on the Ultra before React first
   renders, because Roku OS compiles the bundle (about 0.9 MB minified) at every
   launch (a Solid channel of 121 KB: about 0.5 s before `Main`). Shipping Hermes

@@ -71,6 +71,13 @@ blocks of 12 sessions alternating with blocks where it came about 8 s after.
 Every other session launched, navigated and closed with `EXIT_USER_NAV`
 (median 275 ms after Back), with no console errors and no forced close.
 
+Generated channels set `sdk_instant_resume=1`, and the frozen launches went
+through the device's `InstantOn` path, so a further 120 quick relaunches
+alternated, in blocks of 15, between the catalog as built and the same ZIP
+without that manifest line: none froze in either (0 of 60 each). Across the
+night, 2 of 100 quick relaunches of instant-resume builds froze and 0 of 60
+without; that difference is not significant, and the default stays.
+
 ## Back and exit
 
 Back on an app's root screen did not close it, and neither did
