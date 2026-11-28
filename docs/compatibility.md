@@ -122,8 +122,14 @@ The measurements are in the [exit behaviour report](https://github.com/react-nat
   never delivers such an observer's events, so neither closed the channel. A
   custom SDK entry that observes Scene fields from `Main` must register them
   after `screen.show()`.
-- Generated channels set `sdk_instant_resume=1`, so Home suspends the channel
-  and a later launch resumes it instead of starting it again.
+- Generated channels do not set `sdk_instant_resume=1` unless
+  `"instantResume": true` is in `roku.config.json`, so Home closes the app and
+  the next launch starts it again. With instant resume, Home pressed while the
+  app was still loading (the first 4 s or so on the Ultra, while Roku OS
+  compiles the JavaScript) left the resumed app hung in 3 of 3 tries, and Home
+  pressed a moment later, while the host was preparing its fonts, ended in
+  `C04_FONT_TIMEOUT` in 4 of 4; without it, the same sequence started normally
+  in 4 of 4.
 - A developer channel that is launched while a previous instance is still
   starting, or is being force-closed, can leave the device unable to start any
   channel until it is rebooted: the console shows both instances ending in

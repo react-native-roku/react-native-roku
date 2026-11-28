@@ -25,5 +25,6 @@
     },
     "variants": ["tabular-nums"]
   },
-  "reactCompiler": true
+  "reactCompiler": true,
+  "instantResume": true
 }

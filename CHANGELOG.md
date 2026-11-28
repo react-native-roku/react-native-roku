@@ -186,6 +186,13 @@ text } }` moves a title with focus, and the highlight colors are read from the
 
 ### Changed
 
+- Generated channels no longer set `sdk_instant_resume=1`; `"instantResume":
+true` in `roku.config.json` turns it back on. On a Roku Ultra, Home pressed
+  while an instant-resume channel was still loading (its JavaScript compiling,
+  about 4 s for the starter) left the resumed channel hung in 3 of 3 tries, and
+  pressed while the host prepared its fonts it ended in `C04_FONT_TIMEOUT` in 4
+  of 4; the same sequence without instant resume started normally in 4 of 4. Home now
+  closes the app, and returning to it is a cold start.
 - Production device builds are minified, and every device build has its
   `let` and `const` lowered to function-scoped `var` (`lowerBlockScoping`,
   exported from `react-native-roku/build/project` for custom SDK pipelines).

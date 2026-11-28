@@ -44,6 +44,7 @@ export const rokuConfigKeys = Object.freeze([
   "bundler",
   "reactCompiler",
   "launchCompleteBeacon",
+  "instantResume",
   "storageNamespace",
   "mountOptions",
   "background",
@@ -175,7 +176,9 @@ function rokuManifestEntries(config) {
     ui_resolutions: "fhd",
     rsg_version: "2.0",
     run_as_process: 1,
-    sdk_instant_resume: 1,
+    // Off unless asked for: Home during the first seconds of a launch suspends a channel
+    // that has not finished loading, and Roku OS 16 then never finishes resuming it.
+    ...(config.instantResume ? { sdk_instant_resume: 1 } : {}),
     splash_color: `0x${config.background.slice(1)}FF`,
     splash_min_time: 0,
   };
@@ -229,6 +232,10 @@ export function readRokuConfig(root = process.cwd()) {
   if (value.reactCompiler !== undefined && typeof value.reactCompiler !== "boolean")
     throw new RokuUserError(
       `${path}: "reactCompiler" must be a boolean (true or false); got ${show(value.reactCompiler)}.`,
+    );
+  if (value.instantResume !== undefined && typeof value.instantResume !== "boolean")
+    throw new RokuUserError(
+      `${path}: "instantResume" must be a boolean (true or false); got ${show(value.instantResume)}.`,
     );
   if (value.launchCompleteBeacon !== undefined && typeof value.launchCompleteBeacon !== "boolean")
     throw new RokuUserError(

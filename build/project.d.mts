@@ -22,6 +22,12 @@ export interface RokuProjectConfig {
    * Defaults to true; set false when the first screen is a placeholder.
    */
   launchCompleteBeacon?: boolean;
+  /**
+   * Set sdk_instant_resume=1 so Home suspends the channel and a later launch resumes it.
+   * Defaults to false: on Roku OS 16, Home pressed while the channel is still loading
+   * leaves a resumed channel that never finishes starting.
+   */
+  instantResume?: boolean;
   storageNamespace?: string;
   mountOptions?: Record<string, unknown>;
   background?: string;

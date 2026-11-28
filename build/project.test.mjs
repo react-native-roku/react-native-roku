@@ -266,7 +266,6 @@ test("both build paths write the same manifest entries, including the configured
     ui_resolutions: "fhd",
     rsg_version: "2.0",
     run_as_process: 1,
-    sdk_instant_resume: 1,
     splash_color: "0x123456FF",
     splash_min_time: 0,
   };
@@ -276,6 +275,10 @@ test("both build paths write the same manifest entries, including the configured
   assert.deepEqual(custom.app.manifestEntries, expected);
   assert.equal(custom.pipeline.build.preBuild, preBuild);
   assert.equal(custom.app.entryPoint, "src/generated/entry.ts");
+  writeConfig({ ...config, instantResume: true });
+  assert.deepEqual(await generatedManifest(), { ...expected, sdk_instant_resume: 1 });
+  writeConfig({ ...config, instantResume: "yes" });
+  await assert.rejects(generatedManifest(), /"instantResume" must be a boolean/);
   writeConfig({ ...config, version: "10.0.123" });
   const bumped = { ...expected, major_version: 10, minor_version: 0, build_version: 123 };
   assert.deepEqual(await generatedManifest(), bumped);

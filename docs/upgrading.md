@@ -91,9 +91,11 @@ Prereleases publish under the `next` npm tag.
 
 ### The channel
 
-- **Generated channels set `sdk_instant_resume=1`.** Home suspends the channel
-  and a later launch resumes it. This is unchanged, but it affects the next
-  point: a suspended channel keeps its JavaScript state.
+- **Instant resume is off by default.** Generated channels no longer set
+  `sdk_instant_resume=1`: Home closes the app and the next launch starts it
+  again. Set `"instantResume": true` in `roku.config.json` to keep the old
+  behaviour (a suspended channel keeps its JavaScript state); on Roku OS 16, Home
+  pressed while the app is still loading then leaves the resumed app hung.
 - **Native tasks stop when the channel closes.** The generated `Main.brs` tells
   the Scene the channel is closing (waiting at most 250 ms), and the text raster,
   device facts and audio components stop their tasks on that signal. Rebuild to

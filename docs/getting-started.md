@@ -384,6 +384,14 @@ from a custom host once the home screen is ready
 (`getSignalBeacon().signal("AppLaunchComplete")` from
 `@roku-sdk/runtime/signal-beacon`).
 
+## Instant resume
+
+By default Home closes your app and the next launch starts it again. Set
+`"instantResume": true` in `roku.config.json` to have Home suspend it instead,
+so a later launch resumes where the viewer left off. On Roku OS 16, Home pressed
+while the app is still loading (its first few seconds) then leaves the resumed
+app hung until it is closed, so test that path before turning it on.
+
 ## React Compiler
 
 The React Compiler is on by default for the esbuild preview and device builds.
