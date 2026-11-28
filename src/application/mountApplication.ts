@@ -5,7 +5,8 @@ import { installNativeAnimationFrames } from "../services/nativeTimers";
 import { installWebRuntime } from "../services/installWebRuntime";
 import type { RokuHostContext, MountedRokuApplication } from "../host/host.types";
 import { registeredApplication } from "./AppRegistry";
-import type { ReactNode } from "react";
+import { createElement, Fragment, type ReactNode } from "react";
+import { AlertHost, clearAlerts } from "../react-native/alert";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 import type { SceneRoot } from "../renderer/SceneRoot";
 import type { SceneGraphPort } from "../scene/sceneGraph.types";
@@ -76,6 +77,7 @@ export function mountApplication<Content extends RokuApplicationContent>(
     };
     attempt(() => root?.unmount());
     attempt(() => input.dispose());
+    attempt(clearAlerts);
     // Subscriptions lose authority before consumer cleanup can yield or mount
     // another root. Global web leases remain available for that cleanup's IO.
     attempt(() => releaseSetup?.());
@@ -102,7 +104,7 @@ export function mountApplication<Content extends RokuApplicationContent>(
     startupMark("app-load-start");
     content = options.createContent();
     startupMark("render-start");
-    root.render(content.element);
+    root.render(createElement(Fragment, null, content.element, createElement(AlertHost)));
     startupMark("render-returned");
   } catch (error) {
     // Startup remains synchronous. Observe asynchronous cleanup without
