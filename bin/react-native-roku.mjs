@@ -24,6 +24,8 @@ output. It installs nothing and changes no existing value.
 const usages = {
   init: `${initUsage}\nCreates a new app in <new-directory>, which must not exist yet.`,
   add: addUsage,
+  devices:
+    "Usage: react-native-roku devices\nLists the Rokus on this network, with whether developer mode is on.",
   build: profileUsage("build"),
   run: runUsage,
   dev: profileUsage("dev"),
@@ -38,6 +40,7 @@ Commands:
   dev                    Start the browser preview with reload on change
   build                  Build the channel ZIP
   run                    Build, sideload and launch on a Roku in developer mode
+  devices                List the Rokus on this network
   doctor                 Check the toolchain and this app's configuration
 
 Run react-native-roku <command> --help for a command's options.
@@ -72,10 +75,23 @@ async function main(args) {
   const usage = usages[command];
   if (command === "init") return init(rest, usage);
   if (command === "add") return add(rest, usage);
+  if (command === "devices") {
+    if (rest.length)
+      throw new RokuUserError(`devices takes no arguments; got "${rest[0]}".`, { usage });
+    const { discoverRokus, describeDevices } = await import("../build/discover.mjs");
+    const devices = await discoverRokus();
+    if (process.stdout.isTTY === true && !process.env.ROKU_JSON)
+      console.log(describeDevices(devices));
+    else console.log(JSON.stringify(devices, null, 2));
+    if (!devices.length) process.exitCode = 1;
+    return;
+  }
   if (command === "run") {
     const { runRokuDeviceCommand } = await import("../build/deviceRun.mjs");
+    const { discoverRokus } = await import("../build/discover.mjs");
     await runRokuDeviceCommand(rest, {
       human: process.stdout.isTTY === true && !process.env.ROKU_JSON,
+      discover: discoverRokus,
     });
     return;
   }

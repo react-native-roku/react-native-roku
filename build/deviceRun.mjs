@@ -213,6 +213,7 @@ export async function runRokuDeviceCommand(
     build = buildRokuProject,
     transport = {},
     timing = {},
+    discover,
   } = {},
 ) {
   const options = parseRunArguments(args);
@@ -229,10 +230,23 @@ export async function runRokuDeviceCommand(
       : config.device?.host
         ? "device.host in roku.config.json"
         : undefined;
-  const host = options.device || env.ROKU_HOST || config.device?.host;
+  let host = options.device || env.ROKU_HOST || config.device?.host;
+  // In a terminal, a single Roku in developer mode on the network needs no address.
+  if (!host && human && discover) {
+    const found = (await discover()).filter((device) => device.developer);
+    if (found.length === 1) {
+      host = found[0].host;
+      say(
+        `Using the Roku at ${host} (${found[0].name ?? "found on this network"}); pass --device to choose another.`,
+      );
+    } else if (found.length > 1)
+      throw new RokuUserError(
+        `${found.length} Rokus in developer mode are on this network (${found.map((device) => device.host).join(", ")}). Pass --device <ip> to choose one.`,
+      );
+  }
   if (!host)
     throw new RokuUserError(
-      'There is no device address. Pass --device <ip>, set ROKU_HOST, or add "device": {"host": "<ip>"} to roku.config.json.',
+      'There is no device address. Pass --device <ip>, set ROKU_HOST, or add "device": {"host": "<ip>"} to roku.config.json. react-native-roku devices lists the Rokus on this network.',
     );
   if (!isRokuDeviceHost(host))
     throw new RokuUserError(

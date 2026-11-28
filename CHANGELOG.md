@@ -59,6 +59,9 @@ sections below give each change in full.
   ranges, and `Easing` gains `back`, `bounce`, `elastic`, `sin`, `circle`,
   `exp`, `poly`, `step0` and `step1`. `Animated.timing` now lasts 500 ms by
   default, uses React Native's ease-in-out curve and honors `delay`.
+- `react-native-roku devices` lists the Rokus on the network and whether
+  developer mode is on, and `run` in a terminal uses the one Roku in developer
+  mode when no address is configured.
 - `react-native-roku add` adds Roku to an existing React Native or
   react-native-tvos app in place (`roku.config.json`, packages, `roku:*`
   scripts, ignored build output) and prints the next steps for the app's own

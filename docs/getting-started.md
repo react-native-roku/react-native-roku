@@ -330,7 +330,10 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    password for the `rokudev` account. [Roku developer-mode setup](https://developer.roku.com/dev/docs/developer-setup)
 2. Build, sideload, launch and confirm the app in one command. The Roku's
    address comes from `--device`, then `ROKU_HOST`, then `device.host` in
-   `roku.config.json`; the password comes only from the environment:
+   `roku.config.json`. Without any of them, `run` in a terminal looks for
+   Rokus on the network and uses the one in developer mode;
+   `react-native-roku devices` lists them, with their addresses, models and
+   whether developer mode is on. The password comes only from the environment:
 
    ```sh
    ROKU_DEV_PASSWORD=your-password ROKU_HOST=192.168.1.125 pnpm run device
