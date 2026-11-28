@@ -11,6 +11,7 @@ it("exports real implementations, not placeholders, for implemented core compone
     "ScrollView",
     "FlatList",
     "VirtualizedList",
+    "SectionList",
     "TextInput",
     "ActivityIndicator",
     "Modal",

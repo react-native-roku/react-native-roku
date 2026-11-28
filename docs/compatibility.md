@@ -1186,6 +1186,31 @@ expensive for thousands of items. `getItemLayout` receives your original `data`.
 `inverted`, `numColumns`, `stickyHeaderIndices` and `CellRendererComponent`
 are not supported (`inverted: true` throws).
 
+### SectionList
+
+`SectionList` flattens `sections` into FlatList rows: an optional header, the
+items and an optional footer per section. A header or footer row exists only
+when `renderSectionHeader` or `renderSectionFooter` is given. It supports
+`renderItem({ item, index, section, separators })` (a section's own `renderItem`,
+`keyExtractor` and `ItemSeparatorComponent` win), `ItemSeparatorComponent` between
+the items of a section, `SectionSeparatorComponent` above the first and below the
+last item of each section, `ListHeaderComponent`, `ListFooterComponent`,
+`ListEmptyComponent`, `extraData`, `horizontal`, `onEndReached`,
+`onViewableItemsChanged` (headers and footers are reported with `index: null`)
+and the FlatList props listed under [windowed collections](#windowed-collections).
+Row keys are the section `key` (or its index) plus the item key.
+
+The ref method `scrollToLocation({ sectionIndex, itemIndex, animated, viewOffset,
+viewPosition })` maps to `scrollToIndex`. As upstream, `itemIndex` 0 is the
+section header and 1 is the first item; the footer follows the last item. A
+slot whose header or footer is not rendered goes to the nearest row of that
+section. `getItemLayout(sections, index)` counts a header and a footer slot for
+every section, as upstream, whether or not they render.
+
+`stickySectionHeadersEnabled` is accepted but headers do not stick. `inverted: true`
+throws; `refreshing` and `onRefresh` are accepted and ignored; `numColumns` and
+`initialScrollIndex` are not accepted.
+
 ## Windowed collections
 
 `FlatList.extraData` updates the retained window with stable data/render-function

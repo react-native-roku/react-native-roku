@@ -29,6 +29,16 @@ export type {
   ViewabilityConfig,
   ViewabilityInfo,
 } from "./flatList";
+export { SectionList } from "./sectionList";
+export type {
+  SectionBase,
+  SectionListData,
+  SectionListHandle,
+  SectionListProps,
+  SectionListRenderItem,
+  SectionListRenderItemInfo,
+  SectionViewToken,
+} from "./sectionList";
 export { Animated, Easing } from "../animation/legacyAnimated";
 export { PanResponder } from "./panResponder";
 export { ActivityIndicator } from "./activityIndicator";

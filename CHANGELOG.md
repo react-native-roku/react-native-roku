@@ -62,6 +62,8 @@ sections below give each change in full.
   and have no effect instead of throwing. On-device behavior is not measured.
 - `Switch` is a focusable control (`value`, `onValueChange`, `onChange`,
   `trackColor`, `thumbColor`, `disabled`) instead of a placeholder that throws.
+- `SectionList` (sections, headers, footers, separators, `scrollToLocation`) is
+  built on `FlatList`; section headers do not stick.
 - `VirtualizedList` works (`data`, `getItem`, `getItemCount`, `renderItem`,
   `keyExtractor`) on top of `FlatList` instead of throwing when rendered.
 - `FlatList` supports `onEndReached`, `onEndReachedThreshold`, `onStartReached` and
