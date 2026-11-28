@@ -36,4 +36,3 @@ observer after `screen.show()` delivered them at once, and the channel exited
 11 ms after the field changed. With the generated entry fixed, Back on the
 starter's root screen closed it in three of three tries, about 270 ms after the
 key, with `EXIT_USER_NAV`. The Solid shelf's own entry was not examined.
-
