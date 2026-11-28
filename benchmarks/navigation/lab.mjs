@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve, join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -46,6 +46,53 @@ export function installed(html, expected) {
     return false;
   const normalized = plain.replace(/\d[\d,]*/g, (value) => value.replaceAll(",", ""));
   return new RegExp("\\b" + expected.bytes.length + "\\b").test(normalized);
+}
+
+/**
+ * A batch keeps the fixtures it installs between launches instead of restoring the
+ * rollback ZIP after each one: every restoration is a sideload and a cold start of
+ * the rollback channel, and pressing Home on an instant-resume rollback suspends it,
+ * which a following sideload can turn into a device that starts nothing until a
+ * reboot. The state file names the rollback and each ZIP the batch installed, so a
+ * later launch accepts them as the installed channel. `lab.mjs restore` ends it.
+ */
+export function batchStatePath(directory, serial) {
+  assert.match(serial, /^[\da-z-]{8,128}$/i);
+  return join(directory, hash(serial.toLowerCase()) + ".batch.json");
+}
+export function readBatchState(path) {
+  try {
+    const state = JSON.parse(readFileSync(path, "utf8"));
+    return typeof state?.rollbackSha256 === "string" && Array.isArray(state.installed)
+      ? state
+      : undefined;
+  } catch (error) {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+export function recordBatchInstall(path, rollback, fixture) {
+  const previous = readBatchState(path);
+  const state =
+    previous?.rollbackSha256 === rollback.sha256
+      ? previous
+      : { rollbackSha256: rollback.sha256, installed: [] };
+  if (!state.installed.some((entry) => entry.sha256 === fixture.sha256))
+    state.installed.push({
+      sha256: fixture.sha256,
+      md5: fixture.md5,
+      size: fixture.bytes.length,
+      title: fixture.title,
+    });
+  writeFileSync(path, JSON.stringify(state), { mode: 0o600 });
+  return state;
+}
+/** The batch entry the installer page shows, if the batch installed it. */
+export function batchInstalled(state, html, rollback) {
+  if (!state || state.rollbackSha256 !== rollback.sha256) return undefined;
+  return state.installed.find((entry) =>
+    installed(html, { md5: entry.md5, bytes: { length: entry.size } }),
+  );
 }
 
 function leasePath(directory, serial) {
@@ -127,7 +174,13 @@ async function until(operation, timeout = 30000) {
 }
 
 async function main() {
-  const [scenario, renderer, zip, rollback, output, ...extra] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  // `lab.mjs restore ROLLBACK_ZIP NEW_OUTPUT` reinstalls the rollback once and ends a batch.
+  const restoreOnly = args[0] === "restore";
+  const [scenario, renderer, zip, rollback, output, ...extra] = restoreOnly
+    ? ["restore", "react", args[1], args[1], args[2], ...args.slice(3)]
+    : args;
+  const batch = extra.includes("--batch");
   const restoreDev = extra.includes("--restore-dev");
   const recoverOption = extra.find((option) => option.startsWith("--recover-run="));
   const recoverRun = recoverOption?.slice("--recover-run=".length);
@@ -148,17 +201,20 @@ async function main() {
     directory = process.env.ROKU_LEASE_DIR;
   assert.ok(
     host && directory && output,
-    "Usage: set ROKU_BENCHMARK_HOST and ROKU_LEASE_DIR, then run lab.mjs SCENARIO react|solid ZIP ORIGINAL_ZIP NEW_OUTPUT [suite options]",
+    "Usage: set ROKU_BENCHMARK_HOST and ROKU_LEASE_DIR, then run lab.mjs SCENARIO react|solid ZIP ORIGINAL_ZIP NEW_OUTPUT [--batch] [suite options], and after a batch lab.mjs restore ORIGINAL_ZIP NEW_OUTPUT",
   );
   // Validate the journey before touching a device.
   const suite = join(import.meta.dirname, "suite.py");
-  const choices = execFileSync("python3", [suite, "device", "--help"], { encoding: "utf8" });
+  const choices = restoreOnly
+    ? "{warm,restore}"
+    : execFileSync("python3", [suite, "device", "--help"], { encoding: "utf8" });
   assert.ok(
-    choices
-      .match(/\{warm[^}]+\}/)?.[0]
-      .slice(1, -1)
-      .split(",")
-      .includes(scenario),
+    restoreOnly ||
+      choices
+        .match(/\{warm[^}]+\}/)?.[0]
+        .slice(1, -1)
+        .split(",")
+        .includes(scenario),
     "Unknown journey",
   );
   assert.ok(["react", "solid"].includes(renderer), "Unknown renderer");
@@ -181,6 +237,7 @@ async function main() {
   const installer = new RokuDevice(host, target.password);
   const facts = await client.query("device-info");
   const serial = /<serial-number>([^<]+)<\/serial-number>/i.exec(facts)?.[1];
+  const batchPath = batchStatePath(directory, serial);
   const folder = resolve(output);
   mkdirSync(folder, { mode: 0o700 });
   const save = (name, content) =>
@@ -195,8 +252,11 @@ async function main() {
   const home = async () => /<app\b[^>]*\btype="home"/i.test(await client.query("active-app"));
   const idle = async () =>
     ["close", "none"].includes(parseMediaPlayer(await client.query("media-player")).state);
+  /** Installs `want` unless it is already installed; true when it uploaded. */
   const put = async (want) => {
+    let uploaded = false;
     if (!(await matches(want))) {
+      uploaded = true;
       const form = new FormData();
       form.append("archive", new Blob([want.bytes], { type: "application/zip" }), "fixture.zip");
       form.append("mysubmit", "Install");
@@ -211,6 +271,7 @@ async function main() {
       }
     }
     await until(() => matches(want));
+    return uploaded;
   };
   const foreground = async (want) => {
     const state = await active();
@@ -251,6 +312,8 @@ async function main() {
   };
   let touched = false,
     restored = false,
+    // The journey and its captures completed; a batch keeps the fixture installed.
+    batchDone = false,
     child,
     interrupted = false,
     initial;
@@ -268,8 +331,12 @@ async function main() {
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
   try {
+    const installerPage = await (await installer.fetchRoute("plugin_install")).text();
+    const batchEntry = batchInstalled(readBatchState(batchPath), installerPage, original);
     assert.ok(
-      (await matches(original)) || (recoverRun && (await matches(fixture))),
+      installed(installerPage, original) ||
+        batchEntry ||
+        (recoverRun && installed(installerPage, fixture)),
       recoverRun
         ? "Installed ZIP differs from the failed launch and rollback"
         : "Rollback ZIP differs from installed channel",
@@ -283,12 +350,16 @@ async function main() {
     );
     if (initial.id === "dev")
       assert.ok(
-        initial.name === original.title || (recoverRun && initial.name === fixture.title),
+        initial.name === original.title ||
+          initial.name === batchEntry?.title ||
+          (recoverRun && initial.name === fixture.title),
         "Unexpected foreground developer ZIP",
       );
     if (interrupted) throw Error("Interrupted");
     touched = true;
     if (recoverRun) return;
+    // The finally block reinstalls the rollback and closes it.
+    if (restoreOnly) return;
     if (extra.includes("--reboot-before")) {
       const uptime = (xml) => Number(/<uptime>(\d+)<\/uptime>/.exec(xml)?.[1]);
       const previous = uptime(facts);
@@ -305,19 +376,21 @@ async function main() {
     const toolIndex = extra.indexOf("--rk");
     if (toolIndex !== -1) {
       assert.ok(extra[toolIndex + 1], "Missing rk executable");
-      const result = execFileSync(
-        resolve(extra[toolIndex + 1]),
-        ["perfetto", "enable", "--local", "--host", host, "--channel-id", "dev"],
-        { encoding: "utf8", timeout: 30000 },
-      );
-      save("perfetto-enable.log", result);
+      // `rk perfetto enable` is this one ECP request; starting the CLI took seconds.
+      const response = await fetch(`http://${host}:8060/perfetto/enable/dev`, {
+        method: "POST",
+        signal: AbortSignal.timeout(15000),
+      });
+      save("perfetto-enable.log", `POST /perfetto/enable/dev ${response.status}\n`);
+      assert.ok(response.ok, "Perfetto tracing could not be enabled");
     }
     if (homeBeforeLaunch && !(await home()))
       await transition("Home before fixture installation", () => client.keypress("Home"), home);
     await stopChannel();
-    await put(fixture);
-    console.log("Fixture installation verified");
-    await settleInstallerLaunch(fixture);
+    const uploaded = await put(fixture);
+    console.log(uploaded ? "Fixture installation verified" : "Fixture already installed");
+    // Only an upload makes the installer launch the channel.
+    if (uploaded) await settleInstallerLaunch(fixture);
     if (homeBeforeLaunch && !(await home()))
       await transition("Home after fixture installation", () => client.keypress("Home"), home);
     await stopChannel();
@@ -488,12 +561,22 @@ async function main() {
         await captureInventory("after-heap");
       }
     }
+    batchDone = !interrupted;
   } finally {
     try {
       await profiler?.end().catch((error) => console.error("CPU profiler cleanup:", error.message));
-      if (touched) {
-        await put(original);
-        await settleInstallerLaunch(original);
+      if (touched && batch && batchDone) {
+        // Leave the fixture installed and closed for the batch's next launch.
+        await stopChannel();
+        await until(idle);
+        recordBatchInstall(batchPath, original, fixture);
+        save(
+          "restoration.json",
+          JSON.stringify({ batch: true, installed: fixture.sha256, foreground: "home" }),
+        );
+        restored = true;
+      } else if (touched) {
+        if (await put(original)) await settleInstallerLaunch(original);
         if (initial.id === "dev" || restoreDev) {
           if (!(await foreground(original)))
             await transition(
@@ -503,10 +586,12 @@ async function main() {
             );
           await until(() => foreground(original));
         } else {
-          await client.keypress("Home");
-          await until(async () => (await active()).id !== "dev");
+          // Home would suspend an instant-resume rollback; a later sideload over a
+          // suspended channel could stop the device starting anything.
+          await stopChannel();
         }
         await until(idle);
+        if (restoreOnly) rmSync(batchPath, { force: true });
         save(
           "restoration.json",
           JSON.stringify({

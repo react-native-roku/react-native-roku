@@ -5,7 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { coldLaunch } from "../cold.mjs";
-import { installed, lease, recoverLease } from "../lab.mjs";
+import {
+  batchInstalled,
+  batchStatePath,
+  installed,
+  lease,
+  readBatchState,
+  recordBatchInstall,
+  recoverLease,
+} from "../lab.mjs";
 import { catalogTitle, title } from "../../shelf/shared/shelf.ts";
 import { holdRight } from "../held.mjs";
 import { state } from "../holdout/replay.mjs";
@@ -236,4 +244,33 @@ test("settings persists the opposite value through exit and restores the origina
   for (const initial of ["Compact", "Comfortable"]) await replay(initial, true, true);
   await assert.rejects(replay("Comfortable", false, true), /change-after-cold-launch/);
   await assert.rejects(replay("Compact", true, false), /change-focused/);
+});
+
+test("a batch accepts only the fixtures it installed over the same rollback", () => {
+  const temp = mkdtempSync(join(tmpdir(), "roku-batch-"));
+  try {
+    const path = batchStatePath(temp, "DEVICE1234");
+    assert.equal(readBatchState(path), undefined);
+    const rollback = { sha256: "r".repeat(64) };
+    const fixture = {
+      sha256: "f".repeat(64),
+      md5: "a".repeat(32),
+      bytes: Buffer.alloc(1234),
+      title: "Fixture",
+    };
+    const page = "Currently Installed Application: " + fixture.md5 + " zip file (1,234 bytes)";
+    assert.equal(batchInstalled(readBatchState(path), page, rollback), undefined);
+    recordBatchInstall(path, rollback, fixture);
+    recordBatchInstall(path, rollback, fixture);
+    const state = readBatchState(path);
+    assert.equal(state.installed.length, 1);
+    assert.equal(batchInstalled(state, page, rollback)?.title, "Fixture");
+    // Another rollback starts a new batch, and an unrecorded ZIP is never accepted.
+    assert.equal(batchInstalled(state, page, { sha256: "s".repeat(64) }), undefined);
+    assert.equal(batchInstalled(state, page.replace("1,234", "4,321"), rollback), undefined);
+    recordBatchInstall(path, { sha256: "s".repeat(64) }, fixture);
+    assert.equal(readBatchState(path).rollbackSha256, "s".repeat(64));
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
 });
