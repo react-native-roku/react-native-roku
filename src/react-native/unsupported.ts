@@ -17,11 +17,3 @@ export const Switch = component(
   "Switch",
   "Switch is not supported on Roku yet. Build the toggle from a Pressable.",
 );
-export const StatusBar = component(
-  "StatusBar",
-  "StatusBar is not supported on Roku. Roku apps have no status bar, so leave it out.",
-);
-export const KeyboardAvoidingView = component(
-  "KeyboardAvoidingView",
-  "KeyboardAvoidingView is not supported on Roku yet. Roku shows the keyboard as a full-screen dialog, so a plain View is enough.",
-);

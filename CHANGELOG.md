@@ -51,6 +51,21 @@ sections below give each change in full.
 
 ### Added
 
+- `react-native-roku add` adds Roku to an existing React Native or
+  react-native-tvos app in place (`roku.config.json`, packages, `roku:*`
+  scripts, ignored build output) and prints the next steps for the app's own
+  package manager. `doctor` passes npm, Yarn and Bun projects.
+- A ScrollView, and so a FlatList, scrolls a focused descendant into view, as
+  React Native does on Android TV and tvOS. Apps that place the scroll
+  themselves keep doing so (see the compatibility notes).
+- Small React Native APIs so ordinary app code runs unmodified:
+  `StatusBar`, `KeyboardAvoidingView`, `Button`, `Alert` (a focusable dialog),
+  `Linking`, `LogBox`, `Vibration`, `I18nManager`, `TVEventControl`,
+  `TVMenuControl`, `useColorScheme`, `useAnimatedValue`, `processColor` and an
+  explicit `PlatformColor` error. `Platform` gains `isTVOS`, `isVision`,
+  `isTesting` and `constants`, and `Platform.Version` no longer throws before
+  the device version is known.
+
 - `react-native-roku run` confirms the React host through the device console
   when it can open it: it reports `hostReady` and fails with the host's own
   error line (for example `C04_FONT_TIMEOUT`) when the app drew its Scene but

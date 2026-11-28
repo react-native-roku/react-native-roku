@@ -236,6 +236,50 @@ actual Chromium checks the pinned web manager's Escape routing separately.
 The packed SDK/Canvas fixture verifies visible sibling layering and Back cleanup.
 These are host lifetimes; native modal ordering remains device-pending.
 
+## Everyday React Native APIs
+
+These small `react-native` APIs exist so ordinary app code runs unmodified. They
+are host contracts for the JavaScript surface, not claims about a phone or Apple
+TV behavior that Roku does not have.
+
+- `StatusBar` renders nothing. `setHidden`, `setBarStyle`, `setBackgroundColor`,
+  `setTranslucent`, `setNetworkActivityIndicatorVisible` and the stack-entry
+  calls are accepted and do nothing; `currentHeight` is `undefined`.
+- `KeyboardAvoidingView` is a plain `View`. Its keyboard props are accepted and
+  ignored because the Roku keyboard is a separate dialog.
+- `LogBox` (`ignoreLogs`, `ignoreAllLogs`, `install`, `uninstall`),
+  `TVEventControl`, `TVMenuControl` and `Vibration` are no-ops. `I18nManager`
+  reports `isRTL: false` and `doLeftAndRightSwapInRTL: true`; its setters do nothing.
+- `useColorScheme()` follows `Appearance`, so it returns what the host published
+  (possibly `null`) and updates on change.
+- `Platform` adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
+  `Platform.Version` never throws: it is the device-reported OS version, or `0`
+  before one is known or outside a mounted root. `Platform.constants` carries
+  `isTesting`, `reactNativeVersion` (0.86.2) and `osVersion` when known.
+  `Platform.OS` stays `"roku"`, and `select` has no iOS or Android fallback.
+- `processColor` returns the same signed `0xAARRGGBB` number as React Native on
+  Android, and `undefined` for an unparseable string. `PlatformColor` is exported
+  only so imports resolve; it throws `C05_PLATFORM_COLOR` because Roku has no
+  platform colors, and the registry marks it unsupported.
+- `Button` supports `title`, `onPress`, `color` (the button background, as on
+  Android), `disabled`, `accessibilityLabel`, `testID`, `hasTVPreferredFocus`,
+  `nextFocusUp/Down/Left/Right` and `touchSoundDisabled` (ignored). The title is
+  shown as given, and a white ring marks the focused button.
+- `useAnimatedValue(initial, config?)` returns one `Animated.Value` per component.
+- `Linking` cannot leave the channel. `openURL` and `openSettings` reject,
+  `canOpenURL` resolves `false`, `getInitialURL` resolves `null`, and the `url`
+  subscription never fires. Only the `url` event type is accepted.
+- `Alert.alert(title, message?, buttons?, options?)` shows a focusable dialog
+  through `Modal`. `mountApplication` renders its host beside the app, so roots
+  created some other way show no alerts. Alerts show one at a time in order. With no buttons it shows OK. The first non-cancel
+  button (or the one marked `isPreferred`) takes focus. Back presses the
+  `style: "cancel"` button; without one it dismisses only when
+  `options.cancelable` is true (then `options.onDismiss` runs), and otherwise it
+  is consumed and the alert stays. More than three buttons throws
+  `C03_ALERT` instead of silently dropping choices. `Alert.prompt` and
+  `userInterfaceStyle` are not implemented. Pending alerts are dropped when the
+  application is disposed.
+
 ## Video error observations
 
 `SceneGraphVideo` observes native `errorCode` and structured `errorInfo` as well

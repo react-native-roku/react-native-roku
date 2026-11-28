@@ -40,7 +40,20 @@ export type {
   TouchableOpacityProps,
   TouchableWithoutFeedbackProps,
 } from "./touchables";
-export { VirtualizedList, Switch, StatusBar, KeyboardAvoidingView } from "./unsupported";
+export { VirtualizedList, Switch } from "./unsupported";
+export { StatusBar } from "./statusBar";
+export type { StatusBarProps, StatusBarStyle, StatusBarAnimation } from "./statusBar";
+export { KeyboardAvoidingView } from "./keyboardAvoidingView";
+export type { KeyboardAvoidingViewProps } from "./keyboardAvoidingView";
+export { TVEventControl, TVMenuControl, LogBox, I18nManager, Vibration } from "./systemModules";
+export { processColor, PlatformColor } from "./processColor";
+export { Button } from "./button";
+export type { ButtonProps } from "./button";
+export { Linking } from "./linking";
+export type { LinkingSubscription } from "./linking";
+export { useAnimatedValue } from "./useAnimatedValue";
+export { Alert } from "./alert";
+export type { AlertButton, AlertOptions } from "./alert";
 export {
   Platform,
   NativeModules,
@@ -50,4 +63,5 @@ export {
   TVEventHandler,
   useTVEventHandler,
   useWindowDimensions,
+  useColorScheme,
 } from "./environment";

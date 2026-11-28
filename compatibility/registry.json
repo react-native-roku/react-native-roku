@@ -86,7 +86,15 @@
         "src/react-native/pressablePurity.test.ts",
         "src/react-native/textPress.test.ts",
         "src/react-native/touchables.test.ts",
-        "src/react-native/unsupported.test.ts"
+        "src/react-native/unsupported.test.ts",
+        "src/react-native/alert.test.ts",
+        "src/react-native/button.test.ts",
+        "src/react-native/linking.test.ts",
+        "src/react-native/platformFacts.test.ts",
+        "src/react-native/processColor.test.ts",
+        "src/react-native/systemModules.test.ts",
+        "src/react-native/useAnimatedValue.test.ts",
+        "src/react-native/scrollView.focusReveal.test.ts"
       ],
       "scope": "React Native host subset, including committed RN/ARIA role/state/value/label semantics and English Audio Guide requests. TextInput publishes observed dialog edits, reconciles controlled formatting/rejection and fences reentrant or retired subscriptions; programmatic writes do not fabricate input changes. Observed editor selections reach onSelectionChange in UTF-16 offsets; SDK carets are collapsed and Canvas can observe ranges. Missing or retired observations do not infer a cursor; native ranges and programmatic selection remain unsupported. Keyboard.dismiss cancels the focused modal editor; keyboardDidHide requires an observed closure and follows accepted-text delivery. Missing/unshown/disposed closures do not fabricate hide, geometry or will/show events. Native accessibility traversal, speech completion/queue retirement, keyboard/focus/metrics/services require device qualification. AppRegistry registration only. Keyed vertical collections prioritize visible rows and batch offscreen additions with cancellable interaction-aware JS work; initialScrollIndex requires declared geometry and visible-position preservation respects its minimum index. Native scroll/performance remain device-pending. Authored ARIA current/invalid/popup state and explicit level/orientation/role descriptions reach committed host semantics and English focus/live requests. Native structural traversal and action delivery are not admitted by this metadata or speech profile."
     },
@@ -449,6 +457,12 @@
           "openProps": false,
           "status": "partial"
         },
+        "Alert": {
+          "members": ["alert"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "Animated": {
           "members": [
             "Image",
@@ -497,6 +511,37 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["catalog-long-route", "shelf-focus"]
+        },
+        "Button": {
+          "members": [],
+          "props": [
+            "accessibilityHint",
+            "accessibilityLabel",
+            "accessibilityState",
+            "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-disabled",
+            "aria-expanded",
+            "aria-label",
+            "aria-selected",
+            "color",
+            "disabled",
+            "hasTVPreferredFocus",
+            "importantForAccessibility",
+            "key",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onPress",
+            "ref",
+            "testID",
+            "title",
+            "touchSoundDisabled"
+          ],
+          "openProps": false,
+          "status": "partial"
         },
         "DeviceEventEmitter": {
           "members": ["addListener", "emit", "listenerCount", "listeners", "removeAllListeners"],
@@ -612,6 +657,19 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["catalog-long-route"]
+        },
+        "I18nManager": {
+          "members": [
+            "allowRTL",
+            "doLeftAndRightSwapInRTL",
+            "forceRTL",
+            "getConstants",
+            "isRTL",
+            "swapLeftAndRightInRTL"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         },
         "Image": {
           "members": ["clearDiskCache", "clearMemoryCache", "prefetch"],
@@ -778,10 +836,79 @@
         },
         "KeyboardAvoidingView": {
           "members": [],
+          "props": [
+            "accessibilityElementsHidden",
+            "accessibilityHint",
+            "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
+            "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
+            "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
+            "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
+            "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "behavior",
+            "children",
+            "className",
+            "contentContainerStyle",
+            "enabled",
+            "focusable",
+            "importantForAccessibility",
+            "key",
+            "keyboardVerticalOffset",
+            "nativeID",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "pointerEvents",
+            "ref",
+            "role",
+            "style",
+            "testID"
+          ],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Not supported on Roku yet. The Roku keyboard is a full-screen dialog, so a plain View is enough."
+        },
+        "Linking": {
+          "members": ["addEventListener", "canOpenURL", "getInitialURL", "openSettings", "openURL"],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Not supported on Roku yet. The Roku keyboard is a full-screen dialog, so a plain View is enough."
+          "status": "partial"
+        },
+        "LogBox": {
+          "members": ["ignoreAllLogs", "ignoreLogs", "install", "uninstall"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         },
         "Modal": {
           "members": [],
@@ -858,10 +985,63 @@
           "status": "partial"
         },
         "Platform": {
-          "members": ["OS", "Version", "constants", "isPad", "isTV", "select"],
+          "members": [
+            "OS",
+            "Version",
+            "constants",
+            "isPad",
+            "isTV",
+            "isTVOS",
+            "isTesting",
+            "isVision",
+            "select"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "PlatformColor": {
+          "members": [],
+          "props": [
+            "__@iterator@207",
+            "__@unscopables@461",
+            "at",
+            "concat",
+            "copyWithin",
+            "entries",
+            "every",
+            "fill",
+            "filter",
+            "find",
+            "findIndex",
+            "flat",
+            "flatMap",
+            "forEach",
+            "includes",
+            "indexOf",
+            "join",
+            "keys",
+            "lastIndexOf",
+            "length",
+            "map",
+            "pop",
+            "push",
+            "reduce",
+            "reduceRight",
+            "reverse",
+            "shift",
+            "slice",
+            "some",
+            "sort",
+            "splice",
+            "toLocaleString",
+            "toString",
+            "unshift",
+            "values"
+          ],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Roku has no platform colors; calling PlatformColor throws C05_PLATFORM_COLOR. Use a color string or number."
         },
         "Pressable": {
           "members": [],
@@ -937,6 +1117,12 @@
             "catalog-long-route",
             "shelf-focus"
           ]
+        },
+        "processColor": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         },
         "requireNativeComponent": {
           "members": [],
@@ -1025,10 +1211,28 @@
           "status": "partial"
         },
         "StatusBar": {
-          "members": [],
-          "props": [],
+          "members": [
+            "currentHeight",
+            "popStackEntry",
+            "pushStackEntry",
+            "replaceStackEntry",
+            "setBackgroundColor",
+            "setBarStyle",
+            "setHidden",
+            "setNetworkActivityIndicatorVisible",
+            "setTranslucent"
+          ],
+          "props": [
+            "animated",
+            "backgroundColor",
+            "barStyle",
+            "hidden",
+            "networkActivityIndicatorVisible",
+            "showHideTransition",
+            "translucent"
+          ],
           "openProps": false,
-          "status": "unsupported",
+          "status": "partial",
           "limitations": "Roku apps have no status bar."
         },
         "StyleSheet": {
@@ -1405,14 +1609,45 @@
           "openProps": false,
           "status": "partial"
         },
+        "TVEventControl": {
+          "members": [
+            "disableGestureHandlersCancelTouches",
+            "disableTVMenuKey",
+            "disableTVPanGesture",
+            "enableGestureHandlersCancelTouches",
+            "enableTVMenuKey",
+            "enableTVPanGesture"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "TVEventHandler": {
           "members": ["addListener"],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
+        "TVMenuControl": {
+          "members": ["disableTVMenuKey", "enableTVMenuKey"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "UIManager": {
           "members": ["dispatchViewManagerCommand", "getViewManagerConfig"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAnimatedValue": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useColorScheme": {
+          "members": [],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -1425,6 +1660,12 @@
         },
         "useWindowDimensions": {
           "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Vibration": {
+          "members": ["cancel", "vibrate"],
           "props": [],
           "openProps": false,
           "status": "partial"
