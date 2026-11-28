@@ -76,8 +76,12 @@ describe("native Poster image lifecycle", () => {
       {
         source: {
           url: "https://example.invalid/one.jpg",
+          uri: "https://example.invalid/one.jpg",
           width: 1920,
           height: 1080,
+        },
+        nativeEvent: {
+          source: { uri: "https://example.invalid/one.jpg", width: 1920, height: 1080 },
         },
       },
       "display",
@@ -97,10 +101,12 @@ describe("native Poster image lifecycle", () => {
     expect(scene.nodes.size).toBe(1);
     expect(scene.listenerCount).toBe(0);
   });
-  it("does not report cache operations as successful without a native cache capability", async () => {
-    expect(await Image.prefetch("https://example.invalid/image.png")).toBe(false);
+  it("does not claim a cache operation without a native cache capability", async () => {
     expect(await Image.clearMemoryCache()).toBe(false);
     expect(await Image.clearDiskCache()).toBe(false);
+    expect(await Image.queryCache(["https://example.invalid/image.png"])).toEqual({});
+    // With no mounted screen there is nothing to load the image, so nothing succeeds.
+    expect(await Image.prefetch("https://example.invalid/image.png")).toBe(false);
   });
 
   it("delivers the latest callbacks for a retained Poster and ends delivery on source replacement", () => {

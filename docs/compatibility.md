@@ -716,8 +716,40 @@ Canvas pixels. Native event ordering and display remain device-pending.
 Canvas Poster/mask replacement, source clearing, ancestor removal and disposal
 detach decoder handlers and remove their source attributes. Already queued
 callbacks cannot publish a retired bitmap. This is browser resource ownership,
-not device decoder or HTTP-cache certification. Image cache/prefetch methods
+not device decoder or HTTP-cache certification. Image cache methods
 continue to return false without an admitted native capability.
+
+### Image API
+
+`Image` accepts the React Native shapes. `onLoad` receives
+`{ nativeEvent: { source: { uri, width, height } } }` (the width and height the
+Poster reports for the decoded bitmap) and `onError` receives
+`{ nativeEvent: { error } }`; `event.source` and `event.error` remain for
+existing callers. Sources may be a `{ uri }` object, a list (the entry whose
+size is nearest the view, or the first when the view has no size), a string or
+the `{ uri, width, height }` object a `require` of a packaged image becomes. A
+bare numeric asset ID is rejected with `C08_IMAGE_ASSET`, and a source with
+`headers` with `C08_IMAGE_HEADERS`, because the Poster cannot send headers.
+
+`Image.getSize`, `getSizeWithHeaders` and `prefetch` load the image through a
+Poster that is attached with zero opacity and removed afterwards, and wait for
+the Poster to report that the bitmap is ready and its size. Callers of the same
+address share one load. They need a mounted native root; without one, or if
+the root unmounts, or after 30 seconds, `getSize` rejects (`C08_IMAGE_NO_ROOT`,
+`C08_IMAGE_RETIRED`, `C08_IMAGE_TIMEOUT`) and `prefetch` resolves `false`, as it
+does when any image fails to load. Whether the device keeps the bitmap after
+the Poster is removed is not verified, so `queryCache` always resolves `{}` and
+`clearMemoryCache`/`clearDiskCache` resolve `false`. `resolveAssetSource`
+returns `{ uri, width, height, scale }` (0 and 1 when the source does not say).
+
+`defaultSource`, `loadingIndicatorSource` and `placeholder` set the Poster's
+loading bitmap. `tintColor` (prop or style) sets `blendColor`, which multiplies
+the image color, so it matches a tint only for white or transparent artwork.
+`src`, `width`, `height` and `alt` work. `blurRadius`, `fadeDuration`,
+`progressiveRenderingEnabled`, `crossOrigin`, `referrerPolicy`, `srcSet`,
+`resizeMethod` and `onProgress` are accepted and have no effect (the Poster has
+no blur, fade, CORS or progress report). `resizeMode="repeat"` cannot tile and
+shows the image at its own size. Device behavior of all of this is pending.
 
 ## Text entry
 

@@ -13,40 +13,99 @@ import {
   type SceneElementProps,
 } from "../renderer/SceneRoot";
 import { background, useElement, View, type NativeElementProps } from "./primitives";
+import { currentImageProbe } from "./imageProbe";
+import { rokuColor, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
 import { hasRoundedCorners, uniformBorder } from "../graphics/surfaces";
 import type { NativeViewHandle } from "./nativeViewHandle";
 
 export interface ImageSource {
-  readonly uri: string;
+  readonly uri?: string;
   readonly width?: number;
   readonly height?: number;
+  readonly scale?: number;
+  /** Roku's Poster cannot send request headers. A source that sets them is rejected. */
   readonly headers?: Readonly<Record<string, string>>;
+  /** Accepted for React Native source objects; Roku ignores them. */
+  readonly bundle?: string;
+  readonly method?: string;
+  readonly body?: string;
+  readonly cache?: "default" | "reload" | "force-cache" | "only-if-cached";
 }
+/** A source as React Native accepts it: a `{ uri }` object, a list of them, or a
+ * `require` value. Static `require` values resolve to `{ uri, width, height }`
+ * in Roku builds, so a bare asset number is only an error. */
+export type ImageSourcePropType = ImageSource | readonly ImageSource[] | string | number | null;
 export interface ImageLoadEvent {
+  /** The size the Poster reported for the decoded bitmap. `url` is the old name of `uri`. */
   readonly source: {
     readonly url: string;
+    readonly uri: string;
     readonly width: number;
     readonly height: number;
   };
+  /** The React Native shape: `onLoad={(e) => e.nativeEvent.source}`. */
+  readonly nativeEvent: {
+    readonly source: { readonly uri: string; readonly width: number; readonly height: number };
+  };
+}
+export interface ImageErrorEvent {
+  /** The message; the same value as `nativeEvent.error`. */
+  readonly error: string;
+  readonly nativeEvent: { readonly error: string };
+}
+export interface ImageResolvedAssetSource {
+  readonly uri: string;
+  /** 0 when the source did not say. */
+  readonly width: number;
+  readonly height: number;
+  readonly scale: number;
+}
+export interface ImageSize {
+  readonly width: number;
+  readonly height: number;
 }
 export interface ImageProps extends NativeElementProps {
-  readonly source?: ImageSource | string | null;
+  readonly source?: ImageSourcePropType;
+  readonly src?: string;
+  /** Accepted and ignored; Roku does not pick between candidate sizes. */
+  readonly srcSet?: string;
+  readonly width?: number;
+  readonly height?: number;
+  /** Used as the accessibility label when `accessibilityLabel` is not set. */
+  readonly alt?: string;
   readonly contentFit?: "cover" | "contain" | "fill" | "none" | "scale-down";
   readonly resizeMode?: "cover" | "contain" | "stretch" | "center" | "repeat";
   readonly contentPosition?: string | object;
+  /** Accepted and ignored; the Poster has no blur. */
   readonly blurRadius?: number;
+  /** Multiplies the image color (the Poster's `blendColor`), so it matches a tint only for white or transparent artwork. */
+  readonly tintColor?: string | number;
   readonly transition?: number;
   readonly recyclingKey?: string | null;
-  readonly placeholder?: ImageSource | string;
+  /** Shown by the Poster while the image loads. `defaultSource` and `loadingIndicatorSource` do the same. */
+  readonly placeholder?: ImageSourcePropType;
+  readonly defaultSource?: ImageSourcePropType;
+  readonly loadingIndicatorSource?: ImageSourcePropType;
   readonly placeholderContentFit?: string;
   readonly cachePolicy?: "none" | "disk" | "memory" | "memory-disk";
   readonly priority?: "low" | "normal" | "high";
+  /** Accepted and ignored: fadeDuration, progressiveRenderingEnabled, crossOrigin, referrerPolicy, resizeMethod, resizeMultiplier. */
+  readonly fadeDuration?: number;
+  readonly progressiveRenderingEnabled?: boolean;
+  readonly crossOrigin?: "anonymous" | "use-credentials";
+  readonly referrerPolicy?: string;
+  readonly resizeMethod?: "auto" | "resize" | "scale" | "none";
+  readonly resizeMultiplier?: number;
   readonly onLoadStart?: () => void;
   readonly onLoad?: (event: ImageLoadEvent) => void;
   readonly onDisplay?: () => void;
   readonly onLoadEnd?: () => void;
-  readonly onError?: (event: { readonly error: string }) => void;
+  readonly onError?: (event: ImageErrorEvent) => void;
+  /** Accepted; the Poster reports no download progress, so it is never called. */
+  readonly onProgress?: (event: {
+    readonly nativeEvent: { readonly loaded: number; readonly total: number };
+  }) => void;
 }
 const packagedImages = new Map<string, string>();
 /** The bundler preserves source values for schema validation; only the image port resolves assets. */
@@ -59,21 +118,45 @@ export function registerPackagedImage(source: string, target: string): string {
   packagedImages.set(source, target);
   return source;
 }
-function uri(source: ImageProps["source"]): string {
-  if (source == null) return "";
-  if (typeof source === "string") return packagedImages.get(source) ?? source;
-  if (typeof source === "object" && typeof source.uri === "string") {
-    if (source.headers && Object.keys(source.headers).length)
-      throw new RokuHostError(
-        "C08_IMAGE_HEADERS",
-        "Authenticated image headers require the native networking adapter",
-      );
-    return packagedImages.get(source.uri) ?? source.uri;
-  }
-  throw new RokuHostError(
-    "C08_IMAGE_ASSET",
-    "Image sources require a resolved URI; numeric Metro asset IDs are not valid in the Roku bundle",
+const noAssetId =
+  "Image sources require a resolved URI; numeric Metro asset IDs are not valid in the Roku bundle";
+function single(source: ImageSource | string | number | null | undefined): ImageSource | null {
+  if (source == null) return null;
+  if (typeof source === "string") return { uri: source };
+  if (typeof source === "object" && !Array.isArray(source)) return source;
+  throw new RokuHostError("C08_IMAGE_ASSET", noAssetId);
+}
+/** A list picks the entry whose pixel count is closest to the view, or the first without a view size. */
+function pick(
+  source: ImageSourcePropType | undefined,
+  style?: { width?: unknown; height?: unknown },
+): ImageSource | null {
+  if (!Array.isArray(source)) return single(source as ImageSource | string | number | null);
+  const list = (source as readonly ImageSource[]).filter((entry) => typeof entry?.uri === "string");
+  const wanted = Number(style?.width) * Number(style?.height);
+  if (!(wanted > 0)) return list[0] ?? null;
+  const area = (entry: ImageSource) => (entry.width ?? 0) * (entry.height ?? 0);
+  return (
+    list.reduce<ImageSource | null>(
+      (best, entry) =>
+        !best || Math.abs(area(entry) - wanted) < Math.abs(area(best) - wanted) ? entry : best,
+      null,
+    ) ?? null
   );
+}
+function uri(source: ImageSourcePropType | undefined, style?: Parameters<typeof pick>[1]): string {
+  const chosen = pick(source, style);
+  if (chosen == null) return "";
+  if (typeof chosen.uri !== "string") throw new RokuHostError("C08_IMAGE_ASSET", noAssetId);
+  if (chosen.headers && Object.keys(chosen.headers).length)
+    throw new RokuHostError(
+      "C08_IMAGE_HEADERS",
+      "Authenticated image headers require the native networking adapter",
+    );
+  return packagedImages.get(chosen.uri) ?? chosen.uri;
+}
+function imageError(message: string): ImageErrorEvent {
+  return { error: message, nativeEvent: { error: message } };
 }
 const modes = {
   cover: "scaleToZoom",
@@ -100,7 +183,10 @@ function createImageLoadSession(
   const finish = (props: ImageProps) => {
     if (!ready || loaded || failed || !(width > 0 && height > 0) || !currentProps(session)) return;
     loaded = true;
-    props.onLoad?.({ source: { url: source, width, height } });
+    props.onLoad?.({
+      source: { url: source, uri: source, width, height },
+      nativeEvent: { source: { uri: source, width, height } },
+    });
     if (!currentProps(session)) return;
     // Poster readiness is a loaded renderable raster, not a physical frame acknowledgement.
     props.onDisplay?.();
@@ -131,7 +217,7 @@ function createImageLoadSession(
         finish(props);
       } else if (value === "failed") {
         failed = true;
-        props.onError?.({ error: `Native Poster failed to load ${source}` });
+        props.onError?.(imageError(`Native Poster failed to load ${source}`));
         if (currentProps(session)) props.onLoadEnd?.();
       }
     },
@@ -140,14 +226,27 @@ function createImageLoadSession(
 }
 
 const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => {
-  const element = useElement(props, ref),
+  const { width, height, alt } = props;
+  const style = useMemo<NativeStyle>(
+    () =>
+      width == null && height == null
+        ? props.style
+        : [{ ...(width != null && { width }), ...(height != null && { height }) }, props.style],
+    [width, height, props.style],
+  );
+  const element = useElement(
+      { ...props, style, accessibilityLabel: props.accessibilityLabel ?? alt },
+      ref,
+    ),
     host = useNativeHost(),
-    source = uri(props.source),
-    placeholder = uri(props.placeholder);
+    source = uri(props.source ?? props.src, element.style),
+    placeholder = uri(
+      props.placeholder ?? props.defaultSource ?? props.loadingIndicatorSource,
+      element.style,
+    ),
+    tint = props.tintColor ?? element.style.tintColor;
   const rounded = hasRoundedCorners(element.style),
     border = rounded ? uniformBorder(element.style) : 0;
-  if (props.blurRadius)
-    throw new RokuHostError("C08_IMAGE_BLUR", "Image blur requires an admitted native shader");
   if (props.transition)
     throw new RokuHostError(
       "C08_IMAGE_TRANSITION",
@@ -166,7 +265,8 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
     props.contentFit ??
     (props.resizeMode === "stretch"
       ? "fill"
-      : props.resizeMode === "center"
+      : // The Poster cannot tile, so "repeat" shows the image at its own size.
+        props.resizeMode === "center" || props.resizeMode === "repeat"
         ? "none"
         : (props.resizeMode ?? "cover"));
   if (!(fit in modes)) throw new RokuHostError("C08_IMAGE_FIT", `Image fit ${fit} is unavailable`);
@@ -205,6 +305,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
             fields: generatedSceneFields({
               loadDisplayMode: modes[fit as keyof typeof modes],
               loadingBitmapUri: placeholder,
+              ...(tint != null && { blendColor: rokuColor(tint) }),
               shaderCompatible: rounded,
               uri: source,
             }),
@@ -226,9 +327,90 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
   );
 });
 ImageComponent.displayName = "RokuImage";
+type SizeSuccess = (width: number, height: number) => void;
+function loadSize(url: string): Promise<ImageSize> {
+  const probe = currentImageProbe();
+  if (typeof url !== "string" || !url)
+    return Promise.reject(new RokuHostError("C08_IMAGE_ASSET", "Image needs a non-empty URI"));
+  if (!probe)
+    return Promise.reject(
+      new RokuHostError(
+        "C08_IMAGE_NO_ROOT",
+        "Loading an image outside a screen needs a mounted Roku native root",
+      ),
+    );
+  return probe.load(packagedImages.get(url) ?? url);
+}
+function answerSize(
+  promise: Promise<ImageSize>,
+  url: string,
+  success?: SizeSuccess,
+  failure?: (error: unknown) => void,
+): Promise<ImageSize> | void {
+  if (typeof success !== "function") return promise;
+  promise
+    .then(({ width, height }) => success(width, height))
+    .catch(failure ?? (() => console.warn("Failed to get size for image: " + url)));
+}
+async function prefetch(urls: string | readonly string[], _policy?: unknown): Promise<boolean> {
+  const list = typeof urls === "string" ? [urls] : urls;
+  if (!list.length) return false;
+  // Success means each image loaded and decoded on the device. Any failure gives false.
+  const results = await Promise.allSettled(list.map(loadSize));
+  return results.every((result) => result.status === "fulfilled");
+}
+function resolveAssetSource(source: null | undefined): null;
+function resolveAssetSource(source: NonNullable<ImageSourcePropType>): ImageResolvedAssetSource;
+function resolveAssetSource(
+  source: ImageSourcePropType | undefined,
+): ImageResolvedAssetSource | null;
+function resolveAssetSource(source: ImageSourcePropType | undefined) {
+  const chosen = pick(source);
+  if (chosen == null) return null;
+  if (typeof chosen.uri !== "string") throw new RokuHostError("C08_IMAGE_ASSET", noAssetId);
+  return {
+    uri: packagedImages.get(chosen.uri) ?? chosen.uri,
+    width: chosen.width ?? 0,
+    height: chosen.height ?? 0,
+    scale: chosen.scale ?? 1,
+  };
+}
 export const Image = Object.assign(ImageComponent, {
-  // No positive cache/prefetch claim is made without a corresponding native capability.
-  prefetch: async (_urls: string | string[], _policy?: unknown): Promise<boolean> => false,
+  /** Loads the image on the device and reports the size of the decoded bitmap. */
+  getSize(
+    url: string,
+    success?: SizeSuccess,
+    failure?: (error: unknown) => void,
+  ): Promise<ImageSize> | void {
+    return answerSize(loadSize(url), url, success, failure);
+  },
+  /** Roku cannot send request headers, so a non-empty `headers` fails; without headers it is `getSize`. */
+  getSizeWithHeaders(
+    url: string,
+    headers?: Readonly<Record<string, string>>,
+    success?: SizeSuccess,
+    failure?: (error: unknown) => void,
+  ): Promise<ImageSize> | void {
+    const promise =
+      headers && Object.keys(headers).length
+        ? Promise.reject(
+            new RokuHostError(
+              "C08_IMAGE_HEADERS",
+              "Authenticated image headers require the native networking adapter",
+            ),
+          )
+        : loadSize(url);
+    return answerSize(promise, url, success, failure);
+  },
+  /** True when every image loaded on the device; false when one failed or no screen is mounted. */
+  prefetch,
+  prefetchWithMetadata: (url: string, _queryRootName?: string, _rootTag?: number) => prefetch(url),
+  /** Roku cannot say what its image cache holds, so this always resolves `{}`. */
+  queryCache: async (
+    _urls: readonly string[],
+  ): Promise<Record<string, "memory" | "disk" | "disk/memory">> => ({}),
+  resolveAssetSource,
+  // No positive cache claim is made without a corresponding native capability.
   clearMemoryCache: async (): Promise<boolean> => false,
   clearDiskCache: async (): Promise<boolean> => false,
 });

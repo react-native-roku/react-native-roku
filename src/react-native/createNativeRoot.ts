@@ -18,6 +18,7 @@ import {
 import { bindNativeEnvironment } from "./environment";
 import type { NativeRootOptions } from "./nativeRoot.types";
 import { dispatchNativeFocus } from "./focusEvents";
+import { createImageProbe, registerImageProbe } from "./imageProbe";
 import { RetryableCleanup } from "./root/disposal";
 import { applyRetainedWalk, planFields, type FieldPlan } from "./root/fieldWalk";
 import { createFocusRequests } from "./root/focusRequests";
@@ -285,6 +286,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     releaseEnvironment();
     throw error;
   }
+  const releaseImageProbe = registerImageProbe(createImageProbe(port, () => !lifetime.retired));
   const syncActivity = () => {
     const active = systemAllowsInput(options);
     if (!active) focus.fence();
@@ -321,6 +323,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         cleanup.add(releaseKeys);
         cleanup.add(releaseActivity);
         cleanup.add(releaseEnvironment);
+        cleanup.add(releaseImageProbe);
         committed.placements.clear();
         committed.placedTags.clear();
         overrides.clear();

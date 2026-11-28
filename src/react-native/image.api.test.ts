@@ -1,0 +1,293 @@
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createNativeRoot } from "./createNativeRoot";
+import { Image, type ImageErrorEvent, type ImageProps } from "./image";
+import { imageProbeTimeoutMs } from "./imageProbe";
+import { View } from "./primitives";
+import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
+import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
+
+function fixture() {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+  });
+  const render = (props: Partial<ImageProps> = {}) =>
+    root.render(createElement(Image, { style: { width: 80, height: 60 }, ...props }));
+  /** Posters the image functions attach outside the rendered tree. */
+  const probes = () => scene.root.children.filter((node) => node.type === "poster");
+  const finish = (node: RecordedSceneNode, width = 640, height = 360) => {
+    scene.emit(node, "bitmapWidth", width);
+    scene.emit(node, "bitmapHeight", height);
+    scene.emit(node, "loadStatus", "ready");
+  };
+  return { scene, root, render, probes, finish };
+}
+const live: Array<ReturnType<typeof fixture>> = [];
+function mounted() {
+  const f = fixture();
+  live.push(f);
+  return f;
+}
+afterEach(() => {
+  vi.useRealTimers();
+  for (const f of live.splice(0)) {
+    f.root.unmount();
+    expect(f.scene.nodes.size).toBe(1);
+    expect(f.scene.listenerCount).toBe(0);
+  }
+});
+
+describe("Image events", () => {
+  it("reports a failed load in the React Native shape and keeps the old field", () => {
+    const f = mounted(),
+      errors: ImageErrorEvent[] = [];
+    f.render({ source: { uri: "https://example.invalid/a.png" }, onError: (e) => errors.push(e) });
+    const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+    f.scene.emit(poster, "loadStatus", "failed");
+    expect(errors).toHaveLength(1);
+    expect(errors[0].nativeEvent.error).toContain("https://example.invalid/a.png");
+    expect(errors[0].error).toBe(errors[0].nativeEvent.error);
+  });
+});
+
+describe("Image.getSize and prefetch", () => {
+  it("resolves the size of the decoded bitmap and removes its Poster", async () => {
+    const f = mounted();
+    const size = Image.getSize("https://example.invalid/size.png") as Promise<unknown>;
+    const [poster] = f.probes();
+    expect(poster.fields).toMatchObject({ uri: "https://example.invalid/size.png", opacity: 0 });
+    f.finish(poster, 1920, 1080);
+    expect(await size).toEqual({ width: 1920, height: 1080 });
+    expect(f.probes()).toHaveLength(0);
+  });
+
+  it("waits for both readiness and a positive size", async () => {
+    const f = mounted();
+    let result: unknown;
+    void (Image.getSize("https://example.invalid/late.png") as Promise<unknown>).then(
+      (size) => (result = size),
+    );
+    const [poster] = f.probes();
+    f.scene.emit(poster, "loadStatus", "ready");
+    f.scene.emit(poster, "bitmapWidth", 100);
+    await Promise.resolve();
+    expect(result).toBeUndefined();
+    f.scene.emit(poster, "bitmapHeight", 50);
+    await vi.waitFor(() => expect(result).toEqual({ width: 100, height: 50 }));
+  });
+
+  it("calls the success or the failure callback and returns nothing", async () => {
+    const f = mounted();
+    const success = vi.fn(),
+      failure = vi.fn();
+    expect(Image.getSize("https://example.invalid/ok.png", success, failure)).toBeUndefined();
+    f.finish(f.probes()[0], 30, 20);
+    await vi.waitFor(() => expect(success).toHaveBeenCalledWith(30, 20));
+    Image.getSize("https://example.invalid/bad.png", success, failure);
+    f.scene.emit(f.probes()[0], "loadStatus", "failed");
+    await vi.waitFor(() => expect(failure).toHaveBeenCalledTimes(1));
+    expect(failure.mock.calls[0][0]).toMatchObject({ code: "C08_IMAGE_LOAD" });
+    expect(success).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares one load between callers of the same address", async () => {
+    const f = mounted();
+    const a = Image.getSize("https://example.invalid/same.png") as Promise<unknown>,
+      b = Image.getSize("https://example.invalid/same.png") as Promise<unknown>;
+    expect(f.probes()).toHaveLength(1);
+    f.finish(f.probes()[0]);
+    expect(await a).toEqual(await b);
+  });
+
+  it("rejects instead of throwing when no screen is mounted or the address is empty", async () => {
+    const f = mounted();
+    await expect(Image.getSize("") as Promise<unknown>).rejects.toMatchObject({
+      code: "C08_IMAGE_ASSET",
+    });
+    f.root.unmount();
+    live.length = 0;
+    let result: Promise<unknown> | void = undefined;
+    expect(() => (result = Image.getSize("https://example.invalid/x.png"))).not.toThrow();
+    await expect(result).rejects.toMatchObject({ code: "C08_IMAGE_NO_ROOT" });
+  });
+
+  it("rejects request headers with a clear error but loads without them", async () => {
+    const f = mounted();
+    await expect(
+      Image.getSizeWithHeaders("https://example.invalid/h.png", {
+        Authorization: "x",
+      }) as Promise<unknown>,
+    ).rejects.toMatchObject({ code: "C08_IMAGE_HEADERS" });
+    expect(f.probes()).toHaveLength(0);
+    const failure = vi.fn();
+    Image.getSizeWithHeaders("https://example.invalid/h.png", { A: "b" }, vi.fn(), failure);
+    await vi.waitFor(() => expect(failure).toHaveBeenCalled());
+    const size = Image.getSizeWithHeaders("https://example.invalid/h.png", {}) as Promise<unknown>;
+    f.finish(f.probes()[0], 8, 9);
+    expect(await size).toEqual({ width: 8, height: 9 });
+  });
+
+  it("resolves prefetch true only after every image loaded", async () => {
+    const f = mounted();
+    let done: boolean | undefined;
+    void Image.prefetch(["https://example.invalid/1.png", "https://example.invalid/2.png"]).then(
+      (value) => (done = value),
+    );
+    expect(f.probes()).toHaveLength(2);
+    f.finish(f.probes()[0]);
+    await Promise.resolve();
+    expect(done).toBeUndefined();
+    f.finish(f.probes()[0]);
+    await vi.waitFor(() => expect(done).toBe(true));
+  });
+
+  it("resolves prefetch false when an image fails, and never for nothing to load", async () => {
+    const f = mounted();
+    const result = Image.prefetch("https://example.invalid/missing.png");
+    f.scene.emit(f.probes()[0], "loadStatus", "failed");
+    expect(await result).toBe(false);
+    expect(await Image.prefetch([])).toBe(false);
+  });
+
+  it("gives up on an image that never reports", async () => {
+    vi.useFakeTimers();
+    const f = mounted();
+    const size = Image.getSize("https://example.invalid/hang.png") as Promise<unknown>;
+    const settled = expect(size).rejects.toMatchObject({ code: "C08_IMAGE_TIMEOUT" });
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs);
+    await settled;
+    expect(f.probes()).toHaveLength(0);
+  });
+
+  it("rejects a pending load when the screen unmounts", async () => {
+    const f = mounted();
+    const size = Image.getSize("https://example.invalid/closing.png") as Promise<unknown>;
+    const settled = expect(size).rejects.toMatchObject({ code: "C08_IMAGE_RETIRED" });
+    f.root.unmount();
+    live.length = 0;
+    await settled;
+    expect(f.scene.nodes.size).toBe(1);
+    expect(f.scene.listenerCount).toBe(0);
+  });
+
+  it("makes no claim about what the device cache holds", async () => {
+    mounted();
+    expect(await Image.queryCache(["https://example.invalid/a.png"])).toEqual({});
+  });
+});
+
+describe("Image.resolveAssetSource", () => {
+  it("resolves a static asset, a uri object, a string and a list", () => {
+    expect(
+      Image.resolveAssetSource({ uri: "pkg:/images/a.png", width: 10, height: 20, scale: 2 }),
+    ).toEqual({ uri: "pkg:/images/a.png", width: 10, height: 20, scale: 2 });
+    expect(Image.resolveAssetSource({ uri: "https://example.invalid/b.png" })).toEqual({
+      uri: "https://example.invalid/b.png",
+      width: 0,
+      height: 0,
+      scale: 1,
+    });
+    expect(Image.resolveAssetSource("https://example.invalid/c.png").uri).toBe(
+      "https://example.invalid/c.png",
+    );
+    expect(Image.resolveAssetSource([{ uri: "a" }, { uri: "b" }]).uri).toBe("a");
+    expect(Image.resolveAssetSource(null)).toBeNull();
+  });
+
+  it("explains that a bare asset number cannot be resolved", () => {
+    expect(() => Image.resolveAssetSource(7)).toThrow(/C08_IMAGE_ASSET/);
+  });
+});
+
+describe("Image props", () => {
+  const poster = (f: ReturnType<typeof fixture>) =>
+    [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+
+  it("shows defaultSource or loadingIndicatorSource while loading", () => {
+    const f = mounted();
+    f.render({ source: "https://example.invalid/a.png", defaultSource: { uri: "pkg:/d.png" } });
+    expect(poster(f).fields.loadingBitmapUri).toBe("pkg:/d.png");
+    f.render({
+      source: "https://example.invalid/a.png",
+      loadingIndicatorSource: { uri: "pkg:/l.png" },
+    });
+    expect(poster(f).fields.loadingBitmapUri).toBe("pkg:/l.png");
+  });
+
+  it("blends tintColor from the prop or the style", () => {
+    const f = mounted();
+    f.render({ source: "pkg:/a.png", tintColor: "#ff0000" });
+    expect(poster(f).fields.blendColor).toBe("0xFF0000FF");
+    f.render({ source: "pkg:/a.png", style: { width: 8, height: 8, tintColor: "#00ff00" } });
+    expect(poster(f).fields.blendColor).toBe("0x00FF00FF");
+    f.render({ source: "pkg:/a.png" });
+    expect(poster(f).fields.blendColor ?? null).toBeNull();
+  });
+
+  it("accepts the props Roku cannot honor and every resize mode", () => {
+    const f = mounted();
+    f.render({
+      source: "pkg:/a.png",
+      blurRadius: 4,
+      fadeDuration: 0,
+      progressiveRenderingEnabled: true,
+      crossOrigin: "anonymous",
+      referrerPolicy: "no-referrer",
+      srcSet: "a 1x",
+      onProgress: () => {},
+      testID: "img",
+    });
+    const fits = { cover: "scaleToZoom", contain: "scaleToFit", stretch: "scaleToFill" } as const;
+    for (const [mode, native] of Object.entries(fits)) {
+      f.render({ source: "pkg:/a.png", resizeMode: mode as keyof typeof fits });
+      expect(poster(f).fields.loadDisplayMode).toBe(native);
+    }
+    for (const mode of ["center", "repeat"] as const) {
+      f.render({ source: "pkg:/a.png", resizeMode: mode });
+      expect(poster(f).fields.loadDisplayMode).toBe("noScale");
+    }
+  });
+
+  it("reads src, width and height, and picks the list entry nearest the view size", () => {
+    const f = mounted();
+    f.render({ src: "https://example.invalid/s.png", style: undefined, width: 40, height: 30 });
+    expect(poster(f).fields).toMatchObject({
+      uri: "https://example.invalid/s.png",
+      width: 40,
+      height: 30,
+    });
+    f.render({
+      source: [
+        { uri: "pkg:/small.png", width: 10, height: 10 },
+        { uri: "pkg:/big.png", width: 400, height: 300 },
+      ],
+      style: { width: 380, height: 280 },
+    });
+    expect(poster(f).fields.uri).toBe("pkg:/big.png");
+  });
+
+  it("uses alt as the accessibility label unless one is given", async () => {
+    const f = mounted();
+    let host!: NativeHostContextValue;
+    const Probe = () => {
+      host = useNativeHost();
+      return null;
+    };
+    const show = async (props: Partial<ImageProps>) => {
+      f.root.render(
+        createElement(
+          View,
+          {},
+          createElement(Probe),
+          createElement(Image, { source: "pkg:/a.png", nativeID: "pic", ...props }),
+        ),
+      );
+      await f.root.whenCommitted();
+      return host.placement("pic")?.accessibilityLabel;
+    };
+    expect(await show({ alt: "A cat", accessible: true })).toBe("A cat");
+    expect(await show({ alt: "A cat", accessibilityLabel: "Our cat" })).toBe("Our cat");
+  });
+});

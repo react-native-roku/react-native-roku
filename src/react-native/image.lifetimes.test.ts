@@ -19,7 +19,7 @@ function fixture() {
         recyclingKey: name,
         style: { width: 80, height: 60 },
         onLoadStart: () => events.push(name + ":start"),
-        onLoad: (event) => events.push({ name, source: event.source }),
+        onLoad: (event) => events.push({ name, source: event.nativeEvent.source }),
         onDisplay: () => events.push(name + ":display"),
         onLoadEnd: () => events.push(name + ":end"),
         onError: () => events.push(name + ":error"),
@@ -53,11 +53,11 @@ it("resets a completed same-URI load when its recycling key changes", () => {
     f.ready(second, 200, 80);
     expect(f.events).toEqual([
       "a:start",
-      { name: "a", source: { url: "https://fixture.invalid/same.png", width: 100, height: 50 } },
+      { name: "a", source: { uri: "https://fixture.invalid/same.png", width: 100, height: 50 } },
       "a:display",
       "a:end",
       "b:start",
-      { name: "b", source: { url: "https://fixture.invalid/same.png", width: 200, height: 80 } },
+      { name: "b", source: { uri: "https://fixture.invalid/same.png", width: 200, height: 80 } },
       "b:display",
       "b:end",
     ]);
@@ -83,7 +83,7 @@ it("does not combine old readiness or dimensions with a partially prepared succe
     expect(f.events).toEqual([]);
     f.scene.emit(second, "bitmapWidth", 200);
     expect(f.events).toEqual([
-      { name: "b", source: { url: "https://fixture.invalid/same.png", width: 200, height: 80 } },
+      { name: "b", source: { uri: "https://fixture.invalid/same.png", width: 200, height: 80 } },
       "b:display",
       "b:end",
     ]);
@@ -117,7 +117,7 @@ it("keeps a failed generation terminal and lets a recycled successor load", () =
     f.ready(f.poster());
     expect(f.events.slice(2)).toEqual([
       "b:start",
-      { name: "b", source: { url: "https://fixture.invalid/same.png", width: 100, height: 50 } },
+      { name: "b", source: { uri: "https://fixture.invalid/same.png", width: 100, height: 50 } },
       "b:display",
       "b:end",
     ]);
@@ -156,7 +156,7 @@ it("preserves a successor admitted from an old failure callback", () => {
     f.ready(f.poster());
     expect(f.events.slice(1)).toEqual([
       "b:start",
-      { name: "b", source: { url: "https://fixture.invalid/same.png", width: 100, height: 50 } },
+      { name: "b", source: { uri: "https://fixture.invalid/same.png", width: 100, height: 50 } },
       "b:display",
       "b:end",
     ]);

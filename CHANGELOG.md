@@ -51,6 +51,15 @@ sections below give each change in full.
 
 ### Added
 
+- `Image` works with code written for react-native-tvos. `Image.getSize`,
+  `getSizeWithHeaders`, `prefetch` and `resolveAssetSource` now do their job
+  (the first three load the image on the device through a hidden Poster and
+  report real results; headers are refused with `C08_IMAGE_HEADERS`),
+  `queryCache` answers `{}`, and `src`, `width`, `height`, `alt`,
+  `defaultSource`, `loadingIndicatorSource`, `tintColor` (as the Poster's
+  `blendColor`) and list sources work. `blurRadius`, `resizeMode="repeat"`,
+  `onProgress`, `fadeDuration`, `crossOrigin` and similar props are accepted
+  and have no effect instead of throwing. On-device behavior is not measured.
 - `FlatList` supports `onEndReached`, `onEndReachedThreshold`, `onStartReached` and
   `onStartReachedThreshold`, including for horizontal lists, `numColumns` and
   scrolls caused by focus, so paginated catalogs load more data.
@@ -251,6 +260,11 @@ text } }` moves a title with focus, and the highlight colors are read from the
 
 ### Changed
 
+- `Image` `onLoad` and `onError` events now carry React Native's `nativeEvent`
+  (`{ nativeEvent: { source: { uri, width, height } } }` and
+  `{ nativeEvent: { error } }`). The earlier fields stay: `event.source`
+  (with `url` and the new `uri`) and `event.error`. `Image.prefetch` used to
+  always resolve `false`; it now resolves `true` after every image loaded.
 - **Layout runs on Yoga 2.0.1.** Its asm.js build is vendored as
   `src/layout/yogaAssembly.mjs` (see NOTICE.md) and called through its raw
   unit-specific bindings. `gap`, `rowGap` and `columnGap` are Yoga's own gaps:
