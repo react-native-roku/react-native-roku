@@ -185,15 +185,26 @@ test("user mistakes print one error line and the relevant usage, without a stack
 test("doctor outside an app says so in one error line and exits non-zero", (t) => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-doctor-outside-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const result = run(["doctor"], { cwd: root });
+  // In a terminal; through a pipe doctor reports the same failure as JSON.
+  const terminal = (cwd) =>
+    spawnSync(
+      process.execPath,
+      [
+        '--import=data:text/javascript,Object.defineProperty(process.stdout,"isTTY",{value:true})',
+        cli,
+        "doctor",
+      ],
+      { cwd, encoding: "utf8" },
+    );
+  const result = terminal(root);
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
   assert.match(result.stderr, /^Error: There is no roku\.config\.json or package\.json in /);
   assert.match(result.stderr, /Run it inside an app created by react-native-roku init\./);
   assert.equal(result.stderr.trim().split("\n").length, 1);
-  assert.doesNotMatch(result.output, /Require stack/);
+  assert.doesNotMatch(result.stderr, /Require stack/);
   writeFileSync(resolve(root, "package.json"), "{}");
-  assert.match(run(["doctor"], { cwd: root }).stderr, /no roku\.config\.json in /);
+  assert.match(terminal(root).stderr, /no roku\.config\.json in /);
   const build = run(["build"], { cwd: root });
   assert.equal(build.status, 1);
   assert.match(build.stderr, /^Error: Missing .*roku\.config\.json/);
@@ -252,4 +263,30 @@ test("doctor prints one line per check in a terminal and JSON through a pipe", (
   const piped = spawnSync(process.execPath, [cli, "doctor"], { cwd: root, encoding: "utf8" });
   assert.equal(piped.status, 1);
   assert.equal(JSON.parse(piped.stdout).status, "failed");
+});
+
+test("ROKU_JSON keeps JSON in a terminal, and doctor outside an app reports JSON through a pipe", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-doctor-json-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const tty =
+    '--import=data:text/javascript,Object.defineProperty(process.stdout,"isTTY",{value:true})';
+  const outside = spawnSync(process.execPath, [cli, "doctor"], { cwd: root, encoding: "utf8" });
+  assert.equal(outside.status, 1);
+  const report = JSON.parse(outside.stdout);
+  assert.equal(report.status, "failed");
+  assert.match(report.checks[0].message, /no roku.config.json or package.json/);
+  const terminal = spawnSync(process.execPath, [tty, cli, "doctor"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(terminal.status, 1);
+  assert.match(terminal.stderr, /^Error: There is no roku.config.json or package.json/m);
+  writeFileSync(resolve(root, "package.json"), "{}");
+  writeFileSync(resolve(root, "roku.config.json"), "{}");
+  const forced = spawnSync(process.execPath, [tty, cli, "doctor"], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, ROKU_JSON: "1" },
+  });
+  assert.equal(JSON.parse(forced.stdout).status, "failed");
 });

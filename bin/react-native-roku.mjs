@@ -82,18 +82,32 @@ async function main(args) {
       usage,
     });
   }
+  // A terminal gets sentences; a pipe (scripts, CI, tests) keeps the JSON, and
+  // ROKU_JSON=1 keeps it in a pseudo-terminal too.
+  const human = process.stdout.isTTY === true && !process.env.ROKU_JSON;
   if (command === "doctor") {
     const missing = ["roku.config.json", "package.json"].filter(
       (file) => !existsSync(resolve(file)),
     );
-    if (missing.length)
-      throw new RokuUserError(
-        `There is no ${missing.join(" or ")} in ${process.cwd()}, so doctor has no app to check. Run it inside an app created by react-native-roku init.`,
+    if (missing.length) {
+      const message = `There is no ${missing.join(" or ")} in ${process.cwd()}, so doctor has no app to check. Run it inside an app created by react-native-roku init.`;
+      if (human) throw new RokuUserError(message);
+      console.log(
+        JSON.stringify(
+          {
+            status: "failed",
+            checks: [{ name: "configuration and entry", status: "failed", message }],
+            deviceQualified: false,
+          },
+          null,
+          2,
+        ),
       );
+      process.exitCode = 1;
+      return;
+    }
   }
   const api = await import("../build/project.mjs");
-  // A terminal gets sentences; a pipe (scripts, CI, tests) keeps the JSON.
-  const human = process.stdout.isTTY === true;
   if (command === "doctor") {
     const result = api.doctorRokuProject();
     if (human) printDoctor(result);

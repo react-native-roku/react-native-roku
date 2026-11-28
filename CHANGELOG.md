@@ -110,8 +110,8 @@ text } }` moves a title with focus, and the highlight colors are read from the
   and the usage (exit code 2) instead of a stack trace, and never creates a
   directory named after an option; set `ROKU_DEBUG=1` to see the stack.
 - In a terminal, `doctor` prints one line per check, `build` names the ZIP it
-  wrote and `dev` prints one sentence per build; through a pipe (scripts, CI)
-  they still print JSON.
+  wrote and `dev` prints one sentence per build; through a pipe (scripts, CI),
+  or with `ROKU_JSON=1`, they still print JSON.
 - `roku.config.json` keys that the package does not know are reported as a
   warning naming the key and the closest known key (`"versoin"`: did you mean
   `"version"`?) by `build`, `dev` and `doctor`.
@@ -254,7 +254,9 @@ text } }` moves a title with focus, and the highlight colors are read from the
 - Configuration errors name the file, the field and the value (for example
   `roku.config.json: "name" is "Hello Roku", which is not valid`). `doctor` run
   outside an app says there is no app to check instead of printing a require
-  stack, and a missing dependency or font package says to run `pnpm install`.
+  stack (as a failed JSON report through a pipe), a missing dependency or font
+  package says to run `pnpm install`, and an invalid or occupied development
+  port is reported in one line.
 
 ### Deprecated
 

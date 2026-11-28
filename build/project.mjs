@@ -198,7 +198,8 @@ export function readRokuConfig(root = process.cwd()) {
       `${path}: "name" is ${show(name)}, which is not valid. Use an identifier of letters, digits or underscores that starts with a letter, for example "HelloRoku".`,
     );
   if (
-    value.entryMode !== undefined &&
+    value.entryMode != null &&
+    value.entryMode !== "" &&
     !["component", "registry", "mount"].includes(value.entryMode)
   )
     throw new RokuUserError(
@@ -279,7 +280,7 @@ export function readRokuConfig(root = process.cwd()) {
     background,
     version: resolveChannelVersion(root, value.version, path),
     displayName: value.displayName ?? name,
-    entryMode: value.entryMode ?? "component",
+    entryMode: value.entryMode || "component",
     bundler: value.bundler ?? "esbuild",
   };
 }
@@ -290,11 +291,9 @@ export function resolveProjectFont(root, specifier) {
     return require.resolve(specifier);
   } catch (error) {
     if (error?.code !== "MODULE_NOT_FOUND") throw error;
-    const installed = existsSync(resolve(root, "node_modules"));
     throw new RokuUserError(
-      installed
-        ? `The font asset "${specifier}" in roku.config.json fonts.assets cannot be found. Check the package name and path.`
-        : `The font asset "${specifier}" cannot be found because dependencies are not installed. Run pnpm install in the app.`,
+      `The font asset "${specifier}" in roku.config.json fonts.assets cannot be found. ` +
+        "Run pnpm install if dependencies are not installed, otherwise check the package name and path.",
     );
   }
 }
@@ -729,7 +728,9 @@ export async function createRokuProjectDevServer(
   const config = readRokuConfig(root);
   const port = requestedPort ?? Number(process.env.ROKU_DEV_PORT ?? config.dev?.port ?? 9389);
   if (!Number.isInteger(port) || (port < 1024 && requestedPort !== 0) || port < 0 || port > 65535)
-    throw Error("ROKU_DEV_PORT must be 1024–65535");
+    throw new RokuUserError(
+      `The development port must be an integer from 1024 to 65535 (ROKU_DEV_PORT or dev.port in roku.config.json); got ${requestedPort ?? process.env.ROKU_DEV_PORT ?? config.dev?.port}.`,
+    );
   const workspace = createRokuDevWorkspace(resolve(root, ".roku/dev"), { label: config.name });
   const session = createRokuMetroRefreshSession({
     root,
@@ -764,6 +765,10 @@ export async function createRokuProjectDevServer(
   }).catch((error) => {
     workspace.dispose();
     session.dispose();
+    if (error?.code === "EADDRINUSE")
+      throw new RokuUserError(
+        `Port ${port} is already in use. Stop the other preview, or choose another port with ROKU_DEV_PORT or dev.port in roku.config.json.`,
+      );
     throw error;
   });
   const close = server.close;

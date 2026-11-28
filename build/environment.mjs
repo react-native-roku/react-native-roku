@@ -105,7 +105,8 @@ export function installedPackage(root, name) {
     let entry;
     try {
       entry = require.resolve(name);
-    } catch {
+    } catch (error) {
+      if (error?.code !== "MODULE_NOT_FOUND") throw error;
       throw Error(`${name} is not installed here; run pnpm install in the app.`);
     }
     let directory = dirname(entry);

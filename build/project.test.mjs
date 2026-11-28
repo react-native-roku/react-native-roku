@@ -464,12 +464,8 @@ test("a font package that cannot be resolved names the asset and the fix", (t) =
   writeFileSync(resolve(root, "package.json"), "{}");
   assert.throws(() => resolveProjectFont(root, "@fontsource/missing/files/a.ttf"), {
     name: "RokuUserError",
-    message: /"@fontsource\/missing\/files\/a.ttf".*not installed\. Run pnpm install/,
-  });
-  mkdirSync(resolve(root, "node_modules"));
-  assert.throws(() => resolveProjectFont(root, "@fontsource/missing/files/a.ttf"), {
-    name: "RokuUserError",
-    message: /fonts\.assets cannot be found/,
+    message:
+      /"@fontsource\/missing\/files\/a.ttf" in roku.config.json fonts.assets cannot be found\. Run pnpm install/,
   });
   assert.equal(resolveProjectFont(root, "./fonts/a.ttf"), resolve(root, "fonts/a.ttf"));
 });
