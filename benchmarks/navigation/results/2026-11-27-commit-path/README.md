@@ -162,3 +162,19 @@ Scorecard 6 on the same archive, four ABBA pairs:
 
 Matched median gap per pair −2.4 to −4.4 ms; p95 gap per pair −3.0 to +3.5 ms.
 Plain `catalog` is 18 to 23 ms behind Solid.
+
+## Hour-long soak of the final build
+
+600 rounds of the same journey on the final build's catalog (archive
+`d413b7f9`): 14,400 inputs in 60.5 minutes, every round completed.
+
+| Checkpoint (rounds)  |     0 |   100 |   250 |   300 |   400 |   550 |   600 | 30 s idle |
+| -------------------- | ----: | ----: | ----: | ----: | ----: | ----: | ----: | --------: |
+| Resident memory, MiB | 103.1 | 249.8 | 252.1 | 252.3 | 252.1 | 252.2 | 252.2 |     252.2 |
+| SceneGraph nodes     |   180 | 1,622 | 5,078 |   736 |   293 | 4,280 |   293 |       293 |
+
+Resident memory stayed between 252.1 and 252.3 MiB from round 250 to the
+end. SceneGraph nodes were reclaimed in regular waves and ended at 293, and
+React's tree held 32 mounted cards and 197 observed nodes at every
+checkpoint. The host-observed response to each input kept a median of 136 ms
+throughout.

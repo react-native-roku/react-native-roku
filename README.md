@@ -23,7 +23,7 @@ Moving an existing app from 0.2 or 0.3.0-alpha.0? Read [upgrading](docs/upgradin
 
 ## What the preview supports
 
-The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Physical navigation testing covers the Roku Ultra 4850X, including a 2,400-input navigation soak whose memory levelled off. Performance on lower-tier hardware, sessions of hours, and spoken screen-reader output need further testing.
+The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Physical navigation testing covers the Roku Ultra 4850X, including an hour-long, 14,400-input navigation soak with flat memory. Performance on lower-tier hardware, longer sessions, and spoken screen-reader output need further testing.
 
 The public `rokuPlugin` from `react-native-roku/build/esbuild` owns platform
 resolution and pinned compatibility transforms. React code can extend
