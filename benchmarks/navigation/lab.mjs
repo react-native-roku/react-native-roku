@@ -228,11 +228,26 @@ async function main() {
       throw Error(label + " state did not settle", { cause: error });
     }
   }
+  // A launch or close that reaches the device while a developer channel is still
+  // starting, or is still being ended, can leave the Ultra unable to start any channel
+  // until a reboot (results/2026-11-28-stability). So a sideload waits for the
+  // installer's own launch to draw, and a close waits for the channel to leave the
+  // foreground and the device to settle before anything else is sent.
+  const drawnNow = async () =>
+    /<(?:RenderableNode|Scene|Label|Rectangle|Poster)\b/.test(await client.query("app-ui"));
+  const settleInstallerLaunch = async (want) => {
+    await until(async () => (await foreground(want)) && (await drawnNow()), 45000).catch(() =>
+      console.error("Installer launch did not draw within 45 s"),
+    );
+  };
   const stopChannel = async () => {
     const inactive = async () =>
       /<(?:state|channel-state)>\s*inactive\s*<\//i.test(await client.query("app-state/dev"));
-    if (!(await inactive()))
+    if (!(await inactive())) {
       await transition("Developer channel termination", () => client.terminate(), inactive);
+      await until(async () => (await active()).id !== "dev", 20000).catch(() => {});
+      await wait(1500);
+    }
   };
   let touched = false,
     restored = false,
@@ -302,6 +317,7 @@ async function main() {
     await stopChannel();
     await put(fixture);
     console.log("Fixture installation verified");
+    await settleInstallerLaunch(fixture);
     if (homeBeforeLaunch && !(await home()))
       await transition("Home after fixture installation", () => client.keypress("Home"), home);
     await stopChannel();
@@ -477,6 +493,7 @@ async function main() {
       await profiler?.end().catch((error) => console.error("CPU profiler cleanup:", error.message));
       if (touched) {
         await put(original);
+        await settleInstallerLaunch(original);
         if (initial.id === "dev" || restoreDev) {
           if (!(await foreground(original)))
             await transition(
