@@ -54,8 +54,11 @@ publication are owner decisions; nothing here has been changed for them.
    `release:prepare` requires the heading.
 6. **Release steps** in [maintenance](maintenance.md#versions-and-releases):
    tag the reviewed commit, run `release.yml`, build the device app from that
-   archive, pass the navigation journey and the physical clipping check (not
-   run in this campaign), then stage and approve.
+   archive, pass the navigation journey and the physical clipping check, then
+   stage and approve. The clipping check passed on a development pack of this
+   branch (archive `e80b70ed`, all 24 corner observations); the receipt the
+   workflow takes must come from the tagged release archive, so it has to be
+   run again on that archive.
 
 ## Known limitations to state in the release notes
 
