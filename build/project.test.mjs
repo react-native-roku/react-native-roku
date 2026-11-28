@@ -185,7 +185,7 @@ test("logical font families survive standalone configuration and native generati
   }
 });
 
-test("the esbuild React Compiler is opt-in and Metro retains its Babel configuration", () => {
+test("the esbuild React Compiler is on by default and Metro retains its Babel configuration", () => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-react-compiler-"));
   const config = (options) => {
     writeFileSync(
@@ -196,8 +196,10 @@ test("the esbuild React Compiler is opt-in and Metro retains its Babel configura
   };
   try {
     writeFileSync(resolve(root, "App.tsx"), "export default function App() { return null; }");
-    assert.equal(config({}).reactCompiler, undefined);
+    assert.equal(config({}).reactCompiler, true);
     assert.equal(config({ reactCompiler: true }).reactCompiler, true);
+    assert.equal(config({ reactCompiler: false }).reactCompiler, false);
+    assert.equal(config({ bundler: "metro" }).reactCompiler, false);
     assert.equal(config({ reactCompiler: false, bundler: "metro" }).reactCompiler, false);
     assert.throws(() => config({ reactCompiler: "true" }), /boolean/);
     assert.throws(() => config({ reactCompiler: true, bundler: "metro" }), /Metro Babel/);

@@ -349,18 +349,32 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
 | Font preparation reports a missing face                   | Check the physical face name and asset path in `fonts.assets`, then map the requested weight and style in `fonts.families`. Run `pnpm run doctor` and rebuild.                                |
 | Bundling reports an unsupported import                    | Use a public React Native entry point and compare the imported API with the [compatibility matrix](compatibility.md). Keep SDK imports in native host code.                                   |
 
-## React Compiler for esbuild
+## React Compiler
 
-For React 19 applications, set `"reactCompiler": true` in `roku.config.json` to
-compile application modules under the consumer directory. Install the compiler
-in that consumer using the tested versions.
+The React Compiler is on by default for the esbuild preview and device builds.
+It memoizes your components and hooks at build time, so you do not need
+`React.memo`, `useCallback` or `useMemo` to keep renders cheap on a Roku. It
+compiles only your application's own source files (not `node_modules`), keeps
+source maps, and leaves any component it cannot handle exactly as written, so
+it never fails a build. Babel and the compiler ship with `react-native-roku`;
+there is nothing to install. To opt out, set `"reactCompiler": false` in
+`roku.config.json`.
 
-```sh
-pnpm add -D --save-exact @babel/core@7.29.7 babel-plugin-react-compiler@1.0.0
+Metro builds do not run the compiler unless you add it. Install
+`babel-plugin-react-compiler@1.0.0` in your app and add it to your own Babel
+config, limited to your source:
+
+```js
+module.exports = {
+  presets: ["@react-native/babel-preset"],
+  overrides: [
+    {
+      exclude: /node_modules/,
+      plugins: [["babel-plugin-react-compiler", { target: "19", panicThreshold: "none" }]],
+    },
+  ],
+};
 ```
-
-This option applies to the esbuild preview and device builds. For Metro, enable
-the plugin through the application's Babel configuration.
 
 Production SDK builds can also reuse equivalent React Native `Text` elements
 with scalar children and inline scalar styles. The compiler checks the imported

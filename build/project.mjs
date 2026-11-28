@@ -215,7 +215,7 @@ export function readRokuConfig(root = process.cwd()) {
     );
   if (value.reactCompiler && value.bundler === "metro")
     throw new RokuUserError(
-      `${path}: "reactCompiler" cannot be used with "bundler": "metro". Configure React Compiler in the Metro Babel config instead.`,
+      `${path}: "reactCompiler": true applies to the esbuild bundler only. With "bundler": "metro", add babel-plugin-react-compiler to the Metro Babel config instead (see the React Compiler section of the getting-started guide).`,
     );
   for (const field of ["displayName", "storageNamespace"])
     if (
@@ -282,6 +282,8 @@ export function readRokuConfig(root = process.cwd()) {
     displayName: value.displayName ?? name,
     entryMode: value.entryMode || "component",
     bundler: value.bundler ?? "esbuild",
+    // On for esbuild builds. A Metro app enables the compiler in its Babel config.
+    reactCompiler: value.reactCompiler ?? (value.bundler ?? "esbuild") === "esbuild",
   };
 }
 export function resolveProjectFont(root, specifier) {

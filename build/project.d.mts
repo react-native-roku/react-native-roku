@@ -12,6 +12,10 @@ export interface RokuProjectConfig {
   version?: string;
   entryMode?: "component" | "registry" | "mount";
   bundler?: "esbuild" | "metro";
+  /**
+   * Run the React Compiler over the app's own source in esbuild builds.
+   * Defaults to true; set false to opt out. Metro apps use their Babel config.
+   */
   reactCompiler?: boolean;
   storageNamespace?: string;
   mountOptions?: Record<string, unknown>;
@@ -32,6 +36,7 @@ export declare function readRokuConfig(root?: string): RokuProjectConfig & {
   version: string;
   displayName: string;
   bundler: "esbuild" | "metro";
+  reactCompiler: boolean;
 };
 /** The top-level keys `roku.config.json` understands (`$schema` is also allowed). */
 export declare const rokuConfigKeys: readonly string[];

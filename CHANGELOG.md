@@ -32,6 +32,15 @@ sections below give each change in full.
 
 ### Added
 
+- The React Compiler now runs by default in `react-native-roku build` and
+  `dev` (the esbuild bundler). It memoizes your components and hooks, so you
+  no longer hand-write `React.memo`, `useCallback` or `useMemo` for good focus
+  performance. It compiles only your own source, never `node_modules`, keeps
+  source maps, and leaves a component it cannot handle as written, so it never
+  fails a build. `babel-plugin-react-compiler` and `@babel/core` are now
+  dependencies of the package and an app no longer installs them. Set
+  `"reactCompiler": false` in `roku.config.json` to opt out. Metro apps add the
+  plugin to their own Babel config (see the getting-started guide).
 - `Pressable` takes `tvFocusPresentation` (type `TVFocusPresentation`, exported
   from `react-native-roku/react-native`), a stable API: `{ label: { nativeID,
 text } }` moves a title with focus, and the highlight colors are read from the

@@ -30,6 +30,9 @@ const catalog =
   catalogIdeal || catalogPresented || catalogScale || process.env.ROKU_SHELF_WORKLOAD === "catalog";
 const marks = process.env.ROKU_SHELF_MARKS === "1";
 const activation = process.env.ROKU_SHELF_ACTIVATION === "1";
+// The React Compiler is on by default. ROKU_SHELF_COMPILER=0 builds the same
+// source with "reactCompiler": false for an on/off comparison.
+const compiler = process.env.ROKU_SHELF_COMPILER !== "0";
 const fullTitles = mode === "solid-full";
 assert.ok(!fullTitles || catalog, "The full-title reference requires the catalog workload");
 assert.ok(
@@ -83,6 +86,10 @@ for (const name of projects) {
     );
   }
   if (name === "react") {
+    const configPath = join(cwd, "roku.config.json");
+    const projectConfig = JSON.parse(readFileSync(configPath, "utf8"));
+    projectConfig.reactCompiler = compiler;
+    writeFileSync(configPath, JSON.stringify(projectConfig, null, 2) + "\n");
     const lockPath = join(cwd, "pnpm-lock.yaml");
     const lock = readFileSync(lockPath, "utf8");
     const entry = /integrity: sha512-[^,\r\n]+, tarball: file:\.\.\/runtime\.tgz/g;
@@ -110,6 +117,7 @@ writeFileSync(
       sdk: "2.19.1",
       marks,
       activation,
+      reactCompiler: compiler,
       catalog,
       ...(catalogIdeal && { catalogIdeal }),
       ...(catalogPresented && { catalogPresented }),

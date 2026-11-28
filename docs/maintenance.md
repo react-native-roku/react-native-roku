@@ -129,6 +129,10 @@ React, react-reconciler and scheduler move together; all `@roku-sdk/*` packages
 share one version. NativeWind/Tailwind and Yoga have their own upgrade groups.
 Dependabot proposes grouped upgrades; review them, never auto-merge, and update
 templates, adapters and the compatibility register in the same change.
+`babel-plugin-react-compiler` and `@babel/core` are runtime dependencies because
+every esbuild build runs the React Compiler on the application's source; take a
+new compiler version only after rebuilding and re-measuring the shelf fixture
+with `reactCompiler` on and off.
 Dependencies, development dependencies and the app template use exact
 versions. The React and esbuild peer ranges start at the tested version (`~`
 and `^`); `doctor` accepts any version inside them, and package checks reject a
