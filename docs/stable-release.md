@@ -125,6 +125,10 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
   ([stability report](../benchmarks/navigation/results/2026-11-28-stability/README.md)).
   A person who relaunches an app the moment it closed can meet it; a restart
   clears it.
+- Instant resume is opt-in (`"instantResume": true`): with it, Home pressed
+  while the app is still loading left the resumed app hung or failing with
+  `C04_FONT_TIMEOUT` in every try. Without it (the default), returning after
+  Home is a cold start.
 - Cold start: the starter takes about 5.6 s on the Ultra before React first
   renders, because Roku OS compiles the bundle (about 0.9 MB minified) at every
   launch (a Solid channel of 121 KB: about 0.5 s before `Main`). Shipping Hermes

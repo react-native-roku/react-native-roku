@@ -78,6 +78,25 @@ without that manifest line: none froze in either (0 of 60 each). Across the
 night, 2 of 100 quick relaunches of instant-resume builds froze and 0 of 60
 without; that difference is not significant, and the default stays.
 
+### Home while the app is still loading
+
+A probe launched the starter, pressed Home during its startup, waited 6 s and
+launched it again, then watched the console for 25 s.
+
+| Build                  | Home pressed                    |  Started after the relaunch |
+| ---------------------- | ------------------------------- | --------------------------: |
+| `sdk_instant_resume=1` | 2.5 s in (JavaScript compiling) |     0 of 3 (never finished) |
+| `sdk_instant_resume=1` | 4.6 s in (host preparing fonts) | 0 of 4 (`C04_FONT_TIMEOUT`) |
+| no instant resume      | 2.5 s in                        |                      4 of 4 |
+
+With instant resume, Home suspends a channel that has not finished loading, and
+the resumed channel either never completed its launch or never got a measurable
+font. Without it, Home closes the channel and the relaunch is an ordinary cold
+start. Generated channels now leave instant resume off unless
+`"instantResume": true` is set. A deadline that ignores suspended time did not
+help the font case (the font never became measurable after the resume), so it
+was not kept.
+
 ## Back and exit
 
 Back on an app's root screen did not close it, and neither did
