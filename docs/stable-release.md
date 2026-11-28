@@ -37,9 +37,10 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
   completes a plain screen's moves in 33.7 ms instead of 44.1 ms; the
   starter's time from `Main` to host ready fell from 7.3 s to 5.1 s with
   minified, lowered builds; Back on the root screen closes the app.
-- End-user soak: 72 sessions of cold launch, navigation and Back to exit,
-  with one freeze when the next launch followed the exit by about 1.5 s
-  (none of 36 at about 8 s).
+- End-user soaks (cold launch, navigation, Back to exit, relaunch): on the
+  candidate's default build, 119 consecutive sessions with the relaunch about
+  1.5 s after the exit, all clean; with instant resume (now opt-in), one
+  freeze in 36 such sessions.
 - Earlier on the same day's candidate: the full-state Solid scorecard and
   residency soaks of 100 and 600 rounds (flat memory, reclaimed SceneGraph
   nodes).
@@ -127,8 +128,9 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
   channel until a reboot. A plain BrightScript channel froze the same way, and
   automation that closes and relaunches the installer's launch produced it
   most often; `react-native-roku run` does not do that. The same freeze
-  followed 2 of 100 relaunches made about 1.5 s after a clean Back exit, and
-  none of 96 made later or without instant resume
+  followed 2 of 100 relaunches of instant-resume builds made about 1.5 s
+  after a clean Back exit, and none of 179 such relaunches without instant
+  resume (the default) or 36 made later
   ([stability report](../benchmarks/navigation/results/2026-11-28-stability/README.md)).
   A person who relaunches an app the moment it closed can meet it; a restart
   clears it.

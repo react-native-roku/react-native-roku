@@ -170,3 +170,11 @@ device reclaimed SceneGraph nodes in cycles. Right after the soak, the lab's
 rollback channel (an older build with instant resume) was left suspended, and
 the next sideload froze the device; `react-native-roku run` reported the app
 as foreground without drawing and exited non-zero.
+
+The candidate's default build (no instant resume) then ran the end-user soak:
+120 sessions of cold launch, 12 s of navigation, Back to exit and a relaunch
+about 1.5 s later, in four blocks of 30. The first session met the device
+still frozen from the sideload above and needed the reboot; the other 119 all
+launched, navigated and closed with `EXIT_USER_NAV` (median 276 ms after Back),
+with no freezes, console errors or forced closes. With the 60 quick relaunches
+of the comparison above, no launch of a build without instant resume froze in 179.
