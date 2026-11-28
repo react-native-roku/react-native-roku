@@ -1,10 +1,10 @@
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { expect, it } from "vitest";
 import { mountApplication, type RokuApplicationContext } from "./mountApplication";
 import { errorCode } from "./errorScreen";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { NativeSystemState } from "../react-native/NativeSystemState";
-import { Text, View } from "../react-native/primitives";
+import { Pressable, Text, View } from "../react-native/primitives";
 
 function fixture() {
   const scene = new RecordingSceneGraph(),
@@ -76,6 +76,47 @@ it("shows the error screen for a failure in the native commit too", async () => 
     expect(f.errors.some((error) => /^uncaught: .*C03_ROUNDED_SURFACE/.test(error))).toBe(true);
     expect(f.texts()).toEqual(
       expect.arrayContaining(["Something went wrong", "Error C03_ROUNDED_SURFACE"]),
+    );
+  } finally {
+    await app.dispose();
+  }
+});
+
+it("keeps the app running when a key handler's update fails to render", async () => {
+  const f = fixture();
+  function Crash(): never {
+    throw Error("[Roku C99_KEY_FAILURE] the press broke");
+  }
+  function Screen() {
+    const [crashed, setCrashed] = useState(false);
+    return createElement(
+      View,
+      null,
+      createElement(Pressable, {
+        nativeID: "crash",
+        hasTVPreferredFocus: true,
+        onPress: () => setCrashed(true),
+        style: { width: 100, height: 40 },
+      }),
+      crashed ? createElement(Crash) : null,
+    );
+  }
+  const app = mountApplication(f.context, {
+    webRuntime: "host",
+    createContent: () => ({ element: createElement(Screen) }),
+  });
+  try {
+    await settle(app);
+    app.input.observeFocus("crash", true);
+    // Roku closes a channel whose input handler throws.
+    expect(() => {
+      app.remote({ key: "select", phase: "down" });
+      app.remote({ key: "select", phase: "up" });
+    }).not.toThrow();
+    await settle(app);
+    expect(f.errors.some((error) => /^uncaught: .*C99_KEY_FAILURE/.test(error))).toBe(true);
+    expect(f.texts()).toEqual(
+      expect.arrayContaining(["Something went wrong", "Error C99_KEY_FAILURE"]),
     );
   } finally {
     await app.dispose();

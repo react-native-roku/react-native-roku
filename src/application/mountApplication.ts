@@ -71,8 +71,10 @@ export function mountApplication<Content extends RokuApplicationContent>(
   // error screen instead of a blank one; Reload renders the app again.
   const onError: NonNullable<RokuApplicationContext["onError"]> = (error, kind) => {
     context.onError?.(error, kind);
-    if (kind !== "uncaught" || options.errorScreen === false || showingError || retired || !content)
-      return;
+    if (kind !== "uncaught" || options.errorScreen === false || retired || !content) return;
+    // The error screen owns the error: it must not reach the runtime, where
+    // Roku closes a channel on an uncaught JavaScript exception.
+    if (showingError) return true;
     showingError = true;
     setTimeout(() => {
       if (retired) return;
@@ -87,6 +89,7 @@ export function mountApplication<Content extends RokuApplicationContent>(
         }),
       );
     }, 0);
+    return true;
   };
   const dispose = (): Promise<void> => {
     if (disposal) return disposal;

@@ -18,5 +18,7 @@ export interface NativeRootOptions {
   readonly input?: NativeInput;
   readonly viewport: { width: number; height: number };
   readonly text: TextMetricProvider;
-  onError?(error: Error, kind: "uncaught" | "caught" | "recoverable"): void;
+  /** Return true for an uncaught error the caller has handled (for example by
+   * rendering an error screen), so the root does not rethrow it. */
+  onError?(error: Error, kind: "uncaught" | "caught" | "recoverable"): unknown;
 }

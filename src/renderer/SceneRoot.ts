@@ -857,7 +857,7 @@ export interface InternalSceneRoot extends SceneRoot {
 
 export function createSceneRoot(
   port: SceneGraphPort,
-  onError: (error: Error, kind: "uncaught" | "caught" | "recoverable") => void = () => undefined,
+  onError: (error: Error, kind: "uncaught" | "caught" | "recoverable") => unknown = () => undefined,
   options: SceneRootOptions = {},
 ): SceneRoot {
   return createPreparedSceneRoot(port, onError, options);
@@ -865,7 +865,7 @@ export function createSceneRoot(
 
 export function createPreparedSceneRoot(
   port: SceneGraphPort,
-  onError: (error: Error, kind: "uncaught" | "caught" | "recoverable") => void = () => undefined,
+  onError: (error: Error, kind: "uncaught" | "caught" | "recoverable") => unknown = () => undefined,
   options: PreparedSceneRootOptions = {},
 ): InternalSceneRoot {
   let mounted = true;
@@ -932,8 +932,11 @@ export function createPreparedSceneRoot(
         state.error = error instanceof Error ? error : new Error(String(error));
         state.errorGeneration = generation;
         state.errorKind = "native";
-        onError(state.error, "uncaught");
-        throw state.error;
+        const failure = state.error;
+        // A handler that returns true has taken the error over (the
+        // application's error screen); it is not rethrown into the runtime.
+        if (onError(failure, "uncaught") === true) state.error = null;
+        throw failure;
       };
       try {
         const settledChanges =
@@ -965,7 +968,7 @@ export function createPreparedSceneRoot(
       state.error = error;
       state.errorGeneration = state.generation;
       state.errorKind = "react";
-      onError(error, "uncaught");
+      if (onError(error, "uncaught") === true) state.error = null;
     },
     (error) => onError(error, "caught"),
     (error) => onError(error, "recoverable"),
