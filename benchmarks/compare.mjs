@@ -343,6 +343,15 @@ async function main() {
   // every untraced launch comes first and a reboot clears tracing at the end.
   if (!skip.has("ab"))
     await timed("ab", async () => {
+      // The cold starts and video installed their own channels; the lab batch starts
+      // from the rollback.
+      const restored = await run(
+        "node",
+        [lab, "restore", rollbackZip, join(out, "runs", "restore-before-traced")],
+        join(out, "runs", "restore-before-traced.log"),
+        env,
+      );
+      if (restored !== 0) throw Error("Could not reinstall the rollback before the traced steps");
       // The deep route is a gate, but it traces its launches, so it runs here.
       const deep = await labRun(
         "deep-long",
