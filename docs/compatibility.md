@@ -1173,10 +1173,18 @@ state. The track is a fixed 64x32 square with a 28x28 thumb, with a white ring
 while focused. Rounded corners are not drawn (they need the OS 16 effect
 capability), and the deprecated tint props are not accepted.
 
-### Unsupported core components
+### VirtualizedList
 
-`VirtualizedList` remains importable so interop libraries can register it, but
-rendering it fails with a message that suggests FlatList.
+`VirtualizedList` takes `data`, `getItem(data, index)`, `getItemCount(data)`,
+`renderItem` and `keyExtractor`, plus the FlatList props listed under
+[windowed collections](#windowed-collections). It reads every item through
+`getItem` whenever `data`, the item count or `extraData` changes and hands the
+array to FlatList, so windowing, keys and scrolling are FlatList's. That is fine
+for TV-scale lists but it is not lazy: change `extraData` when a mutable
+collection changes in place, and use FlatList over an array when `getItem` is
+expensive for thousands of items. `getItemLayout` receives your original `data`.
+`inverted`, `numColumns`, `stickyHeaderIndices` and `CellRendererComponent`
+are not supported (`inverted: true` throws).
 
 ## Windowed collections
 

@@ -40,7 +40,8 @@ export type {
   TouchableOpacityProps,
   TouchableWithoutFeedbackProps,
 } from "./touchables";
-export { VirtualizedList } from "./unsupported";
+export { VirtualizedList } from "./virtualizedList";
+export type { VirtualizedListProps, VirtualizedListHandle } from "./virtualizedList";
 export { Switch } from "./switch";
 export type { SwitchProps, SwitchChangeEvent } from "./switch";
 export { StatusBar } from "./statusBar";

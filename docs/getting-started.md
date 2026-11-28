@@ -532,8 +532,8 @@ What differs:
   tested ones). `useNativeDriver` is accepted, and animations run on the
   JavaScript frame clock.
 - `Switch` is available as a focusable 64x32 control with a focus ring; it
-  has no rounded corners. `VirtualizedList` and `SectionList` are not available
-  yet; build sections from `FlatList`.
+  has no rounded corners. `VirtualizedList` works on top of `FlatList` and is
+  not lazy. `SectionList` is not available yet; build sections from `FlatList`.
 - `react-native-roku run --logs` streams the device console. An uncaught error
   shows an error screen with Reload instead of a blank channel.
 
