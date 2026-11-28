@@ -26,6 +26,9 @@ const defaultTiming = {
   rebootUpMs: 240000,
   settleMs: 1500,
   installerLaunchMs: 10000,
+  consoleConnectMs: 2000,
+  consoleBacklogMs: 300,
+  hostReadyMs: 30000,
 };
 
 /** Parse `run`'s arguments. Throws a usage error for anything unrecognized. */
@@ -110,35 +113,87 @@ export function installerPageNames(html, { md5, bytes }) {
   return new RegExp("\\b" + bytes + "\\b").test(normalized);
 }
 
-/** Print the device console to `stdout` until the device closes it or `signal` aborts. */
-function streamConsole(host, port, { stdout, stderr, signal }) {
-  return new Promise((resolve) => {
-    const socket = createConnection({ host, port });
-    let connected = false;
-    const finish = () => {
-      signal?.removeEventListener("abort", finish);
-      socket.removeAllListeners("close");
+/**
+ * One connection to the device console (port 8085), which accepts a single client. It
+ * keeps the lines it receives so run can confirm the React host started and, with
+ * --logs, print them. `connected` resolves to false when the console is unavailable.
+ */
+function openConsole(host, port, { connectMs = 2000 } = {}) {
+  const socket = createConnection({ host, port });
+  const lines = [];
+  const listeners = new Set();
+  let buffer = "",
+    closed = false,
+    onClose = () => {};
+  const connected = new Promise((resolve) => {
+    const timer = setTimeout(() => {
       socket.destroy();
-      resolve();
-    };
-    signal?.addEventListener("abort", finish, { once: true });
-    if (signal?.aborted) return finish();
-    socket.on("connect", () => {
-      connected = true;
+      resolve(false);
+    }, connectMs);
+    socket.once("connect", () => {
+      clearTimeout(timer);
+      resolve(true);
     });
-    socket.on("data", (chunk) => stdout.write(chunk));
-    socket.on("error", (error) => {
-      if (!connected)
-        stderr.write(
-          `Warning: could not open the device console on ${host}:${port} (${error.code ?? error.message}). It allows one connection at a time; close other console sessions and try again.\n`,
-        );
-      finish();
-    });
-    socket.on("close", () => {
-      if (connected) stderr.write("The device closed the console connection.\n");
-      finish();
+    socket.once("error", () => {
+      clearTimeout(timer);
+      resolve(false);
     });
   });
+  socket.on("error", () => {});
+  socket.on("data", (chunk) => {
+    for (const listener of listeners) listener(chunk);
+    buffer += chunk.toString("utf8");
+    let index;
+    while ((index = buffer.indexOf("\n")) >= 0) {
+      lines.push(
+        buffer
+          .slice(0, index)
+          .replace(/\r$/, "")
+          .replace(/\x1b\[[0-9;]*m/g, ""),
+      );
+      buffer = buffer.slice(index + 1);
+    }
+  });
+  socket.on("close", () => {
+    closed = true;
+    onClose();
+  });
+  return {
+    connected,
+    lines,
+    /** Wait for a line after `from` matching `pattern`, or undefined after `ms`. */
+    async waitFor(pattern, from, ms, pollMs) {
+      const end = performance.now() + ms;
+      for (;;) {
+        const hit = lines.slice(from).find((line) => pattern.test(line));
+        if (hit || closed || performance.now() >= end) return hit;
+        await new Promise((done) => setTimeout(done, pollMs));
+      }
+    },
+    /** Write everything after `from`, then new data, to `stdout` until `signal` aborts. */
+    stream(from, { stdout, stderr, signal }) {
+      return new Promise((resolve) => {
+        for (const line of lines.slice(from)) stdout.write(line + "\n");
+        const forward = (chunk) => stdout.write(chunk);
+        const finish = () => {
+          signal?.removeEventListener("abort", finish);
+          listeners.delete(forward);
+          resolve();
+        };
+        if (closed || signal?.aborted) return finish();
+        listeners.add(forward);
+        signal?.addEventListener("abort", finish, { once: true });
+        onClose = () => {
+          stderr.write("The device closed the console connection.\n");
+          finish();
+        };
+      });
+    },
+    close() {
+      onClose = () => {};
+      socket.destroy();
+    },
+  };
 }
 
 /**
@@ -274,115 +329,161 @@ export async function runRokuDeviceCommand(
     say("Device is back at Home.");
   }
 
-  // The installer launches the channel itself; never close and relaunch it.
-  let replyLost = false,
-    installerReply = "";
+  // Open the console before installing so the new host's first lines are kept. It takes
+  // one client; when another session holds it, run cannot confirm the React host.
+  const deviceConsole = openConsole(host, transport.consolePort ?? consolePort, {
+    connectMs: time.consoleConnectMs,
+  });
+  let streaming = false;
   try {
-    installerReply = await client.install(archive, password);
-  } catch (error) {
-    const message = error?.message ?? String(error);
-    if (/^Developer installer refused/.test(message)) throw new RokuUserError(message);
-    if (/\((?:401|403)\)/.test(message))
-      throw new RokuUserError(
-        `The developer installer on ${host} rejected ROKU_DEV_PASSWORD for the user rokudev.`,
+    const consoleOpen = await deviceConsole.connected;
+    if (consoleOpen) await new Promise((done) => setTimeout(done, time.consoleBacklogMs));
+    const consoleFrom = deviceConsole.lines.length;
+    // The installer launches the channel itself; never close and relaunch it.
+    let replyLost = false,
+      installerReply = "";
+    try {
+      installerReply = await client.install(archive, password);
+    } catch (error) {
+      const message = error?.message ?? String(error);
+      if (/^Developer installer refused/.test(message)) throw new RokuUserError(message);
+      if (/\((?:401|403)\)/.test(message))
+        throw new RokuUserError(
+          `The developer installer on ${host} rejected ROKU_DEV_PASSWORD for the user rokudev.`,
+        );
+      // The installer sometimes loses its reply although the install worked, so
+      // read the installer page, which names the installed ZIP's MD5.
+      replyLost = true;
+      const confirmed = await waitUntil(
+        async () => installerPageNames(await client.installerPage(password), expected),
+        time.installConfirmMs,
+        time.pollMs,
       );
-    // The installer sometimes loses its reply although the install worked, so
-    // read the installer page, which names the installed ZIP's MD5.
-    replyLost = true;
-    const confirmed = await waitUntil(
-      async () => installerPageNames(await client.installerPage(password), expected),
-      time.installConfirmMs,
+      if (!confirmed)
+        throw new RokuUserError(
+          `The install on ${host} could not be confirmed (${message}). Check the installer page at http://${host}/ and run again.`,
+        );
+    }
+    // The installer neither replaces nor launches a ZIP identical to the installed one. Start
+    // it, restarting a running copy: close it only once it is running, and wait for it to
+    // leave the foreground before launching (a launch that overlaps a starting or closing
+    // channel can leave the device unable to start any channel until a reboot).
+    const identical = /Identical to previous version/i.test(installerReply ?? "");
+    const isTitle = async () => {
+      const active = parseActiveApp(await client.query("active-app"));
+      return active.id === "dev" && decodeEntities(active.name ?? "") === title;
+    };
+    // With the reply lost, an identical ZIP looks like a confirmed install that never
+    // launches. Launch it only once the installer has clearly not started anything.
+    if (
+      replyLost &&
+      !(await waitUntil(isTitle, time.installerLaunchMs, time.pollMs)) &&
+      !(await isTitle())
+    )
+      await client.launch();
+    if (identical) {
+      if (await isTitle()) {
+        say(`The same build is already on ${host}; restarting it.`);
+        await client.terminate().catch(() => {});
+        await waitUntil(async () => !(await isTitle()), time.launchMs, time.pollMs);
+        await new Promise((done) => setTimeout(done, time.settleMs));
+      } else say(`The same build is already on ${host}; starting it.`);
+      await client.launch();
+    }
+    const launched = performance.now();
+    say(`Installed on ${host} (md5 ${expected.md5}).`);
+
+    let last = { foreground: null };
+    const running = await waitUntil(
+      async () => {
+        const active = parseActiveApp(await client.query("active-app"));
+        last = {
+          foreground: active.id === "dev" && decodeEntities(active.name ?? "") === title,
+          active,
+        };
+        return last.foreground && drawnPattern.test(await client.query("app-ui"));
+      },
+      time.launchMs,
       time.pollMs,
     );
-    if (!confirmed)
+    if (!running) {
+      const seconds = Math.round(time.launchMs / 1000);
+      const state = last.foreground
+        ? `it is in the foreground but drew nothing after ${seconds} s`
+        : `it did not become the active app within ${seconds} s${last.active?.name ? ` (active: ${last.active.name})` : ""}`;
       throw new RokuUserError(
-        `The install on ${host} could not be confirmed (${message}). Check the installer page at http://${host}/ and run again.`,
+        `The app did not start on ${host}: ${state}. The device sometimes needs a restart after repeated sideloads; run again with --reboot or restart it from Settings > System > Power > System restart. The device console is on port ${consolePort}.`,
       );
-  }
-  // The installer neither replaces nor launches a ZIP identical to the installed one. Start
-  // it, restarting a running copy: close it only once it is running, and wait for it to
-  // leave the foreground before launching (a launch that overlaps a starting or closing
-  // channel can leave the device unable to start any channel until a reboot).
-  const identical = /Identical to previous version/i.test(installerReply ?? "");
-  const isTitle = async () => {
-    const active = parseActiveApp(await client.query("active-app"));
-    return active.id === "dev" && decodeEntities(active.name ?? "") === title;
-  };
-  // With the reply lost, an identical ZIP looks like a confirmed install that never
-  // launches. Launch it only once the installer has clearly not started anything.
-  if (
-    replyLost &&
-    !(await waitUntil(isTitle, time.installerLaunchMs, time.pollMs)) &&
-    !(await isTitle())
-  )
-    await client.launch();
-  if (identical) {
-    if (await isTitle()) {
-      say(`The same build is already on ${host}; restarting it.`);
-      await client.terminate().catch(() => {});
-      await waitUntil(async () => !(await isTitle()), time.launchMs, time.pollMs);
-      await new Promise((done) => setTimeout(done, time.settleMs));
-    } else say(`The same build is already on ${host}; starting it.`);
-    await client.launch();
-  }
-  const launched = performance.now();
-  say(`Installed on ${host} (md5 ${expected.md5}).`);
-
-  let last = { foreground: null };
-  const running = await waitUntil(
-    async () => {
-      const active = parseActiveApp(await client.query("active-app"));
-      last = {
-        foreground: active.id === "dev" && decodeEntities(active.name ?? "") === title,
-        active,
-      };
-      return last.foreground && drawnPattern.test(await client.query("app-ui"));
-    },
-    time.launchMs,
-    time.pollMs,
-  );
-  if (!running) {
-    const seconds = Math.round(time.launchMs / 1000);
-    const state = last.foreground
-      ? `it is in the foreground but drew nothing after ${seconds} s`
-      : `it did not become the active app within ${seconds} s${last.active?.name ? ` (active: ${last.active.name})` : ""}`;
-    throw new RokuUserError(
-      `The app did not start on ${host}: ${state}. The device sometimes needs a restart after repeated sideloads; run again with --reboot or restart it from Settings > System > Power > System restart. The device console is on port ${consolePort}.`,
-    );
-  }
-  const seconds = Math.round((performance.now() - launched) / 100) / 10;
-  const result = {
-    status: "running",
-    device: host,
-    app: title,
-    profile: options.profile,
-    zip,
-    md5: expected.md5,
-    bytes: expected.bytes,
-    rebooted: options.reboot,
-    installerReplyLost: replyLost,
-    identical,
-    seconds,
-  };
-  if (human) say(`Running in ${seconds.toFixed(1)} s.`);
-  else stdout.write(JSON.stringify(result) + "\n");
-
-  if (options.logs) {
-    say(`Streaming the device console (port ${consolePort}); press Ctrl+C to stop.`);
-    const controller = new AbortController();
-    const stop = () => controller.abort();
-    if (!signal) process.once("SIGINT", stop);
-    try {
-      await streamConsole(host, transport.consolePort ?? consolePort, {
-        stdout,
-        stderr,
-        signal: signal ?? controller.signal,
-      });
-    } finally {
-      process.removeListener("SIGINT", stop);
     }
+    // The SceneGraph tree exists before React has rendered; the host logs when it is ready.
+    let hostReady = null;
+    if (consoleOpen) {
+      const line = await deviceConsole.waitFor(
+        /RNR_HOST_READY|ROKU_HOST_ERROR|ROKU_RENDER_ERROR/,
+        consoleFrom,
+        time.hostReadyMs,
+        time.pollMs,
+      );
+      if (line && /ROKU_(?:HOST|RENDER)_ERROR/.test(line))
+        throw new RokuUserError(
+          `The app started on ${host}, but its React host failed: ${line.replace(/^\[TS\]:\s*/, "")}. The device console (port ${consolePort}) has the details.`,
+        );
+      hostReady = Boolean(line);
+    }
+    const seconds = Math.round((performance.now() - launched) / 100) / 10;
+    const result = {
+      status: "running",
+      device: host,
+      app: title,
+      profile: options.profile,
+      zip,
+      md5: expected.md5,
+      bytes: expected.bytes,
+      rebooted: options.reboot,
+      installerReplyLost: replyLost,
+      identical,
+      hostReady,
+      seconds,
+    };
+    if (human) {
+      say(`Running in ${seconds.toFixed(1)} s.`);
+      if (hostReady === false)
+        say(
+          `The React host has not reported ready after ${Math.round(time.hostReadyMs / 1000)} s; check the device console (port ${consolePort}).`,
+        );
+      if (hostReady === null)
+        say(
+          "The device console was busy (it allows one connection), so run could not confirm the React host started.",
+        );
+    } else stdout.write(JSON.stringify(result) + "\n");
+
+    if (options.logs) {
+      if (!consoleOpen) {
+        stderr.write(
+          `Warning: could not open the device console on ${host}:${transport.consolePort ?? consolePort}. It allows one connection at a time; close other console sessions and try again.\n`,
+        );
+        return result;
+      }
+      say(`Streaming the device console (port ${consolePort}); press Ctrl+C to stop.`);
+      const controller = new AbortController();
+      const stop = () => controller.abort();
+      if (!signal) process.once("SIGINT", stop);
+      streaming = true;
+      try {
+        await deviceConsole.stream(consoleFrom, {
+          stdout,
+          stderr,
+          signal: signal ?? controller.signal,
+        });
+      } finally {
+        process.removeListener("SIGINT", stop);
+        deviceConsole.close();
+      }
+    }
+    return result;
+  } finally {
+    if (!streaming) deviceConsole.close();
   }
-  return result;
 }
 
 function rebootFailure(host, error) {

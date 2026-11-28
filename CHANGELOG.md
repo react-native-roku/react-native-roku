@@ -32,6 +32,11 @@ sections below give each change in full.
 
 ### Added
 
+- `react-native-roku run` confirms the React host through the device console
+  when it can open it: it reports `hostReady` and fails with the host's own
+  error line (for example `C04_FONT_TIMEOUT`) when the app drew its Scene but
+  React never started, and `--logs` streams that same connection without the
+  lines the device replays from earlier launches.
 - The host signals Roku's `AppLaunchComplete` beacon once the first React
   commit is on screen; before, every app reported its launch as "Pended
   without Render". `"launchCompleteBeacon": false` in `roku.config.json` turns

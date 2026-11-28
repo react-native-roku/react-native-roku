@@ -338,7 +338,10 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    uploads it through the developer installer (which launches the channel),
    checks the installer page for the ZIP's MD5 when the installer's reply is
    lost, and waits until the app is the active app and has drawn its first
-   screen. A Roku has one sideload slot, so this replaces the channel you
+   screen. When the device console (port 8085) is free, it also waits for the
+   React host to report ready and fails with the host's error line when it
+   does not start; the console accepts one connection, so close other console
+   sessions first. A Roku has one sideload slot, so this replaces the channel you
    sideloaded before. Use `--profile=development` for development React,
    `--no-build` to install the ZIP already in `dist/`, `--reboot` to restart the
    device first (a device can stop starting apps after repeated sideloads) and

@@ -13,6 +13,9 @@ const password = "fixture-password";
 const title = "Fixture App";
 const md5 = (bytes) => createHash("md5").update(bytes).digest("hex");
 const quick = {
+  consoleConnectMs: 200,
+  consoleBacklogMs: 5,
+  hostReadyMs: 150,
   installerLaunchMs: 100,
   settleMs: 5,
   pollMs: 10,
@@ -44,6 +47,7 @@ async function fakeRoku({
   drawDelayMs = 40,
   restartMs = 150,
   consoleText = "",
+  afterInstall = "",
 } = {}) {
   const state = {
     requests: [],
@@ -81,7 +85,10 @@ async function fakeRoku({
         state.events.push("launch");
         later(startDelayMs, () => {
           state.app = { id: "dev", name: title, type: "appl" };
-          later(drawDelayMs, () => (state.drawn = true));
+          later(drawDelayMs, () => {
+            state.drawn = true;
+            for (const socket of consoles) socket.write(afterInstall);
+          });
         });
         return send("");
       }
@@ -134,7 +141,11 @@ async function fakeRoku({
         state.installed = { md5: md5(archive), bytes: archive.length };
         later(startDelayMs, () => {
           state.app = { id: "dev", name: title, type: "appl" };
-          if (mode !== "never-drawn") later(drawDelayMs, () => (state.drawn = true));
+          if (mode !== "never-drawn")
+            later(drawDelayMs, () => {
+              state.drawn = true;
+              for (const socket of consoles) socket.write(afterInstall);
+            });
         });
         if (mode === "lose-reply") return request.socket.destroy();
         return send("<html>Install Success.</html>");
@@ -203,6 +214,7 @@ test("run installs, confirms an installer reply that was lost, and reports the a
     "app",
     "bytes",
     "device",
+    "hostReady",
     "identical",
     "installerReplyLost",
     "md5",
@@ -266,9 +278,36 @@ test("a lost reply for an identical ZIP launches the app once nothing has starte
   assert.deepEqual(roku.state.events, ["install", "identical", "launch"]);
 });
 
+test("run waits for the React host and reports a host that failed to start", async (t) => {
+  const files = project(t);
+  const ready = await fakeRoku({
+    consoleText: "[TS]: ROKU_HOST_ERROR startup an earlier launch\n",
+    afterInstall: '[TS]: RNR_HOST_READY {"application":"App"}\n',
+  });
+  t.after(() => ready.close());
+  const result = await (await run(t, ready, files, [])).call;
+  assert.equal(result.hostReady, true);
+  const failed = await fakeRoku({
+    afterInstall:
+      "[TS]: ROKU_HOST_ERROR startup [Roku C04_FONT_TIMEOUT] Font did not become measurable\n",
+  });
+  t.after(() => failed.close());
+  await assert.rejects(
+    (await run(t, failed, files, [])).call,
+    (error) =>
+      error.name === "RokuUserError" &&
+      /React host failed: ROKU_HOST_ERROR startup \[Roku C04_FONT_TIMEOUT\]/.test(error.message),
+  );
+  const silent = await fakeRoku();
+  t.after(() => silent.close());
+  const { call, out } = await run(t, silent, files, [], { human: true });
+  assert.equal((await call).hostReady, false);
+  assert.match(out.text, /has not reported ready/);
+});
+
 test("run prints sentences in a terminal and takes the device from ROKU_HOST", async (t) => {
   const files = project(t);
-  const roku = await fakeRoku();
+  const roku = await fakeRoku({ afterInstall: "[TS]: RNR_HOST_READY {}\n" });
   t.after(() => roku.close());
   const { out } = capture();
   await runRokuDeviceCommand(["--no-build"], {
@@ -466,7 +505,10 @@ test("--reboot fails clearly when the device never goes down", async (t) => {
 
 test("--logs prints the device console after the app runs, until interrupted", async (t) => {
   const files = project(t);
-  const roku = await fakeRoku({ consoleText: "first console line\nsecond console line\n" });
+  const roku = await fakeRoku({
+    consoleText: "old backlog line\n",
+    afterInstall: "first console line\nsecond console line\n",
+  });
   t.after(() => roku.close());
   const controller = new AbortController();
   const { call, out } = await run(t, roku, files, ["--logs"], {
@@ -477,6 +519,8 @@ test("--logs prints the device console after the app runs, until interrupted", a
   for (let index = 0; index < 200 && !out.text.includes("second console line"); index++)
     await new Promise((resolve) => setTimeout(resolve, 10));
   assert.match(out.text, /first console line\nsecond console line\n/);
+  // Lines the device replays on connect belong to earlier launches.
+  assert.doesNotMatch(out.text, /old backlog line/);
   assert.equal(JSON.parse(out.text.split("\n")[0]).status, "running");
   assert.equal(finished, false, "the stream keeps going until Ctrl+C");
   controller.abort();
