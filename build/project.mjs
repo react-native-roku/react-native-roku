@@ -1,4 +1,5 @@
 import { createRokuDevWorkspace } from "./devWorkspace.mjs";
+import { lowerBlockScoping } from "./blockScoping.mjs";
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, rmSync } from "node:fs";
 import { resolve, dirname, relative } from "node:path";
 import { createRequire } from "node:module";
@@ -583,6 +584,16 @@ export function rokuZipPath(root, profile) {
     profile === "development" ? "roku-app-development.zip" : "roku-app.zip",
   );
 }
+/** Arguments for the Roku SDK build of the generated host. Both profiles use the SDK's
+ * debug preset; a production build also minifies, because Roku OS compiles the shipped
+ * JavaScript at every launch and its size is startup time. Minified output is safe on the
+ * device only after `lowerBlockScoping`, which `buildRokuProject` applies to both. */
+export function rokuSdkBuildArguments(profile = "production") {
+  rokuBuildProfile(profile);
+  return profile === "development"
+    ? ["build", "--debug", "--local"]
+    : ["build", "--debug", "--minify", "--local"];
+}
 export async function buildRokuProject(root = process.cwd(), { profile = "production" } = {}) {
   const result = await prepareRokuProject(root, { profile });
   write(
@@ -594,13 +605,15 @@ export async function buildRokuProject(root = process.cwd(), { profile = "produc
     }),
   );
   const command = resolve(root, "node_modules/@roku-sdk/tooling/bin/rk.mjs");
-  const built = spawnSync(process.execPath, [command, "build", "--debug", "--local"], {
+  const built = spawnSync(process.execPath, [command, ...rokuSdkBuildArguments(profile)], {
     cwd: result.directory,
     stdio: "inherit",
   });
   if (built.status !== 0) throw Error(`Roku SDK build exited ${built.status}`);
   const bundle = resolve(result.directory, "dist/sdk/bundle"),
     zip = rokuZipPath(root, profile);
+  // Roku's Hermes gives let and const function scope; lower them before packaging.
+  lowerBlockScoping(resolve(bundle, "source/compiled"), { compact: profile !== "development" });
   copyFileSync(
     resolve(result.directory, "build-profile.json"),
     resolve(bundle, "build-profile.json"),

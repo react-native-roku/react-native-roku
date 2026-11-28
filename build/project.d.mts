@@ -92,6 +92,8 @@ export declare function prepareRokuProject(
   refreshGraph?: import("./metroRefresh.mjs").RokuMetroRefreshGraph;
   native: { anchor: string; scene: string; entry: string; mainSource: string };
 }>;
+/** Roku SDK `rk` arguments for building the generated host in this profile. */
+export declare function rokuSdkBuildArguments(profile?: "production" | "development"): string[];
 export declare function buildRokuProject(
   root?: string,
   options?: { profile?: RokuBuildProfile },
