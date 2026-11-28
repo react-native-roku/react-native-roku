@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { addRokuToProject, nextSteps, planRokuAddition } from "./add.mjs";
+import { addRokuToProject, nextSteps, planRokuAddition, preparePnpmWorkspace } from "./add.mjs";
 import { packageRoot } from "./index.mjs";
 
 const cli = resolve(packageRoot, "bin/react-native-roku.mjs");
@@ -158,4 +158,36 @@ test("the add command prints what it changed and the next steps", (t) => {
   });
   assert.equal(unknown.status, 2);
   assert.match(unknown.stderr, /Unknown option "--force"/);
+});
+
+test("add prepares pnpm's workspace for the Roku build without overriding a chosen linker", (t) => {
+  const fresh = app({ "package.json": { name: "x" } });
+  const existing = app({
+    "package.json": { name: "x" },
+    "pnpm-workspace.yaml": "packages:\n  - apps/*\nallowBuilds:\n  esbuild: false\n",
+  });
+  const isolated = app({ "package.json": { name: "x" }, ".npmrc": "node-linker=isolated\n" });
+  t.after(() => {
+    for (const root of [fresh, existing, isolated]) rmSync(root, { recursive: true, force: true });
+  });
+  assert.deepEqual(preparePnpmWorkspace(fresh).changes, [
+    "nodeLinker: hoisted",
+    "allowBuilds for the Roku tooling",
+  ]);
+  assert.equal(
+    readFileSync(join(fresh, "pnpm-workspace.yaml"), "utf8"),
+    'nodeLinker: hoisted\nallowBuilds:\n  "@roku-sdk/tooling": true\n  esbuild: true\n  "@parcel/watcher": false\n',
+  );
+  // A second run finds everything in place.
+  assert.deepEqual(preparePnpmWorkspace(fresh), { changes: [], notes: [] });
+  // An existing allowBuilds block gains only the missing entries; esbuild keeps its value.
+  preparePnpmWorkspace(existing);
+  assert.equal(
+    readFileSync(join(existing, "pnpm-workspace.yaml"), "utf8"),
+    'nodeLinker: hoisted\npackages:\n  - apps/*\nallowBuilds:\n  "@roku-sdk/tooling": true\n  "@parcel/watcher": false\n  esbuild: false\n',
+  );
+  const chosen = preparePnpmWorkspace(isolated);
+  assert.deepEqual(chosen.changes, ["allowBuilds for the Roku tooling"]);
+  assert.match(chosen.notes.join("\n"), /node linker to "isolated"/);
+  assert.doesNotMatch(readFileSync(join(isolated, "pnpm-workspace.yaml"), "utf8"), /nodeLinker/);
 });

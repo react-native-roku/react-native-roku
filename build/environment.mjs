@@ -194,6 +194,13 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
         throw Error(`Install ${name}@${range}; found ${installed}`);
       if (installed !== version) return `${installed} is within ${range}; tested with ${version}`;
     });
+  check("node_modules layout", () => {
+    // The SDK build resolves its own dependencies from the app root.
+    if (!existsSync(resolve(root, "node_modules/@roku-sdk/interfaces/package.json")))
+      throw Error(
+        "The Roku SDK's own packages are not installed at the app root. With pnpm, set nodeLinker: hoisted in pnpm-workspace.yaml and install again.",
+      );
+  });
   return {
     status: checks.every((value) => value.status === "passed") ? "passed" : "failed",
     checks,

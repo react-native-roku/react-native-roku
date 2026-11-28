@@ -466,6 +466,12 @@ component, is built in component mode. Pass `--entry=<file>` or
   to `package.json`, with `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
   scripts,
 - adds `.roku/` and `dist/roku-app*.zip` to `.gitignore`.
+- in a pnpm project, allows the install scripts of the Roku tooling and
+  esbuild in `pnpm-workspace.yaml` (pnpm 11 stops an install that runs
+  unapproved scripts) and sets `nodeLinker: hoisted` unless the project
+  already chose a linker. The SDK build resolves its own dependencies from the
+  app root, so it needs a hoisted `node_modules`, as React Native recommends
+  for pnpm; `doctor` says so when they are missing.
 
 It installs nothing, refuses to run twice and never replaces an existing
 dependency or script. Install with the app's own package manager (npm, Yarn,

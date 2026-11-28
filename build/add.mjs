@@ -44,6 +44,53 @@ export const rokuScripts = Object.freeze({
   "roku:doctor": "react-native-roku doctor",
 });
 const ignored = [".roku/", "dist/roku-app*.zip"];
+/** Packages whose install scripts pnpm 11 must be allowed to run (or told to skip). */
+const pnpmBuilds = { "@roku-sdk/tooling": true, esbuild: true, "@parcel/watcher": false };
+
+/**
+ * pnpm settings a Roku build needs: install scripts it may run, and a hoisted
+ * node_modules (the SDK build resolves its own dependencies from the app root,
+ * and React Native recommends hoisting with pnpm too). Returns what changed
+ * and anything the user must still decide.
+ */
+export function preparePnpmWorkspace(root) {
+  const path = resolve(root, "pnpm-workspace.yaml");
+  let text = existsSync(path) ? readFileSync(path, "utf8") : "";
+  const changes = [],
+    notes = [];
+  const npmrc = existsSync(resolve(root, ".npmrc"))
+    ? readFileSync(resolve(root, ".npmrc"), "utf8")
+    : "";
+  const linker =
+    /^nodeLinker:\s*["']?([\w-]+)/m.exec(text)?.[1] ??
+    /^node-linker\s*=\s*([\w-]+)/m.exec(npmrc)?.[1];
+  if (!linker) {
+    text = `nodeLinker: hoisted\n${text}`;
+    changes.push("nodeLinker: hoisted");
+  } else if (linker !== "hoisted")
+    notes.push(
+      `This project sets pnpm's node linker to "${linker}". The Roku build needs a hoisted node_modules (nodeLinker: hoisted in pnpm-workspace.yaml, which React Native recommends for pnpm as well).`,
+    );
+  const entries = Object.entries(pnpmBuilds).filter(
+    ([name]) => !new RegExp(`^\\s+["']?${name.replace(/[@/]/g, "\\$&")}["']?\\s*:`, "m").test(text),
+  );
+  if (entries.length) {
+    const lines = entries.map(
+      ([name, allowed]) => `  ${name.startsWith("@") ? JSON.stringify(name) : name}: ${allowed}`,
+    );
+    if (/^allowBuilds:\s*$/m.test(text))
+      text = text.replace(/^allowBuilds:\s*$/m, (line) => `${line}\n${lines.join("\n")}`);
+    else if (/^allowBuilds:/m.test(text))
+      notes.push(
+        `Allow install scripts for ${entries.map(([name]) => name).join(", ")} in pnpm-workspace.yaml (allowBuilds).`,
+      );
+    else text += `${text && !text.endsWith("\n") ? "\n" : ""}allowBuilds:\n${lines.join("\n")}\n`;
+    if (!notes.some((note) => note.includes("allowBuilds")))
+      changes.push("allowBuilds for the Roku tooling");
+  }
+  if (changes.length) writeFileSync(path, text);
+  return { changes, notes };
+}
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const relativePath = (root, path) => relative(root, path).split("\\").join("/");
@@ -235,7 +282,8 @@ export function addRokuToProject(root = process.cwd(), options = {}) {
         (existing && !existing.endsWith("\n") ? "\n" : "") +
         `\n# react-native-roku build output\n${missing.join("\n")}\n`,
     );
-  return { ...plan, ignored: missing };
+  const pnpm = plan.manager === "pnpm" ? preparePnpmWorkspace(root) : { changes: [], notes: [] };
+  return { ...plan, notes: [...plan.notes, ...pnpm.notes], pnpm: pnpm.changes, ignored: missing };
 }
 
 /** The commands that follow, in the project's own package manager. */

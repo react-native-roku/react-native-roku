@@ -253,6 +253,7 @@ async function add(options, usage) {
     ...(result.ignored.length
       ? [`  .gitignore        ignores ${result.ignored.join(" and ")}`]
       : []),
+    ...(result.pnpm?.length ? [`  pnpm-workspace    ${result.pnpm.join(" and ")}`] : []),
     ...result.notes.map((note) => `\nNote: ${note}`),
     "",
     "Next:",
