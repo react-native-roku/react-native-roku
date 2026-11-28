@@ -88,6 +88,8 @@ explicitly. Custom pipelines can call `prepareRokuFontAssets` from the public
 `build/project` export and register its returned ordinary/variant asset map and
 `families` declaration. Custom SDK entry generation accepts `fontFamilies`.
 Optional `viewport` defaults to 1920×1080 and `dev.port` defaults to 9389.
+Optional `device.host` is the Roku's address for `react-native-roku run`
+(`--device` and `ROKU_HOST` win); the developer password is never read from a file.
 Optional `version` (for example `"1.2.3"`) becomes the manifest's
 `major_version`, `minor_version` and `build_version`; without it the numeric
 part of the app's `package.json` version is used, or `0.1.0` if there is none.
@@ -322,18 +324,41 @@ The benchmarked device is a Roku Ultra 4850X running Roku OS 16.0.4 build 853
 with Roku SDK 2.19.1. Use a Roku with RSG 2.0 developer support on the same
 local network as your computer. [Roku developer-mode setup](https://developer.roku.com/dev/docs/developer-setup)
 
-1. Enable the Development Application Installer on the device and record its
-   local URL. After the reboot, open that URL and sign in as `rokudev` with the
-   password you set on the Roku.
-2. Save the ZIP of any development channel you need to restore. The device
-   has one sideload slot. Upload `dist/roku-app.zip` and choose ZIP for a
-   checksum-comparable installation. Save the ZIP's SHA-256 and the installer
-   checksum and byte count with your test notes.
+1. Enable the Development Application Installer on the device and choose a
+   password for the `rokudev` account. [Roku developer-mode setup](https://developer.roku.com/dev/docs/developer-setup)
+2. Build, sideload, launch and confirm the app in one command. The Roku's
+   address comes from `--device`, then `ROKU_HOST`, then `device.host` in
+   `roku.config.json`; the password comes only from the environment:
+
+   ```sh
+   ROKU_DEV_PASSWORD=your-password ROKU_HOST=192.168.1.125 pnpm run device
+   ```
+
+   `pnpm run device` runs `react-native-roku run`. It builds the production ZIP,
+   uploads it through the developer installer (which launches the channel),
+   checks the installer page for the ZIP's MD5 when the installer's reply is
+   lost, and waits until the app is the active app and has drawn its first
+   screen. A Roku has one sideload slot, so this replaces the channel you
+   sideloaded before. Use `--profile=development` for development React,
+   `--no-build` to install the ZIP already in `dist/`, `--reboot` to restart the
+   device first (a device can stop starting apps after repeated sideloads) and
+   `--logs` to keep printing the device console until Ctrl+C. If the app is
+   foreground but never draws, the command says so and exits non-zero without
+   retrying; restart the device with `--reboot` or Settings > System > Power >
+   System restart.
+
 3. After launch, press Select on the focused counter and confirm it increments
    once. For a navigation example with images and virtualized rows, set
-   `entry` to `src/Catalog.tsx` in the generated app and build again.
-4. For device debugging, run `pnpm build --profile=development` and sideload
-   `dist/roku-app-development.zip`. Read the developer console at port 8085.
+   `entry` to `src/Catalog.tsx` in the generated app and run again.
+4. To sideload by hand instead, open the installer's local URL and sign in as
+   `rokudev`. Save the ZIP of any development channel you need to restore, then
+   upload `dist/roku-app.zip` and choose ZIP for a checksum-comparable
+   installation. Save the ZIP's SHA-256 and the installer checksum and byte
+   count with your test notes.
+5. For device debugging, run `pnpm run device --profile=development --logs`, or
+   build with `pnpm build --profile=development`, sideload
+   `dist/roku-app-development.zip` by hand and read the developer console at
+   port 8085.
    To map a saved JavaScript stack to its source, keep the bundle from that
    exact build and run this command. [Roku SDK runtime and debugging guide](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-runtime-and-debugging-rk)
 

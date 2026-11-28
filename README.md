@@ -17,7 +17,7 @@ pnpm run doctor
 pnpm dev
 ```
 
-Edit `src/App.tsx` in the browser preview. Stop the preview and run `pnpm build` to create `dist/roku-app.zip` for a Roku in developer mode. Follow the [device setup and sideload guide](docs/getting-started.md).
+Edit `src/App.tsx` in the browser preview. Stop the preview and run `pnpm build` to create `dist/roku-app.zip`, or `pnpm run device` (with `ROKU_HOST` and `ROKU_DEV_PASSWORD` set) to build, sideload and launch it on a Roku in developer mode. Follow the [device setup and sideload guide](docs/getting-started.md).
 
 Moving an existing app from 0.2 or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md) for the behaviour changes.
 

@@ -12,6 +12,7 @@ pnpm run doctor     # check Node, pnpm, tools, dependencies and roku.config.json
 pnpm typecheck      # type-check src/ with TypeScript
 pnpm dev            # start the browser preview
 pnpm build          # build dist/roku-app.zip for a Roku
+pnpm run device     # build, sideload and launch on a Roku in developer mode
 ```
 
 Write `pnpm run doctor` with `run`, so pnpm runs this package script rather than a built-in command.
@@ -26,17 +27,23 @@ Write `pnpm run doctor` with `run`, so pnpm runs this package script rather than
   component or `roku.config.json` instead. Pass `--profile=development` to build
   `dist/roku-app-development.zip` with development React for debugging.
 
-Neither command installs anything on a device.
+- **device** runs `react-native-roku run`: it builds, sideloads, launches and confirms
+  the app on a Roku (see below). `dev` and `build` install nothing.
 
 ## Run on a Roku
 
-1. Turn on developer mode on your Roku and note the installer's local URL
+1. Turn on developer mode on your Roku and note its IP address and the `rokudev`
+   password you set
    ([Roku developer setup](https://developer.roku.com/dev/docs/developer-setup)).
-2. Run `pnpm build`.
-3. Open the installer URL, sign in as `rokudev` with the password you set, and upload
-   `dist/roku-app.zip`. A Roku has one sideload slot, so this replaces any channel you
-   sideloaded before.
-4. Launch the channel and press Select on the counter; it should increment once.
+2. Run `ROKU_DEV_PASSWORD=<password> ROKU_HOST=<ip> pnpm run device`. (Or pass
+   `--device <ip>`, or set `device.host` in `roku.config.json`. The password is read
+   only from the environment.) A Roku has one sideload slot, so this replaces any
+   channel you sideloaded before. Add `--reboot` to restart the device first and
+   `--logs` to keep printing its console.
+3. Press Select on the counter; it should increment once.
+
+To sideload by hand instead, run `pnpm build`, open the installer's local URL, sign in
+as `rokudev` and upload `dist/roku-app.zip`.
 
 The [getting-started guide](https://github.com/react-native-roku/react-native-roku/blob/main/docs/getting-started.md)
 covers device debugging, navigation and the full `roku.config.json` options.

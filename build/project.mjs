@@ -17,6 +17,7 @@ import { appReactCompiler } from "./reactCompiler.mjs";
 import { prepareNativeComponents } from "./index.mjs";
 import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
+import { isRokuDeviceHost } from "./device.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
 import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
 import { fontFaceFamily, prepareFontFamilies } from "../src/layout/fontFaces.mjs";
@@ -47,7 +48,10 @@ export const rokuConfigKeys = Object.freeze([
   "viewport",
   "version",
   "dev",
+  "device",
 ]);
+/** Keys `roku.config.json` understands inside `device`. */
+const rokuDeviceKeys = Object.freeze(["host"]);
 function editDistance(a, b) {
   let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
   for (let i = 1; i <= a.length; i++) {
@@ -90,7 +94,16 @@ export function rokuConfigWarnings(root = process.cwd()) {
     return [];
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) return [];
-  return Object.keys(value)
+  const nested =
+    value.device && typeof value.device === "object" && !Array.isArray(value.device)
+      ? Object.keys(value.device)
+          .filter((key) => !rokuDeviceKeys.includes(key))
+          .map(
+            (key) =>
+              `${path}: unknown key "device.${key}" is ignored. Known keys: ${rokuDeviceKeys.join(", ")}.`,
+          )
+      : [];
+  const top = Object.keys(value)
     .filter((key) => key !== "$schema" && !rokuConfigKeys.includes(key))
     .map((key) => {
       const suggestion = closestConfigKey(key);
@@ -100,6 +113,7 @@ export function rokuConfigWarnings(root = process.cwd()) {
           : `. Known keys: ${rokuConfigKeys.join(", ")}.`
       }`;
     });
+  return [...top, ...nested];
 }
 const write = (path, text) => {
   mkdirSync(dirname(path), { recursive: true });
@@ -271,6 +285,16 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "background" must be a six-digit hex color such as "#101014"; got ${show(background)}.`,
     );
+  if (value.device !== undefined) {
+    if (!value.device || typeof value.device !== "object" || Array.isArray(value.device))
+      throw new RokuUserError(
+        `${path}: "device" must be an object such as {"host": "192.168.1.125"}; got ${show(value.device)}.`,
+      );
+    if (value.device.host !== undefined && !isRokuDeviceHost(value.device.host))
+      throw new RokuUserError(
+        `${path}: "device.host" must be a Roku's IPv4 address or hostname without a URL, credentials, path or port, for example "192.168.1.125"; got ${show(value.device.host)}.`,
+      );
+  }
   return {
     ...value,
     name,
@@ -551,6 +575,14 @@ export async function prepareRokuProject(
     ...(refreshGraph ? { refreshGraph } : {}),
   };
 }
+/** Where `buildRokuProject` writes the channel ZIP for a profile. */
+export function rokuZipPath(root, profile) {
+  return resolve(
+    root,
+    "dist",
+    profile === "development" ? "roku-app-development.zip" : "roku-app.zip",
+  );
+}
 export async function buildRokuProject(root = process.cwd(), { profile = "production" } = {}) {
   const result = await prepareRokuProject(root, { profile });
   write(
@@ -568,11 +600,7 @@ export async function buildRokuProject(root = process.cwd(), { profile = "produc
   });
   if (built.status !== 0) throw Error(`Roku SDK build exited ${built.status}`);
   const bundle = resolve(result.directory, "dist/sdk/bundle"),
-    zip = resolve(
-      root,
-      "dist",
-      profile === "development" ? "roku-app-development.zip" : "roku-app.zip",
-    );
+    zip = rokuZipPath(root, profile);
   copyFileSync(
     resolve(result.directory, "build-profile.json"),
     resolve(bundle, "build-profile.json"),

@@ -332,7 +332,10 @@ test("Main leaves its loop on every exit signal and gives the Scene a bounded ti
   assert.match(main, /getField\(\)="exitRequested" and message\.getData\(\)=true then exit while/);
   // Roku OS 16 drops a Scene observer registered before show(), so the exit request is
   // observed after it, and a request made earlier is read before the first wait.
-  assert.match(main, /screen\.show\(\)\n\s*scene\.observeField\("exitRequested",port\)\n\s*while scene\.exitRequested<>true/);
+  assert.match(
+    main,
+    /screen\.show\(\)\n\s*scene\.observeField\("exitRequested",port\)\n\s*while scene\.exitRequested<>true/,
+  );
   assert.ok(main.indexOf('observeField("exitRequested"') > main.indexOf("screen.show()"));
   assert.match(main, /scene\.setField\("exiting",true\)/);
   assert.match(main, /observeField\("exitAcknowledged",port\)/);
@@ -425,6 +428,17 @@ test("configuration errors name the file, the field and the offending value", (t
   assert.throws(read({ ...base, background: "red" }), /"background".*"red"/);
   assert.throws(read({ ...base, viewport: { width: 0, height: 1 } }), /"viewport".*"width":0/);
   assert.throws(read({ ...base, version: "1.2" }), /"version" must be.*"1\.2"/);
+  assert.throws(read({ ...base, device: "192.168.1.5" }), (error) => {
+    assert.ok(error.message.includes(file));
+    assert.match(error.message, /"device" must be an object.*"192\.168\.1\.5"/);
+    return true;
+  });
+  assert.throws(read({ ...base, device: { host: "http://192.168.1.5:8060/" } }), (error) => {
+    assert.ok(error.message.includes(file));
+    assert.match(error.message, /"device\.host" must be.*"http:\/\/192\.168\.1\.5:8060\/"/);
+    return true;
+  });
+  assert.throws(read({ ...base, device: { host: 5 } }), /"device\.host" must be.*got 5/);
   assert.throws(read({ ...base, displayName: 5 }), /"displayName" must be a nonempty.*5/);
   assert.throws(read("{ not json"), (error) => {
     assert.ok(error.message.includes(file));
@@ -449,6 +463,10 @@ test("unknown configuration keys produce a warning that suggests the closest kno
   );
   assert.deepEqual(warnings({ versoin: "1.0.0" }), [
     `${file}: unknown key "versoin" is ignored; did you mean "version"?`,
+  ]);
+  assert.deepEqual(warnings({ device: { host: "192.168.1.5" } }), []);
+  assert.deepEqual(warnings({ device: { hots: "192.168.1.5" } }), [
+    `${file}: unknown key "device.hots" is ignored. Known keys: host.`,
   ]);
   assert.match(warnings({ backgroud: "#000000" })[0], /did you mean "background"\?/);
   assert.match(warnings({ displayname: "A" })[0], /did you mean "displayName"\?/);

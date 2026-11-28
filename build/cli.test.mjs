@@ -80,6 +80,7 @@ test("project initialization keeps existing files intact and creates an app with
   const manifest = JSON.parse(readFileSync(resolve(target, "package.json")));
   assert.equal(manifest.dependencies["react-native-roku"], "file:/tmp/platform.tgz");
   assert.equal(manifest.name, "new-app");
+  assert.equal(manifest.scripts.device, "react-native-roku run");
   assert.ok(existsSync(resolve(target, "src/App.tsx")));
   assert.ok(!existsSync(resolve(target, "node_modules")));
   assert.ok(!existsSync(resolve(target, "package.template.json")));
@@ -108,6 +109,7 @@ test("an installed CLI copies the starter and skips generated starter directorie
     "config",
     "build/environment.mjs",
     "build/errors.mjs",
+    "build/runUsage.mjs",
     "examples/hello-roku",
   ]) {
     cpSync(resolve(packageRoot, file), resolve(installed, file), { recursive: true });
@@ -146,7 +148,7 @@ test("help and version flags print usage or the version without creating anythin
   const versionResult = run(["--version"], { cwd: root });
   assert.equal(versionResult.status, 0);
   assert.equal(versionResult.stdout.trim(), version);
-  for (const command of ["init", "build", "dev", "doctor"])
+  for (const command of ["init", "build", "run", "dev", "doctor"])
     for (const flag of ["-h", "--help"]) {
       const result = run([command, flag], { cwd: root });
       assert.equal(result.status, 0);
@@ -169,6 +171,7 @@ test("user mistakes print one error line and the relevant usage, without a stack
       /Usage: react-native-roku build/,
     ],
     [["doctor", "extra"], /^Error: doctor takes no arguments/, /Usage: react-native-roku doctor/],
+    [["run", "--wat"], /^Error: Unknown option "--wat"/, /Usage: react-native-roku run/],
   ];
   for (const [args, first, usage] of cases) {
     const result = run(args, { cwd: root });
@@ -289,4 +292,30 @@ test("ROKU_JSON keeps JSON in a terminal, and doctor outside an app reports JSON
     env: { ...process.env, ROKU_JSON: "1" },
   });
   assert.equal(JSON.parse(forced.stdout).status, "failed");
+});
+
+test("run lists its options in help and stops before any network use when it cannot proceed", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-run-cli-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const top = run([], { cwd: root });
+  assert.match(top.stdout, /^ {2}run {20}Build, sideload and launch on a Roku/m);
+  const help = run(["run", "--help"], { cwd: root });
+  for (const option of ["--device <ip>", "--profile=", "--no-build", "--reboot", "--logs"])
+    assert.ok(help.stdout.includes(option), option);
+  assert.match(help.stdout, /ROKU_DEV_PASSWORD/);
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({ name: "App", entry: "App.tsx", device: { host: "127.0.0.1" } }),
+  );
+  const env = { ...process.env };
+  delete env.ROKU_DEV_PASSWORD;
+  const noPassword = run(["run", "--no-build"], { cwd: root, env });
+  assert.equal(noPassword.status, 1);
+  assert.equal(noPassword.stdout, "");
+  assert.match(noPassword.stderr, /^Error: Set ROKU_DEV_PASSWORD in the environment/);
+  assert.equal(noPassword.stderr.trim().split("\n").length, 1);
+  const noZip = run(["run", "--no-build"], { cwd: root, env: { ...env, ROKU_DEV_PASSWORD: "x" } });
+  assert.equal(noZip.status, 1);
+  assert.match(noZip.stderr, /^Error: dist\/roku-app\.zip does not exist, so --no-build/);
 });

@@ -4,6 +4,7 @@ import { resolve, basename, relative, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { supportedNode, toolchain, rokuBuildProfile } from "../build/environment.mjs";
 import { RokuUserError } from "../build/errors.mjs";
+import { runUsage } from "../build/runUsage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const initUsage =
@@ -17,6 +18,7 @@ const profileUsage = (command) =>
 const usages = {
   init: `${initUsage}\nCreates a new app in <new-directory>, which must not exist yet.`,
   build: profileUsage("build"),
+  run: runUsage,
   dev: profileUsage("dev"),
   doctor:
     "Usage: react-native-roku doctor\nChecks the toolchain and this app's configuration. Run it inside an app created by init.",
@@ -27,6 +29,7 @@ Commands:
   init <new-directory>   Create a new app
   dev                    Start the browser preview with reload on change
   build                  Build the channel ZIP
+  run                    Build, sideload and launch on a Roku in developer mode
   doctor                 Check the toolchain and this app's configuration
 
 Run react-native-roku <command> --help for a command's options.
@@ -60,6 +63,13 @@ async function main(args) {
   }
   const usage = usages[command];
   if (command === "init") return init(rest, usage);
+  if (command === "run") {
+    const { runRokuDeviceCommand } = await import("../build/deviceRun.mjs");
+    await runRokuDeviceCommand(rest, {
+      human: process.stdout.isTTY === true && !process.env.ROKU_JSON,
+    });
+    return;
+  }
   const flags = rest;
   if (
     command === "doctor"
@@ -200,7 +210,7 @@ function init([destination, ...options], usage) {
   writeFileSync(resolve(target, ".gitignore"), "node_modules/\n.roku/\ndist/\n");
   writeFileSync(resolve(target, ".node-version"), toolchain.node.minimum + "\n");
   console.log(
-    `Created ${target}\n\nNext:\n  cd ${JSON.stringify(target)}\n  pnpm install\n  pnpm run doctor   # check the toolchain and roku.config.json\n  pnpm typecheck\n  pnpm dev          # browser preview (prints its URL)\n  pnpm build        # writes dist/roku-app.zip for a Roku\n\nNative behavior requires a Roku device; this command performs no install or deployment.`,
+    `Created ${target}\n\nNext:\n  cd ${JSON.stringify(target)}\n  pnpm install\n  pnpm run doctor   # check the toolchain and roku.config.json\n  pnpm typecheck\n  pnpm dev          # browser preview (prints its URL)\n  pnpm build        # writes dist/roku-app.zip for a Roku\n  pnpm run device   # build, sideload and launch on a Roku (set ROKU_HOST and ROKU_DEV_PASSWORD)\n\nNative behavior requires a Roku device; init itself performs no install or deployment.`,
   );
 }
 

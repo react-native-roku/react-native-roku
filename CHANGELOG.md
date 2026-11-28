@@ -41,6 +41,22 @@ sections below give each change in full.
   dependencies of the package and an app no longer installs them. Set
   `"reactCompiler": false` in `roku.config.json` to opt out. Metro apps add the
   plugin to their own Babel config (see the getting-started guide).
+- `react-native-roku run [--device <ip>] [--profile=production|development]
+  [--no-build] [--reboot] [--logs]` builds the channel, sideloads it on a Roku in
+  developer mode, lets the installer launch it and confirms the app is the
+  active app and has drawn (up to 45 s), then prints `Running in 6.8 s.` or one
+  JSON object when piped. It reads the installer page for the ZIP's MD5 when
+  the installer's reply is lost, never closes and relaunches the app, and, when
+  an app is in the foreground but never draws, exits non-zero with one line
+  about restarting the device instead of retrying. `--reboot` restarts the
+  device first (through the installer's system-update route, like
+  `rk device reboot`) and waits for Home; `--logs` keeps printing the device
+  console (port 8085) until Ctrl+C. The device address is `--device`, then
+  `ROKU_HOST`, then the new optional `device.host` in `roku.config.json`; the
+  password is read only from `ROKU_DEV_PASSWORD`. Generated apps get a
+  `"device": "react-native-roku run"` script, and the
+  [getting-started](docs/getting-started.md) sideload steps now start there.
+
 - `Pressable` takes `tvFocusPresentation` (type `TVFocusPresentation`, exported
   from `react-native-roku/react-native`), a stable API: `{ label: { nativeID,
 text } }` moves a title with focus, and the highlight colors are read from the

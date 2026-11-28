@@ -28,7 +28,11 @@ export interface RokuProjectConfig {
   };
   viewport?: { width: number; height: number };
   dev?: { port: number };
+  /** Where `react-native-roku run` sideloads by default; `--device` and `ROKU_HOST` win. */
+  device?: { host?: string };
 }
+/** Where `buildRokuProject` writes the channel ZIP for a profile. */
+export declare function rokuZipPath(root: string, profile: string): string;
 export declare function readRokuConfig(root?: string): RokuProjectConfig & {
   fonts: NonNullable<RokuProjectConfig["fonts"]>;
   viewport: { width: number; height: number };

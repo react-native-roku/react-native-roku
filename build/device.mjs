@@ -35,17 +35,18 @@ export function parseDeviceFacts(xml) {
     developerEnabled: xmlText(xml, "developer-enabled"),
   };
 }
+/** Whether a value is an IPv4 address or hostname with no URL, credentials, path or port. */
+export const isRokuDeviceHost = (host) =>
+  typeof host === "string" &&
+  /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)$/.test(host) &&
+  !host.includes("..");
 export function createRokuDeviceClient({
   host,
   ecpPort = 8060,
   installerPort = 80,
   timeoutMs = 5000,
 }) {
-  if (
-    typeof host !== "string" ||
-    !/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)$/.test(host) ||
-    host.includes("..")
-  )
+  if (!isRokuDeviceHost(host))
     throw Error(
       "Choose a device IPv4 address or hostname without a URL, credentials, path or port",
     );
@@ -177,6 +178,22 @@ export function createRokuDeviceClient({
     requirePassword(password, "read the developer installer");
     return (await digest("/plugin_install", {}, password)).text();
   }
+  /**
+   * Ask the device to restart through the developer installer's system-update
+   * route (the route `rk device reboot` uses; Roku OS 15.0.4 or later). The
+   * device may drop the connection as it goes down, so a lost reply is not an
+   * error: callers confirm the restart by watching the device.
+   */
+  async function reboot(password) {
+    requirePassword(password, "restart the device");
+    const form = new FormData();
+    form.append("mysubmit", "Reboot");
+    try {
+      await digest("/plugin_swup", { method: "POST", body: form }, password);
+    } catch (error) {
+      if (/^Developer installer/.test(error?.message ?? "")) throw error;
+    }
+  }
   async function screenshot(password) {
     requirePassword(password, "collect a developer screenshot");
     const form = new FormData();
@@ -206,6 +223,7 @@ export function createRokuDeviceClient({
     screenshot,
     install,
     installerPage,
+    reboot,
     launch: async () => {
       await request("/launch/dev", { method: "POST" });
     },

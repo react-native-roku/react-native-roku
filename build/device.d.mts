@@ -12,6 +12,7 @@ export declare function parseDeviceFacts(xml: string): {
   firmwareBuild: string | null;
   developerEnabled: string | null;
 };
+export declare function isRokuDeviceHost(host: unknown): host is string;
 export declare function createRokuDeviceClient(options: {
   host: string;
   ecpPort?: number;
@@ -26,6 +27,7 @@ export declare function createRokuDeviceClient(options: {
   screenshot(password: string): Promise<{ data: Buffer; format: string }>;
   install(archive: Uint8Array, password: string, options?: { timeoutMs?: number }): Promise<string>;
   installerPage(password: string): Promise<string>;
+  reboot(password: string): Promise<void>;
 };
 export declare function captureRokuDiagnostics(
   host: string,
