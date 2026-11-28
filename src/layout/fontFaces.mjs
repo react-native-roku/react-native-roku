@@ -44,6 +44,50 @@ export function prepareFontFamilies(assets, families = {}) {
   return Object.freeze(result);
 }
 
+/**
+ * The declared weight CSS font matching (CSS Fonts 4, section 5.2) picks for a
+ * requested one: for 400 to 500 the weights up to 500, then lighter, then
+ * heavier; below 400 lighter, then heavier; above 500 heavier, then lighter.
+ */
+export function nearestFontWeight(requested, declared) {
+  const weight = Number(requested),
+    weights = declared.map(Number).sort((a, b) => a - b);
+  if (weights.includes(weight)) return String(weight);
+  const lighter = weights.filter((value) => value < weight).reverse(),
+    heavier = weights.filter((value) => value > weight);
+  const order =
+    weight >= 400 && weight <= 500
+      ? [
+          ...heavier.filter((value) => value <= 500),
+          ...lighter,
+          ...heavier.filter((value) => value > 500),
+        ]
+      : weight < 400
+        ? [...lighter, ...heavier]
+        : [...heavier, ...lighter];
+  return order.length ? String(order[0]) : undefined;
+}
+
+const warned = new Set();
+/** Development builds say once which real face stands in for a missing one. */
+function substituted(family, slant, weight, chosen) {
+  const key = `${family} ${slant} ${weight}`;
+  if (typeof __DEV__ === "undefined" || !__DEV__ || warned.has(key)) return;
+  warned.add(key);
+  console.warn(
+    `[react-native-roku] Text asks for ${key}, which roku.config.json does not declare; using ${chosen}. Add the face under "fonts" to draw it.`,
+  );
+}
+
+/** A group's real face nearest to the requested style: its own slant when declared, else upright. */
+function groupFace(group, slant, weight) {
+  const faces = group[slant] ?? group.normal ?? group.italic;
+  const chosen = faces && nearestFontWeight(weight, Object.keys(faces));
+  return chosen
+    ? { family: faces[chosen], exact: faces === group[slant] && chosen === weight }
+    : undefined;
+}
+
 export function fontFaceFamily(family, style, assets, families) {
   const authored = style.fontWeight ?? "normal";
   const weight = authored === "normal" ? "400" : authored === "bold" ? "700" : String(authored);
@@ -53,9 +97,12 @@ export function fontFaceFamily(family, style, assets, families) {
   if (slant !== "normal" && slant !== "italic")
     fail("C04_FONT_STYLE", "Only configured normal and italic faces are admitted");
   if (Object.hasOwn(families, family)) {
-    const selected = families[family][slant]?.[weight];
-    if (!selected) fail("C04_FONT_FACE", `No configured ${slant} ${weight} face for ${family}`);
-    return selected;
+    // A missing weight or italic uses the nearest real face, as browsers and
+    // Android do; faces are never synthesized.
+    const selected = groupFace(families[family], slant, weight);
+    if (!selected) fail("C04_FONT_FACE", `No configured faces for ${family}`);
+    if (!selected.exact) substituted(family, slant, weight, selected.family);
+    return selected.family;
   }
   if (!Object.hasOwn(assets, family))
     fail("C04_FONT_ASSET", `No packaged font asset for ${family}`);
@@ -81,5 +128,18 @@ export function fontFaceFamily(family, style, assets, families) {
   if (matches.size === 1) return matches.values().next().value;
   if (matches.size > 1)
     fail("C04_FONT_FACE", `Physical family ${family} has ambiguous italic selections`);
-  fail("C04_FONT_FACE", `Physical family ${family} has no configured ${slant} ${weight} selection`);
+  // Otherwise the nearest face of the one family that declares this file, or
+  // the file itself.
+  const owners = new Set(
+    Object.values(families)
+      .filter((group) =>
+        Object.values(group).some((faces) => Object.values(faces).includes(family)),
+      )
+      .map((group) => groupFace(group, slant, weight)?.family)
+      .filter(Boolean),
+  );
+  const chosen = owners.size === 1 ? owners.values().next().value : family;
+  if (chosen !== family || owners.size !== 1 || !owners.has(family))
+    substituted(family, slant, weight, chosen);
+  return chosen;
 }

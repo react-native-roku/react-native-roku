@@ -8,6 +8,13 @@ import { addRokuToProject, nextSteps, planRokuAddition } from "./add.mjs";
 import { packageRoot } from "./index.mjs";
 
 const cli = resolve(packageRoot, "bin/react-native-roku.mjs");
+const { variants, ...starterFonts } = JSON.parse(
+  readFileSync(resolve(packageRoot, "examples/hello-roku/roku.config.json"), "utf8"),
+).fonts;
+const withoutFonts = ({ fonts, ...config }) => {
+  assert.deepEqual(fonts, starterFonts);
+  return config;
+};
 
 function app(files) {
   const root = mkdtempSync(join(tmpdir(), "roku-add-"));
@@ -46,6 +53,7 @@ test("add configures a React Native CLI app's AppRegistry entry and keeps existi
     displayName: "My TV App",
     entry: "index.js",
     entryMode: "registry",
+    fonts: starterFonts,
   });
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   assert.equal(manifest.dependencies["react-native-roku"], "file:/tmp/rnr.tgz");
@@ -77,7 +85,7 @@ test("add reads a literal registration key, and refuses one that cannot be a Rok
     rmSync(literal, { recursive: true, force: true });
     rmSync(dashed, { recursive: true, force: true });
   });
-  assert.deepEqual(planRokuAddition(literal).config, {
+  assert.deepEqual(withoutFonts(planRokuAddition(literal).config), {
     name: "Catalog",
     entry: "index.tsx",
     entryMode: "registry",
@@ -106,12 +114,15 @@ test("add builds an Expo root component, or a lone App component, in component m
     rmSync(lone, { recursive: true, force: true });
   });
   const plan = planRokuAddition(expo);
-  assert.deepEqual(plan.config, { name: "TvGuide", entry: "src/App.tsx" });
+  assert.deepEqual(withoutFonts(plan.config), { name: "TvGuide", entry: "src/App.tsx" });
   assert.equal(plan.notes.length, 3);
   assert.match(plan.notes.join("\n"), /registerRootComponent/);
   assert.match(plan.notes.join("\n"), /React 19\.2\.8; this app uses 19\.1\.0/);
   assert.match(plan.notes.join("\n"), /"bundler": "metro"/);
-  assert.deepEqual(planRokuAddition(lone).config, { name: "Lone", entry: "src/App.jsx" });
+  assert.deepEqual(withoutFonts(planRokuAddition(lone).config), {
+    name: "Lone",
+    entry: "src/App.jsx",
+  });
 });
 
 test("add explains what is missing outside an app", (t) => {

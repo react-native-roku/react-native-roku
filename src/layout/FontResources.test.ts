@@ -6,6 +6,7 @@ import {
   type FontEngine,
   type FontResourcesOptions,
 } from "./FontResources";
+import { nearestFontWeight } from "./fontFaces.mjs";
 
 const options = {
   assets: { Inter: "pkg:/fonts/Inter.ttf" },
@@ -144,8 +145,9 @@ describe("font resource ownership", () => {
     const families = { Body: { normal: { 400: "Inter" } } };
     const fonts = new FontResources(scene, engine, { ...options, defaultFamily: "Body", families });
     try {
-      expect(() => fonts.prepare({ fontWeight: 700 })).toThrow(/C04_FONT_FACE/);
-      expect(() => fonts.prepare({ fontStyle: "italic" })).toThrow(/C04_FONT_FACE/);
+      // A missing weight or italic draws with the nearest real face.
+      expect(fonts.fontAsset({ fontWeight: 700 })).toBe("pkg:/fonts/Inter.ttf");
+      expect(fonts.fontAsset({ fontStyle: "italic" })).toBe("pkg:/fonts/Inter.ttf");
       expect(() => fonts.prepare({ fontWeight: "bolder" })).toThrow(/C04_FONT_WEIGHT/);
       expect(() => fonts.prepare({ fontStyle: "oblique" })).toThrow(/C04_FONT_STYLE/);
       expect(scene.nodes.size).toBe(1);
@@ -178,7 +180,7 @@ describe("font resource ownership", () => {
     }
   });
 
-  it("snapshots face declarations and refuses synthetic weight for an unconfigured physical family", async () => {
+  it("snapshots face declarations and finds a physical file's other weights in its family", async () => {
     const scene = new RecordingSceneGraph(),
       families = { Body: { normal: { 400: "Inter", 700: "Bold" } } };
     const fonts = new FontResources(
@@ -195,9 +197,7 @@ describe("font resource ownership", () => {
       families.Body.normal[700] = "Inter";
       await fonts.prepare({ fontWeight: 700 });
       expect(fonts.fontAsset({ fontWeight: 700 })).toBe("pkg:/bold.ttf");
-      expect(() => fonts.prepare({ fontFamily: "Inter", fontWeight: 700 })).toThrow(
-        /C04_FONT_FACE/,
-      );
+      expect(fonts.fontAsset({ fontFamily: "Inter", fontWeight: 700 })).toBe("pkg:/bold.ttf");
     } finally {
       fonts.dispose();
     }
@@ -377,5 +377,35 @@ describe("font resource ownership", () => {
     expect(scene.nodes.size).toBe(1);
     expect(() => fonts.prepare({ fontSize: 16 })).toThrow(/budget/);
     fonts.dispose();
+  });
+});
+
+describe("font face matching", () => {
+  it("picks the nearest declared weight in CSS order", () => {
+    const declared = ["300", "400", "700"];
+    expect(nearestFontWeight("500", declared)).toBe("400");
+    expect(nearestFontWeight("600", declared)).toBe("700");
+    expect(nearestFontWeight("900", declared)).toBe("700");
+    expect(nearestFontWeight("200", declared)).toBe("300");
+    expect(nearestFontWeight("100", ["700"])).toBe("700");
+    expect(nearestFontWeight("500", ["300", "600"])).toBe("300");
+    expect(nearestFontWeight("400", [])).toBeUndefined();
+  });
+
+  it("draws a physical family with no declared family in its own face", () => {
+    const scene = new RecordingSceneGraph();
+    const fonts = new FontResources(
+      scene,
+      { ready: async () => undefined, metrics: () => metrics },
+      options,
+    );
+    try {
+      expect(fonts.fontAsset({ fontWeight: "600" })).toBe("pkg:/fonts/Inter.ttf");
+      expect(fonts.fontAsset({ fontWeight: "bold", fontStyle: "italic" })).toBe(
+        "pkg:/fonts/Inter.ttf",
+      );
+    } finally {
+      fonts.dispose();
+    }
   });
 });

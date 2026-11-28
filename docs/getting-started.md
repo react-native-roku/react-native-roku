@@ -77,8 +77,10 @@ faces. Ordinary `Text` can use `fontWeight: "bold"` or `"700"` without selecting
 an asset itself. Custom fonts declare `fonts.families`, for example
 `{ "Body": { "normal": { "400": "BodyRegular", "700": "BodyBold" } } }`,
 where both physical names exist in `fonts.assets`; set `defaultFamily: "Body"`.
-Declare real italic files under `italic` in the same map. Missing requested
-weights/styles fail explicitly; the host does not synthesize faces.
+Declare real italic files under `italic` in the same map. A weight or italic the family does not declare draws with the nearest
+declared face, as browsers and Android choose (for `500`, the `400` face; for
+`600`, the `700` face), and a development build says once which face it used.
+The host never synthesizes bold or slanted glyphs.
 The starter also configures `fonts.variants: ["tabular-nums"]` and shows equal-width
 digits. This prepares the font's real OpenType tabular face; it does not assume
 a native font-feature field. Custom fonts must contain the admitted static

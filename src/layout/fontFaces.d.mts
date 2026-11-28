@@ -17,3 +17,8 @@ export declare function fontFaceFamily(
   assets: Readonly<Record<string, string>>,
   families: FontFamilyGroups,
 ): string;
+/** The declared weight CSS font matching picks for a requested one, or undefined when none is declared. */
+export declare function nearestFontWeight(
+  requested: string,
+  declared: readonly string[],
+): string | undefined;

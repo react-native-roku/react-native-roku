@@ -9,6 +9,10 @@ import { RokuUserError } from "./errors.mjs";
 const starter = JSON.parse(
   readFileSync(new URL("../examples/hello-roku/package.template.json", import.meta.url), "utf8"),
 );
+// The starter's Inter faces, so bold and italic text draw with real faces.
+const { variants: _variants, ...starterFonts } = JSON.parse(
+  readFileSync(new URL("../examples/hello-roku/roku.config.json", import.meta.url), "utf8"),
+).fonts;
 const entryCandidates = [
   "index.js",
   "index.tsx",
@@ -163,6 +167,7 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
       : {}),
     entry: relativePath(root, entry),
     ...(entryMode === "registry" ? { entryMode } : {}),
+    fonts: starterFonts,
   };
   const packageSpecifier = options.packageSpecifier ?? starter.dependencies["react-native-roku"];
   const has = (dependency) =>
