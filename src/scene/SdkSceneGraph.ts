@@ -31,6 +31,16 @@ const AUDIO_COMPONENT_FIELDS = new Map([
   ["seek", "rnrPlayingSeek"],
 ]);
 
+/** SceneGraph's defaults for the fields a renderer can stop setting. */
+const clearedDefaults: ReadonlyMap<string, SceneValue> = new Map<string, SceneValue>([
+  ["opacity", 1],
+  ["scale", [1, 1]],
+  ["rotation", 0],
+  ["scaleRotateCenter", [0, 0]],
+  ["translation", [0, 0]],
+  ["clippingRect", [0, 0, 0, 0]],
+]);
+
 /** All unstable SDK Tree API access stays in this device-only adapter. */
 export class SdkSceneGraph implements SceneGraphPort {
   readonly root: SceneNodeRef;
@@ -103,8 +113,9 @@ export class SdkSceneGraph implements SceneGraphPort {
       node.type === "audio" && this.audioComponent
         ? (AUDIO_COMPONENT_FIELDS.get(field) ?? field)
         : field;
-    // The SDK coerces a cleared float to zero. SceneGraph opacity defaults to one.
-    const nativeValue = property === "opacity" && value === null ? 1 : value;
+    // The SDK coerces a cleared float to zero and leaves a cleared vector as it
+    // was, so a style that stops setting one of these restores SceneGraph's default.
+    const nativeValue = value === null ? (clearedDefaults.get(property) ?? null) : value;
     const nativeNode = this.native(node),
       converted = this.convert(nativeValue) as TmValue;
     joinSdkTransaction();

@@ -101,6 +101,30 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     expect(fieldsOf(scene.native(node)).opacity).toBe(1);
   });
 
+  it("restores SceneGraph's defaults when a transform or clip is removed", () => {
+    const scene = createScene();
+    const node = scene.create("group");
+    scene.set(node, "scale", [1.05, 1.05]);
+    scene.set(node, "rotation", 0.5);
+    scene.set(node, "scaleRotateCenter", [140, 80]);
+    scene.set(node, "clippingRect", [0, 0, 100, 50]);
+    const written = vi.spyOn(tmTransaction, "setProperty");
+    try {
+      for (const field of ["scale", "rotation", "scaleRotateCenter", "clippingRect"])
+        scene.set(node, field, null);
+      expect(
+        Object.fromEntries(written.mock.calls.map(([, field, value]) => [field, value])),
+      ).toEqual({
+        scale: [1, 1],
+        rotation: 0,
+        scaleRotateCenter: [0, 0],
+        clippingRect: [0, 0, 0, 0],
+      });
+    } finally {
+      written.mockRestore();
+    }
+  });
+
   it("preserves a moved subtree when its old parent is removed", async () => {
     const scene = createScene();
     const first = scene.create("group"),
