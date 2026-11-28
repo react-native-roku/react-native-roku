@@ -48,8 +48,12 @@ updates require another build and sideload.
 ## Fast focus moves
 
 A card's highlight reaches the screen in the first update after a remote key
-without any code from you, when its `Pressable` style function only changes
-`backgroundColor`. To move a title with focus too, pass its text:
+without any code from you, when its `Pressable` style function changes only
+`backgroundColor`, `opacity` and a `scale` transform between focused and
+resting. Development builds print a one-line hint naming the property when a
+card does not qualify. The React Compiler runs on your source by default, so
+components need no hand-written `memo` or `useCallback`. To move a title with
+focus too, pass its text:
 
 ```tsx
 <Pressable
