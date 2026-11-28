@@ -36,12 +36,22 @@ package. In all, 2 of 5 cycles that began with such a system kill froze, and 0
 of 94 cycles without one. A forced close normally ended in `EXIT_USER_NAV`
 (about 3 s for a React channel during its startup, 0.1–0.2 s once it had drawn).
 
-What this supports: the freeze is a device state that follows a forced system
-kill of a developer channel, it is not specific to this package, and it needs a
-reboot. People using a store channel never force-close it, and
-`react-native-roku run` never closes the installer's launch. The lab runner does
-(close the installer launch, launch again), which is why the gate runs met it so
-often. What remains unknown: why a forced close sometimes ends in a system kill.
+A gate run later froze while the console was being recorded, and the console
+shows the sequence. The lab runner sideloaded the storage app; the installer
+started it (instance A). Six seconds later, with A still compiling and `Main`
+not yet running, the runner's own ECP launch arrived and started instance B.
+The device then system-killed A, attempted an `InstantOn` launch and
+system-killed B 16 ms later. Nothing ran again until the reboot.
+
+What this supports: the freeze is a device state that follows overlapping
+starts and forced system kills of a developer channel, it is not specific to
+this package (the plain BrightScript channel froze the same way), and only a
+reboot clears it. People using a store channel cannot produce that overlap, and
+`react-native-roku run` never closes or relaunches the installer's launch. The
+lab runner closes the installer's launch and launches again within seconds,
+which is why the gate runs met it so often. Automation should wait for a
+developer channel to finish starting, or to finish exiting, before sending
+another launch or close.
 
 ## Back and exit
 
