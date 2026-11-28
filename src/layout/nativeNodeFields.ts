@@ -8,7 +8,7 @@ import {
 import type { SceneTreeElement } from "../renderer/SceneRoot";
 import { RokuHostError, type SceneFields, type SceneValue } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
-import { sceneTransform } from "./transform";
+import { styleTransformFields } from "./transform";
 import { sceneNodeReference } from "../renderer/SceneRoot";
 import { inlineTextRuns } from "./inlineText";
 import { layoutInlineParagraph } from "./inlineParagraph";
@@ -54,8 +54,8 @@ export function nativeNodeFields(
   };
   if (typeof style.opacity === "number") fields.opacity = style.opacity;
   if (style.overflow === "hidden") fields.clippingRect = [0, 0, rect.width, rect.height];
-  if (style.transform != null || style.transformOrigin != null)
-    Object.assign(fields, sceneTransform(style.transform ?? [], rect, style.transformOrigin));
+  const transformed = styleTransformFields(style, rect);
+  if (transformed) Object.assign(fields, transformed);
   if (["rectangle", "poster", "label", "multiStyleLabel", "video"].includes(node.type)) {
     if (rect.width <= 0 || rect.height <= 0) fields.visible = false;
     fields.width = rect.width;

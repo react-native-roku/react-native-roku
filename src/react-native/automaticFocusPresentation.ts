@@ -1,5 +1,5 @@
 import type { LayoutStyle } from "../layout/flexLayout";
-import type { FocusPresentation } from "./nativeHostContext";
+import type { FocusPaint, FocusPresentation, ScaleStep } from "./nativeHostContext";
 import type { PressableState } from "./primitives";
 import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
 
@@ -123,11 +123,30 @@ function samePaintValue(a: unknown, b: unknown, depth = 0): boolean {
   );
 }
 
+const scaleKeys = new Set(["scale", "scaleX", "scaleY"]);
+
+/** A transform array made only of finite `scale`, `scaleX` and `scaleY` steps. */
+function scaleSteps(value: unknown): readonly ScaleStep[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  for (const step of value) {
+    if (!step || typeof step !== "object" || Array.isArray(step)) return undefined;
+    const keys = Object.keys(step);
+    if (keys.length !== 1 || !scaleKeys.has(keys[0])) return undefined;
+    if (!Number.isFinite((step as Record<string, unknown>)[keys[0]])) return undefined;
+  }
+  return value as readonly ScaleStep[];
+}
+
+const isColor = (value: unknown): value is string | number =>
+  typeof value === "string" || typeof value === "number";
+
 /**
  * Qualifies only when the focused and resting styles are equal except for
- * `backgroundColor`, the function never reads `hovered`, and no call throws.
- * Reading `hovered` rules the card out for good; a call that throws only rules
- * out that function.
+ * `backgroundColor`, `opacity` and a `transform` made of scale steps, at least
+ * one of those differs, the function never reads `hovered`, and no call throws.
+ * A property that differs must have a value in both styles, so an early write
+ * leaves the same fields the commit leaves. Reading `hovered` rules the card
+ * out for good; a call that throws only rules out that function.
  */
 function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableState): Answer {
   readsHovered = false;
@@ -138,28 +157,48 @@ function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableSta
     const restingStyle =
       reusable && !state.focused ? rendered : (flattenStyle(style(restingProbe)) ?? {});
     if (readsHovered) return { style, value: null };
+    const unqualified = { style, value: null, focused: focusedStyle, resting: restingStyle };
+    const keys = new Set([
+      ...Object.getOwnPropertyNames(focusedStyle),
+      ...Object.getOwnPropertyNames(restingStyle),
+    ]);
+    for (const key of keys) {
+      if (key === "backgroundColor" || key === "opacity" || key === "transform") continue;
+      if (
+        !Object.hasOwn(focusedStyle, key) ||
+        !Object.hasOwn(restingStyle, key) ||
+        !samePaintValue(focusedStyle[key], restingStyle[key])
+      )
+        return unqualified;
+    }
+    let presentation: FocusPresentation = {};
     const focusedColor = focusedStyle.backgroundColor,
       restingColor = restingStyle.backgroundColor;
-    if (
-      (typeof focusedColor !== "string" && typeof focusedColor !== "number") ||
-      (typeof restingColor !== "string" && typeof restingColor !== "number") ||
-      rokuColor(focusedColor) === rokuColor(restingColor)
-    )
-      return { style, value: null, focused: focusedStyle, resting: restingStyle };
-    const keys = Object.getOwnPropertyNames(focusedStyle);
-    let value: FocusPresentation | null = { focusedColor, restingColor };
-    if (keys.length !== Object.getOwnPropertyNames(restingStyle).length) value = null;
-    else
-      for (const key of keys) {
-        if (key === "backgroundColor") continue;
-        if (
-          !Object.hasOwn(restingStyle, key) ||
-          !samePaintValue(focusedStyle[key], restingStyle[key])
-        ) {
-          value = null;
-          break;
-        }
-      }
+    if (!samePaintValue(focusedColor, restingColor)) {
+      if (!isColor(focusedColor) || !isColor(restingColor)) return unqualified;
+      if (rokuColor(focusedColor) !== rokuColor(restingColor))
+        presentation = { focusedColor, restingColor };
+    }
+    const focusedOpacity = focusedStyle.opacity,
+      restingOpacity = restingStyle.opacity;
+    let focusedPaint: FocusPaint | undefined;
+    let restingPaint: FocusPaint | undefined;
+    if (!Object.is(focusedOpacity, restingOpacity)) {
+      if (!Number.isFinite(focusedOpacity) || !Number.isFinite(restingOpacity)) return unqualified;
+      focusedPaint = { opacity: focusedOpacity as number };
+      restingPaint = { opacity: restingOpacity as number };
+    }
+    if (!samePaintValue(focusedStyle.transform, restingStyle.transform)) {
+      const focusedSteps = scaleSteps(focusedStyle.transform),
+        restingSteps = scaleSteps(restingStyle.transform);
+      if (!focusedSteps || !restingSteps) return unqualified;
+      const origin = focusedStyle.transformOrigin;
+      focusedPaint = { ...focusedPaint, transform: focusedSteps, transformOrigin: origin };
+      restingPaint = { ...restingPaint, transform: restingSteps, transformOrigin: origin };
+    }
+    if (focusedPaint && restingPaint)
+      presentation = { ...presentation, focused: focusedPaint, resting: restingPaint };
+    const value = presentation.focusedColor !== undefined || focusedPaint ? presentation : null;
     return { style, value, focused: focusedStyle, resting: restingStyle };
   } catch {
     return readsHovered ? { style, value: null } : { style, value: null, threw: true };

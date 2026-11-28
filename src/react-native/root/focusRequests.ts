@@ -1,4 +1,5 @@
 import type { FlexLayoutTree } from "../../layout/flexLayout";
+import { styleTransformFields } from "../../layout/transform";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import {
   canSubmitFocusPresentation,
@@ -17,7 +18,12 @@ import type { NativeRootOptions } from "../nativeRoot.types";
 import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
 import { createLabelPrefetch } from "./labelPrefetch";
-import type { CommittedPlacements, RootLifetime } from "./placementWalk";
+import {
+  sameFieldValue,
+  type CommittedPlacements,
+  type PlacementWalk,
+  type RootLifetime,
+} from "./placementWalk";
 import { layoutPresentedLabel, presentedLabel } from "./presentedLabel";
 import { systemAllowsInput } from "./publication";
 import type { RasterLeases } from "./textRasters";
@@ -182,11 +188,11 @@ export function createFocusRequests(context: FocusContext) {
 
 /**
  * Early presentation of a directional focus move between two committed
- * Pressables: swap their plain background colors and write the focused title
- * of a label whose new geometry is known: a fixed-size label, or a label with
- * a fixed width and automatic height alone in a fixed-size box (it also gets
- * its new height and line count). The ordinary React render that follows owns
- * the final fields.
+ * Pressables: swap their plain background colors, opacity and scale, and write
+ * the focused title of a label whose new geometry is known: a fixed-size
+ * label, or a label with a fixed width and automatic height alone in a
+ * fixed-size box (it also gets its new height and line count). The ordinary
+ * React render that follows owns the final fields.
  */
 function submitDirectionalPresentation(context: FocusContext, id: string): boolean {
   const { options, lifetime, committed } = context;
@@ -204,40 +210,23 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
     !canSubmitFocusPresentation(context.root())
   )
     return false;
-  const background = (node: SceneTreeElement) =>
-    node.children.find(
-      (child): child is SceneTreeElement =>
-        child.kind === "element" && child.props.layout === plainBackgroundLayout,
-    );
-  const oldPaint = background(old),
-    nextPaint = background(next);
-  if (
-    !oldPaint ||
-    !nextPaint ||
-    oldPaint.hidden ||
-    nextPaint.hidden ||
-    !hasGeneratedSceneFields(oldPaint) ||
-    !hasGeneratedSceneFields(nextPaint)
-  )
-    return false;
   // An explicit presentation wins. Otherwise a style function that differs only
-  // in background color is asked for its two colors, once per function. This
-  // comes after every cheap check so a move that cannot be presented never
-  // calls application code.
+  // in background color, opacity and scale is asked for both states, once per
+  // function. This comes after every cheap check so a move that cannot be
+  // presented never calls application code.
   const from = presentationOf(old);
   const to = from ? presentationOf(next) : undefined;
   if (!from || !to) return false;
-  const oldColor = rokuColor(from.restingColor),
-    nextColor = rokuColor(to.focusedColor);
-  if (
-    oldPaint.props.fields?.color !== rokuColor(from.focusedColor) ||
-    nextPaint.props.fields?.color !== rokuColor(to.restingColor)
-  )
+  let writes: FocusPresentationWrite[] | undefined;
+  try {
+    const losing = cardWrites(walk, old, from, false);
+    const gaining = losing && cardWrites(walk, next, to, true);
+    writes = gaining && [...losing, ...gaining];
+  } catch {
+    // A transform the commit would report is left to the commit.
     return false;
-  const writes: FocusPresentationWrite[] = [
-    { node: oldPaint, fields: { color: oldColor } },
-    { node: nextPaint, fields: { color: nextColor } },
-  ];
+  }
+  if (!writes) return false;
   if (to.label) {
     const plan = presentedLabel(context, walk, to.label.nativeID);
     if (!plan) return false;
@@ -263,6 +252,61 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
       () => options.input?.focusRequestPending === true,
     )
   );
+}
+
+/**
+ * The writes that move one card to its focused (`gaining`) or resting look, or
+ * undefined when the card cannot be presented: a field the presentation changes
+ * is not committed in the state the card is leaving, so the commit would not
+ * agree with the write. The values come from the same functions the commit
+ * uses to turn a style into native fields.
+ */
+function cardWrites(
+  walk: PlacementWalk,
+  node: SceneTreeElement,
+  presentation: FocusPresentation,
+  gaining: boolean,
+): FocusPresentationWrite[] | undefined {
+  const writes: FocusPresentationWrite[] = [];
+  const leaving = gaining ? presentation.resting : presentation.focused;
+  const arriving = gaining ? presentation.focused : presentation.resting;
+  if (presentation.focusedColor !== undefined && presentation.restingColor !== undefined) {
+    const paint = node.children.find(
+      (child): child is SceneTreeElement =>
+        child.kind === "element" && child.props.layout === plainBackgroundLayout,
+    );
+    if (!paint || paint.hidden || !hasGeneratedSceneFields(paint)) return undefined;
+    const committedColor = rokuColor(
+      gaining ? presentation.restingColor : presentation.focusedColor,
+    );
+    if (paint.props.fields?.color !== committedColor) return undefined;
+    writes.push({
+      node: paint,
+      fields: { color: rokuColor(gaining ? presentation.focusedColor : presentation.restingColor) },
+    });
+  }
+  if (leaving && arriving) {
+    const committed = walk.fields.get(node);
+    if (!committed) return undefined;
+    const fields: Record<string, number | readonly number[]> = {};
+    if (leaving.opacity !== undefined && arriving.opacity !== undefined) {
+      if (!Object.is(committed.opacity, leaving.opacity)) return undefined;
+      fields.opacity = arriving.opacity;
+    }
+    if (leaving.transform && arriving.transform) {
+      const rect = walk.rectangles.get(node);
+      if (!rect) return undefined;
+      const before = styleTransformFields(leaving, rect);
+      const after = styleTransformFields(arriving, rect);
+      if (!before || !after) return undefined;
+      for (const field of ["scale", "rotation", "scaleRotateCenter"] as const) {
+        if (!sameFieldValue(committed[field], before[field])) return undefined;
+        fields[field] = after[field] as number | readonly number[];
+      }
+    }
+    if (Object.keys(fields).length) writes.push({ node, fields });
+  }
+  return writes;
 }
 
 /** The colors and title a focus move uses for this Pressable. Explicit colors

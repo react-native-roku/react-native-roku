@@ -1,6 +1,21 @@
 import { RokuHostError, type SceneFields } from "../scene/sceneGraph.types";
 import type { LayoutRect } from "./flexLayout";
 
+/**
+ * The scale, rotation, translation and center fields a style's `transform` and
+ * `transformOrigin` give a view, or undefined when it has neither. The
+ * committed fields and an early focus presentation both call this, so they
+ * write the same values.
+ */
+export function styleTransformFields(
+  style: { readonly transform?: unknown; readonly transformOrigin?: unknown },
+  rect: LayoutRect,
+): SceneFields | undefined {
+  return style.transform != null || style.transformOrigin != null
+    ? sceneTransform(style.transform ?? [], rect, style.transformOrigin)
+    : undefined;
+}
+
 /** Compose RN's ordered 2D transforms, then admit only matrices RSG can represent exactly. */
 export function sceneTransform(value: unknown, rect: LayoutRect, origin?: unknown): SceneFields {
   if (!Array.isArray(value))

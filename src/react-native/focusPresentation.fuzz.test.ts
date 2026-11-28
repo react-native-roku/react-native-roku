@@ -15,7 +15,10 @@ function rng(seed: number) {
   return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 }
 
-async function mount(optIn: boolean) {
+type Look = "color" | "scaleAndOpacity" | "colorAndScale";
+const looks: Look[] = ["color", "scaleAndOpacity", "colorAndScale"];
+
+async function mount(optIn: boolean, look: Look = "color") {
   const scene = new RecordingSceneGraph();
   const input = new NativeInput();
   const font = scene.create("font");
@@ -45,14 +48,18 @@ async function mount(optIn: boolean) {
             height: 70,
             left: 110 * index,
             top: 150,
-            backgroundColor: focused ? highlight : normal,
+            backgroundColor: look === "scaleAndOpacity" ? normal : focused ? highlight : normal,
+            ...(look === "color" ? {} : { transform: [{ scale: focused ? 1.08 : 1 }] }),
+            ...(look === "scaleAndOpacity" ? { opacity: focused ? 1 : 0.7 } : {}),
           }),
           tvFocusPresentation: optIn
-            ? {
-                restingColor: normal,
-                focusedColor: highlight,
-                label: { nativeID: "title", text: `Card ${index + 1}` },
-              }
+            ? look === "scaleAndOpacity"
+              ? { label: { nativeID: "title", text: `Card ${index + 1}` } }
+              : {
+                  restingColor: normal,
+                  focusedColor: highlight,
+                  label: { nativeID: "title", text: `Card ${index + 1}` },
+                }
             : undefined,
           onFocus: () => {
             focusLog.push(index);
@@ -73,77 +80,84 @@ async function mount(optIn: boolean) {
   return { scene, input, root, node, observe, focusLog };
 }
 
-for (const optIn of [true, false])
-  for (let seed = 1; seed <= 100; seed++)
-    it(`consumes every accepted key and ends consistent (optIn ${optIn}, seed ${seed})`, async () => {
-      vi.useFakeTimers();
-      const f = await mount(optIn);
-      const r = rng(seed * 7919 + (optIn ? 1 : 2));
-      const keys = new RokuKeySession();
-      let scanned = f.scene.operations.length;
-      const scan = () => {
-        for (; scanned < f.scene.operations.length; scanned++) {
-          const op = f.scene.operations[scanned];
-          if (op.field === "gainFocus" && op.value === true) {
-            const id = String(f.scene.nodes.get(op.node)?.fields.id);
-            const index = Number(id.slice(5));
-            const mode = Math.floor(r() * 3);
-            const delay = Math.floor(r() * 220);
-            setTimeout(() => {
-              const prev = f.input.focusedID;
-              const blur = () => {
-                if (prev && prev !== `card-${index}`)
-                  f.scene.emit(f.node(prev), "focusedChild", "");
-              };
-              if (mode === 0) f.observe(index);
-              else if (mode === 1) {
-                blur();
-                f.observe(index);
-              } else {
-                f.observe(index);
-                blur();
-              }
-            }, delay);
+for (const look of looks)
+  for (const optIn of [true, false])
+    for (let seed = 1; seed <= (look === "color" ? 100 : 40); seed++)
+      it(`consumes every accepted key and ends consistent (${look}, optIn ${optIn}, seed ${seed})`, async () => {
+        vi.useFakeTimers();
+        const f = await mount(optIn, look);
+        const r = rng(seed * 7919 + (optIn ? 1 : 2));
+        const keys = new RokuKeySession();
+        let scanned = f.scene.operations.length;
+        const scan = () => {
+          for (; scanned < f.scene.operations.length; scanned++) {
+            const op = f.scene.operations[scanned];
+            if (op.field === "gainFocus" && op.value === true) {
+              const id = String(f.scene.nodes.get(op.node)?.fields.id);
+              const index = Number(id.slice(5));
+              const mode = Math.floor(r() * 3);
+              const delay = Math.floor(r() * 220);
+              setTimeout(() => {
+                const prev = f.input.focusedID;
+                const blur = () => {
+                  if (prev && prev !== `card-${index}`)
+                    f.scene.emit(f.node(prev), "focusedChild", "");
+                };
+                if (mode === 0) f.observe(index);
+                else if (mode === 1) {
+                  blur();
+                  f.observe(index);
+                } else {
+                  f.observe(index);
+                  blur();
+                }
+              }, delay);
+            }
           }
-        }
-      };
-      const sequence: string[] = [];
-      try {
-        const total = 1 + Math.floor(r() * 8);
-        for (let i = 0; i < total; i++) {
-          const key = r() < 0.65 ? "right" : "left";
-          sequence.push(key);
-          keys.handle(key, true, (event) => f.input.dispatch(event));
-          keys.handle(key, false, (event) => f.input.dispatch(event));
-          scan();
-          const wait = Math.floor(r() * 150);
-          for (let t = 0; t < wait; t += 5) {
+        };
+        const sequence: string[] = [];
+        try {
+          const total = 1 + Math.floor(r() * 8);
+          for (let i = 0; i < total; i++) {
+            const key = r() < 0.65 ? "right" : "left";
+            sequence.push(key);
+            keys.handle(key, true, (event) => f.input.dispatch(event));
+            keys.handle(key, false, (event) => f.input.dispatch(event));
+            scan();
+            const wait = Math.floor(r() * 150);
+            for (let t = 0; t < wait; t += 5) {
+              await vi.advanceTimersByTimeAsync(5);
+              scan();
+            }
+          }
+          for (let t = 0; t < 2000; t += 5) {
             await vi.advanceTimersByTimeAsync(5);
             scan();
           }
+          await f.root.whenCommitted();
+          let expected = 0;
+          for (const k of sequence)
+            expected = Math.max(0, Math.min(5, expected + (k === "right" ? 1 : -1)));
+          expect(f.input.focusedID, `seq=${sequence} log=${f.focusLog}`).toBe(`card-${expected}`);
+          expect(f.input.inputPending).toBe(false);
+          // Native fields settle to the same as a clean render of the final state.
+          const title = f.node("title").fields.text;
+          expect(title).toBe(`Card ${expected + 1}`);
+          for (let i = 0; i < 6; i++) {
+            const card = f.node(`card-${i}`);
+            const focused = i === expected;
+            if (look !== "scaleAndOpacity")
+              expect(card.children[0].fields.color, `card ${i}`).toBe(focused ? highlight : normal);
+            if (look !== "color")
+              expect(card.fields.scale, `card ${i} scale`).toEqual(focused ? [1.08, 1.08] : [1, 1]);
+            if (look === "scaleAndOpacity")
+              expect(card.fields.opacity, `card ${i} opacity`).toBe(focused ? 1 : 0.7);
+          }
+        } finally {
+          f.root.unmount();
+          f.input.dispose();
         }
-        for (let t = 0; t < 2000; t += 5) {
-          await vi.advanceTimersByTimeAsync(5);
-          scan();
-        }
-        await f.root.whenCommitted();
-        let expected = 0;
-        for (const k of sequence)
-          expected = Math.max(0, Math.min(5, expected + (k === "right" ? 1 : -1)));
-        expect(f.input.focusedID, `seq=${sequence} log=${f.focusLog}`).toBe(`card-${expected}`);
-        expect(f.input.inputPending).toBe(false);
-        // Native fields settle to the same as a clean render of the final state.
-        const title = f.node("title").fields.text;
-        expect(title).toBe(`Card ${expected + 1}`);
-        for (let i = 0; i < 6; i++)
-          expect(f.node(`card-${i}`).children[0].fields.color, `card ${i}`).toBe(
-            i === expected ? highlight : normal,
-          );
-      } finally {
-        f.root.unmount();
-        f.input.dispose();
-      }
-    });
+      });
 
 for (const optIn of [true, false])
   for (let seed = 1; seed <= 80; seed++)

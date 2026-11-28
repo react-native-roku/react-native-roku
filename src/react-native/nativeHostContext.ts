@@ -41,10 +41,28 @@ export type TVFocusPresentation =
       readonly restingColor: string | number;
     };
 
-/** A presentation with its colors resolved, as a focus move uses it. */
+/** One `scale`, `scaleX` or `scaleY` entry of a transform array. */
+export type ScaleStep = Readonly<{ scale: number } | { scaleX: number } | { scaleY: number }>;
+
+/** The opacity and scale of a card in one focus state, as its style renders
+ * them. A key is present only when the card's two states differ in it. */
+export interface FocusPaint {
+  readonly opacity?: number;
+  readonly transform?: readonly ScaleStep[];
+  /** The style's `transformOrigin`, which both states share. */
+  readonly transformOrigin?: unknown;
+}
+
+/**
+ * What a focus move draws early for one card, resolved from an explicit
+ * presentation or from its style function. The colors come as a pair or not at
+ * all; `focused` and `resting` carry the opacity and scale that differ.
+ */
 export interface FocusPresentation {
-  readonly focusedColor: string | number;
-  readonly restingColor: string | number;
+  readonly focusedColor?: string | number;
+  readonly restingColor?: string | number;
+  readonly focused?: FocusPaint;
+  readonly resting?: FocusPaint;
   readonly label?: TVFocusPresentationLabel;
 }
 

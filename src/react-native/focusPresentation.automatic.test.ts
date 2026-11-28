@@ -12,7 +12,21 @@ const highlight = "0x87CEFAFF";
 const columns = 6;
 const count = 24;
 
-type Variant = "color" | "size" | "border" | "scale" | "opacity" | "hovered";
+type Variant =
+  | "color"
+  | "size"
+  | "border"
+  | "scale"
+  | "opacity"
+  | "scaleOnly"
+  | "opacityOnly"
+  | "scaleAndOpacityOnly"
+  | "scaleXY"
+  | "rotate"
+  | "scaleAndRotate"
+  | "zIndex"
+  | "opacityMissing"
+  | "hovered";
 type Direction = "left" | "right" | "up" | "down";
 
 interface Options {
@@ -49,6 +63,7 @@ async function mountCatalog({
   let calls = 0;
   let highlightNow = highlight;
   let restingNow = normal;
+  let restingOpacity = 0.8;
   const focused: number[] = [];
   const styleFor = (index: number) => (state: PressableState) => {
     calls++;
@@ -70,6 +85,49 @@ async function mountCatalog({
         return { ...base, transform: [{ scale: state.focused ? 1.1 : 1 }] };
       case "opacity":
         return { ...base, opacity: state.focused ? 1 : 0.8 };
+      // Without a color difference, these cards have nothing but the fields
+      // below to present.
+      case "scaleOnly":
+        return {
+          ...base,
+          backgroundColor: restingNow,
+          transform: [{ scale: state.focused ? 1.1 : 1 }],
+        };
+      case "opacityOnly":
+        return {
+          ...base,
+          backgroundColor: restingNow,
+          opacity: state.focused ? 1 : restingOpacity,
+        };
+      case "scaleAndOpacityOnly":
+        return {
+          ...base,
+          backgroundColor: undefined,
+          opacity: state.focused ? 1 : 0.8,
+          transform: [{ scale: state.focused ? 1.1 : 1 }],
+        };
+      case "scaleXY":
+        return {
+          ...base,
+          transform: state.focused
+            ? [{ scaleX: 1.2 }, { scaleY: 1.1 }, { scale: 0.5 }]
+            : [{ scale: 1 }],
+          transformOrigin: "left top",
+        };
+      case "rotate":
+        return { ...base, transform: [{ rotate: state.focused ? "5deg" : "0deg" }] };
+      case "scaleAndRotate":
+        return {
+          ...base,
+          transform: [
+            { scale: state.focused ? 1.1 : 1 },
+            { rotate: state.focused ? "5deg" : "0deg" },
+          ],
+        };
+      case "zIndex":
+        return { ...base, opacity: state.focused ? 1 : 0.8, zIndex: state.focused ? 2 : 1 };
+      case "opacityMissing":
+        return { ...base, ...(state.focused ? { opacity: 1 } : {}) };
       default:
         return { ...base, transform: [{ scale: 1 }] };
     }
@@ -107,6 +165,7 @@ async function mountCatalog({
   }
   const node = (id: string) => [...scene.nodes.values()].find((native) => native.fields.id === id)!;
   const background = (index: number) => node(`card-${index}`).children[0];
+  const hasBackground = (index: number) => node(`card-${index}`).children[0]?.type === "rectangle";
   const observe = (index: number) =>
     scene.emit(node(`card-${index}`), "focusedChild", `card-${index}`);
   const keys = new RokuKeySession();
@@ -131,11 +190,17 @@ async function mountCatalog({
     focused,
     node,
     background,
+    hasBackground,
     observe,
     press,
     requests,
     titleFor,
     calls: () => calls,
+    async setRestingOpacity(value: number) {
+      restingOpacity = value;
+      root.render(h(Catalog));
+      await root.whenCommitted();
+    },
     async recolor(focusedColor: string, restingColor: string) {
       highlightNow = focusedColor;
       restingNow = restingColor;
@@ -312,22 +377,160 @@ it("prefers the explicit presentation prop and does not ask the style function",
   }
 });
 
-it.each<Variant>(["size", "border", "scale", "opacity", "hovered"])(
-  "does not present when the style also changes %s",
+it.each<Variant>([
+  "size",
+  "border",
+  "rotate",
+  "scaleAndRotate",
+  "zIndex",
+  "opacityMissing",
+  "hovered",
+])("does not present when the style also changes %s", async (variant) => {
+  const catalog = await mountCatalog({ variant });
+  try {
+    catalog.press("right");
+    expect(catalog.scene.operations.map(({ field }) => field)).toEqual(["gainFocus"]);
+    catalog.observe(1);
+    await catalog.committed();
+    expect(catalog.background(1).fields.color).toBe(highlight);
+    expect(catalog.background(0).fields.color).toBe(normal);
+  } finally {
+    catalog.dispose();
+  }
+});
+
+const presentedFields = ({ field }: { field?: string }) =>
+  field !== undefined &&
+  ["color", "opacity", "scale", "rotation", "scaleRotateCenter"].includes(field);
+
+it.each<[Variant, string[]]>([
+  ["scale", ["color", "scale", "color", "scale"]],
+  ["opacity", ["color", "opacity", "color", "opacity"]],
+  ["scaleOnly", ["scale", "scale"]],
+  ["opacityOnly", ["opacity", "opacity"]],
+  ["scaleAndOpacityOnly", ["opacity", "scale", "opacity", "scale"]],
+  ["scaleXY", ["color", "scale", "color", "scale"]],
+])("presents a style that changes %s before React renders", async (variant, fields) => {
+  const catalog = await mountCatalog({ variant });
+  try {
+    const { scene } = catalog;
+    const before = scene.hostCommits;
+    catalog.press("right");
+    // One native update carries every field and the focus request.
+    expect(scene.hostCommits - before).toBe(1);
+    const operations = scene.operations.filter(presentedFields);
+    expect(operations.map(({ field }) => field).sort()).toEqual([...fields].sort());
+    expect(scene.operations.at(-1)).toMatchObject({ field: "gainFocus", value: true });
+    // Old card gets its resting values and the new card its focused ones.
+    const valuesOf = (index: number) =>
+      Object.fromEntries(
+        operations
+          .filter(({ node }) =>
+            [
+              catalog.node(`card-${index}`).id,
+              catalog.hasBackground(index) ? catalog.background(index).id : "",
+            ].includes(node),
+          )
+          .map(({ field, value }) => [field, value]),
+      );
+    const early = { old: valuesOf(0), next: valuesOf(1) };
+    if (variant === "scale") {
+      expect(early.old.scale).toEqual([1, 1]);
+      expect(early.next.scale).toEqual([1.1, 1.1]);
+    }
+    if (variant === "opacity") {
+      expect(early.old.opacity).toBe(0.8);
+      expect(early.next.opacity).toBe(1);
+    }
+    if (variant === "scaleXY") {
+      const scale = early.next.scale as number[];
+      expect(scale[0]).toBeCloseTo(0.6);
+      expect(scale[1]).toBeCloseTo(0.55);
+      // The center is already what the commit writes, so it is not written again.
+      expect(catalog.node("card-1").fields.scaleRotateCenter).toEqual([0, 0]);
+    }
+    // React renders the move afterwards; it writes none of these fields again.
+    scene.operations.length = 0;
+    catalog.observe(1);
+    await catalog.committed();
+    expect(catalog.focused).toEqual([1]);
+    expect(scene.operations.filter(presentedFields)).toEqual([]);
+    expect(catalog.node("title").fields.text).toBe("Card 2");
+  } finally {
+    catalog.dispose();
+  }
+});
+
+it.each<Variant>(["scale", "opacity", "scaleOnly", "scaleAndOpacityOnly", "scaleXY"])(
+  "ends a presented %s move with the fields of a render without presentation",
   async (variant) => {
-    const catalog = await mountCatalog({ variant });
+    const automatic = await mountCatalog({ variant });
+    const reference = await mountCatalog({ variant, optOut: true });
     try {
-      catalog.press("right");
-      expect(catalog.scene.operations.map(({ field }) => field)).toEqual(["gainFocus"]);
-      catalog.observe(1);
-      await catalog.committed();
-      expect(catalog.background(1).fields.color).toBe(highlight);
-      expect(catalog.background(0).fields.color).toBe(normal);
+      for (const [direction, index] of [
+        ["right", 1],
+        ["down", 7],
+        ["left", 6],
+        ["up", 0],
+      ] as const) {
+        automatic.scene.operations.length = 0;
+        reference.scene.operations.length = 0;
+        automatic.press(direction);
+        reference.press(direction);
+        expect(reference.scene.operations.filter(presentedFields)).toEqual([]);
+        automatic.observe(index);
+        reference.observe(index);
+        await automatic.committed();
+        await reference.committed();
+        expect(shapeOf(automatic)).toEqual(shapeOf(reference));
+      }
     } finally {
-      catalog.dispose();
+      automatic.dispose();
+      reference.dispose();
     }
   },
 );
+
+it("rolls a presented scale and opacity back when native focus is refused", async () => {
+  const catalog = await mountCatalog({ variant: "scaleAndOpacityOnly" });
+  vi.useFakeTimers();
+  try {
+    catalog.press("right");
+    expect(catalog.node("card-1").fields.scale).toEqual([1.1, 1.1]);
+    expect(catalog.node("card-1").fields.opacity).toBe(1);
+    expect(catalog.node("card-0").fields.scale).toEqual([1, 1]);
+    await vi.advanceTimersByTimeAsync(300);
+    await catalog.committed();
+    expect(catalog.node("card-0").fields.scale).toEqual([1.1, 1.1]);
+    expect(catalog.node("card-0").fields.opacity).toBe(1);
+    expect(catalog.node("card-1").fields.scale).toEqual([1, 1]);
+    expect(catalog.node("card-1").fields.opacity).toBe(0.8);
+  } finally {
+    catalog.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("does not present opacity that the card did not commit as the answer expects", async () => {
+  const catalog = await mountCatalog({ variant: "opacityOnly", stable: true });
+  try {
+    catalog.press("right");
+    expect(catalog.scene.operations.filter(presentedFields).length).toBeGreaterThan(0);
+    catalog.observe(1);
+    await catalog.committed();
+    // The stable style function now renders another resting opacity. Its answer
+    // is not derived again, so the committed field is what protects the move.
+    await catalog.setRestingOpacity(0.5);
+    catalog.scene.operations.length = 0;
+    catalog.press("left");
+    expect(catalog.scene.operations.map(({ field }) => field)).toEqual(["gainFocus"]);
+    catalog.observe(0);
+    await catalog.committed();
+    expect(catalog.node("card-1").fields.opacity).toBe(0.5);
+  } finally {
+    catalog.dispose();
+  }
+});
 
 it("does not present a card that has no resting background", async () => {
   const scene = new RecordingSceneGraph();

@@ -151,7 +151,14 @@ const opacityUpdates = new WeakMap<SceneRoot, (handle: SceneHandle, value: numbe
 export type FocusPresentationWrite = {
   readonly node: SceneTreeElement;
   readonly fields: Readonly<
-    { color: string } | { text: string; numLines: number; height?: number }
+    | { color: string }
+    | { text: string; numLines: number; height?: number }
+    | {
+        opacity?: number;
+        scale?: readonly number[];
+        rotation?: number;
+        scaleRotateCenter?: readonly number[];
+      }
   >;
 };
 const focusPresentations = new WeakMap<

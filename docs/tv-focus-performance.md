@@ -15,8 +15,8 @@ JavaScript on a Roku Ultra before anything changes on screen.
 With focus presentation the package writes the visible change in the same
 native transaction as the focus request:
 
-- the old card goes back to its resting color and the new card gets its focused
-  color;
+- the old card goes back to its resting look and the new card gets its focused
+  one: background color, opacity and scale;
 - optionally, a title (a `Text` elsewhere on the screen) gets the new card's
   text, line count and height.
 
@@ -32,7 +32,10 @@ the restore comes shortly after that.
 You do not pass anything for the highlight. For a `Pressable` whose `style` is a
 function, the package calls it with `{ focused: true, pressed: false }` and
 `{ focused: false, pressed: false }`. If the two results differ only in
-`backgroundColor`, the colors are used for early presentation.
+`backgroundColor`, `opacity` and a `transform` made of `scale`, `scaleX` and
+`scaleY` steps, those values are used for early presentation. Any one of the
+three is enough; a card that only grows on focus qualifies without a background
+color.
 
 ```tsx
 <Pressable
@@ -45,6 +48,26 @@ function, the package calls it with `{ focused: true, pressed: false }` and
   })}
 />
 ```
+
+A scale-and-opacity highlight needs nothing more:
+
+```tsx
+<Pressable
+  nativeID={item.id}
+  onFocus={() => setActive(item.index)}
+  style={({ focused }) => ({
+    width: 366,
+    height: 188,
+    opacity: focused ? 1 : 0.8,
+    transform: [{ scale: focused ? 1.08 : 1 }],
+  })}
+/>
+```
+
+A property that changes has to have a value in both states. Write
+`opacity: focused ? 1 : 0.8`, not `...(focused && { opacity: 1 })`, and
+`transform: [{ scale: focused ? 1.08 : 1 }]`, not a transform that only the
+focused state has. Everything else in the style must be the same in both states.
 
 The style function should be pure. The package calls it extra times, once per
 card while the style stays the same.
@@ -73,7 +96,8 @@ same text from state; the early write only has to match it. If the two ever
 differ, the render replaces the early text.
 
 Only if the style function cannot be used (for example it reads `hovered` or
-changes other styles), pass both colors as well:
+changes other styles), pass both colors as well. Explicit colors present the
+colors only; opacity and scale are then left to React:
 
 ```tsx
 tvFocusPresentation={{
@@ -89,8 +113,8 @@ read from the style function.
 
 `unstable_tvFocusPresentation` is the earlier name of the same prop. It still
 works and logs one warning in a development build. Use `tvFocusPresentation`.
-`TouchableOpacity` and `TouchableHighlight` do not take the prop: their focus
-feedback changes opacity, which an early update does not cover.
+`TouchableOpacity` and `TouchableHighlight` do not take the prop, and their
+style has no opacity in the resting state, so a move onto them is not early.
 
 ## Exact conditions
 
@@ -101,11 +125,17 @@ breaks; the move is just not early.
 For the highlight, on both the card losing focus and the card gaining it:
 
 - the card is a `Pressable` that is mounted, committed, visible and focusable;
-- its background is a plain color (no border and no rounded corners, so the
-  package draws it as one rectangle);
-- its style function returns styles that differ only in `backgroundColor`, never
-  reads `hovered`, and does not throw;
-- the card's current background is the color it had in its last commit;
+- its style function returns styles that differ only in `backgroundColor`,
+  `opacity` and a `transform` of `scale`, `scaleX` and `scaleY` steps (at least
+  one of them), never reads `hovered`, and does not throw. A difference in
+  anything else, including `zIndex`, size, position, borders, `transformOrigin`
+  or a transform step such as `rotate` or `translateY`, rules the card out;
+- if the background color changes, the background is a plain color (no border
+  and no rounded corners, so the package draws it as one rectangle). A card
+  that changes only opacity or scale needs no background;
+- the card's current background color, opacity and scale are the ones it had in
+  its last commit for the state it is leaving. The scale is written with the
+  same arithmetic the commit uses, so the commit finds the fields already equal;
 - the focus move was caused by an arrow key (not by `focus()` or a modal), and
   no earlier early update is still waiting for its commit.
 
@@ -136,8 +166,8 @@ the render corrects it.
 
 - Scrolling. How a list's scroll offset reaches the screen is separate from
   this feature; see the report linked below for what was measured.
-- Anything that is not a background color or a title: borders, scale, shadows,
-  opacity, images and other text on the card.
+- Anything that is not a background color, opacity, scale or a title: borders,
+  shadows, translation, rotation, images and other text on the card.
 - Moves started by `focus()` or by touch.
 
 ## Check that it works
@@ -154,6 +184,7 @@ const scene = new RecordingSceneGraph();
 // ... mount the screen with createNativeRoot and a NativeInput, send "right" ...
 const writes = scene.operations.map(({ field }) => field);
 // Presented: ["color", "color", "text", "numLines", "height", "gainFocus"]
+// (a scaled card adds "scale" and an opacity change adds "opacity" per card)
 // Not presented: ["gainFocus"]
 ```
 

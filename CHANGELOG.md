@@ -49,7 +49,7 @@ text } }` moves a title with focus, and the highlight colors are read from the
   target of a move, one extra call per card for a function that is new on each
   render and none once the same function has been asked (a move between two
   cards costs 2 extra calls, or 0 for stable functions). A card is skipped when
-  any other style key differs (size, border, scale, opacity), when the function
+  any other style key differs (size, border, `zIndex`; opacity and scale are covered below), when the function
   reads `hovered` or throws (a throw rules out only that function; the next
   new function is asked again), when its background is not the plain generated
   one, or when it passes the explicit prop, which still wins and is the only way
@@ -65,6 +65,23 @@ text } }` moves a title with focus, and the highlight colors are read from the
   On a Roku Ultra the first screen update after a focus key on the 24-card
   shelf went from about 34 ms to about 6.4 ms (Solid: 5.1 ms); the title, which
   React still renders, arrives as before.
+
+- Automatic early presentation now also covers `opacity` and `scale`. A
+  `Pressable` whose style function returns focused and resting styles that
+  differ only in any non-empty combination of `backgroundColor`, `opacity` and
+  a `transform` made of `scale`, `scaleX` and `scaleY` steps (for example
+  `transform: [{ scale: focused ? 1.08 : 1 }]`) is drawn in the first native
+  update after the key, without passing `tvFocusPresentation`. A card that
+  changes only opacity or scale needs no background color. The early write
+  sets the card's `opacity`, `scale` and, when it differs, `rotation` and
+  `scaleRotateCenter`, using the same function the commit uses to turn a style
+  into fields, and only when the card's committed fields equal the state it is
+  leaving; otherwise the move takes the ordinary path. A property that changes
+  must have a value in both states, and a difference in any other style
+  (including `zIndex`, size, position, borders, `transformOrigin` or other
+  transform steps such as `rotate`) still rules the card out. Explicit colors
+  keep winning and present only colors. Style functions are still called once
+  per function.
 
 - Early focus presentation (`tvFocusPresentation`) now also writes the
   new title of a wrapping label: one with a fixed width and automatic height,
