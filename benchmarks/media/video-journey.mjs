@@ -671,6 +671,7 @@ export async function runJourney(options, { log = console.log } = {}) {
       }
     }
 
+    let installedAt = 0;
     await step(
       "install",
       "installer reports this ZIP's md5 (skipped if already installed)",
@@ -696,6 +697,7 @@ export async function runJourney(options, { log = console.log } = {}) {
           timeoutMs: 60_000,
           pollMs: 1000,
         });
+        installedAt = Date.now();
         return { pass: r.ok, observed: { installed: r.ok, md5: channel.md5 } };
       },
       { timeoutMs: 180_000 },
@@ -714,6 +716,9 @@ export async function runJourney(options, { log = console.log } = {}) {
           Boolean,
           { timeoutMs: 45_000, pollMs: 500 },
         );
+        // Closing a channel that is still starting ends in a system kill; give the
+        // installer's launch time to finish first.
+        if (Date.now() - installedAt < 8000) await sleep(8000 - (Date.now() - installedAt));
         const terminated = (await inDev())
           ? await client.terminate().catch((e) => `terminate failed: ${e.message}`)
           : "not running";

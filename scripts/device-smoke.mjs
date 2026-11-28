@@ -345,9 +345,14 @@ export async function runDeviceSmoke({
   }
   const drawn = async () =>
     /<(?:RenderableNode|Scene|Label|Rectangle|Poster)\b/.test(await client.query("app-ui"));
+  // A channel this smoke started is not closed before it can have finished starting:
+  // closing one that is still starting ends in a system kill.
+  let startedAt = 0;
   /** Ends a running developer channel and lets the device settle before the next command. */
   async function closeDev(label) {
     if (await notDev()) return;
+    const age = Date.now() - startedAt;
+    if (age < quietMs * 5) await new Promise((done) => setTimeout(done, quietMs * 5 - age));
     await transition(label, () => client.terminate(), notDev);
     await new Promise((done) => setTimeout(done, quietMs));
   }
@@ -412,6 +417,7 @@ export async function runDeviceSmoke({
         } else log(`note installer reply lost (${error.message}); checking the installed checksum`);
       }
       await wait(() => isInstalled(channel), "the installer to report the new checksum");
+      startedAt = Date.now();
     });
 
     await step("launch channel", async () => {
@@ -424,6 +430,7 @@ export async function runDeviceSmoke({
       const readyLines = () =>
         diagnostics.snapshot().lines.filter((line) => line.includes(readyMarker)).length;
       const readyBefore = readyMarker ? readyLines() : 0;
+      startedAt = Date.now();
       await transition(
         "channel launch",
         () => client.launch(),
@@ -530,6 +537,7 @@ export async function runDeviceSmoke({
               log(`note rollback reply lost (${error.message}); checking the installed checksum`);
             }
             await wait(() => isInstalled(original), "the rollback channel to be installed");
+            startedAt = Date.now();
           }
         }
         if (original && initial?.id === "dev") {

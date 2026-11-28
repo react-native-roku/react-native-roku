@@ -75,6 +75,20 @@ export function installed(html, expected) {
  * reboot. The state file names the rollback and each ZIP the batch installed, so a
  * later launch accepts them as the installed channel. `lab.mjs restore` ends it.
  */
+/** Options the runner itself handles; suite.py rejects any it does not know. */
+const runnerOptions = [
+  "--batch",
+  "--restore-dev",
+  "--reboot-before",
+  "--home-before-launch",
+  "--cpu-profile",
+  "--heap-snapshot",
+  "--capture-settled",
+];
+export function journeyArgs(extra) {
+  return extra.filter((arg) => !runnerOptions.includes(arg) && !arg.startsWith("--recover-run="));
+}
+
 export function batchStatePath(directory, serial) {
   assert.match(serial, /^[\da-z-]{8,128}$/i);
   return join(directory, hash(serial.toLowerCase()) + ".batch.json");
@@ -277,6 +291,8 @@ async function main() {
     let uploaded = false;
     if (!(await matches(want))) {
       uploaded = true;
+      // Never replace a running channel.
+      await stopChannel();
       const form = new FormData();
       form.append("archive", new Blob([want.bytes], { type: "application/zip" }), "fixture.zip");
       form.append("mysubmit", "Install");
@@ -291,6 +307,8 @@ async function main() {
       }
     }
     await until(() => matches(want));
+    // The installer launches what it installed.
+    if (uploaded) started();
     return uploaded;
   };
   const foreground = async (want) => {
@@ -321,10 +339,20 @@ async function main() {
       console.error("Installer launch did not draw within 45 s"),
     );
   };
+  // A channel this run started (its own launch or the installer's) is never closed or
+  // replaced before it has had time to finish starting: closing a channel that is still
+  // starting ends in a system kill, after which the Roku can stop starting channels.
+  let startedAt = 0;
+  const minimumAgeMs = 8000;
+  const started = () => {
+    startedAt = Date.now();
+  };
   const stopChannel = async () => {
     const inactive = async () =>
       /<(?:state|channel-state)>\s*inactive\s*<\//i.test(await client.query("app-state/dev"));
     if (!(await inactive())) {
+      const age = Date.now() - startedAt;
+      if (age < minimumAgeMs) await wait(minimumAgeMs - age);
       await transition("Developer channel termination", () => client.terminate(), inactive);
       await until(async () => (await active()).id !== "dev", 20000).catch(() => {});
       await wait(1500);
@@ -426,7 +454,7 @@ async function main() {
       if (scenario === "holdout-startup") startupLaunchNs = process.hrtime.bigint().toString();
       await transition(
         "Fresh launch",
-        () => client.launch(),
+        () => (started(), client.launch()),
         () => foreground(fixture),
       );
       await until(async () => {
@@ -493,17 +521,7 @@ async function main() {
         resolve(zip),
         receipt,
         join(folder, "journey"),
-        ...extra.filter(
-          (arg) =>
-            ![
-              "--restore-dev",
-              "--reboot-before",
-              "--home-before-launch",
-              "--cpu-profile",
-              "--heap-snapshot",
-              "--capture-settled",
-            ].includes(arg),
-        ),
+        ...journeyArgs(extra),
       ],
       {
         stdio: "inherit",
@@ -604,7 +622,7 @@ async function main() {
           if (!(await foreground(original)))
             await transition(
               "Rollback launch",
-              () => client.launch(),
+              () => (started(), client.launch()),
               () => foreground(original),
             );
           await until(() => foreground(original));

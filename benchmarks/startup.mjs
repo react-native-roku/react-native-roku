@@ -157,8 +157,13 @@ async function main() {
     /<(?:RenderableNode|Scene|Label|Rectangle|Poster)\b/.test(await query("app-ui"));
   // A launch that reaches the device while an instance is still starting or ending can
   // leave it unable to start anything; every close waits for the channel to leave.
+  // A channel is never closed before it can have finished starting: closing one that
+  // is still starting ends in a system kill, after which the Roku can stop starting apps.
+  let startedAt = 0;
   const close = async (path) => {
     if (!(await running())) return;
+    const age = Date.now() - startedAt;
+    if (age < 8000) await sleep(8000 - age);
     await post(path);
     await until(async () => !(await running()), 20000);
     await until(home, 10000);
@@ -184,6 +189,7 @@ async function main() {
     await close("/exit-app/dev/true");
     await client.install(app.bytes, password).catch(() => {});
     await until(async () => installed(await client.installerPage(password), app), 60000, 500);
+    startedAt = Date.now();
     // The installer launches the channel; let it draw before closing it.
     await until(async () => (await foreground(app)) && (await drawn()), 45000);
     await sleep(1000);
@@ -200,6 +206,7 @@ async function main() {
           await until(home, 20000, 500);
           const from = lines.length;
           const launchAt = now();
+          startedAt = Date.now();
           await post("/launch/dev");
           const ready = await until(
             async () => lines.slice(from).some((line) => line.text.includes("RNR_HOST_READY")),

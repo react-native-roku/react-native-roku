@@ -10,6 +10,7 @@ import {
   batchInstalled,
   batchStatePath,
   installed,
+  journeyArgs,
   lease,
   readBatchState,
   recordBatchInstall,
@@ -282,4 +283,21 @@ test("a lab never rests on an instant-resume channel", () => {
     /uses instant resume/,
   );
   assertRestingChannel({ title: "react-native-roku lab idle", instantResume: false });
+});
+
+test("the runner's own options never reach suite.py", () => {
+  assert.deepEqual(
+    journeyArgs([
+      "--batch",
+      "--rk",
+      "/bin/rk",
+      "--processor",
+      "/bin/tp",
+      "--reboot-before",
+      "--recover-run=x",
+      "--rounds",
+      "600",
+    ]),
+    ["--rk", "/bin/rk", "--processor", "/bin/tp", "--rounds", "600"],
+  );
 });
