@@ -135,8 +135,10 @@ The measurements are in the [exit behaviour report](https://github.com/react-nat
   channel until it is rebooted: the console shows both instances ending in
   `EXIT_SYSTEM_KILL` and nothing runs afterwards. A plain BrightScript channel
   with no code from this package froze the same way, so this is device
-  behaviour, and only automation that closes and relaunches the installer's
-  launch within seconds produced it. `react-native-roku run` uses the
+  behaviour. Automation that closes and relaunches the installer's launch
+  within seconds produced it most often; a relaunch about 1.5 s after Back
+  closed an instant-resume app froze it 2 times in 100, and none of 179 such
+  relaunches without instant resume (the default) did. `react-native-roku run` uses the
   installer's launch and never closes or relaunches it; scripts that drive a
   Roku over ECP should wait for a channel to finish starting or exiting before
   the next launch or close. If a Roku stops starting apps, restart it
