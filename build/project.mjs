@@ -808,7 +808,10 @@ function describeDevState({ state, error, metrics }) {
 
 /** The BrightScript entry. It leaves the loop on Home, Back or an app exit request, then
  * tells the Scene the channel is closing, so native tasks stop, and waits a short, fixed
- * time for the Scene to answer before returning. */
+ * time for the Scene to answer before returning. The exit request is observed after
+ * `screen.show()`: on Roku OS 16 an observer registered before it never fires, which left
+ * Back on the root screen and `BackHandler.exitApp()` without effect. A request made
+ * before the observer existed is read once before waiting. */
 const rokuExitGraceMilliseconds = 250;
 function rokuMainSource(scene) {
   return [
@@ -817,9 +820,9 @@ function rokuMainSource(scene) {
     ' port=CreateObject("roMessagePort")',
     " screen.setMessagePort(port)",
     ` scene=screen.CreateScene("${scene}")`,
-    ' scene.observeField("exitRequested",port)',
     " screen.show()",
-    " while true",
+    ' scene.observeField("exitRequested",port)',
+    " while scene.exitRequested<>true",
     "  message=wait(0,port)",
     '  if type(message)="roSGScreenEvent"',
     "   if message.isScreenClosed() then exit while",

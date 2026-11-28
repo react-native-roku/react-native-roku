@@ -266,6 +266,11 @@ text } }` moves a title with focus, and the highlight colors are read from the
 
 ### Fixes
 
+- Back on an app's root screen, with no handler claiming it, now closes the
+  app, and so does `BackHandler.exitApp()`. The generated `Main.brs`
+  registered its exit observer before `screen.show()`, and on Roku OS 16 such
+  an observer never fires, so neither ever closed the channel.
+
 - A persistent layout tree now matches a new tree in three cases where it
   could differ since 0.3.0-alpha.0: wrapping rows with gaps and percentage
   widths after a node leaves or a style changes, baseline alignment with an

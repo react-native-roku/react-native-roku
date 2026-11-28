@@ -328,6 +328,10 @@ test("Main leaves its loop on every exit signal and gives the Scene a bounded ti
   assert.equal((main.match(/exit while/g) ?? []).length, 2);
   assert.match(main, /isScreenClosed\(\) then exit while/);
   assert.match(main, /getField\(\)="exitRequested" and message\.getData\(\)=true then exit while/);
+  // Roku OS 16 drops a Scene observer registered before show(), so the exit request is
+  // observed after it, and a request made earlier is read before the first wait.
+  assert.match(main, /screen\.show\(\)\n\s*scene\.observeField\("exitRequested",port\)\n\s*while scene\.exitRequested<>true/);
+  assert.ok(main.indexOf('observeField("exitRequested"') > main.indexOf("screen.show()"));
   assert.match(main, /scene\.setField\("exiting",true\)/);
   assert.match(main, /observeField\("exitAcknowledged",port\)/);
   // A wait of 0 never times out, so the remaining time is clamped to at least 1 ms.
