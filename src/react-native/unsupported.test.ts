@@ -12,8 +12,6 @@ const text = {
 it.each([
   ["VirtualizedList", "Use FlatList instead."],
   ["Switch", "Build the toggle from a Pressable."],
-  ["StatusBar", "Roku apps have no status bar"],
-  ["KeyboardAvoidingView", "a plain View is enough"],
 ] as const)("stays importable but explains that %s cannot render", async (name, advice) => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, { text, viewport: { width: 320, height: 180 } });
@@ -50,6 +48,8 @@ it("exports real implementations, not placeholders, for implemented core compone
     "TouchableOpacity",
     "TouchableHighlight",
     "TouchableWithoutFeedback",
+    "StatusBar",
+    "KeyboardAvoidingView",
   ] as const) {
     const component = ReactNative[name] as { displayName?: string };
     expect(component.displayName ?? "", name).not.toMatch(/^RokuUnsupported/);
