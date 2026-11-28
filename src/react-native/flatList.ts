@@ -34,6 +34,7 @@ import { flattenStyle, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { InteractionManager } from "./interactionManager";
+import { useEdgeReached } from "./flatListEdges";
 import {
   useCollectionViewability,
   viewabilityConfigIdentity,
@@ -73,6 +74,14 @@ export interface FlatListProps<T> extends NativeElementProps {
   readonly extraData?: unknown;
   readonly viewabilityConfig?: ViewabilityConfig;
   readonly onViewableItemsChanged?: (info: ViewabilityInfo<T>) => void;
+  /** Called once per content length when the visible end comes within
+   * `onEndReachedThreshold` viewport lengths (default 2) of the content end,
+   * and again after the data grows or the list has been scrolled away. */
+  readonly onEndReached?: ((info: { distanceFromEnd: number }) => void) | null;
+  readonly onEndReachedThreshold?: number | null;
+  /** The same for the start of the content. */
+  readonly onStartReached?: ((info: { distanceFromStart: number }) => void) | null;
+  readonly onStartReachedThreshold?: number | null;
   /** Native groups in the retained React window are always preserved. */
   readonly removeClippedSubviews?: boolean;
   readonly contentContainerStyle?: NativeStyle;
@@ -773,6 +782,14 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     viewport,
     scrollToOffset,
   ]);
+  const observeEdges = useEdgeReached(
+    props,
+    {
+      start: layout.frames[0]?.measured ?? true,
+      end: layout.frames[props.data.length - 1]?.measured ?? true,
+    },
+    observedOffset,
+  );
   const recordInteraction = useCollectionViewability(
     props.viewabilityConfig,
     props.onViewableItemsChanged,
@@ -862,15 +879,18 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       if (length > 0) {
         setViewport(length);
         setViewportMeasured(true);
+        observeEdges({ viewport: length });
       }
       props.onLayout?.(event);
     },
     onScroll(event) {
       host.runSync(() => setOffset(event.nativeEvent.contentOffset[axis]));
+      observeEdges({ offset: event.nativeEvent.contentOffset[axis] });
       props.onScroll?.(event);
     },
     onContentSizeChange(width, height) {
       contentExtent.current = horizontal ? width : height;
+      observeEdges({ content: contentExtent.current });
       const desired = pendingAnchor.current;
       if (desired != null) scrollToOffset({ offset: desired, animated: false });
       props.onContentSizeChange?.(width, height);

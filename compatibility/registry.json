@@ -263,6 +263,10 @@
       ],
       "scope": "Four fixed seeds replay 64 bounded geometry/data/input actions each across one/two/three vertical columns and a horizontal lane, with minimized independent packed cases. Declared getItemLayout length controls index alignment independently of separator stride; removed headers retire their geometry; repeated End preserves actual footer/trailing extent without requiring a changed scroll event. Initial indices await committed arriving data/header content and yield to explicit commands or retirement. Complete visible rows, bounded windows, retired held input and cleanup are host contracts only, not device scroll/focus/performance qualification. Repeated clamped index/offset commands preserve every actually visible row and correct viewability without requiring another native event; large prepends retain the visible keyed anchor while the new native extent commits."
     },
+    "flat-list-edge-reached": {
+      "tests": ["src/react-native/flatList.edgeReached.test.ts"],
+      "scope": "onEndReached/onStartReached with their thresholds, as in React Native's VirtualizedList: the distance is checked against the threshold (default 2 viewport lengths) after layout, scroll, focus-driven scroll, content-size change and data change; each edge reports once per content length and again after the data grows or the list is scrolled back past the threshold. Horizontal lists and numColumns (rows) are covered, as are lists shorter than the viewport. An edge is reported only once the row at that edge has a declared or measured length. Host evidence only; native scrolling and device timing are not qualified."
+    },
     "flat-list-viewability": {
       "tests": [
         "src/react-native/flatListViewability.test.ts",
@@ -377,6 +381,7 @@
         "collection-geometry-replay",
         "flat-list-boundary-styles",
         "flat-list-viewability",
+        "flat-list-edge-reached",
         "native-observer-retirement",
         "back-subscription-lifetimes",
         "focus-observation-lifetimes",
@@ -635,11 +640,15 @@
             "onBlur",
             "onBlurCapture",
             "onContentSizeChange",
+            "onEndReached",
+            "onEndReachedThreshold",
             "onFocus",
             "onFocusCapture",
             "onLayout",
             "onScroll",
             "onScrollToIndexFailed",
+            "onStartReached",
+            "onStartReachedThreshold",
             "onViewableItemsChanged",
             "pointerEvents",
             "ref",
