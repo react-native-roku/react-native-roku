@@ -49,8 +49,8 @@ text } }` moves a title with focus, and the highlight colors are read from the
   target of a move, one extra call per card for a function that is new on each
   render and none once the same function has been asked (a move between two
   cards costs 2 extra calls, or 0 for stable functions). A card is skipped when
-  any other style key differs (size, border, `zIndex`; opacity and scale are covered below), when the function
-  reads `hovered` or throws (a throw rules out only that function; the next
+  any other style key differs (size, border, `zIndex`; opacity and scale are
+  covered below), when the function reads `hovered` or throws (a throw rules out only that function; the next
   new function is asked again), when its background is not the plain generated
   one, or when it passes the explicit prop, which still wins and is the only way
   to present a title. The ordinary React render that follows owns the final
@@ -82,6 +82,21 @@ text } }` moves a title with focus, and the highlight colors are read from the
   transform steps such as `rotate`) still rules the card out. Explicit colors
   keep winning and present only colors. Style functions are still called once
   per function.
+
+- Development builds explain why a focus move was not drawn early. When a
+  directional move onto a `Pressable` with a style function cannot be
+  presented, the build prints one `console.warn` line, once per reason per
+  card and at most 12 in all, naming the card and the reason: a style property
+  other than `backgroundColor`, `opacity` and scale that differs between the
+  focused and resting styles, an `opacity`, `transform` or `backgroundColor`
+  the early write cannot use, a style function that reads `hovered`, or one
+  that throws. When a move's commit changes the text of a `Text` and the card
+  that gained focus has no `tvFocusPresentation.label`, it prints one line per
+  `Text` suggesting the label. In a development build the card gaining focus
+  has its style function called as well when the card losing focus does not
+  qualify. Production builds drop the hint code and strings, and call the
+  style function exactly as before. See the
+  [guide](docs/tv-focus-performance.md#hints-in-a-development-build).
 
 - Early focus presentation (`tvFocusPresentation`) now also writes the
   new title of a wrapping label: one with a fixed width and automatic height,

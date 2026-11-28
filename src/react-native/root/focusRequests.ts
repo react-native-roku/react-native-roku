@@ -10,7 +10,7 @@ import {
   type SceneRoot,
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
-import type { SceneGraphPort } from "../../scene/sceneGraph.types";
+import type { SceneFields, SceneGraphPort } from "../../scene/sceneGraph.types";
 import { automaticFocusPresentation } from "../automaticFocusPresentation";
 import { directionalFocusTarget } from "../directionalFocus";
 import type { FocusPresentation, NativeHostContextValue } from "../nativeHostContext";
@@ -26,7 +26,10 @@ import {
 } from "./placementWalk";
 import { layoutPresentedLabel, presentedLabel } from "./presentedLabel";
 import { systemAllowsInput } from "./publication";
+import { changedTitle, hintStyleNotPresented, hintTitleNotPresented } from "./focusHints";
 import type { RasterLeases } from "./textRasters";
+
+declare const __DEV__: boolean;
 
 export interface FocusContext {
   readonly port: SceneGraphPort;
@@ -56,6 +59,9 @@ export function createFocusRequests(context: FocusContext) {
   let request = 0;
   let admitted = 0;
   const allowed = () => systemAllowsInput(options);
+  /** Development only: the card a directional move went to, which has no title
+   * to present, until a commit shows whether a Text changed with it. */
+  let titleWatch: string | undefined;
   const deferred = new Set<() => void>();
 
   /** The card a directional key would move focus to, and whether the key is
@@ -136,6 +142,12 @@ export function createFocusRequests(context: FocusContext) {
       });
       // Input cancellation callbacks may retire this root or request focus again.
       if (generation !== admitted || eligible() !== ref) return;
+      if (typeof __DEV__ !== "undefined" && __DEV__)
+        titleWatch =
+          origin === "directional" &&
+          !committed.placements.get(id)?.node?.props.layout?.focusPresentation?.label
+            ? id
+            : undefined;
       // Only a device observation may acknowledge focus ownership.
       if (origin !== "directional" || !submitDirectionalPresentation(context, id))
         port.batch(() => port.set(ref, "gainFocus", true));
@@ -170,6 +182,21 @@ export function createFocusRequests(context: FocusContext) {
     retryDeferred() {
       for (const submit of [...deferred]) submit();
       prefetch.schedule();
+    },
+    /** Development only: a commit is about to be published. When the device has
+     * confirmed a move to a card without a title presentation and this commit
+     * changed a Text, say that the title could be drawn early. */
+    noteCommit(
+      planned: ReadonlyMap<SceneTreeElement, SceneFields> | undefined,
+      before: ReadonlyMap<SceneTreeElement, SceneFields> | undefined,
+    ) {
+      if (typeof __DEV__ !== "undefined" && __DEV__) {
+        const target = titleWatch;
+        if (!target || !planned || options.input?.focusedID !== target) return;
+        titleWatch = undefined;
+        const title = changedTitle(planned, before);
+        if (title !== undefined) hintTitleNotPresented(title, target);
+      }
     },
     /** Stop laying out neighbour titles: a key, commit or unmount came. */
     cancelPrefetch: prefetch.cancel,
@@ -215,8 +242,21 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
   // function. This comes after every cheap check so a move that cannot be
   // presented never calls application code.
   const from = presentationOf(old);
-  const to = from ? presentationOf(next) : undefined;
-  if (!from || !to) return false;
+  if (!from) {
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
+      // Both cards decide whether the move is early, so a development build asks
+      // the card gaining focus as well, to name its reason too.
+      hintStyleNotPresented(old, "losing");
+      presentationOf(next);
+      hintStyleNotPresented(next, "gaining");
+    }
+    return false;
+  }
+  const to = presentationOf(next);
+  if (!to) {
+    if (typeof __DEV__ !== "undefined" && __DEV__) hintStyleNotPresented(next, "gaining");
+    return false;
+  }
   let writes: FocusPresentationWrite[] | undefined;
   try {
     const losing = cardWrites(walk, old, from, false);

@@ -162,6 +162,31 @@ A change of `numberOfLines` that is made in the same render as the move cannot
 be known in advance. The early title uses the limit the `Text` has now, and
 the render corrects it.
 
+## Hints in a development build
+
+A development build (`__DEV__` true, see the build profiles in
+[getting started](getting-started.md)) explains why a move was not drawn early.
+It prints one `console.warn` line, once for each reason on each card, and at
+most 12 lines in all:
+
+```text
+react-native-roku: focus on "card-3" is drawn after React renders because its focused style also changes width; only backgroundColor, opacity and scale are drawn early. See docs/tv-focus-performance.md
+```
+
+The reasons are a style that differs in a property other than the three above
+(the property is named), a `backgroundColor`, `opacity` or `transform` that is
+not usable in both states, a style function that reads `hovered`, and a style
+function that throws. A move needs both cards to qualify, so the card losing
+focus gets a line too (`focus leaving "card-2"`). In a development build the
+style function of the card gaining focus is also called when the card losing
+focus does not qualify, once per function, so that its reason can be named.
+
+When a move's commit changes the text of a `Text` and the card that gained
+focus passes no `tvFocusPresentation.label`, the build prints one line for that
+`Text` suggesting the label (see [move a title with focus](#move-a-title-with-focus)).
+This is a guess from the text change; if the change has another cause, ignore
+it. Production builds contain none of this code and print nothing.
+
 ## What this does not cover
 
 - Scrolling. How a list's scroll offset reaches the screen is separate from

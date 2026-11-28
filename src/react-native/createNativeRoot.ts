@@ -33,6 +33,8 @@ const mediaCommandFields = {
   audio: "C31_AUDIO",
 } as const;
 
+declare const __DEV__: boolean;
+
 export function createNativeRoot(port: SceneGraphPort, options: NativeRootOptions): SceneRoot {
   const lifetime: RootLifetime = { retired: false, publication: 0 };
   const committed: CommittedPlacements = {
@@ -168,6 +170,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       // The idle layouts below were planned from the previous commit.
       focus.cancelPrefetch();
       const plan = plans.get(tree);
+      if (typeof __DEV__ !== "undefined" && __DEV__)
+        focus.noteCommit(plan?.fields, committed.walk?.bases);
       // A discarded or failed native commit never updates the committed layout.
       committed.walk = plan?.walk;
       if (committed.walk) applyRetainedWalk(committed.walk);

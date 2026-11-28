@@ -5,6 +5,24 @@ import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
 
 type StyleFunction = (state: PressableState) => NativeStyle;
 
+declare const __DEV__: boolean;
+const development = () => typeof __DEV__ !== "undefined" && __DEV__;
+
+/**
+ * Why a style function does not qualify, for the development hints. Only a
+ * development build records it.
+ */
+export type DisqualifyReason =
+  | { readonly kind: "hovered" }
+  | { readonly kind: "threw"; readonly message: string }
+  | {
+      readonly kind: "style";
+      /** The style key that differs, or whose values the early write cannot use. */
+      readonly prop: string;
+      /** The values are the wrong kind, rather than the key not being allowed to differ. */
+      readonly values?: "color" | "opacity" | "transform";
+    };
+
 /**
  * What a Pressable lets a directional focus move know about its style function.
  * The Pressable's insertion effect keeps these fields equal to its last
@@ -32,6 +50,8 @@ interface Answer {
    * Pressable ineligible, a throw may belong to one render's data, so the next
    * new style function is derived again. */
   threw?: true;
+  /** Why `value` is null, in a development build. */
+  reason?: DisqualifyReason;
 }
 
 const initialState: PressableState = { pressed: false, focused: false, hovered: false };
@@ -156,8 +176,14 @@ function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableSta
       reusable && state.focused ? rendered : (flattenStyle(style(focusedProbe)) ?? {});
     const restingStyle =
       reusable && !state.focused ? rendered : (flattenStyle(style(restingProbe)) ?? {});
-    if (readsHovered) return { style, value: null };
-    const unqualified = { style, value: null, focused: focusedStyle, resting: restingStyle };
+    if (readsHovered) return { style, value: null, ...note({ kind: "hovered" }) };
+    const unqualified = (prop: string, values?: "color" | "opacity" | "transform"): Answer => ({
+      style,
+      value: null,
+      focused: focusedStyle,
+      resting: restingStyle,
+      ...note({ kind: "style", prop, values }),
+    });
     const keys = new Set([
       ...Object.getOwnPropertyNames(focusedStyle),
       ...Object.getOwnPropertyNames(restingStyle),
@@ -169,13 +195,14 @@ function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableSta
         !Object.hasOwn(restingStyle, key) ||
         !samePaintValue(focusedStyle[key], restingStyle[key])
       )
-        return unqualified;
+        return unqualified(key);
     }
     let presentation: FocusPresentation = {};
     const focusedColor = focusedStyle.backgroundColor,
       restingColor = restingStyle.backgroundColor;
     if (!samePaintValue(focusedColor, restingColor)) {
-      if (!isColor(focusedColor) || !isColor(restingColor)) return unqualified;
+      if (!isColor(focusedColor) || !isColor(restingColor))
+        return unqualified("backgroundColor", "color");
       if (rokuColor(focusedColor) !== rokuColor(restingColor))
         presentation = { focusedColor, restingColor };
     }
@@ -184,14 +211,15 @@ function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableSta
     let focusedPaint: FocusPaint | undefined;
     let restingPaint: FocusPaint | undefined;
     if (!Object.is(focusedOpacity, restingOpacity)) {
-      if (!Number.isFinite(focusedOpacity) || !Number.isFinite(restingOpacity)) return unqualified;
+      if (!Number.isFinite(focusedOpacity) || !Number.isFinite(restingOpacity))
+        return unqualified("opacity", "opacity");
       focusedPaint = { opacity: focusedOpacity as number };
       restingPaint = { opacity: restingOpacity as number };
     }
     if (!samePaintValue(focusedStyle.transform, restingStyle.transform)) {
       const focusedSteps = scaleSteps(focusedStyle.transform),
         restingSteps = scaleSteps(restingStyle.transform);
-      if (!focusedSteps || !restingSteps) return unqualified;
+      if (!focusedSteps || !restingSteps) return unqualified("transform", "transform");
       const origin = focusedStyle.transformOrigin;
       focusedPaint = { ...focusedPaint, transform: focusedSteps, transformOrigin: origin };
       restingPaint = { ...restingPaint, transform: restingSteps, transformOrigin: origin };
@@ -200,7 +228,35 @@ function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableSta
       presentation = { ...presentation, focused: focusedPaint, resting: restingPaint };
     const value = presentation.focusedColor !== undefined || focusedPaint ? presentation : null;
     return { style, value, focused: focusedStyle, resting: restingStyle };
-  } catch {
-    return readsHovered ? { style, value: null } : { style, value: null, threw: true };
+  } catch (error) {
+    return readsHovered
+      ? { style, value: null, ...note({ kind: "hovered" }) }
+      : {
+          style,
+          value: null,
+          threw: true,
+          ...note({
+            kind: "threw",
+            message: String((error as { message?: unknown } | null)?.message ?? error).slice(0, 80),
+          }),
+        };
   }
+}
+
+/** The reason, when a development build records one. */
+function note(reason: DisqualifyReason): { reason?: DisqualifyReason } {
+  return development() ? { reason } : {};
+}
+
+/**
+ * Why the last derivation for this card found its style function unusable, for
+ * a development hint. Undefined in a production build, for a card without a
+ * style function and for a style that qualifies or does not change on focus.
+ */
+export function automaticDisqualification(view: object | undefined): DisqualifyReason | undefined {
+  if (!development()) return undefined;
+  const source = view && sources.get(view);
+  return source?.style && source.answer?.style === source.style && !source.answer.value
+    ? source.answer.reason
+    : undefined;
 }
