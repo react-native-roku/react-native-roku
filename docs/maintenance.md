@@ -174,11 +174,38 @@ Prerelease versions publish under the `next` npm dist-tag; other versions under
    SHA-256 values from the run summary.
 2. Build the device app from that archive and pass the device checks (the
    navigation journey and the [physical clipping check](qualification.md#physical-roku-clipping)).
-3. Dispatch the workflow again on the tag with `preparation-run`,
-   `tarball-sha256`, `seal-sha256` and the `clipping-receipt`. It verifies the
-   run, both digests and the release-mode provenance, then stages the same
-   tarball on npm without repacking.
-4. Download the staged version in an empty directory, compare its SHA-256 with
+3. For a stable version (1.0 or later), also set `phase` to `qualified` in
+   `config/release.json` (committed before the tag) and write the device
+   evidence from the receipts of step 2, from a clean checkout of the tagged
+   commit and with the archive that `release:pack` made from it:
+
+   ```sh
+   pnpm release:device-evidence --archive="$ARCHIVE" \
+     --smoke="$RUN/smoke/report.json" --smoke-build="$RUN/clipping-build" \
+     --journey="$RUN/images-build,$RUN/gallery-device" \
+     --journey="$RUN/settings-build,$RUN/settings-device" \
+     --clipping="$RUN/clipping-receipt.json"
+   ```
+
+   It refuses a dirty tree, an archive that was not packed from HEAD in
+   release mode, and any receipt that failed, that names a different archive
+   or that comes from a different device. It then writes
+   `release-evidence/device.json` with the commit, the archive SHA-256, and the
+   device model and firmware. The file names the commit it is written for, so
+   git ignores `release-evidence/` and the file is never committed; write it
+   again after any new commit or archive. The smoke ZIP and each journey must be
+   built from the archive with `benchmarks/consumers/prepare.mjs`, because the
+   smoke report records only its ZIP. A journey counts when it has a pass or
+   fail result (images, settings, settings-storage, catalog and the deep
+   routes); trace-only runs do not.
+
+4. Dispatch the workflow again on the tag with `preparation-run`,
+   `tarball-sha256`, `seal-sha256` and the `clipping-receipt`. For a stable
+   version also pass the contents of `release-evidence/device.json` as
+   `device-evidence`, because the workflow checks out a clean tag and cannot see
+   your local file. It verifies the run, both digests and the release-mode
+   provenance, then stages the same tarball on npm without repacking.
+5. Download the staged version in an empty directory, compare its SHA-256 with
    the reviewed tarball, and approve it with `npm stage approve <stage-id>`
    (2FA). See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
 

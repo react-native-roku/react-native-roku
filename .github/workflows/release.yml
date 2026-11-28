@@ -18,6 +18,10 @@ on:
         description: Compact verified physical clipping JSON for this tarball (staging only)
         type: string
         required: false
+      device-evidence:
+        description: Contents of release-evidence/device.json for this tarball (staging a stable version only)
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -120,6 +124,17 @@ jobs:
           node-version-file: .node-version
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+      - name: Restore the device evidence for a stable version
+        if: inputs.device-evidence != ''
+        env:
+          DEVICE_EVIDENCE: ${{ inputs.device-evidence }}
+          RELEASE_TARBALL_SHA256: ${{ inputs.tarball-sha256 }}
+        run: |
+          # release-evidence/ is ignored by git, so the clean tag checkout stays clean.
+          mkdir -p release-evidence
+          printf '%s' "$DEVICE_EVIDENCE" > release-evidence/device.json
+          jq -e --arg sha "$RELEASE_TARBALL_SHA256" \
+            '.deviceQualified == true and .artifactSha256 == $sha' release-evidence/device.json
       - name: Check release readiness and choose the npm dist-tag
         id: readiness
         run: |

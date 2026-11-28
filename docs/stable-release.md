@@ -41,13 +41,12 @@ publication are owner decisions; nothing here has been changed for them.
    docs/upgrading.md fails until something is published under `next`. For a
    stable release on `latest`, change `distTag`, `publishConfig.tag` and those
    commands (to the bare package name) together.
-3. **Device evidence for 1.0.** Nothing in the repository writes
-   `release-evidence/device.json`, and the file cannot be committed (it must
-   name the commit that contains it) or left untracked (the tree must be
-   clean). Either ignore `release-evidence/` in `.gitignore` and add a script
-   that writes the file from the device checks of the exact archive (smoke,
-   navigation journey, physical clipping check), or move the attestation into
-   the release workflow's inputs as the clipping receipt already is.
+3. **Device evidence for 1.0.** `release-evidence/` is ignored by git and
+   `pnpm release:device-evidence` writes `release-evidence/device.json` from
+   the device checks of the exact release archive (smoke, navigation journeys,
+   physical clipping check); see
+   [maintenance](maintenance.md#versions-and-releases). The release workflow
+   takes the same file as its `device-evidence` input.
 4. **Wording and registry.** README.md ("Experimental … developer preview",
    "preview starter"), docs/maintenance.md and the license line ("MIT for the
    developer preview"), and docs/compatibility.md ("not device-qualified";

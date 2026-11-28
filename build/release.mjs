@@ -77,6 +77,23 @@ export function inspectPublicApi(root) {
     failures,
   };
 }
+/**
+ * Where the device evidence for a stable release lives. The file names the
+ * commit it was written for, so it cannot be committed; `release-evidence/` is
+ * ignored by git and written by scripts/write-device-evidence.mjs.
+ */
+export const deviceEvidencePath = "release-evidence/device.json";
+
+/** True when `device` is qualified device evidence for the commit `head`. */
+export function deviceEvidenceAccepted(device, head) {
+  return (
+    device?.deviceQualified === true &&
+    typeof head === "string" &&
+    device.sourceCommit === head &&
+    /^[a-f0-9]{64}$/.test(device.artifactSha256 ?? "")
+  );
+}
+
 export function inspectRelease(root, { git, tag, workflowRepository } = {}) {
   const manifest = JSON.parse(readFileSync(resolve(root, "package.json"))),
     policy = JSON.parse(readFileSync(resolve(root, "config/release.json"))),
@@ -105,14 +122,9 @@ export function inspectRelease(root, { git, tag, workflowRepository } = {}) {
   if (Number.parseInt(manifest.version, 10) >= 1 && policy.deviceRequiredForStable) {
     let device;
     try {
-      device = JSON.parse(readFileSync(resolve(root, "release-evidence/device.json")));
+      device = JSON.parse(readFileSync(resolve(root, deviceEvidencePath)));
     } catch {}
-    if (
-      policy.phase !== "qualified" ||
-      device?.deviceQualified !== true ||
-      device?.sourceCommit !== git.head ||
-      !/^[a-f0-9]{64}$/.test(device?.artifactSha256 ?? "")
-    )
+    if (policy.phase !== "qualified" || !deviceEvidenceAccepted(device, git.head))
       blockers.push(
         "Stable release requires explicit qualified policy and source/artifact-attested device evidence",
       );

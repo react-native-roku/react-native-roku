@@ -225,6 +225,7 @@
     "release:check": "node scripts/release.mjs --check",
     "release:pack": "node scripts/release.mjs --pack",
     "release:snapshot": "node scripts/release.mjs --pack --snapshot",
+    "release:device-evidence": "node scripts/write-device-evidence.mjs",
     "prepublishOnly": "pnpm release:check && pnpm check",
     "test:navigation": "python3 benchmarks/navigation/suite.py test",
     "check:independence": "node scripts/check-independence.mjs",

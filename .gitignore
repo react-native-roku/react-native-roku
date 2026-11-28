@@ -13,3 +13,6 @@ __pycache__/
 *.pyc
 
 /provenance.json
+
+# Device evidence for a stable release names its own commit, so it is never committed.
+release-evidence/
