@@ -1,0 +1,183 @@
+import { createElement, createRef } from "react";
+import { describe, expect, it } from "vitest";
+import { createNativeRoot } from "./createNativeRoot";
+import { NativeInput } from "./NativeInput";
+import { Pressable, View } from "./primitives";
+import { ScrollView, type ScrollEvent, type ScrollViewHandle } from "./scrollView";
+import { FlatList } from "./flatList";
+import type { NativeFocusEvent } from "./focusEvents";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+
+const text = {
+  prepare() {},
+  metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+};
+const settle = async (root: ReturnType<typeof createNativeRoot>) => {
+  for (let index = 0; index < 6; index++) {
+    await root.whenCommitted();
+    root.flush();
+  }
+};
+
+async function withRoot(
+  test: (root: ReturnType<typeof createNativeRoot>, input: NativeInput) => Promise<void>,
+) {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const root = createNativeRoot(scene, { input, text, viewport: { width: 800, height: 600 } });
+  try {
+    await test(root, input);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+  expect(scene.nodes.size).toBe(1);
+}
+
+/** Six 100-point cards in a 300-point scroll viewport. */
+function row(
+  options: {
+    horizontal?: boolean;
+    scrollEnabled?: boolean;
+    onFocus?: (event: NativeFocusEvent, id: string) => void;
+    offsets: number[];
+    ref?: React.Ref<ScrollViewHandle>;
+  } = { offsets: [] },
+) {
+  const horizontal = options.horizontal ?? true;
+  return createElement(
+    ScrollView,
+    {
+      ref: options.ref,
+      horizontal,
+      scrollEnabled: options.scrollEnabled,
+      style: horizontal
+        ? { width: 300, height: 100, flexGrow: 0 }
+        : { width: 100, height: 300, flexGrow: 0 },
+      onScroll: (event: ScrollEvent) =>
+        options.offsets.push(event.nativeEvent.contentOffset[horizontal ? "x" : "y"]),
+    },
+    ...Array.from({ length: 6 }, (_, index) =>
+      createElement(Pressable, {
+        key: index,
+        nativeID: `card-${index}`,
+        style: { width: 100, height: 100 },
+        onFocus: (event: NativeFocusEvent) => options.onFocus?.(event, `card-${index}`),
+      }),
+    ),
+  );
+}
+
+const last = (values: number[]) => values.at(-1) ?? 0;
+
+describe("scrolling focused descendants into view", () => {
+  it("moves a horizontal list just far enough to show the focused card, in both directions", () =>
+    withRoot(async (root, input) => {
+      const offsets: number[] = [];
+      root.render(row({ offsets }));
+      await settle(root);
+      input.observeFocus("card-1", true);
+      await settle(root);
+      expect(last(offsets)).toBe(0);
+      input.observeFocus("card-3", true);
+      await settle(root);
+      expect(last(offsets)).toBe(100);
+      input.observeFocus("card-5", true);
+      await settle(root);
+      expect(last(offsets)).toBe(300);
+      input.observeFocus("card-2", true);
+      await settle(root);
+      expect(last(offsets)).toBe(200);
+    }));
+
+  it("moves a vertical list the same way", () =>
+    withRoot(async (root, input) => {
+      const offsets: number[] = [];
+      root.render(row({ horizontal: false, offsets }));
+      await settle(root);
+      input.observeFocus("card-4", true);
+      await settle(root);
+      expect(last(offsets)).toBe(200);
+      input.observeFocus("card-0", true);
+      await settle(root);
+      expect(last(offsets)).toBe(0);
+    }));
+
+  it("leaves the offset to a handler that scrolls itself or prevents the default", () =>
+    withRoot(async (root, input) => {
+      const offsets: number[] = [],
+        scroll = createRef<ScrollViewHandle>();
+      root.render(
+        row({
+          offsets,
+          ref: scroll,
+          onFocus(event, id) {
+            // Leaves card 4 (400 to 500) out of view on purpose.
+            if (id === "card-4") scroll.current!.scrollTo({ x: 50, animated: false });
+            if (id === "card-5") event.preventDefault();
+          },
+        }),
+      );
+      await settle(root);
+      input.observeFocus("card-4", true);
+      await settle(root);
+      expect(last(offsets)).toBe(50);
+      input.observeFocus("card-5", true);
+      await settle(root);
+      expect(last(offsets)).toBe(50);
+    }));
+
+  it("does not move a list whose scrolling is disabled", () =>
+    withRoot(async (root, input) => {
+      const offsets: number[] = [];
+      root.render(row({ offsets, scrollEnabled: false }));
+      await settle(root);
+      input.observeFocus("card-5", true);
+      await settle(root);
+      expect(last(offsets)).toBe(0);
+    }));
+
+  it("scrolls a vertical page and the horizontal row inside it for one focus move", () =>
+    withRoot(async (root, input) => {
+      const page: number[] = [],
+        shelf: number[] = [];
+      root.render(
+        createElement(
+          ScrollView,
+          {
+            style: { width: 300, height: 200, flexGrow: 0 },
+            onScroll: (event: ScrollEvent) => page.push(event.nativeEvent.contentOffset.y),
+          },
+          createElement(View, { style: { height: 400 } }),
+          row({ offsets: shelf }),
+        ),
+      );
+      await settle(root);
+      input.observeFocus("card-4", true);
+      await settle(root);
+      expect(last(shelf)).toBe(200);
+      expect(last(page)).toBe(300);
+    }));
+
+  it("scrolls a horizontal FlatList to a focused item", () =>
+    withRoot(async (root, input) => {
+      const offsets: number[] = [];
+      root.render(
+        createElement(FlatList<{ id: string }>, {
+          horizontal: true,
+          style: { width: 300, height: 100 },
+          data: Array.from({ length: 12 }, (_, index) => ({ id: `item-${index}` })),
+          keyExtractor: (item) => item.id,
+          onScroll: (event) => offsets.push(event.nativeEvent.contentOffset.x),
+          renderItem: ({ item }) =>
+            createElement(Pressable, { nativeID: item.id, style: { width: 100, height: 100 } }),
+        }),
+      );
+      await settle(root);
+      for (const index of [1, 2, 3, 4]) {
+        input.observeFocus(`item-${index}`, true);
+        await settle(root);
+      }
+      expect(last(offsets)).toBe(200);
+    }));
+});

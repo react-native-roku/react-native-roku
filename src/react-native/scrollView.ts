@@ -16,6 +16,7 @@ import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { ScrollLayerOffset } from "./root/scrollPresentation";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
+import type { NativeFocusEvent } from "./focusEvents";
 export interface ScrollEvent {
   readonly nativeEvent: {
     readonly contentOffset: { x: number; y: number };
@@ -99,7 +100,11 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
       if (live.current) host.runSync(() => setIndicator(false));
     }, 800);
   };
+  // Scroll commands so far, and the count when the current focus event began.
+  const scrolls = useRef(0),
+    focusStart = useRef(-1);
   const apply = (options: { x?: number; y?: number; animated?: boolean }, present = true) => {
+    scrolls.current++;
     for (const value of [options.x, options.y])
       if (value != null && (!Number.isFinite(value) || value < 0))
         throw new RokuHostError(
@@ -201,6 +206,39 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
       clearTimeout(indicatorTimer.current);
     };
   }, [x, y]);
+  // Like React Native on Android TV and tvOS, a focused descendant is scrolled
+  // into view: the smallest move that shows all of it, or its start when it is
+  // larger than the viewport. The focus handlers run first; when one of them
+  // scrolls this view itself, or calls preventDefault, the app has placed it.
+  const reveal = (event: NativeFocusEvent) => {
+    const settings = latest.current,
+      layer = contentLayer.current,
+      frame = viewport.current;
+    if (
+      settings.scrollEnabled === false ||
+      event.isDefaultPrevented() ||
+      scrolls.current !== focusStart.current ||
+      !layer ||
+      !frame ||
+      event.target === outer.current
+    )
+      return;
+    event.target.measureLayout(layer, (left, top, width, height) => {
+      if (!live.current) return;
+      const horizontal = !!latest.current.horizontal,
+        start = horizontal ? left : top,
+        length = horizontal ? width : height,
+        size = horizontal ? frame.width : frame.height,
+        current = horizontal ? x.get() : y.get();
+      const next =
+        start < current
+          ? start
+          : start + length > current + size
+            ? Math.min(start, start + length - size)
+            : current;
+      if (next !== current) apply({ [horizontal ? "x" : "y"]: Math.max(0, next) });
+    });
+  };
   const sizeChanged = () =>
     apply(pending.current ?? { x: x.get(), y: y.get(), animated: false }, false);
   const extent = content.current,
@@ -266,8 +304,14 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
       nativeID: props.nativeID,
       testID: props.testID,
       focusable: props.focusable,
-      onFocus: props.onFocus,
-      onFocusCapture: props.onFocusCapture,
+      onFocus(event: NativeFocusEvent) {
+        props.onFocus?.(event);
+        reveal(event);
+      },
+      onFocusCapture(event: NativeFocusEvent) {
+        focusStart.current = scrolls.current;
+        props.onFocusCapture?.(event);
+      },
       onBlur: props.onBlur,
       onBlurCapture: props.onBlurCapture,
       style: [{ flexGrow: 1, flexShrink: 1, overflow: "hidden" }, viewportStyle],

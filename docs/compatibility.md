@@ -952,8 +952,14 @@ instances, while `nativeEvent.target` retains the numeric tag. Propagation can
 be stopped; a focus command does not synthesize an event. Portalled modal controls
 use their mounted ancestry, leaving background scroll hosts untouched. This is
 a bounded focus-event adapter, not complete React synthetic-event support.
-Consumers retain focus topology and scroll alignment policy. Physical focus,
-event ordering and same-frame presentation still require device qualification.
+Consumers retain focus topology. As on Android TV and tvOS, a ScrollView (and
+so a FlatList) scrolls a focused descendant into view with the smallest move
+that shows all of it, or its start when it is larger than the viewport. It
+leaves the offset alone when `scrollEnabled` is false, when a focus handler
+calls `preventDefault()`, or when a handler scrolls that view itself during
+the focus event, so apps with their own alignment policy keep it. Physical
+focus, event ordering and same-frame presentation still require device
+qualification.
 
 `View.collapsable` is accepted as an optimization hint. This renderer always
 retains the native group for both values, preserving refs, native IDs and
