@@ -232,7 +232,12 @@ and the retry is listed.
   beacons and `Main` to host ready (after the first React commit), from one
   console capture. A channel built with `RNR_STARTUP_TRACE=1` (the
   `hello-trace` fixture) also logs the host's startup phases.
+- `benchmarks/bytecode.mjs IN.zip OUT.zip` compiles a built ZIP's program to
+  Hermes bytecode with the SDK's `hermesc`, as `rk build --compile-ts` does.
+  A developer channel cannot run the result ("Compiled hbc not permitted");
+  it is the input for a beta channel.
 - `benchmarks/media` holds the video journey; see its README.
+- `pnpm test:benchmarks` runs the tests of these tools.
 
 Perfetto tracing (`--rk`) stays enabled for the developer channel until the Roku
 reboots; ECP has no request that turns it off. With tracing enabled and nothing

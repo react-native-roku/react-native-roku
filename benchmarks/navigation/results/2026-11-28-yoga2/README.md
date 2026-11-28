@@ -44,6 +44,75 @@ mount saved 8 ms and was dropped. The first commit (727 ms), the first render
 (420 ms) and module evaluation before the host (about 700 ms, Yoga 240 ms of it)
 are the remaining startup work.
 
+## Where the start goes
+
+Later traced builds (`a70509b` and the diagnostics noted below, the same
+starter) divide the rest of the start. Times are from the `Main` line on the
+console clock, medians of three to ten launches:
+
+| Point                                                   | After `Main` |
+| ------------------------------------------------------- | -----------: |
+| The bundle's first statement runs (engine start, parse) |       374 ms |
+| Yoga begins loading (modules before it: 182 ms)         |       556 ms |
+| Yoga loaded                                             |       796 ms |
+| Host created (module evaluation after Yoga: 460 ms)     |     1,260 ms |
+| First commit applied (`RNR_HOST_READY`)                 |     2,667 ms |
+
+Module initialization, timed by instrumenting esbuild's lazy module wrappers
+(inclusive of nested modules): creating the reconciler (`react-reconciler`'s
+factory, called from `SceneRoot.ts`) 120 ms, the `react-native` barrel 97 ms
+(it initializes every component module, used or not), `AppRegistry` with
+React 27 ms, and nothing else above 20 ms.
+
+The first commit starts inside React's render, 601 ms after host creation,
+and is applied at 1,407 ms (Yoga's two stages from a diagnostic build):
+
+| Stage                                             |   Time |
+| ------------------------------------------------- | -----: |
+| Layout inputs and font requests                   |  44 ms |
+| The rest of React's render and commit             |  34 ms |
+| Waiting for the six fonts the screen uses         | 122 ms |
+| Yoga: creating 9 nodes and writing their styles   | 127 ms |
+| Yoga: `calculateLayout` (text measurement: 38 ms) | 290 ms |
+| The rest of the layout pass                       |  43 ms |
+| Field planning                                    |  77 ms |
+| Native writes                                     |  67 ms |
+
+Yoga's share is mostly Hermes compiling Yoga's code the first time it runs.
+A diagnostic build that lays out a throwaway tree right after Yoga loads cuts
+the first commit's Yoga work from about 420 to 50 ms, but the warm-up itself
+takes 540 ms. Run during the font wait instead, it takes 507 ms and saves
+nothing (first commit applied at 1,433 ms after host creation against
+1,415 ms). There is no idle time on the main thread long enough to hide the
+compilation.
+
+Roku loads a font only after the JavaScript task that attached its Label ends.
+The first font was measurable 41 ms after its Label was attached, the next five
+together about 98 ms after theirs. Two changes that targeted the wait measured
+no difference over ten launches each: starting each label's font as React
+creates the label (all fonts ready at 803 ms after host creation against
+801 ms, since React's first render and commit are one task), and polling for
+readiness every 16 ms instead of backing off (805 against 806 ms). Neither was
+kept.
+
+The final program also carries 10 modules twice (about 18.5 KB), once in the
+application bundle and once in the SDK's build of the generated host, and the
+SDK's Solid renderer (about 22 KB), which a React app does not use.
+
+### Bytecode
+
+The SDK compiles store packages to Hermes bytecode with `rk build --compile-ts`.
+The Ultra refuses to run bytecode from a developer channel ("Compiled hbc not
+permitted"; the SDK names the `rsg_typescript` device token), so no bytecode
+start has been measured. The SDK's `hermesc` also rejected the program
+outright: it does not accept regular expression property escapes (`\p{...}`),
+which Roku's on-device Hermes does. The grapheme pattern is now built at
+run time (`479cc67`, checked on the Ultra with combining marks, an emoji
+modifier and a flag), and the SDK consumer lane compiles every build with
+`hermesc`. `benchmarks/bytecode.mjs` converts a built ZIP to bytecode as the
+SDK would (735 KB of bytecode for the starter); a beta channel made from it is
+the way to measure the start a store build gets.
+
 ## Focus moves
 
 Lab A/B against the release candidate's own fixtures, shelf eight launches and

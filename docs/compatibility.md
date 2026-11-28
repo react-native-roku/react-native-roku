@@ -144,11 +144,14 @@ The measurements are in the [exit behaviour report](https://github.com/react-nat
   stops starting apps, restart it (`react-native-roku run --reboot`, or
   Settings > System > Power > System restart). Measurements:
   [Yoga 2 report](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-yoga2/README.md).
-- A cold launch of the starter took about 5.6 s on the Ultra before React
-  first rendered, 3.8 s of it before `Main` ran, because Roku OS compiles the
-  app's JavaScript (about 0.9 MB, minified) at every launch; startup grows with
-  the bundle. The engine gives `let` and `const` function scope, so device
-  builds lower them to `var` before packaging (custom pipelines call
+- Roku reported the starter launched in about 2.9 s on the Ultra
+  (`AppLaunchComplete`), 2.7 s of it from `Main` to the first commit. Roku OS
+  compiles a sideloaded app's JavaScript (about 0.7 MB, minified) at every
+  launch, and much of the start is that compilation; startup grows with the
+  bundle. The Ultra refuses Hermes bytecode from a developer channel, and the
+  SDK's bytecode compiler rejects regular expression property escapes, which
+  the runtime avoids. The engine gives `let` and `const` function scope, so
+  device builds lower them to `var` before packaging (custom pipelines call
   `lowerBlockScoping`).
 
 ## Motion
