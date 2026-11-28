@@ -351,7 +351,10 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    `--no-build` to install the ZIP already in `dist/`, `--reboot` to restart the
    device first (a Roku stops starting apps after Perfetto tracing that
    nothing reads, until it restarts) and
-   `--logs` to keep printing the device console until Ctrl+C. If the app is
+   `--logs` to keep printing the device console until Ctrl+C. With `--watch`,
+   `run` builds, sideloads and launches again after each saved change to the
+   app's files (about ten seconds on a Roku Ultra) until Ctrl+C, reporting a
+   failed build and waiting for the next change. If the app is
    foreground but never draws, the command says so and exits non-zero without
    retrying; restart the device with `--reboot` or Settings > System > Power >
    System restart.

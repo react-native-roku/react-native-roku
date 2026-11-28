@@ -40,18 +40,20 @@ export function parseRunArguments(args) {
     build: true,
     reboot: false,
     logs: false,
+    watch: false,
   };
   const seen = new Set();
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
     const name = argument.split("=")[0];
-    if (!["--device", "--profile", "--no-build", "--reboot", "--logs"].includes(name))
+    if (!["--device", "--profile", "--no-build", "--reboot", "--logs", "--watch"].includes(name))
       throw fail(`Unknown option "${argument}".`);
     if (seen.has(name)) throw fail("Each option may be given only once.");
     seen.add(name);
     if (name === "--no-build") options.build = false;
     else if (name === "--reboot") options.reboot = true;
     else if (name === "--logs") options.logs = true;
+    else if (name === "--watch") options.watch = true;
     else {
       const value = argument.includes("=") ? argument.slice(name.length + 1) : args[++index];
       if (name === "--device") {
@@ -66,6 +68,10 @@ export function parseRunArguments(args) {
       }
     }
   }
+  if (options.watch && options.logs)
+    throw fail("--watch and --logs cannot be combined; stream the console from another terminal.");
+  if (options.watch && !options.build)
+    throw fail("--watch builds after each change; drop --no-build.");
   return options;
 }
 

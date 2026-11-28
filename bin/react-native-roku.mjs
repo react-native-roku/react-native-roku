@@ -89,10 +89,18 @@ async function main(args) {
   if (command === "run") {
     const { runRokuDeviceCommand } = await import("../build/deviceRun.mjs");
     const { discoverRokus } = await import("../build/discover.mjs");
-    await runRokuDeviceCommand(rest, {
-      human: process.stdout.isTTY === true && !process.env.ROKU_JSON,
-      discover: discoverRokus,
-    });
+    const human = process.stdout.isTTY === true && !process.env.ROKU_JSON;
+    if (rest.includes("--watch")) {
+      const { parseRunArguments } = await import("../build/deviceRun.mjs");
+      parseRunArguments(rest);
+      const { watchRokuRun } = await import("../build/deviceWatch.mjs");
+      await watchRokuRun(
+        rest.filter((value) => value !== "--watch"),
+        { run: runRokuDeviceCommand, human, discover: discoverRokus },
+      );
+      return;
+    }
+    await runRokuDeviceCommand(rest, { human, discover: discoverRokus });
     return;
   }
   const flags = rest;

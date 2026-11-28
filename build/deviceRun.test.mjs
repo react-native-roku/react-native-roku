@@ -549,6 +549,7 @@ test("run arguments reject unknown, repeated and incomplete options with the usa
     build: true,
     reboot: false,
     logs: false,
+    watch: false,
   });
   assert.deepEqual(
     parseRunArguments([
@@ -559,7 +560,14 @@ test("run arguments reject unknown, repeated and incomplete options with the usa
       "--reboot",
       "--logs",
     ]),
-    { device: "10.0.0.2", profile: "development", build: false, reboot: true, logs: true },
+    {
+      device: "10.0.0.2",
+      profile: "development",
+      build: false,
+      reboot: true,
+      logs: true,
+      watch: false,
+    },
   );
   for (const [args, message] of [
     [["--wat"], /^Unknown option "--wat"\./],
