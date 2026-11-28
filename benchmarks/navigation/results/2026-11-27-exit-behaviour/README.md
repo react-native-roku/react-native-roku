@@ -25,3 +25,15 @@ These are observations of the platform on one device and firmware, not a
 statement about Roku internals. The raw per-cycle JSON is outside the
 repository in `.local/solid-parity-climb-20261127/exit/`; [SHA256SUMS](SHA256SUMS)
 lists it.
+
+## Update, November 28, 2026
+
+Back on the root view not closing the starter was this package's bug, not
+platform behaviour. Its generated `Main.brs` observed the Scene's
+`exitRequested` field before `screen.show()`. A plain BrightScript channel with
+the same order never received the field's events either; registering the
+observer after `screen.show()` delivered them at once, and the channel exited
+11 ms after the field changed. With the generated entry fixed, Back on the
+starter's root screen closed it in three of three tries, about 270 ms after the
+key, with `EXIT_USER_NAV`. The Solid shelf's own entry was not examined.
+

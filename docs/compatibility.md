@@ -105,8 +105,13 @@ The measurements are in the [exit behaviour report](https://github.com/react-nat
   ended in `EXIT_SYSTEM_KILL`. A channel built with this package, a Solid
   channel and another installed app all behaved the same way. Do not rely on
   JavaScript cleanup (unmount effects, timers) running when a channel closes.
-- Pressing Back on the root screen did not close the generated starter or the
-  Solid channel.
+- Back on an app's root screen, when no `BackHandler` listener or `Modal`
+  claims it, closes the app (the channel was gone about 0.3 s after the key),
+  and so does `BackHandler.exitApp()`. Before November 28, 2026 the generated
+  `Main.brs` registered its exit observer before `screen.show()`; Roku OS 16
+  never delivers such an observer's events, so neither closed the channel. A
+  custom SDK entry that observes Scene fields from `Main` must register them
+  after `screen.show()`.
 - Generated channels set `sdk_instant_resume=1`, so Home suspends the channel
   and a later launch resumes it instead of starting it again.
 - Repeated cycles of sideloading, launching and exiting occasionally left the
