@@ -1,4 +1,4 @@
-import Yoga from "yoga-layout-prebuilt";
+import Yoga, { setMeasureFunc, type YogaNode } from "./yoga";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   captureStyle,
@@ -32,13 +32,13 @@ export type TextMeasure = (
 ) => { width: number; height: number };
 
 const DIMENSIONS = [
-  ["width", "setWidth"],
-  ["height", "setHeight"],
-  ["minWidth", "setMinWidth"],
-  ["minHeight", "setMinHeight"],
-  ["maxWidth", "setMaxWidth"],
-  ["maxHeight", "setMaxHeight"],
-  ["flexBasis", "setFlexBasis"],
+  ["width", "setWidth", "setWidthPercent"],
+  ["height", "setHeight", "setHeightPercent"],
+  ["minWidth", "setMinWidth", "setMinWidthPercent"],
+  ["minHeight", "setMinHeight", "setMinHeightPercent"],
+  ["maxWidth", "setMaxWidth", "setMaxWidthPercent"],
+  ["maxHeight", "setMaxHeight", "setMaxHeightPercent"],
+  ["flexBasis", "setFlexBasis", "setFlexBasisPercent"],
 ] as const;
 const EDGES = {
   Left: Yoga.EDGE_LEFT,
@@ -98,8 +98,8 @@ function enumValue<T extends Record<string, number>>(
   throw new RokuHostError("C03_LAYOUT_VALUE", `${name}=${String(value)} is not implemented`);
 }
 
-function applyStyle(node: Yoga.YogaNode, style: LayoutStyle): void {
-  for (const [name, setter] of DIMENSIONS) {
+function applyStyle(node: YogaNode, style: LayoutStyle): void {
+  for (const [name, setter, percentSetter] of DIMENSIONS) {
     const authored = style[name];
     if (authored == null) continue;
     const value = dimension(authored, name);
@@ -110,7 +110,8 @@ function applyStyle(node: Yoga.YogaNode, style: LayoutStyle): void {
         throw new RokuHostError("C03_LAYOUT_VALUE", `${name} does not admit auto`);
       // Styles are applied to a freshly reset node. Its default flex basis is
       // already auto; the old JS setter accepts numbers/percentages but rejects this token.
-    } else node[setter](value);
+    } else if (typeof value === "string") node[percentSetter](Number.parseFloat(value));
+    else node[setter](value);
   }
   node.setFlexDirection(enumValue(DIRECTIONS, style.flexDirection ?? "column", "flexDirection"));
   if (style.flex != null) node.setFlex(numeric(style.flex, "flex"));
@@ -171,7 +172,13 @@ function applyStyle(node: Yoga.YogaNode, style: LayoutStyle): void {
       else node.setMargin(edge, value);
     }
     const padding = style[`padding${suffix}`];
-    if (padding != null) node.setPadding(edge, dimension(padding, `padding${suffix}`));
+    if (padding != null) {
+      const value = dimension(padding, `padding${suffix}`);
+      if (value === "auto")
+        throw new RokuHostError("C03_LAYOUT_VALUE", `padding${suffix} does not admit auto`);
+      if (typeof value === "string") node.setPaddingPercent(edge, Number.parseFloat(value));
+      else node.setPadding(edge, value);
+    }
     const border = style[`border${suffix}Width`];
     if (border != null) node.setBorder(edge, numeric(border, `border${suffix}Width`));
   }
@@ -196,17 +203,28 @@ function applyStyle(node: Yoga.YogaNode, style: LayoutStyle): void {
     end: Yoga.EDGE_END,
   })) {
     const value = positions[name as keyof typeof positions];
-    if (value != null) node.setPosition(edge, dimension(value, name));
+    if (value == null) continue;
+    const length = dimension(value, name);
+    if (length === "auto")
+      throw new RokuHostError("C03_LAYOUT_VALUE", `${name} does not admit auto`);
+    if (typeof length === "string") node.setPositionPercent(edge, Number.parseFloat(length));
+    else node.setPosition(edge, length);
   }
+  // Yoga's gutters: a column gap separates items along a row, a row gap
+  // separates lines, as in React Native.
+  const columnGap = style.columnGap ?? style.gap,
+    rowGap = style.rowGap ?? style.gap;
+  if (columnGap != null) node.setGap(Yoga.GUTTER_COLUMN, gapValue(columnGap, "columnGap"));
+  if (rowGap != null) node.setGap(Yoga.GUTTER_ROW, gapValue(rowGap, "rowGap"));
 }
 
-function trailingMargin(style: LayoutStyle, edge: "Right" | "Left" | "Top" | "Bottom"): number {
-  const axis = edge === "Left" || edge === "Right" ? "Horizontal" : "Vertical";
-  const value = style[`margin${edge}`] ?? style[`margin${axis}`] ?? style.margin ?? 0;
-  return numeric(value, `margin${edge} with gap`);
+function gapValue(value: unknown, name: string): number {
+  const gap = numeric(value, name);
+  if (gap < 0) throw new RokuHostError("C03_GAP", "Negative gaps are unsupported");
+  return gap;
 }
 
-/** Every style key that {@link applyStyle} or the gap emulation reads. Other keys
+/** Every style key that {@link applyStyle} reads. Other keys
  * (paint, transforms, text styling) never change a Yoga node. */
 export const YOGA_STYLE_KEYS: ReadonlySet<string> = new Set([
   ...DIMENSIONS.map(([name]) => name),
@@ -267,45 +285,9 @@ export const flexLayoutScope = {
   scopeRecords: 0,
 };
 
-/** Margins that a parent's gap emulation adds to one child. */
-interface GapMargins {
-  readonly edge?: Yoga.YogaEdge;
-  readonly margin?: number;
-  /** The child sits in a wrapped-gap shim; visible children get both gutters. */
-  readonly wrapped?: boolean;
-  readonly right?: number;
-  readonly bottom?: number;
-}
-const noGapMargins: GapMargins = {};
-const hiddenWrappedMargins: GapMargins = { wrapped: true };
-function sameGapMargins(a: GapMargins | undefined, b: GapMargins): boolean {
-  return (
-    !!a &&
-    a.edge === b.edge &&
-    a.margin === b.margin &&
-    a.wrapped === b.wrapped &&
-    a.right === b.right &&
-    a.bottom === b.bottom
-  );
-}
-
-interface WrappedGap {
-  readonly gap: number;
-  readonly crossGap: number;
-  readonly alignItems: unknown;
-  readonly justifyContent: unknown;
-}
-
-interface WrappedPercentage {
-  readonly child: LayoutRecord;
-  readonly name: "width" | "minWidth" | "maxWidth" | "flexBasis";
-  readonly ratio: number;
-  applied?: number;
-}
-
 interface LayoutRecord {
   readonly key: object;
-  readonly node: Yoga.YogaNode;
+  readonly node: YogaNode;
   input: LayoutInput;
   /** Pass in which the record was last reached. */
   seen: number;
@@ -315,8 +297,6 @@ interface LayoutRecord {
   written: number;
   /** The record was inside a display:none subtree at the last calculation. */
   hidden: boolean;
-  /** The node's own style has a gap, so its children carry gap margins. */
-  gapped: boolean;
   /** Old Yoga's cached layout of this node may not be a function of its
    * constraints alone: see {@link FlexLayoutTree.calculate}. */
   uncached: boolean;
@@ -325,21 +305,10 @@ interface LayoutRecord {
   /** Position in the last layout order and the end of this node's subtree. */
   index: number;
   end: number;
-  gapMargins?: GapMargins;
   viewport?: { readonly width: number; readonly height: number };
-  /** Whether the record's own node was set up as a wrapped-gap container. */
-  wrappedContainer?: WrappedGap;
-  /** Internal row that holds the in-flow children of a wrapped-gap container. */
-  shim?: Yoga.YogaNode;
-  shimStyle?: WrappedGap;
-  /** Yoga children of `node`, after the shim when there is one. */
+  /** Yoga children of `node`. */
   direct: LayoutRecord[];
-  /** Yoga children of `shim`. */
-  wrapped: LayoutRecord[];
-  /** Container record and whether this record sits in its shim. */
   parent?: LayoutRecord;
-  inShim: boolean;
-  percentages: WrappedPercentage[];
   measuring: boolean;
   /** Yoga called the measure function since the node was last marked dirty. */
   measured: boolean;
@@ -362,7 +331,7 @@ const zeroRect: LayoutRect = Object.freeze({ x: 0, y: 0, width: 0, height: 0 });
  */
 export class FlexLayoutTree {
   private readonly config = Yoga.Config.create();
-  private readonly scratch: Yoga.YogaNode;
+  private readonly scratch: YogaNode;
   private records = new Map<object, LayoutRecord>();
   private order: LayoutRecord[] = [];
   private root?: LayoutRecord;
@@ -424,23 +393,12 @@ export class FlexLayoutTree {
         if (
           !record ||
           (record !== root && !record.parent) ||
-          (input.text != null) !== record.measuring ||
-          record.parent?.gapped ||
-          record.gapped ||
-          style.gap ||
-          style.rowGap ||
-          style.columnGap
+          (input.text != null) !== record.measuring
         )
           return undefined;
         record.input = { ...input, children: record.input.children };
         if (!record.yogaStyle || !sameStyle(style, record.yogaStyle, notYogaKeys))
-          this.writeStyle(
-            record,
-            style,
-            record.gapMargins ?? noGapMargins,
-            undefined,
-            record.viewport,
-          );
+          this.writeStyle(record, style, record.viewport);
         if (input.text != null) this.updateMeasurement(record, record.input, false, false);
       }
       if (this.changed) this.calculate(viewport);
@@ -477,7 +435,7 @@ export class FlexLayoutTree {
       // Inherited Object.prototype fields can change any style lookup without
       // changing an own property. Rewrite every style; Yoga ignores equal ones.
       const polluted = !hasOnlyBuiltinObjectPrototypeFields();
-      const root = this.visit(input, noGapMargins, { ...viewport }, polluted, !!options.remeasure);
+      const root = this.visit(input, { ...viewport }, polluted, !!options.remeasure);
       if (root.parent) {
         this.detach(root);
         this.full = true;
@@ -506,11 +464,11 @@ export class FlexLayoutTree {
     if (this.disposed) return;
     this.disposed = true;
     this.clear();
-    this.scratch.free();
+    Yoga.Node.destroy(this.scratch);
     Yoga.Config.destroy(this.config);
   }
 
-  private createNode(): Yoga.YogaNode {
+  private createNode(): YogaNode {
     const config = this.config;
     flexLayoutStatistics.nodes++;
     return Yoga.Node.createWithConfig(config);
@@ -518,7 +476,6 @@ export class FlexLayoutTree {
 
   private visit(
     input: LayoutInput,
-    gapMargins: GapMargins,
     viewport: { width: number; height: number } | undefined,
     polluted: boolean,
     remeasure: boolean,
@@ -537,11 +494,7 @@ export class FlexLayoutTree {
         index: 0,
         end: 0,
         hidden: false,
-        gapped: false,
         direct: [],
-        wrapped: [],
-        inShim: false,
-        percentages: [],
         measuring: false,
         measured: false,
       };
@@ -555,35 +508,14 @@ export class FlexLayoutTree {
     this.order.push(record);
     const { style } = input;
 
-    // Gap emulation reads the container's own style. It is validated on every
-    // pass, after the style itself, in the same order as a fresh tree.
-    const direction = String(style.flexDirection ?? "column");
-    const horizontal = direction.startsWith("row");
-    const authoredGap = style[horizontal ? "columnGap" : "rowGap"] ?? style.gap ?? 0;
-    const authoredCrossGap = style[horizontal ? "rowGap" : "columnGap"] ?? style.gap ?? 0;
-    const wrapping =
-      !!(authoredGap || authoredCrossGap) && style.flexWrap != null && style.flexWrap !== "nowrap";
-    const wrapped = wrapping && input.text == null;
-    record.gapped = !!(authoredGap || authoredCrossGap);
-    const container: WrappedGap | undefined = wrapped
-      ? {
-          gap: Number(authoredGap),
-          crossGap: Number(authoredCrossGap),
-          alignItems: style.alignItems,
-          justifyContent: style.justifyContent,
-        }
-      : undefined;
-
     if (
       polluted ||
       !record.yogaStyle ||
       !sameStyle(style, record.yogaStyle, notYogaKeys) ||
-      !sameGapMargins(record.gapMargins, gapMargins) ||
-      !sameWrappedGap(record.wrappedContainer, container) ||
       record.viewport?.width !== viewport?.width ||
       record.viewport?.height !== viewport?.height
     )
-      this.writeStyle(record, style, gapMargins, container, viewport);
+      this.writeStyle(record, style, viewport);
 
     if (input.text != null) {
       if (input.children.length)
@@ -593,24 +525,7 @@ export class FlexLayoutTree {
         );
       if (!this.measure)
         throw new RokuHostError("C04_TEXT_METRICS", "A real text-metric adapter must be supplied");
-    }
-    const gap = numeric(authoredGap, "gap");
-    if (gap < 0) throw new RokuHostError("C03_GAP", "Negative gaps are unsupported");
-    const crossGap = numeric(authoredCrossGap, "cross gap");
-    if (crossGap < 0) throw new RokuHostError("C03_GAP", "Negative gaps are unsupported");
-    if (
-      wrapping &&
-      (direction !== "row" ||
-        style.flexWrap !== "wrap" ||
-        (style.alignContent != null && style.alignContent !== "flex-start"))
-    )
-      throw new RokuHostError(
-        "C03_WRAP_GAP",
-        "This wrapped-gap direction/alignment requires a modern layout adapter",
-      );
-
-    if (input.text != null) {
-      this.setChildren(record, [], [], undefined);
+      this.setChildren(record, []);
       this.updateMeasurement(record, input, polluted, remeasure);
       return record;
     }
@@ -621,84 +536,21 @@ export class FlexLayoutTree {
       record.measureInputs = undefined;
       this.mark(record, true);
     }
-
-    const relative = input.children.filter(
-      (child) => child.style.position !== "absolute" && child.style.display !== "none",
+    this.setChildren(
+      record,
+      input.children.map((child) => this.visit(child, undefined, polluted, remeasure)),
     );
-    const last = relative[relative.length - 1];
-    const edge = horizontal
-      ? direction.endsWith("reverse")
-        ? "Left"
-        : "Right"
-      : direction.endsWith("reverse")
-        ? "Top"
-        : "Bottom";
-    const direct: LayoutRecord[] = [],
-      inner: LayoutRecord[] = [];
-    const percentages: WrappedPercentage[] = [];
-    for (const child of input.children) {
-      const childStyle = child.style;
-      if (wrapped && childStyle.position !== "absolute") {
-        const margins =
-          childStyle.display !== "none"
-            ? {
-                wrapped: true,
-                right: trailingMargin(childStyle, "Right") + gap,
-                bottom: trailingMargin(childStyle, "Bottom") + crossGap,
-              }
-            : hiddenWrappedMargins;
-        const childRecord = this.visit(child, margins, undefined, polluted, remeasure);
-        inner.push(childRecord);
-        for (const name of ["width", "minWidth", "maxWidth", "flexBasis"] as const) {
-          const value = childStyle[name];
-          if (typeof value === "string" && value.endsWith("%")) {
-            const previous = record.percentages.find(
-              (entry) => entry.child === childRecord && entry.name === name,
-            );
-            percentages.push({
-              child: childRecord,
-              name,
-              ratio: Number.parseFloat(value) / 100,
-              // A rewritten child style starts from its authored percentage again.
-              applied: childRecord.written === this.pass ? undefined : previous?.applied,
-            });
-          }
-        }
-      } else {
-        const margins =
-          !wrapped && gap && child !== last && relative.includes(child)
-            ? { edge: EDGES[edge], margin: trailingMargin(childStyle, edge) + gap }
-            : noGapMargins;
-        direct.push(this.visit(child, margins, undefined, polluted, remeasure));
-      }
-    }
-    record.percentages = percentages;
-    this.setChildren(record, direct, inner, container);
     return record;
   }
 
   /** Build a record's complete Yoga style on the reset scratch node. */
   private buildStyle(
     style: LayoutStyle,
-    gapMargins: GapMargins,
-    container: WrappedGap | undefined,
     viewport: { width: number; height: number } | undefined,
   ): void {
     const scratch = this.scratch;
     scratch.reset();
     applyStyle(scratch, style);
-    if (gapMargins.edge !== undefined) scratch.setMargin(gapMargins.edge, gapMargins.margin!);
-    if (gapMargins.right !== undefined) {
-      scratch.setMargin(Yoga.EDGE_RIGHT, gapMargins.right);
-      scratch.setMargin(Yoga.EDGE_BOTTOM, gapMargins.bottom!);
-    }
-    if (container) {
-      // The public node keeps its padding, border, bounds and clip; the shim
-      // row inside it carries the wrapping.
-      scratch.setFlexDirection(Yoga.FLEX_DIRECTION_COLUMN);
-      scratch.setAlignItems(Yoga.ALIGN_STRETCH);
-      scratch.setJustifyContent(Yoga.JUSTIFY_FLEX_START);
-    }
     if (viewport) {
       scratch.setWidth(viewport.width);
       scratch.setHeight(viewport.height);
@@ -708,17 +560,13 @@ export class FlexLayoutTree {
   private writeStyle(
     record: LayoutRecord,
     style: LayoutStyle,
-    gapMargins: GapMargins,
-    container: WrappedGap | undefined,
     viewport: { width: number; height: number } | undefined,
   ): void {
     // Copying a complete style marks the target dirty only when it differs
     // from the target's current style.
-    this.buildStyle(style, gapMargins, container, viewport);
+    this.buildStyle(style, viewport);
     record.node.copyStyle(this.scratch);
     record.yogaStyle = captureStyle(style, notYogaKeys);
-    record.gapMargins = gapMargins;
-    record.wrappedContainer = container;
     record.viewport = viewport;
     record.written = this.pass;
     const basis = style.flexBasis;
@@ -732,10 +580,6 @@ export class FlexLayoutTree {
       (basis != null && basis !== "auto") ||
       (typeof style.flex === "number" && style.flex > 0) ||
       record.percentage;
-    // The copied style holds authored wrapped percentages again.
-    if (record.parent)
-      for (const entry of record.parent.percentages)
-        if (entry.child === record) entry.applied = undefined;
     flexLayoutStatistics.styleWrites++;
     this.mark(record, true);
   }
@@ -747,7 +591,7 @@ export class FlexLayoutTree {
     remeasure: boolean,
   ): void {
     if (!record.measuring) {
-      record.node.setMeasureFunc((width, widthMode, height, heightMode) => {
+      setMeasureFunc(record.node, (width, widthMode, height, heightMode) => {
         const measure = this.measure;
         if (!measure)
           throw new RokuHostError(
@@ -803,72 +647,25 @@ export class FlexLayoutTree {
     }
   }
 
-  private setChildren(
-    record: LayoutRecord,
-    direct: LayoutRecord[],
-    wrapped: LayoutRecord[],
-    container: WrappedGap | undefined,
-  ): void {
-    const node = record.node;
-    if (container) {
-      let shim = record.shim;
-      if (!shim) {
-        shim = record.shim = this.createNode();
-        this.detachAll(record);
-        node.insertChild(shim, 0);
-        this.mark(record, true);
-      }
-      if (!sameWrappedGap(record.shimStyle, container)) {
-        const scratch = this.scratch;
-        scratch.reset();
-        scratch.setFlexDirection(Yoga.FLEX_DIRECTION_ROW);
-        scratch.setFlexWrap(Yoga.WRAP_WRAP);
-        scratch.setAlignSelf(Yoga.ALIGN_STRETCH);
-        if (container.alignItems != null)
-          scratch.setAlignItems(enumValue(ALIGNMENTS, container.alignItems, "alignItems"));
-        if (container.justifyContent != null)
-          scratch.setJustifyContent(enumValue(JUSTIFY, container.justifyContent, "justifyContent"));
-        // Internal content extends by one trailing gutter. Every real child owns
-        // a right/bottom gutter, and the negative outer margins remove the last
-        // gutter from the measured size. No product JSX wrapper is introduced.
-        scratch.setMargin(Yoga.EDGE_RIGHT, -container.gap);
-        scratch.setMargin(Yoga.EDGE_BOTTOM, -container.crossGap);
-        shim.copyStyle(scratch);
-        record.shimStyle = container;
-        this.mark(record, true);
-      }
-    } else if (record.shim) {
-      this.detachAll(record);
-      const shim = record.shim;
-      node.removeChild(shim);
-      shim.free();
-      record.shim = undefined;
-      record.shimStyle = undefined;
-      this.mark(record, true);
-    }
-    if (sameRecords(record.direct, direct) && sameRecords(record.wrapped, wrapped)) return;
+  private setChildren(record: LayoutRecord, direct: LayoutRecord[]): void {
+    if (sameRecords(record.direct, direct)) return;
     this.mark(record, false);
-    const offset = record.shim ? 1 : 0;
-    this.reconcile(record, node, record.direct, direct, offset, false);
-    if (record.shim) this.reconcile(record, record.shim, record.wrapped, wrapped, 0, true);
+    this.reconcile(record, record.direct, direct);
     record.direct = direct;
-    record.wrapped = wrapped;
   }
 
   /** Move Yoga children to `next` while keeping unchanged ones attached, so
    * their cached layouts survive. */
   private reconcile(
     record: LayoutRecord,
-    owner: Yoga.YogaNode,
     current: readonly LayoutRecord[],
     next: readonly LayoutRecord[],
-    offset: number,
-    inShim: boolean,
   ): void {
+    const owner = record.node;
     const wanted = new Set(next);
     const live = current.filter((child) => {
-      if (wanted.has(child) && child.parent === record && child.inShim === inShim) return true;
-      if (child.parent === record && child.inShim === inShim) {
+      if (wanted.has(child) && child.parent === record) return true;
+      if (child.parent === record) {
         owner.removeChild(child.node);
         child.parent = undefined;
       }
@@ -882,26 +679,18 @@ export class FlexLayoutTree {
         owner.removeChild(child.node);
         live.splice(existing, 1);
       } else if (child.parent) this.detach(child);
-      owner.insertChild(child.node, index + offset);
+      owner.insertChild(child.node, index);
       live.splice(index, 0, child);
       child.parent = record;
-      child.inShim = inShim;
     }
   }
 
   private detach(child: LayoutRecord): void {
     const parent = child.parent!;
-    const owner = child.inShim ? parent.shim! : parent.node;
-    owner.removeChild(child.node);
+    parent.node.removeChild(child.node);
     this.mark(parent, false);
-    if (child.inShim) parent.wrapped = parent.wrapped.filter((entry) => entry !== child);
-    else parent.direct = parent.direct.filter((entry) => entry !== child);
+    parent.direct = parent.direct.filter((entry) => entry !== child);
     child.parent = undefined;
-  }
-
-  private detachAll(record: LayoutRecord): void {
-    for (const child of record.direct) if (child.parent === record) this.detach(child);
-    for (const child of record.wrapped) if (child.parent === record) this.detach(child);
   }
 
   private sweep(): void {
@@ -915,12 +704,9 @@ export class FlexLayoutTree {
 
   private release(record: LayoutRecord): void {
     this.dirt.delete(record);
-    for (const node of record.shim ? [record.shim, record.node] : [record.node]) {
-      const parent = node.getParent();
-      if (parent) parent.removeChild(node);
-      node.free();
-    }
-    record.shim = undefined;
+    const parent = record.node.getParent();
+    if (parent) parent.removeChild(record.node);
+    Yoga.Node.destroy(record.node);
   }
 
   private clear(): void {
@@ -932,12 +718,9 @@ export class FlexLayoutTree {
     this.full = true;
     // Detach every child first so no freed node remains attached to an owner.
     for (const record of records) {
-      for (const child of record.wrapped)
-        if (child.parent === record) record.shim!.removeChild(child.node);
       for (const child of record.direct)
         if (child.parent === record) record.node.removeChild(child.node);
       record.direct = [];
-      record.wrapped = [];
     }
     for (const record of records) {
       record.parent = undefined;
@@ -994,7 +777,6 @@ export class FlexLayoutTree {
       record.hidden ||
       record.percentage ||
       record.uncached ||
-      record.inShim ||
       style.display === "none" ||
       style.aspectRatio != null ||
       !(rect.width === style.width && rect.height === style.height) ||
@@ -1003,10 +785,7 @@ export class FlexLayoutTree {
     )
       return false;
     if (style.position === "absolute")
-      return (
-        record.gapMargins === noGapMargins &&
-        !EDGE_SUFFIXES.some((suffix) => style[`margin${suffix}`] != null)
-      );
+      return !EDGE_SUFFIXES.some((suffix) => style[`margin${suffix}`] != null);
     if (
       Number(style.flexGrow) > 0 ||
       (style.flex != null && style.flex !== 0) ||
@@ -1015,10 +794,7 @@ export class FlexLayoutTree {
     )
       return false;
     for (let at: LayoutRecord | undefined = record; at; at = at.parent)
-      if (
-        at.input.style.alignSelf === "baseline" ||
-        (at !== record && at.input.style.alignItems === "baseline")
-      )
+      if (at.input.style.alignSelf === "baseline" || (at !== record && isBaselineLine(at)))
         return false;
     return !this.percentBelow(record);
   }
@@ -1107,15 +883,6 @@ export class FlexLayoutTree {
       flexLayoutScope.scopeRecords += scope.length;
       return scope;
     });
-    // A fresh tree starts every wrapped percentage from its authored value and
-    // converges from there. Starting from the previous values can settle on a
-    // different fixed point, so each calculation starts over.
-    for (const record of scopes.flat())
-      for (const entry of record.percentages)
-        if (entry.applied != null) {
-          entry.applied = undefined;
-          this.writeAuthoredStyle(entry.child);
-        }
     // Old Yoga reads a baseline from the layout state its descendants were last
     // left in, which depends on which of its earlier passes ran. Laying the nodes
     // a baseline comes from out again leaves the state a fresh tree has.
@@ -1146,14 +913,41 @@ export class FlexLayoutTree {
         for (const boundary of boundaries)
           // Old Yoga gives an absolute node its own size as the owner size.
           boundary.node.calculateLayout(
-            boundary.input.style.width as number,
-            boundary.input.style.height as number,
+            ownerSize(boundary.input.style.width),
+            ownerSize(boundary.input.style.height),
             Yoga.DIRECTION_LTR,
           );
       else this.root!.node.calculateLayout(viewport.width, viewport.height, Yoga.DIRECTION_LTR);
     };
+    // Yoga 2 gives a line that aligns items by baseline the cross size of a
+    // measuring pass that leaves the items' descent out, so a fresh tree can
+    // be shorter than its own items, and what the line keeps from earlier
+    // calculations changes the result. Every node of such a line is laid out
+    // from scratch, as in a fresh tree, and the line again from its previous
+    // result until it stops moving: ascent plus descent, the size CSS and
+    // Yoga 1 give. A percentage offset inside the line can feed its size back
+    // into its baseline, which the repetition settles. Only scopes with
+    // baseline alignment pay for any of this.
+    const lines: LayoutRecord[] = [];
+    for (const scope of scopes)
+      for (const record of scope)
+        if (!hidden.has(record) && isBaselineLine(record)) lines.push(record);
+    for (const line of lines)
+      for (let index = line.index; index < line.end; index++) {
+        const record = this.order[index];
+        if (!hidden.has(record) && (record === line || record.parent)) this.invalidate(record);
+      }
     solve();
-    this.convergeWrappedPercentages(solve, scopes.flat(), hidden);
+    if (lines.length) {
+      let previous = baselineGeometry(lines);
+      for (let pass = 0; pass < maxBaselinePasses; pass++) {
+        for (const line of lines) this.invalidate(line);
+        solve();
+        const next = baselineGeometry(lines);
+        if (sameGeometry(previous, next)) break;
+        previous = next;
+      }
+    }
     // A boundary's own size and position cannot have changed. Yoga's copy of
     // its position is not meaningful after a calculation that started there.
     for (const scope of scopes)
@@ -1173,10 +967,8 @@ export class FlexLayoutTree {
     // Zeroing also leaves a defined zero flex basis, which old Yoga keeps
     // even when the node is dirty. Detaching resets a node's whole layout.
     else if (record.hidden && record.parent) {
-      const owner = record.inShim ? record.parent.shim! : record.parent.node;
-      const index = record.inShim
-        ? record.parent.wrapped.indexOf(record)
-        : record.parent.direct.indexOf(record) + (record.parent.shim ? 1 : 0);
+      const owner = record.parent.node;
+      const index = record.parent.direct.indexOf(record);
       owner.removeChild(record.node);
       owner.insertChild(record.node, index);
     }
@@ -1200,7 +992,7 @@ export class FlexLayoutTree {
    */
   private baselineChild(record: LayoutRecord): LayoutRecord | undefined {
     let first: LayoutRecord | undefined;
-    for (const child of record.shim ? record.wrapped : record.direct) {
+    for (const child of record.direct) {
       if (child.input.style.position === "absolute") continue;
       if (this.alignedByBaseline(child)) return child;
       first ??= child;
@@ -1216,9 +1008,8 @@ export class FlexLayoutTree {
       return;
     }
     const layout = record.node.getComputedLayout();
-    const shim = record.inShim ? record.parent!.shim!.getComputedLayout() : undefined;
-    const x = layout.left + (shim?.left ?? 0),
-      y = layout.top + (shim?.top ?? 0);
+    const x = layout.left,
+      y = layout.top;
     const previous = record.rect;
     if (
       previous?.x !== x ||
@@ -1228,38 +1019,6 @@ export class FlexLayoutTree {
     ) {
       record.rect = { x, y, width: layout.width, height: layout.height };
       this.moved.add(record);
-    }
-  }
-
-  /** Percentages refer to the original content box, not the shim's extra
-   * trailing gutter. Resolve those constraints and recalculate to convergence. */
-  private convergeWrappedPercentages(
-    solve: () => void,
-    scope: readonly LayoutRecord[],
-    hidden: ReadonlySet<LayoutRecord>,
-  ): void {
-    const percentages = scope.flatMap((record) =>
-      hidden.has(record) ? [] : record.percentages.map((entry) => ({ entry, parent: record.node })),
-    );
-    for (let pass = 0; percentages.length; pass++) {
-      let changed = false;
-      for (const { entry, parent } of percentages) {
-        const width =
-          parent.getComputedWidth() -
-          parent.getComputedPadding(Yoga.EDGE_LEFT) -
-          parent.getComputedPadding(Yoga.EDGE_RIGHT) -
-          parent.getComputedBorder(Yoga.EDGE_LEFT) -
-          parent.getComputedBorder(Yoga.EDGE_RIGHT);
-        const value = Math.max(0, width * entry.ratio);
-        if (entry.applied != null && Math.abs(entry.applied - value) < 1e-5) continue;
-        entry.applied = value;
-        changed = true;
-        setWrappedPercentage(entry);
-      }
-      if (!changed) break;
-      if (pass >= 3)
-        throw new RokuHostError("C03_WRAP_GAP", "Wrapped percentage constraints did not converge");
-      solve();
     }
   }
 
@@ -1275,43 +1034,52 @@ export class FlexLayoutTree {
     // the same style back changes nothing but leaves the node dirty.
     this.scratch.reset();
     record.node.copyStyle(this.scratch);
-    this.writeAuthoredStyle(record);
-  }
-
-  /** Write the record's authored style, then any converged wrapped percentage. */
-  private writeAuthoredStyle(record: LayoutRecord): void {
-    this.buildStyle(
-      record.input.style,
-      record.gapMargins ?? noGapMargins,
-      record.wrappedContainer,
-      record.viewport,
-    );
+    this.buildStyle(record.input.style, record.viewport);
     record.node.copyStyle(this.scratch);
-    if (record.parent)
-      for (const entry of record.parent.percentages)
-        if (entry.child === record && entry.applied != null) setWrappedPercentage(entry);
   }
 }
 
-function setWrappedPercentage(entry: WrappedPercentage): void {
-  const node = entry.child.node,
-    value = entry.applied!;
-  if (entry.name === "width") node.setWidth(value);
-  else if (entry.name === "minWidth") node.setMinWidth(value);
-  else if (entry.name === "maxWidth") node.setMaxWidth(value);
-  else node.setFlexBasis(value);
+/** Whether Yoga lays this container out as a baseline line: from its own
+ * alignItems or any in-flow child's alignSelf, display:none children and
+ * overridden alignItems included. */
+function isBaselineLine(record: LayoutRecord): boolean {
+  return (
+    record.input.text == null &&
+    (record.input.style.alignItems === "baseline" ||
+      record.direct.some(
+        (child) =>
+          child.input.style.position !== "absolute" && child.input.style.alignSelf === "baseline",
+      ))
+  );
 }
 
-function sameWrappedGap(a: WrappedGap | undefined, b: WrappedGap | undefined): boolean {
-  return (
-    a === b ||
-    (!!a &&
-      !!b &&
-      a.gap === b.gap &&
-      a.crossGap === b.crossGap &&
-      Object.is(a.alignItems, b.alignItems) &&
-      Object.is(a.justifyContent, b.justifyContent))
-  );
+/** Calculations of baseline lines after the first; see FlexLayoutTree.calculate. */
+const maxBaselinePasses = 8;
+
+/** Each baseline line's size and its children's offsets, in order. */
+function baselineGeometry(lines: readonly LayoutRecord[]): number[] {
+  const values: number[] = [];
+  for (const line of lines) {
+    const layout = line.node.getComputedLayout();
+    values.push(layout.width, layout.height);
+    for (const child of line.direct) {
+      const offset = child.node.getComputedLayout();
+      values.push(offset.left, offset.top);
+    }
+  }
+  return values;
+}
+
+function sameGeometry(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index++)
+    if (!(Math.abs(a[index] - b[index]) < 1e-6)) return false;
+  return true;
+}
+
+/** An absolute boundary's own size as the owner size of its calculation. */
+function ownerSize(value: unknown): number {
+  return typeof value === "number" ? value : Number.NaN;
 }
 
 function sameRecords(a: readonly LayoutRecord[], b: readonly LayoutRecord[]): boolean {

@@ -525,13 +525,22 @@ describe("persistent flex layout", () => {
 
   it("lays out from the root when a fixed box sits under baseline alignment", () => {
     // A baseline-aligned row takes each item's position from its first
-    // child's baseline, so a box's contents can move the box itself.
-    const cases: readonly { row: LayoutStyle; box: LayoutStyle; boundary: boolean }[] = [
-      { row: { alignItems: "baseline" }, box: {}, boundary: false },
-      { row: {}, box: { alignSelf: "baseline" }, boundary: false },
-      { row: {}, box: {}, boundary: true },
+    // child's baseline, so a box's contents can move the box itself. Yoga
+    // sizes a row as a baseline line when any in-flow child aligns by
+    // baseline, so a sibling's alignment also keeps the box from being fixed.
+    const baseline: LayoutStyle = { alignSelf: "baseline" };
+    const cases: readonly {
+      row: LayoutStyle;
+      box: LayoutStyle;
+      other: LayoutStyle;
+      boundary: boolean;
+    }[] = [
+      { row: { alignItems: "baseline" }, box: {}, other: baseline, boundary: false },
+      { row: {}, box: { alignSelf: "baseline" }, other: baseline, boundary: false },
+      { row: {}, box: {}, other: baseline, boundary: false },
+      { row: {}, box: {}, other: {}, boundary: true },
     ];
-    for (const { row, box: boxStyle, boundary } of cases) {
+    for (const { row, box: boxStyle, other, boundary } of cases) {
       const tree = new FlexLayoutTree();
       const keys = { row: {}, box: {}, title: {}, other: {} };
       const measure: TextMeasure = (input) => ({
@@ -551,7 +560,7 @@ describe("persistent flex layout", () => {
                 style: { width: 90, height: 60, ...boxStyle },
                 children: [{ key: keys.title, style: {}, text: title, children: [] }],
               },
-              { key: keys.other, style: { alignSelf: "baseline" }, text: "a", children: [] },
+              { key: keys.other, style: other, text: "a", children: [] },
             ],
           },
         ],

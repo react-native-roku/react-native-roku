@@ -12,6 +12,18 @@ async function bundled(development: boolean): Promise<string> {
     format: "esm",
     platform: "neutral",
     packages: "external",
+    // The vendored Yoga build is third-party code, like the packages above.
+    plugins: [
+      {
+        name: "external-yoga",
+        setup(context) {
+          context.onResolve({ filter: /yogaAssembly\.mjs$/ }, (args) => ({
+            path: args.path,
+            external: true,
+          }));
+        },
+      },
+    ],
     logLevel: "silent",
     define: { __DEV__: JSON.stringify(development) },
   });

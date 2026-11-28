@@ -104,14 +104,9 @@ describe("P02 admitted flex layout (host evidence)", () => {
     expect(layout.get(card)).toEqual({ x: 0, y: 0, width: 180, height: 260 });
   });
 
-  it("refuses invalid metrics, unsupported wrapped gaps and dimensions rather than fabricating layout", () => {
+  it("refuses invalid metrics, negative gaps and dimensions rather than fabricating layout", () => {
     expect(() => calculateFlexLayout(node({}, [], "text"), viewport)).toThrow(/C04_TEXT_METRICS/);
-    expect(() =>
-      calculateFlexLayout(
-        node({ flexWrap: "wrap", alignContent: "space-between", gap: 8 }),
-        viewport,
-      ),
-    ).toThrow(/C03_WRAP_GAP/);
+    expect(() => calculateFlexLayout(node({ gap: -4 }), viewport)).toThrow(/C03_GAP/);
     expect(() => calculateFlexLayout(node({ width: "calc(100% - 20px)" }), viewport)).toThrow(
       /C03_LAYOUT_VALUE/,
     );
@@ -121,6 +116,21 @@ describe("P02 admitted flex layout (host evidence)", () => {
         height: 1,
       })),
     ).toThrow(/C04_TEXT_METRICS/);
+  });
+
+  it("wraps columns with gaps natively", () => {
+    const items = [0, 1, 2].map(() => node({ width: 40, height: 40 }));
+    const layout = calculateFlexLayout(
+      node({}, [
+        node({ height: 100, flexWrap: "wrap", alignContent: "space-between", gap: 10 }, items),
+      ]),
+      viewport,
+    );
+    expect(layout.get(items[0])).toEqual({ x: 0, y: 0, width: 40, height: 40 });
+    expect(layout.get(items[1])).toEqual({ x: 0, y: 50, width: 40, height: 40 });
+    // The second column follows the first after one column gap, and
+    // space-between puts it at the far edge of the stretched container.
+    expect(layout.get(items[2])).toEqual({ x: viewport.width - 40, y: 0, width: 40, height: 40 });
   });
 
   it("releases partially built layout trees after a rejected child and can continue rendering", () => {
