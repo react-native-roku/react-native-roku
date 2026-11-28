@@ -83,3 +83,30 @@ nodes (Yoga 3.2.1 does the same). The layout tree lays such a line out from
 scratch and again until it stops moving, which gives ascent plus descent, as
 Yoga 1.10 and CSS do, in fresh and incremental trees alike. Gaps are Yoga's own,
 so wrapped gaps work in every direction and alignment.
+
+## Launch freezes
+
+A Roku that stops starting developer channels (the channel comes to the
+foreground, compiles and never runs `Main` until a reboot) interrupted several
+device runs. `benchmarks/teardown.mjs` cycled channels from Home with Back exits
+and counted launches whose scene never appeared:
+
+| Condition                                                              | Launches | Froze |
+| ---------------------------------------------------------------------- | -------: | ----: |
+| React, plain, Solid and React with an earlier dispose; gaps 1.5, 0.5 s |      128 |     0 |
+| React, Perfetto off, after a reboot (three rounds)                     |       36 |     0 |
+| React, Perfetto enabled before each launch, recording session open     |       36 |     0 |
+| React, Perfetto enabled before each launch, nothing reading the trace  |       20 |     2 |
+
+The two freezes were launches 7 and 14: six launches after each reboot. Tracing
+enabled for a channel lasts until the Roku reboots, and ECP has no request that
+turns it off. Both cold-start freezes in the qualification runs came six launches
+after their traced A/B. The lab now enables tracing only for journeys that record
+it, and `compare.mjs` runs untraced steps first and reboots after the traced
+ones; with that order a whole qualification ran without a freeze.
+
+A React channel stays reported by ECP for about 1.2 s after Back, a plain
+SceneGraph channel for about 0.16 s: `Main` returns while the native tasks and
+the JavaScript runtime are still running, and with `backExitsScene` the host
+never disposes on Back. This did not cause freezes, but an orderly shutdown
+would let the channel end with nothing left for the Roku to stop.
