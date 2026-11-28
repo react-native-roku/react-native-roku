@@ -234,6 +234,16 @@ and the retry is listed.
   `hello-trace` fixture) also logs the host's startup phases.
 - `benchmarks/media` holds the video journey; see its README.
 
+Perfetto tracing (`--rk`) stays enabled for the developer channel until the Roku
+reboots; ECP has no request that turns it off. With tracing enabled and nothing
+reading the trace, the seventh launch never runs `Main`, and the Roku starts no
+channel until a reboot (reproduced twice in twenty launches; never with a
+recording session open or with tracing off). `lab.mjs` therefore enables tracing
+only for journeys that record their trace (`warm`, `holdout-timing`, the deep
+routes and the other traced replays), and `compare.mjs` runs every untraced step
+first and reboots after the traced ones. After tracing anything by hand, reboot
+before launching untraced channels.
+
 In a batch (`lab.mjs … --batch`) a fixture stays installed between launches and
 uploads only when its ZIP changes; `lab.mjs restore ROLLBACK_ZIP OUT` reinstalls
 the rollback once at the end and closes it rather than pressing Home. A rollback

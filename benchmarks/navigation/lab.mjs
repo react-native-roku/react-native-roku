@@ -75,6 +75,27 @@ export function installed(html, expected) {
  * reboot. The state file names the rollback and each ZIP the batch installed, so a
  * later launch accepts them as the installed channel. `lab.mjs restore` ends it.
  */
+/**
+ * Journeys that record a Perfetto trace of their launches. Enabling tracing for a channel
+ * lasts until the Roku reboots (there is no ECP request that turns it off), and with
+ * tracing enabled and nothing reading it, the seventh launch never runs Main: the Roku
+ * stops starting channels until a reboot (results/2026-11-28-yoga2). Tracing is enabled
+ * only for these.
+ */
+export function recordsTrace(scenario) {
+  return (
+    [
+      "warm",
+      "warm-fields",
+      "reversal",
+      "scrolling",
+      "holdout-timing",
+      "holdout-fields",
+      "holdout-startup",
+    ].includes(scenario) || scenario.startsWith("deep-")
+  );
+}
+
 /** Options the runner itself handles; suite.py rejects any it does not know. */
 const runnerOptions = [
   "--batch",
@@ -437,7 +458,7 @@ async function main() {
       save("reboot.json", JSON.stringify({ confirmed: true }));
     }
     const toolIndex = extra.indexOf("--rk");
-    if (toolIndex !== -1) {
+    if (toolIndex !== -1 && recordsTrace(scenario)) {
       assert.ok(extra[toolIndex + 1], "Missing rk executable");
       // `rk perfetto enable` is this one ECP request; starting the CLI took seconds.
       const response = await fetch(`http://${host}:8060/perfetto/enable/dev`, {

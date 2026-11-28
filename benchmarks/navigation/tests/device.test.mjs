@@ -11,6 +11,7 @@ import {
   batchStatePath,
   installed,
   journeyArgs,
+  recordsTrace,
   lease,
   readBatchState,
   recordBatchInstall,
@@ -300,4 +301,11 @@ test("the runner's own options never reach suite.py", () => {
     ]),
     ["--rk", "/bin/rk", "--processor", "/bin/tp", "--rounds", "600"],
   );
+});
+
+test("tracing is enabled only for journeys that read the trace", () => {
+  for (const scenario of ["warm", "holdout-timing", "deep-long"])
+    assert.equal(recordsTrace(scenario), true);
+  for (const scenario of ["images", "settings", "settings-storage", "clipping", "catalog", "cold"])
+    assert.equal(recordsTrace(scenario), false);
 });

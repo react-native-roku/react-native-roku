@@ -29,8 +29,8 @@ assert.ok(output && appArgs.length && host && password && directory, "See the he
 const gaps = option("gaps", "4,1,0").split(",").map(Number);
 const cycles = Number(option("cycles", "10")),
   dwell = Number(option("dwell", "2")),
-  // off | session: as the navigation lab traces a launch, enable Perfetto for the
-  // channel before each launch and keep a recording session open until it closes.
+  // off | enable | session: enable Perfetto for the channel before each launch, and
+  // with session also keep a recording session open until it closes (as the lab does).
   perfetto = option("perfetto", "off");
 const apps = appArgs.map((arg) => {
   const [label, zip] = arg.split("=");
@@ -112,6 +112,13 @@ try {
       for (let cycle = 1; cycle <= cycles; cycle++) {
         const record = { app: app.label, gap, cycle, at: new Date().toISOString().slice(11, 19) };
         let trace;
+        if (perfetto === "enable")
+          // Tracing enabled for the channel with nothing reading the trace.
+          record.perfettoEnable = (
+            await fetch(`http://${host}:8060/perfetto/enable/dev`, { method: "POST" }).catch(
+              () => ({ status: 0 }),
+            )
+          ).status;
         if (perfetto === "session") {
           record.perfettoEnable = (
             await fetch(`http://${host}:8060/perfetto/enable/dev`, { method: "POST" }).catch(

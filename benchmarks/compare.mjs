@@ -29,7 +29,7 @@ import {
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { buildFixtures, mediaOrigin } from "./fixtures.mjs";
-import { ensureHealthy } from "./navigation/deviceHealth.mjs";
+import { ensureHealthy, reboot } from "./navigation/deviceHealth.mjs";
 import { assertRestingChannel, identify, leasePath } from "./navigation/lab.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -261,61 +261,15 @@ async function main() {
         ["images", "images", "images"],
         ["settings", "settings", "settings"],
         ["storage", "settings-storage", "settings"],
-        ["deepLong", "deep-long", "catalog"],
       ]) {
-        const { code, dir } = await labRun(
+        const { code } = await labRun(
           scenario,
           join(fixtures, fixture, "fixture.zip"),
           "gate-" + scenario,
         );
         results[name] = code === 0;
-        if (name === "deepLong" && code === 0) {
-          const result = JSON.parse(
-            readFileSync(join(dir, "journey/direction-score.json"), "utf8"),
-          ).results;
-          results.deepLong =
-            result.detail?.title === "Mountain route 64" &&
-            result.back?.name === "catalog-card-63" &&
-            result.back?.offset === 2520;
-        }
       }
       return { passed: Object.values(results).every(Boolean), results };
-    });
-
-  if (!skip.has("ab"))
-    await timed("ab", async () => {
-      const runs = [];
-      let index = 0;
-      for (const [scenario, kind, order] of [
-        ["warm", "shelf", "CBBCCBBC"],
-        ["holdout-timing", "holdout", "CBBC"],
-      ])
-        for (const who of order) {
-          const zip = join(who === "C" ? fixtures : controlFixtures, kind, "react.zip");
-          const name = `ab-${String(++index).padStart(2, "0")}-${kind}-${who === "C" ? "candidate" : "control"}`;
-          const { code, dir } = await labRun(scenario, zip, name);
-          runs.push({ ...(code === 0 ? scoreRun(dir) : {}), name, kind, who, code });
-        }
-      const compare = (kind) => {
-        const pick = (who) =>
-          runs.filter(
-            (run) =>
-              run.kind === kind &&
-              run.who === who &&
-              run.median !== null &&
-              run.median !== undefined,
-          );
-        const c = pick("C"),
-          b = pick("B");
-        if (!c.length || !b.length) return { missing: true };
-        return {
-          candidateMedian: mean(c.map((run) => run.median)),
-          controlMedian: mean(b.map((run) => run.median)),
-          candidateP95: mean(c.map((run) => run.p95)),
-          controlP95: mean(b.map((run) => run.p95)),
-        };
-      };
-      return { shelf: compare("shelf"), holdout: compare("holdout"), runs };
     });
 
   if (!skip.has("startup"))
@@ -384,6 +338,63 @@ async function main() {
       }
     });
 
+  // Traced steps last. Perfetto tracing stays enabled for the channel until the Roku
+  // reboots, and with nothing reading the trace the seventh launch never runs Main, so
+  // every untraced launch comes first and a reboot clears tracing at the end.
+  if (!skip.has("ab"))
+    await timed("ab", async () => {
+      // The deep route is a gate, but it traces its launches, so it runs here.
+      const deep = await labRun(
+        "deep-long",
+        join(fixtures, "catalog", "fixture.zip"),
+        "gate-deep-long",
+      );
+      let deepLong = false;
+      if (deep.code === 0) {
+        const result = JSON.parse(
+          readFileSync(join(deep.dir, "journey/direction-score.json"), "utf8"),
+        ).results;
+        deepLong =
+          result.detail?.title === "Mountain route 64" &&
+          result.back?.name === "catalog-card-63" &&
+          result.back?.offset === 2520;
+      }
+      const runs = [];
+      let index = 0;
+      for (const [scenario, kind, order] of [
+        ["warm", "shelf", "CBBCCBBC"],
+        ["holdout-timing", "holdout", "CBBC"],
+      ])
+        for (const who of order) {
+          const zip = join(who === "C" ? fixtures : controlFixtures, kind, "react.zip");
+          const name = `ab-${String(++index).padStart(2, "0")}-${kind}-${who === "C" ? "candidate" : "control"}`;
+          const { code, dir } = await labRun(scenario, zip, name);
+          runs.push({ ...(code === 0 ? scoreRun(dir) : {}), name, kind, who, code });
+        }
+      const compare = (kind) => {
+        const pick = (who) =>
+          runs.filter(
+            (run) =>
+              run.kind === kind &&
+              run.who === who &&
+              run.median !== null &&
+              run.median !== undefined,
+          );
+        const c = pick("C"),
+          b = pick("B");
+        if (!c.length || !b.length) return { missing: true };
+        return {
+          candidateMedian: mean(c.map((run) => run.median)),
+          controlMedian: mean(b.map((run) => run.median)),
+          candidateP95: mean(c.map((run) => run.p95)),
+          controlP95: mean(b.map((run) => run.p95)),
+        };
+      };
+      return { deepLong, shelf: compare("shelf"), holdout: compare("holdout"), runs };
+    });
+
+  if (!skip.has("ab")) await timed("clear-tracing", async () => ({ rebooted: await reboot(host) }));
+
   await timed("restore", async () => ({
     code: await run(
       "node",
@@ -415,6 +426,7 @@ export function markdown(summary) {
         .join(", ")}), ${gates.seconds} s.`,
       "",
     );
+  if (ab && "deepLong" in ab) lines.push(`Deep route: ${ab.deepLong ? "pass" : "FAIL"}.`, "");
   if (ab?.shelf)
     lines.push(
       "| A/B | candidate median | control median | candidate p95 | control p95 |",
