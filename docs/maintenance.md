@@ -1,9 +1,9 @@
 # Maintaining react-native-roku
 
-This is an experimental package. Keep it independent of any application's
+Keep this package independent of any application's
 routes, server contracts, data policy and focus topology: the application owns
 those decisions, and this package owns the renderer and the native mechanics.
-The developer preview uses the MIT license.
+The package uses the MIT license.
 
 This guide is for working on the [package repository](https://github.com/react-native-roku/react-native-roku). Its commands
 (`pnpm setup:repo`, `pnpm check`, `pnpm test:*`) exist only in a clone of that
@@ -141,12 +141,14 @@ peer range that does not start there.
 ## Versions and releases
 
 The [stable release checklist](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/stable-release.md) lists the decisions and
-evidence that remain before a stable release.
+evidence for the first stable release.
 
-Before 1.0, a breaking change to a stable export bumps the minor version, and
-patch releases keep the documented behavior. Record changes in `CHANGELOG.md`.
+From 1.0, a breaking change to a stable export needs a major version, a minor
+version adds features (and may change experimental exports, with a changelog
+entry), and a patch version fixes bugs without changing documented behavior;
+see [API stability](api-stability.md). Record changes in `CHANGELOG.md`.
 Every build a consumer adopts gets its own version (use prerelease versions such
-as `0.3.0-alpha.1` between releases) and is packed from a clean commit:
+as `1.1.0-next.0` between releases) and is packed from a clean commit:
 
 ```sh
 pnpm release:prepare     # lists blockers; never publishes; refuses a dirty tree
@@ -167,9 +169,17 @@ vendor tarballs (such as Player) must refuse an archive that does not come from
 a clean, tagged commit. Published versions are immutable, and no maintenance
 command commits, tags, pushes or publishes on its own.
 
-Prerelease versions publish under the `next` npm dist-tag; other versions under
-`preview`. To release:
+Prerelease versions publish under the `next` npm dist-tag; stable versions under
+`latest`, the tag in `publishConfig.tag` and `distTag` in `config/release.json`.
+To release:
 
+0. For the first stable version, run `pnpm release:stable <version>` from a clean
+   checkout. It sets the version, `publishConfig.tag` (`latest`) and the
+   `qualified` phase, dates the changelog and replaces the
+   `react-native-roku@next` install commands in the docs. It refuses a dirty
+   tree, a prerelease, a version below 1.0 and a tree it has already prepared;
+   it does not write device evidence, commit or tag. Review and commit its
+   changes before step 1.
 1. Tag the reviewed commit `v<version>` and dispatch `release.yml` on that tag
    with the inputs blank. The job runs `pnpm check` against one packed archive,
    checks its provenance, uploads the tarball and lane evidence as
@@ -178,9 +188,9 @@ Prerelease versions publish under the `next` npm dist-tag; other versions under
    SHA-256 values from the run summary.
 2. Build the device app from that archive and pass the device checks (the
    navigation journey and the [physical clipping check](qualification.md#physical-roku-clipping)).
-3. For a stable version (1.0 or later), also set `phase` to `qualified` in
-   `config/release.json` (committed before the tag) and write the device
-   evidence from the receipts of step 2, from a clean checkout of the tagged
+3. For a stable version (1.0 or later), `config/release.json` must have
+   `phase: "qualified"` (committed before the tag; `release:stable` sets it) and
+   you write the device evidence from the receipts of step 2, from a clean checkout of the tagged
    commit and with the archive that `release:pack` made from it:
 
    ```sh

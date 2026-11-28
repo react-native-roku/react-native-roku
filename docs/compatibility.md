@@ -1,7 +1,8 @@
 # Compatibility contract
 
-This is an experimental platform package, not a general claim of React Native
-or third-party library compatibility. Supported versions are pinned in the
+This package implements a documented subset of React Native for Roku. It is not
+a general claim of React Native or third-party library compatibility, and what
+counts as stable is set in [API stability](api-stability.md). Supported versions are pinned in the
 manifest and lockfile. The adapter inventory is exported from `/build`; it is
 the source of truth for consumer bundlers and evidence tools.
 
@@ -21,8 +22,9 @@ remote timing, native networking/storage protection, codecs, DRM, audio routing,
 subtitle execution, or sustained device memory/performance. The upstream Hermes
 CLI in the test cohort lacks native Intl; the opt-in English profile now
 passes its expanded formatting, collation and date-method host contracts.
-Actual Roku hardware qualification is required before calling this production
-ready. RSG 2.0 beta availability and channel distribution are separate gates.
+Only the surfaces listed under [device evidence](#device-evidence) have run on
+a Roku; everything else is verified on the host only. RSG 2.0 beta availability
+and channel distribution are separate gates.
 
 `aria-describedby` resolves an ordered HTML-whitespace ID list from the same
 direct committed source snapshot as label relationships. It supplies the
@@ -61,14 +63,21 @@ last word matters.
 
 ## Device evidence
 
-The package is not device-qualified: every module in
+Device testing covers focus and navigation, images, settings storage, text
+display and the Back and exit behavior (typing was not tested), on one device: a Roku Ultra 4850X, firmware
+16.0.4, Roku OS 16.0.4, 1080p UI, SDK 2.19.1. It does not cover media
+playback, SVG, the router and the other surfaces named below, and it is not a
+per-module qualification: every module in
 [`compatibility/registry.json`](../compatibility/registry.json) keeps
-`device: "pending"`. What exists is a record of journeys that ran on one
-device, listed here and per API in the registry under `deviceJourneys`. The
-device was a Roku Ultra 4850X, firmware 16.0.4, Roku OS 16.0.4, 1080p UI,
-SDK 2.19.1. Each journey ran on builds of commits from the 0.3.0 development
-branches; none of them is a signed receipt for one release commit. The
-reports are in the repository, linked below.
+`device: "pending"`, and the journeys that ran are listed here and per API in
+the registry under `deviceJourneys`. The journeys below ran on builds of
+commits from the 0.3.0 development branches, so their reports are not a receipt
+for the release commit. A stable release is published only with a separate
+device evidence record, written by `pnpm release:device-evidence`, that names
+the release commit and archive and ties it to the starter smoke test, the
+navigation journeys and the physical clipping check; see
+[maintenance](maintenance.md#versions-and-releases). The reports are in the
+repository, linked below.
 
 | Area                        | What ran on the device                                                                                                                             | Report                                                                                                                                                                                                                                                                                                                                                          |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,7 +93,8 @@ These journeys exercise `View`, `Text`, `Pressable`, `Image`, `Modal`,
 `react-native-roku/react-native`, and the `AsyncStorage` default export. They
 use only the props and methods their fixtures use. Everything else is covered by
 host tests only, and the following have never run on a device: video and audio
-playback, SVG, Reanimated and worklets, Expo Router, safe-area insets,
+playback, SVG, Reanimated and worklets, the router and Expo Router (navigation
+history; the catalog's Back restoration above does not use them), safe-area insets,
 `expo-secure-store`, `expo-crypto`, physical text entry, spoken accessibility
 output and lower-tier hardware. An hour-long navigation soak (600 rounds,
 14,400 inputs) held React's mounted tree constant, SceneGraph nodes were

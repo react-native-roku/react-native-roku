@@ -284,7 +284,7 @@
     "tailwindcss": "3.4.19",
     "vitest": "4.1.12"
   },
-  "description": "Experimental React Native-compatible renderer and platform adapters for Roku SceneGraph.",
+  "description": "React Native-compatible renderer and platform adapters for Roku SceneGraph.",
   "license": "MIT",
   "publishConfig": {
     "access": "public",

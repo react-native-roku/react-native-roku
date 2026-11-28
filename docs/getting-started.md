@@ -6,7 +6,7 @@ TypeScript source and public build adapters and requires only its declared depen
 
 ## Create and run
 
-With the published preview, create a project directly from the registry.
+Create a project directly from the registry.
 
 ```sh
 npx --yes react-native-roku@next init my-roku-app
@@ -19,7 +19,7 @@ pnpm dev
 
 ### Test a specific archive
 
-To verify the exact package used in a release, download the developer-preview archive into an empty
+To verify the exact package used in a release, download the release archive into an empty
 directory. Compare its SHA-256 with the release record, then use the same steps
 as for an archive supplied for review.
 
@@ -435,7 +435,7 @@ with `SafeAreaProvider` and `useSafeAreaInsets`. See the
 [compatibility registry](../compatibility/registry.json) for exact tested
 combinations and outstanding execution environments.
 
-### Report a preview issue
+### Report an issue
 
 Start with the smallest shared JSX that reproduces the behavior in a fresh
 generated app. Include the dependency pins, archive SHA-256, minimal

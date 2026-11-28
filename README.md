@@ -1,13 +1,16 @@
 # react-native-roku
 
-Experimental, source-distributed React Native-compatible host for Roku SceneGraph
+A source-distributed React Native-compatible host for Roku SceneGraph
 (RSG 2.0 / Roku SDK 2.19.1). It renders React 19.2.8 through a custom reconciler,
 Yoga layout, native text metrics, and explicit platform adapters. It is not a
-complete React Native implementation.
+complete React Native implementation. The package follows semantic versioning:
+a stable export does not break within a major version (see
+[API stability](docs/api-stability.md)), and the adapters that have not run on a
+device are listed as experimental.
 
 ## Create your first Roku app
 
-Use Node 24.18.1 and pnpm 11.23.0. The preview starter includes a counter and a virtualized catalog you can navigate with a remote.
+Use Node 24.18.1 and pnpm 11.23.0. The starter includes a counter and a virtualized catalog you can navigate with a remote.
 
 ```sh
 npx --yes react-native-roku@next init my-roku-app
@@ -21,9 +24,9 @@ Edit `src/App.tsx` in the browser preview. Stop the preview and run `pnpm build`
 
 Moving an existing app from 0.2 or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md) for the behaviour changes.
 
-## What the preview supports
+## What it supports
 
-The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Physical navigation testing covers the Roku Ultra 4850X, including an hour-long, 14,400-input navigation soak with flat memory. Performance on lower-tier hardware, longer sessions, and spoken screen-reader output need further testing.
+The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Device testing so far is on one device, a Roku Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage, text, and Back and exit, including an hour-long, 14,400-input navigation soak with flat memory. Video and audio playback, SVG, Reanimated, Expo Router, safe-area insets, secure storage and physical text entry have only host tests. Lower-tier hardware, longer sessions, and spoken screen-reader output are not yet tested. [Device evidence](docs/compatibility.md#device-evidence) lists what ran and what did not.
 
 The public `rokuPlugin` from `react-native-roku/build/esbuild` owns platform
 resolution and pinned compatibility transforms. React code can extend
@@ -89,6 +92,6 @@ for the bounded support contract and release gates.
 
 See [maintenance](docs/maintenance.md) for the executable compatibility register,
 CI, packed consumer updates, development cleanup, device capture and
-release preparation. This developer preview uses the [MIT License](LICENSE).
+release preparation. The package is released under the [MIT License](LICENSE).
 
 See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.

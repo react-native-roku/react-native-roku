@@ -1,15 +1,18 @@
 # Stable release checklist
 
 This page lists what stands between the current branch and a stable release,
-as of November 27, 2026. The version, npm dist-tags, release phase, tags and
-publication are owner decisions; nothing here has been changed for them.
+as of November 28, 2026. The version, the release phase, tags and publication
+are owner decisions. The branch prepares everything else: the wording, the API
+classification and a script that applies the version-dependent changes in one
+step. It has not run that script, and nothing here has been published.
 
 ## Evidence on the release candidate
 
 - Host: `pnpm check:fast` (1,417 unit tests, including seeded fuzzing of
   focus confirmation order, unmount timing and FlatList windows),
   `pnpm test:consumer`, and `pnpm release:prepare` with the API classification
-  passing (64 exports: 9 stable, 36 experimental, 19 internal).
+  passing (64 exports: 16 stable, 29 experimental, 19 internal, after the
+  promotions listed below).
 - A first-time-user walkthrough from the packed archive: `init`, install,
   `doctor`, `typecheck`, `build`, the development preview, and a screen
   written only from the docs (Pressable grid with `tvFocusPresentation`,
@@ -26,41 +29,63 @@ publication are owner decisions; nothing here has been changed for them.
   refresh) failed once when the disk ran out and passed when rerun alone.
   Results: [commit path report](../benchmarks/navigation/results/2026-11-27-commit-path/README.md).
 
-## Decisions for the owner
+## Resolved on this branch
 
-1. **Version.** `build/release.mjs` treats any version from 1.0 as stable and
-   then requires `phase: "qualified"` in `config/release.json` plus
+- **API classes.** `./scene`, `./host`, `./application`, `./app-registry`,
+  `./system`, `./image` and `./testing/node` are stable, because generated
+  applications import several of them and stable exports already expose their
+  types. [API stability](api-stability.md) describes the 1.x promise. Still
+  experimental on purpose: the exports that have only host tests (media, SVG,
+  Reanimated, the routers, safe-area, secure storage, crypto) and the
+  custom-pipeline helpers. Stable `NativeRootOptions` still names types from
+  four experimental subpaths (`./services`, `./vector`, `./graphics`,
+  `./text-raster`); the stability page says so.
+- **Wording.** README.md, docs/maintenance.md, docs/compatibility.md,
+  docs/getting-started.md, docs/upgrading.md, AGENTS.md and the package
+  description no longer call the package an experimental developer preview.
+  The compatibility page says which surfaces have device evidence (focus and
+  navigation, images, settings storage, text display, Back and exit) and which
+  have none (video and audio, SVG, Reanimated, the routers, safe-area, secure
+  storage, crypto, physical text entry, spoken screen-reader output,
+  lower-tier hardware).
+- **Version-dependent edits.** `pnpm release:stable <version>` sets the version,
+  `publishConfig.tag` and `distTag` to `latest`, the `qualified` phase, the
+  dated changelog heading with a fresh `## Unreleased`, and replaces
+  `react-native-roku@next` in README.md, docs/getting-started.md and
+  docs/upgrading.md. Its tests run it on a copy and check that
+  `build/release.mjs` accepts the result except for the device evidence.
+- **Registry.** `compatibility/registry.json` keeps `device: "pending"` for
+  every module, and `pnpm check:compatibility` requires it: that field is a
+  per-module qualification, which the journeys above are not. Nothing in
+  `build/release.mjs` asks for it to change.
+
+## What remains for the owner
+
+1. **Choose the version and run the script.** `build/release.mjs` treats any
+   version from 1.0 as stable and then requires `phase: "qualified"` plus
    `release-evidence/device.json` naming the release commit and archive
-   SHA-256. Below 1.0, a non-prerelease version (for example 0.3.0) publishes
-   under `distTag` (`preview`).
-2. **Dist-tags.** `config/release.json` has `distTag: "preview"` and
-   `prereleaseDistTag: "next"`; `package.json` has `publishConfig.tag: "next"`,
-   which `release:check` requires to match the version's tag. npm currently has
-   `latest: 0.2.0-preview.3` and `preview: 0.2.0-preview.1`, and no `next`, so
-   `npx react-native-roku@next` in README.md, docs/getting-started.md and
-   docs/upgrading.md fails until something is published under `next`. For a
-   stable release on `latest`, change `distTag`, `publishConfig.tag` and those
-   commands (to the bare package name) together.
-3. **Device evidence for 1.0.** `release-evidence/` is ignored by git and
+   SHA-256. Run `pnpm release:stable <version>` from a clean tree, review the
+   diff and commit it. The script refuses a prerelease, a version below 1.0, a
+   dirty tree and a tree it has already prepared. The first stable version
+   publishes under `latest`; npm currently has `latest: 0.2.0-preview.3` and
+   `preview: 0.2.0-preview.1`, and no `next`.
+2. **Device evidence for 1.0.** `release-evidence/` is ignored by git and
    `pnpm release:device-evidence` writes `release-evidence/device.json` from
    the device checks of the exact release archive (smoke, navigation journeys,
    physical clipping check); see
    [maintenance](maintenance.md#versions-and-releases). The release workflow
-   takes the same file as its `device-evidence` input.
-4. **Wording and registry.** README.md ("Experimental … developer preview",
-   "preview starter"), docs/maintenance.md and the license line ("MIT for the
-   developer preview"), and docs/compatibility.md ("not device-qualified";
-   `device: "pending"` in `compatibility/registry.json`) describe a preview.
-   Update them in the same change as the phase.
-5. **Changelog.** Turn "Unreleased" into `## [<version>] - <date>`;
-   `release:prepare` requires the heading.
-6. **Release steps** in [maintenance](maintenance.md#versions-and-releases):
-   tag the reviewed commit, run `release.yml`, build the device app from that
+   takes the same file as its `device-evidence` input. The script sets the
+   `qualified` phase before this evidence exists, so `pnpm release:check` fails
+   until the evidence is written.
+3. **Tag.** Tag the reviewed commit `v<version>` and run `pnpm release:check`.
+4. **Run `release.yml`** on the tag, then build the device app from that
    archive, pass the navigation journey and the physical clipping check, then
    stage and approve. The clipping check passed on a development pack of this
    branch (archive `e80b70ed`, all 24 corner observations); the receipt the
    workflow takes must come from the tagged release archive, so it has to be
    run again on that archive.
+5. **Release notes.** Copy the known limitations below, and say that the
+   adapters listed as experimental are host-tested only.
 
 ## Known limitations to state in the release notes
 

@@ -2,7 +2,7 @@
 
 Read `docs/maintenance.md` for setup, checks, compatibility, update and release
 ownership. `docs/getting-started.md` owns consumer setup; `docs/compatibility.md`
-owns the experimental support boundary.
+owns the support boundary.
 See `docs/qualification.md` for the packed-consumer lanes and `docs/campaigns.md`
 before any device performance campaign.
 
@@ -19,7 +19,7 @@ before any device performance campaign.
   device with a build of the same commit.
 - Consumers adopt only versioned builds packed from a clean, tagged commit.
 - Write commits, comments and docs in plain language (see CONTRIBUTING.md).
-- The developer preview uses MIT. Repository visibility, release tags, pushes
+- The package uses MIT. Repository visibility, release tags, pushes
   and npm staging or publication require the owner's direction.
 
 Use [standalone testing](docs/standalone-testing.md) for package-owned benchmarks,

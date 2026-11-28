@@ -1,7 +1,7 @@
-# Upgrading to 0.3
+# Upgrading from 0.2 and 0.3.0-alpha.0
 
 This guide is for an app that runs on 0.2.x or on 0.3.0-alpha.0 and moves to the
-next 0.3 build. It lists what changes for application code and for the channel
+first stable release. It lists what changes for application code and for the channel
 you ship. The full list of changes is the [changelog](../CHANGELOG.md); the
 rules for what may change in a release are in [API stability](api-stability.md).
 Prereleases publish under the `next` npm tag.
@@ -117,4 +117,4 @@ Prereleases publish under the `next` npm tag.
 
 Compare the behaviour with the list above first. For a Roku result, include the
 model, firmware and archive SHA-256 in your report, as described in
-[getting started](getting-started.md#report-a-preview-issue).
+[getting started](getting-started.md#report-an-issue).
