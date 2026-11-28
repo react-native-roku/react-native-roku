@@ -1,0 +1,295 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
+import { packageRoot } from "./index.mjs";
+import { inspectRelease } from "./release.mjs";
+import { prepareStableRelease } from "../scripts/prepare-stable-release.mjs";
+
+const script = resolve(packageRoot, "scripts/prepare-stable-release.mjs");
+const copied = [
+  "package.json",
+  "compatibility",
+  "config",
+  "docs",
+  "LICENSE",
+  ".gitignore",
+  "README.md",
+  "CHANGELOG.md",
+];
+
+function git(root, ...args) {
+  const result = spawnSync(
+    "git",
+    ["-c", "user.name=Release test", "-c", "user.email=release@example.invalid", ...args],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim();
+}
+
+/** A committed copy of the files the script edits, in a fresh git repository. */
+function repository(edit) {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-stable-"));
+  for (const path of copied)
+    cpSync(resolve(packageRoot, path), resolve(root, path), { recursive: true });
+  edit?.(root);
+  git(root, "init", "-q");
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "Fixture");
+  return root;
+}
+
+const read = (root, path) => readFileSync(resolve(root, path), "utf8");
+const json = (root, path) => JSON.parse(read(root, path));
+const today = "2026-12-01";
+
+function withRepository(run, edit) {
+  const root = repository(edit);
+  try {
+    return run(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("prepares every field of a stable release", () =>
+  withRepository((root) => {
+    const before = {
+      manifest: json(root, "package.json"),
+      policy: json(root, "config/release.json"),
+      registry: read(root, "compatibility/registry.json"),
+      api: read(root, "compatibility/public-api.json"),
+      maintenance: read(root, "docs/maintenance.md"),
+    };
+    const result = prepareStableRelease(root, "1.0.0", { today });
+    assert.equal(result.version, "1.0.0");
+    assert.equal(result.previousVersion, before.manifest.version);
+    assert.deepEqual(result.changed, [
+      "package.json",
+      "config/release.json",
+      "CHANGELOG.md",
+      "README.md",
+      "docs/getting-started.md",
+      "docs/upgrading.md",
+    ]);
+
+    // package.json changes only the version and the publish tag.
+    const manifest = json(root, "package.json");
+    assert.equal(manifest.version, "1.0.0");
+    assert.equal(manifest.publishConfig.tag, "latest");
+    assert.deepEqual(
+      { ...manifest, version: null, publishConfig: { ...manifest.publishConfig, tag: null } },
+      {
+        ...before.manifest,
+        version: null,
+        publishConfig: { ...before.manifest.publishConfig, tag: null },
+      },
+    );
+
+    // The release policy is qualified and on latest; the rest is kept.
+    const policy = json(root, "config/release.json");
+    assert.equal(policy.phase, "qualified");
+    assert.equal(policy.distTag, "latest");
+    assert.equal(policy.prereleaseDistTag, before.policy.prereleaseDistTag);
+    assert.deepEqual(
+      { ...policy, phase: null, distTag: null },
+      { ...before.policy, phase: null, distTag: null },
+    );
+
+    // The changelog is dated, with a fresh empty Unreleased above it.
+    const changelog = read(root, "CHANGELOG.md");
+    assert.match(changelog, /^# Changelog\n\n## Unreleased\n\n## \[1\.0\.0\] - 2026-12-01\n\n/);
+    assert.equal(changelog.match(/^## Unreleased$/gm).length, 1);
+    assert.equal(changelog.match(/^## \[1\.0\.0\]/gm).length, 1);
+
+    // No install command names the next tag any more.
+    for (const path of ["README.md", "docs/getting-started.md", "docs/upgrading.md"]) {
+      assert.doesNotMatch(read(root, path), /react-native-roku@next/, path);
+      assert.ok(result.installCommands[path] >= 1, path);
+    }
+    assert.match(read(root, "README.md"), /npx --yes react-native-roku init my-roku-app/);
+    assert.match(read(root, "docs/getting-started.md"), /npm pack react-native-roku\s/);
+    assert.match(read(root, "docs/upgrading.md"), /pnpm add react-native-roku`/);
+
+    // Nothing else moved: no device qualification is invented.
+    assert.equal(read(root, "compatibility/registry.json"), before.registry);
+    assert.equal(read(root, "compatibility/public-api.json"), before.api);
+    assert.equal(read(root, "docs/maintenance.md"), before.maintenance);
+    assert.equal(
+      git(root, "status", "--porcelain").split("\n").length,
+      6,
+      "exactly the six edited files changed",
+    );
+  }));
+
+test("release.mjs accepts the result except for the device evidence", () =>
+  withRepository((root) => {
+    prepareStableRelease(root, "1.0.0", { today });
+    // The tree is dirty until the owner commits; that and the missing tag are
+    // the ordinary steps after the script.
+    assert.ok(inspectRelease(root).blockers.some((value) => value.includes("clean source tree")));
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "Prepare 1.0.0");
+    git(root, "tag", "v1.0.0");
+    const result = inspectRelease(root);
+    assert.deepEqual(result.blockers, [
+      "Stable release requires explicit qualified policy and source/artifact-attested device evidence",
+    ]);
+    assert.equal(result.distTag, "latest");
+    assert.equal(result.phase, "qualified");
+    assert.deepEqual(result.api.failures, []);
+
+    // With evidence for this commit and a different archive digest per release,
+    // the same tree is ready.
+    mkdirSync(resolve(root, "release-evidence"));
+    writeFileSync(
+      resolve(root, "release-evidence/device.json"),
+      JSON.stringify({
+        deviceQualified: true,
+        sourceCommit: git(root, "rev-parse", "HEAD"),
+        artifactSha256: "a".repeat(64),
+      }),
+    );
+    assert.deepEqual(inspectRelease(root).blockers, []);
+  }));
+
+test("a later stable version only changes what that version needs", () =>
+  withRepository((root) => {
+    prepareStableRelease(root, "1.2.3", { today });
+    const manifest = json(root, "package.json");
+    assert.equal(manifest.version, "1.2.3");
+    assert.match(read(root, "CHANGELOG.md"), /## Unreleased\n\n## \[1\.2\.3\] - 2026-12-01\n/);
+  }));
+
+test("refuses versions that are not stable", () =>
+  withRepository((root) => {
+    for (const version of ["1.0.0-rc.1", "1.0.0-next.0", "1.0", "v1.0.0", "1.0.0+build", "", "x"])
+      assert.throws(() => prepareStableRelease(root, version), /not a stable version/, version);
+    assert.throws(() => prepareStableRelease(root, undefined), /not a stable version/);
+    for (const version of ["0.3.0", "0.9.9"])
+      assert.throws(() => prepareStableRelease(root, version), /1\.0\.0 or later/, version);
+    assert.equal(git(root, "status", "--porcelain"), "");
+  }));
+
+test("refuses a dirty tree, including an untracked file", () =>
+  withRepository((root) => {
+    writeFileSync(resolve(root, "notes.txt"), "scratch\n");
+    assert.throws(
+      () => prepareStableRelease(root, "1.0.0"),
+      /uncommitted changes: \?\? notes\.txt/,
+    );
+    rmSync(resolve(root, "notes.txt"));
+    writeFileSync(resolve(root, "README.md"), `${read(root, "README.md")}\nedit\n`);
+    assert.throws(() => prepareStableRelease(root, "1.0.0"), /uncommitted changes: M README\.md/);
+    git(root, "checkout", "--", "README.md");
+    assert.equal(prepareStableRelease(root, "1.0.0", { today }).version, "1.0.0");
+  }));
+
+test("refuses to run twice", () =>
+  withRepository((root) => {
+    prepareStableRelease(root, "1.0.0", { today });
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "Prepare 1.0.0");
+    for (const version of ["1.0.0", "1.1.0"])
+      assert.throws(() => prepareStableRelease(root, version), /looks prepared/, version);
+    assert.equal(git(root, "status", "--porcelain"), "");
+  }));
+
+test("refuses the current or an older version", () =>
+  withRepository(
+    (root) => {
+      assert.throws(() => prepareStableRelease(root, "1.2.0"), /already has version 1\.2\.0/);
+      assert.throws(() => prepareStableRelease(root, "1.1.9"), /older than the current version/);
+      assert.equal(prepareStableRelease(root, "1.3.0", { today }).previousVersion, "1.2.0");
+    },
+    (root) =>
+      writeFileSync(
+        resolve(root, "package.json"),
+        read(root, "package.json").replace(/^(\s*"version": ")[^"]*/m, "$11.2.0"),
+      ),
+  ));
+
+test("a changelog entry for the version also counts as already prepared", () =>
+  withRepository(
+    (root) => {
+      assert.throws(() => prepareStableRelease(root, "1.0.0"), /CHANGELOG\.md already has/);
+    },
+    (root) =>
+      writeFileSync(
+        resolve(root, "CHANGELOG.md"),
+        `${read(root, "CHANGELOG.md")}\n## [1.0.0] - 2026-01-01\n`,
+      ),
+  ));
+
+test("writes nothing when a file is not in the expected state", () => {
+  const cases = [
+    [
+      "README.md",
+      (text) => text.replaceAll("react-native-roku@next", "react-native-roku"),
+      /README\.md has no react-native-roku@next/,
+    ],
+    [
+      "CHANGELOG.md",
+      (text) => text.replace("## Unreleased", "## Next"),
+      /no `## Unreleased` heading/,
+    ],
+    [
+      "config/release.json",
+      (text) => text.replace(/"distTag": "[^"]*",?/, ""),
+      /exactly one distTag/,
+    ],
+    [
+      "package.json",
+      (text) => text.replace(/"tag": "next"/, '"registry": "x"'),
+      /exactly one publishConfig\.tag/,
+    ],
+  ];
+  for (const [file, change, message] of cases)
+    withRepository(
+      (root) => {
+        assert.throws(() => prepareStableRelease(root, "1.0.0", { today }), message, file);
+        assert.equal(git(root, "status", "--porcelain"), "", `${file} left the tree unchanged`);
+      },
+      (root) => writeFileSync(resolve(root, file), change(read(root, file))),
+    );
+});
+
+test("the command line prints what changed and the next steps, or one error line", () =>
+  withRepository((root) => {
+    const run = (...args) =>
+      spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" });
+    const refused = run("1.0.0-rc.1");
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /^Error: .*not a stable version/);
+    assert.equal(run().status, 1);
+    assert.match(run("--help").stdout, /Usage: pnpm release:stable <version>/);
+
+    const done = run("1.0.0");
+    assert.equal(done.status, 0, done.stderr);
+    for (const text of [
+      "Prepared 1.0.0",
+      "package.json",
+      "config/release.json",
+      "phase qualified, distTag latest",
+      "react-native-roku@next -> react-native-roku",
+      "compatibility/registry.json",
+      "pnpm release:device-evidence",
+      "git tag v1.0.0",
+      "pnpm release:check",
+    ])
+      assert.ok(done.stdout.includes(text), text);
+    assert.match(done.stdout, /## \[1\.0\.0\] - \d{4}-\d{2}-\d{2}/);
+
+    const again = run("1.0.0");
+    assert.equal(again.status, 1);
+    assert.match(again.stderr, /uncommitted changes/);
+  }));
+
+test("a package.json script runs it", () => {
+  const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json")));
+  assert.equal(manifest.scripts["release:stable"], "node scripts/prepare-stable-release.mjs");
+  assert.equal(dirname(script), resolve(packageRoot, "scripts"));
+});
