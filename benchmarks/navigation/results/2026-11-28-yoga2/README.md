@@ -1,0 +1,85 @@
+# Yoga 2.0.1 layout, November 28, 2026
+
+Roku Ultra 4850X, Roku OS 16.0.4, SDK 2.19.1. The candidate is `perf/yoga2`
+(Yoga 2.0.1's asm.js build vendored as `src/layout/yogaAssembly.mjs`, native
+gaps, baseline lines laid out until they settle); the control is release
+candidate `8a90777` (Yoga 1.10 from `yoga-layout-prebuilt`). Raw results are
+outside the repository, in `.local/yoga2-20261128/` of the campaign checkout.
+
+## Bundle and memory
+
+| Starter           | Shipped JavaScript | Layout heap reserved |
+| ----------------- | -----------------: | -------------------: |
+| Release candidate |             902 KB |              128 MiB |
+| Yoga 2.0.1        |             691 KB |               16 MiB |
+
+The 2018 nbind build of Yoga was 885 KB of the 1.8 MB unminified application
+bundle, about 350 KB minified. The reserved heap is Hermes' external memory at
+host ready (`hermes_externalBytes` 134,221,828 against 16,781,455).
+
+## Cold start
+
+Two alternating blocks of six launches of each starter from Home, each closed
+with Back (medians):
+
+| Measure                                  | Release candidate | Yoga 2.0.1 |
+| ---------------------------------------- | ----------------: | ---------: |
+| `AppLaunchComplete` (Roku's launch time) |          5,449 ms |   2,921 ms |
+| `AppLaunchChainComplete`                 |          3,930 ms |   1,644 ms |
+| `Main` to `RNR_HOST_READY`               |          5,187 ms |   2,680 ms |
+
+Startup phases of the Yoga 2 starter (fourteen launches built with the markers
+that `RNR_STARTUP_TRACE=1` now adds; milliseconds from host creation):
+
+| Phase                                              |       Median |
+| -------------------------------------------------- | -----------: |
+| Yoga's asm.js module loads                         | −702 to −460 |
+| Services, device facts query, mount begins         |      0 → 121 |
+| Native root and web runtime                        |    121 → 254 |
+| React's first render (`root.render`)               |    258 → 679 |
+| First commit applied (layout, text, native writes) |   679 → 1406 |
+
+The device facts query takes about 30 ms, so starting it in parallel with the
+mount saved 8 ms and was dropped. The first commit (727 ms), the first render
+(420 ms) and module evaluation before the host (about 700 ms, Yoga 240 ms of it)
+are the remaining startup work.
+
+## Focus moves
+
+Lab A/B against the release candidate's own fixtures, shelf eight launches and
+holdout four, alternating C B B C (key-down to completed swap, medians of
+per-launch medians and p95s):
+
+| Screen                  | Release candidate | Yoga 2.0.1 |
+| ----------------------- | ----------------: | ---------: |
+| Shelf, median           |           6.37 ms |    6.45 ms |
+| Holdout, median         |           8.88 ms |    8.73 ms |
+| Holdout, p95 (new rows) |          156.8 ms |   144.7 ms |
+
+The holdout's slowest move, which mounts new FlatList rows, is 12 ms faster. The
+other differences are within launch-to-launch variation.
+
+## Residency soak
+
+600 rounds of the public catalog's mixed navigation (14,400 inputs) completed in
+37.8 minutes. Resident memory rose from 47 MiB to 74 MiB in the first 50 rounds
+and stayed between 77.0 and 77.6 MiB to the end; SceneGraph nodes were reclaimed
+in cycles and 32 cards stayed mounted. The release candidate's soak of the same
+600 rounds took 51 minutes and settled near 218 MiB.
+
+## Gates, clipping and video
+
+All five device gates passed (smoke, image catalog, settings, saved settings
+across cold launches, the 64-card deep route). The physical clipping check
+passed all 24 paired corner observations on the Yoga 2 runtime. The new video
+journey (`benchmarks/media`) passed all 32 steps for HLS and MP4. `pnpm check`,
+including every packed qualification lane, passed.
+
+## Layout differences
+
+Yoga 2 sizes a line aligned by baseline from a pass that leaves the items'
+descent out, and its result depends on what earlier calculations left in the
+nodes (Yoga 3.2.1 does the same). The layout tree lays such a line out from
+scratch and again until it stops moving, which gives ascent plus descent, as
+Yoga 1.10 and CSS do, in fresh and incremental trees alike. Gaps are Yoga's own,
+so wrapped gaps work in every direction and alignment.
