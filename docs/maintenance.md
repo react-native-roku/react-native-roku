@@ -98,6 +98,18 @@ or internal, with its audience, contract document and a one-line summary.
 deprecations work. An export without a classification, or a classification for
 an export that no longer exists, fails package checks.
 
+## Bundle size and module side effects
+
+`package.json` declares `sideEffects`, so bundlers leave out the modules an app
+does not use: the starter's program is about 640 KB, not the 712 KB it is with
+every module of the `react-native` barrel. Only files listed there may do work
+on import that something else relies on (today the Intl polyfill entry). A new
+module that registers, patches a global or installs a polyfill when imported
+must be added to the list, or a bundle can silently drop it. Code that every
+app mounts (`mountApplication`, the root, the alert host) should not import
+optional APIs; hand them over at first use instead, as `Alert.alert` does with
+its dialog.
+
 ## Optional Metro lanes
 
 `pnpm test:metro`, `pnpm test:metro-development` and `pnpm test:fast-refresh`
