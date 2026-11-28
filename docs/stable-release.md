@@ -114,12 +114,11 @@ step. It has not run that script, and nothing here has been published.
   launch produced it; `react-native-roku run` does not. The settings-storage
   timeouts were this. Saved values were correct in every run that reached the
   check ([stability report](../benchmarks/navigation/results/2026-11-28-stability/README.md)).
-- Cold start: the starter takes about 7.8 s on the Ultra before React first
-  renders, because Roku OS compiles the 2.1 MB unminified bundle at every
-  launch (a Solid channel of 121 KB: about 0.5 s). Minified builds fail on the
-  device (CommonJS interop getters return the wrong export), so they are not
-  used; finding that cause, or shipping Hermes bytecode in store packages, is
-  the way to a faster start.
+- Cold start: the starter takes about 5.6 s on the Ultra before React first
+  renders, because Roku OS compiles the bundle (about 0.9 MB minified) at every
+  launch (a Solid channel of 121 KB: about 0.5 s before `Main`). Shipping Hermes
+  bytecode in store packages, or a smaller bundle (Yoga's prebuilt build is
+  about a third of it), is the way to a faster start.
 
 ## Next performance work
 

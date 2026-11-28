@@ -137,11 +137,12 @@ The measurements are in the [exit behaviour report](https://github.com/react-nat
   (`react-native-roku run --reboot`, or Settings > System > Power > System
   restart). Measurements:
   [stability report](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-stability/README.md).
-- A cold launch of the starter took about 7.8 s on the Ultra before React
-  first rendered, about 5 s of it before `Main` ran, because Roku OS compiles
-  the app's JavaScript (2.1 MB, unminified) at every launch. Startup grows with
-  the bundle. Minified builds do not run on the device yet, so production
-  builds are not minified.
+- A cold launch of the starter took about 5.6 s on the Ultra before React
+  first rendered, 3.8 s of it before `Main` ran, because Roku OS compiles the
+  app's JavaScript (about 0.9 MB, minified) at every launch; startup grows with
+  the bundle. The engine gives `let` and `const` function scope, so device
+  builds lower them to `var` before packaging (custom pipelines call
+  `lowerBlockScoping`).
 
 ## Motion
 

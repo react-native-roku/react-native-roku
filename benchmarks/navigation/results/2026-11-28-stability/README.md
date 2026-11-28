@@ -80,17 +80,27 @@ time: the starter reached `RNR_HOST_READY` 7.3 s after `Main` started (median of
 five). The bundle is the React app module (Yoga's prebuilt build 603 KB, this
 package 579 KB, the React reconciler 409 KB of source), unminified.
 
-Minifying would cut the starter's JavaScript to 889 KB and its launch chain to
-about 3.8 s, but every minified build failed on the device: with the SDK's
-`--minify` (with or without its debug preset) the host stopped at startup with
-`P.width is not a function`, and with only this package's stage minified the
-app never drew. The same minified stage runs correctly under Node in the host
-harness, so the failure belongs to the SDK stage or the device's Hermes 0.12.
-The device console narrows it: `createContext is not a function (it is
-'19.2.8')`. The React module object's properties all returned React's last
-export, `version`, as if every getter that esbuild's CommonJS interop
-(`__copyProps`, `for (let key of …) … get: () => from[key]`) defines had
-captured the same loop variable. The unminified bundle uses the same helper and
-works, and the SDK's `hermesc` compiles both spellings to per-iteration scopes
-with `-block-scoping`, so the cause is not isolated. Production builds stay
-unminified.
+Minified builds first failed on the device. With the SDK's `--minify` the host
+stopped at startup with `P.width is not a function`; with only this package's
+stage minified, `createContext is not a function (it is '19.2.8')`. A probe
+injected into a working bundle settled it: on the Ultra, closures created in a
+loop all saw the loop variable's last value (`for (let i = 0; i < 3; i++)`
+closures returned 3, 3, 3), so the engine gives `let` and `const` function
+scope. The SDK rewrites loops that capture their variable, but only loops that
+sit directly in a statement list; a minifier makes the interop helper's loop
+the unbraced body of an `if` (every getter of `react` then returned its last
+export, `version`) and reuses a short name for `const` bindings in sibling
+blocks (the text layout's `P`), and neither was rewritten.
+
+The build now lowers `let` and `const` to `var` in the final bundle with
+Babel's block-scoping transform (renaming colliding bindings, wrapping loop
+bodies whose variable a closure captures), composing the source map, and
+production builds are minified. On the starter:
+
+| Build                      | JavaScript | Launch chain | `Main` to host ready |
+| -------------------------- | ---------: | -----------: | -------------------: |
+| Unminified (before)        |     2.1 MB |       5.11 s |               7.26 s |
+| Minified and lowered (now) |     0.9 MB |       3.84 s |               5.12 s |
+
+Medians of five and six launches; no render or host errors in the minified
+launches, and Back closed the app each time.

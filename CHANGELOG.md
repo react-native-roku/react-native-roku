@@ -182,6 +182,16 @@ text } }` moves a title with focus, and the highlight colors are read from the
 
 ### Changed
 
+- Production device builds are minified, and every device build has its
+  `let` and `const` lowered to function-scoped `var` (`lowerBlockScoping`,
+  exported from `react-native-roku/build/project` for custom SDK pipelines).
+  Roku's JavaScript engine gives `let` and `const` function scope, so
+  closures made in a loop shared one variable and minified code that reuses a
+  name in sibling blocks broke on the device; with both lowered, the starter's
+  JavaScript shrank from 2.1 MB to about 0.9 MB, and on a Roku Ultra the time
+  from `Main` starting to the host being ready fell from 7.3 s to 5.1 s
+  (Roku OS compiles the JavaScript at every launch). Source maps still decode
+  to the original sources.
 - Seven exports are now stable: `./scene`, `./host`, `./application`,
   `./app-registry`, `./system`, `./image` and `./testing/node`. Generated
   applications import several of them, and stable exports already expose their
