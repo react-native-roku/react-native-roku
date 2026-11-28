@@ -160,6 +160,21 @@ describe("SceneGraph JS animation execution", () => {
     cancelAnimation(value);
     expect(clock.callbacks.size).toBe(0);
   });
+  it("tells the delayed animation it was canceled while it was still waiting", () => {
+    const clock = new Clock(),
+      value = makeMutable(0, clock),
+      completions: unknown[] = [];
+    value.value = withDelay(
+      100,
+      withTiming(1, { duration: 100 }, (finished, current) =>
+        completions.push([finished, current]),
+      ),
+    );
+    clock.advance(40);
+    value.cancel();
+    expect(completions).toEqual([[false, 0]]);
+    expect(clock.callbacks.size).toBe(0);
+  });
   it("interpolates compatible dimensions and RGBA colors and preserves explicit extrapolation", () => {
     const clock = new Clock(),
       dimension = makeMutable("0%", clock),

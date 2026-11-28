@@ -24,35 +24,65 @@ import {
 export { makeMutable };
 export type { SharedValue };
 
+type EasingFunction = (value: number) => number;
+function bezier(x1: number, y1: number, x2: number, y2: number): EasingFunction {
+  if (![x1, y1, x2, y2].every(Number.isFinite) || x1 < 0 || x1 > 1 || x2 < 0 || x2 > 1)
+    throw new RokuHostError(
+      "C06_EASING",
+      "Bezier control points require finite values and x within [0,1]",
+    );
+  const sample = (t: number, a: number, b: number) =>
+    3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3;
+  return (value: number) => {
+    if (value <= 0 || value >= 1) return Math.max(0, Math.min(1, value));
+    let low = 0,
+      high = 1;
+    for (let i = 0; i < 24; i++) {
+      const middle = (low + high) / 2;
+      if (sample(middle, x1, x2) < value) low = middle;
+      else high = middle;
+    }
+    return sample((low + high) / 2, y1, y2);
+  };
+}
+const easeCurve = bezier(0.42, 0, 1, 1);
 export const Easing = Object.freeze({
+  step0: (value: number) => (value > 0 ? 1 : 0),
+  step1: (value: number) => (value >= 1 ? 1 : 0),
   linear: (value: number) => value,
-  ease: (value: number) => value * value * (3 - 2 * value),
+  ease: easeCurve,
   quad: (value: number) => value * value,
   cubic: (value: number) => value * value * value,
-  in: (easing: (value: number) => number) => easing,
-  out: (easing: (value: number) => number) => (value: number) => 1 - easing(1 - value),
-  inOut: (easing: (value: number) => number) => (value: number) =>
-    value < 0.5 ? easing(value * 2) / 2 : 1 - easing((1 - value) * 2) / 2,
-  bezier(x1: number, y1: number, x2: number, y2: number) {
-    if (![x1, y1, x2, y2].every(Number.isFinite) || x1 < 0 || x1 > 1 || x2 < 0 || x2 > 1)
-      throw new RokuHostError(
-        "C06_EASING",
-        "Bezier control points require finite values and x within [0,1]",
-      );
-    const sample = (t: number, a: number, b: number) =>
-      3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3;
-    return (value: number) => {
-      if (value <= 0 || value >= 1) return Math.max(0, Math.min(1, value));
-      let low = 0,
-        high = 1;
-      for (let i = 0; i < 24; i++) {
-        const middle = (low + high) / 2;
-        if (sample(middle, x1, x2) < value) low = middle;
-        else high = middle;
-      }
-      return sample((low + high) / 2, y1, y2);
-    };
+  poly: (n: number) => (value: number) => Math.pow(value, n),
+  sin: (value: number) => 1 - Math.cos((value * Math.PI) / 2),
+  circle: (value: number) => 1 - Math.sqrt(1 - value * value),
+  exp: (value: number) => Math.pow(2, 10 * (value - 1)),
+  elastic:
+    (bounciness = 1) =>
+    (value: number) =>
+      1 - Math.pow(Math.cos((value * Math.PI) / 2), 3) * Math.cos(value * bounciness * Math.PI),
+  back:
+    (overshoot = 1.70158) =>
+    (value: number) =>
+      value * value * ((overshoot + 1) * value - overshoot),
+  bounce(value: number) {
+    if (value < 1 / 2.75) return 7.5625 * value * value;
+    if (value < 2 / 2.75) {
+      const t = value - 1.5 / 2.75;
+      return 7.5625 * t * t + 0.75;
+    }
+    if (value < 2.5 / 2.75) {
+      const t = value - 2.25 / 2.75;
+      return 7.5625 * t * t + 0.9375;
+    }
+    const t = value - 2.625 / 2.75;
+    return 7.5625 * t * t + 0.984375;
   },
+  bezier,
+  in: (easing: EasingFunction) => easing,
+  out: (easing: EasingFunction) => (value: number) => 1 - easing(1 - value),
+  inOut: (easing: EasingFunction) => (value: number) =>
+    value < 0.5 ? easing(value * 2) / 2 : 1 - easing((1 - value) * 2) / 2,
 });
 export function withTiming(
   to: Animatable,
@@ -129,7 +159,8 @@ export function useDerivedValue<T extends Animatable>(
 function isTimingTarget(value: Animatable | Animation): Animatable {
   if (value && typeof value === "object" && "kind" in value) {
     const animation = value as Animation;
-    if (animation.kind === "timing") return animation.to;
+    if (animation.kind === "timing" || animation.kind === "spring") return animation.to;
+    if (animation.kind === "decay") return 0;
     if (animation.kind === "delay" || animation.kind === "repeat")
       return isTimingTarget(animation.animation);
     const last = animation.animations[animation.animations.length - 1];

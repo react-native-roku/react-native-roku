@@ -54,6 +54,11 @@ sections below give each change in full.
 - `FlatList` supports `onEndReached`, `onEndReachedThreshold`, `onStartReached` and
   `onStartReachedThreshold`, including for horizontal lists, `numColumns` and
   scrolls caused by focus, so paginated catalogs load more data.
+- `Animated.spring`, `decay`, `loop`, `delay`, `stagger` and `ValueXY` work
+  instead of throwing, `interpolate` accepts angle, unit and color output
+  ranges, and `Easing` gains `back`, `bounce`, `elastic`, `sin`, `circle`,
+  `exp`, `poly`, `step0` and `step1`. `Animated.timing` now lasts 500 ms by
+  default, uses React Native's ease-in-out curve and honors `delay`.
 - `react-native-roku add` adds Roku to an existing React Native or
   react-native-tvos app in place (`roku.config.json`, packages, `roku:*`
   scripts, ignored build output) and prints the next steps for the app's own

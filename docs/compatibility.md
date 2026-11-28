@@ -169,6 +169,23 @@ durations or composition admit a replacement. Retirement removes subscriptions
 before canceling work. These are JS host semantics, including effect replay;
 they do not establish upstream UI-thread scheduling or native presentation parity.
 
+`Animated` runs on this same JS runner and follows react-native 0.86's
+semantics. `timing` lasts 500 ms by default with `Easing.inOut(Easing.ease)`
+and honors `delay`. `spring` is the closed-form damped oscillator (`tension` and
+`friction`, `bounciness` and `speed`, or `stiffness`, `damping` and `mass`;
+`velocity`, `overshootClamping` and the two rest thresholds), and a spring that
+replaces a running spring keeps its speed. `decay`, `loop` (`iterations`,
+`resetBeforeIteration`), `delay`, `stagger`, `ValueXY` (timing, spring and decay
+move both axes), `Value.resetAnimation` and the `Easing` curves `back`,
+`bounce`, `elastic`, `sin`, `circle`, `exp`, `poly`, `step0` and `step1` exist.
+`interpolate` takes `easing`, `extrapolateLeft` and `extrapolateRight`, and
+string output ranges: units such as `'0deg'` to `'360deg'`, and colors, which
+come out as `rgba(r, g, b, a)`. `useNativeDriver` is accepted and ignored (it
+warns once), so nothing runs off the JS thread. Not supported: `toValue` or
+`delay` taking another Animated value to follow, `Animated.Color`, `modulo`,
+`diffClamp`, `forkEvent`, `useAnimatedValueXY` and `useAnimatedColor`. Frame
+timing on a device is unmeasured.
+
 ## Static raster assets
 
 Project builds prepare static PNG/JPEG and convert WebP to PNG. Metro preserves

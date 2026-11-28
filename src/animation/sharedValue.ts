@@ -1,9 +1,32 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
 import { animationClock, type AnimationClock } from "./clock";
+import { decayStep, springStep } from "./physics";
 
 export type Animatable = number | string;
+export interface SpringAnimation {
+  readonly kind: "spring";
+  readonly to: number;
+  readonly stiffness: number;
+  readonly damping: number;
+  readonly mass: number;
+  /** Initial velocity in units per second. */
+  readonly velocity: number;
+  readonly overshootClamping: boolean;
+  readonly restDisplacementThreshold: number;
+  readonly restSpeedThreshold: number;
+  readonly callback?: (finished: boolean, value: Animatable) => void;
+}
+export interface DecayAnimation {
+  readonly kind: "decay";
+  /** Initial velocity in units per millisecond. */
+  readonly velocity: number;
+  readonly deceleration: number;
+  readonly callback?: (finished: boolean, value: Animatable) => void;
+}
 export type Animation =
+  | SpringAnimation
+  | DecayAnimation
   | {
       readonly kind: "timing";
       readonly to: Animatable;
@@ -57,7 +80,7 @@ export function isAnimation(value: unknown): value is Animation {
     !!value &&
     typeof value === "object" &&
     "kind" in value &&
-    ["timing", "delay", "sequence", "repeat"].includes(String(value.kind))
+    ["timing", "spring", "decay", "delay", "sequence", "repeat"].includes(String(value.kind))
   );
 }
 function mix(from: Animatable, to: Animatable, progress: number): Animatable {
@@ -88,13 +111,20 @@ function mix(from: Animatable, to: Animatable, progress: number): Animatable {
     `Cannot interpolate ${String(from)} to ${String(to)}`,
   );
 }
-type Step = {
+/** One stage of a running animation. A step with an infinite duration (spring,
+ * decay) ends when its `sample` sets `settled`; `velocity` lets a replacement
+ * spring carry the motion over. */
+export type Step = {
   duration: number;
   sample: (elapsed: number) => Animatable;
   finish?: (finished: boolean, value: Animatable) => void;
-  target: Animatable;
+  readonly target: Animatable;
+  settled?: boolean;
+  velocity?: () => number;
 };
-function steps(animation: Animation, initial: Animatable): Step[] {
+function steps(animation: Animation, initial: Animatable, inherited?: number): Step[] {
+  if (animation.kind === "spring") return [springStep(animation, initial, inherited)];
+  if (animation.kind === "decay") return [decayStep(animation, initial)];
   if (animation.kind === "timing")
     return [
       {
@@ -109,11 +139,21 @@ function steps(animation: Animation, initial: Animatable): Step[] {
         finish: animation.callback,
       },
     ];
-  if (animation.kind === "delay")
+  if (animation.kind === "delay") {
+    const inner = steps(animation.animation, initial, inherited);
     return [
-      { duration: animation.duration, sample: () => initial, target: initial },
-      ...steps(animation.animation, initial),
+      {
+        duration: animation.duration,
+        sample: () => initial,
+        target: initial,
+        // Stopping during the wait still tells the animation that follows.
+        finish: (finished, value) => {
+          if (!finished) inner[0]?.finish?.(false, value);
+        },
+      },
+      ...inner,
     ];
+  }
   if (animation.kind === "sequence") {
     const result: Step[] = [];
     let current = initial;
@@ -134,7 +174,8 @@ export function makeMutable<T>(
   let current = initial,
     version = 0,
     generation = 0,
-    cancelRun: (() => void) | undefined;
+    cancelRun: (() => void) | undefined,
+    liveVelocity: (() => number) | undefined;
   const listeners = new Set<() => void>(),
     identified = new Map<number, (value: T) => void>();
   const publish = (value: T) => {
@@ -158,6 +199,10 @@ export function makeMutable<T>(
     },
     set value(value: T | Animation) {
       const request = ++generation;
+      // A spring that replaces a running spring keeps its speed.
+      const inherited =
+        isAnimation(value) && value.kind === "spring" ? liveVelocity?.() : undefined;
+      liveVelocity = undefined;
       const previous = cancelRun;
       cancelRun = undefined;
       previous?.();
@@ -175,7 +220,7 @@ export function makeMutable<T>(
         );
       const initialValue = current as Animatable,
         repeat = value.kind === "repeat" ? value : undefined;
-      let plan = steps(value, initialValue),
+      let plan = steps(value, initialValue, inherited),
         index = 0,
         cycle = 0,
         start = clock.now(),
@@ -199,53 +244,63 @@ export function makeMutable<T>(
         const now = clock.now();
         // A blocked JS turn catches up to time rather than stretching the animation indefinitely.
         let transitions = 0;
-        while (index < plan.length && now - start >= plan[index].duration) {
-          const step = plan[index++];
-          publish(step.target as T);
-          step.finish?.(true, step.target);
-          if (canceled) return;
-          start += step.duration;
-          if (
-            index === plan.length &&
-            repeat &&
-            (++cycle, repeat.count <= 0 || cycle < repeat.count)
+        for (;;) {
+          while (
+            index < plan.length &&
+            (plan[index].settled || now - start >= plan[index].duration)
           ) {
-            const target = repeat.reverse && cycle % 2 === 1 ? initialValue : originalTarget;
-            const base = repeat.animation;
-            if (repeat.reverse && base.kind !== "timing")
-              throw new RokuHostError(
-                "C06_ANIMATION_REPEAT",
-                "Reverse repetition requires a timing animation",
+            const step = plan[index++];
+            publish(step.target as T);
+            step.finish?.(true, step.target);
+            if (canceled) return;
+            start = Number.isFinite(step.duration) ? start + step.duration : now;
+            if (
+              index === plan.length &&
+              repeat &&
+              (++cycle, repeat.count <= 0 || cycle < repeat.count)
+            ) {
+              const target = repeat.reverse && cycle % 2 === 1 ? initialValue : originalTarget;
+              const base = repeat.animation;
+              if (repeat.reverse && base.kind !== "timing")
+                throw new RokuHostError(
+                  "C06_ANIMATION_REPEAT",
+                  "Reverse repetition requires a timing animation",
+                );
+              if (!repeat.reverse) publish(initialValue as T);
+              plan = steps(
+                repeat.reverse
+                  ? {
+                      ...(base as Extract<Animation, { kind: "timing" }>),
+                      to: target,
+                    }
+                  : base,
+                current as Animatable,
               );
-            if (!repeat.reverse) publish(initialValue as T);
-            plan = steps(
-              repeat.reverse
-                ? {
-                    ...(base as Extract<Animation, { kind: "timing" }>),
-                    to: target,
-                  }
-                : base,
-              current as Animatable,
-            );
-            index = 0;
+              index = 0;
+            }
+            if (++transitions > 10_000)
+              throw new RokuHostError(
+                "C06_ANIMATION_LOOP",
+                "Zero-duration infinite animation cannot make progress",
+              );
           }
-          if (++transitions > 10_000)
-            throw new RokuHostError(
-              "C06_ANIMATION_LOOP",
-              "Zero-duration infinite animation cannot make progress",
-            );
-        }
-        if (index === plan.length) {
-          canceled = true;
-          cancelRun = undefined;
-          repeat?.callback?.(true);
+          if (index === plan.length) {
+            canceled = true;
+            cancelRun = undefined;
+            liveVelocity = undefined;
+            repeat?.callback?.(true);
+            return;
+          }
+          const step = plan[index],
+            sample = step.sample(now - start) as T;
+          // A user easing function can replace/cancel this request while sampled.
+          if (canceled || request !== generation) return;
+          liveVelocity = step.velocity;
+          if (step.settled) continue;
+          publish(sample);
+          if (!canceled) frame = clock.request(tick);
           return;
         }
-        const sample = plan[index].sample(now - start) as T;
-        // A user easing function can replace/cancel this request while sampled.
-        if (canceled || request !== generation) return;
-        publish(sample);
-        if (!canceled) frame = clock.request(tick);
       };
       tick();
     },
@@ -276,6 +331,7 @@ export function makeMutable<T>(
     },
     cancel() {
       generation++;
+      liveVelocity = undefined;
       const cancel = cancelRun;
       cancelRun = undefined;
       cancel?.();

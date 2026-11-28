@@ -96,7 +96,12 @@
         "src/react-native/useAnimatedValue.test.ts",
         "src/react-native/scrollView.focusReveal.test.ts",
         "src/react-native/tvFocusGuide.test.ts",
-        "src/react-native/modal.focusReturn.test.ts"
+        "src/react-native/modal.focusReturn.test.ts",
+        "src/animation/legacyAnimated.test.ts",
+        "src/animation/legacyAnimated.physics.test.ts",
+        "src/animation/legacyAnimated.composition.test.ts",
+        "src/animation/interpolation.test.ts",
+        "src/animation/easing.test.ts"
       ],
       "scope": "React Native host subset, including committed RN/ARIA role/state/value/label semantics and English Audio Guide requests. TextInput publishes observed dialog edits, reconciles controlled formatting/rejection and fences reentrant or retired subscriptions; programmatic writes do not fabricate input changes. Observed editor selections reach onSelectionChange in UTF-16 offsets; SDK carets are collapsed and Canvas can observe ranges. Missing or retired observations do not infer a cursor; native ranges and programmatic selection remain unsupported. Keyboard.dismiss cancels the focused modal editor; keyboardDidHide requires an observed closure and follows accepted-text delivery. Missing/unshown/disposed closures do not fabricate hide, geometry or will/show events. Native accessibility traversal, speech completion/queue retirement, keyboard/focus/metrics/services require device qualification. AppRegistry registration only. Keyed vertical collections prioritize visible rows and batch offscreen additions with cancellable interaction-aware JS work; initialScrollIndex requires declared geometry and visible-position preservation respects its minimum index. Native scroll/performance remain device-pending. Authored ARIA current/invalid/popup state and explicit level/orientation/role descriptions reach committed host semantics and English focus/live requests. Native structural traversal and action delivery are not admitted by this metadata or speech profile."
     },
@@ -105,7 +110,7 @@
       "scope": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification."
     },
     "react-native-reanimated-subset": {
-      "tests": ["src/animation/animation.test.ts"],
+      "tests": ["src/animation/animation.test.ts", "src/animation/easing.test.ts"],
       "scope": "JavaScript-host animation subset; no native UI worklet thread."
     },
     "react-native-worklets-subset": {
@@ -476,10 +481,12 @@
             "ScrollView",
             "Text",
             "Value",
+            "ValueXY",
             "View",
             "add",
             "createAnimatedComponent",
             "decay",
+            "delay",
             "divide",
             "event",
             "loop",
@@ -487,6 +494,7 @@
             "parallel",
             "sequence",
             "spring",
+            "stagger",
             "subtract",
             "timing"
           ],
@@ -563,7 +571,25 @@
           "status": "partial"
         },
         "Easing": {
-          "members": ["bezier", "cubic", "ease", "in", "inOut", "linear", "out", "quad"],
+          "members": [
+            "back",
+            "bezier",
+            "bounce",
+            "circle",
+            "cubic",
+            "ease",
+            "elastic",
+            "exp",
+            "in",
+            "inOut",
+            "linear",
+            "out",
+            "poly",
+            "quad",
+            "sin",
+            "step0",
+            "step1"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -2074,7 +2100,25 @@
           "status": "partial"
         },
         "Easing": {
-          "members": ["bezier", "cubic", "ease", "in", "inOut", "linear", "out", "quad"],
+          "members": [
+            "back",
+            "bezier",
+            "bounce",
+            "circle",
+            "cubic",
+            "ease",
+            "elastic",
+            "exp",
+            "in",
+            "inOut",
+            "linear",
+            "out",
+            "poly",
+            "quad",
+            "sin",
+            "step0",
+            "step1"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"

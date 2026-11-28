@@ -15,6 +15,12 @@ function sameAnimationShape(left: Animation, right: Animation): boolean {
       const next = right as typeof left;
       return Object.is(left.to, next.to) && left.duration === next.duration;
     }
+    case "spring": {
+      const next = right as typeof left;
+      return Object.is(left.to, next.to) && left.stiffness === next.stiffness;
+    }
+    case "decay":
+      return left.velocity === (right as typeof left).velocity;
     case "delay": {
       const next = right as typeof left;
       return left.duration === next.duration && sameAnimationShape(left.animation, next.animation);
@@ -52,6 +58,9 @@ function animationFacade(read: () => Animation): Animation {
         callback: (finished, value) => current().callback?.(finished, value),
       };
     }
+    case "spring":
+    case "decay":
+      return initial;
     case "delay":
       return {
         kind: "delay",

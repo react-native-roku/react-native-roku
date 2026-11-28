@@ -1,6 +1,8 @@
 import { createElement, forwardRef, type ComponentType } from "react";
-import { makeMutable, type MutableValue } from "./sharedValue";
-import { Easing, interpolate, useAnimatedStyle, withTiming } from "./reanimated";
+import { makeMutable, type Animation, type MutableValue } from "./sharedValue";
+import { Easing, useAnimatedStyle, withDelay, withTiming } from "./reanimated";
+import { createInterpolation, type InterpolationConfig } from "./interpolation";
+import { springFromBouncinessAndSpeed, springFromTensionAndFriction } from "./springConfig";
 import { View, Text } from "../react-native/primitives";
 import { Image } from "../react-native/image";
 import { ScrollView } from "../react-native/scrollView";
@@ -9,31 +11,38 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 export { Easing };
 let listenerID = 0,
   warned = false;
-class AnimatedNode {
-  constructor(readonly read: () => number) {}
-  interpolate(config: {
-    inputRange: number[];
-    outputRange: number[];
-    extrapolate?: "extend" | "clamp" | "identity";
-  }) {
-    return new AnimatedNode(() =>
-      interpolate(this.read(), config.inputRange, config.outputRange, config.extrapolate),
-    );
+class AnimatedNode<T extends number | string = number> {
+  constructor(readonly read: () => T) {}
+  interpolate(config: InterpolationConfig<number>): AnimatedNode<number>;
+  interpolate(config: InterpolationConfig<string>): AnimatedNode<string>;
+  interpolate(config: InterpolationConfig): AnimatedNode<number | string> {
+    const map = createInterpolation(config);
+    return new AnimatedNode(() => {
+      const input = this.read();
+      if (typeof input !== "number")
+        throw new RokuHostError(
+          "C06_INTERPOLATE",
+          "Cannot interpolate an input which is not a number",
+        );
+      return map(input);
+    });
   }
-  __getValue(): number {
+  __getValue(): T {
     return this.read();
   }
 }
 export class Value extends AnimatedNode {
   readonly mutable: MutableValue<number>;
   private readonly offset: MutableValue<number>;
+  private readonly startingValue: number;
   private readonly listenerIDs = new Set<number>();
-  constructor(initial: number) {
+  constructor(initial: number, _config?: { useNativeDriver?: boolean }) {
     const value = makeMutable(initial),
       offset = makeMutable(0);
     super(() => value.value + offset.value);
     this.mutable = value;
     this.offset = offset;
+    this.startingValue = initial;
   }
   setValue(value: number): void {
     this.mutable.value = value;
@@ -53,6 +62,11 @@ export class Value extends AnimatedNode {
     this.mutable.cancel();
     callback?.(this.read());
   }
+  /** Stops any animation and puts the value back to what it was created with. */
+  resetAnimation(callback?: (value: number) => void): void {
+    this.stopAnimation(callback);
+    this.mutable.value = this.startingValue;
+  }
   addListener(callback: (event: { value: number }) => void): string {
     const id = ++listenerID;
     this.listenerIDs.add(id);
@@ -68,6 +82,81 @@ export class Value extends AnimatedNode {
   }
   removeAllListeners(): void {
     for (const id of this.listenerIDs) this.removeListener(String(id));
+  }
+}
+interface XY {
+  x: number;
+  y: number;
+}
+/** Two `Value`s moved together, as in React Native. */
+export class ValueXY {
+  readonly x: Value;
+  readonly y: Value;
+  private readonly listeners = new Map<string, [string, string]>();
+  constructor(initial: { x: number | Value; y: number | Value } = { x: 0, y: 0 }) {
+    const axis = (value: number | Value) => {
+      if (typeof value === "number") return new Value(value);
+      if (value instanceof Value) return value;
+      throw new RokuHostError(
+        "C06_ANIMATION_VALUE",
+        "ValueXY must be created from numbers or Animated.Value instances",
+      );
+    };
+    this.x = axis(initial.x);
+    this.y = axis(initial.y);
+  }
+  setValue(value: XY): void {
+    this.x.setValue(value.x);
+    this.y.setValue(value.y);
+  }
+  setOffset(offset: XY): void {
+    this.x.setOffset(offset.x);
+    this.y.setOffset(offset.y);
+  }
+  flattenOffset(): void {
+    this.x.flattenOffset();
+    this.y.flattenOffset();
+  }
+  extractOffset(): void {
+    this.x.extractOffset();
+    this.y.extractOffset();
+  }
+  __getValue(): XY {
+    return { x: this.x.__getValue(), y: this.y.__getValue() };
+  }
+  resetAnimation(callback?: (value: XY) => void): void {
+    this.x.resetAnimation();
+    this.y.resetAnimation();
+    callback?.(this.__getValue());
+  }
+  stopAnimation(callback?: (value: XY) => void): void {
+    this.x.stopAnimation();
+    this.y.stopAnimation();
+    callback?.(this.__getValue());
+  }
+  addListener(callback: (value: XY) => void): string {
+    const id = String(++listenerID),
+      joint = () => callback(this.__getValue());
+    this.listeners.set(id, [this.x.addListener(joint), this.y.addListener(joint)]);
+    return id;
+  }
+  removeListener(id: string): void {
+    const ids = this.listeners.get(id);
+    if (!ids) return;
+    this.x.removeListener(ids[0]);
+    this.y.removeListener(ids[1]);
+    this.listeners.delete(id);
+  }
+  removeAllListeners(): void {
+    this.x.removeAllListeners();
+    this.y.removeAllListeners();
+    this.listeners.clear();
+  }
+  getLayout(): { left: Value; top: Value } {
+    return { left: this.x, top: this.y };
+  }
+  getTranslateTransform(): [{ translateX: Value }, { translateY: Value }] {
+    return [{ translateX: this.x }, { translateY: this.y }];
   }
 }
 function resolve(value: unknown): unknown {
@@ -92,116 +181,281 @@ export interface CompositeAnimation {
   stop(): void;
   reset(): void;
 }
-function timing(
+type EndCallback = (result: { finished: boolean }) => void;
+interface DrivenConfig {
+  /** Accepted for upstream compatibility; the Roku JS executor always runs the animation. */
+  useNativeDriver?: boolean;
+  isInteraction?: boolean;
+  delay?: number;
+  onComplete?: EndCallback | null;
+}
+interface TimingConfig extends DrivenConfig {
+  toValue: number | XY;
+  duration?: number;
+  easing?: (value: number) => number;
+}
+interface SpringConfig extends DrivenConfig {
+  toValue: number | XY;
+  overshootClamping?: boolean;
+  restDisplacementThreshold?: number;
+  restSpeedThreshold?: number;
+  velocity?: number | XY;
+  bounciness?: number;
+  speed?: number;
+  tension?: number;
+  friction?: number;
+  stiffness?: number;
+  damping?: number;
+  mass?: number;
+}
+interface DecayConfig extends DrivenConfig {
+  velocity: number | XY;
+  deceleration?: number;
+}
+const defaultEasing = Easing.inOut(Easing.ease);
+const configError = (message: string): never => {
+  throw new RokuHostError("C06_ANIMATION_CONFIG", message);
+};
+function warnNativeDriver(config: DrivenConfig) {
+  if (config.useNativeDriver && !warned) {
+    warned = true;
+    console.warn(
+      "RNR_JS_ANIMATION_DRIVER",
+      "Native-thread animation performance is not qualified; using the Roku JS executor",
+    );
+  }
+}
+function target(toValue: unknown): number {
+  if (typeof toValue !== "number")
+    return configError(
+      "toValue must be a number; following another Animated value is not supported",
+    );
+  return toValue;
+}
+/** One value driven by one animation, with upstream's `delay`, `onComplete`,
+ * `stop` and `reset` behavior. */
+function driven(
   value: Value,
-  config: {
-    toValue: number;
-    duration?: number;
-    easing?: (value: number) => number;
-    useNativeDriver?: boolean;
-  },
+  config: DrivenConfig,
+  create: (done: (finished: boolean) => void) => Animation,
 ): CompositeAnimation {
-  let initial = value.mutable.value;
   return {
     start(callback) {
-      initial = value.mutable.value;
-      if (config.useNativeDriver && !warned) {
-        warned = true;
-        console.warn(
-          "RNR_JS_ANIMATION_DRIVER",
-          "Native-thread animation performance is not qualified; using the Roku JS executor",
-        );
-      }
-      value.mutable.value = withTiming(config.toValue, config, (finished) =>
-        callback?.({ finished }),
-      );
+      warnNativeDriver(config);
+      const report = (finished: boolean) => {
+        config.onComplete?.({ finished });
+        callback?.({ finished });
+      };
+      const animation = create(report);
+      value.mutable.value = config.delay ? withDelay(config.delay, animation) : animation;
     },
     stop() {
       value.stopAnimation();
     },
     reset() {
-      value.stopAnimation();
-      value.setValue(initial);
+      value.resetAnimation();
     },
   };
+}
+/** Animates both axes of a `ValueXY`, splitting `{x, y}` config entries. */
+function axes<C extends object>(
+  value: ValueXY,
+  config: C,
+  make: (axis: Value, config: C) => CompositeAnimation,
+): CompositeAnimation {
+  const configX = { ...config } as Record<string, unknown>,
+    configY = { ...config } as Record<string, unknown>;
+  for (const [key, item] of Object.entries(config)) {
+    if (item && typeof item === "object" && "x" in item && "y" in item) {
+      configX[key] = item.x;
+      configY[key] = item.y;
+    }
+  }
+  return parallel([make(value.x, configX as C), make(value.y, configY as C)], {
+    stopTogether: false,
+  });
+}
+function timing(value: Value | ValueXY, config: TimingConfig): CompositeAnimation {
+  if (value instanceof ValueXY) return axes(value, config, timing);
+  return driven(value, config, (done) => {
+    const to = target(config.toValue);
+    return withTiming(
+      to,
+      { duration: config.duration ?? 500, easing: config.easing ?? defaultEasing },
+      done,
+    );
+  });
+}
+function springFromConfig(config: SpringConfig, done: (finished: boolean) => void): Animation {
+  const physical =
+      config.stiffness !== undefined || config.damping !== undefined || config.mass !== undefined,
+    eased = config.bounciness !== undefined || config.speed !== undefined,
+    origami = config.tension !== undefined || config.friction !== undefined;
+  if (+physical + +eased + +origami > 1)
+    configError(
+      "You can define one of bounciness/speed, tension/friction, or stiffness/damping/mass, but not more than one",
+    );
+  let stiffness: number, damping: number, mass: number;
+  if (physical) {
+    stiffness = config.stiffness ?? 100;
+    damping = config.damping ?? 10;
+    mass = config.mass ?? 1;
+  } else {
+    const converted = eased
+      ? springFromBouncinessAndSpeed(config.bounciness ?? 8, config.speed ?? 12)
+      : springFromTensionAndFriction(config.tension ?? 40, config.friction ?? 7);
+    ({ stiffness, damping } = converted);
+    mass = 1;
+  }
+  if (!(stiffness > 0)) configError("Stiffness value must be greater than 0");
+  if (!(damping > 0)) configError("Damping value must be greater than 0");
+  if (!(mass > 0)) configError("Mass value must be greater than 0");
+  return {
+    kind: "spring",
+    to: target(config.toValue),
+    stiffness,
+    damping,
+    mass,
+    velocity: typeof config.velocity === "number" ? config.velocity : 0,
+    overshootClamping: config.overshootClamping ?? false,
+    restDisplacementThreshold: config.restDisplacementThreshold ?? 0.001,
+    restSpeedThreshold: config.restSpeedThreshold ?? 0.001,
+    callback: (finished) => done(finished),
+  };
+}
+function spring(value: Value | ValueXY, config: SpringConfig): CompositeAnimation {
+  if (value instanceof ValueXY) return axes(value, config, spring);
+  return driven(value, config, (done) => springFromConfig(config, done));
+}
+function decay(value: Value | ValueXY, config: DecayConfig): CompositeAnimation {
+  if (value instanceof ValueXY) return axes(value, config, decay);
+  return driven(value, config, (done) => {
+    const deceleration = config.deceleration ?? 0.998;
+    if (!(deceleration >= 0 && deceleration < 1))
+      configError("Decay deceleration must be at least 0 and less than 1");
+    if (typeof config.velocity !== "number") configError("Decay velocity must be a number");
+    return {
+      kind: "decay",
+      velocity: config.velocity as number,
+      deceleration,
+      callback: (finished) => done(finished),
+    };
+  });
 }
 function parallel(
   animations: CompositeAnimation[],
   options: { stopTogether?: boolean } = {},
 ): CompositeAnimation {
-  let active = false,
-    remaining = 0,
-    finished = true,
-    callback: ((result: { finished: boolean }) => void) | undefined;
-  const complete = (result: { finished: boolean }) => {
-    if (!active) return;
-    finished &&= result.finished;
-    if (!result.finished && options.stopTogether !== false) {
-      active = false;
-      animations.forEach((animation) => animation.stop());
-      callback?.({ finished: false });
-      return;
-    }
-    if (--remaining === 0) {
-      active = false;
-      callback?.({ finished });
-    }
-  };
-  return {
-    start(next) {
-      active = true;
-      remaining = animations.length;
-      finished = true;
-      callback = next;
-      if (!remaining) {
-        active = false;
-        next?.({ finished: true });
-      } else
-        animations.forEach((animation) => {
-          if (active) animation.start(complete);
+  const stopTogether = options.stopTogether !== false,
+    ended: boolean[] = [];
+  let doneCount = 0;
+  const result: CompositeAnimation = {
+    start(callback) {
+      if (doneCount === animations.length) {
+        callback?.({ finished: true });
+        return;
+      }
+      ended.length = 0;
+      animations.forEach((animation, index) => {
+        animation.start((end) => {
+          ended[index] = true;
+          doneCount++;
+          if (doneCount === animations.length) {
+            doneCount = 0;
+            callback?.(end);
+            return;
+          }
+          if (!end.finished && stopTogether) result.stop();
         });
+      });
     },
     stop() {
-      if (!active) return;
-      active = false;
-      animations.forEach((animation) => animation.stop());
-      callback?.({ finished: false });
+      animations.forEach((animation, index) => {
+        if (!ended[index]) animation.stop();
+        ended[index] = true;
+      });
     },
     reset() {
-      active = false;
-      animations.forEach((animation) => animation.reset());
+      animations.forEach((animation, index) => {
+        animation.reset();
+        ended[index] = false;
+        doneCount = 0;
+      });
+    },
+  };
+  return result;
+}
+function sequence(animations: CompositeAnimation[]): CompositeAnimation {
+  let current = 0;
+  return {
+    start(callback) {
+      const onComplete = (result: { finished: boolean }) => {
+        if (!result.finished) {
+          callback?.(result);
+          return;
+        }
+        if (++current === animations.length) {
+          // Starting again without a reset begins from the first animation.
+          current = 0;
+          callback?.(result);
+          return;
+        }
+        animations[current].start(onComplete);
+      };
+      if (!animations.length) callback?.({ finished: true });
+      else animations[current].start(onComplete);
+    },
+    stop() {
+      if (current < animations.length) animations[current].stop();
+    },
+    reset() {
+      animations.forEach((animation, index) => {
+        if (index <= current) animation.reset();
+      });
+      current = 0;
     },
   };
 }
-function sequence(animations: CompositeAnimation[]): CompositeAnimation {
-  let index = 0,
-    active = false,
-    callback: ((result: { finished: boolean }) => void) | undefined;
-  const next = (result: { finished: boolean }) => {
-    if (!active) return;
-    if (!result.finished || index === animations.length) {
-      active = false;
-      callback?.(result);
-      return;
-    }
-    animations[index++].start(next);
-  };
+/** Waits `time` milliseconds, then reports `{finished: true}`. */
+function delay(time: number): CompositeAnimation {
+  return timing(new Value(0), { toValue: 0, delay: time, duration: 0 });
+}
+/** Starts each animation `time` milliseconds after the one before it. */
+function stagger(time: number, animations: CompositeAnimation[]): CompositeAnimation {
+  return parallel(animations.map((animation, index) => sequence([delay(time * index), animation])));
+}
+/** Repeats `animation` `iterations` times (forever by default). */
+function loop(
+  animation: CompositeAnimation,
+  {
+    iterations = -1,
+    resetBeforeIteration = true,
+  }: { iterations?: number; resetBeforeIteration?: boolean } = {},
+): CompositeAnimation {
+  let isFinished = false,
+    iterationsSoFar = 0;
   return {
-    start(done) {
-      index = 0;
-      active = true;
-      callback = done;
-      next({ finished: true });
+    start(callback) {
+      const restart = (result: { finished: boolean } = { finished: true }): void => {
+        if (isFinished || iterationsSoFar === iterations || result.finished === false) {
+          callback?.(result);
+        } else {
+          iterationsSoFar++;
+          if (resetBeforeIteration) animation.reset();
+          animation.start(restart);
+        }
+      };
+      if (!animation || iterations === 0) callback?.({ finished: true });
+      else restart();
     },
     stop() {
-      if (!active) return;
-      active = false;
-      animations[index - 1]?.stop();
-      callback?.({ finished: false });
+      isFinished = true;
+      animation.stop();
     },
     reset() {
-      active = false;
-      animations.forEach((animation) => animation.reset());
+      iterationsSoFar = 0;
+      isFinished = false;
+      animation.reset();
     },
   };
 }
@@ -227,11 +481,9 @@ function event(mapping: unknown[], options: { listener?: (...args: unknown[]) =>
     options.listener?.(...values);
   };
 }
-const pending = (): never => {
-  throw new RokuHostError("C06_ANIMATION", "This legacy animation recipe needs a Roku executor");
-};
 export const Animated = Object.freeze({
   Value,
+  ValueXY,
   createAnimatedComponent,
   View: createAnimatedComponent(View),
   Text: createAnimatedComponent(Text),
@@ -249,7 +501,9 @@ export const Animated = Object.freeze({
       if (!y) throw new RokuHostError("C06_ANIMATION_VALUE", "Animated division by zero");
       return x / y;
     }),
-  spring: pending,
-  decay: pending,
-  loop: pending,
+  spring,
+  decay,
+  loop,
+  delay,
+  stagger,
 });
