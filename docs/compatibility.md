@@ -577,6 +577,23 @@ remain pending. See the upstream
 [batch configuration](https://reactnative.dev/docs/optimizing-flatlist-configuration)
 for the responsiveness/fill-rate tradeoff.
 
+`onEndReached({ distanceFromEnd })` and `onEndReachedThreshold` work as in
+React Native, so an infinite list can load its next page. The callback runs when
+the distance from the visible end to the content end is within the threshold
+(in viewport lengths, default 2), after the first layout, a scroll (including the
+scroll that moves focus into view), a content size change or new data. It runs
+once for a given content length, runs again after the data grows, and runs again
+after the list has been scrolled back beyond the threshold. Content shorter than
+the viewport reports a distance of 0. `onStartReached({ distanceFromStart })` and
+`onStartReachedThreshold` behave the same way at the start. Both work for
+horizontal lists, and with `numColumns` the distance is measured along the rows.
+An edge is reported only once the row there has a declared or measured length, so
+a list without `getItemLayout` waits until that row has mounted. One difference
+from React Native 0.86: when no threshold is given, this list uses the documented
+default of 2 viewport lengths, where the reference code checks only 2 points.
+Content with zero length never reports. These are host contracts; native scrolling
+is not qualified.
+
 `onViewableItemsChanged` and one `viewabilityConfig` form a bounded JavaScript
 profile. Known row metrics in the retained range determine viewability after
 commit: fully visible rows qualify regardless of the threshold, while partial

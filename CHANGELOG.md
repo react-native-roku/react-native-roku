@@ -51,6 +51,9 @@ sections below give each change in full.
 
 ### Added
 
+- `FlatList` supports `onEndReached`, `onEndReachedThreshold`, `onStartReached` and
+  `onStartReachedThreshold`, including for horizontal lists, `numColumns` and
+  scrolls caused by focus, so paginated catalogs load more data.
 - `react-native-roku add` adds Roku to an existing React Native or
   react-native-tvos app in place (`roku.config.json`, packages, `roku:*`
   scripts, ignored build output) and prints the next steps for the app's own
