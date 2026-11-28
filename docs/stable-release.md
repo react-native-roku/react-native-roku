@@ -56,7 +56,7 @@ publication are owner decisions; nothing here has been changed for them.
 ## Known limitations to state in the release notes
 
 - A focus move whose title comes from React state (no `tvFocusPresentation`
-  label) completes 17 to 22 ms after Solid on the measured shelf; the
+  label) completes 18 to 23 ms after Solid on the measured shelf; the
   highlight alone is presented early automatically.
 - Deferred focus handlers are grouped by a 2 ms window: handlers of one native
   event that arrive further apart render separately (correct, but not batched).

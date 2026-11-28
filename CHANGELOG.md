@@ -9,13 +9,14 @@ sections below give each change in full.
 
 - A focus key lights the new card in the first screen update. On the 24-card
   shelf that update went from about 34 ms to about 6.4 ms (Solid: 5.1 ms), and
-  with `tvFocusPresentation` the title arrives with it: 6.8 ms for a one-line
-  title, 8.9 ms for a title that wraps to three lines and 12.6 ms for a move
-  that scrolls the list (Solid on the same screen: 8.5, 15.9 and 13.0 ms).
+  with `tvFocusPresentation` the title arrives with it: 7.1 ms for a one-line
+  title, 9.0 ms for a title that wraps to three lines and 11.6 ms for a move
+  that scrolls the list (Solid on the same screen: 8.7, 16.2 and 13.8 ms).
 - On the independent holdout screen (a FlatList of image rows, no opt-in), a
-  focus move's complete state arrives at a median 9.4 ms per launch instead of
-  30.0 ms, because the highlight and the scroll now commit before React
-  renders.
+  focus move's complete state arrives at a median of 8 to 10 ms per launch
+  instead of 27 to 33 ms, because the highlight and the scroll now commit
+  before React renders. Its slowest move, which mounts new rows, is about 3 ms
+  later than before (about 159 ms).
 - The time from key-down to the completed swap after a move's last native
   update fell from 42.8 to 34.0 ms (median) on the 24-card shelf, and from
   120.4 to 30.3 ms (median) and 256.1 to 156.9 ms (p95) on the 48-row image

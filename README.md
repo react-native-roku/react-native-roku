@@ -56,9 +56,9 @@ without any code from you, when its `Pressable` style function only changes
 />
 ```
 
-On a Roku Ultra a 24-card shelf's moves completed in 6.8 ms for one-line
-titles and 8.9 ms for wrapping titles (Solid on the same screen: 8.5 and
-15.9 ms), 17 to 22 ms sooner than the same shelf without the title. [Conditions, fallbacks, how to check it
+On a Roku Ultra a 24-card shelf's moves completed in 7.1 ms for one-line
+titles and 9.0 ms for wrapping titles (Solid on the same screen: 8.7 and
+16.2 ms), 18 to 23 ms sooner than the same shelf without the title. [Conditions, fallbacks, how to check it
 and the measurements](docs/tv-focus-performance.md).
 
 ## Develop the package itself

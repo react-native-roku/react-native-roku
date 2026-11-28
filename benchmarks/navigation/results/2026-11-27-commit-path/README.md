@@ -130,3 +130,35 @@ React's tree held the same mounted cards and nodes at every checkpoint.
 SceneGraph nodes are reclaimed in waves. Resident memory levels off: the last
 checkpoint is 6.2% above round 50 (rule: within 10%), and rounds 80 to 100
 added 2.1 MiB.
+
+## Final build
+
+`94398e0` (archive `d413b7f9`): the merged build plus the scroll indicator in
+the early write (`255c2ed`). Rules: PLAN.md, 18:27 addendum. All gates passed,
+settings storage on its first try.
+
+Key to the swap after the move's last native apply, median of four launches
+(champion: the four launches alternated with the final build):
+
+| Holdout move              |    Final | Release candidate | Champion |
+| ------------------------- | -------: | ----------------: | -------: |
+| Route 4, the first scroll |    23 ms |           40.5 ms |    29 ms |
+| Route 6, mounts new rows  | 159.5 ms |            158 ms |   156 ms |
+| Routes 5, 7 and 8         | 8–9.5 ms |           7–10 ms | 28–38 ms |
+
+The Route 4 move now completes in two native applies. Every other move is
+within 1.5 ms of the release candidate, and the launch median is 9.6 ms
+against 9.4 ms; the shelf after the last commit is 33.2 ms against the
+champion's 33.3 ms. Accept. Against the champion, the holdout p95 (the Route 6
+move) is 3.2 ms later, 0.2 ms past the release candidate's 3 ms limit.
+
+Scorecard 6 on the same archive, four ABBA pairs:
+
+| `catalog-presented` moves | React median ms | Solid median ms | React − Solid |
+| ------------------------- | --------------: | --------------: | ------------: |
+| One-line                  |            7.14 |            8.69 |         −1.55 |
+| Wrapping                  |            9.00 |           16.16 |         −7.16 |
+| Scrolling                 |           11.60 |           13.84 |         −2.24 |
+
+Matched median gap per pair −2.4 to −4.4 ms; p95 gap per pair −3.0 to +3.5 ms.
+Plain `catalog` is 18 to 23 ms behind Solid.

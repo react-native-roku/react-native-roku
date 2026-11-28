@@ -174,11 +174,11 @@ version of the same screen is the control.
 
 | Moves                      | React with `tvFocusPresentation` | Solid (same screen) |
 | -------------------------- | -------------------------------: | ------------------: |
-| Title on one line          |                           6.8 ms |              8.5 ms |
-| Title wraps to three lines |                           8.9 ms |             15.9 ms |
-| Moves that scroll the list |                          12.6 ms |             13.0 ms |
+| Title on one line          |                           7.1 ms |              8.7 ms |
+| Title wraps to three lines |                           9.0 ms |             16.2 ms |
+| Moves that scroll the list |                          11.6 ms |             13.8 ms |
 
-The same screen without the title opt-in takes 17 to 22 ms longer per move,
+The same screen without the title opt-in takes 18 to 23 ms longer per move,
 because its title comes from state through React. The highlight alone is
 automatic and reaches the screen in about 6.4 ms.
 
