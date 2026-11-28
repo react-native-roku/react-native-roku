@@ -101,6 +101,7 @@ async function main() {
     );
   const out = resolve(output);
   mkdirSync(out, { recursive: false });
+  mkdirSync(join(out, "runs"));
   const rollbackZip = resolve(rollback);
   assertRestingChannel(identify(rollbackZip));
   const summary = {
