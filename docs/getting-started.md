@@ -433,6 +433,39 @@ with scalar children and inline scalar styles. The compiler checks the imported
 component and JSX shape before applying this reuse. It preserves evaluation of
 the current style and child expressions and honors `"use no memo"`.
 
+## Add Roku to an existing app
+
+In the root of a React Native or react-native-tvos app, run:
+
+```sh
+npx --yes react-native-roku@next add
+```
+
+`add` finds the app's `AppRegistry.registerComponent` entry (`index.js`,
+`index.tsx` or `src/index.*`) and uses its registration key, or `app.json`'s
+`name`, as the Roku app name; `app.json`'s `displayName` becomes the channel
+title. An Expo `registerRootComponent(App)` entry, or an app with only an `App`
+component, is built in component mode. Pass `--entry=<file>` or
+`--name=<AppName>` to choose. It then:
+
+- writes `roku.config.json`,
+- adds `react-native-roku`, the Roku SDK packages, `esbuild` and the Inter font
+  to `package.json`, with `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
+  scripts,
+- adds `.roku/` and `dist/roku-app*.zip` to `.gitignore`.
+
+It installs nothing, refuses to run twice and never replaces an existing
+dependency or script. Install with the app's own package manager (npm, Yarn,
+pnpm or Bun; `doctor` checks the one the project uses), then run
+`npm run roku:doctor` and `npm run roku:run`. The Roku build bundles with
+esbuild and never loads React Native itself: `react-native` imports resolve to
+this package, so the installed `react-native` (or `react-native-tvos`)
+dependency is left for the other platforms. Apps that rely on Babel plugins
+can set `"bundler": "metro"` (see [Metro](#existing-build-pipelines-and-metro)).
+
+The registration key must be a Roku app name: letters, digits or underscores,
+starting with a letter. React Native's own templates already use such names.
+
 ## Register an existing React application
 
 An app can use a familiar registration entry instead of a default export:

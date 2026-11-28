@@ -22,6 +22,25 @@ pnpm dev
 
 Edit `src/App.tsx` in the browser preview. Stop the preview and run `pnpm build` to create `dist/roku-app.zip`, or `pnpm run device` (with `ROKU_HOST` and `ROKU_DEV_PASSWORD` set) to build, sideload and launch it on a Roku in developer mode. Follow the [device setup and sideload guide](docs/getting-started.md).
 
+## Add Roku to an existing React Native app
+
+Run `add` in the root of a React Native or react-native-tvos app, with npm,
+Yarn, pnpm or Bun:
+
+```sh
+npx --yes react-native-roku@next add
+npm install
+npm run roku:run   # with ROKU_HOST and ROKU_DEV_PASSWORD set
+```
+
+It writes `roku.config.json` for the app's `AppRegistry` entry (or its root
+component), adds the Roku packages and `roku:dev`, `roku:build`, `roku:run` and
+`roku:doctor` scripts, and ignores the build output. It installs nothing and
+changes no existing value. The same source then builds for Roku: `react-native`
+imports resolve to this package, `Platform.OS` is `"roku"` and `Platform.isTV`
+is true, and files ending in `.roku.tsx` (then `.tv.tsx`) replace their shared
+versions. See [existing apps](docs/getting-started.md#add-roku-to-an-existing-app).
+
 Moving an existing app from 0.2 or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md) for the behaviour changes.
 
 ## What it supports

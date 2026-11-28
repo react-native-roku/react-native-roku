@@ -1,0 +1,150 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { addRokuToProject, nextSteps, planRokuAddition } from "./add.mjs";
+import { packageRoot } from "./index.mjs";
+
+const cli = resolve(packageRoot, "bin/react-native-roku.mjs");
+
+function app(files) {
+  const root = mkdtempSync(join(tmpdir(), "roku-add-"));
+  for (const [path, contents] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(
+      join(root, path),
+      typeof contents === "string" ? contents : JSON.stringify(contents, null, 2),
+    );
+  }
+  return root;
+}
+const reactNativeTemplate = {
+  "package.json": {
+    name: "MyTVApp",
+    version: "0.0.1",
+    private: true,
+    scripts: { start: "react-native start", "roku:dev": "custom" },
+    dependencies: { react: "19.2.8", "react-native": "npm:react-native-tvos@0.86.2-0" },
+    devDependencies: { esbuild: "0.27.0" },
+  },
+  "app.json": { name: "MyTVApp", displayName: "My TV App" },
+  "index.js":
+    "import { AppRegistry } from 'react-native';\nimport App from './App';\nimport { name as appName } from './app.json';\n\nAppRegistry.registerComponent(appName, () => App);\n",
+  "App.tsx": "export default function App() { return null; }\n",
+  ".gitignore": "node_modules/\n",
+  "package-lock.json": "{}",
+};
+
+test("add configures a React Native CLI app's AppRegistry entry and keeps existing values", (t) => {
+  const root = app(reactNativeTemplate);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const result = addRokuToProject(root, { packageSpecifier: "file:/tmp/rnr.tgz" });
+  assert.deepEqual(JSON.parse(readFileSync(join(root, "roku.config.json"), "utf8")), {
+    name: "MyTVApp",
+    displayName: "My TV App",
+    entry: "index.js",
+    entryMode: "registry",
+  });
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(manifest.dependencies["react-native-roku"], "file:/tmp/rnr.tgz");
+  assert.ok(manifest.dependencies["@roku-sdk/rsg-ts"]);
+  assert.ok(manifest.devDependencies["@roku-sdk/tooling"]);
+  // Existing values are never replaced.
+  assert.equal(manifest.devDependencies.esbuild, "0.27.0");
+  assert.equal(manifest.scripts["roku:dev"], "custom");
+  assert.equal(manifest.scripts["roku:run"], "react-native-roku run");
+  assert.equal(result.manager, "npm");
+  assert.match(
+    readFileSync(join(root, ".gitignore"), "utf8"),
+    /^node_modules\/\n\n# react-native-roku build output\n\.roku\/\ndist\/roku-app\*\.zip\n$/,
+  );
+  // A second add refuses instead of overwriting the configuration.
+  assert.throws(() => addRokuToProject(root), /already has a Roku configuration/);
+});
+
+test("add reads a literal registration key, and refuses one that cannot be a Roku name", (t) => {
+  const literal = app({
+    "package.json": { name: "x" },
+    "index.tsx": "AppRegistry.registerComponent('Catalog', () => App);",
+  });
+  const dashed = app({
+    "package.json": { name: "x" },
+    "index.js": 'AppRegistry.registerComponent("my-app", () => App);',
+  });
+  t.after(() => {
+    rmSync(literal, { recursive: true, force: true });
+    rmSync(dashed, { recursive: true, force: true });
+  });
+  assert.deepEqual(planRokuAddition(literal).config, {
+    name: "Catalog",
+    entry: "index.tsx",
+    entryMode: "registry",
+  });
+  assert.throws(() => planRokuAddition(dashed), /registers itself as "my-app"/);
+  assert.throws(
+    () => planRokuAddition(literal, { name: "Other" }),
+    /differs from the registration key "Catalog"/,
+  );
+});
+
+test("add builds an Expo root component, or a lone App component, in component mode", (t) => {
+  const expo = app({
+    "package.json": { name: "@acme/tv-guide", dependencies: { react: "19.1.0" } },
+    "index.ts":
+      "import { registerRootComponent } from 'expo';\nimport App from './src/App';\nregisterRootComponent(App);\n",
+    "src/App.tsx": "export default function App() { return null; }\n",
+    "metro.config.js": "module.exports = {};\n",
+  });
+  const lone = app({
+    "package.json": { name: "lone" },
+    "src/App.jsx": "export default () => null;",
+  });
+  t.after(() => {
+    rmSync(expo, { recursive: true, force: true });
+    rmSync(lone, { recursive: true, force: true });
+  });
+  const plan = planRokuAddition(expo);
+  assert.deepEqual(plan.config, { name: "TvGuide", entry: "src/App.tsx" });
+  assert.equal(plan.notes.length, 3);
+  assert.match(plan.notes.join("\n"), /registerRootComponent/);
+  assert.match(plan.notes.join("\n"), /React 19\.2\.8; this app uses 19\.1\.0/);
+  assert.match(plan.notes.join("\n"), /"bundler": "metro"/);
+  assert.deepEqual(planRokuAddition(lone).config, { name: "Lone", entry: "src/App.jsx" });
+});
+
+test("add explains what is missing outside an app", (t) => {
+  const empty = mkdtempSync(join(tmpdir(), "roku-add-empty-"));
+  const nothing = app({ "package.json": { name: "nothing" } });
+  t.after(() => {
+    rmSync(empty, { recursive: true, force: true });
+    rmSync(nothing, { recursive: true, force: true });
+  });
+  assert.throws(() => planRokuAddition(empty), /There is no package.json/);
+  assert.throws(() => planRokuAddition(nothing), /Pass --entry=<file>/);
+});
+
+test("next steps use the project's package manager", () => {
+  assert.match(nextSteps("npm").join("\n"), /npm install[\s\S]*npm run roku:dev/);
+  assert.match(nextSteps("yarn").join("\n"), /yarn install[\s\S]*yarn roku:dev/);
+  assert.match(nextSteps("pnpm").join("\n"), /pnpm install[\s\S]*pnpm roku:dev/);
+});
+
+test("the add command prints what it changed and the next steps", (t) => {
+  const root = app(reactNativeTemplate);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const result = spawnSync(process.execPath, [cli, "add", "--package=file:/tmp/rnr.tgz"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^Added Roku to MyTVApp: AppRegistry entry index\.js\./);
+  assert.match(result.stdout, /npm run roku:run/);
+  const unknown = spawnSync(process.execPath, [cli, "add", "--force"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /Unknown option "--force"/);
+});

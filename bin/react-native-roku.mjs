@@ -15,8 +15,15 @@ const profileUsage = (command) =>
       ? "Builds the channel ZIP; defaults to production React."
       : "Starts the browser preview; defaults to development React."
   } Neither installs or deploys a channel.`;
+const addUsage = `Usage: react-native-roku add [--package=<version-or-file:archive>] [--entry=<file>] [--name=<AppName>]
+Adds Roku to the React Native app in this directory: writes roku.config.json,
+adds the Roku packages and roku:* scripts to package.json and ignores the build
+output. It installs nothing and changes no existing value.
+  --entry=<file>  The app's AppRegistry entry or root component; found by default.
+  --name=<name>   The Roku app name; defaults to the registration key or app.json.`;
 const usages = {
   init: `${initUsage}\nCreates a new app in <new-directory>, which must not exist yet.`,
+  add: addUsage,
   build: profileUsage("build"),
   run: runUsage,
   dev: profileUsage("dev"),
@@ -27,6 +34,7 @@ const topUsage = `Usage: react-native-roku <command> [options]
 
 Commands:
   init <new-directory>   Create a new app
+  add                    Add Roku to the React Native app in this directory
   dev                    Start the browser preview with reload on change
   build                  Build the channel ZIP
   run                    Build, sideload and launch on a Roku in developer mode
@@ -63,6 +71,7 @@ async function main(args) {
   }
   const usage = usages[command];
   if (command === "init") return init(rest, usage);
+  if (command === "add") return add(rest, usage);
   if (command === "run") {
     const { runRokuDeviceCommand } = await import("../build/deviceRun.mjs");
     await runRokuDeviceCommand(rest, {
@@ -215,6 +224,43 @@ function init([destination, ...options], usage) {
   console.log(
     `Created ${target}\n\nNext:\n  cd ${JSON.stringify(target)}\n  pnpm install\n  pnpm run doctor   # check the toolchain and roku.config.json\n  pnpm typecheck\n  pnpm dev          # browser preview (prints its URL)\n  pnpm build        # writes dist/roku-app.zip for a Roku\n  pnpm run device   # build, sideload and launch on a Roku (set ROKU_HOST and ROKU_DEV_PASSWORD)\n\nNative behavior requires a Roku device; init itself performs no install or deployment.`,
   );
+}
+
+async function add(options, usage) {
+  const allowed = ["--package=", "--entry=", "--name="];
+  const unknown = options.find((value) => !allowed.some((prefix) => value.startsWith(prefix)));
+  if (unknown !== undefined) throw new RokuUserError(`Unknown option "${unknown}".`, { usage });
+  if (new Set(options.map((value) => value.split("=")[0])).size !== options.length)
+    throw new RokuUserError("Each option may be given only once.", { usage });
+  const option = (name) =>
+    options
+      .find((value) => value.startsWith(`--${name}=`))
+      ?.split("=")
+      .slice(1)
+      .join("=");
+  const { addRokuToProject, nextSteps } = await import("../build/add.mjs");
+  const result = addRokuToProject(process.cwd(), {
+    packageSpecifier: option("package") ?? packageVersion(),
+    entry: option("entry"),
+    name: option("name"),
+  });
+  const added =
+    Object.keys(result.dependencies).length + Object.keys(result.devDependencies).length;
+  const lines = [
+    `Added Roku to ${result.config.name}: ${result.config.entryMode === "registry" ? "AppRegistry entry" : "root component"} ${result.config.entry}.`,
+    "  roku.config.json  created",
+    `  package.json      ${added} packages and ${Object.keys(result.scripts).length} scripts added`,
+    ...(result.ignored.length
+      ? [`  .gitignore        ignores ${result.ignored.join(" and ")}`]
+      : []),
+    ...result.notes.map((note) => `\nNote: ${note}`),
+    "",
+    "Next:",
+    ...nextSteps(result.manager).map((step) => `  ${step}`),
+    "",
+    'Shared code can check Platform.OS === "roku"; files ending in .roku.tsx (then .tv.tsx) replace their shared versions in the Roku build.',
+  ];
+  console.log(lines.join("\n"));
 }
 
 try {
