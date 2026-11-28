@@ -385,6 +385,11 @@ it never fails a build. Babel and the compiler ship with `react-native-roku`;
 there is nothing to install. To opt out, set `"reactCompiler": false` in
 `roku.config.json`.
 
+On a Roku Ultra, a 24-card catalog written without any memoization finished
+each focus move (new highlight and the title from React state) in 33.7 ms with
+the compiler and 44.1 ms without it (means of four launches each, 33.4–34.0
+against 43.0–44.9).
+
 Metro builds do not run the compiler unless you add it. Install
 `babel-plugin-react-compiler@1.0.0` in your app and add it to your own Babel
 config, limited to your source:
