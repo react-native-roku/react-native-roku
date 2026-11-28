@@ -23,7 +23,11 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
   storage and the deep long route all pass (images, storage and deep long each
   after one reboot, when the lab runner's own relaunch froze the device), and
   the physical clipping check on the same archive passed all 24 corner
-  observations.
+  observations. Its hour-long residency soak (600 rounds, 14,400 remote
+  inputs) completed every round; resident memory rose from 62 MiB to about
+  218 MiB in the first 240 rounds and stayed there, the React tree stayed
+  constant, and SceneGraph nodes were reclaimed in cycles (8,622 to 833 near
+  round 450).
 - Timing against the previous champion: the plain catalog shelf completes its
   focus moves in the same time (33.4 against 33.6 ms with the title, 6.7
   against 6.4 ms to the first swap), and the holdout screen's median move

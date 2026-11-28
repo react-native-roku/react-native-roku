@@ -148,3 +148,25 @@ production builds are minified. On the starter:
 
 Medians of five and six launches; no render or host errors in the minified
 launches, and Back closed the app each time.
+
+## Release candidate
+
+`8a90777` (archive SHA-256 `327dc5e1…`): every device gate passed (images,
+settings storage and the deep long route each after one reboot, when the lab
+runner's own relaunch froze the device) and the physical clipping check passed
+all 24 corner observations. Its residency soak ran 600 rounds of mixed
+navigation (14,400 inputs, 51 minutes):
+
+| Rounds | Resident memory | SceneGraph nodes | Mounted React nodes |
+| -----: | --------------: | ---------------: | ------------------: |
+|      0 |          62 MiB |              180 |                 131 |
+|    240 |         217 MiB |            6,592 |                 197 |
+|    420 |         218 MiB |            8,622 |                 197 |
+|    480 |         218 MiB |              833 |                 197 |
+|    600 |         219 MiB |            1,179 |                 197 |
+
+Memory was flat after round 240, below the previous build's 252 MiB, and the
+device reclaimed SceneGraph nodes in cycles. Right after the soak, the lab's
+rollback channel (an older build with instant resume) was left suspended, and
+the next sideload froze the device; `react-native-roku run` reported the app
+as foreground without drawing and exited non-zero.
