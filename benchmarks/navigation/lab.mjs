@@ -20,7 +20,26 @@ export function identify(path) {
   const manifest = execFileSync("unzip", ["-p", path, "manifest"], { encoding: "utf8" });
   const title = /^title=(.+)$/m.exec(manifest)?.[1]?.trim();
   assert.ok(title, "Missing title in ZIP manifest");
-  return { bytes, title, md5: hash(bytes, "md5"), sha256: hash(bytes) };
+  return {
+    bytes,
+    title,
+    md5: hash(bytes, "md5"),
+    sha256: hash(bytes),
+    instantResume: /^sdk_instant_resume\s*=\s*1\s*$/m.test(manifest),
+  };
+}
+
+/**
+ * The channel a lab leaves installed between runs. Home suspends an instant-resume
+ * channel instead of closing it, and a sideload over a suspended channel can leave the
+ * Roku unable to start anything until someone power-cycles it.
+ */
+export function assertRestingChannel(channel) {
+  assert.ok(
+    !channel.instantResume,
+    `The rollback ZIP (${channel.title}) uses instant resume. Use a channel without it, ` +
+      "such as the lab idle channel from `node benchmarks/idle/build.mjs`.",
+  );
 }
 
 export function installed(html, expected) {
@@ -220,6 +239,7 @@ async function main() {
   assert.ok(["react", "solid"].includes(renderer), "Unknown renderer");
   const fixture = identify(resolve(zip)),
     original = identify(resolve(rollback));
+  assertRestingChannel(original);
   const client = createRokuDeviceClient({ host });
   const sdkEntry = createRequire(import.meta.url).resolve("@roku-sdk/tooling");
   const sdkRequire = createRequire(sdkEntry);

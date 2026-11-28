@@ -266,8 +266,13 @@ which also documents the
 Set `ROKU_BENCHMARK_HOST` to the device address and `ROKU_LEASE_DIR` to the
 lock directory shared by **all** jobs using that device. Configure the SDK
 developer login locally or set `ROKU_DEV_PASSWORD`. The runner needs an idle
-channel whose installed digest and size match your rollback ZIP; on a new
-dedicated device, install your own starter once and use its ZIP from then on.
+channel whose installed digest and size match your rollback ZIP. Use the lab
+idle channel (`node benchmarks/idle/build.mjs` writes `.local/lab-idle.zip`, a
+plain SceneGraph channel that starts in a fraction of a second); install it
+once with `lab.mjs restore`. The runner, the smoke and `compare.mjs` refuse a
+rollback built with instant resume: Home suspends such a channel, and a
+sideload over a suspended channel can leave the Roku unable to start anything
+until it is power-cycled.
 The runner locks the device by serial, checks the installed channel, launches
 the fixture, restores the original and checks that media is idle. If
 restoring fails it keeps the lock; check the installed digest and idle state

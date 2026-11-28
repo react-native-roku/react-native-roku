@@ -22,7 +22,7 @@ import {
   parseMediaPlayer,
   parseRokuHostDiagnostics,
 } from "../build/device.mjs";
-import { identify, installed, lease } from "../benchmarks/navigation/lab.mjs";
+import { assertRestingChannel, identify, installed, lease } from "../benchmarks/navigation/lab.mjs";
 
 export const defaultKeys = ["Down", "Select", "Select"];
 export const defaults = {
@@ -286,6 +286,7 @@ export async function runDeviceSmoke({
     throw Error('The ready marker must contain "RNR_" to be kept from the console');
   const channel = identify(resolve(zip));
   const original = rollback ? identify(resolve(rollback)) : null;
+  if (original) assertRestingChannel(original);
   const referenceImage = reference ? decodeImage(readFileSync(reference)) : null;
   const folder = resolve(output);
   mkdirSync(dirname(folder), { recursive: true });

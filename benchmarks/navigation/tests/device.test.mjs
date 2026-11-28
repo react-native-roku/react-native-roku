@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { coldLaunch } from "../cold.mjs";
 import {
+  assertRestingChannel,
   batchInstalled,
   batchStatePath,
   installed,
@@ -273,4 +274,12 @@ test("a batch accepts only the fixtures it installed over the same rollback", ()
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
+});
+
+test("a lab never rests on an instant-resume channel", () => {
+  assert.throws(
+    () => assertRestingChannel({ title: "Player beta", instantResume: true }),
+    /uses instant resume/,
+  );
+  assertRestingChannel({ title: "react-native-roku lab idle", instantResume: false });
 });

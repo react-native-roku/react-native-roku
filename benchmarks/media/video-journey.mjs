@@ -680,6 +680,13 @@ export async function runJourney(options, { log = console.log } = {}) {
           installed(await client.installerPage(options.password), channel);
         if (await present().catch(() => false))
           return { pass: true, observed: { alreadyInstalled: true, md5: channel.md5 } };
+        // Never replace a running channel: a sideload over one that is starting, ending or
+        // suspended can leave the Roku unable to start anything until a reboot.
+        if (await inDev()) {
+          await client.terminate().catch(() => {});
+          await until(async () => !(await inDev()), Boolean, { timeoutMs: 20_000, pollMs: 500 });
+          await sleep(1500);
+        }
         try {
           await client.install(channel.bytes, options.password);
         } catch (error) {
@@ -698,8 +705,18 @@ export async function runJourney(options, { log = console.log } = {}) {
       "launch (cold start)",
       "channel foreground and app-ui shows video-state",
       async () => {
-        // Sideloading starts the channel; stop it so the launch below is a cold start.
-        const terminated = await client.terminate().catch((e) => `terminate failed: ${e.message}`);
+        // Sideloading starts the channel; let that launch draw, then stop it, so the launch
+        // below is a cold start that never overlaps a starting or ending instance.
+        await until(
+          async () =>
+            (await inDev()) &&
+            /<(?:Scene|Label|Rectangle|Poster)\b/.test(await client.query("app-ui")),
+          Boolean,
+          { timeoutMs: 45_000, pollMs: 500 },
+        );
+        const terminated = (await inDev())
+          ? await client.terminate().catch((e) => `terminate failed: ${e.message}`)
+          : "not running";
         await until(async () => !(await inDev()), Boolean, { timeoutMs: 20_000, pollMs: 500 });
         await sleep(2000);
         diagnostics?.clear();

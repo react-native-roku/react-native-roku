@@ -29,7 +29,7 @@ import {
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { buildFixtures, mediaOrigin } from "./fixtures.mjs";
-import { leasePath } from "./navigation/lab.mjs";
+import { assertRestingChannel, identify, leasePath } from "./navigation/lab.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const lab = join(root, "benchmarks/navigation/lab.mjs");
@@ -101,6 +101,7 @@ async function main() {
   const out = resolve(output);
   mkdirSync(out, { recursive: false });
   const rollbackZip = resolve(rollback);
+  assertRestingChannel(identify(rollbackZip));
   const summary = {
     candidate: resolve(candidate),
     control: control && resolve(control),
