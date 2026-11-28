@@ -334,7 +334,9 @@ async function main() {
     const installerPage = await (await installer.fetchRoute("plugin_install")).text();
     const batchEntry = batchInstalled(readBatchState(batchPath), installerPage, original);
     assert.ok(
-      installed(installerPage, original) ||
+      // A restore puts the rollback back from whatever a lab run left installed.
+      restoreOnly ||
+        installed(installerPage, original) ||
         batchEntry ||
         (recoverRun && installed(installerPage, fixture)),
       recoverRun
@@ -350,7 +352,8 @@ async function main() {
     );
     if (initial.id === "dev")
       assert.ok(
-        initial.name === original.title ||
+        restoreOnly ||
+          initial.name === original.title ||
           initial.name === batchEntry?.title ||
           (recoverRun && initial.name === fixture.title),
         "Unexpected foreground developer ZIP",

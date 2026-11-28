@@ -1,0 +1,359 @@
+// node benchmarks/compare.mjs --candidate=RUNTIME.tgz --rollback=ROLLBACK.zip --out=NEW_DIR
+//   [--control=RUNTIME.tgz] [--skip=gates,ab,startup,video] [--processor=trace_processor_shell]
+//   [--startup-launches=6] [--startup-blocks=2]
+//
+// One qualification pass of a packed runtime on one Roku, in this order:
+//   gates    the starter smoke test, image catalog, settings, saved settings across a
+//            cold launch, and the 64-card deep route (candidate only);
+//   ab       focus timing of the candidate against the control: the 24-card shelf eight
+//            times and the holdout FlatList four times, alternating C B B C;
+//   startup  cold starts of both starters (benchmarks/startup.mjs);
+//   video    HLS and MP4 playback (benchmarks/media).
+// The navigation runs share one lab batch, so a fixture stays installed between its
+// launches and the rollback ZIP is reinstalled once, at the end. A run that fails because
+// the Roku stopped starting channels is retried once after a reboot; the retry is
+// recorded. Writes summary.json and summary.md in NEW_DIR.
+//
+// Needs ROKU_HOST, ROKU_DEV_PASSWORD and ROKU_LEASE_DIR, and for ab a Perfetto trace
+// processor (--processor or TRACE_PROCESSOR); see docs/standalone-testing.md.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { buildFixtures, mediaOrigin } from "./fixtures.mjs";
+
+const root = resolve(import.meta.dirname, "..");
+const lab = join(root, "benchmarks/navigation/lab.mjs");
+
+/** Per-move endpoints of a lab run, excluding the first move (as the climb scored them). */
+export function scoreRun(dir) {
+  const read = (name) => JSON.parse(readFileSync(join(dir, "journey", name), "utf8")).samples;
+  let kind, values;
+  if (existsSync(join(dir, "journey/device-summary.json"))) {
+    kind = "warm";
+    values = read("device-summary.json").map((sample) => sample.keyToSwapCompleteMs);
+  } else if (existsSync(join(dir, "journey/holdout-timing.json"))) {
+    kind = "holdout";
+    values = read("holdout-timing.json").map((sample) => sample.keyToPostApplySwapMs);
+  } else return { kind: undefined, n: 0 };
+  const present = values.slice(1).filter((value) => typeof value === "number");
+  const sorted = [...present].sort((a, b) => a - b);
+  const at = (q) => sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
+  return {
+    kind,
+    n: present.length,
+    missing: values.length - 1 - present.length,
+    median: sorted.length
+      ? (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2
+      : null,
+    p95: sorted.length ? at(0.95) : null,
+    worst: sorted.length ? sorted[sorted.length - 1] : null,
+  };
+}
+
+const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+function run(program, args, log, env = {}) {
+  return new Promise((resolvePromise) => {
+    const stream = createWriteStream(log);
+    const child = spawn(program, args, { cwd: root, env: { ...process.env, ...env } });
+    child.stdout.pipe(stream, { end: false });
+    child.stderr.pipe(stream, { end: false });
+    child.once("close", (code) => stream.end(() => resolvePromise(code)));
+    child.once("error", (error) => {
+      stream.end(String(error));
+      resolvePromise(1);
+    });
+  });
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const option = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+  const candidate = option("candidate"),
+    control = option("control"),
+    rollback = option("rollback"),
+    output = option("out");
+  assert.ok(candidate && rollback && output, "Usage: see the header of benchmarks/compare.mjs");
+  const skip = new Set((option("skip") ?? "").split(",").filter(Boolean));
+  if (!control) skip.add("ab");
+  const host = process.env.ROKU_HOST ?? process.env.ROKU_BENCHMARK_HOST;
+  assert.ok(
+    host && process.env.ROKU_DEV_PASSWORD && process.env.ROKU_LEASE_DIR,
+    "Set ROKU_HOST, ROKU_DEV_PASSWORD and ROKU_LEASE_DIR",
+  );
+  const env = { ROKU_HOST: host, ROKU_BENCHMARK_HOST: host };
+  const processor = option("processor") ?? process.env.TRACE_PROCESSOR;
+  if (!skip.has("ab"))
+    assert.ok(
+      processor && existsSync(processor),
+      "The ab step needs --processor or TRACE_PROCESSOR",
+    );
+  const out = resolve(output);
+  mkdirSync(out, { recursive: false });
+  const rollbackZip = resolve(rollback);
+  const summary = {
+    candidate: resolve(candidate),
+    control: control && resolve(control),
+    host,
+    started: new Date().toISOString(),
+    steps: {},
+  };
+  const timed = async (name, work) => {
+    const begin = Date.now();
+    try {
+      summary.steps[name] = { ...(await work()), seconds: Math.round((Date.now() - begin) / 1000) };
+    } catch (error) {
+      summary.steps[name] = {
+        error: error.message,
+        seconds: Math.round((Date.now() - begin) / 1000),
+      };
+    }
+    console.log(`${name}: ${JSON.stringify(summary.steps[name])}`);
+    writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
+  };
+
+  let fixtures, controlFixtures;
+  await timed("fixtures", async () => {
+    const built = await buildFixtures(candidate, join(out, "candidate"));
+    fixtures = built.output;
+    const result = { candidate: { cached: built.hit, seconds: built.seconds } };
+    if (control) {
+      const controlBuilt = await buildFixtures(control, join(out, "control"), {
+        only: ["shelf", "holdout", "hello"],
+      });
+      controlFixtures = controlBuilt.output;
+      result.control = { cached: controlBuilt.hit, seconds: controlBuilt.seconds };
+    }
+    return result;
+  });
+  if (!fixtures) throw Error("Fixtures could not be built; see summary.json");
+
+  const retries = [];
+  /** One lab run in the batch; retried once after a reboot when the Roku stopped starting channels. */
+  const labRun = async (scenario, zip, name) => {
+    const dir = join(out, "runs", name);
+    mkdirSync(join(out, "runs"), { recursive: true });
+    const base = [lab, scenario, "react", zip, rollbackZip, dir, "--batch"];
+    const traced = ["warm", "holdout-timing"].includes(scenario)
+      ? ["--rk", join(root, "node_modules/.bin/rk"), "--processor", processor]
+      : [];
+    let code = await run("node", [...base, ...traced], dir + ".log", env);
+    if (code !== 0 && /did not settle/.test(readFileSync(dir + ".log", "utf8"))) {
+      retries.push(name);
+      if (existsSync(dir)) renameSync(dir, dir + ".frozen");
+      renameSync(dir + ".log", dir + ".frozen.log");
+      code = await run("node", [...base, ...traced, "--reboot-before"], dir + ".log", env);
+    }
+    return { code, dir };
+  };
+
+  if (!skip.has("gates"))
+    await timed("gates", async () => {
+      const results = {};
+      const smoke = join(out, "runs", "smoke");
+      mkdirSync(join(out, "runs"), { recursive: true });
+      const smokeCode = await run(
+        "node",
+        [
+          join(root, "scripts/device-smoke.mjs"),
+          `--zip=${join(fixtures, "hello/dist/roku-app.zip")}`,
+          `--output=${smoke}`,
+          "--keys=Down,Select,Select",
+          "--expect-text=Pressed 2 times",
+          `--rollback=${rollbackZip}`,
+        ],
+        smoke + ".log",
+        env,
+      );
+      results.smoke = smokeCode === 0;
+      for (const [name, scenario, fixture] of [
+        ["images", "images", "images"],
+        ["settings", "settings", "settings"],
+        ["storage", "settings-storage", "settings"],
+        ["deepLong", "deep-long", "catalog"],
+      ]) {
+        const { code, dir } = await labRun(
+          scenario,
+          join(fixtures, fixture, "fixture.zip"),
+          "gate-" + scenario,
+        );
+        results[name] = code === 0;
+        if (name === "deepLong" && code === 0) {
+          const result = JSON.parse(
+            readFileSync(join(dir, "journey/direction-score.json"), "utf8"),
+          ).results;
+          results.deepLong =
+            result.detail?.title === "Mountain route 64" &&
+            result.back?.name === "catalog-card-63" &&
+            result.back?.offset === 2520;
+        }
+      }
+      return { passed: Object.values(results).every(Boolean), results };
+    });
+
+  if (!skip.has("ab"))
+    await timed("ab", async () => {
+      const runs = [];
+      let index = 0;
+      for (const [scenario, kind, order] of [
+        ["warm", "shelf", "CBBCCBBC"],
+        ["holdout-timing", "holdout", "CBBC"],
+      ])
+        for (const who of order) {
+          const zip = join(who === "C" ? fixtures : controlFixtures, kind, "react.zip");
+          const name = `ab-${String(++index).padStart(2, "0")}-${kind}-${who === "C" ? "candidate" : "control"}`;
+          const { code, dir } = await labRun(scenario, zip, name);
+          runs.push({ name, kind, who, code, ...(code === 0 ? scoreRun(dir) : {}) });
+        }
+      const compare = (kind) => {
+        const pick = (who) =>
+          runs.filter(
+            (run) =>
+              run.kind === kind &&
+              run.who === who &&
+              run.median !== null &&
+              run.median !== undefined,
+          );
+        const c = pick("C"),
+          b = pick("B");
+        if (!c.length || !b.length) return { missing: true };
+        return {
+          candidateMedian: mean(c.map((run) => run.median)),
+          controlMedian: mean(b.map((run) => run.median)),
+          candidateP95: mean(c.map((run) => run.p95)),
+          controlP95: mean(b.map((run) => run.p95)),
+        };
+      };
+      return { shelf: compare("shelf"), holdout: compare("holdout"), runs };
+    });
+
+  if (!skip.has("startup"))
+    await timed("startup", async () => {
+      const apps = [`candidate=${join(fixtures, "hello/dist/roku-app.zip")}`];
+      if (controlFixtures)
+        apps.unshift(`control=${join(controlFixtures, "hello/dist/roku-app.zip")}`);
+      const dir = join(out, "startup");
+      const code = await run(
+        "node",
+        [
+          join(root, "benchmarks/startup.mjs"),
+          dir,
+          option("startup-launches") ?? "6",
+          ...apps,
+          `--blocks=${option("startup-blocks") ?? "2"}`,
+        ],
+        dir + ".log",
+        env,
+      );
+      return code === 0 ? JSON.parse(readFileSync(join(dir, "summary.json"), "utf8")) : { code };
+    });
+
+  if (!skip.has("video"))
+    await timed("video", async () => {
+      const media = join(root, ".local/media-fixture");
+      if (!existsSync(join(media, "hls/index.m3u8")))
+        assert.equal(
+          await run(
+            "sh",
+            [join(root, "benchmarks/media/generate.sh"), media],
+            join(out, "media.log"),
+          ),
+          0,
+          "Media generation failed",
+        );
+      const server = spawn("node", [join(root, "benchmarks/media/serve.mjs"), `--dir=${media}`], {
+        cwd: root,
+        stdio: "ignore",
+      });
+      try {
+        const reachable = await fetch(mediaOrigin() + "/hls/index.m3u8")
+          .then((response) => response.ok)
+          .catch(() => false);
+        assert.ok(reachable, `The media server is not reachable at ${mediaOrigin()}`);
+        const dir = join(out, "video");
+        const code = await run(
+          "node",
+          [
+            join(root, "benchmarks/media/video-journey.mjs"),
+            join(fixtures, "video/fixture.zip"),
+            dir,
+            "--console",
+          ],
+          dir + ".log",
+          env,
+        );
+        const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
+        return { code, ...report.summary, failedSteps: report.summary?.failedSteps };
+      } finally {
+        server.kill();
+      }
+    });
+
+  await timed("restore", async () => ({
+    code: await run(
+      "node",
+      [lab, "restore", rollbackZip, join(out, "runs", "restore")],
+      join(out, "runs", "restore.log"),
+      env,
+    ),
+  }));
+  summary.retries = retries;
+  summary.finished = new Date().toISOString();
+  writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
+  writeFileSync(join(out, "summary.md"), markdown(summary));
+  console.log(markdown(summary));
+}
+
+export function markdown(summary) {
+  const ms = (value) => (typeof value === "number" ? value.toFixed(1) + " ms" : "–");
+  const lines = [`# Qualification of ${summary.candidate}`, ""];
+  const { gates, ab, startup, video, fixtures } = summary.steps;
+  if (fixtures)
+    lines.push(
+      `Fixtures: ${fixtures.seconds} s${fixtures.candidate?.cached ? " (cached)" : ""}.`,
+      "",
+    );
+  if (gates)
+    lines.push(
+      `Gates: ${gates.passed ? "pass" : "FAIL"} (${Object.entries(gates.results ?? {})
+        .map(([name, ok]) => `${name} ${ok ? "pass" : "FAIL"}`)
+        .join(", ")}), ${gates.seconds} s.`,
+      "",
+    );
+  if (ab?.shelf)
+    lines.push(
+      "| A/B | candidate median | control median | candidate p95 | control p95 |",
+      "| --- | ---: | ---: | ---: | ---: |",
+      ...["shelf", "holdout"].map((kind) => {
+        const row = ab[kind];
+        return `| ${kind} | ${ms(row?.candidateMedian)} | ${ms(row?.controlMedian)} | ${ms(row?.candidateP95)} | ${ms(row?.controlP95)} |`;
+      }),
+      "",
+    );
+  if (startup && !startup.code)
+    lines.push(
+      "| Cold start | AppLaunchComplete | Main to host ready | launches (frozen) |",
+      "| --- | ---: | ---: | ---: |",
+      ...Object.entries(startup)
+        .filter(([key]) => key !== "seconds")
+        .map(
+          ([label, row]) =>
+            `| ${label} | ${ms(row.launchCompleteMs)} | ${ms(row.mainToReadyMs)} | ${row.launches} (${row.frozen}) |`,
+        ),
+      "",
+    );
+  if (video) lines.push(`Video: ${video.line ?? video.error ?? "no report"}.`, "");
+  if (summary.retries?.length)
+    lines.push(`Retried after a reboot: ${summary.retries.join(", ")}.`, "");
+  return lines.join("\n") + "\n";
+}
+
+if (import.meta.main) await main();
