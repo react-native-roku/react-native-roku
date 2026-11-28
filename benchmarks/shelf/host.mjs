@@ -44,6 +44,29 @@ const pluginPath = resolve(runtime, "build/esbuild.mjs");
 verify(pluginPath);
 const { build } = require("esbuild");
 const { rokuPlugin } = await import(pathToFileURL(pluginPath));
+// Bundle the app's own source with the React Compiler when the prepared
+// workspace was built with it (prepare.mjs records that in inputs.json).
+// ROKU_SHELF_COMPILER=1 or 0 overrides the recorded choice.
+const compilerOn = process.env.ROKU_SHELF_COMPILER
+  ? process.env.ROKU_SHELF_COMPILER === "1"
+  : JSON.parse(readFileSync(resolve(workspace, "inputs.json"))).reactCompiler === true;
+const compilerPath = resolve(runtime, "build/reactCompiler.mjs");
+if (compilerOn) verify(compilerPath);
+const { appReactCompiler } = compilerOn ? await import(pathToFileURL(compilerPath)) : {};
+const compileApp = (code, path) => {
+  if (!compilerOn) return code;
+  const runtimeRequire = createRequire(compilerPath);
+  const compiled = runtimeRequire("@babel/core").transformSync(code, {
+    filename: path,
+    configFile: false,
+    babelrc: false,
+    parserOpts: { plugins: ["jsx", "typescript"] },
+    plugins: [
+      [runtimeRequire("babel-plugin-react-compiler"), { target: "19", panicThreshold: "none" }],
+    ],
+  });
+  return compiled.code;
+};
 const source = readFileSync(
   resolve(
     import.meta.dirname,
@@ -84,10 +107,13 @@ const shelfFixture = {
       path: resolve(import.meta.dirname, "score.mjs"),
     }));
     builder.onLoad({ filter: /[/\\]src[/\\]App\.tsx$/ }, ({ path }) => ({
-      contents: replaceOnce(
-        readFileSync(path, "utf8"),
-        '            console.log("SHELF_FOCUS", tile.id, performance.now());\n',
-        "",
+      contents: compileApp(
+        replaceOnce(
+          readFileSync(path, "utf8"),
+          '            console.log("SHELF_FOCUS", tile.id, performance.now());\n',
+          "",
+        ),
+        path,
       ),
       loader: "tsx",
       resolveDir: dirname(path),
@@ -226,6 +252,7 @@ const result = {
   ...(workload === "shelf"
     ? { fixtureSha256: sha256(readFileSync(resolve(consumer, "src/App.tsx"))) }
     : {}),
+  reactCompiler: compilerOn,
   esbuildVersion: require("esbuild/package.json").version,
   node: process.version,
 };
@@ -252,6 +279,7 @@ for (const diagnostic of mode === "--timing-only" ? [false] : [true, false]) {
           ? [instrument]
           : []),
       rokuPlugin({ root: consumer }),
+      ...(compilerOn ? [appReactCompiler(consumer, resolve(consumer, "src/generated"))] : []),
     ],
     metafile: true,
   });

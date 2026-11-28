@@ -52,6 +52,11 @@ extra line spacing. Compare the rendered title crop and the world-space
 bounds because the React title inherits its translation from a parent.
 Keep the original 0.1.0 ZIP for historical measurements.
 
+The React Compiler is on in the React fixture, as in a default app build. Set
+`ROKU_SHELF_COMPILER=0` when running `prepare.mjs` to build the same source
+with `"reactCompiler": false`; `inputs.json` records the choice, and `host.mjs`
+bundles the app the same way (`ROKU_SHELF_COMPILER=1` or `0` overrides it).
+
 Use the same authored consumer revision and dependency lock for all legs. Only
 the React renderer tarball and its integrity entry change. Run at least 30
 scored moves per build in each order. Run the exact same ZIP again as a control
