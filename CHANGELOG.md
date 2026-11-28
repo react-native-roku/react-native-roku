@@ -59,6 +59,10 @@ sections below give each change in full.
   ranges, and `Easing` gains `back`, `bounce`, `elastic`, `sin`, `circle`,
   `exp`, `poly`, `step0` and `step1`. `Animated.timing` now lasts 500 ms by
   default, uses React Native's ease-in-out curve and honors `delay`.
+- A held remote key reports react-native-tvos's long-press events
+  (`longSelect`, `longUp`, …) once it starts repeating, and `Keyboard` accepts
+  every React Native keyboard event (`keyboardDidShow` and `keyboardDidHide`
+  fire; the Will events never do, as on Android).
 - `react-native-roku run --watch` builds, sideloads and launches the app again
   after each saved change.
 - `react-native-roku devices` lists the Rokus on the network and whether

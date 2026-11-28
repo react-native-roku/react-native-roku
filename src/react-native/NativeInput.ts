@@ -32,9 +32,11 @@ export interface NativeRemoteEvent {
   readonly key: NativeRemoteKey;
   readonly phase: "down" | "repeat" | "up";
 }
+/** react-native-tvos's long-press event names, sent once when a held key starts repeating. */
+export type NativeLongPressEvent = `long${Capitalize<NativeRemoteKey>}`;
 export interface TVEvent {
   readonly tag?: number;
-  readonly eventType: NativeRemoteKey | "cancel";
+  readonly eventType: NativeRemoteKey | NativeLongPressEvent | "cancel";
   readonly reason?: "focus-request" | "inactive" | "text-entry";
   readonly eventKeyAction: 0 | 1;
   readonly repeat: boolean;
@@ -359,19 +361,37 @@ export class NativeInput {
   private currentGesture(revision: number): boolean {
     return !this.retired && this.active && revision === this.gestureRevision;
   }
+  /** Keys held long enough to repeat whose long-press event has been sent. */
+  private readonly longPresses = new Set<NativeRemoteKey>();
   private notifyObservers(event: NativeRemoteEvent, revision: number): boolean {
+    if (event.phase !== "repeat") this.longPresses.delete(event.key);
     if (!this.observers.size) return false;
-    let handled = false;
-    for (const observer of [...this.observers]) {
-      if (!this.currentGesture(revision)) break;
-      handled =
-        observer({
-          tag: this.focused ? this.targets.get(this.focused)?.tag : undefined,
-          eventType: event.key,
-          eventKeyAction: event.phase === "up" ? 1 : 0,
-          repeat: event.phase === "repeat",
-        }) === true || handled;
+    const tag = this.focused ? this.targets.get(this.focused)?.tag : undefined;
+    const events: TVEvent[] = [
+      {
+        tag,
+        eventType: event.key,
+        eventKeyAction: event.phase === "up" ? 1 : 0,
+        repeat: event.phase === "repeat",
+      },
+    ];
+    // As react-native-tvos does on Android TV, a key that starts repeating
+    // because it is held also reports its long press once.
+    if (event.phase === "repeat" && !this.longPresses.has(event.key)) {
+      this.longPresses.add(event.key);
+      events.push({
+        tag,
+        eventType: `long${event.key[0].toUpperCase()}${event.key.slice(1)}` as NativeLongPressEvent,
+        eventKeyAction: 0,
+        repeat: false,
+      });
     }
+    let handled = false;
+    notify: for (const tvEvent of events)
+      for (const observer of [...this.observers]) {
+        if (!this.currentGesture(revision)) break notify;
+        handled = observer(tvEvent) === true || handled;
+      }
     return handled;
   }
   private dispatchDirection(event: NativeRemoteEvent): boolean {

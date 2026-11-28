@@ -265,6 +265,18 @@ gaps between rows. `trapFocusUp`, `trapFocusDown`, `trapFocusLeft` and
 `trapFocusRight` keep focus from leaving in that direction. Explicit
 `nextFocus*` links are not changed, and `safePadding` is accepted and ignored.
 
+## Remote keys
+
+`useTVEventHandler` and `TVEventHandler` receive `up`, `down`, `left`,
+`right`, `select`, `playPause`, `rewind`, `fastForward`, `back` and `options`
+(Roku's ✱ key), with `eventKeyAction` 0 on press and 1 on release and
+`repeat` while a key is held. A held key also reports its long press once,
+when it starts repeating, as `longSelect`, `longUp` and so on, as
+react-native-tvos does on Android TV. Back is not tvOS's `menu`. Returning
+true from an observer marks the key handled, which stops focus movement and
+the default Back. A focus request or a lost foreground cancels a gesture with
+the event `cancel`.
+
 ## Everyday React Native APIs
 
 These small `react-native` APIs exist so ordinary app code runs unmodified. They
