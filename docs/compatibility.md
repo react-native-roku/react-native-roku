@@ -758,8 +758,11 @@ have host contracts; actual native editing and race behavior remain unqualified.
 closure observation, after accepted text/submission/blur callbacks. Logical
 cancellation alone, an unshown editor, a missing acknowledgement or host disposal
 cannot manufacture this event. New editors and retired roots fence old callbacks.
-Other keyboard events fail explicitly; modal editing supplies no IME geometry,
-animation timing or will/show observations. Custom ports can provide the optional
+`keyboardDidShow` fires when an editor opens Roku's keyboard dialog. As on
+Android, the Will and frame events are accepted and never fire. Events carry a
+zero-size `endCoordinates`, because the dialog covers the app instead of
+resizing it; `Keyboard.metrics()` is `undefined` and `isVisible()` follows the
+open dialog. Custom ports can provide the optional
 `TextEntrySession.closed` promise: true means an observed close, false means
 unconfirmed/disposed/failed admission; omit it when closure cannot be observed.
 

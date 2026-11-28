@@ -866,7 +866,14 @@
           "status": "partial"
         },
         "Keyboard": {
-          "members": ["addListener", "dismiss"],
+          "members": [
+            "addListener",
+            "dismiss",
+            "isVisible",
+            "metrics",
+            "removeAllListeners",
+            "scheduleLayoutAnimation"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"

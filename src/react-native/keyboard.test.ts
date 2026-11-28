@@ -2,6 +2,7 @@ import { createElement, createRef, Fragment } from "react";
 import { expect, it } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { Keyboard, DeviceEventEmitter } from "./nativeModules";
+import { trackKeyboardSession } from "./keyboard";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { TextEntryRequest } from "../services/DeviceServices";
@@ -183,10 +184,43 @@ it("fences an old dialog's hide across replacement and retires keyboard ownershi
     expect(hides).toBe(0);
     Keyboard.dismiss();
     expect(f.sessions[2].closes).toBe(1);
-    expect(() => Keyboard.addListener("keyboardWillShow", () => {})).toThrow("keyboardDidHide");
+    expect(() => Keyboard.addListener("keyboardDidFlip" as never, () => {})).toThrow(
+      /C07_KEYBOARD_EVENT/,
+    );
   } finally {
     subscription.remove();
     f.root.unmount();
   }
   expect(f.scene.nodes.size).toBe(1);
+});
+
+it("reports Roku's keyboard dialog through the Android keyboard events", async () => {
+  const events: string[] = [];
+  const subscriptions = (
+    ["keyboardWillShow", "keyboardDidShow", "keyboardWillHide", "keyboardDidHide"] as const
+  ).map((name) =>
+    Keyboard.addListener(name, (event) => events.push(`${name}:${event.endCoordinates.height}`)),
+  );
+  try {
+    let closed!: (value: boolean) => void;
+    const untrack = trackKeyboardSession(
+      {
+        result: Promise.resolve("text"),
+        closed: new Promise<boolean>((resolve) => (closed = resolve)),
+        close() {},
+      },
+      () => {},
+      () => true,
+    );
+    expect(events).toEqual(["keyboardDidShow:0"]);
+    expect(Keyboard.isVisible()).toBe(true);
+    expect(Keyboard.metrics()).toBeUndefined();
+    closed(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual(["keyboardDidShow:0", "keyboardDidHide:0"]);
+    expect(Keyboard.isVisible()).toBe(false);
+    untrack();
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+  }
 });
