@@ -424,8 +424,13 @@ async function main() {
         ? "Installed ZIP differs from the failed launch and rollback"
         : "Rollback ZIP differs from installed channel",
     );
-    assert.ok(await idle(), "Device has an active media session");
     const initialXml = await client.query("active-app");
+    // Home plays preview video when left idle; launching a channel stops it, so
+    // only a channel's media session blocks a run.
+    assert.ok(
+      /<app\b[^>]*\btype="home"/i.test(initialXml) || (await idle()),
+      "Device has an active media session",
+    );
     initial = parseActiveApp(initialXml);
     assert.ok(
       initial.id === "dev" || /<app\b[^>]*\btype="home"/i.test(initialXml),
