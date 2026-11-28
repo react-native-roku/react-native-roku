@@ -36,10 +36,14 @@ sections below give each change in full.
   style property that keeps a card from being drawn early.
 - Back on the root screen and `BackHandler.exitApp()` close the app; before,
   neither did.
-- Cold start is about 2 s shorter: production builds are minified and every
+- Cold start is about 4.6 s shorter. Production builds are minified and every
   device build lowers `let` and `const`, which Roku's JavaScript engine gives
   function scope (the starter's time from `Main` to host ready fell from 7.3 s
-  to 5.1 s).
+  to 5.1 s). Layout then moved from the 2018 nbind build of Yoga, which was
+  over a third of the bundle, to a vendored Yoga 2.0.1 asm.js build: `Main`
+  to host ready fell again to 2.7 s, Roku's `AppLaunchComplete` measure from
+  5.4 s to 2.9 s, and the layout engine's memory reservation from 128 MiB to
+  16 MiB.
 - `react-native-roku run` builds, sideloads, launches and confirms the app
   (including its React host) on a Roku; the host signals Roku's
   `AppLaunchComplete` beacon; instant resume is opt-in because Home during
@@ -206,6 +210,18 @@ text } }` moves a title with focus, and the highlight colors are read from the
 
 ### Changed
 
+- **Layout runs on Yoga 2.0.1.** Its asm.js build is vendored as
+  `src/layout/yogaAssembly.mjs` (see NOTICE.md) and called through its raw
+  unit-specific bindings. `gap`, `rowGap` and `columnGap` are Yoga's own gaps:
+  wrapped gaps now work in every direction, alignment and wrap mode instead of
+  raising `C03_WRAP_GAP`, and negative gaps still raise `C03_GAP`. Yoga 2 sizes
+  a line aligned by baseline from a pass that leaves the items' descent out and
+  keeps state between calculations, so such lines are laid out from scratch and
+  again until they settle, giving ascent plus descent as Yoga 1 and CSS do; a
+  fixed-size box under one is no longer laid out on its own. The
+  `yoga-layout-prebuilt` dependency, the build-time nbind preparation in
+  `rokuPlugin` and the Metro transformer, and the internal `./build/yoga` export
+  are removed.
 - Generated channels no longer set `sdk_instant_resume=1`; `"instantResume":
 true` in `roku.config.json` turns it back on. On a Roku Ultra, Home pressed
   while an instant-resume channel was still loading (its JavaScript compiling,

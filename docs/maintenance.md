@@ -126,7 +126,10 @@ to custom callers.
 
 `config/toolchain.json` defines the accepted Node, pnpm and runtime versions.
 React, react-reconciler and scheduler move together; all `@roku-sdk/*` packages
-share one version. NativeWind/Tailwind and Yoga have their own upgrade groups.
+share one version. NativeWind/Tailwind have their own upgrade group. Yoga is
+vendored as `src/layout/yogaAssembly.mjs` (source and checksum in NOTICE.md);
+upgrading it means replacing that file and passing the layout property tests
+and the core UI parity lane.
 Dependabot proposes grouped upgrades; review them, never auto-merge, and update
 templates, adapters and the compatibility register in the same change.
 `babel-plugin-react-compiler` and `@babel/core` are runtime dependencies because

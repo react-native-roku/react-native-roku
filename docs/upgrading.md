@@ -88,6 +88,12 @@ Prereleases publish under the `next` npm tag.
   matches a fresh tree in the wrapped-gap, baseline-alignment and resized-text
   cases that differed in 0.3.0-alpha.0, so a layout that depended on those
   differences now gives the result a fresh tree gives.
+- **Layout runs on Yoga 2.0.1.** Wrapped `gap`, `rowGap` and `columnGap` work
+  in every direction, alignment and wrap mode; before, only a wrapping row with
+  `alignContent: "flex-start"` was accepted and other combinations raised
+  `C03_WRAP_GAP`. A line aligned by baseline is as tall as its items' ascent
+  plus descent, as before. Other edge cases follow Yoga 2.0.1. The internal
+  `react-native-roku/build/yoga` export is removed.
 
 ### The channel
 

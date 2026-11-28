@@ -1,7 +1,7 @@
 # Build an independent Roku app
 
 Use Node 24.18.1 and pnpm 11.23.0. The tested cohort is React 19.2.8,
-reconciler 0.33.0, Yoga 1.10.0 and Roku SDK 2.19.1. The package ships
+reconciler 0.33.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The package ships
 TypeScript source and public build adapters and requires only its declared dependencies.
 
 ## Create and run
@@ -489,7 +489,7 @@ mechanics. See the [compatibility boundary](compatibility.md#audio-resource).
 React code can extend `react-native-roku/tsconfig`. The public
 `rokuPlugin({root})` from `react-native-roku/build/esbuild` supplies adapter
 aliases, a single React resolution, `.roku` then `.tv` then shared source
-selection, pinned NativeWind corrections and Hermes-safe Yoga preparation.
+selection and pinned NativeWind corrections.
 Unsupported private React Native imports and SDK imports in frontend code fail
 explicitly. Upstream React Native types alone do not prove implementation support.
 
@@ -503,7 +503,7 @@ module.exports = withRoku(existingConfig);
 Only the `roku` platform gets these aliases/source variants. Other targets keep
 the existing resolver. The resolver also selects the reviewed portable
 NativeWind engine's native-style leaves on Roku. To prepare its component and
-preference adapters and Yoga's finite bindings for Hermes, compose your Babel
+preference adapters for Hermes, compose your Babel
 transformer in a `roku-transformer.cjs` file:
 
 ```js
@@ -518,7 +518,7 @@ Set `transformer.babelTransformerPath` in your Metro config to
 plugins and upstream transformer. The wrapper only prepares Roku dependency
 source; it preserves the upstream arguments, results, errors and additional
 exports. Other platforms pass through unchanged. Its cache key includes the
-upstream key, installed platform implementation and Yoga preparation inputs.
+upstream key and installed platform implementation.
 A custom upstream's `getCacheKey` must cover its own configuration/dependencies.
 No Metro or Babel dependency is required by the ordinary CLI/esbuild workflow.
 

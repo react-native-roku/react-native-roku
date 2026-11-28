@@ -148,8 +148,7 @@ integration; the CLI and `rokuPlugin` need it. `pnpm run doctor` accepts any
 version in those ranges and names the tested version when yours differs.
 
 `typescript` is a regular dependency because the build helpers parse source
-with it while your application builds: they prepare Yoga's bindings and Intl
-data for Hermes, rewrite Metro modules and audit compatibility. It is installed
+with it while your application builds: they prepare Intl data for Hermes, rewrite Metro modules and audit compatibility. It is installed
 under the name `typescript` from `@typescript/typescript6` and is used only as a
 parser; it does not type-check your code. With pnpm it stays private to this
 package. With a flat `node_modules` it can be hoisted to the top level only when
