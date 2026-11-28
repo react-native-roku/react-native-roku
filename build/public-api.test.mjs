@@ -41,13 +41,20 @@ test("the stable set changes only by an explicit review", () => {
     .sort();
   assert.deepEqual(stable, [
     ".",
+    "./app-registry",
+    "./application",
     "./build/esbuild",
+    "./host",
+    "./image",
     "./metro",
     "./package.json",
     "./preview",
     "./react-native",
+    "./scene",
     "./sdk-host",
+    "./system",
     "./testing",
+    "./testing/node",
     "./tsconfig",
   ]);
 });

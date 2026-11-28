@@ -182,6 +182,12 @@ text } }` moves a title with focus, and the highlight colors are read from the
 
 ### Changed
 
+- Seven exports are now stable: `./scene`, `./host`, `./application`,
+  `./app-registry`, `./system`, `./image` and `./testing/node`. Generated
+  applications import several of them, and stable exports already expose their
+  types. [API stability](docs/api-stability.md) now describes the promise for
+  1.x: no breaking change to a stable export without a major version.
+
 - `tvFocusPresentation`'s `focusedColor` and `restingColor` are optional and
   are given together; they replace the colors read from the style function. A
   label given without colors now keeps the automatic highlight (before, an

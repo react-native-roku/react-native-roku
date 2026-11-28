@@ -708,6 +708,18 @@ check same-ID route replacement, with the successor's fresh observation
 reported separately. These are host callback lifetimes, not physical focus
 arrival or native event-order guarantees.
 
+## System state
+
+`react-native-roku/system` exports `NativeSystemState`, the store behind
+`AppState`, `Appearance` and `AccessibilityInfo`. A host publishes the facts it
+observed (`appState`, `colorScheme`, `reduceMotion`, `screenReader`,
+`timeZone`) with `publish`; `getSnapshot`, `subscribe` and `getColorScheme` read
+them. Nothing is inferred: a fact the host never published reads as unknown, and
+`isReduceMotionEnabled` and `isScreenReaderEnabled` reject instead of guessing.
+`announceForAccessibility` throws `C25_ANNOUNCE` when the host has no
+announcement capability. Applications normally use the React Native APIs; the
+class matters to a custom launcher or a test that supplies its own facts.
+
 ## Device credential serialization
 
 The SDK device-services factory uses the pinned SDK's `DeviceCrypto` device key

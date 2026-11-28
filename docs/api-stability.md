@@ -1,56 +1,80 @@
 # API stability
 
-react-native-roku is before 1.0. Every subpath in the `exports` field of
-`package.json` belongs to one of three classes: **stable**, **experimental** or
-**internal**. `compatibility/public-api.json` records the class, the audience,
-the document that describes the export and a one-line summary. In a clone of
-the [package repository](https://github.com/react-native-roku/react-native-roku), `pnpm check:fast`
-fails when an export has no class or when a class names an export that no
-longer exists.
+react-native-roku follows semantic versioning from 1.0. Every subpath in the
+`exports` field of `package.json` belongs to one of three classes:
+**stable**, **experimental** or **internal**. `compatibility/public-api.json`
+records the class, the audience, the document that describes the export and a
+one-line summary. In a clone of the
+[package repository](https://github.com/react-native-roku/react-native-roku), `pnpm check:fast`
+fails when an export has no class, when a class names an export that no longer
+exists, or when the stable set changes without a matching edit to the test that
+lists it.
 
 Every class covers only the documented subset. A stable export does not mean
 the complete upstream React Native API is implemented; see the
-[compatibility boundary](compatibility.md) for what each adapter supports.
+[compatibility boundary](compatibility.md) for what each adapter supports. A
+stable export also does not mean every feature behind it has run on a device;
+the [device evidence](compatibility.md#device-evidence) says what has.
 
-## What each class promises during 0.x
+## What each class promises in 1.x
 
-| Class        | Patch release (0.3.x)          | Minor release (0.3 to 0.4)                       |
-| ------------ | ------------------------------ | ------------------------------------------------ |
-| stable       | No breaking changes            | Breaking changes only after a deprecation period |
-| experimental | No intentional breaking change | May change without a deprecation period          |
-| internal     | May change without notice      | May change or be removed without notice          |
+| Class        | Patch release (1.0.x)          | Minor release (1.0 to 1.1)                   | Major release (1.x to 2.0)     |
+| ------------ | ------------------------------ | -------------------------------------------- | ------------------------------ |
+| stable       | No breaking changes            | No breaking changes; may add to the API      | May break, after a deprecation |
+| experimental | No intentional breaking change | May change; the changelog lists every change | May change or be removed       |
+| internal     | May change without notice      | May change or be removed without notice      | May change without notice      |
 
 **Stable** exports are what a normal application needs: the React Native
-subset, the bundler and Metro integration, the SDK host entry, test and preview
-scene graphs, and the base TypeScript configuration. Code that uses only stable
-exports should keep compiling and running across patch releases, and across a
-minor release once deprecation warnings are resolved.
+subset, the bundler and Metro integration, the SDK host entry, the code that a
+generated application imports (the application launcher, the app registry, the
+host and scene types, the native system state and the image source types), the
+test and preview scene graphs, and the base TypeScript configuration. Code that
+uses only stable exports keeps compiling and running across every 1.x release.
+Only a new major version removes a stable export or changes its documented
+behavior incompatibly. A stable export may gain new optional members in a minor
+release.
+
+The promise covers the documented subset of each export, not every property of
+the upstream API it mirrors. Where an adapter marks an operation as
+unsupported, it keeps failing explicitly; making it work is not a breaking
+change. A bug fix that makes the package match its documentation or React
+Native's behavior more closely is not a breaking change either, and the
+changelog lists it.
 
 **Experimental** exports are documented and usable, but their shape is still
-moving. They include the aliases for third-party libraries such as `expo-image`
-and `react-native-svg`, whose upstream APIs change on their own schedule, and
-the lower-level helpers for custom hosts and build pipelines. Every breaking
-change is listed in the changelog. Import an alias through its library name
-(`expo-image`, not `react-native-roku/image`) so that your bundler and
-TypeScript configuration stay the only place that decides which implementation
-is used.
+moving. They include the aliases for third-party libraries such as
+`react-native-svg` and `expo-router`, whose upstream APIs change on their own
+schedule, the video and audio surface, and the lower-level helpers for custom
+hosts and build pipelines. An experimental export can change in a minor
+release; every such change is listed in the changelog. Import an alias through
+its library name (`expo-image`, not `react-native-roku/image`) so that your
+bundler and TypeScript configuration stay the only place that decides which
+implementation is used.
 
 **Internal** exports exist so that the package's own CLI, build helpers and
 generated SDK code can reach each other through normal package resolution. They
-can change in any release, including a patch release. If you rely on one, pin
-an exact version and open an issue describing what you need, so that it can get
-a supported entry.
+are not public. They can change in any release, including a patch release. If
+you rely on one, pin an exact version and open an issue describing what you
+need, so that it can get a supported entry.
+
+Some stable types name types from experimental subpaths. `NativeRootOptions`
+(exported from `.`) refers to the types of `./services`, `./vector`,
+`./graphics` and `./text-raster`. Those types are covered by the experimental
+promise, so a change to one of them can reach an application that builds its own
+host. Applications that use `createRokuHost` or the generated entry are not
+affected.
 
 ## Deprecations
 
-A stable API is deprecated before it is removed or changed incompatibly:
+A stable API is deprecated before a major release removes or changes it:
 
 1. The declaration gets a `@deprecated` JSDoc tag naming the replacement, so
    editors show the warning.
 2. The changelog lists it under the release that deprecates it, and its summary
    in `compatibility/public-api.json` names the replacement.
-3. It keeps working for at least one more minor release.
-4. A later minor release removes or changes it, and the changelog says so.
+3. It keeps working for the rest of that major version and for at least one
+   more minor release.
+4. The next major release removes or changes it, and the changelog says so.
 
 Moving a stable export to experimental or internal counts as a breaking change
 and follows the same steps. Promoting an export to stable is recorded in the
@@ -76,13 +100,18 @@ stable. It still works, logs one warning in a development build and carries
 
 ## Versions and npm tags
 
-Before 1.0 a breaking change increments the minor version and patch releases
-keep the documented contracts. Prereleases such as `0.3.0-alpha.0` are
-snapshots for early testing: anything may change between two prereleases of the
-same version. They are published under the npm `next` tag; other 0.x releases
-use the `preview` tag. Published versions never change. A 1.0 release also
-needs the qualified release policy and device evidence described in
-[maintenance](maintenance.md#versions-and-releases).
+Published versions never change. Stable releases (1.0.0 and later without a
+prerelease suffix) are published under the npm `latest` tag. A prerelease such
+as `1.1.0-next.0` is a snapshot for early testing: anything may change between
+two prereleases of the same version, and it is published under the `next` tag.
+`pnpm release:check` fails when `publishConfig.tag` in `package.json` is not the
+tag for the version.
+
+`build/release.mjs` also refuses to release version 1.0 or later unless
+`config/release.json` has `phase: "qualified"` and `release-evidence/device.json`
+names the release commit and the SHA-256 of the archive, as described in
+[maintenance](maintenance.md#versions-and-releases). A release that fails this
+check does not become stable by being tagged.
 
 Each packed archive contains `provenance.json` with the source commit, the
 release tag (if any), whether the working tree was clean, and whether it was
@@ -130,27 +159,33 @@ your project does not declare its own `typescript`.
 
 ### Stable
 
-| Export            | Summary                                                                |
-| ----------------- | ---------------------------------------------------------------------- |
-| `.`               | Package entry: renderer roots, input events and host error/port types. |
-| `./react-native`  | The React Native subset that applications import as `react-native`.    |
-| `./build/esbuild` | `rokuPlugin`, the bundler integration for applications.                |
-| `./metro`         | `withRoku` and `withRokuBabelTransformer` for existing Metro configs.  |
-| `./sdk-host`      | `createRokuHost`, the entry for SDK host code.                         |
-| `./testing`       | `RecordingSceneGraph` for application tests without a device.          |
-| `./preview`       | `CanvasSceneGraph` for browser and Node previews.                      |
-| `./tsconfig`      | Base TypeScript configuration that application code extends.           |
-| `./package.json`  | Package metadata.                                                      |
+| Export            | Summary                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| `.`               | Package entry: renderer roots, input events and host error/port types.                    |
+| `./react-native`  | The React Native subset that applications import as `react-native`.                       |
+| `./build/esbuild` | `rokuPlugin`, the bundler integration for applications.                                   |
+| `./metro`         | `withRoku` and `withRokuBabelTransformer` for existing Metro configs.                     |
+| `./sdk-host`      | `createRokuHost`, the entry for SDK host code.                                            |
+| `./application`   | `mountApplication` and `mountRegisteredApplication` for launchers; generated apps use it. |
+| `./app-registry`  | Registered application lookup; generated apps use it.                                     |
+| `./host`          | React-side host port types, including the options of `createRokuHost`.                    |
+| `./scene`         | SceneGraph port types for custom hosts.                                                   |
+| `./system`        | `NativeSystemState`, the system facts store.                                              |
+| `./image`         | Image source types and the `Image` implementation behind the `expo-image` alias.          |
+| `./testing`       | `RecordingSceneGraph` for application tests without a device.                             |
+| `./testing/node`  | Node text, HTTP and image-source adapters for tests.                                      |
+| `./preview`       | `CanvasSceneGraph` for browser and Node previews.                                         |
+| `./tsconfig`      | Base TypeScript configuration that application code extends.                              |
+| `./package.json`  | Package metadata.                                                                         |
 
 ### Experimental
 
-| Group               | Exports                                                                                                                                                                                                           |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Library aliases     | `./expo-router`, `./svg`, `./reanimated`, `./worklets`, `./image`, `./linear-gradient`, `./safe-area`, `./async-storage`, `./secure-store`, `./crypto`, `./expo-constants`, `./expo-linking`, `./expo-status-bar` |
-| Application helpers | `./media`, `./web`, `./intl/en`                                                                                                                                                                                   |
-| Custom hosts        | `./application`, `./app-registry`, `./host`, `./scene`, `./services`, `./graphics`, `./vector`, `./text-raster`, `./fonts`, `./system`, `./router`                                                                |
-| Testing             | `./testing/node`                                                                                                                                                                                                  |
-| Custom pipelines    | `./build`, `./build/project`, `./build/frontend`, `./build/dev`, `./build/environment`, `./build/assets`, `./build/compatibility`, `./build/device`                                                               |
+| Group               | Exports                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Library aliases     | `./expo-router`, `./svg`, `./reanimated`, `./worklets`, `./linear-gradient`, `./safe-area`, `./async-storage`, `./secure-store`, `./crypto`, `./expo-constants`, `./expo-linking`, `./expo-status-bar` |
+| Application helpers | `./media`, `./web`, `./intl/en`                                                                                                                                                                        |
+| Custom hosts        | `./services`, `./graphics`, `./vector`, `./text-raster`, `./fonts`, `./router`                                                                                                                         |
+| Custom pipelines    | `./build`, `./build/project`, `./build/frontend`, `./build/dev`, `./build/environment`, `./build/assets`, `./build/compatibility`, `./build/device`                                                    |
 
 ### Internal
 

@@ -16,7 +16,7 @@
       "summary": "The supported React Native subset that applications import as react-native."
     },
     "./scene": {
-      "stability": "experimental",
+      "stability": "stable",
       "audience": "types",
       "contract": "docs/compatibility.md",
       "summary": "SceneGraph port types for custom hosts; the common ones are also exported from the package entry."
@@ -64,7 +64,7 @@
       "summary": "RecordingSceneGraph for application tests without a device."
     },
     "./testing/node": {
-      "stability": "experimental",
+      "stability": "stable",
       "audience": "testing",
       "contract": "docs/compatibility.md",
       "summary": "Node text, HTTP and image-source adapters for tests."
@@ -142,10 +142,10 @@
       "summary": "SDK web transport composed by createRokuHost."
     },
     "./system": {
-      "stability": "experimental",
+      "stability": "stable",
       "audience": "advanced-host",
       "contract": "docs/compatibility.md",
-      "summary": "Native system state store for custom hosts."
+      "summary": "NativeSystemState, the store of system facts that hosts publish."
     },
     "./sdk-device-facts": {
       "stability": "internal",
@@ -184,7 +184,7 @@
       "summary": "Alias target for react-native-worklets: a partial subset of a third-party API."
     },
     "./image": {
-      "stability": "experimental",
+      "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
       "summary": "Alias target for expo-image: a partial subset of a third-party API."
@@ -304,19 +304,19 @@
       "summary": "Base TypeScript configuration that application code extends."
     },
     "./host": {
-      "stability": "experimental",
+      "stability": "stable",
       "audience": "types",
       "contract": "docs/compatibility.md",
       "summary": "React-side host port types for custom hosts."
     },
     "./app-registry": {
-      "stability": "experimental",
+      "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
       "summary": "Registered application lookup for custom launchers."
     },
     "./application": {
-      "stability": "experimental",
+      "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
       "summary": "mountApplication and mountRegisteredApplication for custom launchers."
