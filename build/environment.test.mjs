@@ -6,6 +6,7 @@ import {
   installedPackage,
   projectPackageManager,
   rokuBuildProfile,
+  newerNode,
 } from "./environment.mjs";
 import { buildSync } from "esbuild";
 import { runInNewContext } from "node:vm";
@@ -107,4 +108,11 @@ test("doctor reads the project's own package manager from its manifest or lockfi
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a newer Node major runs with a warning instead of a refusal", () => {
+  assert.equal(newerNode("26.1.0"), true);
+  assert.equal(newerNode("25.0.0"), true);
+  assert.equal(newerNode("24.18.1"), false);
+  assert.equal(newerNode("22.12.0"), false);
 });

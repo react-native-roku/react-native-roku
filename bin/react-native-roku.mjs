@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, writeFileSync, cpSync, rmSync } from "node:fs";
 import { resolve, basename, relative, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { supportedNode, toolchain, rokuBuildProfile } from "../build/environment.mjs";
+import { newerNode, supportedNode, toolchain, rokuBuildProfile } from "../build/environment.mjs";
 import { RokuUserError } from "../build/errors.mjs";
 import { runUsage } from "../build/runUsage.mjs";
 
@@ -53,7 +53,11 @@ function packageVersion() {
 }
 
 async function main(args) {
-  if (!supportedNode())
+  if (newerNode())
+    console.error(
+      `Warning: Node ${process.versions.node} is newer than the tested Node ${toolchain.node.minimum}. If something fails, try Node ${toolchain.node.major}.`,
+    );
+  else if (!supportedNode())
     throw new RokuUserError(
       `Use Node >=${toolchain.node.minimum} <25 before running react-native-roku (found ${process.versions.node}).`,
     );

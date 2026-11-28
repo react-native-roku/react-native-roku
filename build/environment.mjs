@@ -58,6 +58,12 @@ export function supportedNode(version = process.versions.node) {
     (parts[1] > floor[1] || (parts[1] === floor[1] && parts[2] >= floor[2]))
   );
 }
+/** A Node newer than the tested major: allowed, with a warning, since the Roku SDK
+ * requires only Node 24 or later. */
+export function newerNode(version = process.versions.node) {
+  const major = Number(version.replace(/^v/, "").split(".")[0]);
+  return Number.isInteger(major) && major > toolchain.node.major;
+}
 export function executable(path) {
   try {
     accessSync(path, constants.X_OK);
@@ -155,6 +161,8 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
     }
   };
   check("Node", () => {
+    if (newerNode())
+      return `Node ${process.versions.node} is newer than the tested Node ${toolchain.node.minimum}; if a build fails, try Node ${toolchain.node.major}`;
     if (!supportedNode())
       throw Error(`Use Node >=${toolchain.node.minimum} <25; found ${process.versions.node}`);
   });
