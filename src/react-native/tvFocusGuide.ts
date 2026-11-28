@@ -4,6 +4,7 @@ import {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { View, type NativeElementProps } from "./primitives";
@@ -63,6 +64,11 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
       assigned = useRef<readonly Destination[] | null>(null),
       lastFocused = useRef<string | undefined>(undefined);
     latest.current = props;
+    // Created once, so a render does not hand the native view a new handler.
+    const [trackFocus] = useState(() => (event: NativeFocusEvent) => {
+      lastFocused.current = event.target.nativeID;
+      latest.current.onFocusCapture?.(event);
+    });
     useLayoutEffect(() => {
       const id = view.current?.nativeID;
       if (!id || !host.registerFocusGuide) return;
@@ -95,14 +101,7 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
       safePadding: _padding,
       ...rest
     } = props;
-    return createElement(View, {
-      ...rest,
-      ref: view,
-      onFocusCapture(event: NativeFocusEvent) {
-        lastFocused.current = event.target.nativeID;
-        props.onFocusCapture?.(event);
-      },
-    });
+    return createElement(View, { ...rest, ref: view, onFocusCapture: trackFocus });
   },
 );
 TVFocusGuideView.displayName = "TVFocusGuideView";

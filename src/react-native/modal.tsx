@@ -36,6 +36,9 @@ export function Modal({
   // The last control focused inside this modal, to tell whether focus is still
   // inside when it closes.
   const focusedInside = useRef<string | null>(null);
+  const [trackFocus] = useState(() => (event: NativeFocusEvent) => {
+    focusedInside.current = event.target.nativeID;
+  });
   callbacks.current = { onShow, onRequestClose, onDismiss };
   // A newly presented sibling belongs above already presented siblings.
   // Adjust this component's state before reconciling its portal children so
@@ -138,9 +141,7 @@ export function Modal({
           {
             ...accessibility,
             nativeID: modalID,
-            onFocusCapture: (event: NativeFocusEvent) => {
-              focusedInside.current = event.target.nativeID;
-            },
+            onFocusCapture: trackFocus,
             accessibilityViewIsModal: true,
             "aria-modal": true,
             style: {

@@ -102,7 +102,22 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
   };
   // Scroll commands so far, and the count when the current focus event began.
   const scrolls = useRef(0),
-    focusStart = useRef(-1);
+    focusStart = useRef(-1),
+    revealing = useRef<(event: NativeFocusEvent) => void>(() => undefined);
+  // Created once, so a render does not hand the native view new handlers.
+  const focusHandlers = useMemo(
+    () => ({
+      onFocus(event: NativeFocusEvent) {
+        latest.current.onFocus?.(event);
+        revealing.current(event);
+      },
+      onFocusCapture(event: NativeFocusEvent) {
+        focusStart.current = scrolls.current;
+        latest.current.onFocusCapture?.(event);
+      },
+    }),
+    [],
+  );
   const apply = (options: { x?: number; y?: number; animated?: boolean }, present = true) => {
     scrolls.current++;
     for (const value of [options.x, options.y])
@@ -239,6 +254,7 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
       if (next !== current) apply({ [horizontal ? "x" : "y"]: Math.max(0, next) });
     });
   };
+  revealing.current = reveal;
   const sizeChanged = () =>
     apply(pending.current ?? { x: x.get(), y: y.get(), animated: false }, false);
   const extent = content.current,
@@ -304,14 +320,7 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>((props, 
       nativeID: props.nativeID,
       testID: props.testID,
       focusable: props.focusable,
-      onFocus(event: NativeFocusEvent) {
-        props.onFocus?.(event);
-        reveal(event);
-      },
-      onFocusCapture(event: NativeFocusEvent) {
-        focusStart.current = scrolls.current;
-        props.onFocusCapture?.(event);
-      },
+      ...focusHandlers,
       onBlur: props.onBlur,
       onBlurCapture: props.onBlurCapture,
       style: [{ flexGrow: 1, flexShrink: 1, overflow: "hidden" }, viewportStyle],
