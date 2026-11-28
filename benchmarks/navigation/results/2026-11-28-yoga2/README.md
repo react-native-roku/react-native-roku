@@ -105,8 +105,12 @@ after their traced A/B. The lab now enables tracing only for journeys that recor
 it, and `compare.mjs` runs untraced steps first and reboots after the traced
 ones; with that order a whole qualification ran without a freeze.
 
-A React channel stays reported by ECP for about 1.2 s after Back, a plain
-SceneGraph channel for about 0.16 s: `Main` returns while the native tasks and
-the JavaScript runtime are still running, and with `backExitsScene` the host
-never disposes on Back. This did not cause freezes, but an orderly shutdown
-would let the channel end with nothing left for the Roku to stop.
+Exits are clean once tracing is off. Polling ECP every 50 ms, the Yoga 2
+starter is reported gone 135 ms after Back and 12 to 24 ms after ECP
+`exit-app`, both ending in `EXIT_USER_NAV` with `AppExitComplete` under 100 ms.
+The 1.2 s `teardown.mjs` reported after Back is the cost of its own `chanperf`
+and `sgnodes` queries, which take longer on a React tree, and the 5 s forced
+close of SDK channels measured on November 27 came from runs with tracing on.
+Letting the host dispose before `Main` returns (branch `exp/orderly-exit`)
+changed nothing measurable and added about 60 ms to a Back exit, so it is not
+part of this candidate.
