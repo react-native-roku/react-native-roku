@@ -6,7 +6,7 @@ import { installWebRuntime } from "../services/installWebRuntime";
 import type { RokuHostContext, MountedRokuApplication } from "../host/host.types";
 import { registeredApplication } from "./AppRegistry";
 import { createElement, Fragment, type ReactNode } from "react";
-import { AlertHost, clearAlerts } from "../react-native/alert";
+import { AlertHost, clearAlerts } from "../react-native/alertQueue";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 import type { SceneRoot } from "../renderer/SceneRoot";
 import type { SceneGraphPort } from "../scene/sceneGraph.types";
