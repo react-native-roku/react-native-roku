@@ -374,6 +374,16 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
 | Font preparation reports a missing face                   | Check the physical face name and asset path in `fonts.assets`, then map the requested weight and style in `fonts.families`. Run `pnpm run doctor` and rebuild.                                |
 | Bundling reports an unsupported import                    | Use a public React Native entry point and compare the imported API with the [compatibility matrix](compatibility.md). Keep SDK imports in native host code.                                   |
 
+## Launch beacon
+
+Roku measures an app's launch time up to its `AppLaunchComplete` beacon. The
+host signals it once your first React commit is on screen. If your first
+screen is a placeholder (a splash or a loading view while data arrives), set
+`"launchCompleteBeacon": false` in `roku.config.json` and signal the beacon
+from a custom host once the home screen is ready
+(`getSignalBeacon().signal("AppLaunchComplete")` from
+`@roku-sdk/runtime/signal-beacon`).
+
 ## React Compiler
 
 The React Compiler is on by default for the esbuild preview and device builds.

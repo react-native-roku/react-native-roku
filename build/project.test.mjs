@@ -493,3 +493,24 @@ test("a font package that cannot be resolved names the asset and the fix", (t) =
   });
   assert.equal(resolveProjectFont(root, "./fonts/a.ttf"), resolve(root, "fonts/a.ttf"));
 });
+
+test("the generated entry signals the launch beacon unless launchCompleteBeacon is false", async (t) => {
+  const { generateSdkEntry, readRokuConfig } = await import("./project.mjs");
+  const directory = mkdtempSync(resolve(tmpdir(), "rnr-beacon-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const entry = (options) => {
+    generateSdkEntry({ directory, name: "Beacon", ...options });
+    return readFileSync(resolve(directory, "RokuAnchor.ts"), "utf8");
+  };
+  assert.doesNotMatch(entry({}), /launchCompleteBeacon/);
+  assert.match(entry({ launchCompleteBeacon: false }), /launchCompleteBeacon:false,/);
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-beacon-config-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(resolve(root, "src"));
+  writeFileSync(resolve(root, "src/App.tsx"), "export default function App() { return null; }\n");
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({ name: "Beacon", entry: "src/App.tsx", launchCompleteBeacon: "no" }),
+  );
+  assert.throws(() => readRokuConfig(root), /"launchCompleteBeacon" must be a boolean/);
+});

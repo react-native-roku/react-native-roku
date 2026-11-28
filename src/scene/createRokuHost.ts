@@ -11,6 +11,7 @@ import { useLifecycle } from "@roku-sdk/runtime/lifecycle";
 import { getAudioGuide } from "@roku-sdk/runtime/audio-guide";
 import { getDeviceInfo } from "@roku-sdk/runtime/device-info";
 import { getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
+import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
@@ -183,6 +184,14 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         });
         await application.whenCommitted();
         if (disposed) return;
+        // Roku measures launch time to this beacon; the first committed screen is on display.
+        if (options.launchCompleteBeacon !== false) {
+          try {
+            getSignalBeacon().signal("AppLaunchComplete");
+          } catch (error) {
+            report(error, "startup");
+          }
+        }
         await options.onReady?.({
           device: device
             ? {

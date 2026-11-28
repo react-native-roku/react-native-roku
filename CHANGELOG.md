@@ -32,6 +32,10 @@ sections below give each change in full.
 
 ### Added
 
+- The host signals Roku's `AppLaunchComplete` beacon once the first React
+  commit is on screen; before, every app reported its launch as "Pended
+  without Render". `"launchCompleteBeacon": false` in `roku.config.json` turns
+  it off for apps that signal it themselves after a placeholder screen.
 - The React Compiler now runs by default in `react-native-roku build` and
   `dev` (the esbuild bundler). It memoizes your components and hooks, so you
   no longer hand-write `React.memo`, `useCallback` or `useMemo` for good focus

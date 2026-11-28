@@ -17,6 +17,11 @@ export interface RokuProjectConfig {
    * Defaults to true; set false to opt out. Metro apps use their Babel config.
    */
   reactCompiler?: boolean;
+  /**
+   * Signal Roku's AppLaunchComplete beacon once the first React commit is on screen.
+   * Defaults to true; set false when the first screen is a placeholder.
+   */
+  launchCompleteBeacon?: boolean;
   storageNamespace?: string;
   mountOptions?: Record<string, unknown>;
   background?: string;
@@ -64,6 +69,7 @@ export declare function generateSdkEntry(options: {
   viewport?: { width: number; height: number };
   background?: string;
   storageNamespace?: string;
+  launchCompleteBeacon?: boolean;
   svgAtlasModule?: string;
   cornerMasksModule?: string;
   staticAssetsModule?: string;

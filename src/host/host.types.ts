@@ -57,6 +57,10 @@ export interface RokuHostOptions {
   readonly storageNamespace?: string;
   readonly svgAtlas?: NativeRootOptions["svgAtlas"];
   readonly cornerMasks?: NonNullable<NativeRootOptions["graphics"]>["cornerMasks"];
+  /** Signal Roku's `AppLaunchComplete` beacon once the first React commit is on screen
+   * (default). Set false when the first screen is a placeholder and the app signals the
+   * beacon itself once its home screen is ready. */
+  readonly launchCompleteBeacon?: boolean;
   mount(context: RokuHostContext): MountedRokuApplication;
   onReady?(info: { readonly device: RokuDeviceSnapshot | null }): void | Promise<void>;
   onMemorySnapshot?(snapshot: RokuMemorySnapshot): void;

@@ -57,6 +57,8 @@ vi.mock("@roku-sdk/runtime/device-info", () => ({
       : { model: "4850X", osVersion: { major: 16, minor: 0 }, timezone: sdk.sdkTimeZone },
 }));
 vi.mock("@roku-sdk/runtime/app-memory-monitor", () => ({ getAppMemoryMonitor: vi.fn() }));
+const beacon = vi.hoisted(() => ({ signal: vi.fn() }));
+vi.mock("@roku-sdk/runtime/signal-beacon", () => ({ getSignalBeacon: () => beacon }));
 vi.mock("./SdkDeviceServices", () => ({
   createSdkDeviceServices: async () => {
     await sdk.serviceGate;
@@ -119,6 +121,7 @@ function boot(
     publishSystem?: MountedRokuApplication["publishSystem"];
     remote?: MountedRokuApplication["remote"];
     components?: Partial<Record<"SecureTextSocketTask" | "Audio", string>>;
+    launchCompleteBeacon?: boolean;
   } = {},
 ) {
   const fetch = vi.fn(),
@@ -151,6 +154,9 @@ function boot(
     mount,
     onReady: ready,
     onError: error,
+    ...(behavior.launchCompleteBeacon === undefined
+      ? {}
+      : { launchCompleteBeacon: behavior.launchCompleteBeacon }),
   });
   for (const run of sdk.mounts) run();
   return { ready, error, dispose, mount, fetch, abort, remote, publishSystem };
@@ -182,6 +188,27 @@ it("boots an offline SDK host with the documented firmware globals and waits for
   expect(state.dispose).toHaveBeenCalledOnce();
   expect(sdk.textDisposed).toHaveBeenCalledOnce();
   expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+});
+it("signals AppLaunchComplete once the first commit is done, unless the app opts out", async () => {
+  let commit!: () => void;
+  const state = boot(
+    new Promise((resolve) => {
+      commit = resolve;
+    }),
+  );
+  await vi.waitFor(() => expect(state.mount).toHaveBeenCalledOnce());
+  expect(beacon.signal).not.toHaveBeenCalled();
+  commit();
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(beacon.signal.mock.calls).toEqual([["AppLaunchComplete"]]);
+  for (const cleanup of sdk.cleanups) cleanup();
+  await Promise.resolve();
+  sdk.mounts.length = 0;
+  sdk.cleanups.length = 0;
+  beacon.signal.mockClear();
+  const manual = boot(Promise.resolve(), { launchCompleteBeacon: false });
+  await vi.waitFor(() => expect(manual.ready).toHaveBeenCalledOnce());
+  expect(beacon.signal).not.toHaveBeenCalled();
 });
 it("retires the native tasks before waiting for open sockets to close", async () => {
   let socketsClosed!: () => void;
