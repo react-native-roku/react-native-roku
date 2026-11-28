@@ -201,6 +201,9 @@
     "./build/frontend": "./build/frontend.mjs",
     "./build/assets": "./build/assets.cjs"
   },
+  "sideEffects": [
+    "./src/services/intlEnglish.ts"
+  ],
   "scripts": {
     "test": "node scripts/checked-commands.mjs tests",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sdk.json",
