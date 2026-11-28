@@ -75,5 +75,12 @@ about 3.8 s, but every minified build failed on the device: with the SDK's
 `--minify` (with or without its debug preset) the host stopped at startup with
 `P.width is not a function`, and with only this package's stage minified the
 app never drew. The same minified stage runs correctly under Node in the host
-harness, so the failure belongs to the SDK stage or the device's Hermes 0.12
-and is not yet understood. Production builds stay unminified.
+harness, so the failure belongs to the SDK stage or the device's Hermes 0.12.
+The device console narrows it: `createContext is not a function (it is
+'19.2.8')`. The React module object's properties all returned React's last
+export, `version`, as if every getter that esbuild's CommonJS interop
+(`__copyProps`, `for (let key of …) … get: () => from[key]`) defines had
+captured the same loop variable. The unminified bundle uses the same helper and
+works, and the SDK's `hermesc` compiles both spellings to per-iteration scopes
+with `-block-scoping`, so the cause is not isolated. Production builds stay
+unminified.
