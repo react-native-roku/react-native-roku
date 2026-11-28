@@ -1,0 +1,127 @@
+import { createElement, forwardRef } from "react";
+import type { NativeViewHandle } from "./nativeViewHandle";
+import { Pressable, View, type NativePressableProps } from "./primitives";
+import type { NativeStyle } from "./styleSheet";
+
+type PressEvent = Parameters<NonNullable<NativePressableProps["onPress"]>>[0];
+type Color = string | number | null | undefined;
+
+/** What `onChange` receives: the same shape as the upstream Switch event. */
+export interface SwitchChangeEvent {
+  readonly nativeEvent: {
+    readonly target: number | undefined;
+    readonly value: boolean;
+    readonly timestamp: number;
+  };
+}
+
+export interface SwitchProps extends Pick<
+  NativePressableProps,
+  | "disabled"
+  | "hasTVPreferredFocus"
+  | "nextFocusUp"
+  | "nextFocusDown"
+  | "nextFocusLeft"
+  | "nextFocusRight"
+  | "testID"
+  | "nativeID"
+  | "accessible"
+  | "accessibilityLabel"
+  | "accessibilityHint"
+  | "accessibilityState"
+  | "aria-label"
+  | "aria-disabled"
+  | "importantForAccessibility"
+> {
+  /** Whether the switch is on. The switch is controlled: it shows this value. */
+  readonly value?: boolean | null;
+  /** Called with the new value when the user presses Select. */
+  readonly onValueChange?: ((value: boolean) => unknown) | null;
+  /** Called with a change event before `onValueChange`. */
+  readonly onChange?: ((event: SwitchChangeEvent) => unknown) | null;
+  /** Track color for each value. */
+  readonly trackColor?: { readonly false?: Color; readonly true?: Color } | null;
+  readonly thumbColor?: Color;
+  /** Used as the off-track color when `trackColor.false` is not set. */
+  readonly ios_backgroundColor?: Color;
+  /** Style of the wrapper around the track (margins, alignment). The track
+   * itself is fixed at 64x32 with a 28x28 thumb. */
+  readonly style?: NativeStyle;
+}
+
+const defaults = {
+  trackOff: "#767577",
+  trackOn: "#81b0ff",
+  thumb: "#f4f3f4",
+};
+const trackWidth = 64,
+  trackHeight = 32,
+  thumbSize = 28,
+  inset = (trackHeight - thumbSize) / 2;
+
+/** A focusable on/off control. The ring is always laid out (transparent when
+ * unfocused) so a focus move never shifts siblings. All surfaces are square:
+ * rounded surfaces need an OS 16 effect capability that not every host has. */
+export const Switch = forwardRef<NativeViewHandle, SwitchProps>((props, ref) => {
+  const {
+    value,
+    onValueChange,
+    onChange,
+    trackColor,
+    thumbColor,
+    ios_backgroundColor,
+    style,
+    ...rest
+  } = props;
+  const on = value === true,
+    disabled = props.disabled ?? props["aria-disabled"] ?? props.accessibilityState?.disabled,
+    track = on
+      ? (trackColor?.true ?? defaults.trackOn)
+      : (trackColor?.false ?? ios_backgroundColor ?? defaults.trackOff);
+  return createElement(
+    Pressable,
+    {
+      ...rest,
+      ref,
+      disabled,
+      accessibilityRole: "switch",
+      accessibilityState: { ...props.accessibilityState, checked: on, disabled },
+      onPress: (event: PressEvent) => {
+        const next = !on;
+        onChange?.({ nativeEvent: { ...event.nativeEvent, value: next } });
+        onValueChange?.(next);
+      },
+      style: ({ focused }: { focused: boolean }) => [
+        { alignSelf: "flex-start" },
+        style,
+        {
+          borderWidth: 3,
+          borderColor: focused && !disabled ? "white" : "transparent",
+          opacity: disabled ? 0.5 : 1,
+        },
+      ],
+    },
+    createElement(
+      View,
+      {
+        style: {
+          width: trackWidth,
+          height: trackHeight,
+          backgroundColor: track,
+          flexDirection: "row",
+          justifyContent: on ? "flex-end" : "flex-start",
+          alignItems: "center",
+          paddingHorizontal: inset,
+        },
+      },
+      createElement(View, {
+        style: {
+          width: thumbSize,
+          height: thumbSize,
+          backgroundColor: thumbColor ?? defaults.thumb,
+        },
+      }),
+    ),
+  );
+});
+Switch.displayName = "RokuSwitch";

@@ -531,8 +531,9 @@ What differs:
   do (the [compatibility registry](../compatibility/registry.json) lists the
   tested ones). `useNativeDriver` is accepted, and animations run on the
   JavaScript frame clock.
-- `Switch`, `VirtualizedList` and `SectionList` are not available yet; build a
-  toggle from `Pressable` and sections from `FlatList`.
+- `Switch` is available as a focusable 64x32 control with a focus ring; it
+  has no rounded corners. `VirtualizedList` and `SectionList` are not available
+  yet; build sections from `FlatList`.
 - `react-native-roku run --logs` streams the device console. An uncaught error
   shows an error screen with Reload instead of a blank channel.
 

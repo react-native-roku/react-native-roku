@@ -1161,11 +1161,22 @@ focus, while React Native keeps disabled touchables focusable.
 Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn` and
 `delayPressOut` are not accepted. `TouchableNativeFeedback` is not exported.
 
+### Switch
+
+`Switch` is a focusable on/off control built on Pressable. It shows `value`
+(it is controlled: a value the app does not update stays as it is) and Select
+calls `onChange({ nativeEvent: { value, target, timestamp } })` and then
+`onValueChange(next)`. `trackColor`, `thumbColor`, `ios_backgroundColor` (the
+off-track fallback), `disabled`, `hasTVPreferredFocus`, `nextFocus*`, `testID`
+and `accessibilityLabel` work as upstream; the role is `switch` with a checked
+state. The track is a fixed 64x32 square with a 28x28 thumb, with a white ring
+while focused. Rounded corners are not drawn (they need the OS 16 effect
+capability), and the deprecated tint props are not accepted.
+
 ### Unsupported core components
 
-`VirtualizedList` and `Switch` remain importable so interop libraries can
-register them, but rendering one fails with a message that suggests an
-alternative: FlatList or a Pressable toggle.
+`VirtualizedList` remains importable so interop libraries can register it, but
+rendering it fails with a message that suggests FlatList.
 
 ## Windowed collections
 

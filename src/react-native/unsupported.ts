@@ -13,7 +13,3 @@ export const VirtualizedList = component(
   "VirtualizedList",
   "VirtualizedList is not supported on Roku yet. Use FlatList instead.",
 );
-export const Switch = component(
-  "Switch",
-  "Switch is not supported on Roku yet. Build the toggle from a Pressable.",
-);

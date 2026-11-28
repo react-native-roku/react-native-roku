@@ -40,7 +40,9 @@ export type {
   TouchableOpacityProps,
   TouchableWithoutFeedbackProps,
 } from "./touchables";
-export { VirtualizedList, Switch } from "./unsupported";
+export { VirtualizedList } from "./unsupported";
+export { Switch } from "./switch";
+export type { SwitchProps, SwitchChangeEvent } from "./switch";
 export { StatusBar } from "./statusBar";
 export type { StatusBarProps, StatusBarStyle, StatusBarAnimation } from "./statusBar";
 export { KeyboardAvoidingView } from "./keyboardAvoidingView";

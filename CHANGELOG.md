@@ -60,6 +60,8 @@ sections below give each change in full.
   `blendColor`) and list sources work. `blurRadius`, `resizeMode="repeat"`,
   `onProgress`, `fadeDuration`, `crossOrigin` and similar props are accepted
   and have no effect instead of throwing. On-device behavior is not measured.
+- `Switch` is a focusable control (`value`, `onValueChange`, `onChange`,
+  `trackColor`, `thumbColor`, `disabled`) instead of a placeholder that throws.
 - `FlatList` supports `onEndReached`, `onEndReachedThreshold`, `onStartReached` and
   `onStartReachedThreshold`, including for horizontal lists, `numColumns` and
   scrolls caused by focus, so paginated catalogs load more data.
