@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+### Performance
+
+- The channel's JavaScript is built as a classic script instead of one IIFE.
+  Hermes on Roku compiles each function on its first call and copies the
+  bindings of every enclosing function when it does; inside the IIFE those
+  were the whole program's top-level bindings, about 5 ms per module. Each
+  module now loads in 0–1 ms. On a Roku Ultra, Player's fixture build reaches
+  `AppLaunchComplete` in 10.3 s instead of 24.8 s. `rk build` and `rk dev`
+  get this through `rokuSdkPipeline()`, which generated projects and
+  `createRokuSdkConfiguration` include; a custom `roku-config.ts` that builds
+  its own configuration should add it. The build refuses an entry that
+  exports values or uses `import.meta` or top-level `await`, which a classic
+  script cannot run.
+- The English Intl runtime starts about 3 s sooner on a Roku: time zones are
+  decoded the first time a formatter reads them rather than all 247 at load,
+  and `configureIntlTimeZone` validates the zone without building a
+  formatter, which parsed every English date pattern (2.5 s).
+
+### Fixes
+
+- Mixed-style text (nested `Text` with different styles) is drawn inside its
+  box. Roku's `MultiStyleLabel` took the line's ascent from its large system
+  font, so such text drew about 14 px low, and a line that measured exactly
+  its width could show only "…". Each line now names its tallest style as
+  the `default` drawing style and gets one spare pixel per run.
+- Square-cornered borders whose adjacent sides differ in colour are mitred
+  at the corners, so CSS triangles (a zero-size View with one coloured
+  border) draw as triangles instead of rectangles.
+- Shadowed and letter-spaced text places each word where the layout measured
+  it, so a long line no longer drifts past its measured width and loses its
+  tail.
+- `installWebRuntime` replaces and restores a global that is writable but
+  not configurable (a classic script's top-level function) by assignment.
+
 ## [1.0.0-rc.3] - 2026-11-29
 
 ### Performance
