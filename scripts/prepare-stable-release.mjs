@@ -4,8 +4,10 @@
 //   pnpm release:stable 1.0.0-rc.1   # a candidate: publishes under next
 //   pnpm release:stable 1.0.0        # the release, or the promotion of its candidate
 //
-// For a version from 1.0.0 this edits package.json, config/release.json and
-// CHANGELOG.md; a version without a prerelease suffix also edits README.md,
+// For a version from 1.0.0 this edits package.json, config/release.json,
+// CHANGELOG.md and the starter template's dependency
+// (examples/hello-roku/package.template.json); a version without a prerelease
+// suffix also edits README.md,
 // docs/getting-started.md and docs/upgrading.md. It writes nothing until every edit has been checked, and it
 // never commits, tags, pushes or publishes. Device evidence is not written here;
 // see docs/maintenance.md#versions-and-releases.
@@ -176,6 +178,18 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
     ),
   );
 
+  // New apps made from the starter template depend on the version being released.
+  const template = "examples/hello-roku/package.template.json";
+  edits.set(
+    template,
+    replaceOnce(
+      read(template),
+      /("react-native-roku":\s*")[^"]*(")/,
+      `$1${version}$2`,
+      `the react-native-roku dependency in ${template}`,
+    ),
+  );
+
   const commands = {};
   for (const name of prerelease ? [] : installDocs) {
     const text = read(name);
@@ -217,6 +231,9 @@ function main() {
     );
     console.log(
       `  CHANGELOG.md              ## [${result.version}] - ${result.date}, with an empty ## Unreleased above it`,
+    );
+    console.log(
+      `  examples/hello-roku/package.template.json   react-native-roku ${result.version} for new apps`,
     );
     for (const [name, count] of Object.entries(result.installCommands))
       console.log(

@@ -18,7 +18,9 @@ const copied = [
   ".gitignore",
   "README.md",
   "CHANGELOG.md",
+  "examples/hello-roku/package.template.json",
 ];
+const template = "examples/hello-roku/package.template.json";
 
 function git(root, ...args) {
   const result = spawnSync(
@@ -42,6 +44,9 @@ function unprepare(root) {
     manifest.publishConfig = { ...manifest.publishConfig, tag: "next" };
     writeFileSync(resolve(root, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   }
+  const starter = JSON.parse(readFileSync(resolve(root, template), "utf8"));
+  starter.dependencies[manifest.name] = manifest.version;
+  writeFileSync(resolve(root, template), `${JSON.stringify(starter, null, 2)}\n`);
   const policy = JSON.parse(readFileSync(resolve(root, "config/release.json"), "utf8"));
   if (policy.phase !== "experimental")
     writeFileSync(
@@ -97,10 +102,13 @@ test("prepares every field of a stable release", () =>
       "package.json",
       "config/release.json",
       "CHANGELOG.md",
+      template,
       "README.md",
       "docs/getting-started.md",
       "docs/upgrading.md",
     ]);
+    // New apps from the starter template depend on the version being released.
+    assert.equal(json(root, template).dependencies["react-native-roku"], "1.0.0");
 
     // package.json changes only the version and the publish tag.
     const manifest = json(root, "package.json");
@@ -146,8 +154,8 @@ test("prepares every field of a stable release", () =>
     assert.equal(read(root, "docs/maintenance.md"), before.maintenance);
     assert.equal(
       git(root, "status", "--porcelain").split("\n").length,
-      6,
-      "exactly the six edited files changed",
+      7,
+      "exactly the seven edited files changed",
     );
   }));
 
@@ -328,8 +336,10 @@ test("prepares a candidate under next and keeps the install commands", () =>
     assert.deepEqual(result.changed.sort(), [
       "CHANGELOG.md",
       "config/release.json",
+      template,
       "package.json",
     ]);
+    assert.equal(json(root, template).dependencies["react-native-roku"], "1.0.0-rc.1");
     const manifest = json(root, "package.json");
     assert.equal(manifest.version, "1.0.0-rc.1");
     assert.equal(manifest.publishConfig.tag, "next");
