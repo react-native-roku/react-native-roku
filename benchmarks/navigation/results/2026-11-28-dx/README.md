@@ -13,19 +13,20 @@ in `node_modules`) ran on the Ultra after `react-native-roku add`,
 `npm install`, `npm run roku:doctor` and `npm run roku:run`, with no change to
 its source. What the device showed, before and after this work:
 
-| Journey                                                  | Before                                       | After                                                                                |
-| -------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Right past the sixth card of a horizontal FlatList       | Focus left the screen; the list did not move | The list scrolls the focused card into view                                          |
-| Moving focus off a card whose focused style scales it    | The old card stayed scaled                   | Scale returns to 1                                                                   |
-| A `Button` (title at weight 500)                         | Crash, `C04_FONT_FACE`                       | Draws with the nearest declared face                                                 |
-| `Alert.alert` with Cancel, then Back                     | No API                                       | Dialog shows; Back runs Cancel; focus returns to the opener                          |
-| Four rows below the fold, focus to a card in the fourth  | —                                            | The page scrolls down and the row scrolls across                                     |
-| `TVFocusGuideView autoFocus` menu, Left from the content | No API                                       | Focus returns to the menu item that had it                                           |
-| `onEndReached` while moving right through a row          | Ignored                                      | The next page loaded (10 to 20 items)                                                |
-| A component that throws during a remote key              | Channel closed (`EXIT_JAVASCRIPT_EXCEPTION`) | Error screen; Reload renders the app again                                           |
-| `Switch`, `SectionList` of horizontal rows               | Threw / no API                               | Toggle with Select; navigation into the fourth section                               |
-| `Animated.spring` focus scale (friction 5, tension 120)  | Threw                                        | Sampled about every 30 ms: 1.0 to a 1.157 overshoot, settled at 1.12 by about 450 ms |
-| `run --watch`, edit and save                             | No option                                    | Visible on the Ultra 15 s after saving                                               |
+| Journey                                                                 | Before                                       | After                                                                                    |
+| ----------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Right past the sixth card of a horizontal FlatList                      | Focus left the screen; the list did not move | The list scrolls the focused card into view                                              |
+| Moving focus off a card whose focused style scales it                   | The old card stayed scaled                   | Scale returns to 1                                                                       |
+| A `Button` (title at weight 500)                                        | Crash, `C04_FONT_FACE`                       | Draws with the nearest declared face                                                     |
+| `Alert.alert` with Cancel, then Back                                    | No API                                       | Dialog shows; Back runs Cancel; focus returns to the opener                              |
+| Four rows below the fold, focus to a card in the fourth                 | —                                            | The page scrolls down and the row scrolls across                                         |
+| `TVFocusGuideView autoFocus` menu, Left from the content                | No API                                       | Focus returns to the menu item that had it                                               |
+| `onEndReached` while moving right through a row                         | Ignored                                      | The next page loaded (10 to 20 items)                                                    |
+| A component that throws during a remote key                             | Channel closed (`EXIT_JAVASCRIPT_EXCEPTION`) | Error screen; Reload renders the app again                                               |
+| `Switch`, `SectionList` of horizontal rows                              | Threw / no API                               | Toggle with Select; navigation into the fourth section                                   |
+| `Animated.spring` focus scale (friction 5, tension 120)                 | Threw                                        | Sampled about every 30 ms: 1.0 to a 1.157 overshoot, settled at 1.12 by about 450 ms     |
+| A plain `TextInput`: Right to it, Select, type "roku" through ECP, Back | Not focusable                                | Keyboard dialog opens; each letter reaches `onChangeText`; Back keeps the text and focus |
+| `run --watch`, edit and save                                            | No option                                    | Visible on the Ultra 15 s after saving                                                   |
 
 `StatusBar`, `LogBox.ignoreLogs`, `useColorScheme`, `Platform.isTVOS` and a
 module-scope `Dimensions.get` ran in the same app. A pnpm copy of the app built
