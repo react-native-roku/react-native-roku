@@ -1,10 +1,23 @@
 import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
+import { reactNavigationLeaf } from "./build/reactNavigation.mjs";
 
 export default defineConfig({
+  plugins: [
+    {
+      // Take the same React Native variants of React Navigation's platform
+      // files that the Roku build takes.
+      name: "react-navigation-native-leaves",
+      enforce: "pre",
+      resolveId: (source, importer) => reactNavigationLeaf(source, importer ?? "") ?? undefined,
+    },
+  ],
   cacheDir: ".local/vite-cache",
   test: {
     include: ["src/**/*.test.ts", "benchmarks/shelf/*.test.ts"],
+    // React Navigation ships untranspiled imports of `react-native`; load it
+    // through Vite so the aliases below apply to it.
+    server: { deps: { inline: [/@react-navigation[\\/]/] } },
     coverage: {
       provider: "v8",
       reportsDirectory: "coverage",
@@ -23,6 +36,9 @@ export default defineConfig({
     alias: {
       "react-native": fileURLToPath(new URL("./src/react-native/index.ts", import.meta.url)),
       "react-native-svg": fileURLToPath(new URL("./src/vector/svg.ts", import.meta.url)),
+      "react-native-safe-area-context": fileURLToPath(
+        new URL("./src/react-native/safeArea.ts", import.meta.url),
+      ),
     },
   },
 });
