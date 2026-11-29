@@ -1,0 +1,141 @@
+import { createElement, type ReactNode } from "react";
+import { expect, it, vi } from "vitest";
+import { createNativeRoot } from "./createNativeRoot";
+import { NativeInput } from "./NativeInput";
+import { Pressable, Text, View } from "./primitives";
+import {
+  BaseButton,
+  Directions,
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+  PanGestureHandler,
+  RectButton,
+  State,
+  TapGestureHandler,
+  gestureHandlerRootHOC,
+} from "./gestureHandler";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+
+const text = {
+  prepare() {},
+  metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
+};
+const settle = async (root: ReturnType<typeof createNativeRoot>) => {
+  for (let index = 0; index < 4; index++) {
+    await root.whenCommitted();
+    root.flush();
+  }
+};
+async function mount(element: ReactNode) {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const root = createNativeRoot(scene, { input, text, viewport: { width: 800, height: 600 } });
+  root.render(element as never);
+  await settle(root);
+  return {
+    scene,
+    input,
+    node: (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id),
+    dispose() {
+      root.unmount();
+      input.dispose();
+    },
+  };
+}
+const label = (value: string) => createElement(Text, {}, value);
+
+it("renders the children of the root view, the handlers and the detector", async () => {
+  const pan = Gesture.Pan()
+    .onStart(() => {})
+    .enabled(true);
+  const view = await mount(
+    createElement(
+      GestureHandlerRootView,
+      { style: { flex: 1 } },
+      createElement(
+        PanGestureHandler,
+        { onGestureEvent: () => {} },
+        createElement(View, { nativeID: "panned" }, label("panned")),
+      ),
+      createElement(
+        TapGestureHandler,
+        {},
+        createElement(View, { nativeID: "tapped" }, label("tapped")),
+      ),
+      createElement(
+        GestureDetector,
+        { gesture: Gesture.Simultaneous(pan, Gesture.Tap()) },
+        createElement(View, { nativeID: "detected" }, label("detected")),
+      ),
+    ),
+  );
+  try {
+    for (const id of ["panned", "tapped", "detected"]) expect(view.node(id), id).toBeDefined();
+  } finally {
+    view.dispose();
+  }
+});
+
+it("wraps a root component so it still fills the screen", async () => {
+  const Wrapped = gestureHandlerRootHOC(({ title }: { title: string }) =>
+    createElement(View, { nativeID: "inner" }, label(title)),
+  );
+  expect(Wrapped.displayName).toContain("gestureHandlerRootHOC");
+  const view = await mount(createElement(Wrapped, { title: "hello" }));
+  try {
+    expect(view.node("inner")).toBeDefined();
+  } finally {
+    view.dispose();
+  }
+});
+
+it("never calls a gesture callback and exposes the library constants", () => {
+  const callback = vi.fn();
+  const gesture = Gesture.Pan().onBegin(callback).onUpdate(callback).onEnd(callback);
+  expect(gesture.minDistance(10).activeOffsetX([-5, 5])).toBeDefined();
+  expect(callback).not.toHaveBeenCalled();
+  expect(State.ACTIVE).toBe(4);
+  expect(Directions.LEFT).toBe(2);
+  expect(Object.isFrozen(State)).toBe(true);
+});
+
+it("makes buttons that Select presses, and ignores them when disabled", async () => {
+  const pressed: string[] = [];
+  const view = await mount(
+    createElement(
+      View,
+      {},
+      createElement(
+        RectButton,
+        {
+          nativeID: "rect",
+          style: { width: 100, height: 40 },
+          onPress: () => pressed.push("rect"),
+        },
+        label("rect"),
+      ),
+      createElement(
+        BaseButton,
+        {
+          nativeID: "off",
+          enabled: false,
+          style: { width: 100, height: 40 },
+          onPress: () => pressed.push("off"),
+        },
+        label("off"),
+      ),
+      createElement(Pressable, { nativeID: "plain", style: { width: 100, height: 40 } }),
+    ),
+  );
+  try {
+    expect(view.node("rect")?.fields.focusable).toBe(true);
+    expect(view.node("off")?.fields.focusable).not.toBe(true);
+    view.input.observeFocus("rect", true);
+    view.input.dispatch({ key: "select", phase: "down" });
+    view.input.dispatch({ key: "select", phase: "up" });
+    expect(pressed).toEqual(["rect"]);
+  } finally {
+    view.dispose();
+  }
+});

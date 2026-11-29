@@ -10,6 +10,7 @@ import {
   prepareNativewindPreferences,
   prepareNativewindInputState,
 } from "./nativewind.mjs";
+import { reactNavigationLeaf } from "./reactNavigation.mjs";
 
 /** Frontend-only platform resolution. Keep SDK anchor code in its own SDK stage. */
 export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
@@ -70,7 +71,9 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
         if (adapter) return { path: adapter };
         if (args.path === "react" || args.path.startsWith("react/"))
           return { path: require.resolve(args.path) };
-        const leaf = nativewindLeaf(args.path, args.importer, require);
+        const leaf =
+          nativewindLeaf(args.path, args.importer, require) ??
+          reactNavigationLeaf(args.path, args.importer);
         if (leaf) return { path: leaf };
         if (args.path.startsWith("react-native/"))
           return {

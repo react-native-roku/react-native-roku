@@ -47,8 +47,11 @@ export interface NativeTextInputHandle extends NativeViewHandle {
   isFocused(): boolean;
 }
 
+// Inputs that are mounted, for `TextInput.State`.
+const mountedInputs = new Set<NativeTextInputHandle>();
+
 /** Text-backed input with an optional, explicitly admitted platform dialog. */
-export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>((props, ref) => {
+const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProps>((props, ref) => {
   const host = useNativeHost();
   const label = useRef<NativeViewHandle>(null);
   const changeCount = useRef(0);
@@ -337,6 +340,12 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
     [host],
   );
   useImperativeHandle(ref, () => handle, [handle]);
+  useEffect(() => {
+    mountedInputs.add(handle);
+    return () => {
+      mountedInputs.delete(handle);
+    };
+  }, [handle]);
   const editable = props.editable !== false,
     // A root without remote input (some tests and custom hosts) keeps the
     // input reachable only through its ref.
@@ -375,4 +384,15 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
     props.secureTextEntry && value ? "•".repeat(value.length) : display,
   );
 });
-TextInput.displayName = "RokuTextInput";
+TextInputComponent.displayName = "RokuTextInput";
+
+/** React Native's static helpers. An input is focused while its keyboard
+ * dialog is open; navigation libraries use these to close the keyboard first. */
+export const TextInput = Object.assign(TextInputComponent, {
+  State: Object.freeze({
+    currentlyFocusedInput: (): NativeTextInputHandle | null =>
+      [...mountedInputs].find((input) => input.isFocused()) ?? null,
+    focusTextInput: (input?: NativeTextInputHandle | null): void => input?.focus(),
+    blurTextInput: (input?: NativeTextInputHandle | null): void => input?.blur(),
+  }),
+});

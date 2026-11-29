@@ -3,6 +3,7 @@ const { resolve } = require("node:path");
 const { resolveAdapter } = require("./index.mjs");
 const { resolveRokuRelative } = require("./resolution.mjs");
 const { nativewindLeaf } = require("./nativewind.mjs");
+const { reactNavigationLeaf } = require("./reactNavigation.mjs");
 exports.withRokuBabelTransformer = require("./metroTransformer.cjs").withRokuBabelTransformer;
 /** Target-scoped Metro resolver integration. SDK packaging/HMR is a separate stage. */
 exports.withRoku = function withRoku(config, { root = config.projectRoot ?? process.cwd() } = {}) {
@@ -24,7 +25,9 @@ exports.withRoku = function withRoku(config, { root = config.projectRoot ?? proc
             };
           if (name.startsWith("react-native/") || name.startsWith("@roku-sdk/"))
             throw Error(`Unadapted native import in Roku frontend: ${name}`);
-          const leaf = nativewindLeaf(name, context.originModulePath, nativeRequire);
+          const leaf =
+            nativewindLeaf(name, context.originModulePath, nativeRequire) ??
+            reactNavigationLeaf(name, context.originModulePath);
           if (leaf) return { type: "sourceFile", filePath: leaf };
           const selected = resolveRokuRelative(context.originModulePath, name);
           if (selected) return { type: "sourceFile", filePath: selected };

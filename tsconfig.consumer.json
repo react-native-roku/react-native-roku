@@ -15,6 +15,8 @@
       "react-native-reanimated": ["./dist/types/animation/reanimated.d.ts"],
       "react-native-worklets": ["./dist/types/animation/worklets.d.ts"],
       "react-native-safe-area-context": ["./dist/types/react-native/safeArea.d.ts"],
+      "react-native-screens": ["./dist/types/react-native/screens.d.ts"],
+      "react-native-gesture-handler": ["./dist/types/react-native/gestureHandler.d.ts"],
       "@react-native-async-storage/async-storage": ["./dist/types/services/asyncStorage.d.ts"],
       "expo-router": ["./dist/types/navigation/expoRouter.d.ts"],
       "expo-image": ["./dist/types/react-native/image.d.ts"],

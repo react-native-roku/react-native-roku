@@ -70,6 +70,17 @@ sections below give each change in full.
   An address Roku cannot play, DRM or a `file://` address reports `onError`
   instead of stopping the screen; props Roku cannot honour warn once in
   development. Checked on a Roku Ultra with HLS and MP4.
+- React Navigation 7 runs on Roku: `@react-navigation/native` with the native
+  stack, the JavaScript stack and bottom tabs. Remote Back pops the stack
+  (the Roku build now takes React Navigation's React Native Back, title and
+  link files; the portable ones never listened for Back and read `document`),
+  and a screen below the top one is hidden and out of remote focus. New
+  adapters for `react-native-screens` (`./screens`) and
+  `react-native-gesture-handler` (`./gesture-handler`) let an app that imports
+  them build; native transitions, native headers and touch gestures do not
+  exist on a Roku. `TextInput.State` (`currentlyFocusedInput`,
+  `focusTextInput`, `blurTextInput`) exists, which the JavaScript stack needs.
+  Host tests only; see [compatibility](docs/compatibility.md#react-navigation).
 - `Image` works with code written for react-native-tvos. `Image.getSize`,
   `getSizeWithHeaders`, `prefetch` and `resolveAssetSource` now do their job
   (the first three load the image on the device through a hidden Poster and
