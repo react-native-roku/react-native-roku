@@ -38,7 +38,7 @@ Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
   names the archive's SHA-256 and the results; the archive records the tagged
   commit, so they cannot be written into this page.
 - **Host checks.** `pnpm check` passes on the tagged commit (format, types,
-  1,890 unit tests, 240 build tests, the navigation suites and every packed
+  1,890 unit tests, 239 build tests, the navigation suites and every packed
   qualification lane). The API check classifies 76 exports: 16 stable, 42
   experimental and 18 internal.
 - **Residency soak** (`af235da`): 600 rounds of catalog navigation, 14,400

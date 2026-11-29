@@ -268,7 +268,7 @@ release notes, not here.
 ## Host checks
 
 `pnpm check` passes on the tagged commit: format, types, 1,890 unit tests (one
-skipped), 240 build tests, the package, the compatibility registry,
+skipped), 239 build tests, the package, the compatibility registry,
 independence, 32 navigation tests, and the packed consumer, SDK, development,
 Metro, Metro development and fast refresh lanes on one packed archive. The API
 check classifies 76 exports: 16 stable, 42 experimental and 18 internal.
