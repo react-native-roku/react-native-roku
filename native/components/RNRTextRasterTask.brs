@@ -93,8 +93,8 @@ function rasterMask(request as object) as object
 end function
 
 ' Draws one or more runs (a text, or the styled runs of one line) in their own
-' colours into one bitmap and writes the PNG natively, so no pixels cross to
-' JavaScript. Used for text without a shadow; a shadow needs the mask.
+' colours, each over its shadow if it has one, into one bitmap and writes the
+' PNG natively, so no pixels cross to JavaScript.
 function drawTextAsset(request as object) as object
     if not isString(request.name) or not m.assetName.isMatch(request.name) then return { error: "Invalid native text asset name" }
     runs = request.runs
@@ -103,14 +103,30 @@ function drawTextAsset(request as object) as object
     prepared = []
     for each textRun in runs
         if type(textRun) <> "roAssociativeArray" or GetInterface(textRun.color, "ifInt") = invalid then return { error: "Invalid native text colour" }
+        if textRun.shadow <> invalid and not isShadow(textRun.shadow) then return { error: "Invalid native text shadow" }
         ready = prepareTextRun(textRun)
         if ready.error <> invalid then return ready
         prepared.push(ready)
     end for
-    ' Clear to the first ink's RGB with zero alpha, so antialiased edges blend
-    ' towards the ink instead of towards black.
-    canvas = newTextBitmap(request, runs[0].color and &hFFFFFF00)
+    ' Clear to an RGB with zero alpha that edges should blend towards: the first
+    ' shadow's colour when there is one (the ink sits over it), else the first
+    ' ink's, so antialiased edges do not blend towards black.
+    background = runs[0].color and &hFFFFFF00
+    for each textRun in runs
+        if textRun.shadow <> invalid
+            background = textRun.shadow.color and &hFFFFFF00
+            exit for
+        end if
+    end for
+    canvas = newTextBitmap(request, background)
     if canvas.error <> invalid then return canvas
+    ' Shadows go under every run's ink.
+    for index = 0 to runs.count() - 1
+        if runs[index].shadow <> invalid
+            shadowed = drawTextShadow(canvas, prepared[index], runs[index].shadow)
+            if shadowed.error <> invalid then return shadowed
+        end if
+    end for
     for index = 0 to runs.count() - 1
         drawn = drawTextRun(canvas.bitmap, prepared[index], runs[index].color)
         if drawn.error <> invalid then return drawn
@@ -180,6 +196,59 @@ end function
 ' Extracting alpha in BrightScript is far slower than sending four times the
 ' bytes: a regex over the hex text of a 764x58 mask took 74 s on a Roku Ultra,
 ' past the 20 s request deadline, while this readback takes milliseconds.
+function isShadow(shadow as dynamic) as boolean
+    if type(shadow) <> "roAssociativeArray" or GetInterface(shadow.color, "ifInt") = invalid then return false
+    if not isNumber(shadow.x) or not isNumber(shadow.y) or not isNumber(shadow.radius) then return false
+    return shadow.radius >= 0 and shadow.radius <= 256 and Abs(shadow.x) <= 2048 and Abs(shadow.y) <= 2048
+end function
+
+' Draws a run's glyphs in the shadow colour at the shadow offset on their own
+' layer, blurs the layer, and draws it onto the canvas. The blur approximates a
+' Gaussian of sigma = radius / 2 (the JavaScript mask path's kernel) with a chain
+' of smoothly scaled halvings and doublings, all native: a 1080x388 title takes
+' about 0.25 s on a Roku Ultra, where blurring it in JavaScript took 24 s.
+function drawTextShadow(canvas as object, prepared as object, shadow as object) as object
+    clear = shadow.color and &hFFFFFF00
+    layer = CreateObject("roBitmap", { width: canvas.width, height: canvas.height, alphaEnable: true })
+    if layer = invalid then return { error: "Native text shadow allocation failed" }
+    layer.clear(clear)
+    for each command in prepared.commands
+        if not layer.drawText(command.text, Int(command.x + shadow.x + 0.5), Int(command.y + shadow.y + 0.5), shadow.color, prepared.font) then return { error: "Native text shadow drawing failed" }
+    end for
+    layer.finish()
+    sigma = shadow.radius / 2
+    levels = 0
+    while levels < 6 and 2 ^ (levels + 1) <= sigma * 1.25
+        levels = levels + 1
+    end while
+    chain = [{ bitmap: layer, w: canvas.width, h: canvas.height }]
+    for level = 1 to levels
+        upper = chain[chain.count() - 1]
+        w = Int((upper.w + 1) / 2)
+        h = Int((upper.h + 1) / 2)
+        lower = CreateObject("roBitmap", { width: w, height: h, alphaEnable: true })
+        if lower = invalid then return { error: "Native text shadow allocation failed" }
+        lower.clear(clear)
+        scaleSmoothly(lower, upper, w / upper.w, h / upper.h)
+        chain.push({ bitmap: lower, w: w, h: h })
+    end for
+    for level = chain.count() - 1 to 1 step -1
+        upper = chain[level - 1]
+        upper.bitmap.clear(clear)
+        scaleSmoothly(upper.bitmap, chain[level], upper.w / chain[level].w, upper.h / chain[level].h)
+    end for
+    canvas.bitmap.drawObject(0, 0, layer)
+    return {}
+end function
+
+' Draws source (a { bitmap, w, h } entry) onto target with bilinear filtering.
+sub scaleSmoothly(target as object, source as object, scaleX as float, scaleY as float)
+    region = CreateObject("roRegion", source.bitmap, 0, 0, source.w, source.h)
+    region.setScaleMode(1)
+    target.drawScaledObject(0, 0, scaleX, scaleY, region)
+    target.finish()
+end sub
+
 function maskPixels(bitmap as object, width as integer, height as integer) as object
     rgba = bitmap.getByteArray(0, 0, width, height)
     if rgba = invalid then return { error: "Native text bitmap readback failed" }

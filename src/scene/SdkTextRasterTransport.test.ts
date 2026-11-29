@@ -297,6 +297,16 @@ it("asks the native side to draw unshadowed runs and accepts only its own tempor
   answer({ id: (await submitted()).id, version: 3, uri: "pkg:/images/text-8.png" });
   await expect(foreign).rejects.toThrow("C04_RASTER_PATH");
   await expect(port.draw([first], "../escape.png")).rejects.toThrow("C04_RASTER_PATH");
+  // A visible shadow travels with its run; a transparent one is left out.
+  const shadowed = port.draw(
+    [{ ...first, shadowColor: "0x000000B3", shadowX: 0, shadowY: 4, shadowRadius: 16 }, second],
+    "text-10.png",
+  );
+  const withShadow = await submitted();
+  expect(withShadow.runs[0].shadow).toEqual({ color: 0x000000b3, x: 0, y: 4, radius: 16 });
+  expect(withShadow.runs[1]).not.toHaveProperty("shadow");
+  answer({ id: withShadow.id, version: 3, uri: "tmp:/react-native-roku-text-fixture/text-10.png" });
+  await shadowed;
   await expect(port.draw([], "text-9.png")).rejects.toThrow("C04_INLINE_RUNS");
   await expect(port.draw([first, maskSpec(5, 2)], "text-9.png")).rejects.toThrow(
     "C04_RASTER_PIXELS",

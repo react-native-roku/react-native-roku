@@ -169,6 +169,15 @@ export class SdkTextRasterTransport implements TextRasterTransport {
         commands: spec.commands,
         // BrightScript draws with a 32-bit RGBA integer; JSON carries it signed.
         color: Number(spec.color) | 0,
+        // A shadow with no alpha draws nothing, so it is left out.
+        ...((Number(spec.shadowColor) & 255) !== 0 && {
+          shadow: {
+            color: Number(spec.shadowColor) | 0,
+            x: spec.shadowX,
+            y: spec.shadowY,
+            radius: spec.shadowRadius,
+          },
+        }),
       };
     });
     const reply = await this.request({

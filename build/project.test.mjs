@@ -403,13 +403,16 @@ test("the text raster returns mask pixels with native calls only, never a regex 
   assert.match(task, /return \{ format: "rgba8", pixels: rgba\.toBase64String\(\) \}/);
 });
 
-test("the text raster draws unshadowed runs in their colours and writes the PNG natively", (t) => {
+test("the text raster draws runs and their shadows in their colours and writes the PNG natively", (t) => {
   const files = generatedChannel(t);
   const task = files.get("components/RNRTextRasterTask.brs");
   assert.match(task, /if request\.type = "draw" then return drawTextAsset\(request\)/);
   // The bitmap starts as the first ink's RGB with zero alpha, so antialiased
   // edges do not darken, and the PNG is encoded and written on the device.
-  assert.match(task, /canvas = newTextBitmap\(request, runs\[0\]\.color and &hFFFFFF00\)/);
+  assert.match(task, /background = runs\[0\]\.color and &hFFFFFF00/);
+  // With a shadow, edges blend towards the shadow's RGB, which the ink sits over.
+  assert.match(task, /background = textRun\.shadow\.color and &hFFFFFF00/);
+  assert.match(task, /canvas = newTextBitmap\(request, background\)/);
   assert.match(task, /png = canvas\.bitmap\.getPng\(0, 0, canvas\.width, canvas\.height\)/);
   assert.match(task, /if not png\.writeFile\(path\) then return/);
   // Every run, and a mask's single run, is validated before a bitmap of up to
@@ -418,6 +421,13 @@ test("the text raster draws unshadowed runs in their colours and writes the PNG 
     const body = task.slice(task.indexOf(`function ${operation}(`));
     assert.ok(body.indexOf("prepareTextRun(") < body.indexOf("newTextBitmap("), operation);
   }
+  // A run's shadow is validated with it, drawn under every run's ink, and
+  // blurred with smoothly scaled (bilinear) halvings and doublings.
+  const draw = task.slice(task.indexOf("function drawTextAsset("));
+  assert.ok(draw.indexOf("isShadow(") < draw.indexOf("newTextBitmap("));
+  assert.ok(draw.indexOf("drawTextShadow(") < draw.indexOf("drawTextRun(canvas.bitmap"));
+  assert.match(task, /region\.setScaleMode\(1\)/);
+  assert.match(task, /sigma = shadow\.radius \/ 2/);
   // Both sides of the wire protocol name the same version.
   const native = Number(/function rasterProtocol\(\) as integer\n\s+return (\d+)/.exec(task)[1]);
   const script = readFileSync(resolve(packageRoot, "src/scene/SdkTextRasterTransport.ts"), "utf8");

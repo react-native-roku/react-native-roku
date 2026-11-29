@@ -109,7 +109,7 @@ it("shares portable bitmap leases in the bounded native raster owner", async () 
   await expect(provider.acquirePixels(bitmap)).rejects.toThrow(/retired/);
 });
 
-it("draws unshadowed text natively and keeps the mask path for a shadow or a transport without draw", async () => {
+it("draws text natively, shadow included, and keeps the mask path for a transport without draw", async () => {
   const drawn: string[] = [];
   const transport: TextRasterTransport = {
     mask: vi.fn(async (spec) => new Uint8Array(spec.width * spec.height)),
@@ -133,21 +133,24 @@ it("draws unshadowed text natively and keeps the mask path for a shadow or a tra
     ...request("red"),
     style: { fontSize: 10, color: "red", textShadowColor: "black", textShadowRadius: 2 },
   });
-  expect(transport.mask).toHaveBeenCalledTimes(1);
-  expect(transport.write).toHaveBeenCalledTimes(1);
-  expect(transport.draw).toHaveBeenCalledTimes(1);
-  // A transparent shadow casts nothing, so it is drawn natively.
-  await provider.acquire({
-    ...request("blue"),
-    style: { fontSize: 10, color: "blue", textShadowColor: "transparent", textShadowRadius: 2 },
-  });
+  // The shadow is drawn natively too; the spec carries it to the transport.
   expect(transport.draw).toHaveBeenCalledTimes(2);
+  const [[shadowSpec]] = vi.mocked(transport.draw!).mock.calls[1];
+  expect(shadowSpec.shadowRadius).toBeGreaterThan(0);
+  expect(Number(shadowSpec.shadowColor) & 255).toBe(255);
+  expect(transport.mask).not.toHaveBeenCalled();
+  expect(transport.write).not.toHaveBeenCalled();
   plain.release();
   shadowed.release();
+  // The canvas preview has no draw: it paints masks and encodes PNGs here.
   const { draw: _draw, ...legacy } = transport;
   const fallback = new TextRasterCache(legacy as TextRasterTransport);
-  await fallback.acquire(request("green"));
-  expect(transport.mask).toHaveBeenCalledTimes(2);
+  await fallback.acquire({
+    ...request("green"),
+    style: { fontSize: 10, color: "green", textShadowColor: "black", textShadowRadius: 2 },
+  });
+  expect(transport.mask).toHaveBeenCalledTimes(1);
+  expect(transport.write).toHaveBeenCalledTimes(1);
 });
 
 it("draws unshadowed mixed-style runs natively as one image", async () => {

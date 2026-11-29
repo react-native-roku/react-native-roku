@@ -14,8 +14,9 @@ import { rgbaPng } from "./png";
 export interface TextRasterTransport {
   mask(spec: TextRasterSpec): Promise<Uint8Array>;
   /** Draws runs that share one bitmap size (a text, or the styled runs of one
-   * line) in their colours and writes the PNG natively, returning its URI.
-   * Optional: without it, text is drawn from masks and encoded here. */
+   * line) in their colours, over their shadows, and writes the PNG natively,
+   * returning its URI. Optional: without it, text is drawn from masks and
+   * painted and encoded here. */
   draw?(runs: readonly TextRasterSpec[], name: string): Promise<string>;
   write(name: string, bytes: Uint8Array): Promise<string>;
   delete(uri: string): Promise<void>;
@@ -28,8 +29,6 @@ interface Entry {
   references: number;
   image?: TextRasterImage;
 }
-/** A shadow is painted from the mask; one with no alpha paints nothing. */
-const castsShadow = (spec: TextRasterSpec) => (Number(spec.shadowColor) & 255) !== 0;
 /** Bounded whole-text rasters. Visible/committing text retains its own lease. */
 export class TextRasterCache implements TextRasterProvider {
   private readonly entries = new Map<string, Entry>();
@@ -203,10 +202,10 @@ export class TextRasterCache implements TextRasterProvider {
     };
   }
   private async render(spec: TextRasterSpec, name: string): Promise<TextRasterImage> {
-    // Text without a visible shadow is drawn and encoded natively: copying its
-    // pixels here and encoding a PNG in JavaScript took seconds per text on a Roku.
-    if (this.transport.draw && !castsShadow(spec))
-      return this.drawn(spec, await this.transport.draw([spec], name));
+    // Text is drawn, shadowed and encoded natively where the transport can:
+    // copying pixels here, blurring and painting them and encoding a PNG in
+    // JavaScript took up to 24 s per text on a Roku.
+    if (this.transport.draw) return this.drawn(spec, await this.transport.draw([spec], name));
     const mask = await this.transport.mask(spec);
     if (this.disposed)
       throw new RokuHostError(
