@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.0-rc.4] - 2026-11-29
+
 ### Performance
 
 - The channel's JavaScript is built as a classic script instead of one IIFE.
