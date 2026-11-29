@@ -71,6 +71,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     getAudioGuide().say(message, options?.queue !== true, true),
   );
   const lifecycle = useLifecycle();
+  let channelClientId: string | undefined;
   let application: MountedRokuApplication | undefined,
     disposed = false,
     disposal: Promise<void> | undefined;
@@ -154,6 +155,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           startupMark("facts");
           if (disposed) return;
           const timeZone = (facts as { timeZone?: unknown } | null)?.timeZone;
+          const clientId = (facts as { clientId?: unknown } | null)?.clientId;
+          if (typeof clientId === "string" && clientId) channelClientId = clientId;
           if (typeof timeZone === "string" && timeZone.trim()) system.publish({ timeZone });
         } catch (error) {
           if (disposed) return;
@@ -181,7 +184,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           platformVersion: device
             ? `${device.osVersion.major}.${device.osVersion.minor}`
             : undefined,
-          describeDevice: () => describeRokuDevice(device),
+          describeDevice: () => describeRokuDevice(device, channelClientId),
           graphics: {
             effects:
               Number(device?.osVersion.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
@@ -255,7 +258,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
 }
 
 /** The device and channel facts react-native-device-info reports, read on first use. */
-function describeRokuDevice(device: ReturnType<typeof getDeviceInfo>) {
+function describeRokuDevice(
+  device: ReturnType<typeof getDeviceInfo>,
+  channelClientId: string | undefined,
+) {
   const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
   const details = (device?.modelDetails ?? {}) as Record<string, unknown>;
   const os = device?.osVersion as
@@ -275,7 +281,8 @@ function describeRokuDevice(device: ReturnType<typeof getDeviceInfo>) {
       ? [os.major, os.minor, os.revision].filter((part) => part !== undefined).join(".")
       : undefined,
     osBuild: os?.build === undefined ? undefined : String(os.build),
-    uniqueId: text(device?.channelClientId),
+    // The SDK's device object can leave this empty; the device-facts task reads it.
+    uniqueId: text(device?.channelClientId) ?? channelClientId,
     locale: text(device?.currentLocale),
     country: text(device?.userCountryCode),
     appId: text(app?.id),

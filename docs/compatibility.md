@@ -380,7 +380,7 @@ launch:
 
 | Function                                                       | On Roku                                                                            |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `getModel`, `getDeviceName`                                    | The model's name, such as `Roku Ultra`                                             |
+| `getModel`, `getDeviceName`                                    | The model's display name, such as `Ultra`                                          |
 | `getDeviceId`                                                  | The model number, such as `4850X`                                                  |
 | `getBrand`, `getManufacturer`                                  | `Roku`, or the TV maker for a Roku TV                                              |
 | `getSystemName`, `getSystemVersion`, `getBuildId`              | `Roku OS`, its `major.minor.revision`, its build                                   |
@@ -392,7 +392,12 @@ launch:
 
 The hooks (`useIsEmulator`, `useDeviceName`, `useManufacturer` and the battery
 hooks) answer at once. Without a mounted root (a test) every fact is
-`"unknown"`.
+`"unknown"`. The SDK's device object leaves `channelClientId` empty on Roku OS
+16.0.4, so the device-facts task reads it with `GetChannelClientId()` in its
+startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
+`Roku OS 16.0.4`, its title, version `0.0.1`, ID `dev` and a client ID, with
+`react-native-localize` giving `en-US` and `US/Eastern` and
+`react-native-config` the `.env` values.
 
 ## Locale through react-native-localize
 

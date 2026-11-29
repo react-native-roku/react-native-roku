@@ -30,7 +30,7 @@ export const getAndroidId = (): Promise<string> => resolved("unknown");
 export const getAndroidIdSync = (): string => "unknown";
 /** The model number, such as `4850X`. */
 export const getDeviceId = (): string => known(device().model);
-/** The model's name, such as `Roku Ultra`. */
+/** The model's name, such as `Ultra`. */
 export const getModel = (): string => known(device().modelName ?? device().model);
 export const getBrand = (): string => "Roku";
 export const getManufacturerSync = (): string => device().vendor ?? "Roku";

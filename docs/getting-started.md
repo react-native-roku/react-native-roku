@@ -609,7 +609,7 @@ What differs:
   well-known ones, what to use on Roku. If such a library ships source only
   React Native's bundler can read (Flow types), the build stops with the same
   explanation above the bundler's error.
-- `react-native-device-info` reports the Roku: `getModel()` (`Roku Ultra`),
+- `react-native-device-info` reports the Roku: `getModel()` (`Ultra`),
   `getDeviceId()` (`4850X`), `getSystemName()` (`Roku OS`) and its version,
   your channel's `getVersion()` and `getBuildNumber()` from `roku.config.json`,
   and `getUniqueId()`, Roku's ID for this device and channel. What a TV does not

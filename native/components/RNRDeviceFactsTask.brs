@@ -144,7 +144,7 @@ function probeDeviceFacts(request as object) as object
     hdcp22 = false
     hdmi = CreateObject("roHdmiStatus")
     if hdmi <> invalid then hdcp22 = hdmi.isHdcpActive("2.2")
-    return { facts: { schema: "react-native-roku-device-facts/v1", "timeZone": m.device.getTimeZone(), model: m.device.getModel(), firmware: m.device.getVersion(), "modelType": m.device.getModelType(), "videoMode": m.device.getVideoMode(), hdcp22: hdcp22, "audioOutput": m.device.getAudioOutputChannel(), "routeEpoch": m.routeEpoch, video: video, audio: audio, display: { hdr10: display.hdr10, hdr10plus: display.hdr10plus, dolbyvision: display.dolbyvision, hlg: display.hlg } } }
+    return { facts: { schema: "react-native-roku-device-facts/v1", "timeZone": m.device.getTimeZone(), "clientId": m.device.getChannelClientId(), model: m.device.getModel(), firmware: m.device.getVersion(), "modelType": m.device.getModelType(), "videoMode": m.device.getVideoMode(), hdcp22: hdcp22, "audioOutput": m.device.getAudioOutputChannel(), "routeEpoch": m.routeEpoch, video: video, audio: audio, display: { hdr10: display.hdr10, hdr10plus: display.hdr10plus, dolbyvision: display.dolbyvision, hlg: display.hlg } } }
 end function
 
 function isDecoderQuery(query as dynamic) as boolean

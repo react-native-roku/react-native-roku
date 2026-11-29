@@ -9,7 +9,7 @@ import type { TextMetricProvider } from "../layout/textLayout";
 export interface NativeDeviceDescription {
   /** The model number, such as `4850X`. */
   readonly model?: string;
-  /** The model's display name, such as `Roku Ultra`. */
+  /** The model's display name, such as `Ultra`. */
   readonly modelName?: string;
   readonly vendor?: string;
   /** `STB` for a player, `TV` for a Roku TV. */

@@ -47,6 +47,8 @@ Roku-specific code:
 | An unmodified React Navigation native-stack app (Home, Details, More; `react-native-gesture-handler` and `enableScreens` imported) | Before: nothing focused at launch, keys did nothing. After focus recovery: first item focused; each push focused the new screen; each Back popped one screen and refocused the opener; Back on Home closed the channel |
 | `TextInput` typing through the keyboard dialog with focus recovery in place                                                        | The dialog kept focus while the app re-rendered; `roku` arrived; Back returned focus to the field                                                                                                                      |
 
+| `react-native-device-info`, `react-native-localize`, `react-native-config` | `Ultra`, `4850X`, `Roku OS 16.0.4`, the app's title, version `0.0.1`, ID `dev` and Roku's client ID; `en-US`, `US/Eastern`; the `.env` values |
+
 A build of the app with `react-native-splash-screen` imported printed a warning
 naming the package, `src/App.tsx` and what to do on Roku (host only; the
 package was not called on the device).
@@ -56,16 +58,21 @@ package was not called on the device).
 Each pass ran the device gates, cold starts of both starters, the HLS and MP4
 video journey and the focus A/B (shelf eight launches, holdout four, C B B C):
 
-| Pass | Candidate                            | Gates       | Deep route | Video | Frozen launches |
-| ---- | ------------------------------------ | ----------- | ---------- | ----- | --------------- |
-| 1    | the new APIs, no `sideEffects`       | 4/4         | passed     | 32/32 | 0 of 24         |
-| 2    | with `sideEffects` and the Image API | smoke only¹ | passed     | 32/32 | 0 of 24         |
-| 3    | final (`1a2b28f`)                    | 4/4         | passed     | 32/32 | 0 of 24         |
+| Pass | Candidate                                | Gates       | Deep route | Video  | Frozen launches |
+| ---- | ---------------------------------------- | ----------- | ---------- | ------ | --------------- |
+| 1    | the new APIs, no `sideEffects`           | 4/4         | passed     | 32/32  | 0 of 24         |
+| 2    | with `sideEffects` and the Image API     | smoke only¹ | passed     | 32/32  | 0 of 24         |
+| 3    | final (`1a2b28f`)                        | 4/4         | passed     | 32/32  | 0 of 24         |
+| 4    | libraries and focus recovery (`226e5e7`) | 4/4         | passed     | 32/32² | 0 of 24         |
 
 ¹ The image, settings and storage gates refused to start: Roku's Home screen,
 where the lab rests between runs, was playing preview video, which the lab took
 for an app's media session. `lab.mjs` now checks media only when a channel is in
 front (`5a6acf3`); pass 3 ran the gates on the final candidate.
+
+² The first video run refused to start: Home was playing preview video, which
+the video journey also took for another app's session. It now checks as
+`lab.mjs` does (`bcdd3c4`); the rerun on the same candidate passed 32 of 32.
 
 ## Bundle and cold start
 
@@ -80,12 +87,14 @@ The starter's program (the hello app, minified):
 
 Cold starts, twelve launches of each from Home (medians):
 
-| Measure              |        Control |   Pass 1 |   Pass 2 |    Final |
-| -------------------- | -------------: | -------: | -------: | -------: |
-| `AppLaunchComplete`  | 2,887–2,940 ms | 3,066 ms | 2,924 ms | 2,804 ms |
-| `Main` to host ready | 2,659–2,675 ms | 2,827 ms | 2,683 ms | 2,529 ms |
+| Measure              |        Control |   Pass 1 |   Pass 2 |   Pass 3 |   Pass 4 |
+| -------------------- | -------------: | -------: | -------: | -------: | -------: |
+| `AppLaunchComplete`  | 2,887–2,964 ms | 3,066 ms | 2,924 ms | 2,804 ms | 2,830 ms |
+| `Main` to host ready | 2,659–2,675 ms | 2,827 ms | 2,683 ms | 2,529 ms | 2,523 ms |
 
-The control's range covers its three passes. Pass 1 was slower because the
+The control's range covers its four passes. Pass 4 adds the network check and
+focus recovery to every app; the network check runs after the startup reply,
+whose time (`facts`, 88 ms) did not change. Pass 1 was slower because the
 `react-native` barrel initialized every module at launch, new ones included;
 declaring side effects removed that, and the final candidate starts about
 135 ms sooner than the control.
@@ -95,20 +104,23 @@ declaring side effects removed that, and the final candidate starts about
 Key-down to the completed swap after a move's last native update (means of
 per-launch medians and p95s):
 
-| Screen          |        Control |   Pass 1 |   Pass 2 |    Final |
-| --------------- | -------------: | -------: | -------: | -------: |
-| Shelf, median   |   6.11–6.40 ms |  6.56 ms |  6.31 ms |  6.43 ms |
-| Shelf, p95      |   7.91–8.18 ms |  7.90 ms |  7.58 ms |  7.28 ms |
-| Holdout, median |   8.30–9.71 ms | 10.28 ms | 10.89 ms |  9.30 ms |
-| Holdout, p95    | 142.6–145.0 ms | 146.2 ms | 146.8 ms | 146.9 ms |
+| Screen          |        Control |   Pass 1 |   Pass 2 |   Pass 3 |   Pass 4 |
+| --------------- | -------------: | -------: | -------: | -------: | -------: |
+| Shelf, median   |   6.11–6.40 ms |  6.56 ms |  6.31 ms |  6.43 ms |  6.53 ms |
+| Shelf, p95      |   7.91–8.18 ms |  7.90 ms |  7.58 ms |  7.28 ms |  7.51 ms |
+| Holdout, median |   8.30–9.71 ms | 10.28 ms | 10.89 ms |  9.30 ms |  9.49 ms |
+| Holdout, p95    | 142.6–145.0 ms | 146.2 ms | 146.8 ms | 146.9 ms | 145.6 ms |
 
 Passes 1 and 2 were slower on the holdout's scrolling moves only: the first
 native transaction of a move that scrolled began about 3 ms later. A scroll
 mounts rows, every new label resolves its font, and the nearest-face fallback
 had made that resolution search the declared weights on every call. An exact
-face is one lookup again (`1a2b28f`); in the final pass the candidate's
+face is one lookup again (`1a2b28f`); in pass 3 the candidate's
 per-launch holdout medians (9.92 and 8.68 ms) sit among the control's (8.81 and
-9.46 ms).
+9.46 ms). In pass 4 the control measured 6.39 and 9.09 ms; three of the
+candidate's four shelf launches (6.27 to 6.43 ms) sat among the control's (6.35
+to 6.45 ms) and one measured 7.05 ms, and its holdout launches (9.19 and
+9.79 ms) straddled the control's (8.90 and 9.27 ms).
 
 ## Host evidence only
 
