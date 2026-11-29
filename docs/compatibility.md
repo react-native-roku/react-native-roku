@@ -1085,8 +1085,15 @@ built into a packed consumer and driven on the host the same way. On a Roku
 Ultra, an unmodified three-screen native-stack app (no `hasTVPreferredFocus`)
 started with focus on its first item; Select opened the next screen with focus
 on its first button, each Back popped one screen with focus back on the
-control that opened it, and Back on the first screen closed the channel. The
-JavaScript stack and tabs ran on the host only.
+control that opened it, and Back on the first screen closed the channel;
+in 240 rounds of that journey in a row (480 pushes and 480 Backs) every
+round passed, and resident memory levelled off at 71 MiB. An unmodified app
+with bottom tabs around a JavaScript stack also ran on the Ultra: it started
+focused, the card below showed while the top card closed, focus returned to the
+opener (also after the user had visited the tab bar), the remote switched tabs
+and Back returned to the first tab. React Navigation draws a placeholder glyph
+for a tab without `tabBarIcon`, and its tab buttons have no focused style of
+their own; give them one through `tabBarButton`.
 
 What works:
 

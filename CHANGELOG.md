@@ -51,9 +51,14 @@ sections below give each change in full.
   function scope (the starter's time from `Main` to host ready fell from 7.3 s
   to 5.1 s). Layout then moved from the 2018 nbind build of Yoga, which was
   over a third of the bundle, to a vendored Yoga 2.0.1 asm.js build: `Main`
-  to host ready fell again to 2.7 s, Roku's `AppLaunchComplete` measure from
-  5.4 s to 2.9 s, and the layout engine's memory reservation from 128 MiB to
-  16 MiB.
+  to host ready fell again to 2.5 s, Roku's `AppLaunchComplete` measure from
+  5.4 s to 2.8 s (medians of 12 launches of the release candidate), and the
+  layout engine's memory reservation from 128 MiB to 16 MiB.
+- Long use holds up on the release candidate: 120 sessions in a row of cold
+  launch, navigation and Back to exit closed cleanly (none frozen, gone 0.3 s
+  after Back), and 600 rounds of catalog navigation (14,400 keys) kept memory
+  at 69 MiB from round 40 on, where the previous candidate grew to 218 MiB. See
+  the [release candidate record](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-release-candidate/README.md).
 - `react-native-roku run` builds, sideloads, launches and confirms the app
   (including its React host) on a Roku; the host signals Roku's
   `AppLaunchComplete` beacon; instant resume is opt-in because Home during

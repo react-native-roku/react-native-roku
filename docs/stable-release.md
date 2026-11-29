@@ -1,49 +1,57 @@
 # Stable release checklist
 
-This page lists what stands between the current branch and a stable release,
-as of November 28, 2026. The version, the release phase, tags and publication
-are owner decisions. The branch prepares everything else: the wording, the API
-classification and a script that applies the version-dependent changes in one
-step. It has not run that script, and nothing here has been published.
+This page records the evidence for the first stable release candidate,
+1.0.0-rc.1, and what stands between it and publication, as of
+November 29, 2026. The version was the owner's decision. Pushes, the release
+workflow and publication stay with the owner; nothing here has been published.
 
 ## Evidence on the release candidate
 
-Branch `stable/1.0`, November 28, 2026. Device results are from one Roku Ultra
-4850X on Roku OS 16.0.4. Details: the
-[stability report](../benchmarks/navigation/results/2026-11-28-stability/README.md)
-and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-path/README.md).
+Tag `v1.0.0-rc.1`, November 29, 2026. Device results are from one Roku Ultra
+4850X on Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
+[release candidate record](../benchmarks/navigation/results/2026-11-29-release-candidate/README.md).
 
-- Release candidate `8a90777` (archive SHA-256 `327dc5e1…`): `pnpm check:fast`
-  (1,633 unit tests, 211 build tests and the navigation suites) and every
-  packed qualification lane (consumer, SDK, development, Metro, Metro
-  development, fast refresh, core UI parity) pass; `pnpm release:prepare`
-  classifies 64 exports (16 stable, 29 experimental, 19 internal) with no API
-  failures, and its only blocker is the release tag.
-- Device gates on that candidate: smoke, image catalog, settings, settings
-  storage and the deep long route all pass (images, storage and deep long each
-  after one reboot, when the lab runner's own relaunch froze the device), and
-  the physical clipping check on the same archive passed all 24 corner
-  observations. Its hour-long residency soak (600 rounds, 14,400 remote
-  inputs) completed every round; resident memory rose from 62 MiB to about
-  218 MiB in the first 240 rounds and stayed there, the React tree stayed
-  constant, and SceneGraph nodes were reclaimed in cycles (8,622 to 833 near
-  round 450).
-- Timing against the previous champion: the plain catalog shelf completes its
-  focus moves in the same time (33.4 against 33.6 ms with the title, 6.7
-  against 6.4 ms to the first swap), and the holdout screen's median move
-  takes 8.5 ms against 32.0 ms.
-- New on this branch, measured on the device: an opacity and scale highlight
-  is drawn 7.2 ms after the key instead of 41.5 ms; the default React Compiler
-  completes a plain screen's moves in 33.7 ms instead of 44.1 ms; the
-  starter's time from `Main` to host ready fell from 7.3 s to 5.1 s with
-  minified, lowered builds; Back on the root screen closes the app.
-- End-user soaks (cold launch, navigation, Back to exit, relaunch): on the
-  candidate's default build, 119 consecutive sessions with the relaunch about
-  1.5 s after the exit, all clean; with instant resume (now opt-in), one
-  freeze in 36 such sessions.
-- Earlier on the same day's candidate: the full-state Solid scorecard and
-  residency soaks of 100 and 600 rounds (flat memory, reclaimed SceneGraph
-  nodes).
+- **Release archive.** Every device check that
+  `scripts/write-device-evidence.mjs` requires runs on the exact archive that
+  `pnpm release:pack` made from the tag: the device smoke test, the image,
+  settings, saved-settings and catalog journeys (untraced) and the physical
+  clipping check (24 corner observations). `release-evidence/device.json`
+  names the archive's SHA-256 and the results; the archive records the tagged
+  commit, so they cannot be written into this page.
+- **Host checks.** `pnpm check` passes on the tagged commit (format, types,
+  1,885 unit tests, 237 build tests, the navigation suites and every packed
+  qualification lane). The API check classifies 76 exports: 16 stable, 42
+  experimental and 18 internal.
+- **Residency soak** (`af235da`): 600 rounds of catalog navigation, 14,400
+  remote inputs in 38 minutes, every round completed. Resident memory reached
+  68 MiB by round 40 and stayed at 69 MiB to the end; the previous candidate,
+  `8a90777`, grew from 62 to 218 MiB in the same soak. The time from a key to
+  its observed result stayed at 53 ms (median).
+- **End-user soak** (`af235da`): 120 sessions in a row of a cold launch, ten
+  navigation keys and Back on the first screen to close. None froze, every one
+  closed with `EXIT_USER_NAV`, the channel was gone a median 275 ms after Back
+  (at most 283 ms), and the console showed no errors.
+- **React Navigation.** An unmodified native-stack app and an app with bottom
+  tabs around a JavaScript stack run on the Ultra with no focus code: focus
+  starts on the first item, follows each pushed screen and returns to the
+  opener on Back, the tabs switch from the remote, and Back on the first
+  screen closes the channel. In soaks, 360 rounds of the native-stack journey
+  (720 pushes and 720 Backs) all passed and memory levelled off at 71 MiB. In
+  75 rounds that each start and stop both video players, every player that
+  opened played; two rounds failed before opening one because a remote key was
+  lost, which is fixed (150 clean tries since).
+- **Focus timing and cold start** against the build before the library
+  adapters (`97c4a19`): on the 24-card shelf the new card shows 6.4 ms after
+  the key (median; control 6.4 ms); on the holdout FlatList the move's complete
+  state arrives in 10.1 ms (control 9.3 ms); the starter reaches
+  `AppLaunchComplete` in 2.79 s (control 2.92 s; 12 launches each, none
+  frozen). The deep 64-card route passes.
+- **Found and fixed during qualification**, each with a host test: system font
+  names such as `sans-serif` (React Navigation's default theme) failed to
+  render; after visiting a tab bar, a pushed screen lost focus to it; direction
+  keys were lost while the JavaScript thread was busy (right after a player
+  screen closed, 3 of 135 tries lost a Down); and three video source errors
+  found by an independent review.
 
 ## Resolved on this branch
 
@@ -51,77 +59,78 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
   `./system`, `./image` and `./testing/node` are stable, because generated
   applications import several of them and stable exports already expose their
   types. [API stability](api-stability.md) describes the 1.x promise. Still
-  experimental on purpose: the exports that have only host tests (media, SVG,
-  Reanimated, the routers, safe-area, secure storage, crypto) and the
-  custom-pipeline helpers. Stable `NativeRootOptions` still names types from
-  four experimental subpaths (`./services`, `./vector`, `./graphics`,
-  `./text-raster`); the stability page says so.
+  experimental on purpose: the exports that have only host tests (SVG,
+  Reanimated, the routers, safe-area, secure storage, crypto), `./media` and
+  the library adapters, and the custom-pipeline helpers. Stable
+  `NativeRootOptions` still names types from four experimental subpaths
+  (`./services`, `./vector`, `./graphics`, `./text-raster`); the stability page
+  says so.
 - **Wording.** README.md, docs/maintenance.md, docs/compatibility.md,
   docs/getting-started.md, docs/upgrading.md, AGENTS.md and the package
   description no longer call the package an experimental developer preview.
-  The compatibility page says which surfaces have device evidence (focus and
-  navigation, images, settings storage, text display, Back and exit) and which
-  have none (video and audio, SVG, Reanimated, the routers, safe-area, secure
-  storage, crypto, physical text entry, spoken screen-reader output,
-  lower-tier hardware).
-- **Version-dependent edits.** `pnpm release:stable <version>` sets the version,
-  `publishConfig.tag` and `distTag` to `latest`, the `qualified` phase, the
-  dated changelog heading with a fresh `## Unreleased`, and replaces
-  `react-native-roku@next` in README.md, docs/getting-started.md and
-  docs/upgrading.md. Its tests run it on a copy and check that
-  `build/release.mjs` accepts the result except for the device evidence.
+  The compatibility page says which surfaces have device evidence and which
+  have none.
+- **Version-dependent edits.** `pnpm release:stable 1.0.0-rc.1` set the
+  version and the `qualified` phase and dated the changelog; a candidate keeps
+  the `next` dist-tag and the `react-native-roku@next` install commands.
+  `pnpm release:stable 1.0.0` later promotes the candidate: it switches the
+  dist-tag to `latest` and the install commands to the plain package name.
 - **Registry.** `compatibility/registry.json` keeps `device: "pending"` for
   every module, and `pnpm check:compatibility` requires it: that field is a
-  per-module qualification, which the journeys above are not. Nothing in
+  per-module qualification, which the journeys and soaks are not. Nothing in
   `build/release.mjs` asks for it to change.
 
 ## What remains for the owner
 
-1. **Choose the version and run the script.** `build/release.mjs` treats any
-   version from 1.0 as stable and then requires `phase: "qualified"` plus
-   `release-evidence/device.json` naming the release commit and archive
-   SHA-256. Run `pnpm release:stable <version>` from a clean tree, review the
-   diff and commit it. The script refuses a prerelease, a version below 1.0, a
-   dirty tree and a tree it has already prepared. The first stable version
-   publishes under `latest`; npm currently has `latest: 0.2.0-preview.3` and
-   `preview: 0.2.0-preview.1`, and no `next`.
-2. **Device evidence for 1.0.** `release-evidence/` is ignored by git and
-   `pnpm release:device-evidence` writes `release-evidence/device.json` from
-   the device checks of the exact release archive (smoke, navigation journeys,
-   physical clipping check); see
-   [maintenance](maintenance.md#versions-and-releases). The release workflow
-   takes the same file as its `device-evidence` input. The script sets the
-   `qualified` phase before this evidence exists, so `pnpm release:check` fails
-   until the evidence is written.
-3. **Tag.** Tag the reviewed commit `v<version>` and run `pnpm release:check`.
-4. **Run `release.yml`** on the tag, then build the device app from that
-   archive, pass the navigation journey and the physical clipping check, then
-   stage and approve. The clipping check passed on the release candidate's
-   archive (`8a90777`, `327dc5e1…`, all 24 corner observations); the receipt
-   the workflow takes must come from the tagged release archive, so it has to
-   be run again on that archive.
+1. **Push to the configured repository.** `package.json` and the npm trusted
+   publisher in `config/release.json` name `react-native-roku/react-native-roku`,
+   and `release.yml` stages only from that repository. Push `release/1.0` and
+   the tag `v1.0.0-rc.1` there.
+2. **Run `release.yml`** on the tag with the inputs blank (the preparation
+   run). Compare the SHA-256 of its tarball with the archive the device
+   evidence names (below). If they differ, the device evidence must be written
+   again from the workflow's archive; see
+   [maintenance](maintenance.md#versions-and-releases).
+3. **Stage.** Dispatch `release.yml` again on the tag with
+   `preparation-run`, `tarball-sha256`, `seal-sha256`, `clipping-receipt` and
+   `device-evidence` (the contents of `release-evidence/device.json`).
+4. **Approve** the staged version with 2FA after comparing its SHA-256. A
+   candidate publishes under `next`; npm has `latest: 0.2.0-preview.3` and
+   `preview: 0.2.0-preview.1`, and no `next` yet.
 5. **Release notes.** Copy the known limitations below, and say that the
-   adapters listed as experimental are host-tested only.
+   adapters listed as experimental are host-tested or device-checked only in
+   the journeys named in the record.
+6. **Promotion.** After the candidate has been used, `pnpm release:stable
+1.0.0` promotes it; it needs the same device evidence on its own archive.
 
 ## Known limitations to state in the release notes
 
 - Library adapters implement subsets, listed export by export in
   `compatibility/registry.json`, and each module's `device` status stays
   `pending`. React Navigation has no native transitions, native headers, touch
-  gestures or deep links, and the drawer has not been tried. `react-native-video`
-  and `expo-video` letterbox video, play at normal speed, mute for volume 0 only,
-  and draw no native controls, subtitles, DRM or picture in picture. NetInfo
-  reports no addresses, network names or signal strength.
-  `react-native-device-info` answers its Android build getters `"unknown"`.
-  `react-native-localize` takes number, clock and currency conventions from a
-  small table. `react-native-config` values are built into the channel and are
-  not secret. The expo-router adapter's `SplashScreen` rejects, and `expo-font`
-  has no adapter: fonts are declared in `roku.config.json`.
+  gestures or deep links, and the drawer has not been tried. Transparent
+  native-stack presentations (`transparentModal`, `containedTransparentModal`,
+  `formSheet`) hide the screen below; use `Modal` for overlays. React
+  Navigation's tab buttons have no focused style of their own, and a tab
+  without `tabBarIcon` shows a placeholder glyph that the app's font may draw
+  as an empty box.
+- `react-native-video` and `expo-video` letterbox video, play at normal speed,
+  mute for volume 0 only, and draw no native controls, subtitles, DRM or
+  picture in picture. NetInfo reports no addresses, network names or signal
+  strength. `react-native-device-info` answers its Android build getters
+  `"unknown"`. `react-native-localize` takes number, clock and currency
+  conventions from a small table. `react-native-config` values are built into
+  the channel and are not secret. The expo-router adapter's `SplashScreen`
+  rejects, and `expo-font` has no adapter: fonts are declared in
+  `roku.config.json`, and system names such as `sans-serif` draw in the
+  default family.
+- A Metro build that fails on a native-only library does not name the library
+  as the esbuild build does; the build warnings for bundled native-only
+  libraries work with both bundlers.
 - Focus recovery follows tvOS and Android TV: an app that leaves nothing
-  focused gets its top-left control focused, and closing a screen returns focus
-  to the control that opened it. An app that wants no focus on a screen must
-  give it no focusable control.
-
+  focused gets its top-left control focused, and closing a screen or modal
+  returns focus to the control that opened it. An app that wants no focus on
+  a screen must give it no focusable control.
 - A focus move whose title comes from React state (no `tvFocusPresentation`
   label) completes 18 to 23 ms after Solid on the measured shelf; the
   highlight alone is presented early automatically.
@@ -129,36 +138,37 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
   event that arrive further apart render separately (correct, but not batched).
 - Closing an SDK channel with ECP `exit-app` takes about 5 s on the Ultra for
   every SDK channel, React or Solid
-  ([exit report](../benchmarks/navigation/results/2026-11-27-exit-behaviour/README.md)).
+  ([exit report](../benchmarks/navigation/results/2026-11-27-exit-behaviour/README.md));
+  Back on the first screen closes it in about 0.3 s.
 - With `exactOptionalPropertyTypes`, `@roku-sdk/solid` 2.19.1 reports one type
   error of its own; `rk build` prints Babel "deoptimised styling" notes from
   `@roku-sdk/tooling`.
 - A structural commit (for example a FlatList window mounting new rows) walks,
   lays out and plans the whole mounted tree, so its cost grows with the window.
   On the holdout screen the commit that mounts three offscreen rows lands about
-  157 ms after the key on the Ultra; a key pressed during it waits.
-  `src/react-native/holdoutWindowGrowth.test.ts` breaks it down by phase on the
-  host (no single hot spot; smaller batches shorten each commit by only about
-  28% and double the total work).
+  145 ms after the key on the Ultra (the p95 of a focus move there); a key
+  pressed during it waits. `src/react-native/holdoutWindowGrowth.test.ts`
+  breaks it down by phase on the host.
 - Launch freezes: Perfetto tracing enabled for the developer channel lasts
   until a reboot, and with nothing reading the trace the seventh launch never
-  runs `Main`; the Roku then starts no channel until it reboots. The lab
-  freezes earlier attributed to overlapping launches came from automation that
-  enabled tracing for journeys that never read it (see
-  [compatibility](compatibility.md)). People using a store channel cannot
-  enable tracing; a restart clears it.
+  runs `Main`; the Roku then starts no channel until it reboots. People using
+  a store channel cannot enable tracing; a restart clears it. See
+  [compatibility](compatibility.md).
 - Instant resume is opt-in (`"instantResume": true`): with it, Home pressed
   while the app is still loading left the resumed app hung or failing with
   `C04_FONT_TIMEOUT` in every try. Without it (the default), returning after
   Home is a cold start.
-- Cold start: Roku reports the starter launched in about 2.9 s on the Ultra
-  (`AppLaunchComplete`; 5.4 s with Yoga 1.10). Roku OS compiles a sideloaded
-  app's JavaScript (about 0.7 MB minified) at every launch, and much of the
-  start is that compilation
+- Cold start: Roku reports the starter launched in about 2.8 s on the Ultra
+  (`AppLaunchComplete`, median of 12 launches; 5.4 s with Yoga 1.10). Roku OS
+  compiles a sideloaded app's JavaScript (about 0.7 MB minified) at every
+  launch, and much of the start is that compilation
   ([where the start goes](../benchmarks/navigation/results/2026-11-28-yoga2/README.md#where-the-start-goes)).
   Store packages can carry Hermes bytecode instead; the Ultra refuses bytecode
   from a developer channel, so measure it with a beta channel
   (`benchmarks/bytecode.mjs` converts a built ZIP) before relying on it.
+- Only one device model was measured (Roku Ultra 4850X). Lower-tier Roku
+  hardware, physical text entry and spoken screen-reader output have no device
+  evidence.
 
 ## Next performance work
 

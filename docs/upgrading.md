@@ -31,6 +31,10 @@ Prereleases publish under the `next` npm tag.
   wrap the same way, and line breaks keep accented letters, emoji sequences and
   flags whole.
 - **`ellipsizeMode`** accepts `head`, `middle` and `clip` for single-line text.
+- **System font names draw in your default font.** `fontFamily: "System"`,
+  `"system-ui"`, `"sans-serif"` and Android's `"sans-serif-medium"` (and other
+  suffixed names) used to fail with `C04_FONT_ASSET`; they now use
+  `fonts.defaultFamily`, unless you declare a family by that name.
 - **`Text` can take `onPress`.** A top-level `Text` with `onPress` or
   `onLongPress` is focusable and activates on Select, so it joins your focus
   order. `onPress` on a nested `Text` fails with a clear message.
@@ -76,14 +80,16 @@ Prereleases publish under the `next` npm tag.
   from a timer and stays uncaught.
 - **Focus is never left nowhere.** As on tvOS and Android TV, a screen with no
   `hasTVPreferredFocus` starts with its top-left control focused, and when the
-  focused control is unmounted, hidden or disabled, focus moves to the control
-  that last had it and can take it again (the opener, after a screen closes),
-  or the top-left one. Before, nothing was focused and the remote did nothing.
+  focused control is unmounted, hidden or disabled, focus moves to the most
+  recent control that was covered since it had focus and can take it again
+  (the opener, after a screen or modal closes), or the top-left one. Before, nothing was focused and the remote did nothing.
   Your own `hasTVPreferredFocus` and `requestTVFocus()` still decide first. A
   screen that should have no focus must have no focusable control.
 - **Rapid keys are no longer dropped.** On 0.3.0-alpha.0, a focus move whose
-  render took longer than 250 ms could lose the keys pressed after it. Nothing
-  to change; if you worked around it with delays between keys, remove them.
+  render took longer than 250 ms could lose the keys pressed after it, and a
+  key could also be lost while a newly mounted screen was busy (for example
+  right after closing a player). Nothing to change; if you worked around it
+  with delays between keys, remove them.
 
 ### Libraries
 
