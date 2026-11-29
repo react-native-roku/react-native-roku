@@ -46,7 +46,7 @@ sub onSceneExiting(event as object)
     m.task.unobserveField("state")
     ' version matches rasterProtocol() in RNRTextRasterTask.brs.
     ' Keep the reference: the task needs to stay alive to finish its cleanup.
-    m.task.command = FormatJson({ type: "dispose", version: 2, id: 0 })
+    m.task.command = FormatJson({ type: "dispose", version: 3, id: 0 })
 end sub
 
 ' The task answers every request itself, but some failures cannot be caught in
@@ -62,7 +62,7 @@ sub onTaskState()
     m.task = invalid
     if m.lastRequestId = invalid then return
     ' version matches rasterProtocol() in RNRTextRasterTask.brs.
-    m.top.reply = FormatJson({ id: m.lastRequestId, version: 2, error: "Native text raster task stopped" })
+    m.top.reply = FormatJson({ id: m.lastRequestId, version: 3, error: "Native text raster task stopped" })
     m.lastRequestId = invalid
 end sub
 

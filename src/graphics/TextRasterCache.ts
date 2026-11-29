@@ -13,6 +13,9 @@ import { paintTextMask } from "./rasterPixels";
 import { rgbaPng } from "./png";
 export interface TextRasterTransport {
   mask(spec: TextRasterSpec): Promise<Uint8Array>;
+  /** Draws the text in its colour and writes the PNG natively, returning its URI.
+   * Optional: without it, text is drawn from a mask and encoded here. */
+  draw?(spec: TextRasterSpec, name: string): Promise<string>;
   write(name: string, bytes: Uint8Array): Promise<string>;
   delete(uri: string): Promise<void>;
   dispose(): void;
@@ -24,6 +27,8 @@ interface Entry {
   references: number;
   image?: TextRasterImage;
 }
+/** A shadow is painted from the mask; one with no alpha paints nothing. */
+const castsShadow = (spec: TextRasterSpec) => (Number(spec.shadowColor) & 255) !== 0;
 /** Bounded whole-text rasters. Visible/committing text retains its own lease. */
 export class TextRasterCache implements TextRasterProvider {
   private readonly entries = new Map<string, Entry>();
@@ -195,6 +200,22 @@ export class TextRasterCache implements TextRasterProvider {
     };
   }
   private async render(spec: TextRasterSpec, name: string): Promise<TextRasterImage> {
+    // Text without a visible shadow is drawn and encoded natively: copying its
+    // pixels here and encoding a PNG in JavaScript took seconds per text on a Roku.
+    if (this.transport.draw && !castsShadow(spec)) {
+      const uri = await this.transport.draw(spec, name);
+      if (this.disposed)
+        throw new RokuHostError(
+          "C04_RASTER_DISPOSED",
+          "Text raster resources retired during drawing",
+        );
+      return {
+        uri,
+        width: spec.width / spec.scale,
+        height: spec.height / spec.scale,
+        inset: spec.inset,
+      };
+    }
     const mask = await this.transport.mask(spec);
     if (this.disposed)
       throw new RokuHostError(

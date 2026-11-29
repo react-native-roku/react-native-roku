@@ -88,7 +88,7 @@ it("cancels current and queued operations before a cleanup failure without reviv
   expect(() => port.dispose()).toThrow("Cleanup request failed");
   await expect(first).rejects.toThrow(/retired/);
   await expect(second).rejects.toThrow(/retired/);
-  listener(JSON.stringify({ id: old.id, version: 2, uri: "tmp:/late.png" }));
+  listener(JSON.stringify({ id: old.id, version: 3, uri: "tmp:/late.png" }));
   port.dispose();
   expect(vi.getTimerCount()).toBe(0);
   expect(
@@ -122,8 +122,8 @@ it("releases a failed request's timer while its queued successor owns a differen
   const current = JSON.parse(String(boundary.fields.get("request"))),
     reply = boundary.fields.get("onReply") as (value: string) => void;
   expect(current.type).toBe("delete");
-  reply(JSON.stringify({ id: current.id - 1, version: 2 }));
-  reply(JSON.stringify({ id: current.id, version: 2 }));
+  reply(JSON.stringify({ id: current.id - 1, version: 3 }));
+  reply(JSON.stringify({ id: current.id, version: 3 }));
   await second;
   expect(vi.getTimerCount()).toBe(0);
   port.dispose();
@@ -207,7 +207,7 @@ it("sends the protocol version with every request and keeps id as the last key",
   const pending = port.delete("tmp:/react-native-roku-text-fixture/text-1.png");
   await submitted();
   // Native code reads the id from the end of the raw text when a request does not parse.
-  expect(String(boundary.fields.get("request"))).toMatch(/,"version":2,"id":\d+\}$/);
+  expect(String(boundary.fields.get("request"))).toMatch(/,"version":3,"id":\d+\}$/);
   port.dispose();
   await expect(pending).rejects.toThrow(/retired/);
 });
@@ -217,11 +217,11 @@ it("rejects a native error reply at once and runs the next request", async () =>
   const port = fixture();
   const failed = port.mask(maskSpec(1, 1)),
     next = port.delete("tmp:/react-native-roku-text-fixture/text-1.png");
-  answer({ id: (await submitted()).id, version: 2, error: "Invalid native text command" });
+  answer({ id: (await submitted()).id, version: 3, error: "Invalid native text command" });
   await expect(failed).rejects.toThrow("[Roku C04_NATIVE_RASTER] Invalid native text command");
   const second = await submitted();
   expect(second.type).toBe("delete");
-  answer({ id: second.id, version: 2 });
+  answer({ id: second.id, version: 3 });
   await next;
   // Neither request waited for its 20 second timeout.
   expect(vi.getTimerCount()).toBe(0);
@@ -230,7 +230,7 @@ it("rejects a native error reply at once and runs the next request", async () =>
 
 it("rejects replies from native components built for another protocol version", async () => {
   const port = fixture();
-  for (const version of [undefined, 1, 3]) {
+  for (const version of [undefined, 2, 4]) {
     const pending = port.mask(maskSpec(1, 1));
     answer({ id: (await submitted()).id, version, format: "alpha8", pixels: base64([255]) });
     await expect(pending).rejects.toThrow("C04_RASTER_PROTOCOL");
@@ -243,7 +243,7 @@ it("accepts one-byte alpha masks and the four-byte RGBA fallback", async () => {
   const alpha = port.mask(maskSpec(3, 1));
   answer({
     id: (await submitted()).id,
-    version: 2,
+    version: 3,
     format: "alpha8",
     pixels: base64([0, 128, 255]),
   });
@@ -251,7 +251,7 @@ it("accepts one-byte alpha masks and the four-byte RGBA fallback", async () => {
   const rgba = port.mask(maskSpec(2, 1));
   answer({
     id: (await submitted()).id,
-    version: 2,
+    version: 3,
     format: "rgba8",
     pixels: base64([255, 255, 255, 7, 255, 255, 255, 200]),
   });
@@ -268,8 +268,31 @@ it("rejects masks with an unknown format or the wrong length", async () => {
     [undefined, [1, 2, 3]],
   ] as const) {
     const pending = port.mask(maskSpec(3, 1));
-    answer({ id: (await submitted()).id, version: 2, format, pixels: base64([...bytes]) });
+    answer({ id: (await submitted()).id, version: 3, format, pixels: base64([...bytes]) });
     await expect(pending).rejects.toThrow("C04_RASTER_PIXELS");
   }
+  port.dispose();
+});
+
+it("asks the native side to draw unshadowed text and accepts only its own temporary file", async () => {
+  const port = fixture();
+  const spec = { ...maskSpec(4, 2), color: "0xFF000080" };
+  const pending = port.draw(spec, "text-7.png");
+  const request = await submitted();
+  expect(request).toMatchObject({
+    type: "draw",
+    width: 4,
+    height: 2,
+    name: "text-7.png",
+    commands: [{ text: "a", x: 0, y: 0 }],
+    // 0xFF000080 as a signed 32-bit integer, the form BrightScript draws with.
+    color: 0xff000080 | 0,
+  });
+  answer({ id: request.id, version: 3, uri: "tmp:/react-native-roku-text-fixture/text-7.png" });
+  await expect(pending).resolves.toBe("tmp:/react-native-roku-text-fixture/text-7.png");
+  const foreign = port.draw(spec, "text-8.png");
+  answer({ id: (await submitted()).id, version: 3, uri: "pkg:/images/text-8.png" });
+  await expect(foreign).rejects.toThrow("C04_RASTER_PATH");
+  await expect(port.draw(spec, "../escape.png")).rejects.toThrow("C04_RASTER_PATH");
   port.dispose();
 });

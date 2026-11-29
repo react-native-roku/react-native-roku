@@ -1,6 +1,6 @@
 ' Wire protocol shared with src/scene/SdkTextRasterTransport.ts. Change both together.
 function rasterProtocol() as integer
-    return 2
+    return 3
 end function
 
 sub init()
@@ -71,12 +71,38 @@ end function
 function rasterOperation(request as object) as object
     if not isString(request.type) then return { error: "Unsupported native text operation" }
     if request.type = "mask" then return rasterMask(request)
+    if request.type = "draw" then return drawTextAsset(request)
     if request.type = "write" then return writeTextAsset(request)
     if request.type = "delete" then return deleteTextAsset(request)
     return { error: "Unsupported native text operation" }
 end function
 
 function rasterMask(request as object) as object
+    drawn = drawTextBitmap(request, &hFFFFFFFF, &h00000000, true)
+    if drawn.error <> invalid then return drawn
+    return maskPixels(drawn.bitmap, drawn.width, drawn.height)
+end function
+
+' Draws the text in its final colour and writes the PNG natively, so no pixels
+' cross to JavaScript. Used for text without a shadow; a shadow needs the mask.
+function drawTextAsset(request as object) as object
+    if not isString(request.name) or not m.assetName.isMatch(request.name) then return { error: "Invalid native text asset name" }
+    if GetInterface(request.color, "ifInt") = invalid then return { error: "Invalid native text colour" }
+    ' Clear to the ink's own RGB with zero alpha, so antialiased edges blend
+    ' towards the ink instead of towards black.
+    drawn = drawTextBitmap(request, request.color, request.color and &hFFFFFF00, false)
+    if drawn.error <> invalid then return drawn
+    png = drawn.bitmap.getPng(0, 0, drawn.width, drawn.height)
+    if png = invalid then return { error: "Native text bitmap encoding failed" }
+    path = m.directory + "/" + request.name
+    if not png.writeFile(path) then return { error: "Native text asset write failed" }
+    return { uri: path }
+end function
+
+' Validates a draw request, then draws its commands into a new bitmap.
+' Returns { bitmap, width, height } or { error }. A caller that reads pixels
+' rather than a PNG asks for the drawing to be synchronized first.
+function drawTextBitmap(request as object, color as integer, background as integer, synchronize as boolean) as object
     ' Validate everything before allocating a bitmap of up to 16 MB.
     if not isNumber(request.width) or not isNumber(request.height) then return { error: "Invalid native text bitmap dimensions" }
     if request.width < 1 or request.height < 1 or request.width > 2048 or request.height > 2048 then return { error: "Invalid native text bitmap dimensions" }
@@ -111,15 +137,15 @@ function rasterMask(request as object) as object
     if Abs(layoutFont.getOneLineHeight() - request.layoutLineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
     bitmap = CreateObject("roBitmap", { width: width, height: height, alphaEnable: true })
     if bitmap = invalid then return { error: "Native text bitmap allocation failed" }
-    bitmap.clear(&h00000000)
+    bitmap.clear(background)
     for each draw in commands
-        if not bitmap.drawText(draw.text, Int(draw.x + 0.5), Int(draw.y + 0.5), &hFFFFFFFF, font) then return { error: "Native text drawing failed" }
+        if not bitmap.drawText(draw.text, Int(draw.x + 0.5), Int(draw.y + 0.5), color, font) then return { error: "Native text drawing failed" }
     end for
-    ' Roku OS 16 can return a transparent backing store until a PNG readback
-    ' realizes the drawing.
     bitmap.finish()
-    if bitmap.getPng(0, 0, width, height) = invalid then return { error: "Native text bitmap synchronization failed" }
-    return maskPixels(bitmap, width, height)
+    ' Roku OS 16 can return a transparent backing store to getByteArray until a
+    ' PNG readback realizes the drawing.
+    if synchronize and bitmap.getPng(0, 0, width, height) = invalid then return { error: "Native text bitmap synchronization failed" }
+    return { bitmap: bitmap, width: width, height: height }
 end function
 
 ' Send the bitmap as RGBA with native calls only; JS reads the alpha channel.

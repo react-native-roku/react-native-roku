@@ -403,6 +403,26 @@ test("the text raster returns mask pixels with native calls only, never a regex 
   assert.match(task, /return \{ format: "rgba8", pixels: rgba\.toBase64String\(\) \}/);
 });
 
+test("the text raster draws unshadowed text in its colour and writes the PNG natively", (t) => {
+  const files = generatedChannel(t);
+  const task = files.get("components/RNRTextRasterTask.brs");
+  assert.match(task, /if request\.type = "draw" then return drawTextAsset\(request\)/);
+  // The bitmap starts as the ink's own RGB with zero alpha, so antialiased edges
+  // do not darken, and the PNG is encoded and written without leaving the device.
+  assert.match(
+    task,
+    /drawTextBitmap\(request, request\.color, request\.color and &hFFFFFF00, false\)/,
+  );
+  assert.match(task, /png = drawn\.bitmap\.getPng\(0, 0, drawn\.width, drawn\.height\)/);
+  assert.match(task, /if not png\.writeFile\(path\) then return/);
+  // Both sides of the wire protocol name the same version.
+  const native = Number(/function rasterProtocol\(\) as integer\n\s+return (\d+)/.exec(task)[1]);
+  const script = readFileSync(resolve(packageRoot, "src/scene/SdkTextRasterTransport.ts"), "utf8");
+  assert.equal(Number(/const textRasterProtocol = (\d+);/.exec(script)[1]), native);
+  for (const literal of files.get("components/RNRTextRaster.brs").matchAll(/version: (\d+)/g))
+    assert.equal(Number(literal[1]), native);
+});
+
 test("configuration errors name the file, the field and the offending value", (t) => {
   const root = temporaryRoot(t, "roku-config-messages-");
   const file = resolve(root, "roku.config.json");

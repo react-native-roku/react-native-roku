@@ -13,7 +13,7 @@ import { inSdkTransaction } from "./SdkTransaction";
  * Requests put `id` last so native code can answer even a request it cannot
  * parse.
  */
-const textRasterProtocol = 2;
+const textRasterProtocol = 3;
 interface Reply {
   readonly id: number;
   readonly version?: number;
@@ -148,20 +148,35 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     for (let index = 0; index < count; index++) alpha[index] = pixels[index * 4 + 3];
     return alpha;
   }
+  /** Draws the text in its colour and writes the PNG on the device; no pixels return. */
+  async draw(spec: TextRasterSpec, name: string): Promise<string> {
+    const font = this.fonts[spec.fontFamily];
+    if (!font)
+      throw new RokuHostError("C04_FONT_ASSET", "No packaged font exists for the raster request");
+    assertRasterName(name);
+    const reply = await this.request({
+      type: "draw",
+      width: spec.width,
+      height: spec.height,
+      font,
+      size: spec.fontSize,
+      layoutSize: spec.layoutSize,
+      layoutLineHeight: spec.layoutLineHeight,
+      commands: spec.commands,
+      // BrightScript draws with a 32-bit RGBA integer; JSON carries it signed.
+      color: Number(spec.color) | 0,
+      name,
+    });
+    return temporaryUri(reply.uri);
+  }
   async write(name: string, bytes: Uint8Array): Promise<string> {
-    if (!/^text-\d+\.png$/.test(name))
-      throw new RokuHostError("C04_RASTER_PATH", "Invalid temporary raster name");
+    assertRasterName(name);
     const reply = await this.request({
       type: "write",
       name,
       data: encodeBase64(bytes),
     });
-    if (!reply.uri?.startsWith("tmp:/react-native-roku-text-"))
-      throw new RokuHostError(
-        "C04_RASTER_PATH",
-        "Native text raster returned an invalid temporary URI",
-      );
-    return reply.uri;
+    return temporaryUri(reply.uri);
   }
   async delete(uri: string): Promise<void> {
     await this.request({ type: "delete", uri });
@@ -220,4 +235,17 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     // only a failed step; neither a failed step nor a late reply reopens input.
     if (failures.length) throw failures[0];
   }
+}
+
+function assertRasterName(name: string): void {
+  if (!/^text-\d+\.png$/.test(name))
+    throw new RokuHostError("C04_RASTER_PATH", "Invalid temporary raster name");
+}
+function temporaryUri(uri: string | undefined): string {
+  if (!uri?.startsWith("tmp:/react-native-roku-text-"))
+    throw new RokuHostError(
+      "C04_RASTER_PATH",
+      "Native text raster returned an invalid temporary URI",
+    );
+  return uri;
 }

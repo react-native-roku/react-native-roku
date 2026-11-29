@@ -108,3 +108,44 @@ it("shares portable bitmap leases in the bounded native raster owner", async () 
   provider.dispose();
   await expect(provider.acquirePixels(bitmap)).rejects.toThrow(/retired/);
 });
+
+it("draws unshadowed text natively and keeps the mask path for a shadow or a transport without draw", async () => {
+  const drawn: string[] = [];
+  const transport: TextRasterTransport = {
+    mask: vi.fn(async (spec) => new Uint8Array(spec.width * spec.height)),
+    draw: vi.fn(async (spec, name) => {
+      drawn.push(spec.color);
+      return `fixture:/${name}`;
+    }),
+    write: vi.fn(async (name) => `fixture:/${name}`),
+    delete: vi.fn(async () => {}),
+    dispose: vi.fn(),
+  };
+  const provider = new TextRasterCache(transport);
+  const plain = await provider.acquire(request("red"));
+  // No pixels come back to JavaScript and no PNG is encoded here.
+  expect(transport.draw).toHaveBeenCalledTimes(1);
+  expect(transport.mask).not.toHaveBeenCalled();
+  expect(transport.write).not.toHaveBeenCalled();
+  expect(drawn).toEqual([textRasterSpec(request("red")).color]);
+  expect(plain.image).toMatchObject({ uri: expect.stringMatching(/^fixture:\/text-\d+\.png$/) });
+  const shadowed = await provider.acquire({
+    ...request("red"),
+    style: { fontSize: 10, color: "red", textShadowColor: "black", textShadowRadius: 2 },
+  });
+  expect(transport.mask).toHaveBeenCalledTimes(1);
+  expect(transport.write).toHaveBeenCalledTimes(1);
+  expect(transport.draw).toHaveBeenCalledTimes(1);
+  // A transparent shadow casts nothing, so it is drawn natively.
+  await provider.acquire({
+    ...request("blue"),
+    style: { fontSize: 10, color: "blue", textShadowColor: "transparent", textShadowRadius: 2 },
+  });
+  expect(transport.draw).toHaveBeenCalledTimes(2);
+  plain.release();
+  shadowed.release();
+  const { draw: _draw, ...legacy } = transport;
+  const fallback = new TextRasterCache(legacy as TextRasterTransport);
+  await fallback.acquire(request("green"));
+  expect(transport.mask).toHaveBeenCalledTimes(2);
+});
