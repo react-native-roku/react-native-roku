@@ -140,6 +140,10 @@
       "types": "./dist/types/services/crypto.d.ts",
       "default": "./src/services/crypto.ts"
     },
+    "./video": {
+      "types": "./dist/types/media/reactNativeVideo.d.ts",
+      "default": "./src/media/reactNativeVideo.ts"
+    },
     "./expo-constants": {
       "types": "./dist/types/services/expoConstants.d.ts",
       "default": "./src/services/expoConstants.ts"

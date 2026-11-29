@@ -1,0 +1,626 @@
+import {
+  createElement,
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Image } from "../react-native/image";
+import { View } from "../react-native/primitives";
+import type { NativeStyle } from "../react-native/styleSheet";
+import { RokuHostError } from "../scene/sceneGraph.types";
+import { SceneGraphVideo, type SceneGraphVideoRef, type SceneVideoSource } from "./SceneGraphVideo";
+import type { NativeVideoErrorDetails } from "./videoErrorDetails";
+import type { VideoObservation } from "./videoSession";
+import { videoFormat, warnOnce } from "./reactNativeVideoSupport";
+
+declare const __DEV__: boolean;
+
+/**
+ * `react-native-video` (v6) on Roku. The component plays through the same
+ * SceneGraph Video node as `SceneGraphVideo` and reports events in
+ * react-native-video's shapes. Roku letterboxes video inside the view, has no
+ * playback rate or volume control, and this adapter shows no built-in controls,
+ * subtitles or DRM; those props warn once in development or report `onError`.
+ */
+
+export const ResizeMode = Object.freeze({
+  NONE: "none",
+  CONTAIN: "contain",
+  STRETCH: "stretch",
+  COVER: "cover",
+} as const);
+export const SelectedTrackType = Object.freeze({
+  SYSTEM: "system",
+  DISABLED: "disabled",
+  TITLE: "title",
+  LANGUAGE: "language",
+  INDEX: "index",
+} as const);
+export const SelectedVideoTrackType = Object.freeze({
+  AUTO: "auto",
+  DISABLED: "disabled",
+  RESOLUTION: "resolution",
+  INDEX: "index",
+} as const);
+export const TextTrackType = Object.freeze({
+  SUBRIP: "application/x-subrip",
+  TTML: "application/ttml+xml",
+  VTT: "text/vtt",
+} as const);
+export const DRMType = Object.freeze({
+  WIDEVINE: "widevine",
+  PLAYREADY: "playready",
+  CLEARKEY: "clearkey",
+  FAIRPLAY: "fairplay",
+} as const);
+export const ViewType = Object.freeze({ TEXTURE: 0, SURFACE: 1, SURFACE_SECURE: 2 } as const);
+
+export interface ReactVideoSource {
+  readonly uri?: string;
+  /** The stream format when the address does not end in one: `m3u8`, `mpd`, `mp4`, `mkv`, `ism`, or a MIME type. */
+  readonly type?: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  /** Where playback starts, in milliseconds. */
+  readonly startPosition?: number;
+  /** Not available on Roku through this adapter; the video reports `onError`. */
+  readonly drm?: object;
+  /** Accepted and ignored. */
+  readonly isNetwork?: boolean;
+  readonly isAsset?: boolean;
+  readonly shouldCache?: boolean;
+  readonly metadata?: object;
+  readonly cropStart?: number;
+  readonly cropEnd?: number;
+  readonly textTracks?: readonly object[];
+}
+export interface SelectedTrack {
+  readonly type: "system" | "disabled" | "title" | "language" | "index";
+  readonly value?: string | number;
+}
+export interface AudioTrack {
+  readonly index: number;
+  readonly title?: string;
+  readonly language?: string;
+  readonly type?: string;
+  readonly selected?: boolean;
+}
+export interface OnLoadStartData {
+  readonly isNetwork: boolean;
+  readonly type: string;
+  readonly uri: string;
+}
+export interface OnLoadData {
+  readonly currentTime: number;
+  readonly duration: number;
+  /** Roku does not report the decoded size; both are 0. */
+  readonly naturalSize: {
+    readonly width: number;
+    readonly height: number;
+    readonly orientation: "landscape" | "portrait";
+  };
+  readonly audioTracks: readonly AudioTrack[];
+  readonly textTracks: readonly never[];
+  readonly videoTracks: readonly never[];
+}
+export interface OnProgressData {
+  readonly currentTime: number;
+  readonly playableDuration: number;
+  readonly seekableDuration: number;
+}
+export interface OnSeekData {
+  readonly currentTime: number;
+  readonly seekTime: number;
+}
+export interface OnBufferData {
+  readonly isBuffering: boolean;
+}
+export interface OnPlaybackStateChangedData {
+  readonly isPlaying: boolean;
+  readonly isSeeking: boolean;
+}
+export interface OnVideoErrorData {
+  readonly error: {
+    readonly errorString: string;
+    readonly errorCode?: string;
+    readonly code?: number;
+    readonly domain?: string;
+    /** The bounded native fields Roku reported. */
+    readonly roku?: NativeVideoErrorDetails;
+  };
+}
+export type PosterProp =
+  | string
+  | {
+      readonly source?: { readonly uri?: string } | string;
+      readonly resizeMode?: "cover" | "contain" | "stretch" | "center" | "repeat" | "none";
+      readonly style?: NativeStyle;
+    };
+
+export interface ReactVideoProps {
+  readonly source?: ReactVideoSource | null;
+  readonly style?: NativeStyle;
+  readonly paused?: boolean;
+  readonly muted?: boolean;
+  readonly repeat?: boolean;
+  /** 0 mutes; Roku has no volume control for one video, so other values play at full volume. */
+  readonly volume?: number;
+  /** 0 pauses; Roku plays at normal speed only, so other values play at 1. */
+  readonly rate?: number;
+  /** Milliseconds between `onProgress` reports; 250 by default. */
+  readonly progressUpdateInterval?: number;
+  /** Roku letterboxes video inside the view, which is `contain`. */
+  readonly resizeMode?: "none" | "contain" | "stretch" | "cover";
+  readonly selectedAudioTrack?: SelectedTrack;
+  /** Shown over the video until its first frame. */
+  readonly poster?: PosterProp;
+  readonly posterResizeMode?: "cover" | "contain" | "stretch" | "center" | "repeat" | "none";
+  /** Rendered over the video until its first frame. */
+  readonly renderLoader?: ReactNode | (() => ReactNode);
+  /** Not available through this adapter; build controls with Pressables. */
+  readonly controls?: boolean;
+  readonly fullscreen?: boolean;
+  readonly drm?: object;
+  readonly textTracks?: readonly object[];
+  readonly selectedTextTrack?: SelectedTrack;
+  readonly testID?: string;
+  readonly nativeID?: string;
+  /** Accepted and ignored. */
+  readonly selectedVideoTrack?: object;
+  readonly bufferConfig?: object;
+  readonly minLoadRetryCount?: number;
+  readonly maxBitRate?: number;
+  readonly playInBackground?: boolean;
+  readonly playWhenInactive?: boolean;
+  readonly ignoreSilentSwitch?: string;
+  readonly mixWithOthers?: string;
+  readonly disableFocus?: boolean;
+  readonly focusable?: boolean;
+  readonly hideShutterView?: boolean;
+  readonly shutterColor?: string;
+  readonly preventsDisplaySleepDuringVideoPlayback?: boolean;
+  readonly reportBandwidth?: boolean;
+  readonly useTextureView?: boolean;
+  readonly viewType?: number;
+  readonly automaticallyWaitsToMinimizeStalling?: boolean;
+  readonly allowsExternalPlayback?: boolean;
+  readonly pictureInPicture?: boolean;
+  readonly enterPictureInPictureOnLeave?: boolean;
+  readonly showNotificationControls?: boolean;
+  readonly disableDisconnectError?: boolean;
+  readonly debug?: object;
+  readonly subtitleStyle?: object;
+  readonly onLoadStart?: (event: OnLoadStartData) => void;
+  readonly onLoad?: (event: OnLoadData) => void;
+  readonly onProgress?: (event: OnProgressData) => void;
+  readonly onEnd?: () => void;
+  readonly onError?: (event: OnVideoErrorData) => void;
+  readonly onBuffer?: (event: OnBufferData) => void;
+  readonly onSeek?: (event: OnSeekData) => void;
+  readonly onReadyForDisplay?: () => void;
+  readonly onPlaybackStateChanged?: (event: OnPlaybackStateChangedData) => void;
+  readonly onPlaybackRateChange?: (event: { readonly playbackRate: number }) => void;
+  readonly onAudioTracks?: (event: { readonly audioTracks: readonly AudioTrack[] }) => void;
+  /** Accepted; Roku never reports them. */
+  readonly onTextTracks?: (event: unknown) => void;
+  readonly onVideoTracks?: (event: unknown) => void;
+  readonly onBandwidthUpdate?: (event: unknown) => void;
+  readonly onTimedMetadata?: (event: unknown) => void;
+  readonly onAspectRatio?: (event: unknown) => void;
+  readonly onVolumeChange?: (event: unknown) => void;
+  readonly onIdle?: () => void;
+  readonly onFullscreenPlayerWillPresent?: () => void;
+  readonly onFullscreenPlayerDidPresent?: () => void;
+  readonly onFullscreenPlayerWillDismiss?: () => void;
+  readonly onFullscreenPlayerDidDismiss?: () => void;
+  readonly onPictureInPictureStatusChanged?: (event: unknown) => void;
+  readonly onControlsVisibilityChange?: (event: unknown) => void;
+  readonly onExternalPlaybackChange?: (event: unknown) => void;
+  readonly onAudioBecomingNoisy?: () => void;
+}
+
+export interface VideoRef {
+  seek(time: number, tolerance?: number): void;
+  pause(): void;
+  resume(): void;
+  /** Resolves 0 before the first native position. */
+  getCurrentPosition(): Promise<number>;
+  /** 0 mutes; any other value unmutes. */
+  setVolume(volume: number): void;
+  /** Size the video with `style` instead; these only warn in development. */
+  presentFullscreenPlayer(): void;
+  dismissFullscreenPlayer(): void;
+  setFullScreen(fullScreen: boolean): void;
+  enterPictureInPicture(): void;
+  exitPictureInPicture(): void;
+  restoreUserInterfaceForPictureInPictureStopCompleted(restored: boolean): void;
+  /** Rejects: Roku cannot save a stream. */
+  save(options?: object): Promise<never>;
+}
+
+type Resolved =
+  | { readonly kind: "empty" }
+  | { readonly kind: "error"; readonly error: RokuHostError }
+  | {
+      readonly kind: "ready";
+      readonly source: SceneVideoSource;
+      readonly uri: string;
+      readonly type: string;
+    };
+function resolveSource(
+  source: ReactVideoSource | null | undefined,
+  drm: object | undefined,
+): Resolved {
+  if (typeof source === "number")
+    return {
+      kind: "error",
+      error: new RokuHostError(
+        "C30_VIDEO_URI",
+        "A required video file is not packaged on Roku; use { uri: 'pkg:/...' } or an HTTP address",
+      ),
+    };
+  const uri = source?.uri;
+  if (!uri) return { kind: "empty" };
+  if (drm || source.drm)
+    return {
+      kind: "error",
+      error: new RokuHostError(
+        "C30_VIDEO_DRM",
+        "DRM playback is not available through this adapter",
+      ),
+    };
+  if (!/^(https?|pkg):\//.test(uri))
+    return {
+      kind: "error",
+      error: new RokuHostError(
+        "C30_VIDEO_URI",
+        "Video requires an HTTP or packaged (pkg:/) address",
+      ),
+    };
+  const format = videoFormat(uri, source.type);
+  if (!format)
+    return {
+      kind: "error",
+      error: new RokuHostError(
+        "C30_VIDEO_FORMAT",
+        source.type
+          ? `Roku cannot play the stream type "${source.type}"; use m3u8, mpd, mp4, mkv or ism`
+          : "The stream format is not in the address; set source.type to m3u8, mpd, mp4, mkv or ism",
+      ),
+    };
+  const start = source.startPosition;
+  return {
+    kind: "ready",
+    uri,
+    type: source.type ?? "",
+    source: {
+      uri,
+      format,
+      ...(source.headers ? { headers: source.headers } : {}),
+      ...(typeof start === "number" && Number.isFinite(start) && start > 0
+        ? { startPosition: start / 1000 }
+        : {}),
+    },
+  };
+}
+
+interface RokuAudioTrack {
+  readonly Track?: string;
+  readonly Language?: string;
+  readonly Name?: string;
+  readonly Format?: string;
+}
+const rokuTracks = (value: unknown): readonly RokuAudioTrack[] =>
+  Array.isArray(value) ? value.filter((item) => item && typeof item === "object") : [];
+const audioTracks = (tracks: readonly RokuAudioTrack[], current: unknown): AudioTrack[] =>
+  tracks.map((track, index) => ({
+    index,
+    ...(track.Name ? { title: track.Name } : {}),
+    ...(track.Language ? { language: track.Language } : {}),
+    ...(track.Format ? { type: track.Format } : {}),
+    selected: current !== undefined && track.Track === current,
+  }));
+/** Roku names languages with three letters (`eng`); a two-letter request matches their start. */
+function chooseAudioTrack(tracks: readonly RokuAudioTrack[], selected: SelectedTrack | undefined) {
+  if (!selected || selected.type === "system") return undefined;
+  if (selected.type === "disabled") {
+    warnOnce("audio-disabled", "selectedAudioTrack 'disabled' is not available; use muted");
+    return undefined;
+  }
+  const value = String(selected.value ?? "").toLowerCase();
+  const track =
+    selected.type === "index"
+      ? tracks[Number(selected.value)]
+      : selected.type === "title"
+        ? tracks.find((item) => item.Name?.toLowerCase() === value)
+        : tracks.find((item) => {
+            const language = item.Language?.toLowerCase();
+            return language === value || (value.length === 2 && language?.startsWith(value));
+          });
+  return track?.Track;
+}
+
+function errorEvent(details: NativeVideoErrorDetails | undefined): OnVideoErrorData {
+  const code = details?.nativeCode;
+  const parts = [
+    code === undefined ? undefined : `code ${code}`,
+    details?.category,
+    details?.internalCode === undefined ? undefined : `internal ${details.internalCode}`,
+  ].filter(Boolean);
+  return {
+    error: {
+      errorString: `Roku video playback failed${parts.length ? ` (${parts.join(", ")})` : ""}`,
+      ...(code === undefined ? {} : { errorCode: String(code), code }),
+      ...(details?.category ? { domain: details.category } : {}),
+      ...(details ? { roku: details } : {}),
+    },
+  };
+}
+function hostErrorEvent(error: Error): OnVideoErrorData {
+  const code = error instanceof RokuHostError ? error.code : undefined;
+  return {
+    error: {
+      errorString: error.message,
+      ...(code ? { errorCode: code } : {}),
+      domain: "react-native-roku",
+    },
+  };
+}
+
+const fill = { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 } as const;
+function posterElement(
+  poster: PosterProp | undefined,
+  fallbackMode: ReactVideoProps["posterResizeMode"],
+) {
+  if (!poster) return null;
+  const object = typeof poster === "string" ? { source: poster } : poster;
+  const uri = typeof object.source === "string" ? object.source : object.source?.uri;
+  if (!uri) return null;
+  const mode = object.resizeMode ?? fallbackMode ?? "contain";
+  return createElement(Image, {
+    source: { uri },
+    resizeMode: mode === "none" ? "center" : mode,
+    style: object.style ? [fill, object.style] : fill,
+  });
+}
+
+function warnUnsupported(props: ReactVideoProps) {
+  if (props.resizeMode === "cover" || props.resizeMode === "stretch")
+    warnOnce(
+      "resize",
+      `resizeMode '${props.resizeMode}' is shown as 'contain'; Roku letterboxes video inside the view`,
+    );
+  if (props.rate !== undefined && props.rate !== 0 && props.rate !== 1)
+    warnOnce("rate", "Roku plays at normal speed only; rate is treated as 1");
+  if (props.volume !== undefined && props.volume !== 0 && props.volume !== 1)
+    warnOnce(
+      "volume",
+      "Roku has no volume for one video; volume plays at full level unless it is 0",
+    );
+  if (props.controls)
+    warnOnce("controls", "built-in controls are not shown; build them with Pressable and the ref");
+  if (props.fullscreen)
+    warnOnce("fullscreen", "fullscreen is not available; size the Video with style");
+  if (props.textTracks?.length || props.source?.textTracks?.length)
+    warnOnce("text-tracks", "side-loaded text tracks are not shown");
+  if (props.selectedTextTrack && !["system", "disabled"].includes(props.selectedTextTrack.type))
+    warnOnce("text-track", "subtitles are not shown; selectedTextTrack is ignored");
+}
+
+interface MountedProps extends ReactVideoProps {
+  readonly resolved: Resolved;
+}
+
+const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
+  const latest = useRef(props);
+  latest.current = props;
+  const video = useRef<SceneGraphVideoRef>(null);
+  const [tracks, setTracks] = useState<readonly RokuAudioTrack[]>([]);
+  const currentTrack = useRef<unknown>(undefined);
+  const [framed, setFramed] = useState(false);
+  const [volumeMuted, setVolumeMuted] = useState(false);
+  const lastError = useRef<NativeVideoErrorDetails | undefined>(undefined);
+  const status = useMemo(
+    () => ({
+      loaded: false,
+      buffering: false,
+      playing: false,
+      durationSeen: false,
+      seeking: false,
+      errorPending: false,
+      retired: false,
+    }),
+    [],
+  );
+  const { resolved } = props;
+  useEffect(() => {
+    status.retired = false;
+    if (resolved.kind === "ready")
+      latest.current.onLoadStart?.({
+        isNetwork: /^https?:/.test(resolved.uri),
+        type: resolved.type,
+        uri: resolved.uri,
+      });
+    else if (resolved.kind === "error") {
+      if (typeof __DEV__ !== "undefined" && __DEV__)
+        console.error(`react-native-video on Roku: ${resolved.error.message}`);
+      latest.current.onError?.(hostErrorEvent(resolved.error));
+    }
+    return () => {
+      status.retired = true;
+    };
+  }, [resolved, status]);
+  useImperativeHandle(
+    ref,
+    (): VideoRef => ({
+      seek(time) {
+        if (!video.current) return;
+        status.seeking = true;
+        video.current.seek(Number.isFinite(time) ? Math.max(0, time) : time);
+      },
+      pause: () => video.current?.pause(),
+      resume: () => video.current?.resume(),
+      getCurrentPosition: () =>
+        video.current ? video.current.getCurrentPosition().catch(() => 0) : Promise.resolve(0),
+      setVolume(volume) {
+        if (volume !== 0 && volume !== 1)
+          warnOnce(
+            "volume",
+            "Roku has no volume for one video; volume plays at full level unless it is 0",
+          );
+        setVolumeMuted(volume === 0);
+      },
+      presentFullscreenPlayer: () =>
+        warnOnce("fullscreen", "fullscreen is not available; size the Video with style"),
+      dismissFullscreenPlayer: () =>
+        warnOnce("fullscreen", "fullscreen is not available; size the Video with style"),
+      setFullScreen: () =>
+        warnOnce("fullscreen", "fullscreen is not available; size the Video with style"),
+      enterPictureInPicture: () => warnOnce("pip", "picture in picture is not available on Roku"),
+      exitPictureInPicture: () => warnOnce("pip", "picture in picture is not available on Roku"),
+      restoreUserInterfaceForPictureInPictureStopCompleted: () => {},
+      save: () =>
+        Promise.reject(new RokuHostError("C30_VIDEO_UNSUPPORTED", "Roku cannot save a stream")),
+    }),
+    [status],
+  );
+  const load = (event: VideoObservation) => {
+    const state = event.snapshot.state;
+    if (status.loaded || (state !== "playing" && state !== "paused")) return;
+    if (!status.durationSeen && event.kind !== "progress" && event.kind !== "frame") return;
+    status.loaded = true;
+    latest.current.onLoad?.({
+      currentTime: event.snapshot.position ?? 0,
+      duration: event.snapshot.duration ?? 0,
+      naturalSize: { width: 0, height: 0, orientation: "landscape" },
+      audioTracks: audioTracks(tracks, currentTrack.current),
+      textTracks: [],
+      videoTracks: [],
+    });
+  };
+  const observe = (event: VideoObservation) => {
+    const p = latest.current,
+      snapshot = event.snapshot;
+    switch (event.kind) {
+      case "state": {
+        const buffering = snapshot.state === "buffering";
+        if (buffering !== status.buffering) {
+          status.buffering = buffering;
+          p.onBuffer?.({ isBuffering: buffering });
+        }
+        const playing = snapshot.state === "playing";
+        if (playing !== status.playing) {
+          status.playing = playing;
+          p.onPlaybackStateChanged?.({ isPlaying: playing, isSeeking: status.seeking });
+          p.onPlaybackRateChange?.({ playbackRate: playing ? 1 : 0 });
+        }
+        if (snapshot.state === "finished") p.onEnd?.();
+        load(event);
+        break;
+      }
+      case "duration":
+        status.durationSeen = true;
+        load(event);
+        break;
+      case "progress":
+        load(event);
+        if (snapshot.position !== undefined) {
+          const ranges = video.current?.getDownloadedTimeRanges();
+          const buffered = ranges?.length ? ranges[ranges.length - 1][1] : snapshot.position;
+          p.onProgress?.({
+            currentTime: snapshot.position,
+            playableDuration: Math.max(buffered, snapshot.position),
+            seekableDuration: snapshot.duration ?? 0,
+          });
+        }
+        break;
+      case "frame":
+        load(event);
+        setFramed(true);
+        p.onReadyForDisplay?.();
+        break;
+      case "seek":
+        status.seeking = false;
+        p.onSeek?.({
+          currentTime: snapshot.position ?? event.seekTime ?? 0,
+          seekTime: event.seekTime ?? 0,
+        });
+        break;
+      case "error":
+        // Roku reports the code and details as separate fields around the
+        // state change; report once, after the fields of the same turn.
+        if (status.errorPending) break;
+        status.errorPending = true;
+        setTimeout(() => {
+          status.errorPending = false;
+          if (!status.retired) latest.current.onError?.(errorEvent(lastError.current));
+        }, 0);
+        break;
+      case "error-details":
+        break;
+    }
+    lastError.current = snapshot.error;
+  };
+  warnUnsupported(props);
+  const loader =
+    framed || props.renderLoader === undefined
+      ? null
+      : typeof props.renderLoader === "function"
+        ? props.renderLoader()
+        : props.renderLoader;
+  const audioTrack = chooseAudioTrack(tracks, props.selectedAudioTrack);
+  return createElement(
+    View,
+    {
+      style: props.style,
+      ...(props.testID ? { testID: props.testID } : {}),
+      ...(props.nativeID ? { nativeID: props.nativeID } : {}),
+    },
+    resolved.kind === "ready"
+      ? createElement(SceneGraphVideo, {
+          ref: video,
+          source: resolved.source,
+          style: fill,
+          paused: props.paused === true || props.rate === 0,
+          muted: props.muted === true || props.volume === 0 || volumeMuted,
+          repeat: props.repeat === true,
+          ...(props.progressUpdateInterval === undefined
+            ? {}
+            : { progressUpdateInterval: props.progressUpdateInterval }),
+          ...(audioTrack === undefined ? {} : { audioTrack }),
+          onObservation: observe,
+          onAudioTracks: (value: unknown) => {
+            const next = rokuTracks(value);
+            setTracks(next);
+            latest.current.onAudioTracks?.({
+              audioTracks: audioTracks(next, currentTrack.current),
+            });
+          },
+          onCurrentAudioTrack: (value: unknown) => {
+            currentTrack.current = value;
+          },
+          onError: (error: Error) => latest.current.onError?.(hostErrorEvent(error)),
+        })
+      : null,
+    framed ? null : posterElement(props.poster, props.posterResizeMode),
+    loader ?? null,
+  );
+});
+
+/** A `react-native-video` `Video` that plays through Roku's Video node. */
+export const Video = forwardRef<VideoRef, ReactVideoProps>((props, ref) => {
+  const resolved = useMemo(
+    () => resolveSource(props.source, props.drm),
+    // A new source object with the same fields keeps the playing stream.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(props.source ?? null), props.drm !== undefined],
+  );
+  const key = resolved.kind === "ready" ? JSON.stringify(resolved.source) : resolved.kind;
+  return createElement(MountedVideo, { ...props, resolved, ref, key });
+});
+Video.displayName = "Video";
+
+export default Video;

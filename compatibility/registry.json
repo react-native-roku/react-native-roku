@@ -369,6 +369,10 @@
           "requires": ["packed-canvas", "native-reference", "physical-roku"]
         }
       ]
+    },
+    "react-native-video-subset": {
+      "tests": ["src/media/reactNativeVideo.test.ts", "src/media/SceneGraphVideo.test.ts"],
+      "scope": "Implemented adapter subset over the SceneGraph Video node; device playback through the adapter is recorded separately."
     }
   },
   "modules": {
@@ -3150,6 +3154,137 @@
           "props": [],
           "openProps": false,
           "status": "partial"
+        }
+      }
+    },
+    "react-native-video": {
+      "adapter": "react-native-roku/video",
+      "source": "src/media/reactNativeVideo.ts",
+      "version": "6.20.0",
+      "limitations": "Bounded adapter contract: Roku letterboxes video, plays at normal speed, and this adapter shows no built-in controls, subtitles or DRM.",
+      "contracts": ["react-native-video-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "DRMType": {
+          "members": ["CLEARKEY", "FAIRPLAY", "PLAYREADY", "WIDEVINE"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "ResizeMode": {
+          "members": ["CONTAIN", "COVER", "NONE", "STRETCH"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "SelectedTrackType": {
+          "members": ["DISABLED", "INDEX", "LANGUAGE", "SYSTEM", "TITLE"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "SelectedVideoTrackType": {
+          "members": ["AUTO", "DISABLED", "INDEX", "RESOLUTION"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "TextTrackType": {
+          "members": ["SUBRIP", "TTML", "VTT"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Video": {
+          "members": [],
+          "props": [
+            "allowsExternalPlayback",
+            "automaticallyWaitsToMinimizeStalling",
+            "bufferConfig",
+            "controls",
+            "debug",
+            "disableDisconnectError",
+            "disableFocus",
+            "drm",
+            "enterPictureInPictureOnLeave",
+            "focusable",
+            "fullscreen",
+            "hideShutterView",
+            "ignoreSilentSwitch",
+            "key",
+            "maxBitRate",
+            "minLoadRetryCount",
+            "mixWithOthers",
+            "muted",
+            "nativeID",
+            "onAspectRatio",
+            "onAudioBecomingNoisy",
+            "onAudioTracks",
+            "onBandwidthUpdate",
+            "onBuffer",
+            "onControlsVisibilityChange",
+            "onEnd",
+            "onError",
+            "onExternalPlaybackChange",
+            "onFullscreenPlayerDidDismiss",
+            "onFullscreenPlayerDidPresent",
+            "onFullscreenPlayerWillDismiss",
+            "onFullscreenPlayerWillPresent",
+            "onIdle",
+            "onLoad",
+            "onLoadStart",
+            "onPictureInPictureStatusChanged",
+            "onPlaybackRateChange",
+            "onPlaybackStateChanged",
+            "onProgress",
+            "onReadyForDisplay",
+            "onSeek",
+            "onTextTracks",
+            "onTimedMetadata",
+            "onVideoTracks",
+            "onVolumeChange",
+            "paused",
+            "pictureInPicture",
+            "playInBackground",
+            "playWhenInactive",
+            "poster",
+            "posterResizeMode",
+            "preventsDisplaySleepDuringVideoPlayback",
+            "progressUpdateInterval",
+            "rate",
+            "ref",
+            "renderLoader",
+            "repeat",
+            "reportBandwidth",
+            "resizeMode",
+            "selectedAudioTrack",
+            "selectedTextTrack",
+            "selectedVideoTrack",
+            "showNotificationControls",
+            "shutterColor",
+            "source",
+            "style",
+            "subtitleStyle",
+            "testID",
+            "textTracks",
+            "useTextureView",
+            "viewType",
+            "volume"
+          ],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ViewType": {
+          "members": ["SURFACE", "SURFACE_SECURE", "TEXTURE"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
         }
       }
     }
