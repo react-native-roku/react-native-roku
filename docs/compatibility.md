@@ -321,6 +321,31 @@ TV behavior that Roku does not have.
   `userInterfaceStyle` are not implemented. Pending alerts are dropped when the
   application is disposed.
 
+## Video through react-native-video
+
+`import Video from "react-native-video"` resolves to `react-native-roku/video`
+in Roku builds. It renders the same Video node as `SceneGraphVideo` inside a
+View that takes `style`, and speaks react-native-video 6's API:
+
+| What                                                                                                                                                                    | On Roku                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source.uri`, `source.type`, `source.headers`, `source.startPosition` (milliseconds)                                                                                    | Played. The format comes from `type` (`m3u8`, `mpd`, `mp4`, `mkv`, `ism` or the MIME type) or the address's extension.                                                                         |
+| `paused`, `muted`, `repeat`, `progressUpdateInterval`                                                                                                                   | As on other platforms.                                                                                                                                                                         |
+| `rate`, `volume`                                                                                                                                                        | `rate={0}` pauses and `volume={0}` mutes; other values play at normal speed and full volume, with a development warning.                                                                       |
+| `poster` (a string or `{ source, resizeMode, style }`), `posterResizeMode`, `renderLoader`                                                                              | Drawn over the video until its first frame.                                                                                                                                                    |
+| `selectedAudioTrack`                                                                                                                                                    | By `index`, `title` or `language`. Roku names languages with three letters (`eng`); a two-letter value matches their start.                                                                    |
+| `onLoadStart`, `onLoad`, `onBuffer`, `onProgress`, `onReadyForDisplay`, `onSeek`, `onEnd`, `onError`, `onPlaybackStateChanged`, `onPlaybackRateChange`, `onAudioTracks` | Reported in react-native-video's shapes. `onLoad` waits for the duration; its `naturalSize` is 0 by 0 because Roku does not report it. `onError` carries Roku's bounded codes in `error.roku`. |
+| Ref `seek`, `pause`, `resume`, `getCurrentPosition`, `setVolume`                                                                                                        | Work; `getCurrentPosition` resolves 0 before playback.                                                                                                                                         |
+| `resizeMode="cover"` or `"stretch"`, `controls`, `fullscreen`, `textTracks`, `selectedTextTrack`, the fullscreen and picture-in-picture ref methods                     | Roku letterboxes video (`contain`) and this adapter draws no controls or subtitles: these warn once in development. Build controls with `Pressable` and the ref.                               |
+| DRM, `require("./video.mp4")`, `file://` addresses, an unknown stream format                                                                                            | `onError` with `C30_VIDEO_DRM`, `C30_VIDEO_URI` or `C30_VIDEO_FORMAT`; the screen keeps running. A source without an address shows nothing and reports nothing.                                |
+
+A new `source` object with the same fields keeps the stream playing; a different
+address starts a new one. On a Roku Ultra, HLS and MP4 fixtures loaded and
+reported `onLoadStart`, `onBuffer`, `onLoad` (duration 60), `onReadyForDisplay`
+and `onProgress`; Pause, a 10-second seek while paused (`onSeek`, still paused
+afterwards), switching the source to MP4 and playing to `onEnd` behaved as
+above.
+
 ## Video error observations
 
 `SceneGraphVideo` observes native `errorCode` and structured `errorInfo` as well

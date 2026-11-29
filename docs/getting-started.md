@@ -537,6 +537,12 @@ What differs:
   `FlatList`; `VirtualizedList` is not lazy and section headers do not stick.
 - `react-native-roku run --logs` streams the device console. An uncaught error
   shows an error screen with Reload instead of a blank channel.
+- `react-native-video` imports keep working: the Roku build plays them through
+  Roku's Video node with the same props, ref methods and events (see
+  [Video through react-native-video](compatibility.md#video-through-react-native-video)).
+  Roku plays HLS, DASH, MP4, MKV and Smooth Streaming; give `source.type`
+  when the address does not end in `.m3u8`, `.mpd`, `.mp4` and so on. You do not
+  need to install the package for the Roku build.
 
 ## Register an existing React application
 

@@ -51,6 +51,14 @@ sections below give each change in full.
 
 ### Added
 
+- Apps that play video with `react-native-video` keep their code: the Roku
+  build plays `<Video>` through Roku's Video node, with `source` (format from
+  `source.type` or the address), `paused`, `muted`, `repeat`, `poster`,
+  `renderLoader`, `selectedAudioTrack`, the ref's `seek`, `pause`, `resume` and
+  `getCurrentPosition`, and the usual events in react-native-video's shapes.
+  An address Roku cannot play, DRM or a `file://` address reports `onError`
+  instead of stopping the screen; props Roku cannot honour warn once in
+  development. Checked on a Roku Ultra with HLS and MP4.
 - `Image` works with code written for react-native-tvos. `Image.getSize`,
   `getSizeWithHeaders`, `prefetch` and `resolveAssetSource` now do their job
   (the first three load the image on the device through a hidden Poster and
