@@ -165,8 +165,14 @@ Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
 - Text with `letterSpacing` or a text shadow is drawn by the device's text
   raster, one native draw per text (about 0.1–0.25 s each on the Ultra);
   plain text uses native Labels. Native shadows approximate the canvas
-  preview's Gaussian blur. Player's fixture build still takes 33 s to reach
-  `AppLaunchComplete`; that time is its own startup, not the raster.
+  preview's Gaussian blur. When a line drawn at the bitmap's font size is
+  wider than its measured width, the raster draws that text up to 15%
+  smaller.
+- Large apps: on the campaign branch after rc.3, Player's fixture build
+  reaches `AppLaunchComplete` in about 10 s on the Ultra instead of 33 s
+  ([startup record](../benchmarks/navigation/results/2026-11-29-startup/README.md)).
+  Its remaining start is mostly its own first render and the commit of the
+  home screen.
 - A structural commit (for example a FlatList window mounting new rows) walks,
   lays out and plans the whole mounted tree, so its cost grows with the window.
   On the holdout screen the commit that mounts three offscreen rows lands about
