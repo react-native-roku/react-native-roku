@@ -74,9 +74,32 @@ Prereleases publish under the `next` npm tag.
   that reads the tree straight after a focus observation, without calling any
   of them, may need `flush` or `whenCommitted` first. An error thrown by that render is rethrown
   from a timer and stays uncaught.
+- **Focus is never left nowhere.** As on tvOS and Android TV, a screen with no
+  `hasTVPreferredFocus` starts with its top-left control focused, and when the
+  focused control is unmounted, hidden or disabled, focus moves to the control
+  that last had it and can take it again (the opener, after a screen closes),
+  or the top-left one. Before, nothing was focused and the remote did nothing.
+  Your own `hasTVPreferredFocus` and `requestTVFocus()` still decide first. A
+  screen that should have no focus must have no focusable control.
 - **Rapid keys are no longer dropped.** On 0.3.0-alpha.0, a focus move whose
   render took longer than 250 ms could lose the keys pressed after it. Nothing
   to change; if you worked around it with delays between keys, remove them.
+
+### Libraries
+
+- **Common libraries now resolve to adapters.** In the Roku build, imports of
+  React Navigation's helpers (`react-native-screens`,
+  `react-native-gesture-handler`), `react-native-video`, `expo-video`, `expo`,
+  `@react-native-community/netinfo`, `react-native-device-info`,
+  `react-native-localize`, `react-native-config`,
+  `react-native-linear-gradient`, `react-native-fast-image` and the Expo
+  device modules use this package's adapters; the registry lists every export.
+  If you wrote your own `.roku.tsx` replacements for them, you can delete those.
+  A subpath of one of these packages (`react-native-screens/native-stack`)
+  now stops the build with a message instead of loading native code.
+- **Builds warn about native-only libraries.** A bundled package with Android or
+  iOS code and no adapter gets a warning naming the file that imports it. The
+  build output is otherwise unchanged.
 
 ### Scrolling and layout
 
