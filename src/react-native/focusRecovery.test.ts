@@ -131,6 +131,67 @@ it("moves focus into a pushed screen and back to the opener when it closes", asy
   }
 });
 
+it("focuses a pushed screen, not a tab bar that had focus earlier, and returns to the opener", async () => {
+  const f = fixture();
+  try {
+    const home = (hidden: boolean) =>
+      screen("home", hidden, button("item-1", 20, 20, { hasTVPreferredFocus: true }));
+    const tabs = button("tab", 20, 540);
+    await f.render(createElement(Fragment, null, home(false), tabs));
+    f.input.observeFocus("item-1", true);
+    await f.settle();
+    // The user visits the tab bar, which stays on screen, then comes back.
+    f.input.observeFocus("tab", true);
+    await f.settle();
+    f.input.observeFocus("item-1", true);
+    await f.settle();
+    await f.render(
+      createElement(
+        Fragment,
+        null,
+        home(true),
+        screen("details", false, button("more", 20, 20)),
+        tabs,
+      ),
+    );
+    expect(f.requests().at(-1)).toBe("more");
+    f.input.observeFocus("more", true);
+    await f.settle();
+    await f.render(createElement(Fragment, null, home(false), tabs));
+    expect(f.requests().at(-1)).toBe("item-1");
+  } finally {
+    f.close();
+  }
+});
+
+it("returns to an opener that the next commit hid as soon as it took focus", async () => {
+  const f = fixture();
+  try {
+    const home = (hidden: boolean) =>
+      screen(
+        "home",
+        hidden,
+        button("item-1", 20, 20, { hasTVPreferredFocus: true }),
+        button("item-2", 20, 80),
+      );
+    await f.render(createElement(Fragment, null, home(false)));
+    f.input.observeFocus("item-1", true);
+    await f.settle();
+    // Focus reaches item-2 and the push renders before any commit of its own.
+    f.input.observeFocus("item-2", true);
+    await f.render(
+      createElement(Fragment, null, home(true), screen("details", false, button("more", 20, 20))),
+    );
+    expect(f.requests().at(-1)).toBe("more");
+    f.input.observeFocus("more", true);
+    await f.settle();
+    await f.render(createElement(Fragment, null, home(false)));
+    expect(f.requests().at(-1)).toBe("item-2");
+  } finally {
+    f.close();
+  }
+});
+
 it("does not take focus back when native focus moves outside the app's controls", async () => {
   const f = fixture();
   try {
@@ -161,7 +222,7 @@ it("does not take focus back when native focus moves outside the app's controls"
   }
 });
 
-it("gives a direction key with no usable focused control to the control that last had focus", async () => {
+it("gives a direction key with no usable focused control to the top-left control", async () => {
   const f = fixture();
   try {
     await f.render(

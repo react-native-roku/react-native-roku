@@ -78,12 +78,15 @@ export function createFocusRequests(context: FocusContext) {
   const enabled = (id: string) => options.input?.isTargetEnabled(id) === true;
   /** Placements that recently had focus, newest last, for focus recovery. */
   const recent: string[] = [];
+  /** Recent placements that were hidden, disabled or covered since they last had focus. */
+  const covered = new Set<string>();
   const remember = (id: string) => {
+    covered.delete(id);
     if (recent[recent.length - 1] === id) return;
     const index = recent.indexOf(id);
     if (index >= 0) recent.splice(index, 1);
     recent.push(id);
-    if (recent.length > 16) recent.shift();
+    if (recent.length > 16) covered.delete(recent.shift()!);
   };
   /** A placed control that a focus request would be sent to now. */
   const usable = (id: string) => {
@@ -98,13 +101,14 @@ export function createFocusRequests(context: FocusContext) {
   };
   /**
    * Where focus goes when no usable control has it, as the tvOS and Android TV
-   * focus engines decide: the control that most recently had focus and can take
-   * it again (the opener, after a screen above it closes), else the top-left
-   * control.
+   * focus engines decide: the control that most recently had focus and was
+   * covered since, but can take focus again (the opener, after a screen or modal
+   * above it closes), else the top-left control. A control that stayed usable
+   * all along, such as a tab bar, is not an opener: a pushed screen keeps focus.
    */
   const recoveryTarget = (): string | undefined => {
     for (let index = recent.length - 1; index >= 0; index--)
-      if (usable(recent[index])) return recent[index];
+      if (covered.has(recent[index]) && usable(recent[index])) return recent[index];
     let best: string | undefined,
       top = Infinity,
       left = Infinity;
@@ -365,9 +369,16 @@ export function createFocusRequests(context: FocusContext) {
      * native focus as soon as its tree detaches, so the return target must not
      * wait for the application's layout callbacks. */
     retryDeferred() {
+      for (const id of recent) if (!usable(id)) covered.add(id);
       for (const submit of [...deferred]) submit();
       prefetch.schedule();
       scheduleRecovery();
+    },
+    /** The device reported a focus change: remember the control for recovery. */
+    focusObserved() {
+      const id = options.input?.focusedID;
+      if (id) remember(id);
+      prefetch.schedule();
     },
     /** Development only: a commit is about to be published. When the device has
      * confirmed a move to a card without a title presentation and this commit

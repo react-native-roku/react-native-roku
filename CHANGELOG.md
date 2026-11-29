@@ -83,11 +83,13 @@ sections below give each change in full.
   where they are missing.
 - Focus recovery, as on tvOS and Android TV: an app that asks for no focus
   starts with its top-left control focused, and when the focused control is
-  unmounted, hidden or disabled, focus goes back to the control that last had
-  it and can take it again, else the top-left one. A React Navigation app with
-  no focus code keeps focus across screens and returns it to the opener on
-  Back. `hasTVPreferredFocus` and `requestTVFocus()` still decide first, and
-  focus taken by Roku's keyboard dialog is left alone.
+  unmounted, hidden or disabled, focus goes back to the most recent control
+  that was covered since it had focus and is usable again (the opener, after a
+  screen or modal closes), else the top-left one. A control that stayed on
+  screen, such as a tab bar, does not take focus from a pushed screen. A React
+  Navigation app with no focus code keeps focus across screens and returns it
+  to the opener on Back. `hasTVPreferredFocus` and `requestTVFocus()` still
+  decide first, and focus taken by Roku's keyboard dialog is left alone.
 - `react-native-linear-gradient` and `react-native-fast-image` (and
   `@d11/react-native-fast-image`) imports work on Roku, through the native
   gradient and Image's Poster.

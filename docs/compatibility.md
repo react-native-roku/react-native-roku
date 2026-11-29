@@ -1152,8 +1152,14 @@ control that disappears. The native root does the same. Shortly after a commit
 no focus request is pending and the application's tree left focus nowhere
 usable, focus goes to:
 
-1. the control that most recently had focus and can take it again, or
+1. the control that most recently had focus, was covered since (hidden,
+   disabled or blocked by a modal) and can take focus again: the opener, after
+   the screen or modal above it closes; or
 2. the top-left focusable control.
+
+A control that stayed usable all along is not an opener: after visiting a tab
+bar and opening a screen from the content, the pushed screen gets focus, not
+the tab bar.
 
 "Nowhere usable" means nothing has had focus yet, or the control that had it
 was unmounted, hidden (`display: "none"`), disabled or blocked by a modal. Native

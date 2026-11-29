@@ -277,7 +277,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     });
     releaseNavigation = options.input?.bindNavigation(focus.navigate);
     releaseKeys = options.input?.subscribeActivity((kind) =>
-      kind === "key" ? focus.cancelPrefetch() : focus.schedulePrefetch(),
+      kind === "key" ? focus.cancelPrefetch() : focus.focusObserved(),
     );
   } catch (error) {
     releaseInput?.();
