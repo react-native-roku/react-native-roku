@@ -296,8 +296,8 @@ export class NativeInput {
         // publish a newer observation. Their retired continuation owns neither.
         if (!current(revision) || this.focused !== id) return;
         target.focus(true);
-        if (isDirectional && acknowledgesRequest && current(revision))
-          acknowledgedRevision = revision;
+        // Keys that waited for this request move on from the control it focused.
+        if (acknowledgesRequest && current(revision)) acknowledgedRevision = revision;
       } else if (this.focused === id) {
         const revision = ++this.focusRevision;
         this.cancelHeld(true);
@@ -540,7 +540,17 @@ export class NativeInput {
     });
   }
   private navigate(key: NativeDirection, repeat: boolean): boolean {
-    if (this.requestedFocus?.origin !== "directional") return this.navigation?.(key) ?? false;
+    // A direction waits for a pending directional move, and for any pending
+    // request when no usable control has focus to move from (a screen that has
+    // just mounted and asked for its first focus): it is replayed once the
+    // device reports the requested focus, instead of being dropped.
+    const origin = this.navigationFocusID;
+    const waits =
+      this.requestedFocus !== null &&
+      (this.requestedFocus.origin === "directional" ||
+        origin === null ||
+        !this.isTargetEnabled(origin));
+    if (!waits) return this.navigation?.(key) ?? false;
     if (
       this.queuedDirections.filter((entry) => entry.key !== "select").length <
         MAX_QUEUED_DIRECTIONS &&

@@ -403,7 +403,9 @@ export function createFocusRequests(context: FocusContext) {
     navigate(direction: FocusDirection): boolean {
       const id = options.input?.navigationFocusID;
       if (!id || !options.input?.isTargetEnabled(id)) {
-        // A focus request the app made is still on its way: the key waits for it.
+        // A focus request the app made is still on its way. NativeInput queues
+        // keys while it waits for the device; a key that arrives before the
+        // commit sends the request is dropped.
         if (options.input?.focusRequestPending || deferred.size) return true;
         // No usable control has focus: a direction key gives it to one, as on
         // tvOS and Android TV.

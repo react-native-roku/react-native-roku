@@ -192,6 +192,35 @@ it("returns to an opener that the next commit hid as soon as it took focus", asy
   }
 });
 
+it("keeps a direction key pressed while the app's own first focus request is on its way", async () => {
+  const f = fixture();
+  try {
+    await f.render(
+      createElement(
+        Fragment,
+        null,
+        button("a", 20, 20, { hasTVPreferredFocus: true }),
+        button("b", 20, 80),
+        button("c", 20, 140),
+      ),
+    );
+    expect(f.requests()).toEqual(["a"]);
+    // Two keys arrive before the device reports focus on "a", as when a screen
+    // has just mounted and the user is already pressing Down.
+    expect(f.input.dispatch({ key: "down", phase: "down" })).toBe(true);
+    expect(f.input.dispatch({ key: "down", phase: "down" })).toBe(true);
+    expect(f.requests()).toEqual(["a"]);
+    f.input.observeFocus("a", true);
+    await f.settle();
+    expect(f.requests()).toEqual(["a", "b"]);
+    f.input.observeFocus("b", true);
+    await f.settle();
+    expect(f.requests()).toEqual(["a", "b", "c"]);
+  } finally {
+    f.close();
+  }
+});
+
 it("does not take focus back when native focus moves outside the app's controls", async () => {
   const f = fixture();
   try {
