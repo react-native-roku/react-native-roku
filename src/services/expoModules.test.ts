@@ -91,4 +91,18 @@ describe("Expo device modules on Roku", () => {
       { calendar: "gregory", uses24hourClock: true, firstWeekday: 2, timeZone: "Europe/Paris" },
     ]);
   });
+
+  it("keeps useLocales and useCalendars stable while the locale stays the same", async () => {
+    const result = await mounted(async () => {
+      const module = await import("./expoLocalization");
+      return [
+        module.useLocales(),
+        module.useLocales(),
+        module.useCalendars(),
+        module.useCalendars(),
+      ];
+    });
+    expect(result[0]).toBe(result[1]);
+    expect(result[2]).toBe(result[3]);
+  });
 });

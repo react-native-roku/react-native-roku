@@ -155,4 +155,41 @@ describe("expo-video on Roku", () => {
       f.root.unmount();
     }
   });
+
+  it("applies a seek made before the source is ready, and keeps a StrictMode player", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, {
+      viewport: { width: 1280, height: 720 },
+      text,
+      strictMode: true,
+    });
+    let player: VideoPlayer | undefined;
+    function Screen() {
+      player = useVideoPlayer("https://cdn.invalid/clip.mp4", (created) => {
+        created.currentTime = 42;
+        created.play();
+      });
+      return createElement(VideoView, { player, nativeControls: false });
+    }
+    try {
+      root.render(createElement(Screen));
+      for (let index = 0; index < 3; index++) {
+        await tick();
+        await root.whenCommitted();
+      }
+      const video = [...scene.nodes.values()].find((node) => node.type === "video")!;
+      expect(video.fields.control).toBe("play");
+      expect(video.fields.seek).toBeUndefined();
+      scene.emit(video, "state", "playing");
+      await tick();
+      expect(video.fields.seek).toBe(42);
+      const events: string[] = [];
+      player!.addListener("playingChange", ({ isPlaying }) => events.push(`playing:${isPlaying}`));
+      player!.addListener("statusChange", ({ status }) => events.push(`status:${status}`));
+      player!.replace("https://cdn.invalid/other.mp4");
+      expect(events).toEqual(["playing:false", "status:idle"]);
+    } finally {
+      root.unmount();
+    }
+  });
 });

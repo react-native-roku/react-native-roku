@@ -187,3 +187,25 @@ it("gives a direction key with no usable focused control to the control that las
     f.close();
   }
 });
+
+it("lets a direction key wait for the app's own pending focus request", async () => {
+  const f = fixture();
+  try {
+    f.root.render(
+      createElement(
+        Fragment,
+        null,
+        button("first", 20, 20),
+        button("chosen", 20, 200, { hasTVPreferredFocus: true }),
+      ),
+    );
+    await f.root.whenCommitted();
+    f.root.flush();
+    expect(f.input.focusRequestPending).toBe(true);
+    expect(f.input.dispatch({ key: "down", phase: "down" })).toBe(true);
+    await f.settle();
+    expect(f.requests()).toEqual(["chosen"]);
+  } finally {
+    f.close();
+  }
+});

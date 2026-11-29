@@ -169,6 +169,11 @@ export class NativeInput {
   get focusedID(): string | null {
     return this.focused;
   }
+  private lastFocused: string | null = null;
+  /** The target the device last reported focused, kept after it loses focus. @internal */
+  get lastFocusedID(): string | null {
+    return this.lastFocused;
+  }
   /** Whether any focusable target is registered. @internal */
   get hasTargets(): boolean {
     return this.targets.size > 0;
@@ -285,6 +290,7 @@ export class NativeInput {
         this.cancelHeld(true);
         if (!current(revision)) return;
         this.focused = id;
+        this.lastFocused = id;
         if (old && this.targets.get(oldID!) === old) old.focus(false);
         // Cancellation and blur can synchronously replace a route/target or
         // publish a newer observation. Their retired continuation owns neither.

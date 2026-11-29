@@ -73,6 +73,9 @@ interface PlayerState {
   duration: number;
   lastTimeUpdate: number;
   loaded: boolean;
+  /** A seek asked for before the source was ready, applied once it is. */
+  pendingSeek?: number;
+  releaseTimer?: ReturnType<typeof setTimeout>;
   view?: Attachment;
 }
 const states = new WeakMap<VideoPlayer, PlayerState>();
@@ -167,7 +170,8 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
   set currentTime(time: number) {
     const state = stateOf(this);
     state.time = Math.max(0, time);
-    state.view?.seek(state.time);
+    if (state.view && state.status === "readyToPlay") state.view.seek(state.time);
+    else state.pendingSeek = state.time;
   }
   get bufferedPosition(): number {
     return stateOf(this).time;
@@ -230,14 +234,14 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
     const oldSource = state.source;
     Object.assign(state, {
       source,
-      playing: false,
-      status: "idle",
-      error: undefined,
       time: 0,
       duration: 0,
       lastTimeUpdate: -Infinity,
       loaded: false,
+      pendingSeek: undefined,
     });
+    setPlaying(this, false);
+    setStatus(this, "idle");
     state.view?.update();
     this.emit("sourceChange", { source, oldSource });
   }
@@ -283,8 +287,14 @@ function observe(player: VideoPlayer, event: VideoObservation) {
   switch (event.kind) {
     case "state":
       if (snapshot.state === "buffering") setStatus(player, "loading");
-      else if (snapshot.state === "playing" || snapshot.state === "paused")
+      else if (snapshot.state === "playing" || snapshot.state === "paused") {
         setStatus(player, "readyToPlay");
+        if (state.pendingSeek !== undefined) {
+          const time = state.pendingSeek;
+          state.pendingSeek = undefined;
+          if (time > 0) state.view?.seek(time);
+        }
+      }
       setPlaying(player, snapshot.state === "playing");
       if (snapshot.state === "finished") player.emit("playToEnd");
       break;
@@ -340,7 +350,15 @@ export function useVideoPlayer(
     latestSetup.current?.(created);
     return created;
   }, [key]);
-  useEffect(() => () => player.release(), [player]);
+  // StrictMode runs the effect twice: release only if it does not come back.
+  useEffect(() => {
+    const state = stateOf(player);
+    clearTimeout(state.releaseTimer);
+    state.releaseTimer = undefined;
+    return () => {
+      state.releaseTimer = setTimeout(() => player.release(), 0);
+    };
+  }, [player]);
   return player;
 }
 export function createVideoPlayer(source: VideoSource): VideoPlayer {

@@ -133,7 +133,7 @@ export function createFocusRequests(context: FocusContext) {
       remember(id);
       return false;
     }
-    const last = id ?? recent[recent.length - 1];
+    const last = id ?? input.lastFocusedID ?? recent[recent.length - 1];
     return input.hasTargets && (last === undefined || !usable(last));
   };
   let recovery: { timer?: ReturnType<typeof setTimeout> } | undefined;
@@ -392,6 +392,8 @@ export function createFocusRequests(context: FocusContext) {
     navigate(direction: FocusDirection): boolean {
       const id = options.input?.navigationFocusID;
       if (!id || !options.input?.isTargetEnabled(id)) {
+        // A focus request the app made is still on its way: the key waits for it.
+        if (options.input?.focusRequestPending || deferred.size) return true;
         // No usable control has focus: a direction key gives it to one, as on
         // tvOS and Android TV.
         const target = recoveryTarget();

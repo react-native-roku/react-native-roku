@@ -99,6 +99,48 @@ export const hasSystemFeature = (_feature: string): Promise<boolean> => resolved
 export const getSystemAvailableFeaturesSync = (): string[] => [];
 export const getSystemAvailableFeatures = (): Promise<string[]> => resolved([]);
 
+/** Android build facts a Roku does not have, as the library answers elsewhere. */
+export const getBaseOsSync = (): string => "unknown";
+export const getBaseOs = (): Promise<string> => resolved("unknown");
+export const getSerialNumberSync = (): string => "unknown";
+export const getSerialNumber = (): Promise<string> => resolved("unknown");
+export const getBootloaderSync = (): string => "unknown";
+export const getBootloader = (): Promise<string> => resolved("unknown");
+export const getHardwareSync = (): string => "unknown";
+export const getHardware = (): Promise<string> => resolved("unknown");
+export const getDeviceSync = (): string => "unknown";
+export const getDevice = (): Promise<string> => resolved("unknown");
+export const getProductSync = (): string => "unknown";
+export const getProduct = (): Promise<string> => resolved("unknown");
+export const getHostSync = (): string => "unknown";
+export const getHost = (): Promise<string> => resolved("unknown");
+export const getFingerprintSync = (): string => "unknown";
+export const getFingerprint = (): Promise<string> => resolved("unknown");
+export const getTagsSync = (): string => "unknown";
+export const getTags = (): Promise<string> => resolved("unknown");
+export const getTypeSync = (): string => "unknown";
+export const getType = (): Promise<string> => resolved("unknown");
+export const getCodenameSync = (): string => "unknown";
+export const getCodename = (): Promise<string> => resolved("unknown");
+export const getIncrementalSync = (): string => "unknown";
+export const getIncremental = (): Promise<string> => resolved("unknown");
+export const getSecurityPatchSync = (): string => "unknown";
+export const getSecurityPatch = (): Promise<string> => resolved("unknown");
+export const getDisplaySync = (): string => "unknown";
+export const getDisplay = (): Promise<string> => resolved("unknown");
+export const getRadioVersionSync = (): string => "unknown";
+export const getRadioVersion = (): Promise<string> => resolved("unknown");
+export const isMouseConnectedSync = (): boolean => false;
+export const isMouseConnected = (): Promise<boolean> => resolved(false);
+export const isKeyboardConnectedSync = (): boolean => false;
+export const isKeyboardConnected = (): Promise<boolean> => resolved(false);
+export const isTabletmodeSync = (): boolean => false;
+export const isTabletmode = (): Promise<boolean> => resolved(false);
+export const getPreviewSdkIntSync = (): number => -1;
+export const getPreviewSdkInt = (): Promise<number> => resolved(-1);
+export const getSupportedAbisSync = supportedAbisSync;
+export const getSupportedAbis = supportedAbis;
+
 /** The library's hooks answer at once: nothing here changes while the app runs. */
 const settled = <T>(result: T) => ({ loading: false, result });
 export const useBatteryLevel = (): number | null => null;
@@ -112,6 +154,47 @@ export const useManufacturer = () => settled(getManufacturerSync());
 export const useHasSystemFeature = (_feature: string) => settled(false);
 
 const DeviceInfo = Object.freeze({
+  getBaseOs,
+  getBaseOsSync,
+  getSerialNumber,
+  getSerialNumberSync,
+  getBootloader,
+  getBootloaderSync,
+  getHardware,
+  getHardwareSync,
+  getDevice,
+  getDeviceSync,
+  getProduct,
+  getProductSync,
+  getHost,
+  getHostSync,
+  getFingerprint,
+  getFingerprintSync,
+  getTags,
+  getTagsSync,
+  getType,
+  getTypeSync,
+  getCodename,
+  getCodenameSync,
+  getIncremental,
+  getIncrementalSync,
+  getSecurityPatch,
+  getSecurityPatchSync,
+  getDisplay,
+  getDisplaySync,
+  getRadioVersion,
+  getRadioVersionSync,
+  isMouseConnected,
+  isMouseConnectedSync,
+  isKeyboardConnected,
+  isKeyboardConnectedSync,
+  isTabletmode,
+  isTabletmodeSync,
+  getPreviewSdkInt,
+  getPreviewSdkIntSync,
+  getSupportedAbis,
+  getSupportedAbisSync,
+
   getApplicationName,
   getBundleId,
   getVersion,

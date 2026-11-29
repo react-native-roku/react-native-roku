@@ -104,6 +104,17 @@ export function getCalendars(): Calendar[] {
     },
   ];
 }
-/** The device's locale does not change while the app runs. */
-export const useLocales = (): Locale[] => getLocales();
-export const useCalendars = (): Calendar[] => getCalendars();
+let locales: { key: string; value: Locale[] } | undefined;
+let calendars: { key: string; value: Calendar[] } | undefined;
+const factsKey = () => `${getLocalizeLocales()[0].languageTag}|${getTimeZone()}`;
+/** The same array while the device's locale and time zone stay the same, as in expo-localization. */
+export function useLocales(): Locale[] {
+  const key = factsKey();
+  if (locales?.key !== key) locales = { key, value: getLocales() };
+  return locales.value;
+}
+export function useCalendars(): Calendar[] {
+  const key = factsKey();
+  if (calendars?.key !== key) calendars = { key, value: getCalendars() };
+  return calendars.value;
+}
