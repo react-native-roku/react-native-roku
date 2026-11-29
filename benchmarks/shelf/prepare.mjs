@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pinRuntimeArchive } from "./runtimeLock.mjs";
 
 const [archivePath, outputPath, mode = "build"] = process.argv.slice(2);
 assert.ok(
@@ -91,16 +92,8 @@ for (const name of projects) {
     projectConfig.reactCompiler = compiler;
     writeFileSync(configPath, JSON.stringify(projectConfig, null, 2) + "\n");
     const lockPath = join(cwd, "pnpm-lock.yaml");
-    const lock = readFileSync(lockPath, "utf8");
-    const entry = /integrity: sha512-[^,\r\n]+, tarball: file:\.\.\/runtime\.tgz/g;
-    assert.equal([...lock.matchAll(entry)].length, 1, "Expected one renderer tarball in the lock");
-    writeFileSync(
-      lockPath,
-      lock.replace(
-        entry,
-        `integrity: sha512-${hash(bytes, "sha512", "base64")}, tarball: file:../runtime.tgz`,
-      ),
-    );
+    // Pin the renderer entry to this archive's integrity and version.
+    writeFileSync(lockPath, pinRuntimeArchive(readFileSync(lockPath, "utf8"), archive));
   } else {
     const fontPath = join(output, "react/node_modules/@expo-google-fonts/inter", font);
     assert.equal(hash(readFileSync(fontPath)), fontSha256);

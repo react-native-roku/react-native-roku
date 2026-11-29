@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pinRuntimeArchive } from "../shelf/runtimeLock.mjs";
 
 const [archive, directory, screen = "catalog"] = process.argv.slice(2);
 assert.ok(
@@ -62,16 +63,13 @@ const manifest = JSON.parse(readFileSync(config));
 if (screen === "settings") manifest.storageNamespace = "rnr_settings_fixture";
 manifest.entry = "src/" + entry;
 writeFileSync(config, JSON.stringify(manifest, null, 2) + "\n");
-const lock = readFileSync(join(import.meta.dirname, "pnpm-lock.yaml"), "utf8");
-const marker = /integrity: sha512-[^,\r\n]+, tarball: file:\.\.\/runtime\.tgz/g;
-assert.equal([...lock.matchAll(marker)].length, 1, "Expected one archive integrity entry");
+// The lockfile names the renderer as file:../runtime.tgz; pin it to this
+// archive's integrity and version so a frozen install accepts it.
 writeFileSync(
   join(app, "pnpm-lock.yaml"),
-  lock.replace(
-    marker,
-    "integrity: sha512-" +
-      createHash("sha512").update(bytes).digest("base64") +
-      ", tarball: file:../runtime.tgz",
+  pinRuntimeArchive(
+    readFileSync(join(import.meta.dirname, "pnpm-lock.yaml"), "utf8"),
+    join(output, "runtime.tgz"),
   ),
 );
 for (const args of [
