@@ -654,8 +654,12 @@ export async function runJourney(options, { log = console.log } = {}) {
       }
     }
     const idle = await readPlayer("player-initial");
-    const app = await activeApp();
-    if (!["none", "close", null].includes(idle.state) && app.id !== "dev")
+    const appXml = await client.query("active-app");
+    const app = parseActiveApp(appXml);
+    // Home plays preview video when left idle; launching a channel stops it, so
+    // only another channel's media session blocks the journey.
+    const home = /<app\b[^>]*\btype="home"/i.test(appXml);
+    if (!["none", "close", null].includes(idle.state) && app.id !== "dev" && !home)
       throw new Error(
         `The device is playing media (${idle.state}) in another app; not interrupting it`,
       );

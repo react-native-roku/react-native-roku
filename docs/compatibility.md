@@ -407,6 +407,18 @@ language table; a country it does not list has no currency. `getCalendar` is
 `gregorian`, and `openAppLanguageSettings` rejects with
 `C03_LOCALIZE_SETTINGS`.
 
+## Build settings through react-native-config
+
+The Roku build resolves `react-native-config` to a module made from the app's
+env file when it bundles: `.env` in the app root, or the file the `ENVFILE`
+environment variable names (`ENVFILE=.env.production npm run roku:build`).
+Lines are `KEY=value`, optionally after `export`; quotes are removed, a `#`
+starts a comment outside quotes, and nothing is expanded, as in
+react-native-config. The module's default export, its `Config` export and
+`getConstants()` return the same frozen object; without an env file it is
+empty. The esbuild build watches the env file in `dev`; Metro builds write the
+module to `.roku/env/`. Values ship inside the channel, so they are not secret.
+
 ## Libraries with Android or iOS code
 
 After bundling, the build looks at each installed package in the bundle. One

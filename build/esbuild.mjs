@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { resolveAdapter, resolveRuntime } from "./index.mjs";
 import { prepareIntlDataModules } from "./intl.mjs";
+import { envConfigPath, envConfigSource, envConfigSpecifier } from "./envConfig.mjs";
 import {
   nativewindLeaf,
   prepareNativewindInterop,
@@ -65,6 +66,17 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
           contents: prepareNativewindPreferences(readFileSync(args.path, "utf8")),
         }),
       );
+      // react-native-config reads the app's env file at build time.
+      builder.onResolve({ filter: /^react-native-config$/ }, () => ({
+        path: envConfigSpecifier,
+        namespace: "roku-env-config",
+      }));
+      builder.onLoad({ filter: /.*/, namespace: "roku-env-config" }, () => ({
+        loader: "js",
+        contents: envConfigSource(root),
+        watchFiles: [envConfigPath(root)],
+        resolveDir: root,
+      }));
       builder.onResolve({ filter: /.*/ }, async (args) => {
         if (args.pluginData === builtinResolution) return;
         const adapter = resolveAdapter(args.path);

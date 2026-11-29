@@ -614,6 +614,10 @@ What differs:
   your channel's `getVersion()` and `getBuildNumber()` from `roku.config.json`,
   and `getUniqueId()`, Roku's ID for this device and channel. What a TV does not
   have (battery, carrier, memory) answers `-1`, `false` or `"unknown"`.
+- `import Config from "react-native-config"` gives the values in your app's
+  `.env` (or the file `ENVFILE` names when you build), read at build time as
+  the library does on other platforms. The values are in the built channel, so
+  keep secrets out of it there too.
 - `react-native-localize` reports the Roku's locale (`en-US` from Roku's
   `en_US`), country and time zone, so `i18next` and similar setups pick the
   right language; Roku has one locale, so `getLocales()` has one entry.
