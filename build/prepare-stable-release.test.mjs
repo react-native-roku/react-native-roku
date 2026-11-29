@@ -30,11 +30,37 @@ function git(root, ...args) {
   return result.stdout.trim();
 }
 
+/**
+ * The copy as it was before any 1.x release was prepared: a 0.x version under
+ * `next`, the experimental phase and no dated 1.x changelog heading. The tests
+ * run the script from that state whatever the checkout itself has prepared.
+ */
+function unprepare(root) {
+  const manifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+  if (Number.parseInt(manifest.version, 10) >= 1) {
+    manifest.version = "0.3.0-alpha.0";
+    manifest.publishConfig = { ...manifest.publishConfig, tag: "next" };
+    writeFileSync(resolve(root, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  }
+  const policy = JSON.parse(readFileSync(resolve(root, "config/release.json"), "utf8"));
+  if (policy.phase !== "experimental")
+    writeFileSync(
+      resolve(root, "config/release.json"),
+      `${JSON.stringify({ ...policy, phase: "experimental" }, null, 2)}\n`,
+    );
+  const changelog = readFileSync(resolve(root, "CHANGELOG.md"), "utf8");
+  writeFileSync(
+    resolve(root, "CHANGELOG.md"),
+    changelog.replace(/^## \[[1-9]\d*\.\d+\.\d+[^\]]*\] - \d{4}-\d{2}-\d{2}\n\n/gm, ""),
+  );
+}
+
 /** A committed copy of the files the script edits, in a fresh git repository. */
 function repository(edit) {
   const root = mkdtempSync(resolve(tmpdir(), "roku-stable-"));
   for (const path of copied)
     cpSync(resolve(packageRoot, path), resolve(root, path), { recursive: true });
+  unprepare(root);
   edit?.(root);
   git(root, "init", "-q");
   git(root, "add", "-A");

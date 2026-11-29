@@ -41,11 +41,15 @@ function git(root, ...args) {
 }
 
 /** A committed copy of the release inputs in a fresh git repository. */
-function repository() {
+function repository(version = manifest.version) {
   const root = mkdtempSync(resolve(tmpdir(), "roku-release-"));
   for (const path of ["package.json", "compatibility", "config", "docs", "LICENSE", ".gitignore"])
     cpSync(resolve(packageRoot, path), resolve(root, path), { recursive: true });
-  writeFileSync(resolve(root, "CHANGELOG.md"), `# Changelog\n\n## [${manifest.version}]\n`);
+  if (version !== manifest.version) {
+    const copy = JSON.parse(readFileSync(resolve(root, "package.json")));
+    writeFileSync(resolve(root, "package.json"), JSON.stringify({ ...copy, version }, null, 2));
+  }
+  writeFileSync(resolve(root, "CHANGELOG.md"), `# Changelog\n\n## [${version}]\n`);
   git(root, "init", "-q");
   git(root, "add", "-A");
   git(root, "commit", "-qm", "Fixture");
@@ -208,7 +212,11 @@ test("prereleases publish under next and other versions under the policy tag", (
 });
 
 test("release readiness blocks unlicensed, untagged, dirty and mislabelled packages", () => {
-  const root = repository();
+  // A version before 1.0, so the device evidence a stable version needs
+  // (device-evidence.test.mjs) is not among the blockers this test lists.
+  const version = "0.9.0-next.0",
+    tag = `v${version}`;
+  const root = repository(version);
   try {
     const head = git(root, "rev-parse", "HEAD");
     const ready = (options = {}) => inspectRelease(root, options);
@@ -216,7 +224,7 @@ test("release readiness blocks unlicensed, untagged, dirty and mislabelled packa
     assert.equal(untagged.ready, false);
     assert.equal(untagged.publishPerformed, false);
     assert.equal(untagged.sourceCommit, head);
-    assert.equal(untagged.distTag, releaseDistTag(manifest.version, policy));
+    assert.equal(untagged.distTag, releaseDistTag(version, policy));
     assert.deepEqual(untagged.blockers, [`Release must use tag ${tag} at the source commit`]);
     git(root, "tag", tag);
     assert.equal(ready().ready, true);
@@ -239,11 +247,11 @@ test("release readiness blocks unlicensed, untagged, dirty and mislabelled packa
     });
     assert.ok(
       inspectRelease(root, { git: git2 }).blockers.includes(
-        `Release must use the ${releaseDistTag(manifest.version, policy)} npm dist-tag`,
+        `Release must use the ${releaseDistTag(version, policy)} npm dist-tag`,
       ),
     );
     edit((value) => {
-      value.publishConfig.tag = releaseDistTag(manifest.version, policy);
+      value.publishConfig.tag = releaseDistTag(version, policy);
       value.repository.url = "https://github.com/fork/example.git";
     });
     assert.ok(
