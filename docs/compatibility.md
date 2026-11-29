@@ -888,6 +888,60 @@ check same-ID route replacement, with the successor's fresh observation
 reported separately. These are host callback lifetimes, not physical focus
 arrival or native event-order guarantees.
 
+## React Navigation
+
+`@react-navigation/native` 7.5.2 with `@react-navigation/native-stack` 7.21.1
+runs on the Roku adapters, and so do `@react-navigation/stack` 7.12.2 and
+`@react-navigation/bottom-tabs` 7.22.0. Host tests render a real container and
+native stack through the recording SceneGraph; the stack and the tabs were
+built into a packed consumer and driven on the host the same way. None of it
+has run on a Roku.
+
+What works:
+
+- `navigate`, `push`, `goBack`, `popToTop` and route params. The first screen's
+  Back is not handled, so the host closes the app (see [known platform
+  behaviour](#known-platform-behaviour)); on any other screen the remote Back
+  key pops one screen, because React Navigation listens to
+  `BackHandler.addEventListener("hardwareBackPress")`.
+- Only the top screen is visible and reachable by the remote. Screens below it
+  stay mounted and keep their state, but are hidden (`display: "none"`), so
+  their controls leave remote focus. Native stack takes this from React
+  Navigation's JavaScript view. The adapters for `react-native-screens` do the
+  same for the JavaScript stack and for tabs.
+- The `react-native-screens` and `react-native-gesture-handler` imports an app
+  makes (`enableScreens`, `GestureHandlerRootView`, `gestureHandlerRootHOC`)
+  resolve to small adapters. See the registry for each export's status.
+
+What does not, or differs:
+
+- There are no native transitions, swipe-back gestures or native headers.
+  Native stack switches screens at once and draws React Navigation's
+  JavaScript header (`headerShown: false` hides it). The JavaScript stack
+  animates with `Animated`. Touch gesture handlers render their child and
+  never fire; `ScreenStackHeaderConfig` renders nothing and the search bar
+  (`SearchBar`) throws `C09_SCREENS_SEARCH_BAR`.
+- `react-native-gesture-handler` offers only the handler components,
+  `GestureDetector` and `Gesture`, the buttons, the root view and the constants.
+  Importing anything else (its subpaths, such as `Swipeable`, or the newer
+  hooks) fails the build.
+- No `linking` deep links: a channel is launched with routes by the host, so
+  `Linking.getInitialURL()` is `null` and `url` events never fire. The browser
+  document title and history are not used.
+- Remote focus is not moved for the app. A control on the screen you leave
+  loses focus, and nothing on the screen you return to takes it again unless
+  it asks. Give the new screen's first control `hasTVPreferredFocus`, and
+  return focus to the opener with `useFocusEffect` (see
+  [Getting started](getting-started.md#react-navigation)).
+- The drawer navigator needs `react-native-reanimated`'s native engine and has
+  not been tried.
+
+The Roku build takes the React Native variants of three files in
+`@react-navigation/native` (`useBackButton`, `useDocumentTitle` and
+`useLinking`). The portable variants never listen for Back, and read `document`
+and `window.history`, which a channel does not have. Other `.native` files are
+not used: most import native modules that this package does not implement.
+
 ## System state
 
 `react-native-roku/system` exports `NativeSystemState`, the store behind

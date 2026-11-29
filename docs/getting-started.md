@@ -302,6 +302,71 @@ the store does not listen to the remote. These limits are listed in the
 [compatibility notes](compatibility.md#navigation-history), and device
 behavior for this adapter is still unqualified.
 
+### React Navigation
+
+React Navigation 7 runs on the Roku build with no changes to the navigators.
+Install what your app already uses, plus the two packages React Navigation
+lists as requirements (the Roku build replaces both):
+
+```sh
+npm install @react-navigation/native @react-navigation/native-stack \
+  react-native-screens react-native-gesture-handler react-native-safe-area-context
+```
+
+Then use it as on any platform:
+
+```tsx
+import { NavigationContainer, DarkTheme } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+
+const Stack = createNativeStackNavigator();
+
+export default function App() {
+  return (
+    <NavigationContainer theme={DarkTheme}>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Home" component={Home} />
+        <Stack.Screen name="Details" component={Details} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+```
+
+- Remote Back pops the stack: React Navigation registers a `BackHandler`
+  listener, and on the first screen it lets Back through, which closes the
+  channel. A listener you add yourself (a `Modal`, an open menu) runs first.
+- Screens you leave stay mounted but hidden, and the remote cannot reach them.
+  There are no slide transitions, swipe-back gestures or native headers; set
+  `headerShown: false` and draw your own header, or use React Navigation's
+  JavaScript header.
+- Focus is yours to place, as on react-native-tvos. Give the first control of
+  each screen `hasTVPreferredFocus`. To put focus back on the control that
+  opened a screen, remember it and focus it when the screen is shown again:
+
+  ```tsx
+  import { useCallback, useRef } from "react";
+  import { useFocusEffect } from "@react-navigation/native";
+
+  function Home({ navigation }) {
+    const opener = useRef<{ requestTVFocus(): void } | null>(null);
+    useFocusEffect(useCallback(() => opener.current?.requestTVFocus(), []));
+    return (
+      <Pressable ref={opener} onPress={() => navigation.navigate("Details", { id: 1 })}>
+        <Text>Open 1</Text>
+      </Pressable>
+    );
+  }
+  ```
+
+- The theme's default background is light; pass `theme={DarkTheme}` or your
+  own, as above.
+- Deep links (`linking`) have no source on a Roku and are ignored.
+
+[Compatibility](compatibility.md#react-navigation) lists what is and is not
+supported. The Roku build chooses React Navigation's `.native` Back, title and
+link files by itself; there is nothing to configure.
+
 ## Fast focus moves
 
 A card whose `Pressable` style function only changes `backgroundColor` shows its
