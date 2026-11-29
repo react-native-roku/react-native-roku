@@ -90,6 +90,12 @@ sections below give each change in full.
   Navigation app with no focus code keeps focus across screens and returns it
   to the opener on Back. `hasTVPreferredFocus` and `requestTVFocus()` still
   decide first, and focus taken by Roku's keyboard dialog is left alone.
+- Text whose `fontFamily` is a system name the app does not declare
+  (`System`, `system-ui`, `sans-serif` and Android's `sans-serif-medium`,
+  `-light`, `-thin`, `-black` and `-condensed`) draws in the app's default
+  family; the suffixed names choose their weight when the style sets none.
+  React Navigation's default theme uses these names, so its tab bar and headers
+  failed to render before.
 - `react-native-linear-gradient` and `react-native-fast-image` (and
   `@d11/react-native-fast-image`) imports work on Roku, through the native
   gradient and Image's Poster.

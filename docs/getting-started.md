@@ -82,6 +82,10 @@ Declare real italic files under `italic` in the same map. A weight or italic the
 declared face, as browsers and Android choose (for `500`, the `400` face; for
 `600`, the `700` face), and a development build says once which face it used.
 The host never synthesizes bold or slanted glyphs.
+Roku has no system font for apps, so the system names libraries use
+(`System`, `system-ui`, `sans-serif`, and Android's `sans-serif-medium` and
+other suffixed names, which also choose a weight) draw in `defaultFamily`
+unless the app declares a family by that name. Other unknown names fail.
 The starter also configures `fonts.variants: ["tabular-nums"]` and shows equal-width
 digits. This prepares the font's real OpenType tabular face; it does not assume
 a native font-feature field. Custom fonts must contain the admitted static

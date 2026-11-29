@@ -410,6 +410,86 @@ describe("font face matching", () => {
   });
 });
 
+describe("system font names", () => {
+  // React Navigation's default theme asks for "sans-serif" and "sans-serif-medium"
+  // on every platform but iOS and web, and iOS code asks for "System".
+  const assets = {
+    Inter_400: "pkg:/400.ttf",
+    Inter_500: "pkg:/500.ttf",
+    Inter_700: "pkg:/700.ttf",
+    Inter_400i: "pkg:/400i.ttf",
+  };
+  const families = {
+    Inter: {
+      normal: { 400: "Inter_400", 500: "Inter_500", 700: "Inter_700" },
+      italic: { 400: "Inter_400i" },
+    },
+  };
+  const create = (extra: Partial<FontResourcesOptions> = {}) =>
+    new FontResources(
+      new RecordingSceneGraph(),
+      { ready: async () => undefined, metrics: () => metrics },
+      { assets, families, defaultFamily: "Inter", ...extra },
+    );
+
+  it("draws generic system families in the app's default family", () => {
+    const fonts = create();
+    try {
+      expect(fonts.fontAsset({ fontFamily: "sans-serif" })).toBe("pkg:/400.ttf");
+      expect(fonts.fontAsset({ fontFamily: "sans-serif", fontWeight: "600" })).toBe("pkg:/700.ttf");
+      expect(fonts.fontAsset({ fontFamily: "System", fontWeight: "700" })).toBe("pkg:/700.ttf");
+      expect(fonts.fontAsset({ fontFamily: "system-ui", fontStyle: "italic" })).toBe(
+        "pkg:/400i.ttf",
+      );
+    } finally {
+      fonts.dispose();
+    }
+  });
+
+  it("takes the weight from Android's suffixed names unless the style sets one", () => {
+    const fonts = create();
+    try {
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-medium", fontWeight: "normal" })).toBe(
+        "pkg:/500.ttf",
+      );
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-medium" })).toBe("pkg:/500.ttf");
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-light" })).toBe("pkg:/400.ttf");
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-black" })).toBe("pkg:/700.ttf");
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-medium", fontWeight: "bold" })).toBe(
+        "pkg:/700.ttf",
+      );
+      expect(fonts.fontFamily({ fontFamily: "sans-serif-condensed" })).toBe("Inter_400");
+    } finally {
+      fonts.dispose();
+    }
+  });
+
+  it("keeps a family the app declares under a system name, and refuses other unknown names", () => {
+    const fonts = create({
+      families: { ...families, "sans-serif": { normal: { 400: "Inter_700" } } },
+    });
+    try {
+      expect(fonts.fontAsset({ fontFamily: "sans-serif" })).toBe("pkg:/700.ttf");
+      expect(() => fonts.fontAsset({ fontFamily: "Helvetica" })).toThrow(
+        /C04_FONT_ASSET: No packaged font asset for Helvetica/,
+      );
+      expect(() => fonts.fontAsset({ fontFamily: "monospace" })).toThrow(/C04_FONT_ASSET/);
+    } finally {
+      fonts.dispose();
+    }
+  });
+
+  it("draws system names in a default family that is a single font file", () => {
+    const fonts = create({ families: {}, defaultFamily: "Inter_400" });
+    try {
+      expect(fonts.fontAsset({ fontFamily: "sans-serif" })).toBe("pkg:/400.ttf");
+      expect(fonts.fontAsset({ fontFamily: "System", fontWeight: "bold" })).toBe("pkg:/400.ttf");
+    } finally {
+      fonts.dispose();
+    }
+  });
+});
+
 describe("explicit font files", () => {
   const families = {
     Inter: {

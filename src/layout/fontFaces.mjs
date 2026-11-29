@@ -88,7 +88,41 @@ function groupFace(group, slant, weight) {
     : undefined;
 }
 
-export function fontFaceFamily(family, style, assets, families) {
+/**
+ * Names that React Native code uses for the platform's own font: iOS's "System",
+ * CSS's "system-ui" and Android's "sans-serif" family, whose suffixed names
+ * carry a weight. Roku gives apps no system font, so an undeclared one draws in
+ * the app's default family. React Navigation's default theme uses them.
+ */
+const systemFamilyWeights = {
+  System: undefined,
+  "system-ui": undefined,
+  "sans-serif": undefined,
+  "sans-serif-condensed": undefined,
+  "sans-serif-thin": "100",
+  "sans-serif-light": "300",
+  "sans-serif-medium": "500",
+  "sans-serif-black": "900",
+};
+
+export function fontFaceFamily(family, style, assets, families, defaultFamily) {
+  if (
+    defaultFamily !== undefined &&
+    defaultFamily !== family &&
+    Object.hasOwn(systemFamilyWeights, family) &&
+    !Object.hasOwn(families, family) &&
+    !Object.hasOwn(assets, family)
+  ) {
+    const suffixWeight = systemFamilyWeights[family];
+    const unweighted =
+      style.fontWeight === undefined || style.fontWeight === "normal" || style.fontWeight === "400";
+    return fontFaceFamily(
+      defaultFamily,
+      suffixWeight && unweighted ? { ...style, fontWeight: suffixWeight } : style,
+      assets,
+      families,
+    );
+  }
   const authored = style.fontWeight ?? "normal";
   const weight = authored === "normal" ? "400" : authored === "bold" ? "700" : String(authored);
   if (!/^[1-9]00$/.test(weight))

@@ -283,6 +283,7 @@ export class FontResources implements TextMetricProvider {
         { fontWeight: style.fontWeight, fontStyle: style.fontStyle },
         this.options.assets,
         this.families,
+        this.options.defaultFamily,
       ),
       family = fontVariantFamily(baseFamily, style.fontVariant),
       size = Number(style.fontSize ?? 14);
