@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.0-rc.2] - 2026-11-29
+
 ### Fixes
 
 - An app whose first screen has text with `letterSpacing` or a text shadow
