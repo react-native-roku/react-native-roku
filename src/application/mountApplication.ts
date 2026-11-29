@@ -170,10 +170,13 @@ export function mountRegisteredApplication(
     load(): void;
     initialProps?: Record<string, unknown>;
     webRuntime?: "portable" | "host";
+    /** See {@link RokuApplicationOptions.errorScreen}. */
+    errorScreen?: boolean;
   },
 ): MountedRokuApplication {
   return mountApplication(context, {
     webRuntime: options.webRuntime,
+    errorScreen: options.errorScreen,
     createContent() {
       options.load();
       return { element: registeredApplication(options.appKey, options.initialProps) };

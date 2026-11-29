@@ -454,6 +454,8 @@ export async function prepareRokuProject(
     "  return mountRegisteredApplication(context, {",
     `    appKey: ${key},`,
     '    webRuntime: typeof document === "undefined" ? "portable" : "host",',
+    // The device shows an error screen; the browser preview keeps its own overlay.
+    '    errorScreen: typeof document === "undefined",',
     "    load() {",
     `      const entry = require(${entry});`,
     ...registerEntry,
