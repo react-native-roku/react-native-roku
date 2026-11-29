@@ -24,6 +24,7 @@ import { appReactCompiler } from "./reactCompiler.mjs";
 import { prepareNativeComponents } from "./index.mjs";
 import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
+import { scriptScopePlugin } from "./scriptScope.mjs";
 import { isRokuDeviceHost } from "./device.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
 import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
@@ -550,8 +551,9 @@ export async function prepareRokuProject(
     resolve(outputDirectory, "roku-config.ts"),
     [
       'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
+      'import { rokuSdkPipeline } from "react-native-roku/build/project";',
       "",
-      `export default ${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)} satisfies RokuConfig;`,
+      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline() } satisfies RokuConfig;`,
       "",
     ].join("\n"),
   );
@@ -929,11 +931,20 @@ function rokuMainSource(scene) {
   ].join("\n");
 }
 
+/** The Roku SDK pipeline a react-native-roku channel builds with: `rk build` and
+ * `rk dev` emit the channel's JavaScript as a classic script (see `scriptScopePlugin`). */
+export function rokuSdkPipeline(preBuild) {
+  const plugins = () => [{ plugin: scriptScopePlugin(), position: "first" }];
+  return {
+    build: { ...(preBuild ? { preBuild } : {}), plugins: plugins() },
+    startDev: { plugins: plugins() },
+  };
+}
 export function createRokuSdkConfiguration(root, preBuild) {
   const { outDir, app } = rokuSdkAppConfiguration(readRokuConfig(root));
   return {
     outDir,
-    pipeline: { build: { preBuild } },
+    pipeline: rokuSdkPipeline(preBuild),
     app: { ...app, logger: { baseLogLevel: "INFO", currentLogLevel: "INFO" } },
   };
 }

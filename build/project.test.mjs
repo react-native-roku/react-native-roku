@@ -253,7 +253,14 @@ test("both build paths write the same manifest entries, including the configured
   const generatedManifest = async () => {
     const result = await prepareRokuProject(root, { frontend: false });
     const source = readFileSync(resolve(result.directory, "roku-config.ts"), "utf8");
-    const body = /export default ([\s\S]+) satisfies RokuConfig;\n$/.exec(source)?.[1];
+    assert.match(
+      source,
+      /^import \{ rokuSdkPipeline \} from "react-native-roku\/build\/project";$/m,
+    );
+    const body =
+      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(\) \} satisfies RokuConfig;\n$/.exec(
+        source,
+      )?.[1];
     assert.ok(body, source);
     return JSON.parse(body).app.manifestEntries;
   };
@@ -274,6 +281,12 @@ test("both build paths write the same manifest entries, including the configured
   const custom = createRokuSdkConfiguration(root, preBuild);
   assert.deepEqual(custom.app.manifestEntries, expected);
   assert.equal(custom.pipeline.build.preBuild, preBuild);
+  // Both rk commands emit a classic script rather than one IIFE.
+  for (const stage of [custom.pipeline.build, custom.pipeline.startDev])
+    assert.deepEqual(
+      stage.plugins.map(({ plugin, position }) => [plugin.name, position]),
+      [["react-native-roku:script-scope", "first"]],
+    );
   assert.equal(custom.app.entryPoint, "src/generated/entry.ts");
   writeConfig({ ...config, instantResume: true });
   assert.deepEqual(await generatedManifest(), { ...expected, sdk_instant_resume: 1 });

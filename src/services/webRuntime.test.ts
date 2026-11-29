@@ -70,6 +70,23 @@ describe("application web API compatibility", () => {
     release();
     expect(Object.keys(target)).toEqual([]);
   });
+  it("replaces and restores a non-configurable global that a classic script declared", () => {
+    // A top-level `function Request` in the channel's script, like the Roku SDK's.
+    function Request() {}
+    const target: Record<string, unknown> = {};
+    Object.defineProperty(target, "Request", {
+      value: Request,
+      writable: true,
+      enumerable: true,
+      configurable: false,
+    });
+    const release = installWebRuntime(undefined, target);
+    expect(target.Request).toBe(PortableRequest);
+    expect(typeof target.URL).toBe("function");
+    release();
+    expect(target.Request).toBe(Request);
+    expect(Object.keys(target)).toEqual(["Request"]);
+  });
   it("normalizes iterable headers, clones bodies and enforces single consumption", async () => {
     const headers = new PortableHeaders([
       ["X-Fixture", " first "],

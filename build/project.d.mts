@@ -154,6 +154,12 @@ export declare function createRokuProjectDevServer(
 >;
 export { prepareRokuFontAssets } from "./fontVariants.mjs";
 
+/** The Roku SDK pipeline a react-native-roku channel builds with: `rk build` and
+ * `rk dev` emit the channel's JavaScript as a classic script rather than one IIFE, which
+ * Hermes on Roku compiles several times faster. `createRokuSdkConfiguration` includes it. */
+export declare function rokuSdkPipeline(
+  preBuild?: () => Promise<void>,
+): NonNullable<import("@roku-sdk/rsg-ts/roku-config").RokuConfig["pipeline"]>;
 export declare function createRokuSdkConfiguration(
   root: string,
   preBuild: () => Promise<void>,
