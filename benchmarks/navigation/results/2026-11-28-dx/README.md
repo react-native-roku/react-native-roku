@@ -13,25 +13,43 @@ in `node_modules`) ran on the Ultra after `react-native-roku add`,
 `npm install`, `npm run roku:doctor` and `npm run roku:run`, with no change to
 its source. What the device showed, before and after this work:
 
-| Journey                                                                 | Before                                       | After                                                                                    |
-| ----------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Right past the sixth card of a horizontal FlatList                      | Focus left the screen; the list did not move | The list scrolls the focused card into view                                              |
-| Moving focus off a card whose focused style scales it                   | The old card stayed scaled                   | Scale returns to 1                                                                       |
-| A `Button` (title at weight 500)                                        | Crash, `C04_FONT_FACE`                       | Draws with the nearest declared face                                                     |
-| `Alert.alert` with Cancel, then Back                                    | No API                                       | Dialog shows; Back runs Cancel; focus returns to the opener                              |
-| Four rows below the fold, focus to a card in the fourth                 | —                                            | The page scrolls down and the row scrolls across                                         |
-| `TVFocusGuideView autoFocus` menu, Left from the content                | No API                                       | Focus returns to the menu item that had it                                               |
-| `onEndReached` while moving right through a row                         | Ignored                                      | The next page loaded (10 to 20 items)                                                    |
-| A component that throws during a remote key                             | Channel closed (`EXIT_JAVASCRIPT_EXCEPTION`) | Error screen; Reload renders the app again                                               |
-| `Switch`, `SectionList` of horizontal rows                              | Threw / no API                               | Toggle with Select; navigation into the fourth section                                   |
-| `Animated.spring` focus scale (friction 5, tension 120)                 | Threw                                        | Sampled about every 30 ms: 1.0 to a 1.157 overshoot, settled at 1.12 by about 450 ms     |
-| A plain `TextInput`: Right to it, Select, type "roku" through ECP, Back | Not focusable                                | Keyboard dialog opens; each letter reaches `onChangeText`; Back keeps the text and focus |
-| `run --watch`, edit and save                                            | No option                                    | Visible on the Ultra 15 s after saving                                                   |
+| Journey                                                                  | Before                                       | After                                                                                    |
+| ------------------------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Right past the sixth card of a horizontal FlatList                       | Focus left the screen; the list did not move | The list scrolls the focused card into view                                              |
+| Moving focus off a card whose focused style scales it                    | The old card stayed scaled                   | Scale returns to 1                                                                       |
+| A `Button` (title at weight 500)                                         | Crash, `C04_FONT_FACE`                       | Draws with the nearest declared face                                                     |
+| `Alert.alert` with Cancel, then Back                                     | No API                                       | Dialog shows; Back runs Cancel; focus returns to the opener                              |
+| Four rows below the fold, focus to a card in the fourth                  | —                                            | The page scrolls down and the row scrolls across                                         |
+| `TVFocusGuideView autoFocus` menu, Left from the content                 | No API                                       | Focus returns to the menu item that had it                                               |
+| `onEndReached` while moving right through a row                          | Ignored                                      | The next page loaded (10 to 20 items)                                                    |
+| A component that throws during a remote key                              | Channel closed (`EXIT_JAVASCRIPT_EXCEPTION`) | Error screen; Reload renders the app again                                               |
+| `Switch`, `SectionList` of horizontal rows                               | Threw / no API                               | Toggle with Select; navigation into the fourth section                                   |
+| `Animated.spring` focus scale (friction 5, tension 120)                  | Threw                                        | Sampled about every 30 ms: 1.0 to a 1.157 overshoot, settled at 1.12 by about 450 ms     |
+| A plain `TextInput`: Right to it, Select, type "roku" through ECP, Back  | Not focusable                                | Keyboard dialog opens; each letter reaches `onChangeText`; Back keeps the text and focus |
+| `run --watch`, edit and save                                             | No option                                    | Visible on the Ultra 15 s after saving                                                   |
+| Two chained alerts (Sign out?, then Signed out), each closed with Select | Focus lost after the second                  | Focus back on the menu item that opened the first                                        |
 
 `StatusBar`, `LogBox.ignoreLogs`, `useColorScheme`, `Platform.isTVOS` and a
 module-scope `Dimensions.get` ran in the same app. A pnpm copy of the app built
 after `add` (which set `nodeLinker: hoisted` and `allowBuilds`); it was not run
 on the device. A build on Node 25 succeeded with the new warning.
+
+## Libraries such apps use
+
+The same app, with the imports a react-native-tvos app already has and no
+Roku-specific code:
+
+| Journey                                                                                                                            | Result on the Ultra                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import Video from "react-native-video"`, HLS fixture, Pause, +10 s, switch to MP4, play to the end                                | `onLoadStart`, `onBuffer`, `onLoad` (duration 60), `onReadyForDisplay`, `onProgress`; Pause held; the paused seek reported `onSeek` and stayed paused; MP4 reloaded; `onEnd`                                           |
+| `useNetInfo()` and a module-scope `NetInfo.addEventListener`                                                                       | Both reported `ethernet`, connected, internet reachable; the device's check took under 1 ms, after the startup reply                                                                                                   |
+| `FastImage` (`resizeMode` cover) and `react-native-linear-gradient` (`useAngle`, 90°)                                              | The poster drew and `onLoad` reported 756×413, the PNG's size; the gradient drew left to right (screenshot)                                                                                                            |
+| An unmodified React Navigation native-stack app (Home, Details, More; `react-native-gesture-handler` and `enableScreens` imported) | Before: nothing focused at launch, keys did nothing. After focus recovery: first item focused; each push focused the new screen; each Back popped one screen and refocused the opener; Back on Home closed the channel |
+| `TextInput` typing through the keyboard dialog with focus recovery in place                                                        | The dialog kept focus while the app re-rendered; `roku` arrived; Back returned focus to the field                                                                                                                      |
+
+A build of the app with `react-native-splash-screen` imported printed a warning
+naming the package, `src/App.tsx` and what to do on Roku (host only; the
+package was not called on the device).
 
 ## Qualification
 
@@ -94,7 +112,10 @@ per-launch holdout medians (9.92 and 8.68 ms) sit among the control's (8.81 and
 
 ## Host evidence only
 
-These have unit tests but did not run on the device: the Image API changes
+These have unit tests but did not run on the device: React Navigation's
+JavaScript stack and bottom tabs, the `react-native-gesture-handler` handler
+components, NetInfo link changes (the cable stayed in), react-native-video
+audio-track selection and posters, the Image API changes
 (`getSize`, `prefetch`, event shapes, `tintColor`), `Linking`, `I18nManager`,
 `processColor`, keyboard events, long-press TV events, `VirtualizedList`,
 `onStartReached`, `devices` beyond finding this one Ultra, and `add` on Yarn,

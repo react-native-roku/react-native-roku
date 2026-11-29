@@ -92,10 +92,16 @@ These journeys exercise `View`, `Text`, `Pressable`, `Image`, `Modal`,
 `TextInput`, `FlatList`, `ScrollView` and `BackHandler` from
 `react-native-roku/react-native`, and the `AsyncStorage` default export. They
 use only the props and methods their fixtures use. Everything else is covered by
-host tests only, and the following have never run on a device: video and audio
-playback, SVG, Reanimated and worklets, the router and Expo Router (navigation
-history; the catalog's Back restoration above does not use them), safe-area insets,
-`expo-secure-store`, `expo-crypto`, physical text entry, spoken accessibility
+host tests only. The [existing-apps campaign](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-dx/README.md)
+also ran an unmodified react-native-tvos screen on the Ultra, with
+`react-native-video` (HLS and MP4), a React Navigation native stack, NetInfo,
+`react-native-fast-image`, `react-native-linear-gradient`, `Alert`,
+`TVFocusGuideView` and typing through the keyboard dialog; the compare tool's
+video journey plays the HLS and MP4 fixtures on every qualification pass. The
+following have never run on a device: audio playback, SVG, Reanimated and
+worklets, the router and Expo Router (navigation history; the catalog's Back
+restoration above does not use them), React Navigation's JavaScript stack and
+tabs, safe-area insets, `expo-secure-store`, `expo-crypto`, spoken accessibility
 output and lower-tier hardware. An hour-long navigation soak (600 rounds,
 14,400 inputs) held React's mounted tree constant, SceneGraph nodes were
 reclaimed throughout, and the channel's resident memory stayed near 252 MiB

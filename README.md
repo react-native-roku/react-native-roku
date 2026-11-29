@@ -45,7 +45,19 @@ Moving an existing app from 0.2 or 0.3.0-alpha.0? Read [upgrading](docs/upgradin
 
 ## What it supports
 
-The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Device testing so far is on one device, a Roku Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage, text, and Back and exit, including an hour-long, 14,400-input navigation soak with flat memory. Video and audio playback, SVG, Reanimated, Expo Router, safe-area insets, secure storage and physical text entry have only host tests. Lower-tier hardware, longer sessions, and spoken screen-reader output are not yet tested. [Device evidence](docs/compatibility.md#device-evidence) lists what ran and what did not.
+The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Device testing so far is on one device, a Roku Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage, text, and Back and exit, including an hour-long, 14,400-input navigation soak with flat memory, HLS and MP4 video, a React Navigation stack, and typing through Roku's keyboard dialog. Audio playback, SVG, Reanimated, Expo Router, safe-area insets and secure storage have only host tests. Lower-tier hardware, longer sessions, and spoken screen-reader output are not yet tested. [Device evidence](docs/compatibility.md#device-evidence) lists what ran and what did not.
+
+Common libraries keep their imports: the Roku build points them at adapters
+built on Roku's own nodes. They include React Navigation (with
+`react-native-screens` and `react-native-gesture-handler`), `react-native-video`,
+`@react-native-community/netinfo`, `react-native-linear-gradient`,
+`react-native-fast-image`, `@react-native-async-storage/async-storage`,
+`react-native-safe-area-context`, `react-native-svg`, `react-native-reanimated`
+and several Expo modules; the [registry](compatibility/registry.json) lists
+each export's status. A bundled library with Android or iOS code and no adapter
+gets a build warning that names it and the file that imports it. Remote focus
+behaves as on tvOS and Android TV: something is always focused, and closing a
+screen returns focus to the control that opened it.
 
 The public `rokuPlugin` from `react-native-roku/build/esbuild` owns platform
 resolution and pinned compatibility transforms. React code can extend
