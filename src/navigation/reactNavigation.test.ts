@@ -242,3 +242,45 @@ it("takes no document or browser history path", async () => {
   expect(app.errors).toEqual([]);
   expect(app.focusable("home")).toBe(true);
 });
+
+it("keeps focus on screens with no focus code: the new screen's first control, then the opener", async () => {
+  const app = await setup(() => ({
+    Home: ({ navigation }) =>
+      createElement(
+        View,
+        {},
+        button("item-1", { onPress: () => navigation.navigate("Details", { id: 1 }) }),
+        button("item-2", { onPress: () => navigation.navigate("Details", { id: 2 }) }),
+      ),
+    Details: ({ navigation }) =>
+      createElement(
+        View,
+        {},
+        button("more", {}),
+        button("go-back", { onPress: () => navigation.goBack() }),
+      ),
+  }));
+  // Recovery runs a turn after the commit, once the app's effects had theirs.
+  const recovered = async () => {
+    for (let index = 0; index < 3; index++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await app.settle();
+    }
+  };
+  await recovered();
+  expect(app.errors).toEqual([]);
+  expect(app.focusRequests("item-1")).toBe(1);
+  // The device reports each focus it was asked for; the user then moves down.
+  app.input.observeFocus("item-1", true);
+  await app.settle();
+  await app.press("item-2");
+  await recovered();
+  expect(app.focusable("more")).toBe(true);
+  expect(app.focusRequests("more")).toBe(1);
+  app.input.observeFocus("more", true);
+  await app.settle();
+  expect(await app.back()).toBe(true);
+  await recovered();
+  expect(app.focusable("item-2")).toBe(true);
+  expect(app.focusRequests("item-2")).toBe(1);
+});

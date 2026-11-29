@@ -14,6 +14,11 @@ import {
   State,
   TapGestureHandler,
   gestureHandlerRootHOC,
+  ScrollView,
+  FlatList,
+  TouchableOpacity,
+  createNativeWrapper,
+  Swipeable,
 } from "./gestureHandler";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
@@ -138,4 +143,16 @@ it("makes buttons that Select presses, and ignores them when disabled", async ()
   } finally {
     view.dispose();
   }
+});
+
+it("is not awaitable by accident and offers the drop-in components", async () => {
+  const pan = Gesture.Pan()
+    .onStart(() => {})
+    .enabled(true);
+  expect((pan as { then?: unknown }).then).toBeUndefined();
+  await expect(Promise.resolve(pan)).resolves.toBe(pan);
+  expect(ScrollView).toBeTypeOf("object");
+  expect(FlatList).toBeTypeOf("object");
+  expect(TouchableOpacity).toBeDefined();
+  expect(createNativeWrapper(Swipeable)).toBe(Swipeable);
 });

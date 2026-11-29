@@ -1,7 +1,8 @@
 import {
+  Fragment,
   createElement,
   forwardRef,
-  Fragment,
+  useImperativeHandle,
   type ComponentType,
   type ReactElement,
   type ReactNode,
@@ -93,7 +94,11 @@ export interface Gesture {
 }
 const gesture = (): Gesture =>
   new Proxy({} as Gesture, {
-    get: (_target, name) => (typeof name === "symbol" ? undefined : () => gesture()),
+    // `then` and friends must be absent, or awaiting a gesture would never settle.
+    get: (_target, name) =>
+      typeof name === "symbol" || name === "then" || name === "toJSON" || name === "$$typeof"
+        ? undefined
+        : () => gesture(),
   });
 const builders = {
   Pan: gesture,
@@ -140,3 +145,37 @@ const button = (name: string) => {
 export const BaseButton = button("BaseButton");
 export const RectButton = button("RectButton");
 export const BorderlessButton = button("BorderlessButton");
+
+export const HoverGestureHandler = handler("HoverGestureHandler");
+
+/** react-native-gesture-handler's drop-in components are React Native's own on Roku. */
+export { ScrollView } from "./scrollView";
+export { FlatList } from "./flatList";
+export { Switch } from "./switch";
+export { TextInput } from "./textInput";
+export { TouchableHighlight, TouchableOpacity, TouchableWithoutFeedback } from "./touchables";
+
+/** Wraps a component for gestures; with no touch on Roku it is the component. */
+export function createNativeWrapper<Props>(component: ComponentType<Props>): ComponentType<Props> {
+  return component;
+}
+
+interface ContainerProps {
+  readonly children?: ReactNode;
+  readonly [prop: string]: unknown;
+}
+/** A remote cannot swipe: the row renders without its swipe actions. */
+export const Swipeable = forwardRef<
+  { close(): void; openLeft(): void; openRight(): void; reset(): void },
+  ContainerProps
+>(function Swipeable({ children }, ref) {
+  useImperativeHandle(ref, () => ({ close() {}, openLeft() {}, openRight() {}, reset() {} }));
+  return createElement(Fragment, null, children as ReactNode);
+});
+/** A drawer that cannot be swiped open: only the main content renders. */
+export const DrawerLayout = forwardRef<{ openDrawer(): void; closeDrawer(): void }, ContainerProps>(
+  function DrawerLayout({ children }, ref) {
+    useImperativeHandle(ref, () => ({ openDrawer() {}, closeDrawer() {} }));
+    return createElement(Fragment, null, children as ReactNode);
+  },
+);

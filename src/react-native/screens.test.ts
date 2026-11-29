@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from "react";
+import { createElement, useEffect, type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
@@ -248,6 +248,73 @@ it("leaves the app for a native Back press", async () => {
   try {
     executeNativeBackPress();
     expect(requestExit).toHaveBeenCalledTimes(1);
+  } finally {
+    view.dispose();
+  }
+});
+
+it("shows a card again as soon as its animated activity state rises, without a parent render", async () => {
+  const progress = new Animated.Value(1);
+  const state = progress.interpolate({
+    inputRange: [0, 0.999, 1],
+    outputRange: [1, 1, 0],
+    extrapolate: "clamp",
+  });
+  const view = await mount(() =>
+    createElement(
+      ScreenContainer,
+      {},
+      createElement(Screen, { activityState: state as never }, button("below")),
+      createElement(Screen, { activityState: 2 }, button("top")),
+    ),
+  );
+  try {
+    expect(view.focusable("below")).toBe(false);
+    // The card above starts closing: the one below must show at once.
+    // The listener asks React for a render; give it a turn to be scheduled.
+    const rendered = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await settle(view.root);
+    };
+    progress.setValue(0.5);
+    await rendered();
+    expect(view.hiddenAncestor("below")).toBe(false);
+    expect(view.focusable("below")).toBe(true);
+    progress.setValue(1);
+    await rendered();
+    expect(view.focusable("below")).toBe(false);
+  } finally {
+    view.dispose();
+  }
+});
+
+it("keeps a stack's lower screens mounted with their state when screens are pushed and popped", async () => {
+  const mounts: string[] = [];
+  function Counter({ name }: { name: string }) {
+    useEffect(() => {
+      mounts.push(`mount ${name}`);
+      return () => {
+        mounts.push(`unmount ${name}`);
+      };
+    }, [name]);
+    return button(name);
+  }
+  const stack =
+    (...names: string[]) =>
+    () =>
+      createElement(
+        ScreenStack,
+        {},
+        ...names.map((name) => createElement(Counter, { key: name, name })),
+      );
+  const view = await mount(stack("s0"));
+  try {
+    await view.rerender(stack("s0", "s1"));
+    expect(view.focusable("s0")).toBe(false);
+    expect(view.focusable("s1")).toBe(true);
+    await view.rerender(stack("s0"));
+    expect(view.focusable("s0")).toBe(true);
+    expect(mounts).toEqual(["mount s0", "mount s1", "unmount s1"]);
   } finally {
     view.dispose();
   }

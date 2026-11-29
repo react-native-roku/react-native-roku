@@ -2,7 +2,12 @@ import { resolveRokuRelative } from "./resolution.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { resolveAdapter, resolveRuntime } from "./index.mjs";
+import {
+  adaptedPackageOf,
+  adaptedSubpathMessage,
+  resolveAdapter,
+  resolveRuntime,
+} from "./index.mjs";
 import { prepareIntlDataModules } from "./intl.mjs";
 import { envConfigPath, envConfigSource, envConfigSpecifier } from "./envConfig.mjs";
 import {
@@ -95,6 +100,9 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
               },
             ],
           };
+        const adapted = adaptedPackageOf(args.path);
+        if (adapted)
+          return { errors: [{ text: adaptedSubpathMessage(args.path, adapted, args.importer) }] };
         if (args.path.startsWith("@roku-sdk/"))
           return {
             errors: [

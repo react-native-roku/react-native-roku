@@ -12,7 +12,31 @@ export { Easing };
 let listenerID = 0,
   warned = false;
 class AnimatedNode<T extends number | string = number> {
-  constructor(readonly read: () => T) {}
+  private readonly forwarded = new Map<string, Array<[AnimatedNode<number | string>, string]>>();
+  constructor(
+    readonly read: () => T,
+    /** The nodes this one is computed from; its listeners listen to them. */
+    private readonly sources: readonly AnimatedNode<number | string>[] = [],
+  ) {}
+  /** Calls `callback` with this node's value whenever a value it is derived from changes. */
+  addListener(callback: (event: { value: T }) => void): string {
+    const id = `derived-${++listenerID}`;
+    this.forwarded.set(
+      id,
+      this.sources.map((source) => [
+        source,
+        source.addListener(() => callback({ value: this.read() })),
+      ]),
+    );
+    return id;
+  }
+  removeListener(id: string): void {
+    for (const [source, inner] of this.forwarded.get(id) ?? []) source.removeListener(inner);
+    this.forwarded.delete(id);
+  }
+  removeAllListeners(): void {
+    for (const id of [...this.forwarded.keys()]) this.removeListener(id);
+  }
   interpolate(config: InterpolationConfig<number>): AnimatedNode<number>;
   interpolate(config: InterpolationConfig<string>): AnimatedNode<string>;
   interpolate(config: InterpolationConfig): AnimatedNode<number | string> {
@@ -25,7 +49,7 @@ class AnimatedNode<T extends number | string = number> {
           "Cannot interpolate an input which is not a number",
         );
       return map(input);
-    });
+    }, [this as AnimatedNode<number | string>]);
   }
   __getValue(): T {
     return this.read();
@@ -465,7 +489,11 @@ const binary = (
   left: AnimatedNode | number,
   right: AnimatedNode | number,
   operation: (a: number, b: number) => number,
-) => new AnimatedNode(() => operation(read(left), read(right)));
+) =>
+  new AnimatedNode(
+    () => operation(read(left), read(right)),
+    [left, right].filter((value): value is AnimatedNode => value instanceof AnimatedNode),
+  );
 function event(mapping: unknown[], options: { listener?: (...args: unknown[]) => void } = {}) {
   const assign = (map: unknown, value: unknown): void => {
     if (map instanceof Value) {

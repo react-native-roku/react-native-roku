@@ -1112,10 +1112,21 @@ What does not, or differs:
   animates with `Animated`. Touch gesture handlers render their child and
   never fire; `ScreenStackHeaderConfig` renders nothing and the search bar
   (`SearchBar`) throws `C09_SCREENS_SEARCH_BAR`.
-- `react-native-gesture-handler` offers only the handler components,
-  `GestureDetector` and `Gesture`, the buttons, the root view and the constants.
-  Importing anything else (its subpaths, such as `Swipeable`, or the newer
-  hooks) fails the build.
+- `react-native-gesture-handler` offers the handler components,
+  `GestureDetector` and `Gesture`, the buttons, the root view, the constants,
+  its drop-in `ScrollView`, `FlatList`, `Switch`, `TextInput` and Touchables
+  (React Native's own), `createNativeWrapper`, and a `Swipeable` and
+  `DrawerLayout` that render their main content and never open. Other names,
+  such as the newer hooks, fail the build.
+- A subpath of an adapted package (`react-native-screens/native-stack`,
+  `react-native-gesture-handler/ReanimatedSwipeable`, `expo/fetch`) fails the
+  build with a message naming the package, because the adapter replaces only
+  the package itself and the subpath would load its native code.
+- `ScreenStack` keeps every screen mounted with its state as screens are pushed
+  and popped. Screens whose activity is an animated value (the JavaScript
+  stack's cards) listen to it, so a card shows as soon as the card above starts
+  closing. `Animated` interpolations and arithmetic nodes take `addListener`, as
+  in React Native.
 - No `linking` deep links: a channel is launched with routes by the host, so
   `Linking.getInitialURL()` is `null` and `url` events never fire. The browser
   document title and history are not used.

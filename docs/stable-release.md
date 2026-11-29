@@ -105,6 +105,23 @@ and the [commit path report](../benchmarks/navigation/results/2026-11-27-commit-
 
 ## Known limitations to state in the release notes
 
+- Library adapters implement subsets, listed export by export in
+  `compatibility/registry.json`, and each module's `device` status stays
+  `pending`. React Navigation has no native transitions, native headers, touch
+  gestures or deep links, and the drawer has not been tried. `react-native-video`
+  and `expo-video` letterbox video, play at normal speed, mute for volume 0 only,
+  and draw no native controls, subtitles, DRM or picture in picture. NetInfo
+  reports no addresses, network names or signal strength.
+  `react-native-device-info` answers its Android build getters `"unknown"`.
+  `react-native-localize` takes number, clock and currency conventions from a
+  small table. `react-native-config` values are built into the channel and are
+  not secret. The expo-router adapter's `SplashScreen` rejects, and `expo-font`
+  has no adapter: fonts are declared in `roku.config.json`.
+- Focus recovery follows tvOS and Android TV: an app that leaves nothing
+  focused gets its top-left control focused, and closing a screen returns focus
+  to the control that opened it. An app that wants no focus on a screen must
+  give it no focusable control.
+
 - A focus move whose title comes from React state (no `tvFocusPresentation`
   label) completes 18 to 23 ms after Solid on the measured shelf; the
   highlight alone is presented early automatically.

@@ -146,3 +146,20 @@ describe("Animated.Value.interpolate", () => {
     root.unmount();
   });
 });
+
+describe("listening to derived Animated values", () => {
+  it("forwards listeners of interpolations and arithmetic nodes to their sources", () => {
+    const progress = new Animated.Value(0);
+    const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+    const sum = Animated.add(opacity, 1);
+    const seen: number[] = [];
+    const id = opacity.addListener(({ value }) => seen.push(value));
+    const total = sum.addListener(({ value }) => seen.push(value));
+    progress.setValue(0.25);
+    expect(seen).toEqual([0.75, 1.75]);
+    opacity.removeListener(id);
+    sum.removeListener(total);
+    progress.setValue(1);
+    expect(seen).toEqual([0.75, 1.75]);
+  });
+});

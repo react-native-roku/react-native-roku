@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import {
@@ -36,4 +36,32 @@ test("fingerprint contains implementation, build and native sources in stable or
   for (const prefix of ["src/", "build/", "native/"])
     assert.ok(values.some((value) => value.path.startsWith(prefix)));
   assert.ok(values.every((value) => /^[a-f0-9]{64}$/.test(value.sha256)));
+});
+test("subpaths of an adapted package fail the Roku build with a clear message", async () => {
+  const { adaptedPackageOf } = await import("./index.mjs");
+  assert.equal(adaptedPackageOf("react-native-screens/native-stack"), "react-native-screens");
+  assert.equal(adaptedPackageOf("expo/fetch"), "expo");
+  assert.equal(adaptedPackageOf("react-native-screens"), null);
+  assert.equal(adaptedPackageOf("react-native/Libraries/Utilities/Platform"), null);
+  assert.equal(adaptedPackageOf("expo-routerx/a"), null);
+  const { build } = await import("esbuild");
+  const { rokuPlugin } = await import("./esbuild.mjs");
+  const root = mkdtempSync(resolve(tmpdir(), "roku-subpath-"));
+  try {
+    writeFileSync(resolve(root, "package.json"), '{"name":"app","private":true}');
+    writeFileSync(resolve(root, "entry.js"), 'import "react-native-screens/native-stack";\n');
+    await assert.rejects(
+      build({
+        absWorkingDir: root,
+        entryPoints: ["entry.js"],
+        bundle: true,
+        write: false,
+        logLevel: "silent",
+        plugins: [rokuPlugin({ root })],
+      }),
+      /react-native-screens\/native-stack \(from .*entry\.js\) is part of react-native-screens, which the Roku build replaces with its adapter/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

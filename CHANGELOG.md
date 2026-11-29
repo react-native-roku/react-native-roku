@@ -61,6 +61,13 @@ sections below give each change in full.
 
 ### Added
 
+- `react-native-gesture-handler` provides its drop-in `ScrollView`, `FlatList`,
+  `Switch`, `TextInput` and Touchables, `createNativeWrapper`, and a `Swipeable`
+  and `DrawerLayout` that never open. `Animated` interpolations and arithmetic
+  nodes take `addListener`.
+- Importing a subpath of an adapted package (`react-native-screens/native-stack`,
+  `expo/fetch`) stops the build with a message naming the package instead of
+  failing inside its native code.
 - `expo-video` works: `useVideoPlayer`, `VideoView` and the player's methods
   and events play through Roku's Video node, with `useEvent` and
   `useEventListener` from a small `expo` module. Checked on a Roku Ultra.
@@ -515,6 +522,11 @@ true` in `roku.config.json` turns it back on. On a Roku Ultra, Home pressed
 
 ### Fixes
 
+- `ScreenStack` no longer remounts the screens below the top one when a screen
+  is pushed or popped, so they keep their state.
+- With React Navigation's JavaScript stack, the card below shows as soon as the
+  card above starts closing, instead of after the animation.
+- A `Gesture` builder could be awaited by accident and never settle.
 - Back on an app's root screen, with no handler claiming it, now closes the
   app, and so does `BackHandler.exitApp()`. The generated `Main.brs`
   registered its exit observer before `screen.show()`, and on Roku OS 16 such

@@ -117,20 +117,32 @@ export const Screen = forwardRef<NativeViewHandle, ScreenProps>(function Screen(
     animated = props.activityState ?? props.active,
     [, refresh] = useReducer((count: number) => count + 1, 0),
     previous = useRef<boolean | null>(null),
+    latest = useRef(props),
+    shown = useRef(visible),
     callbacks = useRef({ onAppear, onWillAppear, onDisappear, onWillDisappear });
+  latest.current = props;
+  shown.current = visible;
   callbacks.current = { onAppear, onWillAppear, onDisappear, onWillDisappear };
-  // An animated activity state has no change notification. While it is part
-  // way (1 means transitioning), look at it again until it settles; a settled
-  // screen is looked at again whenever its navigator renders it.
+  // An animated activity state (the JavaScript stack interpolates its card
+  // progress) changes without a render. Listen to it, in both directions, and
+  // render when the screen should appear or disappear.
   useEffect(() => {
-    if (typeof animated !== "object") return;
-    const seen = numeric(animated);
-    if (seen === undefined || seen === 0 || seen === 2) return;
-    const timer = setInterval(() => {
-      if (numeric(animated) !== seen) refresh();
-    }, ANIMATED_STATE_POLL_MS);
+    if (!animated || typeof animated !== "object") return;
+    const check = () => {
+      if (isActive(latest.current) !== shown.current) refresh();
+    };
+    const source = animated as {
+      addListener?: (callback: () => void) => string;
+      removeListener?: (id: string) => void;
+    };
+    if (typeof source.addListener === "function") {
+      const id = source.addListener(check);
+      return () => source.removeListener?.(id);
+    }
+    // A value without listeners is looked at again until the screen unmounts.
+    const timer = setInterval(check, ANIMATED_STATE_POLL_MS);
     return () => clearInterval(timer);
-  });
+  }, [animated]);
   useEffect(() => {
     if (previous.current === visible) return;
     // The first render of an active screen announces its appearance, as the
@@ -168,7 +180,8 @@ export const ScreenContainer = forwardRef<NativeViewHandle, ViewProps & { enable
 ScreenContainer.displayName = "RokuScreenContainer";
 
 /** Shows its last child and hides the others, like a native navigation stack
- * whose top screen covers the rest. Hidden screens stay mounted. */
+ * whose top screen covers the rest. Every child keeps the same wrapper, so a
+ * screen that is covered or uncovered stays mounted with its state. */
 export const ScreenStack = forwardRef<NativeViewHandle, ViewProps>(function ScreenStack(
   { children, ...rest },
   ref,
@@ -178,9 +191,14 @@ export const ScreenStack = forwardRef<NativeViewHandle, ViewProps>(function Scre
     View,
     { ...rest, ref },
     items.map((item, index) =>
-      index === items.length - 1
-        ? item
-        : createElement(View, { key: item.key ?? index, style: { display: "none" } }, item),
+      createElement(
+        View,
+        {
+          key: item.key ?? index,
+          style: index === items.length - 1 ? { flex: 1 } : { display: "none" },
+        },
+        item,
+      ),
     ),
   );
 });

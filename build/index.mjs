@@ -17,6 +17,20 @@ export const adapterModules = Object.freeze(
 export function resolveAdapter(specifier) {
   return adapterModules[specifier] ? require.resolve(adapterModules[specifier]) : null;
 }
+/**
+ * The adapted package a subpath import belongs to (`react-native-screens` for
+ * `react-native-screens/native-stack`), or null. The Roku build replaces only
+ * the package's main entry, so its subpaths would load the native library.
+ * `react-native` subpaths have their own error.
+ */
+export function adaptedPackageOf(specifier) {
+  for (const name of Object.keys(adapterModules))
+    if (name !== "react-native" && specifier.startsWith(name + "/")) return name;
+  return null;
+}
+export function adaptedSubpathMessage(specifier, name, importer) {
+  return `${specifier}${importer ? ` (from ${importer})` : ""} is part of ${name}, which the Roku build replaces with its adapter, and the adapter covers only "${name}" itself. Import from "${name}", or give Roku its own version in a .roku.tsx file.`;
+}
 export function resolveRuntime(subpath = "") {
   return require.resolve(`react-native-roku${subpath ? "/" + subpath : ""}`);
 }
