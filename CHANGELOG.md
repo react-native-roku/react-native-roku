@@ -7,6 +7,16 @@
 Measured on a Roku Ultra 4850X (firmware 16.0.4, 1080p UI, SDK 2.19.1); the
 sections below give each change in full.
 
+- An existing react-native-tvos app runs with its imports unchanged:
+  `react-native-roku add`, then build. React Navigation, `react-native-video`,
+  `expo-video`, NetInfo, `react-native-device-info`, `react-native-localize`,
+  `react-native-config`, `react-native-linear-gradient`,
+  `react-native-fast-image` and the Expo device modules resolve to adapters on
+  Roku's own nodes (28 libraries in the registry), and a bundled library with
+  Android or iOS code and no adapter gets a warning naming it.
+- Remote focus behaves as on tvOS and Android TV: an app that asks for no focus
+  starts focused, and closing a screen returns focus to the control that
+  opened it.
 - A focus key lights the new card in the first screen update. On the 24-card
   shelf that update went from about 34 ms to about 6.4 ms (Solid: 5.1 ms), and
   with `tvFocusPresentation` the title arrives with it: 7.1 ms for a one-line
