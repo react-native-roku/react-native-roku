@@ -819,6 +819,14 @@ generate the same native mechanics. A custom mount pipeline can use entryMode
 `mount`; the default CLI app builder requires `component` or `registry`.
 `prepareNativeComponents` from `/build` copies generic helpers into a generated
 tree. SDK compilation remains separate from the React frontend typecheck.
+`createRokuSdkConfiguration` includes `rokuSdkPipeline()`, which makes `rk build`
+and `rk dev` emit the channel's JavaScript as a classic script rather than one
+IIFE: Roku's JavaScript engine compiles each function on its first call and
+copies every enclosing function's bindings when it does, so inside the IIFE each
+first call paid for the whole program's top-level bindings (about 5 ms per
+module in a large app). A `roku-config.ts` that builds its own configuration
+should set `pipeline: rokuSdkPipeline(preBuild)`. The build then refuses an
+entry that exports values or uses `import.meta` or top-level `await`.
 After the SDK build, call `lowerBlockScoping` from `/build/project` on
 `dist/sdk/bundle/source/compiled` (as `react-native-roku build` does): Roku's
 JavaScript engine gives `let` and `const` function scope, so closures made in a
