@@ -64,7 +64,21 @@ test("release workflow defaults to preparation", () => {
   assert.equal(stage.if, "inputs.preparation-run != '' && startsWith(github.ref, 'refs/tags/v')");
   assert.equal(stage.environment, "npm-release");
   assert.equal(stage.permissions["id-token"], "write");
-  assert.equal(prepare.permissions?.["id-token"], undefined);
+  assert.deepEqual(prepare.permissions, { contents: "read", actions: "read" });
+  // Each attempt uploads its own artifact, and the rehearsal downloads exactly
+  // that upload by its immutable ID and digest.
+  const upload = prepare.steps.find((step) => step.id === "upload");
+  assert.equal(upload.with.name, "release-candidate-${{ github.run_attempt }}");
+  assert.ok(!uses(prepare, "actions/download-artifact"));
+  const transfer = prepare.steps.find((step) => step.env?.ARTIFACT_ID);
+  assert.equal(transfer.env.ARTIFACT_ID, "${{ steps.upload.outputs.artifact-id }}");
+  assert.equal(transfer.env.ARTIFACT_SHA256, "${{ steps.upload.outputs.artifact-digest }}");
+  assert.match(transfer.run, /actions\/artifacts\/\$ARTIFACT_ID\/zip/);
+  assert.match(transfer.run, /sha256sum --check/);
+  const diagnostics = prepare.steps.find(
+    (step) => step.name === "Show failed package lane diagnostics",
+  );
+  assert.equal(diagnostics.if, "failure()");
   assert.ok(stage.steps.some((step) => step.run?.includes("node scripts/release.mjs --check ")));
   // Tags publish release-mode archives; other refs can only prepare snapshots.
   const seal = prepare.steps.find((step) => step.id === "seal").run;
@@ -85,9 +99,12 @@ test("release workflow defaults to preparation", () => {
     stage.steps.some(
       (step) =>
         step.uses?.startsWith("actions/download-artifact@") &&
-        step.with["run-id"] === "${{ inputs.preparation-run }}",
+        step.with["run-id"] === "${{ inputs.preparation-run }}" &&
+        step.with.name === "release-candidate-${{ steps.reviewed.outputs.attempt }}",
     ),
   );
+  const reviewed = stage.steps.find((step) => step.id === "reviewed");
+  assert.match(reviewed.run, /echo "attempt=\$attempt" >> "\$GITHUB_OUTPUT"/);
   const publish = stage.steps.at(-1);
   const command = publish.run;
   assert.match(command, /^npm stage publish \.local\/candidate\/react-native-roku\.tgz /m);

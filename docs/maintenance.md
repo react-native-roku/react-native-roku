@@ -203,9 +203,11 @@ To release:
 1. Tag the reviewed commit `v<version>` and dispatch `release.yml` on that tag
    with the inputs blank. The job runs `pnpm check` against one packed archive,
    checks its provenance, uploads the tarball and lane evidence as
-   `release-candidate`, and verifies a fresh download. On any other ref it packs
-   a snapshot that cannot be staged. Record the run ID, source commit and both
-   SHA-256 values from the run summary.
+   `release-candidate-<attempt>`, and verifies a fresh download of that upload
+   by its immutable artifact ID and SHA-256. On any other ref it packs a
+   snapshot that cannot be staged. Record the run ID, source commit and both
+   SHA-256 values from the run summary. If the job fails, its log ends with the
+   last lines of each failed lane.
 2. Build the device app from that archive and pass the device checks (the
    navigation journey and the [physical clipping check](qualification.md#physical-roku-clipping)).
 3. For a stable version (1.0 or later), `config/release.json` must have
