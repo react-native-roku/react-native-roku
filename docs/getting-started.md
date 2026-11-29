@@ -340,24 +340,11 @@ export default function App() {
   There are no slide transitions, swipe-back gestures or native headers; set
   `headerShown: false` and draw your own header, or use React Navigation's
   JavaScript header.
-- Focus is yours to place, as on react-native-tvos. Give the first control of
-  each screen `hasTVPreferredFocus`. To put focus back on the control that
-  opened a screen, remember it and focus it when the screen is shown again:
-
-  ```tsx
-  import { useCallback, useRef } from "react";
-  import { useFocusEffect } from "@react-navigation/native";
-
-  function Home({ navigation }) {
-    const opener = useRef<{ requestTVFocus(): void } | null>(null);
-    useFocusEffect(useCallback(() => opener.current?.requestTVFocus(), []));
-    return (
-      <Pressable ref={opener} onPress={() => navigation.navigate("Details", { id: 1 })}>
-        <Text>Open 1</Text>
-      </Pressable>
-    );
-  }
-  ```
+- Focus follows the screens as on tvOS and Android TV: when the focused
+  control's screen is hidden, focus goes to the top-left control of the new
+  screen, and when that screen closes it returns to the control that opened it.
+  `hasTVPreferredFocus` or `requestTVFocus()` (for example in `useFocusEffect`)
+  choose a different control, and win because they run first.
 
 - The theme's default background is light; pass `theme={DarkTheme}` or your
   own, as above.
@@ -562,6 +549,12 @@ starting with a letter. React Native's own templates already use such names.
 Most TV screens run unchanged. Checked on a Roku Ultra with an unmodified
 react-native-tvos screen installed with npm:
 
+- Focus starts somewhere even if no control asks for it, as on tvOS and
+  Android TV: the top-left control gets it. When the focused control is
+  unmounted, hidden or disabled, focus goes back to the control that last had
+  it and can take it again (the opener, after a screen closes), else the
+  top-left one. `hasTVPreferredFocus` and `requestTVFocus()` still decide
+  first; focus taken by Roku's keyboard dialog is left alone.
 - `View`, `Text`, `Image`, `ScrollView`, `FlatList` (including
   `onEndReached`), `Pressable`, the Touchables, `Modal`, `TextInput` (focus it
   and press Select to type, through Roku's keyboard dialog),

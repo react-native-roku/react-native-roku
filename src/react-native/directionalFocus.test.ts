@@ -181,7 +181,7 @@ it("leaves a terminal direction unhandled and never treats a release as navigati
   }
 });
 
-it("lets a shared input observer own a direction and refuses navigation from a retired source", async () => {
+it("lets a shared input observer own a direction and moves focus off a disabled source", async () => {
   const f = fixture();
   try {
     await f.render([tile("origin", 20, 100), tile("right", 100, 100)]);
@@ -191,8 +191,10 @@ it("lets a shared input observer own a direction and refuses navigation from a r
     expect(f.requests()).toEqual([]);
     release();
     await f.render([tile("origin", 20, 100, { disabled: true }), tile("right", 100, 100)]);
-    expect(f.input.dispatch({ key: "right", phase: "down" })).toBe(false);
-    expect(f.requests()).toEqual([]);
+    // As on tvOS and Android TV, a key with no usable focused control gives
+    // focus to one instead of being lost.
+    expect(f.input.dispatch({ key: "right", phase: "down" })).toBe(true);
+    expect(f.requests()).toEqual(["right"]);
   } finally {
     f.close();
   }

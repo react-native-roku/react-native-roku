@@ -76,6 +76,92 @@ export function createFocusRequests(context: FocusContext) {
   const deferred = new Set<() => void>();
   const guides = new Map<string, FocusGuide>();
   const enabled = (id: string) => options.input?.isTargetEnabled(id) === true;
+  /** Placements that recently had focus, newest last, for focus recovery. */
+  const recent: string[] = [];
+  const remember = (id: string) => {
+    if (recent[recent.length - 1] === id) return;
+    const index = recent.indexOf(id);
+    if (index >= 0) recent.splice(index, 1);
+    recent.push(id);
+    if (recent.length > 16) recent.shift();
+  };
+  /** A placed control that a focus request would be sent to now. */
+  const usable = (id: string) => {
+    if (!enabled(id)) return false;
+    const placement = committed.placements.get(id);
+    return (
+      placement !== undefined &&
+      placement.modalBlocked !== true &&
+      placement.visible !== false &&
+      placement.focusable !== false
+    );
+  };
+  /**
+   * Where focus goes when no usable control has it, as the tvOS and Android TV
+   * focus engines decide: the control that most recently had focus and can take
+   * it again (the opener, after a screen above it closes), else the top-left
+   * control.
+   */
+  const recoveryTarget = (): string | undefined => {
+    for (let index = recent.length - 1; index >= 0; index--)
+      if (usable(recent[index])) return recent[index];
+    let best: string | undefined,
+      top = Infinity,
+      left = Infinity;
+    for (const [id, placement] of committed.placements) {
+      const { x, y } = placement.global;
+      if ((y < top - 0.5 || (y <= top + 0.5 && x < left)) && usable(id)) {
+        best = id;
+        top = y;
+        left = x;
+      }
+    }
+    return best;
+  };
+  /**
+   * True when the application's own tree left focus nowhere usable: nothing has
+   * had focus yet, or the control that had it was unmounted, hidden or
+   * disabled. Native focus moving elsewhere (Roku's keyboard dialog, a system
+   * overlay) leaves the last control usable, so it is not a loss.
+   */
+  const focusLost = () => {
+    const input = options.input;
+    if (!input || lifetime.retired || input.focusRequestPending || deferred.size || !allowed())
+      return false;
+    const id = input.focusedID;
+    if (id && usable(id)) {
+      remember(id);
+      return false;
+    }
+    const last = id ?? recent[recent.length - 1];
+    return input.hasTargets && (last === undefined || !usable(last));
+  };
+  let recovery: { timer?: ReturnType<typeof setTimeout> } | undefined;
+  const cancelRecovery = () => {
+    clearTimeout(recovery?.timer);
+    recovery = undefined;
+  };
+  /** After a commit, once the application's effects had their turn to ask for focus. */
+  const scheduleRecovery = () => {
+    if (recovery || !focusLost()) return;
+    const attempt: { timer?: ReturnType<typeof setTimeout> } = {};
+    recovery = attempt;
+    void context.whenCommitted().then(
+      () => {
+        if (recovery !== attempt) return;
+        attempt.timer = setTimeout(() => {
+          if (recovery !== attempt) return;
+          recovery = undefined;
+          if (!focusLost()) return;
+          const target = recoveryTarget();
+          if (target) requestFocus(target, undefined, undefined, "imperative");
+        }, 0);
+      },
+      () => {
+        if (recovery === attempt) recovery = undefined;
+      },
+    );
+  };
   /** Whether `id` is `ancestor` or placed inside it. */
   const within = (id: string, ancestor: string) => {
     const seen = new Set<string>();
@@ -271,6 +357,7 @@ export function createFocusRequests(context: FocusContext) {
     /** Supersede every pending request, for input cancellation or suspension. */
     fence() {
       prefetch.cancel();
+      cancelRecovery();
       admitted = ++request;
       deferred.clear();
     },
@@ -280,6 +367,7 @@ export function createFocusRequests(context: FocusContext) {
     retryDeferred() {
       for (const submit of [...deferred]) submit();
       prefetch.schedule();
+      scheduleRecovery();
     },
     /** Development only: a commit is about to be published. When the device has
      * confirmed a move to a card without a title presentation and this commit
@@ -303,7 +391,15 @@ export function createFocusRequests(context: FocusContext) {
     /** Move focus in a direction from the input's navigation target. */
     navigate(direction: FocusDirection): boolean {
       const id = options.input?.navigationFocusID;
-      if (!id || !options.input?.isTargetEnabled(id)) return false;
+      if (!id || !options.input?.isTargetEnabled(id)) {
+        // No usable control has focus: a direction key gives it to one, as on
+        // tvOS and Android TV.
+        const target = recoveryTarget();
+        if (!target) return false;
+        requestFocus(target, undefined, undefined, "imperative");
+        return true;
+      }
+      remember(id);
       const { handled, target } = destination(id, direction);
       if (target) requestFocus(target, undefined, undefined, "directional");
       return handled;

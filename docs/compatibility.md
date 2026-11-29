@@ -977,8 +977,12 @@ arrival or native event-order guarantees.
 runs on the Roku adapters, and so do `@react-navigation/stack` 7.12.2 and
 `@react-navigation/bottom-tabs` 7.22.0. Host tests render a real container and
 native stack through the recording SceneGraph; the stack and the tabs were
-built into a packed consumer and driven on the host the same way. None of it
-has run on a Roku.
+built into a packed consumer and driven on the host the same way. On a Roku
+Ultra, an unmodified three-screen native-stack app (no `hasTVPreferredFocus`)
+started with focus on its first item; Select opened the next screen with focus
+on its first button, each Back popped one screen with focus back on the
+control that opened it, and Back on the first screen closed the channel. The
+JavaScript stack and tabs ran on the host only.
 
 What works:
 
@@ -1011,11 +1015,10 @@ What does not, or differs:
 - No `linking` deep links: a channel is launched with routes by the host, so
   `Linking.getInitialURL()` is `null` and `url` events never fire. The browser
   document title and history are not used.
-- Remote focus is not moved for the app. A control on the screen you leave
-  loses focus, and nothing on the screen you return to takes it again unless
-  it asks. Give the new screen's first control `hasTVPreferredFocus`, and
-  return focus to the opener with `useFocusEffect` (see
-  [Getting started](getting-started.md#react-navigation)).
+- Focus follows the screens through [focus recovery](#focus-recovery): the
+  new screen's top-left control gets it, and the opener gets it back. Use
+  `hasTVPreferredFocus` or `requestTVFocus()` in `useFocusEffect` to choose
+  another control.
 - The drawer navigator needs `react-native-reanimated`'s native engine and has
   not been tried.
 
@@ -1024,6 +1027,31 @@ The Roku build takes the React Native variants of three files in
 `useLinking`). The portable variants never listen for Back, and read `document`
 and `window.history`, which a channel does not have. Other `.native` files are
 not used: most import native modules that this package does not implement.
+
+## Focus recovery
+
+tvOS and Android TV always focus something: a react-native-tvos app that asks
+for no focus still starts with its first control focused, and focus leaves a
+control that disappears. The native root does the same. Shortly after a commit
+(after the application's effects, so their own focus requests come first), if
+no focus request is pending and the application's tree left focus nowhere
+usable, focus goes to:
+
+1. the control that most recently had focus and can take it again, or
+2. the top-left focusable control.
+
+"Nowhere usable" means nothing has had focus yet, or the control that had it
+was unmounted, hidden (`display: "none"`), disabled or blocked by a modal. Native
+focus moving elsewhere, such as to Roku's keyboard dialog or a system overlay,
+is not a loss: the last control is still usable, so recovery leaves it alone. A
+direction key that arrives while nothing usable has focus gives focus to the
+same control. Recovery costs two lookups per commit while focus is in place; it
+looks through placements only when focus is lost.
+
+On a Roku Ultra, a React Navigation app with no `hasTVPreferredFocus` started
+focused and kept focus across pushes and Backs (see [React
+Navigation](#react-navigation)), and typing in a `TextInput` through the
+keyboard dialog while the app re-rendered behind it kept the dialog focused.
 
 ## System state
 

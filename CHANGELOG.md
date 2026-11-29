@@ -51,6 +51,13 @@ sections below give each change in full.
 
 ### Added
 
+- Focus recovery, as on tvOS and Android TV: an app that asks for no focus
+  starts with its top-left control focused, and when the focused control is
+  unmounted, hidden or disabled, focus goes back to the control that last had
+  it and can take it again, else the top-left one. A React Navigation app with
+  no focus code keeps focus across screens and returns it to the opener on
+  Back. `hasTVPreferredFocus` and `requestTVFocus()` still decide first, and
+  focus taken by Roku's keyboard dialog is left alone.
 - `react-native-linear-gradient` and `react-native-fast-image` (and
   `@d11/react-native-fast-image`) imports work on Roku, through the native
   gradient and Image's Poster.
@@ -80,7 +87,8 @@ sections below give each change in full.
   them build; native transitions, native headers and touch gestures do not
   exist on a Roku. `TextInput.State` (`currentlyFocusedInput`,
   `focusTextInput`, `blurTextInput`) exists, which the JavaScript stack needs.
-  Host tests only; see [compatibility](docs/compatibility.md#react-navigation).
+  A native-stack app ran on a Roku Ultra; the JavaScript stack and tabs on the
+  host only. See [compatibility](docs/compatibility.md#react-navigation).
 - `Image` works with code written for react-native-tvos. `Image.getSize`,
   `getSizeWithHeaders`, `prefetch` and `resolveAssetSource` now do their job
   (the first three load the image on the device through a hidden Poster and

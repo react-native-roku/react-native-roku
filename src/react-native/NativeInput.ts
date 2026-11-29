@@ -169,6 +169,10 @@ export class NativeInput {
   get focusedID(): string | null {
     return this.focused;
   }
+  /** Whether any focusable target is registered. @internal */
+  get hasTargets(): boolean {
+    return this.targets.size > 0;
+  }
   /**
    * True while a focus request waits for the device to report native focus.
    * @internal
