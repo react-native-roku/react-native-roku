@@ -42,6 +42,9 @@ export interface TextDrawCommand {
   readonly text: string;
   readonly x: number;
   readonly y: number;
+  /** The measured width in bitmap pixels. The native raster draws the run's
+   * lines at a smaller font size if one of them is wider than this. */
+  readonly width?: number;
 }
 export interface TextRasterSpec {
   readonly width: number;

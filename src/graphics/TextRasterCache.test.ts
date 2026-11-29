@@ -177,38 +177,32 @@ it("draws unshadowed mixed-style runs natively as one image", async () => {
   lease.release();
 });
 
-it("places each word of an untracked line at its measured position, so a scaled bitmap font cannot overflow the line", () => {
-  // Hinted advances do not scale exactly: drawing a whole line at the bitmap's
-  // larger font size made it wider than its measured width, and the tail was cut.
+it("sends an untracked line whole with its measured width, so the native raster can keep it inside", () => {
+  // Hinted advances do not scale exactly: a line drawn at the bitmap's larger
+  // font size can be wider than its measured width. Splitting it into words at
+  // measured positions closed up the spaces; the native raster instead draws
+  // the run smaller when a line would overflow its width.
   const widths: Record<string, number> = { a: 10, b: 12, " ": 4 };
   const metrics = {
     lineHeight: 10,
     width: (value: string) =>
       Array.from(value).reduce((sum, char) => sum + (widths[char] ?? 10), 0),
   };
-  const spec = textRasterSpec({
-    width: 100,
-    height: 10,
-    style: { fontSize: 10, color: "white" },
-    layout: { text: "ab ba  a", lines: ["ab ba  a"], width: 100, height: 10 },
-    metrics,
-  });
-  expect(
-    spec.commands.map((command) => [command.text, command.x / spec.scale - spec.inset]),
-  ).toEqual([
-    ["ab", 0],
-    ["ba", 26],
-    ["a", 56],
-  ]);
-  // Right-to-left and single-word lines keep native shaping as one run.
-  for (const line of ["שלום עולם", "abba"]) {
-    const whole = textRasterSpec({
+  for (const line of ["ab ba  a", "שלום עולם"]) {
+    const spec = textRasterSpec({
       width: 100,
       height: 10,
       style: { fontSize: 10, color: "white" },
       layout: { text: line, lines: [line], width: 100, height: 10 },
       metrics,
     });
-    expect(whole.commands.map((command) => command.text)).toEqual([line]);
+    expect(spec.commands).toEqual([
+      {
+        text: line,
+        x: spec.inset * spec.scale,
+        y: spec.inset * spec.scale,
+        width: metrics.width(line) * spec.scale,
+      },
+    ]);
   }
 });

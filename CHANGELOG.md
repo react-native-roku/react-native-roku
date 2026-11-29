@@ -30,9 +30,12 @@
 - Square-cornered borders whose adjacent sides differ in colour are mitred
   at the corners, so CSS triangles (a zero-size View with one coloured
   border) draw as triangles instead of rectangles.
-- Shadowed and letter-spaced text places each word where the layout measured
-  it, so a long line no longer drifts past its measured width and loses its
-  tail.
+- A long line of shadowed text keeps its tail. The raster draws it with the
+  bitmap font at about twice the measured size, where hinted advances run
+  about 5% wider, so the line overflowed its width and was cut mid-word. Each
+  line now carries its measured width, and the native raster draws the text
+  at the largest smaller size where every line fits (at least 85%), with its
+  baselines in place.
 - `installWebRuntime` replaces and restores a global that is writable but
   not configurable (a classic script's top-level function) by assignment.
 

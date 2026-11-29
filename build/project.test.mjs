@@ -441,6 +441,15 @@ test("the text raster draws runs and their shadows in their colours and writes t
   assert.ok(draw.indexOf("drawTextShadow(") < draw.indexOf("drawTextRun(canvas.bitmap"));
   assert.match(task, /region\.setScaleMode\(1\)/);
   assert.match(task, /sigma = shadow\.radius \/ 2/);
+  // A run whose lines overflow their measured widths at the bitmap size is
+  // drawn smaller, with its baselines kept, before any shadow or ink.
+  const prepare = task.slice(task.indexOf("function prepareTextRun("));
+  assert.match(
+    prepare,
+    /return fitTextRun\(registry, families\[0\], font, textRun\.size, commands\)/,
+  );
+  assert.match(task, /font\.getOneLineWidth\(draw\.text, 100000\) > draw\.width \+ 0\.5/);
+  assert.match(task, /lowered = font\.getAscent\(\) - fitted\.getAscent\(\)/);
   // Both sides of the wire protocol name the same version.
   const native = Number(/function rasterProtocol\(\) as integer\n\s+return (\d+)/.exec(task)[1]);
   const script = readFileSync(resolve(packageRoot, "src/scene/SdkTextRasterTransport.ts"), "utf8");

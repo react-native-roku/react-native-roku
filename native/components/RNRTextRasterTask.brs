@@ -164,6 +164,7 @@ function prepareTextRun(textRun as object) as object
     for each draw in commands
         if type(draw) <> "roAssociativeArray" then return { error: "Invalid native text command" }
         if not isString(draw.text) or not isNumber(draw.x) or not isNumber(draw.y) then return { error: "Invalid native text command" }
+        if draw.width <> invalid and (not isNumber(draw.width) or draw.width < 0) then return { error: "Invalid native text command" }
     end for
     registry = m.fonts[textRun.font]
     if registry = invalid
@@ -181,7 +182,40 @@ function prepareTextRun(textRun as object) as object
     if textRun.layoutSize <> textRun.size then layoutFont = registry.getFont(families[0], textRun.layoutSize, false, false)
     if layoutFont = invalid then return { error: "Native raster font creation failed" }
     if Abs(layoutFont.getOneLineHeight() - textRun.layoutLineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
-    return { font: font, commands: commands }
+    return fitTextRun(registry, families[0], font, textRun.size, commands)
+end function
+
+' Hinted advances do not scale exactly: Inter at twice the measured size runs
+' about 5% wider than twice the measured width, so a line could overflow its
+' bitmap and lose its tail. When a line with a measured width is wider than it,
+' draw the whole run at the largest smaller size where every line fits (down to
+' 85%), with each baseline where the measured font put it.
+function fitTextRun(registry as object, family as string, font as object, size as dynamic, commands as object) as object
+    if textRunFits(font, commands) then return { font: font, commands: commands }
+    fitted = font
+    smallest = Int(size * 0.85 + 0.5)
+    candidate = Int(size) - 1
+    while candidate >= smallest and candidate >= 1
+        fitted = registry.getFont(family, candidate, false, false)
+        if fitted = invalid then return { error: "Native raster font creation failed" }
+        if textRunFits(fitted, commands) then exit while
+        candidate = candidate - 1
+    end while
+    lowered = font.getAscent() - fitted.getAscent()
+    moved = []
+    for each draw in commands
+        moved.push({ text: draw.text, x: draw.x, y: draw.y + lowered })
+    end for
+    return { font: fitted, commands: moved }
+end function
+
+function textRunFits(font as object, commands as object) as boolean
+    for each draw in commands
+        if draw.width <> invalid
+            if font.getOneLineWidth(draw.text, 100000) > draw.width + 0.5 then return false
+        end if
+    end for
+    return true
 end function
 
 ' Draws a prepared run. Returns {} or { error }.
