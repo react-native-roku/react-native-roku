@@ -85,6 +85,75 @@ describe("observed native focus and activation", () => {
     }
   });
 
+  it("replays queued directions when the requested focus is observed after the deadline", async () => {
+    // Roku Ultra trace: a menu had just remounted, so the JavaScript thread was
+    // busy. The first Down requested menu-watch, the second queued behind it,
+    // and the gainFocus observation arrived 536 ms later, after the 250 ms
+    // deadline had abandoned the request. The second Down was dropped.
+    vi.useFakeTimers();
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const input = new NativeInput();
+    const destinations: string[] = [];
+    const next: Record<string, string> = { home: "watch", watch: "expo", expo: "autoplay" };
+    for (const id of ["home", "watch", "expo", "autoplay"]) input.register(id, target());
+    input.bindNavigation(() => {
+      const to = next[input.focusedID!]!;
+      destinations.push(to);
+      input.requestFocus(to, "directional");
+      return true;
+    });
+    try {
+      input.observeFocus("home", true);
+      input.dispatch({ key: "down", phase: "down" });
+      input.dispatch({ key: "down", phase: "down" });
+      // The thread stays busy after the requesting turn: the deadline passes.
+      await vi.advanceTimersByTimeAsync(0);
+      now += 536;
+      await vi.advanceTimersByTimeAsync(250);
+      expect(destinations).toEqual(["watch"]);
+      // The observation that was waiting behind the timer arrives.
+      input.observeFocus("watch", true);
+      input.observeFocus("home", false);
+      expect(destinations).toEqual(["watch", "expo"]);
+      input.observeFocus("expo", true);
+      expect(input.focusedID).toBe("expo");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      input.dispose();
+      clock.mockRestore();
+    }
+  });
+
+  it("drops directions queued for a request that expired and landed elsewhere", async () => {
+    vi.useFakeTimers();
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const input = new NativeInput();
+    const destinations: string[] = [];
+    for (const id of ["home", "watch", "other"]) input.register(id, target());
+    input.bindNavigation(() => {
+      destinations.push("watch");
+      input.requestFocus("watch", "directional");
+      return true;
+    });
+    try {
+      input.observeFocus("home", true);
+      input.dispatch({ key: "down", phase: "down" });
+      input.dispatch({ key: "down", phase: "down" });
+      await vi.advanceTimersByTimeAsync(0);
+      now += 536;
+      await vi.advanceTimersByTimeAsync(250);
+      // Native focus went somewhere else; the queued Down must not replay later.
+      input.observeFocus("other", true);
+      input.observeFocus("watch", true);
+      expect(destinations).toEqual(["watch"]);
+    } finally {
+      input.dispose();
+      clock.mockRestore();
+    }
+  });
+
   it("requires an observed owner and activates once after key release", () => {
     const input = new NativeInput(),
       button = target();

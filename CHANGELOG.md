@@ -534,11 +534,13 @@ true` in `roku.config.json` turns it back on. On a Roku Ultra, Home pressed
 
 ### Fixes
 
-- A direction key pressed while a screen that has just mounted waits for its
-  first focus (`hasTVPreferredFocus`, or focus recovery) is kept and applied
-  once the device reports that focus, instead of being dropped. This is the
-  likely cause of the one failed round in 25 of the video soak on the Ultra,
-  where a Down pressed right after a player screen closed was lost.
+- Direction keys are no longer lost while the JavaScript thread is busy. A key
+  that waits for a focus move is replayed once the device reports the move,
+  also when the report arrives after the move's 250 ms deadline: on the Ultra,
+  right after a player screen closed and the menu remounted, the second of two
+  Downs was lost in 3 of 135 tries. A key pressed while a screen that has just
+  mounted waits for its first focus (`hasTVPreferredFocus`, or focus recovery)
+  is also kept and applied once that focus arrives.
 - `ScreenStack` no longer remounts the screens below the top one when a screen
   is pushed or popped, so they keep their state.
 - With React Navigation's JavaScript stack, the card below shows as soon as the

@@ -77,6 +77,16 @@ export class NativeInput {
   private recovery: { from: string | null } | null = null;
   private readonly queuedDirections: ({ key: NativeDirection; repeat: boolean } | QueuedSelect)[] =
     [];
+  /**
+   * Directions that waited for a request whose observation deadline passed. A
+   * busy JavaScript thread can run the deadline before an observation that is
+   * already queued; if the next observed focus is the requested control, they
+   * are replayed from it, and any other observation or request drops them.
+   */
+  private expired: {
+    id: string;
+    directions: { key: NativeDirection; repeat: boolean }[];
+  } | null = null;
   private queuedSelect: object | null = null;
   private selectDown = false;
   private blockedSelect = false;
@@ -115,6 +125,7 @@ export class NativeInput {
     )
       return;
     if (origin === "imperative") this.clearQueuedInput();
+    this.expired = null;
     this.clearFocusRequest();
     const from = this.navigationFocusID;
     let deadline = Infinity;
@@ -128,7 +139,11 @@ export class NativeInput {
         this.requestedFocus.timer = timer;
         return;
       }
+      const directions = this.queuedDirections.filter(
+        (entry): entry is { key: NativeDirection; repeat: boolean } => entry.key !== "select",
+      );
       this.abandonFocusRequest();
+      this.expired = directions.length ? { id, directions } : null;
       const recovery = this.recovery;
       sample?.(from, (observedID) => {
         if (this.recovery === recovery && this.active && !this.requestedFocus)
@@ -271,8 +286,11 @@ export class NativeInput {
       const current = (revision: number) =>
         !this.retired && this.focusRevision === revision && this.targets.get(id) === target;
       if (focused) {
+        const expired = this.expired;
+        this.expired = null;
         const isDirectional = this.requestedFocus?.origin === "directional";
         const acknowledgesRequest = this.requestedFocus?.id === id;
+        const landedExpired = expired?.id === id && this.requestedFocus === null;
         if (this.focused === id && this.requestedFocus && !acknowledgesRequest) return;
         if (acknowledgesRequest) this.clearFocusRequest();
         if (this.recovery && this.requestedFocus) {
@@ -296,8 +314,13 @@ export class NativeInput {
         // publish a newer observation. Their retired continuation owns neither.
         if (!current(revision) || this.focused !== id) return;
         target.focus(true);
-        // Keys that waited for this request move on from the control it focused.
+        // Keys that waited for this request move on from the control it focused,
+        // also when the request's deadline passed before this observation.
         if (acknowledgesRequest && current(revision)) acknowledgedRevision = revision;
+        else if (landedExpired && expired && current(revision)) {
+          this.queuedDirections.push(...expired.directions);
+          acknowledgedRevision = revision;
+        }
       } else if (this.focused === id) {
         const revision = ++this.focusRevision;
         this.cancelHeld(true);
@@ -594,6 +617,7 @@ export class NativeInput {
   }
   private clearQueuedInput(): void {
     this.queuedDirections.length = 0;
+    this.expired = null;
     this.blockedSelect ||= this.queuedSelect !== null;
     this.queuedSelect = null;
   }
