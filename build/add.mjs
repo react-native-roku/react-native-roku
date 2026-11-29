@@ -53,6 +53,16 @@ const pnpmBuilds = { "@roku-sdk/tooling": true, esbuild: true, "@parcel/watcher"
  * and React Native recommends hoisting with pnpm too). Returns what changed
  * and anything the user must still decide.
  */
+/** The lines of a top-level YAML block (`name:` and its indented entries). */
+function yamlBlock(text, name) {
+  const lines = text.split("\n"),
+    start = lines.findIndex((line) => new RegExp(`^${name}:\\s*$`).test(line));
+  if (start < 0) return undefined;
+  let end = start + 1;
+  while (end < lines.length && (lines[end].trim() === "" || /^\s/.test(lines[end]))) end++;
+  return { lines, start, end };
+}
+
 export function preparePnpmWorkspace(root) {
   const path = resolve(root, "pnpm-workspace.yaml");
   let text = existsSync(path) ? readFileSync(path, "utf8") : "";
@@ -65,28 +75,42 @@ export function preparePnpmWorkspace(root) {
     /^nodeLinker:\s*["']?([\w-]+)/m.exec(text)?.[1] ??
     /^node-linker\s*=\s*([\w-]+)/m.exec(npmrc)?.[1];
   if (!linker) {
-    text = `nodeLinker: hoisted\n${text}`;
+    // After a leading YAML document marker, so the setting stays in that document.
+    text = /^---[^\n]*\n/.test(text)
+      ? text.replace(/^---[^\n]*\n/, (marker) => `${marker}nodeLinker: hoisted\n`)
+      : `nodeLinker: hoisted\n${text}`;
     changes.push("nodeLinker: hoisted");
   } else if (linker !== "hoisted")
     notes.push(
       `This project sets pnpm's node linker to "${linker}". The Roku build needs a hoisted node_modules (nodeLinker: hoisted in pnpm-workspace.yaml, which React Native recommends for pnpm as well).`,
     );
-  const entries = Object.entries(pnpmBuilds).filter(
-    ([name]) => !new RegExp(`^\\s+["']?${name.replace(/[@/]/g, "\\$&")}["']?\\s*:`, "m").test(text),
+  // Only entries under allowBuilds count; the same names under catalog or
+  // overrides say nothing about install scripts.
+  const block = yamlBlock(text, "allowBuilds");
+  const declared = new Set(
+    block
+      ? block.lines
+          .slice(block.start + 1, block.end)
+          .map((line) => /^\s+["']?([^"':\s]+)["']?\s*:/.exec(line)?.[1])
+          .filter(Boolean)
+      : [],
   );
+  const entries = Object.entries(pnpmBuilds).filter(([name]) => !declared.has(name)),
+    inline = !block && /^allowBuilds:/m.test(text);
   if (entries.length) {
     const lines = entries.map(
       ([name, allowed]) => `  ${name.startsWith("@") ? JSON.stringify(name) : name}: ${allowed}`,
     );
-    if (/^allowBuilds:\s*$/m.test(text))
-      text = text.replace(/^allowBuilds:\s*$/m, (line) => `${line}\n${lines.join("\n")}`);
-    else if (/^allowBuilds:/m.test(text))
+    if (block) {
+      block.lines.splice(block.start + 1, 0, ...lines);
+      text = block.lines.join("\n");
+    } else if (inline)
+      // An inline map (allowBuilds: {...}) is left for the user to extend.
       notes.push(
         `Allow install scripts for ${entries.map(([name]) => name).join(", ")} in pnpm-workspace.yaml (allowBuilds).`,
       );
     else text += `${text && !text.endsWith("\n") ? "\n" : ""}allowBuilds:\n${lines.join("\n")}\n`;
-    if (!notes.some((note) => note.includes("allowBuilds")))
-      changes.push("allowBuilds for the Roku tooling");
+    if (!inline) changes.push("allowBuilds for the Roku tooling");
   }
   if (changes.length) writeFileSync(path, text);
   return { changes, notes };
@@ -260,6 +284,18 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
   };
 }
 
+/** The nearest ancestor directory (not `root`) that is a pnpm workspace root. */
+function enclosingWorkspace(root) {
+  for (let directory = dirname(resolve(root)); ; directory = dirname(directory)) {
+    if (
+      existsSync(resolve(directory, "pnpm-workspace.yaml")) ||
+      existsSync(resolve(directory, "pnpm-lock.yaml"))
+    )
+      return directory;
+    if (dirname(directory) === directory) return undefined;
+  }
+}
+
 /** Applies a plan from {@link planRokuAddition}. */
 export function addRokuToProject(root = process.cwd(), options = {}) {
   const plan = planRokuAddition(root, options);
@@ -282,7 +318,18 @@ export function addRokuToProject(root = process.cwd(), options = {}) {
         (existing && !existing.endsWith("\n") ? "\n" : "") +
         `\n# react-native-roku build output\n${missing.join("\n")}\n`,
     );
-  const pnpm = plan.manager === "pnpm" ? preparePnpmWorkspace(root) : { changes: [], notes: [] };
+  const workspace = enclosingWorkspace(root);
+  const pnpm =
+    plan.manager !== "pnpm"
+      ? { changes: [], notes: [] }
+      : workspace
+        ? {
+            changes: [],
+            notes: [
+              `This app is inside the pnpm workspace at ${workspace}. Set nodeLinker: hoisted there and allow install scripts for ${Object.keys(pnpmBuilds).join(", ")} (allowBuilds) in its pnpm-workspace.yaml.`,
+            ],
+          }
+        : preparePnpmWorkspace(root);
   return { ...plan, notes: [...plan.notes, ...pnpm.notes], pnpm: pnpm.changes, ignored: missing };
 }
 

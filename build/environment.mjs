@@ -130,24 +130,29 @@ export function installedPackage(root, name) {
   if (!path) throw Error(`Cannot locate ${name}`);
   return JSON.parse(readFileSync(path));
 }
-/** The package manager a project uses: its packageManager field, else its lockfile, else pnpm. */
+/** The package manager a project uses: the nearest packageManager field or lockfile,
+ * looking up from the app to its workspace root, else pnpm. */
 export function projectPackageManager(root = process.cwd()) {
-  try {
-    const declared = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).packageManager;
-    const name = typeof declared === "string" ? declared.split("@")[0] : undefined;
-    if (["pnpm", "npm", "yarn", "bun"].includes(name)) return name;
-  } catch {
-    // No readable manifest: fall back to lockfiles.
+  for (let directory = resolve(root); ; directory = dirname(directory)) {
+    try {
+      const declared = JSON.parse(
+        readFileSync(resolve(directory, "package.json"), "utf8"),
+      ).packageManager;
+      const name = typeof declared === "string" ? declared.split("@")[0] : undefined;
+      if (["pnpm", "npm", "yarn", "bun"].includes(name)) return name;
+    } catch {
+      // No readable manifest here: lockfiles still say.
+    }
+    for (const [file, name] of [
+      ["pnpm-lock.yaml", "pnpm"],
+      ["yarn.lock", "yarn"],
+      ["bun.lock", "bun"],
+      ["bun.lockb", "bun"],
+      ["package-lock.json", "npm"],
+    ])
+      if (existsSync(resolve(directory, file))) return name;
+    if (dirname(directory) === directory) return "pnpm";
   }
-  for (const [file, name] of [
-    ["pnpm-lock.yaml", "pnpm"],
-    ["yarn.lock", "yarn"],
-    ["bun.lock", "bun"],
-    ["bun.lockb", "bun"],
-    ["package-lock.json", "npm"],
-  ])
-    if (existsSync(resolve(root, file))) return name;
-  return "pnpm";
 }
 
 export function doctorEnvironment(root = process.cwd(), { browser = true } = {}) {
@@ -204,7 +209,13 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
     });
   check("node_modules layout", () => {
     // The SDK build resolves its own dependencies from the app root.
-    if (!existsSync(resolve(root, "node_modules/@roku-sdk/interfaces/package.json")))
+    let reachable = true;
+    try {
+      installedPackage(root, "@roku-sdk/interfaces");
+    } catch {
+      reachable = false;
+    }
+    if (!reachable)
       throw Error(
         "The Roku SDK's own packages are not installed at the app root. With pnpm, set nodeLinker: hoisted in pnpm-workspace.yaml and install again.",
       );

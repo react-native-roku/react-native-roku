@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { addRokuToProject, nextSteps, planRokuAddition, preparePnpmWorkspace } from "./add.mjs";
@@ -190,4 +190,46 @@ test("add prepares pnpm's workspace for the Roku build without overriding a chos
   assert.deepEqual(chosen.changes, ["allowBuilds for the Roku tooling"]);
   assert.match(chosen.notes.join("\n"), /node linker to "isolated"/);
   assert.doesNotMatch(readFileSync(join(isolated, "pnpm-workspace.yaml"), "utf8"), /nodeLinker/);
+});
+
+test("add reads only allowBuilds entries, keeps a YAML document marker, and respects a monorepo", (t) => {
+  const listed = app({
+    "package.json": { name: "x" },
+    "pnpm-workspace.yaml":
+      '---\ncatalog:\n  esbuild: ^0.25.0\noverrides:\n  "@roku-sdk/tooling": 2.19.1\n',
+  });
+  const monorepo = app({
+    "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+    "pnpm-lock.yaml": "",
+    "apps/tv/package.json": { name: "tv" },
+    "apps/tv/App.tsx": "export default () => null;",
+  });
+  const npmMonorepo = app({
+    "package-lock.json": "{}",
+    "package.json": { name: "root", workspaces: ["apps/*"] },
+    "apps/tv/package.json": { name: "tv" },
+    "apps/tv/App.tsx": "export default () => null;",
+  });
+  t.after(() => {
+    for (const root of [listed, monorepo, npmMonorepo])
+      rmSync(root, { recursive: true, force: true });
+  });
+  assert.deepEqual(preparePnpmWorkspace(listed).changes, [
+    "nodeLinker: hoisted",
+    "allowBuilds for the Roku tooling",
+  ]);
+  assert.equal(
+    readFileSync(join(listed, "pnpm-workspace.yaml"), "utf8"),
+    '---\nnodeLinker: hoisted\ncatalog:\n  esbuild: ^0.25.0\noverrides:\n  "@roku-sdk/tooling": 2.19.1\nallowBuilds:\n  "@roku-sdk/tooling": true\n  esbuild: true\n  "@parcel/watcher": false\n',
+  );
+  const inside = addRokuToProject(join(monorepo, "apps/tv"), { packageSpecifier: "x" });
+  assert.equal(inside.manager, "pnpm");
+  assert.match(
+    inside.notes.join("\n"),
+    /inside the pnpm workspace at .*Set nodeLinker: hoisted there/,
+  );
+  assert.equal(existsSync(join(monorepo, "apps/tv/pnpm-workspace.yaml")), false);
+  const npmApp = addRokuToProject(join(npmMonorepo, "apps/tv"), { packageSpecifier: "x" });
+  assert.equal(npmApp.manager, "npm");
+  assert.equal(existsSync(join(npmMonorepo, "apps/tv/pnpm-workspace.yaml")), false);
 });

@@ -116,3 +116,19 @@ test("a newer Node major runs with a warning instead of a refusal", () => {
   assert.equal(newerNode("24.18.1"), false);
   assert.equal(newerNode("22.12.0"), false);
 });
+
+test("an SDK package in a workspace root's node_modules is reachable from the app", () => {
+  const root = mkdtempSync(join(tmpdir(), "roku-hoisted-"));
+  try {
+    mkdirSync(join(root, "node_modules/@roku-sdk/interfaces"), { recursive: true });
+    writeFileSync(
+      join(root, "node_modules/@roku-sdk/interfaces/package.json"),
+      JSON.stringify({ name: "@roku-sdk/interfaces", version: "2.19.1" }),
+    );
+    mkdirSync(join(root, "apps/tv"), { recursive: true });
+    writeFileSync(join(root, "apps/tv/package.json"), "{}");
+    assert.equal(installedPackage(join(root, "apps/tv"), "@roku-sdk/interfaces").version, "2.19.1");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
