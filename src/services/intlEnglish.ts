@@ -8,6 +8,7 @@ import "@formatjs/intl-numberformat/locale-data/en.js";
 import "@formatjs/intl-datetimeformat/polyfill.js";
 import { shouldPolyfill as shouldPolyfillCollator } from "@formatjs/intl-collator/should-polyfill.js";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { addTimeZoneDataLazily } from "./intlTimeZoneData";
 
 // Upstream locale modules decode data before checking native support. Load
 // those tables only when the selected formatter needs them.
@@ -16,7 +17,7 @@ const dateTimeFormat = Intl.DateTimeFormat as typeof Intl.DateTimeFormat & {
 };
 if (typeof dateTimeFormat.__addLocaleData === "function") {
   require("@formatjs/intl-datetimeformat/locale-data/en.js");
-  require("@formatjs/intl-datetimeformat/add-golden-tz.js");
+  addTimeZoneDataLazily(() => require("@formatjs/intl-datetimeformat/add-golden-tz.js"));
 }
 if (shouldPolyfillCollator()) {
   // Keep the complete pinned collation data off the boot path until a caller
@@ -54,6 +55,7 @@ export function configureIntlTimeZone(timeZone?: string): {
 } {
   const formatter = Intl.DateTimeFormat as typeof Intl.DateTimeFormat & {
     __setDefaultTimeZone?: (zone: string) => void;
+    getDefaultTimeZone?: () => string;
   };
   if (typeof formatter.__setDefaultTimeZone !== "function")
     return { source: "native", timeZone: new formatter().resolvedOptions().timeZone };
@@ -63,9 +65,14 @@ export function configureIntlTimeZone(timeZone?: string): {
       "Intl requires an observed device time zone before application startup",
     );
   const zone = timeZones[timeZone.trim()] ?? timeZone.trim();
-  // Validate before changing the process default so a rejected observation cannot
-  // corrupt existing formatting. The constructor also canonicalizes aliases.
-  const canonical = new formatter("en", { timeZone: zone }).resolvedOptions().timeZone;
-  formatter.__setDefaultTimeZone(canonical);
+  // FormatJS validates and canonicalizes the zone (aliases included) before it
+  // changes the process default, so a rejected observation cannot corrupt
+  // existing formatting. Constructing a formatter here would also parse every
+  // English date pattern (2.5 s on a Roku Ultra) before the application starts.
+  formatter.__setDefaultTimeZone(zone);
+  const canonical =
+    typeof formatter.getDefaultTimeZone === "function"
+      ? formatter.getDefaultTimeZone()
+      : new formatter().resolvedOptions().timeZone;
   return { source: "polyfill", timeZone: canonical };
 }

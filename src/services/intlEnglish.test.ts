@@ -65,13 +65,20 @@ it("fills a missing Intl runtime with actual number, calendar, collation and obs
   const result = runInNewContext(`globalThis.Intl=undefined;${code};
     let missing=false;try{RuntimeIntl.configureIntlTimeZone();}catch(e){missing=e.code==="C23_TIME_ZONE";}
     const configured=RuntimeIntl.configureIntlTimeZone("US/Eastern");
+    const zones=Intl.DateTimeFormat.tzData;
+    const lazyBeforeFormatting=["America/New_York","Europe/Paris"].every(zone=>typeof Object.getOwnPropertyDescriptor(zones,zone).get==="function");
     const clock=d=>new Intl.DateTimeFormat("en-US",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(d));
     const before=new Intl.DateTimeFormat().resolvedOptions().timeZone;
     let rejected=false;try{RuntimeIntl.configureIntlTimeZone("invalid/time-zone");}catch(e){rejected=e instanceof RangeError;}
-    [missing,configured.source,new Intl.NumberFormat("en-US",{maximumFractionDigits:1}).format(1234.5),new Intl.NumberFormat("en",{style:"currency",currency:"USD"}).format(12.5),new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}).format(12500),new Intl.DateTimeFormat("en",{month:"long",timeZone:"UTC"}).format(new Date("2026-11-06T12:00:00Z")),new Intl.Collator("en",{numeric:true,sensitivity:"base"}).compare("item2","item10")<0,clock("2026-03-08T06:59:00Z"),clock("2026-03-08T07:01:00Z"),new Date("2026-03-08T07:01:00Z").toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"}),rejected,new Intl.DateTimeFormat().resolvedOptions().timeZone===before];`);
+    const decodedAfterFormatting=clock(0)&&"value" in Object.getOwnPropertyDescriptor(zones,"America/New_York")&&typeof Object.getOwnPropertyDescriptor(zones,"Europe/Paris").get==="function";
+    [missing,configured.source,configured.timeZone,lazyBeforeFormatting,decodedAfterFormatting,Object.keys(zones).length>200,new Intl.NumberFormat("en-US",{maximumFractionDigits:1}).format(1234.5),new Intl.NumberFormat("en",{style:"currency",currency:"USD"}).format(12.5),new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}).format(12500),new Intl.DateTimeFormat("en",{month:"long",timeZone:"UTC"}).format(new Date("2026-11-06T12:00:00Z")),new Intl.Collator("en",{numeric:true,sensitivity:"base"}).compare("item2","item10")<0,clock("2026-03-08T06:59:00Z"),clock("2026-03-08T07:01:00Z"),new Date("2026-03-08T07:01:00Z").toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"}),rejected,new Intl.DateTimeFormat().resolvedOptions().timeZone===before];`);
   expect(Array.from(result)).toEqual([
     true,
     "polyfill",
+    "America/New_York",
+    true,
+    true,
+    true,
     "1,234.5",
     "$12.50",
     "12.5K",
