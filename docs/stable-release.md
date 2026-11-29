@@ -7,12 +7,19 @@ workflow and publication stay with the owner; nothing here has been published.
 
 ## Evidence on the release candidate
 
-Tag `v1.0.0-rc.2`, November 29, 2026. It is `v1.0.0-rc.1` plus the text
-raster fix, the release check that covers it, and fixes to the release
-workflow (see the changelog). Device results are from one Roku Ultra 4850X on
+Tag `v1.0.0-rc.3`, November 29, 2026. It is `v1.0.0-rc.2` plus text drawn,
+shadowed and encoded on the device, and the release check that covers it;
+rc.2 was `v1.0.0-rc.1` plus the text raster fix and release workflow fixes
+(see the changelog). Device results are from one Roku Ultra 4850X on
 Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
 [release candidate record](../benchmarks/navigation/results/2026-11-29-release-candidate/README.md).
 
+- **Native text drawing (rc.3).** Letter-spaced and shadowed text no longer
+  crosses to JavaScript: the device draws it, blurs any shadow and writes the
+  PNG. With Player's fixture build on the Ultra, the first detail page opened
+  in 2.8 s instead of 37 s and `AppLaunchComplete` came at 33 s instead of
+  66 s; its screens match rc.2's. The settings journey also waits for a
+  shadowed line now.
 - **Text raster (rc.2).** Player's TV app did not start on the Roku with
   rc.1: its letter-spaced text goes through the device's text raster, whose
   alpha readback took 74 s for one mask, past the 20 s deadline. rc.2 sends
@@ -24,14 +31,14 @@ Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
 - **Release archive.** Every device check that
   `scripts/write-device-evidence.mjs` requires runs on the exact archive that
   the release workflow made from the tag: the device smoke test, the image,
-  settings (with its letter-spaced raster line), saved-settings and catalog
+  settings (with its letter-spaced and shadowed raster lines), saved-settings and catalog
   journeys (untraced) and the physical clipping check (24 corner
   observations). A local pack of the tag is byte-identical once unpacked but
   compresses differently, so the checks run on the workflow's archive. `release-evidence/device.json`
   names the archive's SHA-256 and the results; the archive records the tagged
   commit, so they cannot be written into this page.
 - **Host checks.** `pnpm check` passes on the tagged commit (format, types,
-  1,887 unit tests, 238 build tests, the navigation suites and every packed
+  1,890 unit tests, 240 build tests, the navigation suites and every packed
   qualification lane). The API check classifies 76 exports: 16 stable, 42
   experimental and 18 internal.
 - **Residency soak** (`af235da`): 600 rounds of catalog navigation, 14,400

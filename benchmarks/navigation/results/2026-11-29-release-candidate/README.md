@@ -1,4 +1,4 @@
-# Release candidates 1.0.0-rc.1 and 1.0.0-rc.2, November 29, 2026
+# Release candidates 1.0.0-rc.1, rc.2 and rc.3, November 29, 2026
 
 Roku Ultra 4850X, Roku OS 16.0.4, SDK 2.19.1. Branch `release/1.0`. Raw results
 are outside the repository, in `.local/release-1.0-20261129/` of the
@@ -17,9 +17,40 @@ adds only the fixes named; the tag has the same runtime code as `e0ac3ce`.
 | `v1.0.0-rc.1` | the version, the changelog date, these docs, and fixes to the release and fixture scripts (no runtime change)                             | the device checks of the release archive, `pnpm check`                            |
 | `aa3ff3f`     | the text raster fix (rc.2)                                                                                                                | Player's fixture build by hand, the settings journey A/B                          |
 | `v1.0.0-rc.2` | the settings fixture's raster line, the release workflow fixes, the version and these docs                                                | the device checks of the release archive, `pnpm check`                            |
+| `ded17a2`     | native text drawing: runs, shadows and the PNG on the device (rc.3)                                                                       | Player's fixture build, timed and compared with rc.2                              |
+| `v1.0.0-rc.3` | the settings fixture's shadowed line, the version and these docs                                                                          | the device checks of the release archive, `pnpm check`                            |
 
 The [release archive](#release-archive) section lists the checks the release
 needs; they ran on the exact archive the release workflow packed from each tag.
+
+## Native text drawing (rc.3)
+
+With rc.2 Player's fixture build started, but slowly. Timing prints in the
+raster task showed that native work was small: about 11 requests at startup,
+0.1–0.15 s each. The time went to JavaScript between requests: copying each
+bitmap's RGBA, colouring it, blurring its shadow (Player's titles and
+descriptions carry radius 4–8 shadows) and encoding a PNG. After the detail
+page's 1080×388 title mask came back, the next request waited 24 s.
+
+rc.3 adds a native `draw` operation that takes the text's runs with their
+fonts, colours and shadows, draws the shadows on their own layer, blurs it
+with bilinear halvings and doublings, draws the ink over it and writes the
+PNG. Measured on the Ultra with Player's fixture build (patched with the same
+native code and JavaScript):
+
+| Measure                                        |   rc.2 | native drawing |
+| ---------------------------------------------- | -----: | -------------: |
+| `AppLaunchComplete`                            | 66.1 s |         33.5 s |
+| first detail page, cold (Select to its labels) | 37.0 s |          2.8 s |
+| one shadowed 1080×388 title                    |  ~24 s |         0.24 s |
+
+Screens match rc.2: on the home hero and the detail title the mean luminance
+difference of the screenshots is 0.75–3.4 of 255, at glyph edges and within
+JPEG noise. On the lighter settings fixture an early version drew shadows
+too light, because the device's blend ignores destination alpha; the canvas
+is now cleared to the shadow's RGB, and the shadowed line's mean luminance
+matches rc.2 (59.0 against 59.5). The rest of Player's startup is its own
+JavaScript, not the raster.
 
 ## Text raster fix (rc.2)
 
@@ -216,13 +247,14 @@ Each fix has a host test that failed first.
 ## Release archive
 
 The checks the release needs run on the exact archive that the release
-workflow made from the tag (`v1.0.0-rc.1`, then `v1.0.0-rc.2`; see
+workflow made from the tag (`v1.0.0-rc.1`, `v1.0.0-rc.2`, then `v1.0.0-rc.3`; see
 [maintenance](../../../../docs/maintenance.md#versions-and-releases)), each
 from a build of that archive made with `benchmarks/consumers/prepare.mjs`:
 
 - the device smoke test (the clipping screen: launch, two Selects, its text
   and a screenshot, no console errors, the device restored);
-- the image, settings (for rc.2, with its letter-spaced raster line),
+- the image, settings (from rc.2 with a letter-spaced raster line, from rc.3
+  also a shadowed one),
   saved-settings and catalog journeys, untraced;
 - the physical clipping check, 24 corner observations.
 
@@ -235,8 +267,8 @@ release notes, not here.
 
 ## Host checks
 
-`pnpm check` passes on the tagged commit: format, types, 1,887 unit tests (one
-skipped), 238 build tests, the package, the compatibility registry,
+`pnpm check` passes on the tagged commit: format, types, 1,890 unit tests (one
+skipped), 240 build tests, the package, the compatibility registry,
 independence, 32 navigation tests, and the packed consumer, SDK, development,
 Metro, Metro development and fast refresh lanes on one packed archive. The API
 check classifies 76 exports: 16 stable, 42 experimental and 18 internal.
