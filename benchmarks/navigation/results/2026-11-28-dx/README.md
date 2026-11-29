@@ -60,17 +60,22 @@ package was not called on the device).
 Each pass ran the device gates, cold starts of both starters, the HLS and MP4
 video journey and the focus A/B (shelf eight launches, holdout four, C B B C):
 
-| Pass | Candidate                                | Gates       | Deep route | Video  | Frozen launches |
-| ---- | ---------------------------------------- | ----------- | ---------- | ------ | --------------- |
-| 1    | the new APIs, no `sideEffects`           | 4/4         | passed     | 32/32  | 0 of 24         |
-| 2    | with `sideEffects` and the Image API     | smoke only¹ | passed     | 32/32  | 0 of 24         |
-| 3    | final (`1a2b28f`)                        | 4/4         | passed     | 32/32  | 0 of 24         |
-| 4    | libraries and focus recovery (`226e5e7`) | 4/4         | passed     | 32/32² | 0 of 24         |
+| Pass | Candidate                                      | Gates       | Deep route | Video  | Frozen launches |
+| ---- | ---------------------------------------------- | ----------- | ---------- | ------ | --------------- |
+| 1    | the new APIs, no `sideEffects`                 | 4/4         | passed     | 32/32  | 0 of 24         |
+| 2    | with `sideEffects` and the Image API           | smoke only¹ | passed     | 32/32  | 0 of 24         |
+| 3    | final (`1a2b28f`)                              | 4/4         | passed     | 32/32  | 0 of 24         |
+| 4    | libraries and focus recovery (`226e5e7`)       | 4/4         | passed     | 32/32² | 0 of 24         |
+| 5    | review fixes (`5866f9b`), gates and video only | 4/4         | —          | 32/32  | —               |
 
 ¹ The image, settings and storage gates refused to start: Roku's Home screen,
 where the lab rests between runs, was playing preview video, which the lab took
 for an app's media session. `lab.mjs` now checks media only when a channel is in
 front (`5a6acf3`); pass 3 ran the gates on the final candidate.
+
+Pass 5 reran the gates and the video journey after the last review's fixes;
+the unmodified React Navigation app then started focused, refocused each
+opener on Back and closed from Home on the same build.
 
 ² The first video run refused to start: Home was playing preview video, which
 the video journey also took for another app's session. It now checks as
