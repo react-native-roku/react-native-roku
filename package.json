@@ -172,6 +172,18 @@
       "types": "./dist/types/services/localize.d.ts",
       "default": "./src/services/localize.ts"
     },
+    "./expo-device": {
+      "types": "./dist/types/services/expoDevice.d.ts",
+      "default": "./src/services/expoDevice.ts"
+    },
+    "./expo-application": {
+      "types": "./dist/types/services/expoApplication.d.ts",
+      "default": "./src/services/expoApplication.ts"
+    },
+    "./expo-localization": {
+      "types": "./dist/types/services/expoLocalization.d.ts",
+      "default": "./src/services/expoLocalization.ts"
+    },
     "./expo-constants": {
       "types": "./dist/types/services/expoConstants.d.ts",
       "default": "./src/services/expoConstants.ts"

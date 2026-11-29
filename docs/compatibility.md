@@ -399,6 +399,20 @@ startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 `react-native-localize` giving `en-US` and `US/Eastern` and
 `react-native-config` the `.env` values.
 
+## Expo device, application and localization
+
+`expo-device`, `expo-application` and `expo-localization` read the same device
+description as `react-native-device-info` and `react-native-localize`. Their
+constants are read when the module loads, which in a Roku app is after the
+native root exists. `expo-device` reports `deviceType: DeviceType.TV`, the
+model name and number, `Roku OS` and its version; memory, year class and CPU
+facts are `null` and `getUptimeAsync` rejects with `C03_EXPO_DEVICE`.
+`expo-application` reports the channel's title, ID (`dev` when sideloaded) and
+`major.minor.build` version; install times and the referrer reject with
+`C03_EXPO_APPLICATION`. `expo-localization` returns one locale (with currency,
+separators, text direction, measurement system and temperature unit) and one
+Gregorian calendar in the device's time zone.
+
 ## Locale through react-native-localize
 
 `react-native-localize` resolves to `react-native-roku/localize`. `getLocales()`

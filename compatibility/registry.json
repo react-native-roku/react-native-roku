@@ -408,6 +408,10 @@
     "react-native-localize-subset": {
       "tests": ["src/services/localize.test.ts"],
       "scope": "One locale from the device's currentLocale and country, the system time zone, and conventions from a small country and language table."
+    },
+    "expo-device-modules-subset": {
+      "tests": ["src/services/expoModules.test.ts"],
+      "scope": "Device, channel and locale facts read from the SDK host when the module loads."
     }
   },
   "modules": {
@@ -5220,6 +5224,294 @@
           "props": [],
           "openProps": false,
           "status": "partial"
+        }
+      }
+    },
+    "expo-device": {
+      "adapter": "react-native-roku/expo-device",
+      "source": "src/services/expoDevice.ts",
+      "version": "58.0.5",
+      "limitations": "Bounded adapter contract: model, Roku OS version and device type TV are real; memory, year class and CPU facts are null and uptime rejects.",
+      "contracts": ["expo-device-modules-subset"],
+      "device": "pending",
+      "exports": {
+        "brand": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "designName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "deviceName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "deviceType": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "DeviceType": {
+          "members": ["DESKTOP", "PHONE", "TABLET", "TV", "UNKNOWN"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "deviceYearClass": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getDeviceTypeAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getMaxMemoryAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getPlatformFeaturesAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getUptimeAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "hasPlatformFeatureAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isDevice": {
+          "members": ["valueOf"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isRootedExperimentalAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isSideLoadingEnabledAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "manufacturer": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "modelId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "modelName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "osBuildFingerprint": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "osBuildId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "osInternalBuildId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "osName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "osVersion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "platformApiLevel": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "productName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "supportedCpuArchitectures": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "totalMemory": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        }
+      }
+    },
+    "expo-application": {
+      "adapter": "react-native-roku/expo-application",
+      "source": "src/services/expoApplication.ts",
+      "version": "58.1.2",
+      "limitations": "Bounded adapter contract: the channel's title, ID and manifest version are real; install times and referrer reject.",
+      "contracts": ["expo-device-modules-subset"],
+      "device": "pending",
+      "exports": {
+        "applicationId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "applicationName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ApplicationReleaseType": {
+          "members": ["AD_HOC", "APP_STORE", "DEVELOPMENT", "ENTERPRISE", "SIMULATOR", "UNKNOWN"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "getAndroidId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getApplicationReleaseTypeAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getInstallationTimeAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getInstallReferrerAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getIosIdForVendorAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getLastUpdateTimeAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "nativeApplicationVersion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "nativeBuildVersion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo-localization": {
+      "adapter": "react-native-roku/expo-localization",
+      "source": "src/services/expoLocalization.ts",
+      "version": "58.0.5",
+      "limitations": "Bounded adapter contract: one locale and one Gregorian calendar from the device's locale, country and time zone, with conventions from a small table.",
+      "contracts": ["expo-device-modules-subset"],
+      "device": "pending",
+      "exports": {
+        "CalendarIdentifier": {
+          "members": ["GREGORIAN"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "getCalendars": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getLocales": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useCalendars": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useLocales": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Weekday": {
+          "members": ["FRIDAY", "MONDAY", "SATURDAY", "SUNDAY", "THURSDAY", "TUESDAY", "WEDNESDAY"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
         }
       }
     }

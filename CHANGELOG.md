@@ -51,6 +51,8 @@ sections below give each change in full.
 
 ### Added
 
+- `expo-device`, `expo-application` and `expo-localization` report the Roku,
+  the channel and the locale, for Expo apps.
 - `import Config from "react-native-config"` works: the Roku build reads the
   app's `.env` (or `ENVFILE`) when it bundles, as the library does elsewhere.
 - `react-native-localize` reports the Roku's locale, country and time zone,

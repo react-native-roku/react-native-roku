@@ -618,6 +618,9 @@ What differs:
   `.env` (or the file `ENVFILE` names when you build), read at build time as
   the library does on other platforms. The values are in the built channel, so
   keep secrets out of it there too.
+- Expo apps get the same facts through `expo-device` (`deviceType` is
+  `DeviceType.TV`), `expo-application` (the channel's title, ID and version)
+  and `expo-localization` (one locale and one calendar).
 - `react-native-localize` reports the Roku's locale (`en-US` from Roku's
   `en_US`), country and time zone, so `i18next` and similar setups pick the
   right language; Roku has one locale, so `getLocales()` has one entry.

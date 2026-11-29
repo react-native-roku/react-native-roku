@@ -32,7 +32,10 @@
       "react-native-fast-image": ["./dist/types/react-native/fastImage.d.ts"],
       "@d11/react-native-fast-image": ["./dist/types/react-native/fastImage.d.ts"],
       "react-native-device-info": ["./dist/types/services/deviceInfo.d.ts"],
-      "react-native-localize": ["./dist/types/services/localize.d.ts"]
+      "react-native-localize": ["./dist/types/services/localize.d.ts"],
+      "expo-device": ["./dist/types/services/expoDevice.d.ts"],
+      "expo-application": ["./dist/types/services/expoApplication.d.ts"],
+      "expo-localization": ["./dist/types/services/expoLocalization.d.ts"]
     }
   }
 }
