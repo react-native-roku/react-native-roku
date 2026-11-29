@@ -206,17 +206,18 @@ it("retains inline layout and remeasures a nested font change without new Yoga n
     return [...scene.nodes.values()].find((node) => node.fields.id === "mixed")!;
   };
   try {
+    // The native label is the measured width plus one spare pixel per run.
     const first = await render(1, "medium");
-    expect(first.fields.width).toBe(21);
+    expect(first.fields.width).toBe(21 + 2);
     const nodes = nodeCounter(),
       calculate = solveCounter();
 
     const unchanged = await render(0.8, "medium");
-    expect(unchanged.fields.width).toBe(21);
+    expect(unchanged.fields.width).toBe(21 + 2);
     expect(calculate.calls).toBe(0);
 
     const widened = await render(0.8, "wide");
-    expect(widened.fields.width).toBe(27);
+    expect(widened.fields.width).toBe(27 + 2);
     expect(widened.fields.drawingStyles).toMatchObject({ s0: { fontUri: "fixture:/wide.ttf" } });
     expect(nodes.created).toBe(0);
   } finally {
