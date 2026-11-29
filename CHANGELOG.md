@@ -51,6 +51,9 @@ sections below give each change in full.
 
 ### Added
 
+- `expo-video` works: `useVideoPlayer`, `VideoView` and the player's methods
+  and events play through Roku's Video node, with `useEvent` and
+  `useEventListener` from a small `expo` module. Checked on a Roku Ultra.
 - `expo-device`, `expo-application` and `expo-localization` report the Roku,
   the channel and the locale, for Expo apps.
 - `import Config from "react-native-config"` works: the Roku build reads the

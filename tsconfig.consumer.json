@@ -35,7 +35,9 @@
       "react-native-localize": ["./dist/types/services/localize.d.ts"],
       "expo-device": ["./dist/types/services/expoDevice.d.ts"],
       "expo-application": ["./dist/types/services/expoApplication.d.ts"],
-      "expo-localization": ["./dist/types/services/expoLocalization.d.ts"]
+      "expo-localization": ["./dist/types/services/expoLocalization.d.ts"],
+      "expo": ["./dist/types/services/expoCore.d.ts"],
+      "expo-video": ["./dist/types/media/expoVideo.d.ts"]
     }
   }
 }

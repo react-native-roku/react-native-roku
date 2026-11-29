@@ -412,6 +412,10 @@
     "expo-device-modules-subset": {
       "tests": ["src/services/expoModules.test.ts"],
       "scope": "Device, channel and locale facts read from the SDK host when the module loads."
+    },
+    "expo-video-subset": {
+      "tests": ["src/media/expoVideo.test.ts", "src/media/SceneGraphVideo.test.ts"],
+      "scope": "VideoPlayer and VideoView over the SceneGraph Video node, with expo's useEvent."
     }
   },
   "modules": {
@@ -1135,8 +1139,8 @@
         "PlatformColor": {
           "members": [],
           "props": [
-            "__@iterator@207",
-            "__@unscopables@461",
+            "__@iterator@208",
+            "__@unscopables@462",
             "at",
             "concat",
             "copyWithin",
@@ -5512,6 +5516,130 @@
           "props": [],
           "openProps": false,
           "status": "supported"
+        }
+      }
+    },
+    "expo": {
+      "adapter": "react-native-roku/expo",
+      "source": "src/services/expoCore.ts",
+      "version": "58.1.0",
+      "limitations": "Bounded adapter contract: registerRootComponent, useEvent, useEventListener and a JavaScript EventEmitter; Expo native modules do not exist and requireNativeModule throws.",
+      "contracts": ["expo-video-subset"],
+      "device": "pending",
+      "exports": {
+        "EventEmitter": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isRunningInExpoGo": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "registerRootComponent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "requireNativeModule": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "requireOptionalNativeModule": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useEvent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useEventListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo-video": {
+      "adapter": "react-native-roku/expo-video",
+      "source": "src/media/expoVideo.ts",
+      "version": "58.0.14",
+      "limitations": "Bounded adapter contract: Roku letterboxes video, plays at normal speed, and this adapter draws no native controls, subtitles, DRM or picture in picture.",
+      "contracts": ["expo-video-subset"],
+      "device": "pending",
+      "exports": {
+        "clearVideoCacheAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createVideoPlayer": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getCurrentVideoCacheSize": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isPictureInPictureSupported": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "setVideoCacheSizeAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useVideoPlayer": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "VideoPlayer": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "VideoView": {
+          "members": [],
+          "props": [
+            "allowsFullscreen",
+            "allowsPictureInPicture",
+            "contentFit",
+            "key",
+            "nativeControls",
+            "nativeID",
+            "onFirstFrameRender",
+            "player",
+            "ref",
+            "requiresLinearPlayback",
+            "startsPictureInPictureAutomatically",
+            "style",
+            "testID"
+          ],
+          "openProps": false,
+          "status": "partial"
         }
       }
     }

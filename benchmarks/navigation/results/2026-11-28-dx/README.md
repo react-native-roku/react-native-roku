@@ -49,6 +49,8 @@ Roku-specific code:
 
 | `react-native-device-info`, `react-native-localize`, `react-native-config` | `Ultra`, `4850X`, `Roku OS 16.0.4`, the app's title, version `0.0.1`, ID `dev` and Roku's client ID; `en-US`, `US/Eastern`; the `.env` values |
 
+| `expo-video` (`useVideoPlayer` with `play()` in setup, `useEvent`), `expo-device`, `expo-application`, `expo-localization` | `readyToPlay`, playing, time updates, duration 60, Pause and Play; `TV`, `Ultra`, `16.0.4`, the app's title and version, `en-US`, `USD`, `US/Eastern` |
+
 A build of the app with `react-native-splash-screen` imported printed a warning
 naming the package, `src/App.tsx` and what to do on Roku (host only; the
 package was not called on the device).

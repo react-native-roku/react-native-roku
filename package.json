@@ -184,6 +184,14 @@
       "types": "./dist/types/services/expoLocalization.d.ts",
       "default": "./src/services/expoLocalization.ts"
     },
+    "./expo": {
+      "types": "./dist/types/services/expoCore.d.ts",
+      "default": "./src/services/expoCore.ts"
+    },
+    "./expo-video": {
+      "types": "./dist/types/media/expoVideo.d.ts",
+      "default": "./src/media/expoVideo.ts"
+    },
     "./expo-constants": {
       "types": "./dist/types/services/expoConstants.d.ts",
       "default": "./src/services/expoConstants.ts"

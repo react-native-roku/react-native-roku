@@ -1,0 +1,158 @@
+import { createElement, createRef } from "react";
+import { describe, expect, it } from "vitest";
+import { createNativeRoot } from "../react-native/createNativeRoot";
+import { Text } from "../react-native/primitives";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { useEvent } from "../services/expoCore";
+import { createVideoPlayer, useVideoPlayer, VideoView, type VideoPlayer } from "./expoVideo";
+
+const text = {
+  prepare() {},
+  metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+};
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+function setup() {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 1280, height: 720 }, text });
+  const settle = async () => {
+    for (let index = 0; index < 3; index++) {
+      await tick();
+      await root.whenCommitted();
+    }
+  };
+  const node = (type: string) => [...scene.nodes.values()].find((item) => item.type === type);
+  return { scene, root, settle, node };
+}
+
+describe("expo-video on Roku", () => {
+  it("plays a player's source in a VideoView and reports status, playing and time", async () => {
+    const f = setup(),
+      events: string[] = [];
+    const player = createVideoPlayer("https://cdn.invalid/live/index.m3u8");
+    player.timeUpdateEventInterval = 1;
+    player.addListener("statusChange", ({ status }) => events.push(`status:${status}`));
+    player.addListener("playingChange", ({ isPlaying }) => events.push(`playing:${isPlaying}`));
+    player.addListener("timeUpdate", ({ currentTime }) => events.push(`time:${currentTime}`));
+    player.addListener("sourceLoad", ({ duration }) => events.push(`load:${duration}`));
+    player.addListener("playToEnd", () => events.push("end"));
+    try {
+      f.root.render(
+        createElement(VideoView, {
+          player,
+          nativeControls: false,
+          style: { width: 640, height: 360 },
+        }),
+      );
+      await f.settle();
+      const video = f.node("video")!;
+      expect(f.node("contentNode")!.fields).toMatchObject({
+        url: "https://cdn.invalid/live/index.m3u8",
+        streamFormat: "hls",
+      });
+      expect(video.fields.control).toBe("prebuffer");
+      player.play();
+      await f.settle();
+      expect(video.fields.control).toBe("play");
+      f.scene.emit(video, "state", "buffering");
+      f.scene.emit(video, "duration", 60);
+      f.scene.emit(video, "state", "playing");
+      f.scene.emit(video, "position", 0.5);
+      f.scene.emit(video, "position", 1.2);
+      f.scene.emit(video, "position", 1.6);
+      expect(player.playing).toBe(true);
+      expect(player.status).toBe("readyToPlay");
+      expect(player.duration).toBe(60);
+      expect(player.currentTime).toBe(1.6);
+      player.seekBy(10);
+      await tick();
+      expect(video.fields.seek).toBeCloseTo(11.6);
+      player.muted = true;
+      player.loop = true;
+      await f.settle();
+      expect(video.fields).toMatchObject({ mute: true, loop: true });
+      f.scene.emit(video, "state", "finished");
+      expect(events).toEqual([
+        "status:loading",
+        "load:60",
+        "status:readyToPlay",
+        "playing:true",
+        "time:0.5",
+        "time:1.6",
+        "playing:false",
+        "end",
+      ]);
+    } finally {
+      f.root.unmount();
+    }
+    expect(f.scene.listenerCount).toBe(0);
+  });
+
+  it("creates the player with setup, replaces its source and reports an unplayable one", async () => {
+    const f = setup();
+    let player: VideoPlayer | undefined;
+    const sources: unknown[] = [];
+    function Screen({ source }: { source: string }) {
+      const created = useVideoPlayer(source, (value) => {
+        value.loop = true;
+        value.play();
+      });
+      player = created;
+      const status = useEvent(created, "statusChange", { status: created.status });
+      return createElement(
+        "group" as never,
+        null,
+        createElement(VideoView, { player: created, nativeControls: false }),
+        createElement(Text, {}, `status ${status?.status}`),
+      );
+    }
+    try {
+      f.root.render(createElement(Screen, { source: "https://cdn.invalid/clip.mp4" }));
+      await f.settle();
+      const first = player!;
+      expect(f.node("video")!.fields).toMatchObject({ control: "play", loop: true });
+      first.addListener("sourceChange", ({ source }) => sources.push(source));
+      first.replace({ uri: "https://cdn.invalid/play?id=1" });
+      await f.settle();
+      expect(sources).toEqual([{ uri: "https://cdn.invalid/play?id=1" }]);
+      expect(f.node("video")).toBeUndefined();
+      expect(first.status).toBe("error");
+      const label = [...f.scene.nodes.values()].find(
+        (node) => typeof node.fields.text === "string",
+      );
+      expect(label?.fields.text).toBe("status error");
+      first.replace({ uri: "https://cdn.invalid/play?id=1", contentType: "dash" });
+      await f.settle();
+      expect(f.node("contentNode")!.fields.streamFormat).toBe("dash");
+      // A new source creates a new player and releases the old one.
+      f.root.render(createElement(Screen, { source: "https://cdn.invalid/other.mp4" }));
+      await f.settle();
+      expect(player).not.toBe(first);
+      expect(first.listenerCount("sourceChange")).toBe(0);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
+  it("refuses fullscreen quietly and picture in picture with a code", async () => {
+    const f = setup(),
+      ref = createRef<{
+        enterFullscreen(): Promise<void>;
+        startPictureInPicture(): Promise<void>;
+      }>();
+    try {
+      f.root.render(
+        createElement(VideoView, {
+          ref,
+          player: createVideoPlayer(null),
+          nativeControls: false,
+        } as never),
+      );
+      await f.settle();
+      expect(f.node("video")).toBeUndefined();
+      await expect(ref.current!.enterFullscreen()).resolves.toBeUndefined();
+      await expect(ref.current!.startPictureInPicture()).rejects.toThrow(/C30_VIDEO_UNSUPPORTED/);
+    } finally {
+      f.root.unmount();
+    }
+  });
+});

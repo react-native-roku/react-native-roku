@@ -618,6 +618,9 @@ What differs:
   `.env` (or the file `ENVFILE` names when you build), read at build time as
   the library does on other platforms. The values are in the built channel, so
   keep secrets out of it there too.
+- Expo apps play video with `expo-video` (`useVideoPlayer`, `VideoView` with
+  `nativeControls={false}`, and `useEvent` from `expo`) through the same Video
+  node.
 - Expo apps get the same facts through `expo-device` (`deviceType` is
   `DeviceType.TV`), `expo-application` (the channel's title, ID and version)
   and `expo-localization` (one locale and one calendar).

@@ -477,6 +477,37 @@ On a Roku Ultra on Ethernet, `useNetInfo` and a module-scope listener both
 reported `ethernet`, connected, internet reachable; the network check took
 under 1 ms. Changes (unplugging the cable) were checked with host tests only.
 
+## Video through expo-video
+
+`expo-video` resolves to `react-native-roku/expo-video`, and `expo` to a small
+module with `useEvent`, `useEventListener`, `registerRootComponent` (key
+`main`), `isRunningInExpoGo` and a JavaScript `EventEmitter`;
+`requireNativeModule` throws `C03_NATIVE_MODULE`, because Expo's native modules
+do not exist on Roku.
+
+`useVideoPlayer(source, setup)` and `createVideoPlayer` make a `VideoPlayer`
+that holds the source and what the app asked for; a `VideoView` showing it plays
+the source on the Video node and reports the device's observations back:
+
+- `play`, `pause`, `replay`, `seekBy`, `currentTime` (read and set), `muted`,
+  `loop`, `volume` (0 mutes), `replace` and `replaceAsync`, `release`.
+- `status` (`idle`, `loading`, `readyToPlay`, `error`), `playing`, `duration`,
+  and the events `statusChange`, `playingChange`, `timeUpdate` (every
+  `timeUpdateEventInterval` seconds), `sourceLoad`, `sourceChange`,
+  `mutedChange`, `volumeChange` and `playToEnd`.
+- The format comes from `contentType` (`hls`, `dash`, `smoothStreaming`,
+  `progressive`) or the address. DRM, `require` sources and addresses Roku cannot
+  play set `status` to `error` instead of stopping the screen.
+- `nativeControls` defaults to true in expo-video, but this adapter draws none
+  and warns once in development: pass `nativeControls={false}` and build the
+  controls. `contentFit` other than `contain` warns; fullscreen resolves
+  without doing anything and picture in picture rejects.
+
+On a Roku Ultra a screen with `useVideoPlayer` (setup calling `play()`),
+`useEvent` for status, playing and time, and a Pause/Play Pressable reported
+`readyToPlay`, playing, time updates and a 60-second duration, paused and
+resumed.
+
 ## Video error observations
 
 `SceneGraphVideo` observes native `errorCode` and structured `errorInfo` as well
