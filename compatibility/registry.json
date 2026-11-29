@@ -400,6 +400,10 @@
     "react-navigation-roku-build": {
       "tests": ["src/navigation/reactNavigation.test.ts", "build/reactNavigation.test.mjs"],
       "scope": "A real React Navigation container and native stack run on the adapters: navigate, Back through BackHandler, the hidden screen leaves remote focus. The build takes the React Native variants of useBackButton, useDocumentTitle and useLinking. Host tests; no device run."
+    },
+    "react-native-device-info-subset": {
+      "tests": ["src/services/deviceInfo.test.ts"],
+      "scope": "Device and channel facts read once from the SDK host; other facts answer as the library does where they are missing."
     }
   },
   "modules": {
@@ -4464,6 +4468,646 @@
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
+        }
+      }
+    },
+    "react-native-device-info": {
+      "adapter": "react-native-roku/device-info",
+      "source": "src/services/deviceInfo.ts",
+      "version": "15.0.2",
+      "limitations": "Bounded adapter contract: model, Roku OS version, the channel's ID, title and version and Roku's per-channel device ID are real; memory, disk, battery, network addresses and install times answer unknown or -1.",
+      "contracts": ["react-native-device-info-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [
+            "getAndroidId",
+            "getAndroidIdSync",
+            "getApiLevel",
+            "getApiLevelSync",
+            "getApplicationName",
+            "getBatteryLevel",
+            "getBatteryLevelSync",
+            "getBrand",
+            "getBuildId",
+            "getBuildIdSync",
+            "getBuildNumber",
+            "getBundleId",
+            "getCarrier",
+            "getCarrierSync",
+            "getDeviceId",
+            "getDeviceName",
+            "getDeviceNameSync",
+            "getDeviceType",
+            "getDeviceTypeSync",
+            "getFirstInstallTime",
+            "getFirstInstallTimeSync",
+            "getFontScale",
+            "getFreeDiskStorage",
+            "getFreeDiskStorageSync",
+            "getInstallerPackageName",
+            "getInstallerPackageNameSync",
+            "getInstanceId",
+            "getInstanceIdSync",
+            "getIpAddress",
+            "getIpAddressSync",
+            "getLastUpdateTime",
+            "getLastUpdateTimeSync",
+            "getMacAddress",
+            "getMacAddressSync",
+            "getManufacturer",
+            "getManufacturerSync",
+            "getMaxMemory",
+            "getMaxMemorySync",
+            "getModel",
+            "getPowerState",
+            "getPowerStateSync",
+            "getReadableVersion",
+            "getSystemAvailableFeatures",
+            "getSystemAvailableFeaturesSync",
+            "getSystemName",
+            "getSystemVersion",
+            "getTotalDiskCapacity",
+            "getTotalDiskCapacitySync",
+            "getTotalMemory",
+            "getTotalMemorySync",
+            "getUniqueId",
+            "getUniqueIdSync",
+            "getUsedMemory",
+            "getUsedMemorySync",
+            "getUserAgent",
+            "getUserAgentSync",
+            "getVersion",
+            "hasDynamicIsland",
+            "hasNotch",
+            "hasSystemFeature",
+            "hasSystemFeatureSync",
+            "isAirplaneMode",
+            "isAirplaneModeSync",
+            "isBatteryCharging",
+            "isBatteryChargingSync",
+            "isDisplayZoomed",
+            "isEmulator",
+            "isEmulatorSync",
+            "isHeadphonesConnected",
+            "isHeadphonesConnectedSync",
+            "isLandscape",
+            "isLandscapeSync",
+            "isLocationEnabled",
+            "isLocationEnabledSync",
+            "isPinOrFingerprintSet",
+            "isPinOrFingerprintSetSync",
+            "isTablet",
+            "supportedAbis",
+            "supportedAbisSync",
+            "syncUniqueId",
+            "useBatteryLevel",
+            "useBatteryLevelIsLow",
+            "useDeviceName",
+            "useFirstInstallTime",
+            "useHasSystemFeature",
+            "useIsEmulator",
+            "useIsHeadphonesConnected",
+            "useManufacturer",
+            "usePowerState"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getAndroidId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getAndroidIdSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getApiLevel": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getApiLevelSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getApplicationName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getBatteryLevel": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getBatteryLevelSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getBrand": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getBuildId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getBuildIdSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getBuildNumber": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getBundleId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getCarrier": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getCarrierSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getDeviceId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getDeviceName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getDeviceNameSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getDeviceType": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getDeviceTypeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getFirstInstallTime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getFirstInstallTimeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getFontScale": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getFreeDiskStorage": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getFreeDiskStorageSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getInstallerPackageName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getInstallerPackageNameSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getInstanceId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getInstanceIdSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getIpAddress": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getIpAddressSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getLastUpdateTime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getLastUpdateTimeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getMacAddress": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getMacAddressSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getManufacturer": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getManufacturerSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getMaxMemory": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getMaxMemorySync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getModel": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getPowerState": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getPowerStateSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getReadableVersion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getSystemAvailableFeatures": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getSystemAvailableFeaturesSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getSystemName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getSystemVersion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getTotalDiskCapacity": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getTotalDiskCapacitySync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getTotalMemory": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getTotalMemorySync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getUniqueId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getUniqueIdSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getUsedMemory": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getUsedMemorySync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getUserAgent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getUserAgentSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getVersion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "hasDynamicIsland": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "hasNotch": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "hasSystemFeature": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "hasSystemFeatureSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isAirplaneMode": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isAirplaneModeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isBatteryCharging": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isBatteryChargingSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isDisplayZoomed": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isEmulator": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isEmulatorSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isHeadphonesConnected": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isHeadphonesConnectedSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isLandscape": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isLandscapeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isLocationEnabled": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isLocationEnabledSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isPinOrFingerprintSet": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isPinOrFingerprintSetSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "isTablet": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "supportedAbis": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "supportedAbisSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "syncUniqueId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useBatteryLevel": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useBatteryLevelIsLow": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useDeviceName": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useFirstInstallTime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useHasSystemFeature": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useIsEmulator": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useIsHeadphonesConnected": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useManufacturer": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "usePowerState": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
         }
       }
     }

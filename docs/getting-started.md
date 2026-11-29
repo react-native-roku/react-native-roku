@@ -609,6 +609,11 @@ What differs:
   well-known ones, what to use on Roku. If such a library ships source only
   React Native's bundler can read (Flow types), the build stops with the same
   explanation above the bundler's error.
+- `react-native-device-info` reports the Roku: `getModel()` (`Roku Ultra`),
+  `getDeviceId()` (`4850X`), `getSystemName()` (`Roku OS`) and its version,
+  your channel's `getVersion()` and `getBuildNumber()` from `roku.config.json`,
+  and `getUniqueId()`, Roku's ID for this device and channel. What a TV does not
+  have (battery, carrier, memory) answers `-1`, `false` or `"unknown"`.
 - `@react-native-community/netinfo` reports the Roku's network: `wifi`,
   `ethernet` or `none`, `isConnected`, and `isInternetReachable` from Roku's own
   internet check. Addresses, network names and signal strength are `null`.

@@ -371,6 +371,29 @@ On a Roku Ultra, a `FastImage` with `resizeMode={FastImage.resizeMode.cover}`
 drew a 756 by 413 PNG and reported that size, and a `LinearGradient` with
 `useAngle angle={90}` drew a left-to-right fade beside it.
 
+## Device facts through react-native-device-info
+
+`react-native-device-info` resolves to `react-native-roku/device-info`, with the
+library's named exports and default object. The SDK host describes the device
+and channel the first time an app asks, so apps that never ask pay nothing at
+launch:
+
+| Function                                                       | On Roku                                                                            |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `getModel`, `getDeviceName`                                    | The model's name, such as `Roku Ultra`                                             |
+| `getDeviceId`                                                  | The model number, such as `4850X`                                                  |
+| `getBrand`, `getManufacturer`                                  | `Roku`, or the TV maker for a Roku TV                                              |
+| `getSystemName`, `getSystemVersion`, `getBuildId`              | `Roku OS`, its `major.minor.revision`, its build                                   |
+| `getVersion`, `getBuildNumber`, `getReadableVersion`           | The channel's `major.minor.build` (from `roku.config.json`), its build             |
+| `getApplicationName`, `getBundleId`                            | The channel's title, and its ID (`dev` when sideloaded)                            |
+| `getUniqueId`, `getInstanceId`                                 | Roku's `channelClientId`: stable for this device and channel                       |
+| `getDeviceType`, `isTablet`, `isEmulator`, `hasNotch`          | `Tv`, `false`, `false`, `false`                                                    |
+| Battery, memory, disk, carrier, addresses, install times, ABIs | `-1`, `false`, `"unknown"` or `[]`, as the library answers where a fact is missing |
+
+The hooks (`useIsEmulator`, `useDeviceName`, `useManufacturer` and the battery
+hooks) answer at once. Without a mounted root (a test) every fact is
+`"unknown"`.
+
 ## Libraries with Android or iOS code
 
 After bundling, the build looks at each installed package in the bundle. One

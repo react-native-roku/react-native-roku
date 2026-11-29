@@ -51,6 +51,10 @@ sections below give each change in full.
 
 ### Added
 
+- `react-native-device-info` works: the model, Roku OS version, the channel's
+  version, title and ID, and Roku's per-channel device ID for `getUniqueId`,
+  read once on first use; facts a TV does not have answer as the library does
+  where they are missing.
 - Focus recovery, as on tvOS and Android TV: an app that asks for no focus
   starts with its top-left control focused, and when the focused control is
   unmounted, hidden or disabled, focus goes back to the control that last had

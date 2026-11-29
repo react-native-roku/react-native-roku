@@ -164,6 +164,10 @@
       "types": "./dist/types/react-native/fastImage.d.ts",
       "default": "./src/react-native/fastImage.ts"
     },
+    "./device-info": {
+      "types": "./dist/types/services/deviceInfo.d.ts",
+      "default": "./src/services/deviceInfo.ts"
+    },
     "./expo-constants": {
       "types": "./dist/types/services/expoConstants.d.ts",
       "default": "./src/services/expoConstants.ts"

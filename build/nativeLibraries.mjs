@@ -9,7 +9,6 @@ export const nativeLibraryAlternatives = Object.freeze({
   "react-native-encrypted-storage": "expo-secure-store",
   "react-native-keychain": "expo-secure-store",
   "react-native-webview": "nothing: Roku has no web view",
-  "react-native-device-info": "Platform and Dimensions from react-native",
   "react-native-orientation-locker": "nothing: a TV does not rotate",
   "react-native-splash-screen":
     "nothing: Roku shows roku.config.json's background color while it starts",

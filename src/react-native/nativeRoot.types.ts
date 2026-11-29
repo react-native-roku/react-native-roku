@@ -5,6 +5,27 @@ import type { NativeGraphics } from "../graphics/surfaces";
 import type { NativeSystemState } from "./NativeSystemState";
 import type { NativeInput } from "./NativeInput";
 import type { TextMetricProvider } from "../layout/textLayout";
+/** What the device and the installed channel say about themselves. */
+export interface NativeDeviceDescription {
+  /** The model number, such as `4850X`. */
+  readonly model?: string;
+  /** The model's display name, such as `Roku Ultra`. */
+  readonly modelName?: string;
+  readonly vendor?: string;
+  /** `STB` for a player, `TV` for a Roku TV. */
+  readonly modelType?: string;
+  /** Roku OS `major.minor.revision`. */
+  readonly osVersion?: string;
+  readonly osBuild?: string;
+  /** Roku's ID for this device and channel (`channelClientId`). */
+  readonly uniqueId?: string;
+  readonly locale?: string;
+  readonly country?: string;
+  /** The channel's ID (`dev` when sideloaded), title and manifest version. */
+  readonly appId?: string;
+  readonly appTitle?: string;
+  readonly appVersion?: string;
+}
 export interface NativeRootOptions {
   readonly strictMode?: boolean;
   readonly textRaster?: TextRasterProvider;
@@ -14,6 +35,8 @@ export interface NativeRootOptions {
   readonly graphics?: NativeGraphics;
   readonly system?: NativeSystemState;
   readonly platformVersion?: string | number;
+  /** Read on first use, so apps that never ask pay nothing at launch. */
+  readonly describeDevice?: () => NativeDeviceDescription;
   readonly requestExit?: () => void;
   readonly input?: NativeInput;
   readonly viewport: { width: number; height: number };

@@ -11,6 +11,7 @@ import {
   type SystemEvent,
 } from "./NativeSystemState";
 import type { DeviceServices } from "../services/DeviceServices";
+import type { NativeDeviceDescription } from "./nativeRoot.types";
 import {
   findNodeHandle,
   requestNativeAccessibilityFocus,
@@ -29,6 +30,7 @@ interface Environment {
   readonly viewport: { width: number; height: number };
   readonly input?: NativeInput;
   readonly platformVersion?: string | number;
+  readonly describeDevice?: () => NativeDeviceDescription;
   readonly requestExit?: () => void;
 }
 const bindings: Environment[] = [],
@@ -108,6 +110,25 @@ export function bindNativeEnvironment(environment: Environment): () => void {
       releaseSystem = undefined;
     }
   };
+}
+
+let described:
+  | { readonly source: () => NativeDeviceDescription; readonly value: NativeDeviceDescription }
+  | undefined;
+/** What the device and channel say about themselves; empty without a mounted root or a device. */
+export function nativeDeviceDescription(): NativeDeviceDescription {
+  const source = bindings[bindings.length - 1]?.describeDevice;
+  if (!source) return {};
+  if (described?.source !== source) {
+    let value: NativeDeviceDescription = {};
+    try {
+      value = Object.freeze({ ...source() });
+    } catch {
+      // A device that cannot describe itself reads as unknown.
+    }
+    described = { source, value };
+  }
+  return described.value;
 }
 
 /** The device's network facts, or undefined before a root mounts or the device reports them. */

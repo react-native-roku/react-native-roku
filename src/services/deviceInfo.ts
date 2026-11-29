@@ -1,0 +1,205 @@
+import { nativeDeviceDescription } from "../react-native/environment";
+
+/**
+ * `react-native-device-info` on Roku. Facts the device and the installed
+ * channel report (model, Roku OS version, the channel's version, Roku's
+ * per-channel device ID) come from them; everything a TV does not have answers
+ * the way the library does on a platform without it: `"unknown"`, `-1`,
+ * `false` or an empty list.
+ */
+
+const device = () => nativeDeviceDescription();
+const known = (value: string | undefined) => value ?? "unknown";
+const resolved = <T>(value: T) => Promise.resolve(value);
+const manifestVersion = () => device().appVersion?.split(".") ?? [];
+
+export const getApplicationName = (): string => known(device().appTitle);
+export const getBundleId = (): string => known(device().appId);
+/** The channel's version, `major.minor.build` from roku.config.json (or package.json). */
+export const getVersion = (): string => known(device().appVersion);
+/** The channel manifest's `build_version`. */
+export const getBuildNumber = (): string => manifestVersion()[2] ?? "unknown";
+export const getReadableVersion = (): string => `${getVersion()}.${getBuildNumber()}`;
+/** Roku's ID for this device and channel (`channelClientId`). */
+export const getUniqueIdSync = (): string => known(device().uniqueId);
+export const getUniqueId = (): Promise<string> => resolved(getUniqueIdSync());
+export const syncUniqueId = getUniqueId;
+export const getInstanceId = getUniqueId;
+export const getInstanceIdSync = getUniqueIdSync;
+export const getAndroidId = (): Promise<string> => resolved("unknown");
+export const getAndroidIdSync = (): string => "unknown";
+/** The model number, such as `4850X`. */
+export const getDeviceId = (): string => known(device().model);
+/** The model's name, such as `Roku Ultra`. */
+export const getModel = (): string => known(device().modelName ?? device().model);
+export const getBrand = (): string => "Roku";
+export const getManufacturerSync = (): string => device().vendor ?? "Roku";
+export const getManufacturer = (): Promise<string> => resolved(getManufacturerSync());
+export const getDeviceNameSync = (): string => getModel();
+export const getDeviceName = (): Promise<string> => resolved(getDeviceNameSync());
+export const getSystemName = (): string => "Roku OS";
+export const getSystemVersion = (): string => known(device().osVersion);
+export const getBuildIdSync = (): string => known(device().osBuild);
+export const getBuildId = (): Promise<string> => resolved(getBuildIdSync());
+export const getDeviceType = (): string => "Tv";
+export const getDeviceTypeSync = getDeviceType;
+export const isTablet = (): boolean => false;
+export const isDisplayZoomed = (): boolean => false;
+export const hasNotch = (): boolean => false;
+export const hasDynamicIsland = (): boolean => false;
+export const isEmulatorSync = (): boolean => false;
+export const isEmulator = (): Promise<boolean> => resolved(false);
+export const isLandscapeSync = (): boolean => true;
+export const isLandscape = (): Promise<boolean> => resolved(true);
+export const getFontScale = (): Promise<number> => resolved(1);
+export const getApiLevelSync = (): number => -1;
+export const getApiLevel = (): Promise<number> => resolved(-1);
+export const getCarrierSync = (): string => "unknown";
+export const getCarrier = (): Promise<string> => resolved("unknown");
+export const getIpAddressSync = (): string => "unknown";
+export const getIpAddress = (): Promise<string> => resolved("unknown");
+export const getMacAddressSync = (): string => "unknown";
+export const getMacAddress = (): Promise<string> => resolved("unknown");
+export const getUserAgentSync = (): string => "unknown";
+export const getUserAgent = (): Promise<string> => resolved("unknown");
+export const getTotalMemorySync = (): number => -1;
+export const getTotalMemory = (): Promise<number> => resolved(-1);
+export const getUsedMemorySync = (): number => -1;
+export const getUsedMemory = (): Promise<number> => resolved(-1);
+export const getMaxMemorySync = (): number => -1;
+export const getMaxMemory = (): Promise<number> => resolved(-1);
+export const getTotalDiskCapacitySync = (): number => -1;
+export const getTotalDiskCapacity = (): Promise<number> => resolved(-1);
+export const getFreeDiskStorageSync = (): number => -1;
+export const getFreeDiskStorage = (): Promise<number> => resolved(-1);
+export const getBatteryLevelSync = (): number => -1;
+export const getBatteryLevel = (): Promise<number> => resolved(-1);
+export const isBatteryChargingSync = (): boolean => false;
+export const isBatteryCharging = (): Promise<boolean> => resolved(false);
+export const getPowerStateSync = (): Record<string, never> => ({});
+export const getPowerState = (): Promise<Record<string, never>> => resolved({});
+export const isAirplaneModeSync = (): boolean => false;
+export const isAirplaneMode = (): Promise<boolean> => resolved(false);
+export const isLocationEnabledSync = (): boolean => false;
+export const isLocationEnabled = (): Promise<boolean> => resolved(false);
+export const isHeadphonesConnectedSync = (): boolean => false;
+export const isHeadphonesConnected = (): Promise<boolean> => resolved(false);
+export const isPinOrFingerprintSetSync = (): boolean => false;
+export const isPinOrFingerprintSet = (): Promise<boolean> => resolved(false);
+export const getFirstInstallTimeSync = (): number => -1;
+export const getFirstInstallTime = (): Promise<number> => resolved(-1);
+export const getLastUpdateTimeSync = (): number => -1;
+export const getLastUpdateTime = (): Promise<number> => resolved(-1);
+export const getInstallerPackageNameSync = (): string => "unknown";
+export const getInstallerPackageName = (): Promise<string> => resolved("unknown");
+export const supportedAbisSync = (): string[] => [];
+export const supportedAbis = (): Promise<string[]> => resolved([]);
+export const hasSystemFeatureSync = (_feature: string): boolean => false;
+export const hasSystemFeature = (_feature: string): Promise<boolean> => resolved(false);
+export const getSystemAvailableFeaturesSync = (): string[] => [];
+export const getSystemAvailableFeatures = (): Promise<string[]> => resolved([]);
+
+/** The library's hooks answer at once: nothing here changes while the app runs. */
+const settled = <T>(result: T) => ({ loading: false, result });
+export const useBatteryLevel = (): number | null => null;
+export const useBatteryLevelIsLow = (): number | null => null;
+export const usePowerState = (): Record<string, never> => ({});
+export const useIsHeadphonesConnected = () => settled(false);
+export const useIsEmulator = () => settled(false);
+export const useFirstInstallTime = () => settled(-1);
+export const useDeviceName = () => settled(getDeviceNameSync());
+export const useManufacturer = () => settled(getManufacturerSync());
+export const useHasSystemFeature = (_feature: string) => settled(false);
+
+const DeviceInfo = Object.freeze({
+  getApplicationName,
+  getBundleId,
+  getVersion,
+  getBuildNumber,
+  getReadableVersion,
+  getUniqueId,
+  getUniqueIdSync,
+  syncUniqueId,
+  getInstanceId,
+  getInstanceIdSync,
+  getAndroidId,
+  getAndroidIdSync,
+  getDeviceId,
+  getModel,
+  getBrand,
+  getManufacturer,
+  getManufacturerSync,
+  getDeviceName,
+  getDeviceNameSync,
+  getSystemName,
+  getSystemVersion,
+  getBuildId,
+  getBuildIdSync,
+  getDeviceType,
+  getDeviceTypeSync,
+  isTablet,
+  isDisplayZoomed,
+  hasNotch,
+  hasDynamicIsland,
+  isEmulator,
+  isEmulatorSync,
+  isLandscape,
+  isLandscapeSync,
+  getFontScale,
+  getApiLevel,
+  getApiLevelSync,
+  getCarrier,
+  getCarrierSync,
+  getIpAddress,
+  getIpAddressSync,
+  getMacAddress,
+  getMacAddressSync,
+  getUserAgent,
+  getUserAgentSync,
+  getTotalMemory,
+  getTotalMemorySync,
+  getUsedMemory,
+  getUsedMemorySync,
+  getMaxMemory,
+  getMaxMemorySync,
+  getTotalDiskCapacity,
+  getTotalDiskCapacitySync,
+  getFreeDiskStorage,
+  getFreeDiskStorageSync,
+  getBatteryLevel,
+  getBatteryLevelSync,
+  isBatteryCharging,
+  isBatteryChargingSync,
+  getPowerState,
+  getPowerStateSync,
+  isAirplaneMode,
+  isAirplaneModeSync,
+  isLocationEnabled,
+  isLocationEnabledSync,
+  isHeadphonesConnected,
+  isHeadphonesConnectedSync,
+  isPinOrFingerprintSet,
+  isPinOrFingerprintSetSync,
+  getFirstInstallTime,
+  getFirstInstallTimeSync,
+  getLastUpdateTime,
+  getLastUpdateTimeSync,
+  getInstallerPackageName,
+  getInstallerPackageNameSync,
+  supportedAbis,
+  supportedAbisSync,
+  hasSystemFeature,
+  hasSystemFeatureSync,
+  getSystemAvailableFeatures,
+  getSystemAvailableFeaturesSync,
+  useBatteryLevel,
+  useBatteryLevelIsLow,
+  usePowerState,
+  useIsHeadphonesConnected,
+  useIsEmulator,
+  useFirstInstallTime,
+  useDeviceName,
+  useManufacturer,
+  useHasSystemFeature,
+});
+export default DeviceInfo;

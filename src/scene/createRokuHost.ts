@@ -10,6 +10,7 @@ import {
 import { useLifecycle } from "@roku-sdk/runtime/lifecycle";
 import { getAudioGuide } from "@roku-sdk/runtime/audio-guide";
 import { getDeviceInfo } from "@roku-sdk/runtime/device-info";
+import { getAppInfo } from "@roku-sdk/runtime/app-info";
 import { getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
 import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
@@ -180,6 +181,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           platformVersion: device
             ? `${device.osVersion.major}.${device.osVersion.minor}`
             : undefined,
+          describeDevice: () => describeRokuDevice(device),
           graphics: {
             effects:
               Number(device?.osVersion.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
@@ -250,4 +252,35 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       });
     },
   });
+}
+
+/** The device and channel facts react-native-device-info reports, read on first use. */
+function describeRokuDevice(device: ReturnType<typeof getDeviceInfo>) {
+  const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+  const details = (device?.modelDetails ?? {}) as Record<string, unknown>;
+  const os = device?.osVersion as
+    { major?: unknown; minor?: unknown; revision?: unknown; build?: unknown } | undefined;
+  let app: ReturnType<typeof getAppInfo> | null = null;
+  try {
+    app = getAppInfo();
+  } catch {
+    app = null;
+  }
+  const description: Record<string, string | undefined> = {
+    model: text(device?.model),
+    modelName: text(device?.modelDisplayName),
+    vendor: text(details.VendorName),
+    modelType: text(device?.modelType),
+    osVersion: os
+      ? [os.major, os.minor, os.revision].filter((part) => part !== undefined).join(".")
+      : undefined,
+    osBuild: os?.build === undefined ? undefined : String(os.build),
+    uniqueId: text(device?.channelClientId),
+    locale: text(device?.currentLocale),
+    country: text(device?.userCountryCode),
+    appId: text(app?.id),
+    appTitle: text(app?.title),
+    appVersion: text(app?.version),
+  };
+  return Object.fromEntries(Object.entries(description).filter(([, value]) => value !== undefined));
 }
