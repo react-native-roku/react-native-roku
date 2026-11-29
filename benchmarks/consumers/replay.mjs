@@ -57,8 +57,20 @@ try {
       writeFileSync(join(output, name + ".json"), value, { flag: "wx" }),
     );
   } else {
+    // The letter-spaced line is a Poster drawn by the native text raster; a raster
+    // that stalls leaves the screen blank, so it must have loaded.
+    const raster = (xml) =>
+      [...xml.matchAll(/<Poster\b[^<>]*>/g)].some(
+        ([tag]) =>
+          tag.includes('name="settings-tracked"') &&
+          /uri="tmp:\/react-native-roku-text-[^"]+\.png"/.test(tag) &&
+          tag.includes('loadStatus="3"'),
+      );
     const closed = (xml) =>
-      focus(xml, "settings-edit") && text(xml, "Guest") && !text(xml, "Profile name");
+      focus(xml, "settings-edit") &&
+      text(xml, "Guest") &&
+      !text(xml, "Profile name") &&
+      raster(xml);
     await expect("initial", closed);
     for (const key of ["Back", "Select"]) {
       await client.keypress("Select");

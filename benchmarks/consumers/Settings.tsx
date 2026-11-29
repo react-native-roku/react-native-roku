@@ -45,6 +45,11 @@ export default function Settings() {
   return (
     <View style={{ width: 1920, height: 1080, padding: 60 }}>
       <Text nativeID="settings-title">Settings</Text>
+      {/* Letter spacing draws through the device text raster; a slow raster
+          leaves the first screen blank, so the journeys wait for this line. */}
+      <Text nativeID="settings-tracked" style={{ fontSize: 24, letterSpacing: 2 }}>
+        Profile and layout settings are saved on this device for the next launch
+      </Text>
       <Pressable
         nativeID="settings-edit"
         accessibilityRole="button"
