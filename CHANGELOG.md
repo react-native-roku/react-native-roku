@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.0-rc.3] - 2026-11-29
+
 ### Performance
 
 - Text with `letterSpacing` or a text shadow is drawn, shadowed and encoded
