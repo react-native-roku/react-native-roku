@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.0-rc.1] - 2026-11-29
+
 ### Highlights
 
 Measured on a Roku Ultra 4850X (firmware 16.0.4, 1080p UI, SDK 2.19.1); the
