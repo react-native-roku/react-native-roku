@@ -11,12 +11,27 @@ sub runDeviceFacts()
     m.device.enableAudioGuideChangedEvent(true)
     m.device.enableAppFocusEvent(true)
     m.device.enableLowGeneralMemoryEvent(true)
+    m.device.enableLinkStatusEvent(true)
+    ' Older firmware may not have this event; link changes still publish.
+    m.internetEvents = false
+    try
+        m.device.enableInternetStatusEvent(true)
+        m.internetEvents = true
+    catch failure
+        print "react-native-roku: no internet status events: "; failure.message
+    end try
     m.top.observeField("command", port)
     m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": m.device.isAudioGuideEnabled() } })
     command = m.top.command
     running = true
+    networkPending = true
     while running
         if command <> "" then running = handleCommand(command)
+        ' Startup waits for the first reply; the network check comes after it.
+        if running and networkPending and command <> ""
+            networkPending = false
+            publishNetwork()
+        end if
         if running
             command = ""
             message = wait(0, port)
@@ -36,6 +51,8 @@ sub runDeviceFacts()
     m.device.enableAudioGuideChangedEvent(false)
     m.device.enableAppFocusEvent(false)
     m.device.enableLowGeneralMemoryEvent(false)
+    m.device.enableLinkStatusEvent(false)
+    if m.internetEvents then m.device.enableInternetStatusEvent(false)
 end sub
 
 ' Answers one request, always with a reply, so a bad request fails on its own
@@ -91,6 +108,19 @@ sub publishDeviceEvent(info as dynamic)
     if info.doesExist("generalMemoryLevel")
         m.top.event = FormatJson({ type: "memory", level: info.generalMemoryLevel })
     end if
+    if info.doesExist("linkStatus") or info.doesExist("internetStatus") then publishNetwork()
+end sub
+
+' Whether the device has a network link, which kind, and whether Roku last
+' found the internet reachable. No addresses or network names cross.
+sub publishNetwork()
+    network = { connected: m.device.getLinkStatus() = true, "connectionType": m.device.getConnectionType() }
+    try
+        network.internet = m.device.getInternetStatus() = true
+    catch failure
+        print "react-native-roku: no internet check: "; failure.message
+    end try
+    m.top.event = FormatJson({ type: "system", snapshot: { network: network } })
 end sub
 
 function probeDeviceFacts(request as object) as object

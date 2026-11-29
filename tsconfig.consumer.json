@@ -24,7 +24,8 @@
       "expo-status-bar": ["./dist/types/services/expoStatusBar.d.ts"],
       "expo-secure-store": ["./dist/types/services/secureStore.d.ts"],
       "expo-crypto": ["./dist/types/services/crypto.d.ts"],
-      "react-native-video": ["./dist/types/media/reactNativeVideo.d.ts"]
+      "react-native-video": ["./dist/types/media/reactNativeVideo.d.ts"],
+      "@react-native-community/netinfo": ["./dist/types/services/netInfo.d.ts"]
     }
   }
 }

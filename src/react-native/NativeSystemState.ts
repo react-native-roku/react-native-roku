@@ -2,16 +2,31 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 
 export type AppStateStatus = "active" | "inactive" | "background";
 export type ColorSchemeName = "light" | "dark" | null;
+/** The device's network link as Roku reports it: no addresses or network names. */
+export interface NetworkFacts {
+  readonly connected: boolean;
+  /** Roku's `GetConnectionType()`: `WiFiConnection`, `WiredConnection` or empty. */
+  readonly connectionType?: string;
+  /** Roku's last internet check, when the firmware reports one. */
+  readonly internet?: boolean;
+}
 export interface SystemSnapshot {
   readonly appState: AppStateStatus | null;
   readonly colorScheme: ColorSchemeName;
   readonly reduceMotion?: boolean;
   readonly screenReader?: boolean;
   readonly timeZone?: string;
+  readonly network?: NetworkFacts;
 }
 export type SystemEvent = {
   readonly type:
-    "appState" | "appearance" | "reduceMotion" | "screenReader" | "memoryWarning" | "timeZone";
+    | "appState"
+    | "appearance"
+    | "reduceMotion"
+    | "screenReader"
+    | "memoryWarning"
+    | "timeZone"
+    | "network";
   readonly value: unknown;
 };
 
@@ -57,6 +72,8 @@ export class NativeSystemState {
       this.emit({ type: "screenReader", value: this.snapshot.screenReader });
     if (previous.timeZone !== this.snapshot.timeZone)
       this.emit({ type: "timeZone", value: this.snapshot.timeZone });
+    if (JSON.stringify(previous.network) !== JSON.stringify(this.snapshot.network))
+      this.emit({ type: "network", value: this.snapshot.network });
   }
   setColorScheme(scheme: ColorSchemeName | "unspecified"): void {
     const before = this.getColorScheme();

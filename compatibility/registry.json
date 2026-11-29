@@ -373,6 +373,10 @@
     "react-native-video-subset": {
       "tests": ["src/media/reactNativeVideo.test.ts", "src/media/SceneGraphVideo.test.ts"],
       "scope": "Implemented adapter subset over the SceneGraph Video node; device playback through the adapter is recorded separately."
+    },
+    "react-native-community-netinfo-subset": {
+      "tests": ["src/services/netInfo.test.ts"],
+      "scope": "Adapter over the link, connection type and internet check the device-facts task publishes; device runs are recorded separately."
     }
   },
   "modules": {
@@ -3285,6 +3289,87 @@
           "props": [],
           "openProps": false,
           "status": "supported"
+        }
+      }
+    },
+    "@react-native-community/netinfo": {
+      "adapter": "react-native-roku/netinfo",
+      "source": "src/services/netInfo.ts",
+      "version": "12.0.1",
+      "limitations": "Bounded adapter contract: Roku reports link, Wi-Fi or Ethernet and its own internet check; addresses, network names and signal strength are null and reachability settings are not used.",
+      "contracts": ["react-native-community-netinfo-subset"],
+      "device": "pending",
+      "exports": {
+        "addEventListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "configure": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "default": {
+          "members": [
+            "addEventListener",
+            "configure",
+            "fetch",
+            "refresh",
+            "useNetInfo",
+            "useNetInfoInstance"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "fetch": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "NetInfoCellularGeneration": {
+          "members": ["2g", "3g", "4g", "5g"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "NetInfoStateType": {
+          "members": [
+            "bluetooth",
+            "cellular",
+            "ethernet",
+            "none",
+            "other",
+            "unknown",
+            "vpn",
+            "wifi",
+            "wimax"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "refresh": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useNetInfo": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useNetInfoInstance": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     }

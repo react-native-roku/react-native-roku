@@ -543,6 +543,9 @@ What differs:
   Roku plays HLS, DASH, MP4, MKV and Smooth Streaming; give `source.type`
   when the address does not end in `.m3u8`, `.mpd`, `.mp4` and so on. You do not
   need to install the package for the Roku build.
+- `@react-native-community/netinfo` reports the Roku's network: `wifi`,
+  `ethernet` or `none`, `isConnected`, and `isInternetReachable` from Roku's own
+  internet check. Addresses, network names and signal strength are `null`.
 
 ## Register an existing React application
 

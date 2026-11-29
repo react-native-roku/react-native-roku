@@ -7,6 +7,7 @@ import {
   NativeSystemState,
   type AppStateStatus,
   type ColorSchemeName,
+  type NetworkFacts,
   type SystemEvent,
 } from "./NativeSystemState";
 import type { DeviceServices } from "../services/DeviceServices";
@@ -87,10 +88,16 @@ export function bindNativeEnvironment(environment: Environment): () => void {
   if (bindings.length && system() !== (token.system ?? defaultSystem))
     throw new RokuHostError("C01_ENVIRONMENT", "Mounted roots must share a system-state port");
   bindings.push(token);
-  if (!releaseSystem)
+  if (!releaseSystem) {
     releaseSystem = system().subscribe((event) => {
       for (const listener of [...systemListeners]) listener(event);
     });
+    // Listeners added before the first root learn the network facts the
+    // device reported before it mounted.
+    const network = system().getSnapshot().network;
+    if (network)
+      for (const listener of [...systemListeners]) listener({ type: "network", value: network });
+  }
   if (changed) for (const listener of [...listeners]) listener({ window: size!, screen: size! });
   return () => {
     const index = bindings.indexOf(token);
@@ -100,6 +107,18 @@ export function bindNativeEnvironment(environment: Environment): () => void {
       releaseSystem?.();
       releaseSystem = undefined;
     }
+  };
+}
+
+/** The device's network facts, or undefined before a root mounts or the device reports them. */
+export function nativeNetworkFacts(): NetworkFacts | undefined {
+  return bindings.length ? system().getSnapshot().network : undefined;
+}
+/** System events of every mounted root, including ones that mount later. */
+export function subscribeNativeSystem(listener: (event: SystemEvent) => void): () => void {
+  systemListeners.add(listener);
+  return () => {
+    systemListeners.delete(listener);
   };
 }
 

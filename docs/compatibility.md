@@ -346,6 +346,27 @@ and `onProgress`; Pause, a 10-second seek while paused (`onSeek`, still paused
 afterwards), switching the source to MP4 and playing to `onEnd` behaved as
 above.
 
+## Network state through NetInfo
+
+`@react-native-community/netinfo` resolves to `react-native-roku/netinfo`. The
+device-facts task enables Roku's link-status and internet-status events and
+publishes three facts after it answers the startup request, so the check never
+delays the first screen: whether there is a link, `GetConnectionType()`
+(`WiFiConnection` or `WiredConnection`) and `GetInternetStatus()`. No address,
+network name or signal strength leaves the device task.
+
+| NetInfo                                                                    | On Roku                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fetch`, `refresh`, `addEventListener`, `useNetInfo`, `useNetInfoInstance` | Work. Before the device reports (or with no root mounted) the state is `unknown` with `isConnected: null`. A listener added at module scope receives the device's state when the app mounts, then each change. |
+| `type`                                                                     | `wifi`, `ethernet`, `other` (a link of another kind) or `none`.                                                                                                                                                |
+| `isInternetReachable`                                                      | Roku's internet check; `false` without a link; `null` on firmware that does not report one.                                                                                                                    |
+| `details`                                                                  | `isConnectionExpensive: false`; `ssid`, `bssid`, `strength`, `ipAddress`, `subnet` and the link speeds are `null`.                                                                                             |
+| `configure`, `fetch(interface)`                                            | Accepted. Roku's own check replaces the reachability URL and timeouts.                                                                                                                                         |
+
+On a Roku Ultra on Ethernet, `useNetInfo` and a module-scope listener both
+reported `ethernet`, connected, internet reachable; the network check took
+under 1 ms. Changes (unplugging the cable) were checked with host tests only.
+
 ## Video error observations
 
 `SceneGraphVideo` observes native `errorCode` and structured `errorInfo` as well

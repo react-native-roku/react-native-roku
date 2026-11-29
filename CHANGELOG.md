@@ -51,6 +51,10 @@ sections below give each change in full.
 
 ### Added
 
+- `@react-native-community/netinfo` works: `useNetInfo`, `addEventListener`,
+  `fetch` and `refresh` report `wifi`, `ethernet` or `none`, whether the Roku
+  is connected, and Roku's own internet check, and update when the link
+  changes. The check runs after startup, so it does not delay the first screen.
 - Apps that play video with `react-native-video` keep their code: the Roku
   build plays `<Video>` through Roku's Video node, with `source` (format from
   `source.type` or the address), `paused`, `muted`, `repeat`, `poster`,

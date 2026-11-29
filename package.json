@@ -144,6 +144,10 @@
       "types": "./dist/types/media/reactNativeVideo.d.ts",
       "default": "./src/media/reactNativeVideo.ts"
     },
+    "./netinfo": {
+      "types": "./dist/types/services/netInfo.d.ts",
+      "default": "./src/services/netInfo.ts"
+    },
     "./expo-constants": {
       "types": "./dist/types/services/expoConstants.d.ts",
       "default": "./src/services/expoConstants.ts"
