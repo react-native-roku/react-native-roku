@@ -354,7 +354,7 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    nothing reads, until it restarts) and
    `--logs` to keep printing the device console until Ctrl+C. With `--watch`,
    `run` builds, sideloads and launches again after each saved change to the
-   app's files (about ten seconds on a Roku Ultra) until Ctrl+C, reporting a
+   app's files (about 15 seconds from save to screen on a Roku Ultra) until Ctrl+C, reporting a
    failed build and waiting for the next change. If the app is
    foreground but never draws, the command says so and exits non-zero without
    retrying; restart the device with `--reboot` or Settings > System > Power >

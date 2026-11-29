@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync, cpSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, cpSync, rmSync, realpathSync } from "node:fs";
 import { resolve, basename, relative, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { newerNode, supportedNode, toolchain, rokuBuildProfile } from "../build/environment.mjs";
@@ -77,6 +77,15 @@ async function main(args) {
     return;
   }
   const usage = usages[command];
+  // An app built by another copy of the CLI bundles two copies of the runtime,
+  // and its registration lands in the wrong one.
+  if (["build", "dev", "run", "doctor"].includes(command)) {
+    const installed = resolve("node_modules/react-native-roku");
+    if (existsSync(installed) && realpathSync(installed) !== realpathSync(root))
+      console.error(
+        `Warning: this is react-native-roku from ${realpathSync(root)}, but the app installs its own copy. Run the app's copy (npx react-native-roku ${command}) so the build uses one runtime.`,
+      );
+  }
   if (command === "init") return init(rest, usage);
   if (command === "add") return add(rest, usage);
   if (command === "devices") {
