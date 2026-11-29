@@ -7,13 +7,22 @@ workflow and publication stay with the owner; nothing here has been published.
 
 ## Evidence on the release candidate
 
-Tag `v1.0.0-rc.3`, November 29, 2026. It is `v1.0.0-rc.2` plus text drawn,
-shadowed and encoded on the device, and the release check that covers it;
-rc.2 was `v1.0.0-rc.1` plus the text raster fix and release workflow fixes
-(see the changelog). Device results are from one Roku Ultra 4850X on
+Tag `v1.0.0-rc.4`, November 29, 2026. It is `v1.0.0-rc.3` plus a channel
+built as a classic script, a faster Intl start and four drawing fixes; rc.3
+was `v1.0.0-rc.2` plus text drawn, shadowed and encoded on the device; rc.2
+was `v1.0.0-rc.1` plus the text raster fix and release workflow fixes (see
+the changelog). Device results are from one Roku Ultra 4850X on
 Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
 [release candidate record](../benchmarks/navigation/results/2026-11-29-release-candidate/README.md).
 
+- **Startup (rc.4).** The SDK build wrapped the channel in one function, so
+  Hermes copied every top-level binding each time it compiled a function on
+  its first call: about 5 ms per module. Built as a classic script, Player's
+  fixture build reaches `AppLaunchComplete` in 10.4 s instead of 33.4 s (with
+  its own Metro inline requires), and the starter apps in 1.9 s instead of
+  2.8 s; focus moves are unchanged. Mixed-style text, mitred borders and long
+  shadowed lines are drawn correctly
+  ([startup record](../benchmarks/navigation/results/2026-11-29-startup/README.md)).
 - **Native text drawing (rc.3).** Letter-spaced and shadowed text no longer
   crosses to JavaScript: the device draws it, blurs any shadow and writes the
   PNG. With Player's fixture build on the Ultra, the first detail page opened
@@ -38,7 +47,7 @@ Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
   names the archive's SHA-256 and the results; the archive records the tagged
   commit, so they cannot be written into this page.
 - **Host checks.** `pnpm check` passes on the tagged commit (format, types,
-  1,890 unit tests, 239 build tests, the navigation suites and every packed
+  1,899 unit tests, 243 build tests, the navigation suites and every packed
   qualification lane). The API check classifies 76 exports: 16 stable, 42
   experimental and 18 internal.
 - **Residency soak** (`af235da`): 600 rounds of catalog navigation, 14,400
