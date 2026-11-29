@@ -14,7 +14,7 @@ adds only the fixes named; the tag has the same runtime code as `e0ac3ce`.
 | `15c2d72`     | the video fixes below                                                                                                                     | video soak (25 rounds), focus timing, cold start                                  |
 | `9840450`     | a key kept while a new screen waits for its first focus                                                                                   | video soak (50 rounds), navigation soak (240 rounds), focus diagnostic (60 tries) |
 | `e0ac3ce`     | keys replayed after a late focus report                                                                                                   | the failing step 150 times, the gates                                             |
-| `v1.0.0-rc.1` | the version, the changelog date and these docs                                                                                            | the device checks of the release archive, `pnpm check`                            |
+| `v1.0.0-rc.1` | the version, the changelog date, these docs, and fixes to the release and fixture scripts (no runtime change)                             | the device checks of the release archive, `pnpm check`                            |
 
 The [release archive](#release-archive) section lists the checks the release
 needs; they ran on the exact archive packed from the tag.
@@ -202,10 +202,8 @@ release notes, not here.
 
 ## Host checks
 
-On `e0ac3ce` (the runtime code of the tag), `pnpm check:fast` passes: format,
-types, 1,885 unit tests (one skipped), 237 build tests, the package, the
-compatibility registry, independence and 32 navigation tests. `pnpm check`,
-which adds the packed consumer, SDK, development, Metro, Metro development,
-fast refresh and core UI lanes on one packed archive, passes on the tagged
-commit. The API check classifies 76 exports: 16 stable, 42 experimental and 18
-internal.
+`pnpm check` passes on the tagged commit: format, types, 1,887 unit tests (one
+skipped), 237 build tests, the package, the compatibility registry,
+independence, 32 navigation tests, and the packed consumer, SDK, development,
+Metro, Metro development and fast refresh lanes on one packed archive. The API
+check classifies 76 exports: 16 stable, 42 experimental and 18 internal.

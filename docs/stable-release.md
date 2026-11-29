@@ -19,7 +19,7 @@ Tag `v1.0.0-rc.1`, November 29, 2026. Device results are from one Roku Ultra
   names the archive's SHA-256 and the results; the archive records the tagged
   commit, so they cannot be written into this page.
 - **Host checks.** `pnpm check` passes on the tagged commit (format, types,
-  1,885 unit tests, 237 build tests, the navigation suites and every packed
+  1,887 unit tests, 237 build tests, the navigation suites and every packed
   qualification lane). The API check classifies 76 exports: 16 stable, 42
   experimental and 18 internal.
 - **Residency soak** (`af235da`): 600 rounds of catalog navigation, 14,400
