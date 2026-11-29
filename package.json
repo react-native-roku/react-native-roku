@@ -128,6 +128,14 @@
       "types": "./dist/types/react-native/safeArea.d.ts",
       "default": "./src/react-native/safeArea.ts"
     },
+    "./screens": {
+      "types": "./dist/types/react-native/screens.d.ts",
+      "default": "./src/react-native/screens.ts"
+    },
+    "./gesture-handler": {
+      "types": "./dist/types/react-native/gestureHandler.d.ts",
+      "default": "./src/react-native/gestureHandler.ts"
+    },
     "./async-storage": {
       "types": "./dist/types/services/asyncStorage.d.ts",
       "default": "./src/services/asyncStorage.ts"

@@ -1,0 +1,142 @@
+import {
+  createElement,
+  forwardRef,
+  Fragment,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from "react";
+import type { NativeViewHandle } from "./nativeViewHandle";
+import { Pressable, View, type NativeElementProps } from "./primitives";
+
+// A TV remote has no touch surface, so a touch gesture never starts. The
+// gesture handlers here keep an app's component tree working: they render
+// their child and never call the gesture callbacks. Buttons are Pressables, so
+// they respond to Select. Anything else the library offers is not provided, and
+// importing it fails the build.
+
+export const State = Object.freeze({
+  UNDETERMINED: 0,
+  FAILED: 1,
+  BEGAN: 2,
+  CANCELLED: 3,
+  ACTIVE: 4,
+  END: 5,
+} as const);
+export const Directions = Object.freeze({
+  RIGHT: 1,
+  LEFT: 2,
+  UP: 4,
+  DOWN: 8,
+} as const);
+export const PointerType = Object.freeze({
+  TOUCH: 0,
+  STYLUS: 1,
+  MOUSE: 2,
+  KEY: 3,
+  OTHER: 4,
+} as const);
+export const MouseButton = Object.freeze({
+  LEFT: 1,
+  RIGHT: 2,
+  MIDDLE: 4,
+  BUTTON_4: 8,
+  BUTTON_5: 16,
+} as const);
+
+/** A plain View. There is no native gesture root to install. */
+export const GestureHandlerRootView = forwardRef<NativeViewHandle, NativeElementProps>(
+  function GestureHandlerRootView(props, ref) {
+    return createElement(View, { ...props, ref });
+  },
+);
+GestureHandlerRootView.displayName = "RokuGestureHandlerRootView";
+
+/** Wrap a root component in a `GestureHandlerRootView` that fills the screen. */
+export function gestureHandlerRootHOC<Props extends object>(
+  Component: ComponentType<Props>,
+  containerStyle?: NativeElementProps["style"],
+): ComponentType<Props> {
+  function Wrapped(props: Props) {
+    return createElement(
+      GestureHandlerRootView,
+      { style: containerStyle ?? { flex: 1 } },
+      createElement(Component, props),
+    );
+  }
+  Wrapped.displayName = `gestureHandlerRootHOC(${Component.displayName ?? Component.name})`;
+  return Wrapped;
+}
+
+interface HandlerProps {
+  readonly children?: ReactNode;
+  readonly enabled?: boolean;
+  readonly [callback: `on${string}`]: unknown;
+}
+const handler = (name: string) => {
+  const Handler = ({ children }: HandlerProps) => createElement(Fragment, null, children);
+  Handler.displayName = `Roku${name}`;
+  return Handler;
+};
+export const PanGestureHandler = handler("PanGestureHandler");
+export const TapGestureHandler = handler("TapGestureHandler");
+export const LongPressGestureHandler = handler("LongPressGestureHandler");
+export const FlingGestureHandler = handler("FlingGestureHandler");
+export const PinchGestureHandler = handler("PinchGestureHandler");
+export const RotationGestureHandler = handler("RotationGestureHandler");
+export const ForceTouchGestureHandler = handler("ForceTouchGestureHandler");
+export const NativeViewGestureHandler = handler("NativeViewGestureHandler");
+
+/** A gesture description. It records nothing, because it can never fire. */
+export interface Gesture {
+  [method: string]: (...args: unknown[]) => Gesture;
+}
+const gesture = (): Gesture =>
+  new Proxy({} as Gesture, {
+    get: (_target, name) => (typeof name === "symbol" ? undefined : () => gesture()),
+  });
+const builders = {
+  Pan: gesture,
+  Tap: gesture,
+  LongPress: gesture,
+  Fling: gesture,
+  Pinch: gesture,
+  Rotation: gesture,
+  ForceTouch: gesture,
+  Native: gesture,
+  Manual: gesture,
+  Hover: gesture,
+  Race: (..._gestures: Gesture[]) => gesture(),
+  Simultaneous: (..._gestures: Gesture[]) => gesture(),
+  Exclusive: (..._gestures: Gesture[]) => gesture(),
+};
+export const Gesture = Object.freeze(builders);
+
+export function GestureDetector({
+  children,
+}: {
+  readonly gesture?: Gesture;
+  readonly children?: ReactNode;
+}): ReactElement {
+  return createElement(Fragment, null, children);
+}
+
+/** Buttons respond to Select. The touch ripple options do not apply. */
+interface ButtonProps extends NativeElementProps {
+  readonly enabled?: boolean;
+  readonly onPress?: () => void;
+  readonly onLongPress?: () => void;
+}
+const button = (name: string) => {
+  const Button = forwardRef<NativeViewHandle, ButtonProps>(function Button(
+    { enabled = true, ...props },
+    ref,
+  ) {
+    return createElement(Pressable, { ...props, ref, disabled: !enabled });
+  });
+  Button.displayName = `Roku${name}`;
+  return Button;
+};
+export const BaseButton = button("BaseButton");
+export const RectButton = button("RectButton");
+export const BorderlessButton = button("BorderlessButton");
