@@ -808,7 +808,9 @@ have host contracts; actual native editing and race behavior remain unqualified.
 closure observation, after accepted text/submission/blur callbacks. Logical
 cancellation alone, an unshown editor, a missing acknowledgement or host disposal
 cannot manufacture this event. New editors and retired roots fence old callbacks.
-`keyboardDidShow` fires when an editor opens Roku's keyboard dialog. As on
+`keyboardDidShow` fires when an editor opens Roku's keyboard dialog, on ports
+that report its close (the SDK host's does), so every show is followed by
+`keyboardDidHide` once the close is observed. As on
 Android, the Will and frame events are accepted and never fire. Events carry a
 zero-size `endCoordinates`, because the dialog covers the app instead of
 resizing it; `Keyboard.metrics()` is `undefined` and `isVisible()` follows the

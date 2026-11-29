@@ -32,7 +32,16 @@ const keyboardEvent: KeyboardEvent = Object.freeze({
 });
 const listeners = new Map<KeyboardEventName, Set<(event: KeyboardEvent) => void>>();
 const emit = (name: KeyboardEventName) => {
-  for (const listener of [...(listeners.get(name) ?? [])]) listener(keyboardEvent);
+  for (const listener of [...(listeners.get(name) ?? [])])
+    try {
+      listener(keyboardEvent);
+    } catch (error) {
+      // A failing listener must not leave the keyboard's state half updated;
+      // report it the way an uncaught timer error is reported.
+      setTimeout(() => {
+        throw error;
+      }, 0);
+    }
 };
 let visible = false;
 let attempt = 0,
@@ -56,7 +65,9 @@ export function trackKeyboardSession(
   const owner = { generation: token, dismiss };
   current = owner;
   visible = true;
-  emit("keyboardDidShow");
+  // Show is paired with an observed close: a port that cannot report closing
+  // sends neither event.
+  if (session.closed) emit("keyboardDidShow");
   if (session.closed) {
     // TextInput's result handler is registered first. Even a provider delivering
     // closure before its result cannot let a hide listener discard accepted text.
