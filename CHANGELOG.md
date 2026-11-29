@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Performance
+
+- Text with `letterSpacing` or a text shadow is drawn, shadowed and encoded
+  on the device. Before, each such text crossed to JavaScript as RGBA (up to
+  2 MB), was coloured, blurred and encoded as a PNG there, and crossed back;
+  in Hermes on a Roku that cost seconds per text, 24 s for one large shadowed
+  title. A new native `draw` operation of the text raster (protocol 3) takes
+  1–64 runs, each with its font, colour and optional shadow, draws them into
+  one bitmap and writes the PNG. Shadows are blurred natively with bilinear
+  halvings and doublings that approximate the previous Gaussian. On a Roku
+  Ultra, Player's fixture build opens its first detail page in 2.8 s instead
+  of 37 s and reaches `AppLaunchComplete` in 33 s instead of 66 s; its
+  screens match the previous rendering. The canvas preview keeps drawing
+  from masks.
+- Rebuild the channel after upgrading: the native helper and the JavaScript
+  must speak the same raster protocol, and a stale channel fails with
+  `C04_RASTER_PROTOCOL`.
+
+### Tooling and process
+
+- The settings fixture also has a shadowed line, and the settings journey
+  waits for its raster Poster, so the release device checks cover native
+  shadows.
+
 ## [1.0.0-rc.2] - 2026-11-29
 
 ### Fixes

@@ -156,10 +156,10 @@ Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
   error of its own; `rk build` prints Babel "deoptimised styling" notes from
   `@roku-sdk/tooling`.
 - Text with `letterSpacing` or a text shadow is drawn by the device's text
-  raster, one native bitmap round trip per text (about 0.1–0.3 s each on the
-  Ultra, with replies of up to a few MB). A screen with much of it starts and
-  navigates slowly: Player's fixture build took 40 s to `AppLaunchComplete`
-  and 20–30 s to open a detail page. Plain text uses native Labels.
+  raster, one native draw per text (about 0.1–0.25 s each on the Ultra);
+  plain text uses native Labels. Native shadows approximate the canvas
+  preview's Gaussian blur. Player's fixture build still takes 33 s to reach
+  `AppLaunchComplete`; that time is its own startup, not the raster.
 - A structural commit (for example a FlatList window mounting new rows) walks,
   lays out and plans the whole mounted tree, so its cost grows with the window.
   On the holdout screen the commit that mounts three offscreen rows lands about
