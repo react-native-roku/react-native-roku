@@ -1,6 +1,8 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
 import type { TextRasterRequest, TextRasterSpec, TextDrawCommand } from "./textRaster.types";
+/** Hebrew, Arabic and other right-to-left scripts, which need whole-line shaping. */
+const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
 export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
   const { style, layout, metrics } = request,
     spacing = Number(style.letterSpacing ?? 0),
@@ -62,7 +64,20 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
             : 0),
       y = inset + index * lineHeight;
     if (!spacing) {
-      commands.push({ text: line, x: x * scale, y: y * scale });
+      // Words go where the layout measured them: hinted advances do not scale
+      // exactly, so a whole line drawn at the bitmap's larger font size ran
+      // wider than its measured width and its tail was cut. Right-to-left
+      // lines keep one run for native bidirectional shaping.
+      if (RIGHT_TO_LEFT.test(line)) {
+        commands.push({ text: line, x: x * scale, y: y * scale });
+        continue;
+      }
+      for (const word of line.matchAll(/\S+/g))
+        commands.push({
+          text: word[0],
+          x: (x + (word.index ? metrics.width(line.slice(0, word.index)) : 0)) * scale,
+          y: y * scale,
+        });
       continue;
     }
     // Whole runs retain native shaping. Tracked runs currently admit Latin and
