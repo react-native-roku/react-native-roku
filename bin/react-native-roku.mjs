@@ -175,6 +175,7 @@ async function main(args) {
       profile,
       sdkOutput: human ? "inherit" : "stderr",
     });
+    for (const warning of result.warnings ?? []) console.error(`Warning: ${warning}`);
     console.log(
       human
         ? `Built ${relative(process.cwd(), result.zip)} (${result.profile} profile).`

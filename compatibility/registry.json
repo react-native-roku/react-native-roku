@@ -377,6 +377,17 @@
     "react-native-community-netinfo-subset": {
       "tests": ["src/services/netInfo.test.ts"],
       "scope": "Adapter over the link, connection type and internet check the device-facts task publishes; device runs are recorded separately."
+    },
+    "react-native-linear-gradient-subset": {
+      "tests": ["src/react-native/nativeLibraryAliases.test.ts", "src/graphics/gradient.test.ts"],
+      "scope": "The native gradient of the expo-linear-gradient adapter with this library's default export and angle props."
+    },
+    "react-native-fast-image-subset": {
+      "tests": [
+        "src/react-native/nativeLibraryAliases.test.ts",
+        "src/react-native/image.api.test.ts"
+      ],
+      "scope": "FastImage over the Image Poster: source, resizeMode, onLoad size, onError, preload."
     }
   },
   "modules": {
@@ -3367,6 +3378,68 @@
         },
         "useNetInfoInstance": {
           "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-linear-gradient": {
+      "adapter": "react-native-roku/react-native-linear-gradient",
+      "source": "src/react-native/reactNativeLinearGradient.ts",
+      "version": "2.8.3",
+      "limitations": "Bounded adapter contract: the expo-linear-gradient adapter's native gradient (2 to 8 colors, OS 16 Effect) with useAngle, angle and angleCenter.",
+      "contracts": ["react-native-linear-gradient-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-fast-image": {
+      "adapter": "react-native-roku/fast-image",
+      "source": "src/react-native/fastImage.ts",
+      "version": "10.11.0",
+      "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.",
+      "contracts": ["react-native-fast-image-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [
+            "cacheControl",
+            "clearDiskCache",
+            "clearMemoryCache",
+            "preload",
+            "priority",
+            "resizeMode"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "@d11/react-native-fast-image": {
+      "adapter": "react-native-roku/fast-image",
+      "source": "src/react-native/fastImage.ts",
+      "version": "8.13.0",
+      "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.",
+      "contracts": ["react-native-fast-image-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [
+            "cacheControl",
+            "clearDiskCache",
+            "clearMemoryCache",
+            "preload",
+            "priority",
+            "resizeMode"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"

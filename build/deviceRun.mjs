@@ -297,6 +297,7 @@ export async function runRokuDeviceCommand(
       sdkOutput: human ? "inherit" : "stderr",
     });
     zip = built.zip;
+    for (const warning of built.warnings ?? []) stderr.write(`Warning: ${warning}\n`);
     say(`Built ${relative(root, zip)} (${built.profile} profile).`);
   } else say(`Using ${relative(root, zip)} (${options.profile} profile).`);
   const archive = readFileSync(zip);

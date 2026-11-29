@@ -179,12 +179,12 @@ your project does not declare its own `typescript`.
 
 ### Experimental
 
-| Group               | Exports                                                                                                                                                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Library aliases     | `./expo-router`, `./svg`, `./reanimated`, `./worklets`, `./linear-gradient`, `./safe-area`, `./async-storage`, `./secure-store`, `./crypto`, `./expo-constants`, `./expo-linking`, `./expo-status-bar`, `./video`, `./netinfo` |
-| Application helpers | `./media`, `./web`, `./intl/en`                                                                                                                                                                                                |
-| Custom hosts        | `./services`, `./graphics`, `./vector`, `./text-raster`, `./fonts`, `./router`                                                                                                                                                 |
-| Custom pipelines    | `./build`, `./build/project`, `./build/frontend`, `./build/dev`, `./build/environment`, `./build/assets`, `./build/compatibility`, `./build/device`                                                                            |
+| Group               | Exports                                                                                                                                                                                                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Library aliases     | `./expo-router`, `./svg`, `./reanimated`, `./worklets`, `./linear-gradient`, `./safe-area`, `./async-storage`, `./secure-store`, `./crypto`, `./expo-constants`, `./expo-linking`, `./expo-status-bar`, `./video`, `./netinfo`, `./react-native-linear-gradient`, `./fast-image` |
+| Application helpers | `./media`, `./web`, `./intl/en`                                                                                                                                                                                                                                                  |
+| Custom hosts        | `./services`, `./graphics`, `./vector`, `./text-raster`, `./fonts`, `./router`                                                                                                                                                                                                   |
+| Custom pipelines    | `./build`, `./build/project`, `./build/frontend`, `./build/dev`, `./build/environment`, `./build/assets`, `./build/compatibility`, `./build/device`                                                                                                                              |
 
 ### Internal
 

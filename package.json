@@ -148,6 +148,14 @@
       "types": "./dist/types/services/netInfo.d.ts",
       "default": "./src/services/netInfo.ts"
     },
+    "./react-native-linear-gradient": {
+      "types": "./dist/types/react-native/reactNativeLinearGradient.d.ts",
+      "default": "./src/react-native/reactNativeLinearGradient.ts"
+    },
+    "./fast-image": {
+      "types": "./dist/types/react-native/fastImage.d.ts",
+      "default": "./src/react-native/fastImage.ts"
+    },
     "./expo-constants": {
       "types": "./dist/types/services/expoConstants.d.ts",
       "default": "./src/services/expoConstants.ts"

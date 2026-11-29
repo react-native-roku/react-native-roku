@@ -51,6 +51,13 @@ sections below give each change in full.
 
 ### Added
 
+- `react-native-linear-gradient` and `react-native-fast-image` (and
+  `@d11/react-native-fast-image`) imports work on Roku, through the native
+  gradient and Image's Poster.
+- `build` and `run` warn about bundled libraries with Android or iOS code that
+  Roku cannot load, naming the importing file and a Roku alternative for
+  well-known ones; a bundler failure inside such a library is explained the same
+  way instead of only showing the syntax error.
 - `@react-native-community/netinfo` works: `useNetInfo`, `addEventListener`,
   `fetch` and `refresh` report `wifi`, `ethernet` or `none`, whether the Roku
   is connected, and Roku's own internet check, and update when the link

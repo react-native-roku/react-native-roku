@@ -15,6 +15,11 @@ import {
   toolchain,
 } from "./environment.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
+import {
+  explainNativeBuildFailure,
+  findNativeLibraries,
+  nativeLibraryWarning,
+} from "./nativeLibraries.mjs";
 import { appReactCompiler } from "./reactCompiler.mjs";
 import { prepareNativeComponents } from "./index.mjs";
 import { normalizeRokuBuildIdentity } from "./identity.mjs";
@@ -508,6 +513,8 @@ export async function prepareRokuProject(
         ],
         metafile: true,
         sourcemap: true,
+      }).catch((error) => {
+        throw explainNativeBuildFailure(error, root) ?? error;
       });
       imageMetafile = result.metafile;
       write(resolve(generated, "frontend.metafile.json"), JSON.stringify(result.metafile, null, 2));
@@ -590,6 +597,7 @@ export async function prepareRokuProject(
     fonts: preparedFonts,
     imageAssets: Object.fromEntries(imageAssets),
     imageDirectory,
+    warnings: findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
     ...(refreshGraph ? { refreshGraph } : {}),
   };
 }
@@ -651,7 +659,7 @@ export async function buildRokuProject(
     stdio: "inherit",
   });
   if (zipped.status !== 0) throw Error("Roku ZIP creation failed");
-  return { bundle, zip, profile: result.profile };
+  return { bundle, zip, profile: result.profile, warnings: result.warnings };
 }
 export function doctorRokuProject(root = process.cwd()) {
   const checks = doctorEnvironment(root).checks;

@@ -543,6 +543,14 @@ What differs:
   Roku plays HLS, DASH, MP4, MKV and Smooth Streaming; give `source.type`
   when the address does not end in `.m3u8`, `.mpd`, `.mp4` and so on. You do not
   need to install the package for the Roku build.
+- `react-native-linear-gradient` (including `useAngle` and `angle`) and
+  `react-native-fast-image` (or `@d11/react-native-fast-image`) draw with
+  Roku's own gradient and Poster, so these imports keep working too.
+- When the bundle includes another library with Android or iOS code, `build`
+  and `run` print a warning that names it, the file that imports it and, for
+  well-known ones, what to use on Roku. If such a library ships source only
+  React Native's bundler can read (Flow types), the build stops with the same
+  explanation above the bundler's error.
 - `@react-native-community/netinfo` reports the Roku's network: `wifi`,
   `ethernet` or `none`, `isConnected`, and `isInternetReachable` from Roku's own
   internet check. Addresses, network names and signal strength are `null`.

@@ -346,6 +346,43 @@ and `onProgress`; Pause, a 10-second seek while paused (`onSeek`, still paused
 afterwards), switching the source to MP4 and playing to `onEnd` behaved as
 above.
 
+## Gradient and image libraries
+
+`react-native-linear-gradient` resolves to the same native gradient as the
+`expo-linear-gradient` adapter (2 to 8 colors, the OS 16 Effect), as its default
+export. `useAngle` with `angle` (degrees, 0 runs bottom to top, 90 left to
+right) and `angleCenter` become start and end points.
+
+`react-native-fast-image` and `@d11/react-native-fast-image` resolve to a
+`FastImage` that draws through `Image`'s Poster. `onLoad` reports
+`nativeEvent.width` and `height` of the decoded bitmap, `onError` takes no
+argument, `FastImage.preload` loads each image on the device, and
+`clearMemoryCache` and `clearDiskCache` resolve without doing anything because
+Roku owns its cache. `priority` and `cache` are ignored; `headers` fail as they
+do for `Image`.
+
+On a Roku Ultra, a `FastImage` with `resizeMode={FastImage.resizeMode.cover}`
+drew a 756 by 413 PNG and reported that size, and a `LinearGradient` with
+`useAngle angle={90}` drew a left-to-right fade beside it.
+
+## Libraries with Android or iOS code
+
+After bundling, the build looks at each installed package in the bundle. One
+with Android or iOS code (`codegenConfig`, `android/build.gradle` or a
+podspec) that has no Roku adapter gets a warning from `build` and `run`:
+
+```text
+Warning: react-native-splash-screen (imported by src/App.tsx) contains Android or iOS code,
+which Roku cannot load. Code that calls it throws C03_NATIVE_COMPONENT or C03_NATIVE_MODULE
+on the device. On Roku use nothing: Roku shows roku.config.json's background color while it
+starts, for example in a .roku.tsx file next to the importing file.
+```
+
+Code left out by tree shaking is not reported. Some of these libraries still
+work if the app never calls their native part, so this is a warning, not an
+error. When the bundler itself fails inside such a library (often Flow syntax
+written for Metro), the build error starts with the same explanation.
+
 ## Network state through NetInfo
 
 `@react-native-community/netinfo` resolves to `react-native-roku/netinfo`. The
