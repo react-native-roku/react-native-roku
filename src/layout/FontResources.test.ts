@@ -6,7 +6,7 @@ import {
   type FontEngine,
   type FontResourcesOptions,
 } from "./FontResources";
-import { nearestFontWeight } from "./fontFaces.mjs";
+import { fontFaceFamily, nearestFontWeight } from "./fontFaces.mjs";
 
 const options = {
   assets: { Inter: "pkg:/fonts/Inter.ttf" },
@@ -407,5 +407,31 @@ describe("font face matching", () => {
     } finally {
       fonts.dispose();
     }
+  });
+});
+
+describe("explicit font files", () => {
+  const families = {
+    Inter: {
+      normal: { 400: "Inter_400", 700: "Inter_700" },
+      italic: { 400: "Inter_400i" },
+    },
+  };
+  const assets = {
+    Inter_400: "pkg:/400.ttf",
+    Inter_700: "pkg:/700.ttf",
+    Inter_400i: "pkg:/400i.ttf",
+  };
+  it("resolves a named file's weight in its family, and its other slant nearest its own weight", () => {
+    expect(fontFaceFamily("Inter_400", { fontWeight: "bold" }, assets, families)).toBe("Inter_700");
+    expect(fontFaceFamily("Inter_700", { fontWeight: "300" }, assets, families)).toBe("Inter_400");
+    expect(fontFaceFamily("Inter_700", { fontWeight: "bold" }, assets, families)).toBe("Inter_700");
+    expect(
+      fontFaceFamily("Inter_700", { fontStyle: "italic", fontWeight: "normal" }, assets, families),
+    ).toBe("Inter_400i");
+    // A named file at the default weight is the file itself, italic or not.
+    expect(fontFaceFamily("Inter_400i", { fontStyle: "normal" }, assets, families)).toBe(
+      "Inter_400i",
+    );
   });
 });

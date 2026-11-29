@@ -131,18 +131,21 @@ export function fontFaceFamily(family, style, assets, families) {
   if (matches.size === 1) return matches.values().next().value;
   if (matches.size > 1)
     fail("C04_FONT_FACE", `Physical family ${family} has ambiguous italic selections`);
-  // Otherwise the nearest face of the one family that declares this file, or
-  // the file itself.
-  const owners = new Set(
-    Object.values(families)
-      .filter((group) =>
-        Object.values(group).some((faces) => Object.values(faces).includes(family)),
-      )
-      .map((group) => groupFace(group, slant, weight)?.family)
-      .filter(Boolean),
-  );
+  // Otherwise the nearest face of the one family that declares this file, as
+  // iOS resolves a weight within a named face's family. A weight left at 400
+  // while the slant changes keeps the file's own weight (a control that chose
+  // the file, then normalized its weight), or the file itself.
+  const owners = new Set();
+  for (const group of Object.values(families))
+    for (const [ownSlant, faces] of Object.entries(group))
+      for (const [ownWeight, asset] of Object.entries(faces))
+        if (asset === family)
+          owners.add(
+            groupFace(group, slant, ownSlant !== slant && weight === "400" ? ownWeight : weight)
+              ?.family,
+          );
+  owners.delete(undefined);
   const chosen = owners.size === 1 ? owners.values().next().value : family;
-  if (chosen !== family || owners.size !== 1 || !owners.has(family))
-    substituted(family, slant, weight, chosen);
+  if (chosen !== family || weight !== "400") substituted(family, slant, weight, chosen);
   return chosen;
 }
