@@ -168,6 +168,10 @@
       "types": "./dist/types/services/deviceInfo.d.ts",
       "default": "./src/services/deviceInfo.ts"
     },
+    "./localize": {
+      "types": "./dist/types/services/localize.d.ts",
+      "default": "./src/services/localize.ts"
+    },
     "./expo-constants": {
       "types": "./dist/types/services/expoConstants.d.ts",
       "default": "./src/services/expoConstants.ts"

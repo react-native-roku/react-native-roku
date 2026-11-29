@@ -404,6 +404,10 @@
     "react-native-device-info-subset": {
       "tests": ["src/services/deviceInfo.test.ts"],
       "scope": "Device and channel facts read once from the SDK host; other facts answer as the library does where they are missing."
+    },
+    "react-native-localize-subset": {
+      "tests": ["src/services/localize.test.ts"],
+      "scope": "One locale from the device's currentLocale and country, the system time zone, and conventions from a small country and language table."
     }
   },
   "modules": {
@@ -5108,6 +5112,114 @@
           "props": [],
           "openProps": false,
           "status": "unsupported"
+        }
+      }
+    },
+    "react-native-localize": {
+      "adapter": "react-native-roku/localize",
+      "source": "src/services/localize.ts",
+      "version": "3.8.0",
+      "limitations": "Bounded adapter contract: Roku has one locale; number, clock, unit and currency conventions come from a small table, and an unknown country gives no currency.",
+      "contracts": ["react-native-localize-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [
+            "findBestLanguageTag",
+            "getCalendar",
+            "getCountry",
+            "getCurrencies",
+            "getLocales",
+            "getNumberFormatSettings",
+            "getTemperatureUnit",
+            "getTimeZone",
+            "openAppLanguageSettings",
+            "uses24HourClock",
+            "usesAutoDateAndTime",
+            "usesAutoTimeZone",
+            "usesMetricSystem"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "findBestLanguageTag": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getCalendar": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getCountry": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getCurrencies": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getLocales": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getNumberFormatSettings": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getTemperatureUnit": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getTimeZone": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "openAppLanguageSettings": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "uses24HourClock": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "usesAutoDateAndTime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "usesAutoTimeZone": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "usesMetricSystem": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     }

@@ -51,6 +51,8 @@ sections below give each change in full.
 
 ### Added
 
+- `react-native-localize` reports the Roku's locale, country and time zone,
+  so i18n setups built on it pick the right language.
 - `react-native-device-info` works: the model, Roku OS version, the channel's
   version, title and ID, and Roku's per-channel device ID for `getUniqueId`,
   read once on first use; facts a TV does not have answer as the library does

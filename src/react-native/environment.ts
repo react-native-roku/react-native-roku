@@ -131,6 +131,11 @@ export function nativeDeviceDescription(): NativeDeviceDescription {
   return described.value;
 }
 
+/** The device's IANA time zone, or undefined before a root mounts or the device reports it. */
+export function nativeTimeZone(): string | undefined {
+  return bindings.length ? system().getSnapshot().timeZone : undefined;
+}
+
 /** The device's network facts, or undefined before a root mounts or the device reports them. */
 export function nativeNetworkFacts(): NetworkFacts | undefined {
   return bindings.length ? system().getSnapshot().network : undefined;

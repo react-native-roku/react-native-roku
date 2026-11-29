@@ -394,6 +394,19 @@ The hooks (`useIsEmulator`, `useDeviceName`, `useManufacturer` and the battery
 hooks) answer at once. Without a mounted root (a test) every fact is
 `"unknown"`.
 
+## Locale through react-native-localize
+
+`react-native-localize` resolves to `react-native-roku/localize`. `getLocales()`
+returns the device's one locale from Roku's `currentLocale` (`en_US` becomes
+`languageTag: "en-US"`; Arabic, Hebrew, Persian and Urdu are right to left),
+`getCountry()` the device's country and `getTimeZone()` the time zone the
+device reported. `findBestLanguageTag` matches a full tag first, then the
+language alone. `getCurrencies`, `getNumberFormatSettings`, `uses24HourClock`,
+`usesMetricSystem` and `getTemperatureUnit` come from a small country and
+language table; a country it does not list has no currency. `getCalendar` is
+`gregorian`, and `openAppLanguageSettings` rejects with
+`C03_LOCALIZE_SETTINGS`.
+
 ## Libraries with Android or iOS code
 
 After bundling, the build looks at each installed package in the bundle. One
