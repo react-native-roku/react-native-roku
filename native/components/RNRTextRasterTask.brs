@@ -78,74 +78,102 @@ function rasterOperation(request as object) as object
 end function
 
 function rasterMask(request as object) as object
-    drawn = drawTextBitmap(request, &hFFFFFFFF, &h00000000, true)
+    ' Validate everything before allocating a bitmap of up to 16 MB.
+    prepared = prepareTextRun(request)
+    if prepared.error <> invalid then return prepared
+    canvas = newTextBitmap(request, &h00000000)
+    if canvas.error <> invalid then return canvas
+    drawn = drawTextRun(canvas.bitmap, prepared, &hFFFFFFFF)
     if drawn.error <> invalid then return drawn
-    return maskPixels(drawn.bitmap, drawn.width, drawn.height)
+    canvas.bitmap.finish()
+    ' Roku OS 16 can return a transparent backing store to getByteArray until a
+    ' PNG readback realizes the drawing.
+    if canvas.bitmap.getPng(0, 0, canvas.width, canvas.height) = invalid then return { error: "Native text bitmap synchronization failed" }
+    return maskPixels(canvas.bitmap, canvas.width, canvas.height)
 end function
 
-' Draws the text in its final colour and writes the PNG natively, so no pixels
-' cross to JavaScript. Used for text without a shadow; a shadow needs the mask.
+' Draws one or more runs (a text, or the styled runs of one line) in their own
+' colours into one bitmap and writes the PNG natively, so no pixels cross to
+' JavaScript. Used for text without a shadow; a shadow needs the mask.
 function drawTextAsset(request as object) as object
     if not isString(request.name) or not m.assetName.isMatch(request.name) then return { error: "Invalid native text asset name" }
-    if GetInterface(request.color, "ifInt") = invalid then return { error: "Invalid native text colour" }
-    ' Clear to the ink's own RGB with zero alpha, so antialiased edges blend
+    runs = request.runs
+    if type(runs) <> "roArray" or runs.count() < 1 or runs.count() > 64 then return { error: "Native text draw needs 1-64 runs" }
+    ' Validate every run before allocating a bitmap of up to 16 MB.
+    prepared = []
+    for each textRun in runs
+        if type(textRun) <> "roAssociativeArray" or GetInterface(textRun.color, "ifInt") = invalid then return { error: "Invalid native text colour" }
+        ready = prepareTextRun(textRun)
+        if ready.error <> invalid then return ready
+        prepared.push(ready)
+    end for
+    ' Clear to the first ink's RGB with zero alpha, so antialiased edges blend
     ' towards the ink instead of towards black.
-    drawn = drawTextBitmap(request, request.color, request.color and &hFFFFFF00, false)
-    if drawn.error <> invalid then return drawn
-    png = drawn.bitmap.getPng(0, 0, drawn.width, drawn.height)
+    canvas = newTextBitmap(request, runs[0].color and &hFFFFFF00)
+    if canvas.error <> invalid then return canvas
+    for index = 0 to runs.count() - 1
+        drawn = drawTextRun(canvas.bitmap, prepared[index], runs[index].color)
+        if drawn.error <> invalid then return drawn
+    end for
+    canvas.bitmap.finish()
+    png = canvas.bitmap.getPng(0, 0, canvas.width, canvas.height)
     if png = invalid then return { error: "Native text bitmap encoding failed" }
     path = m.directory + "/" + request.name
     if not png.writeFile(path) then return { error: "Native text asset write failed" }
     return { uri: path }
 end function
 
-' Validates a draw request, then draws its commands into a new bitmap.
-' Returns { bitmap, width, height } or { error }. A caller that reads pixels
-' rather than a PNG asks for the drawing to be synchronized first.
-function drawTextBitmap(request as object, color as integer, background as integer, synchronize as boolean) as object
-    ' Validate everything before allocating a bitmap of up to 16 MB.
+' Validates the bitmap size before allocating up to 16 MB, then clears it.
+' Returns { bitmap, width, height } or { error }.
+function newTextBitmap(request as object, background as integer) as object
     if not isNumber(request.width) or not isNumber(request.height) then return { error: "Invalid native text bitmap dimensions" }
     if request.width < 1 or request.height < 1 or request.width > 2048 or request.height > 2048 then return { error: "Invalid native text bitmap dimensions" }
     width = Int(request.width)
     height = Int(request.height)
     if width <> request.width or height <> request.height then return { error: "Invalid native text bitmap dimensions" }
-    if not isNumber(request.size) or not isNumber(request.layoutSize) or not isNumber(request.layoutLineHeight) then return { error: "Invalid native text font size" }
-    if request.size < 1 or request.size > 512 or request.layoutSize < 1 or request.layoutSize > 512 then return { error: "Invalid native text font size" }
-    if not isString(request.font) or Left(request.font, 11) <> "pkg:/fonts/" then return { error: "Text raster font must be packaged" }
-    commands = request.commands
+    bitmap = CreateObject("roBitmap", { width: width, height: height, alphaEnable: true })
+    if bitmap = invalid then return { error: "Native text bitmap allocation failed" }
+    bitmap.clear(background)
+    return { bitmap: bitmap, width: width, height: height }
+end function
+
+' Validates one run's font and glyph commands. Returns { font, commands } or { error }.
+function prepareTextRun(textRun as object) as object
+    if not isNumber(textRun.size) or not isNumber(textRun.layoutSize) or not isNumber(textRun.layoutLineHeight) then return { error: "Invalid native text font size" }
+    if textRun.size < 1 or textRun.size > 512 or textRun.layoutSize < 1 or textRun.layoutSize > 512 then return { error: "Invalid native text font size" }
+    if not isString(textRun.font) or Left(textRun.font, 11) <> "pkg:/fonts/" then return { error: "Text raster font must be packaged" }
+    commands = textRun.commands
     if type(commands) <> "roArray" then return { error: "Native text commands must be a list" }
     if commands.count() > 4096 then return { error: "Native text command budget exceeded" }
     for each draw in commands
         if type(draw) <> "roAssociativeArray" then return { error: "Invalid native text command" }
         if not isString(draw.text) or not isNumber(draw.x) or not isNumber(draw.y) then return { error: "Invalid native text command" }
     end for
-    registry = m.fonts[request.font]
+    registry = m.fonts[textRun.font]
     if registry = invalid
         registry = CreateObject("roFontRegistry")
-        if not registry.register(request.font) then return { error: "Native raster font registration failed" }
-        m.fonts[request.font] = registry
+        if not registry.register(textRun.font) then return { error: "Native raster font registration failed" }
+        m.fonts[textRun.font] = registry
     end if
     families = registry.getFamilies()
     if families.count() <> 1 then return { error: "Native raster font family is ambiguous" }
-    font = registry.getFont(families[0], request.size, false, false)
+    font = registry.getFont(families[0], textRun.size, false, false)
     if font = invalid then return { error: "Native raster font creation failed" }
     ' Native font engines round metrics at each size, so compare the face at the
     ' size the Label was measured with, not at the bitmap's scaled size.
     layoutFont = font
-    if request.layoutSize <> request.size then layoutFont = registry.getFont(families[0], request.layoutSize, false, false)
+    if textRun.layoutSize <> textRun.size then layoutFont = registry.getFont(families[0], textRun.layoutSize, false, false)
     if layoutFont = invalid then return { error: "Native raster font creation failed" }
-    if Abs(layoutFont.getOneLineHeight() - request.layoutLineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
-    bitmap = CreateObject("roBitmap", { width: width, height: height, alphaEnable: true })
-    if bitmap = invalid then return { error: "Native text bitmap allocation failed" }
-    bitmap.clear(background)
-    for each draw in commands
-        if not bitmap.drawText(draw.text, Int(draw.x + 0.5), Int(draw.y + 0.5), color, font) then return { error: "Native text drawing failed" }
+    if Abs(layoutFont.getOneLineHeight() - textRun.layoutLineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
+    return { font: font, commands: commands }
+end function
+
+' Draws a prepared run. Returns {} or { error }.
+function drawTextRun(bitmap as object, textRun as object, color as integer) as object
+    for each draw in textRun.commands
+        if not bitmap.drawText(draw.text, Int(draw.x + 0.5), Int(draw.y + 0.5), color, textRun.font) then return { error: "Native text drawing failed" }
     end for
-    bitmap.finish()
-    ' Roku OS 16 can return a transparent backing store to getByteArray until a
-    ' PNG readback realizes the drawing.
-    if synchronize and bitmap.getPng(0, 0, width, height) = invalid then return { error: "Native text bitmap synchronization failed" }
-    return { bitmap: bitmap, width: width, height: height }
+    return {}
 end function
 
 ' Send the bitmap as RGBA with native calls only; JS reads the alpha channel.

@@ -403,18 +403,21 @@ test("the text raster returns mask pixels with native calls only, never a regex 
   assert.match(task, /return \{ format: "rgba8", pixels: rgba\.toBase64String\(\) \}/);
 });
 
-test("the text raster draws unshadowed text in its colour and writes the PNG natively", (t) => {
+test("the text raster draws unshadowed runs in their colours and writes the PNG natively", (t) => {
   const files = generatedChannel(t);
   const task = files.get("components/RNRTextRasterTask.brs");
   assert.match(task, /if request\.type = "draw" then return drawTextAsset\(request\)/);
-  // The bitmap starts as the ink's own RGB with zero alpha, so antialiased edges
-  // do not darken, and the PNG is encoded and written without leaving the device.
-  assert.match(
-    task,
-    /drawTextBitmap\(request, request\.color, request\.color and &hFFFFFF00, false\)/,
-  );
-  assert.match(task, /png = drawn\.bitmap\.getPng\(0, 0, drawn\.width, drawn\.height\)/);
+  // The bitmap starts as the first ink's RGB with zero alpha, so antialiased
+  // edges do not darken, and the PNG is encoded and written on the device.
+  assert.match(task, /canvas = newTextBitmap\(request, runs\[0\]\.color and &hFFFFFF00\)/);
+  assert.match(task, /png = canvas\.bitmap\.getPng\(0, 0, canvas\.width, canvas\.height\)/);
   assert.match(task, /if not png\.writeFile\(path\) then return/);
+  // Every run, and a mask's single run, is validated before a bitmap of up to
+  // 16 MB is allocated.
+  for (const operation of ["rasterMask", "drawTextAsset"]) {
+    const body = task.slice(task.indexOf(`function ${operation}(`));
+    assert.ok(body.indexOf("prepareTextRun(") < body.indexOf("newTextBitmap("), operation);
+  }
   // Both sides of the wire protocol name the same version.
   const native = Number(/function rasterProtocol\(\) as integer\n\s+return (\d+)/.exec(task)[1]);
   const script = readFileSync(resolve(packageRoot, "src/scene/SdkTextRasterTransport.ts"), "utf8");

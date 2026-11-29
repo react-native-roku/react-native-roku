@@ -148,24 +148,35 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     for (let index = 0; index < count; index++) alpha[index] = pixels[index * 4 + 3];
     return alpha;
   }
-  /** Draws the text in its colour and writes the PNG on the device; no pixels return. */
-  async draw(spec: TextRasterSpec, name: string): Promise<string> {
-    const font = this.fonts[spec.fontFamily];
-    if (!font)
-      throw new RokuHostError("C04_FONT_ASSET", "No packaged font exists for the raster request");
+  /** Draws runs in their colours into one bitmap and writes the PNG on the
+   * device; no pixels return. */
+  async draw(specs: readonly TextRasterSpec[], name: string): Promise<string> {
     assertRasterName(name);
+    const first = specs[0];
+    if (!first || specs.length > 64)
+      throw new RokuHostError("C04_INLINE_RUNS", "A native text draw takes 1–64 runs");
+    const runs = specs.map((spec) => {
+      const font = this.fonts[spec.fontFamily];
+      if (!font)
+        throw new RokuHostError("C04_FONT_ASSET", "No packaged font exists for the raster request");
+      if (spec.width !== first.width || spec.height !== first.height)
+        throw new RokuHostError("C04_RASTER_PIXELS", "Text runs must share one bitmap size");
+      return {
+        font,
+        size: spec.fontSize,
+        layoutSize: spec.layoutSize,
+        layoutLineHeight: spec.layoutLineHeight,
+        commands: spec.commands,
+        // BrightScript draws with a 32-bit RGBA integer; JSON carries it signed.
+        color: Number(spec.color) | 0,
+      };
+    });
     const reply = await this.request({
       type: "draw",
-      width: spec.width,
-      height: spec.height,
-      font,
-      size: spec.fontSize,
-      layoutSize: spec.layoutSize,
-      layoutLineHeight: spec.layoutLineHeight,
-      commands: spec.commands,
-      // BrightScript draws with a 32-bit RGBA integer; JSON carries it signed.
-      color: Number(spec.color) | 0,
+      width: first.width,
+      height: first.height,
       name,
+      runs,
     });
     return temporaryUri(reply.uri);
   }

@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
 import { textRasterSpec } from "./textRasterGeometry";
-import type { TextRasterRequest } from "./textRaster.types";
+import type { TextRasterRequest, TextRasterSpec } from "./textRaster.types";
 const request = (color = "white"): TextRasterRequest => ({
   width: 10,
   height: 10,
@@ -113,8 +113,8 @@ it("draws unshadowed text natively and keeps the mask path for a shadow or a tra
   const drawn: string[] = [];
   const transport: TextRasterTransport = {
     mask: vi.fn(async (spec) => new Uint8Array(spec.width * spec.height)),
-    draw: vi.fn(async (spec, name) => {
-      drawn.push(spec.color);
+    draw: vi.fn(async (runs: readonly TextRasterSpec[], name: string) => {
+      drawn.push(...runs.map((run) => run.color));
       return `fixture:/${name}`;
     }),
     write: vi.fn(async (name) => `fixture:/${name}`),
@@ -148,4 +148,28 @@ it("draws unshadowed text natively and keeps the mask path for a shadow or a tra
   const fallback = new TextRasterCache(legacy as TextRasterTransport);
   await fallback.acquire(request("green"));
   expect(transport.mask).toHaveBeenCalledTimes(2);
+});
+
+it("draws unshadowed mixed-style runs natively as one image", async () => {
+  const transport: TextRasterTransport = {
+    mask: vi.fn(async (spec) => new Uint8Array(spec.width * spec.height)),
+    draw: vi.fn(async (_runs, name) => `fixture:/${name}`),
+    write: vi.fn(async (name) => `fixture:/${name}`),
+    delete: vi.fn(async () => {}),
+    dispose: vi.fn(),
+  };
+  const metrics = { lineHeight: 10, width: (value: string) => value.length * 10 };
+  const runs = [
+    { text: "MY ", style: { fontSize: 10, color: "red", letterSpacing: 1 }, metrics },
+    { text: "LIST", style: { fontSize: 10, color: "blue", letterSpacing: 1 }, metrics },
+  ];
+  const provider = new TextRasterCache(transport);
+  const lease = await provider.acquireInline({ width: 100, height: 10, runs });
+  expect(transport.draw).toHaveBeenCalledTimes(1);
+  const [specs] = vi.mocked(transport.draw!).mock.calls[0];
+  expect(specs).toHaveLength(2);
+  expect(transport.mask).not.toHaveBeenCalled();
+  expect(transport.write).not.toHaveBeenCalled();
+  expect(lease.image.uri).toMatch(/^fixture:\/text-\d+\.png$/);
+  lease.release();
 });

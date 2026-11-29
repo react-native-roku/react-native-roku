@@ -274,25 +274,32 @@ it("rejects masks with an unknown format or the wrong length", async () => {
   port.dispose();
 });
 
-it("asks the native side to draw unshadowed text and accepts only its own temporary file", async () => {
+it("asks the native side to draw unshadowed runs and accepts only its own temporary file", async () => {
   const port = fixture();
-  const spec = { ...maskSpec(4, 2), color: "0xFF000080" };
-  const pending = port.draw(spec, "text-7.png");
+  const first = { ...maskSpec(4, 2), color: "0xFF000080" };
+  const second = { ...maskSpec(4, 2), color: "0x00FF00FF", commands: [{ text: "b", x: 2, y: 0 }] };
+  const pending = port.draw([first, second], "text-7.png");
   const request = await submitted();
   expect(request).toMatchObject({
     type: "draw",
     width: 4,
     height: 2,
     name: "text-7.png",
-    commands: [{ text: "a", x: 0, y: 0 }],
-    // 0xFF000080 as a signed 32-bit integer, the form BrightScript draws with.
-    color: 0xff000080 | 0,
+    runs: [
+      // 0xFF000080 as a signed 32-bit integer, the form BrightScript draws with.
+      { commands: [{ text: "a", x: 0, y: 0 }], color: 0xff000080 | 0, size: 20 },
+      { commands: [{ text: "b", x: 2, y: 0 }], color: 0x00ff00ff },
+    ],
   });
   answer({ id: request.id, version: 3, uri: "tmp:/react-native-roku-text-fixture/text-7.png" });
   await expect(pending).resolves.toBe("tmp:/react-native-roku-text-fixture/text-7.png");
-  const foreign = port.draw(spec, "text-8.png");
+  const foreign = port.draw([first], "text-8.png");
   answer({ id: (await submitted()).id, version: 3, uri: "pkg:/images/text-8.png" });
   await expect(foreign).rejects.toThrow("C04_RASTER_PATH");
-  await expect(port.draw(spec, "../escape.png")).rejects.toThrow("C04_RASTER_PATH");
+  await expect(port.draw([first], "../escape.png")).rejects.toThrow("C04_RASTER_PATH");
+  await expect(port.draw([], "text-9.png")).rejects.toThrow("C04_INLINE_RUNS");
+  await expect(port.draw([first, maskSpec(5, 2)], "text-9.png")).rejects.toThrow(
+    "C04_RASTER_PIXELS",
+  );
   port.dispose();
 });
