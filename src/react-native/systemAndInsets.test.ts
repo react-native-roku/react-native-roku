@@ -102,7 +102,9 @@ describe("host system facts and safe-area geometry", () => {
               padding: 10,
               borderWidth: 2,
               borderLeftWidth: 5,
-              borderLeftColor: "red",
+              // One colour keeps the edges as rectangles; sides of different
+              // colours are drawn mitred (MiteredBorder.test.ts).
+              borderColor: "red",
               backgroundColor: "blue",
             },
           },

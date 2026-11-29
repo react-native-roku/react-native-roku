@@ -76,7 +76,93 @@ export function roundedBorderPixels(style: LayoutStyle, width: number, height: n
     },
   ]);
 }
+const sideWidths = (style: LayoutStyle) =>
+  edges.map((edge) => Number(style[`border${edge}Width`] ?? style.borderWidth ?? 0));
+const sideColors = (style: LayoutStyle) =>
+  edges.map((edge) =>
+    rokuColor(String(style[`border${edge}Color`] ?? style.borderColor ?? "black")),
+  );
+
+/** True when two adjacent sides both have width and differ in colour (transparent
+ * included): CSS joins them along the corner's diagonal, which separate edge
+ * rectangles cannot draw. A coloured side between transparent ones is the
+ * common CSS triangle. */
+export function needsMiteredBorder(style: LayoutStyle): boolean {
+  const widths = sideWidths(style),
+    colors = sideColors(style);
+  return edges.some((_, side) => {
+    const next = (side + 1) % 4;
+    return widths[side] > 0 && widths[next] > 0 && colors[side] !== colors[next];
+  });
+}
+
+/** Square-cornered borders as four trapezoids, each side in its own colour and
+ * mitred where it meets the next. A side without width or colour paints nothing. */
+export function miteredBorderPixels(style: LayoutStyle, width: number, height: number) {
+  const widths = sideWidths(style);
+  if (widths.some((value) => !Number.isFinite(value) || value < 0))
+    throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
+  const [top, right, bottom, left] = widths,
+    colors = edges.map((edge) =>
+      String(style[`border${edge}Color`] ?? style.borderColor ?? "black"),
+    );
+  // Inner corners, clamped so oversized borders still meet inside the box.
+  const innerLeft = Math.min(left, width),
+    innerTop = Math.min(top, height),
+    innerRight = Math.max(innerLeft, width - right),
+    innerBottom = Math.max(innerTop, height - bottom);
+  const sides: Point[][] = [
+    [
+      [0, 0],
+      [width, 0],
+      [innerRight, innerTop],
+      [innerLeft, innerTop],
+    ],
+    [
+      [width, 0],
+      [width, height],
+      [innerRight, innerBottom],
+      [innerRight, innerTop],
+    ],
+    [
+      [width, height],
+      [0, height],
+      [innerLeft, innerBottom],
+      [innerRight, innerBottom],
+    ],
+    [
+      [0, height],
+      [0, 0],
+      [innerLeft, innerTop],
+      [innerLeft, innerBottom],
+    ],
+  ];
+  return svgPixels(
+    Math.ceil(width),
+    Math.ceil(height),
+    sides
+      .map((points, side) => ({ points, side }))
+      .filter(({ side }) => widths[side] > 0 && (Number(rokuColor(colors[side])) & 255) !== 0)
+      .map(({ points, side }) => ({ paths: [[...points, points[0]]], fill: colors[side] })),
+  );
+}
+
 export function RoundedBorder({ style }: { style: LayoutStyle }) {
+  return createElement(BorderBitmap, { style, paint: roundedBorderPixels });
+}
+
+/** Square-cornered borders whose adjacent sides differ in colour. */
+export function MiteredBorder({ style }: { style: LayoutStyle }) {
+  return createElement(BorderBitmap, { style, paint: miteredBorderPixels });
+}
+
+function BorderBitmap({
+  style,
+  paint,
+}: {
+  style: LayoutStyle;
+  paint: (style: LayoutStyle, width: number, height: number) => Uint8Array;
+}) {
   const id = useId(),
     [size, setSize] = useState<{ width: number; height: number }>();
   const identity = JSON.stringify({
@@ -109,7 +195,7 @@ export function RoundedBorder({ style }: { style: LayoutStyle }) {
           identity,
           width: Math.ceil(size.width),
           height: Math.ceil(size.height),
-          pixels: () => roundedBorderPixels(style, size.width, size.height),
+          pixels: () => paint(style, size.width, size.height),
         })
       : null,
   );

@@ -30,7 +30,7 @@ import {
 import type { LayoutStyle } from "../layout/flexLayout";
 import { hasOnlyBuiltinObjectPrototypeFields } from "../layout/layoutReuse";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { RoundedBorder } from "../graphics/RoundedBorder";
+import { MiteredBorder, needsMiteredBorder, RoundedBorder } from "../graphics/RoundedBorder";
 import {
   useNativeHost,
   type TVFocusPresentation,
@@ -302,6 +302,17 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
     ];
   }
   if (style.backgroundColor != null) result.push(plainBackground(style.backgroundColor));
+  // Adjacent sides of different colours meet along the corner's diagonal (the
+  // CSS triangle among them), which separate edge rectangles cannot draw.
+  if (needsMiteredBorder(style)) {
+    for (const [, widthField] of borderEdges) {
+      const border = style[widthField] ?? style.borderWidth ?? 0;
+      if (typeof border !== "number" || !Number.isFinite(border) || border < 0)
+        throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
+    }
+    result.push(createElement(MiteredBorder, { key: "mitered-border", style }));
+    return result;
+  }
   for (const [edge, widthField, colorField] of borderEdges) {
     const border = style[widthField] ?? style.borderWidth ?? 0;
     if (typeof border !== "number" || !Number.isFinite(border) || border < 0)
