@@ -498,7 +498,8 @@ Most TV screens run unchanged. Checked on a Roku Ultra with an unmodified
 react-native-tvos screen installed with npm:
 
 - `View`, `Text`, `Image`, `ScrollView`, `FlatList` (including
-  `onEndReached`), `Pressable`, the Touchables, `Modal`, `TextInput`,
+  `onEndReached`), `Pressable`, the Touchables, `Modal`, `TextInput` (focus it
+  and press Select to type, through Roku's keyboard dialog),
   `StyleSheet`, `Dimensions`, `AppRegistry` and `BackHandler`.
 - Remote focus: `hasTVPreferredFocus`, `nextFocusUp/Down/Left/Right`,
   `onFocus`/`onBlur`, Pressable's `focused` style state, `TVFocusGuideView`,

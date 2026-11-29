@@ -93,7 +93,7 @@ it("object accessibility focus honors hidden ancestry, replacement and retiremen
   }
 });
 
-it("resolves a stable TextInput host alias without opening its keyboard or bypassing focus admission", async () => {
+it("resolves a stable TextInput host alias without opening its keyboard", async () => {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput(),
     ref = createRef<NativeTextInputHandle>();
@@ -123,11 +123,13 @@ it("resolves a stable TextInput host alias without opening its keyboard or bypas
     AccessibilityInfo.sendAccessibilityEvent(handle, "focus");
     expect(opened).toBe(0);
     expect(input.focusedID).toBe(null);
-    expect(
-      scene.operations
-        .slice(before)
-        .filter((operation) => operation.operation === "set" && operation.field === "gainFocus"),
-    ).toEqual([]);
+    // An editable input is a remote focus target: accessibility focus may move
+    // native focus to it, but only Select opens the keyboard.
+    const requested = scene.operations
+      .slice(before)
+      .filter((operation) => operation.operation === "set" && operation.field === "gainFocus")
+      .map((operation) => scene.nodes.get(operation.node)?.fields.id);
+    expect(requested.every((id) => id === "entry")).toBe(true);
     root.render(createElement(TextInput, { ref, nativeID: "renamed", value: "private" }));
     await root.whenCommitted();
     expect(ref.current).toBe(handle);

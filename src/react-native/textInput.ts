@@ -2,13 +2,14 @@ import {
   createElement,
   forwardRef,
   useEffect,
+  useMemo,
   useLayoutEffect,
   useImperativeHandle,
   useRef,
   useState,
 } from "react";
 import { Text, type NativeElementProps } from "./primitives";
-import { aliasNativeViewHandle, type NativeViewHandle } from "./nativeViewHandle";
+import { aliasNativeViewHandle, findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "./nativeHostContext";
 import type { TextEntrySession } from "../services/DeviceServices";
@@ -33,6 +34,11 @@ export interface NativeTextInputProps extends NativeElementProps {
   readonly onFocus?: (event: unknown) => void;
   readonly onBlur?: (event: unknown) => void;
   readonly onSubmitEditing?: (event: { nativeEvent: { text: string } }) => void;
+  /** Gives the input remote focus when it mounts (Select opens the keyboard). */
+  readonly autoFocus?: boolean;
+  readonly onChange?: (event: {
+    nativeEvent: { text: string; eventCount: number; target: number | null };
+  }) => void;
 }
 export interface NativeTextInputHandle extends NativeViewHandle {
   focus(): void;
@@ -45,6 +51,16 @@ export interface NativeTextInputHandle extends NativeViewHandle {
 export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>((props, ref) => {
   const host = useNativeHost();
   const label = useRef<NativeViewHandle>(null);
+  const changeCount = useRef(0);
+  /** React Native's onChange, sent with every onChangeText. */
+  const emitChange = (text: string) =>
+    current.current.onChange?.({
+      nativeEvent: {
+        text,
+        eventCount: ++changeCount.current,
+        target: findNodeHandle(label.current),
+      },
+    });
   const [text, setText] = useState(props.defaultValue ?? "");
   const [editCount, setEditCount] = useState(0);
   const value = props.value ?? text;
@@ -140,8 +156,9 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
     });
     return subscription.remove;
   }, []);
-  useImperativeHandle(
-    ref,
+  // One handle for the mounted lifetime: the ref receives it, and a remote
+  // Select on the input opens the keyboard through it.
+  const handle = useMemo(
     () =>
       aliasNativeViewHandle(
         {
@@ -235,7 +252,10 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
                 if (next !== undefined) {
                   setText(next);
                   if (current.current.value === undefined) latestValue.current = next;
-                  if (changed) current.current.onChangeText?.(next);
+                  if (changed) {
+                    current.current.onChangeText?.(next);
+                    emitChange(next);
+                  }
                   if (!currentRequest()) return;
                   current.current.onSubmitEditing?.({ nativeEvent: { text: next } });
                 }
@@ -272,6 +292,7 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
                   setEditCount((count) => count + 1);
                   if (current.current.value === undefined) latestValue.current = next;
                   current.current.onChangeText?.(next);
+                  emitChange(next);
                 });
               });
               if (!retain(removeText)) return;
@@ -315,13 +336,36 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
       ),
     [host],
   );
+  useImperativeHandle(ref, () => handle, [handle]);
+  const editable = props.editable !== false,
+    // A root without remote input (some tests and custom hosts) keeps the
+    // input reachable only through its ref.
+    remote = editable && host.input !== undefined;
+  // As on react-native-tvos, autoFocus gives the input remote focus when it
+  // mounts; Select then opens the keyboard.
+  useEffect(() => {
+    if (!props.autoFocus || !editable) return;
+    let canceled = false;
+    void host.whenCommitted().then(
+      () => {
+        if (!canceled) label.current?.requestTVFocus();
+      },
+      () => undefined,
+    );
+    return () => {
+      canceled = true;
+    };
+  }, []);
   const display = value || props.placeholder || "";
   return createElement(
     Text,
     {
       ...props,
       ref: label,
-      focusable: false,
+      // An editable input is a remote focus target; Select opens the keyboard.
+      focusable: remote && props.focusable !== false ? undefined : false,
+      onPress: remote ? () => handle.focus() : undefined,
+      accessibilityRole: props.accessibilityRole ?? (props.role ? undefined : "text"),
       numberOfLines: props.multiline ? 0 : 1,
       style: [
         props.style,

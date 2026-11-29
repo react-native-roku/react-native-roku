@@ -78,6 +78,9 @@ sections below give each change in full.
   (`longSelect`, `longUp`, …) once it starts repeating, and `Keyboard` accepts
   every React Native keyboard event (`keyboardDidShow` and `keyboardDidHide`
   fire; the Will events never do, as on Android).
+- An editable `TextInput` takes remote focus and opens the keyboard on Select,
+  `autoFocus` focuses it on mount, and `onChange` fires with `onChangeText`.
+  Before, an app had to open the keyboard through the input's ref.
 - `react-native-roku run --watch` builds, sideloads and launches the app again
   after each saved change.
 - `react-native-roku devices` lists the Rokus on the network and whether

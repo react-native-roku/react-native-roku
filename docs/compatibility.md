@@ -761,6 +761,12 @@ configured transformer unchanged. Independent Metro production/development
 Node/Hermes execution and SDK compilation exercise the mounted styled field.
 This does not qualify native focus styling or a new TextInput press API.
 
+An editable `TextInput` is a remote focus target, as on react-native-tvos:
+Select on it opens the keyboard, and `autoFocus` gives it focus when it mounts
+(without opening the keyboard). `editable={false}` keeps it out of focus. Its
+default accessibility role is `text`. `onChange` receives
+`{ nativeEvent: { text, eventCount, target } }` with every `onChangeText`.
+
 `TextInput.focus()` uses the mounted host's optional `textEntry` port, or
 `DeviceServices.textEntry` when a separate port is not supplied. The SDK host opens Roku's
 [StandardKeyboardDialog](https://developer.roku.com/dev/docs/standard-keyboard-dialog).
