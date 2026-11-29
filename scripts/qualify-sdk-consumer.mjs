@@ -756,7 +756,7 @@ async function qualify(){
  const first=raster.delete('tmp:/failed.png'),second=raster.delete('tmp:/current.png');
  await rejected(first,failure);await drain();
  const current=JSON.parse(boundary.get(node2,'request'));
- boundary.emit(node2,'reply',JSON.stringify({version:2,id:current.id-1}));boundary.emit(node2,'reply',JSON.stringify({version:2,id:current.id}));
+ boundary.emit(node2,'reply',JSON.stringify({version:3,id:current.id-1}));boundary.emit(node2,'reply',JSON.stringify({version:3,id:current.id}));
  await second;demand(timers.size===0,'Failed RPC predecessor left an owned timer');raster.dispose();
  demand(boundary.registrations.size===0,'Raster observer did not unregister');
  checks.push('failed-request-timer-and-current-reply-ownership');
