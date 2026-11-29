@@ -101,3 +101,19 @@ The release device checks passed on the packed candidate (a local pack of
 `fb6fa8d` plus the version commit, SHA-256 `57d6be6b…`): the smoke test,
 the image, settings (letter-spaced and shadowed lines), saved-settings and
 catalog journeys, and the physical clipping check.
+
+## What is next
+
+- **Layout of a text-heavy screen.** Opening Player's Settings takes about
+  6.4 s, the first time and again later. Nearly all of it is Yoga: one
+  `calculateLayout` of the 323-node tree takes 2.9 s, and the next commit (a
+  small React update) lays the whole tree out again in 2.9 s. Text measuring
+  is not the cost (130 measure calls, 50 ms; native widths 23 ms). Find which
+  part of that tree makes Yoga lay nodes out repeatedly, and why the second
+  commit is not incremental.
+- **Source size.** Hermes reads Player's 21.6 MB source in about 2.2 s before
+  the first statement (10 MB of padding cost 1.0 s). 6.5 MB of it is the
+  collator's tables, which load only when `Intl.Collator` is first used but
+  are still in the source. Minifying cut the bundle only to 16 MB.
+- **Player's pipeline** runs `rk build` itself; it does not lower block
+  scoping (`lowerBlockScoping`), which a minified build would need.
