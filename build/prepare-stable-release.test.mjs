@@ -164,12 +164,12 @@ test("a later stable version only changes what that version needs", () =>
     assert.match(read(root, "CHANGELOG.md"), /## Unreleased\n\n## \[1\.2\.3\] - 2026-12-01\n/);
   }));
 
-test("refuses versions that are not stable", () =>
+test("refuses versions that are not a 1.x release or candidate", () =>
   withRepository((root) => {
-    for (const version of ["1.0.0-rc.1", "1.0.0-next.0", "1.0", "v1.0.0", "1.0.0+build", "", "x"])
+    for (const version of ["1.0", "v1.0.0", "1.0.0+build", "1.0.0-", "1.0.0-rc..1", "", "x"])
       assert.throws(() => prepareStableRelease(root, version), /not a stable version/, version);
     assert.throws(() => prepareStableRelease(root, undefined), /not a stable version/);
-    for (const version of ["0.3.0", "0.9.9"])
+    for (const version of ["0.3.0", "0.9.9", "0.9.0-rc.1"])
       assert.throws(() => prepareStableRelease(root, version), /1\.0\.0 or later/, version);
     assert.equal(git(root, "status", "--porcelain"), "");
   }));
@@ -261,7 +261,7 @@ test("the command line prints what changed and the next steps, or one error line
   withRepository((root) => {
     const run = (...args) =>
       spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" });
-    const refused = run("1.0.0-rc.1");
+    const refused = run("1.0");
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /^Error: .*not a stable version/);
     assert.equal(run().status, 1);
@@ -293,3 +293,69 @@ test("a package.json script runs it", () => {
   assert.equal(manifest.scripts["release:stable"], "node scripts/prepare-stable-release.mjs");
   assert.equal(dirname(script), resolve(packageRoot, "scripts"));
 });
+
+test("prepares a candidate under next and keeps the install commands", () =>
+  withRepository((root) => {
+    const before = { readme: read(root, "README.md") };
+    const result = prepareStableRelease(root, "1.0.0-rc.1", { today });
+    assert.equal(result.distTag, "next");
+    assert.deepEqual(result.changed.sort(), [
+      "CHANGELOG.md",
+      "config/release.json",
+      "package.json",
+    ]);
+    const manifest = json(root, "package.json");
+    assert.equal(manifest.version, "1.0.0-rc.1");
+    assert.equal(manifest.publishConfig.tag, "next");
+    const policy = json(root, "config/release.json");
+    assert.equal(policy.phase, "qualified");
+    assert.notEqual(policy.distTag, "latest");
+    assert.match(
+      read(root, "CHANGELOG.md"),
+      /## Unreleased\n\n## \[1\.0\.0-rc\.1\] - 2026-12-01\n/,
+    );
+    assert.equal(read(root, "README.md"), before.readme);
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "Prepare 1.0.0-rc.1");
+    git(root, "tag", "v1.0.0-rc.1");
+    const readiness = inspectRelease(root);
+    assert.equal(readiness.distTag, "next");
+    assert.deepEqual(readiness.blockers, [
+      "Stable release requires explicit qualified policy and source/artifact-attested device evidence",
+    ]);
+  }));
+
+test("promotes a prepared candidate to its release", () =>
+  withRepository((root) => {
+    prepareStableRelease(root, "1.0.0-rc.1", { today });
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "Prepare 1.0.0-rc.1");
+    const result = prepareStableRelease(root, "1.0.0", { today: "2026-12-08" });
+    assert.equal(result.previousVersion, "1.0.0-rc.1");
+    assert.equal(result.distTag, "latest");
+    const manifest = json(root, "package.json");
+    assert.equal(manifest.version, "1.0.0");
+    assert.equal(manifest.publishConfig.tag, "latest");
+    assert.equal(json(root, "config/release.json").distTag, "latest");
+    assert.match(
+      read(root, "CHANGELOG.md"),
+      /## Unreleased\n\n## \[1\.0\.0\] - 2026-12-08\n\n## \[1\.0\.0-rc\.1\] - 2026-12-01\n/,
+    );
+    assert.ok(!read(root, "README.md").includes("react-native-roku@next"));
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "Prepare 1.0.0");
+    // A released version is not promoted again.
+    assert.throws(() => prepareStableRelease(root, "1.0.1"), /looks prepared/);
+  }));
+
+test("a later candidate may follow an earlier one; an older one may not", () =>
+  withRepository((root) => {
+    prepareStableRelease(root, "1.0.0-rc.1", { today });
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "Prepare 1.0.0-rc.1");
+    for (const version of ["1.0.0-beta.9", "1.0.0-rc.0"])
+      assert.throws(() => prepareStableRelease(root, version), /older than the current/, version);
+    assert.throws(() => prepareStableRelease(root, "1.0.0-rc.1"), /looks prepared/);
+    assert.throws(() => prepareStableRelease(root, "1.1.0-rc.1"), /looks prepared/);
+    assert.equal(prepareStableRelease(root, "1.0.0-rc.2", { today }).version, "1.0.0-rc.2");
+  }));

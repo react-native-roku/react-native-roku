@@ -191,10 +191,15 @@ To release:
 0. For the first stable version, run `pnpm release:stable <version>` from a clean
    checkout. It sets the version, `publishConfig.tag` (`latest`) and the
    `qualified` phase, dates the changelog and replaces the
-   `react-native-roku@next` install commands in the docs. It refuses a dirty
-   tree, a prerelease, a version below 1.0 and a tree it has already prepared;
-   it does not write device evidence, commit or tag. Review and commit its
-   changes before step 1.
+   `react-native-roku@next` install commands in the docs. For a candidate
+   (`pnpm release:stable 1.0.0-rc.1`) it sets the version and the `qualified`
+   phase and dates the changelog, but keeps the `next` dist-tag and the install
+   commands; a later candidate (`1.0.0-rc.2`) or the release itself (`1.0.0`)
+   then follows from the prepared candidate. It refuses a dirty tree, a version
+   below 1.0, an older version than the current one and a tree it has already
+   prepared; it does not write device evidence, commit or tag. Review and
+   commit its changes before step 1. A candidate from 1.0 needs the same device
+   evidence as the release.
 1. Tag the reviewed commit `v<version>` and dispatch `release.yml` on that tag
    with the inputs blank. The job runs `pnpm check` against one packed archive,
    checks its provenance, uploads the tarball and lane evidence as

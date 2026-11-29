@@ -1,10 +1,12 @@
-// Prepare the working tree for a stable release in one step.
+// Prepare the working tree for a stable release, or a release candidate of one, in
+// one step.
 //
-//   pnpm release:stable 1.0.0
+//   pnpm release:stable 1.0.0-rc.1   # a candidate: publishes under next
+//   pnpm release:stable 1.0.0        # the release, or the promotion of its candidate
 //
-// For a version from 1.0.0 without a prerelease suffix this edits package.json,
-// config/release.json, CHANGELOG.md, README.md, docs/getting-started.md and
-// docs/upgrading.md. It writes nothing until every edit has been checked, and it
+// For a version from 1.0.0 this edits package.json, config/release.json and
+// CHANGELOG.md; a version without a prerelease suffix also edits README.md,
+// docs/getting-started.md and docs/upgrading.md. It writes nothing until every edit has been checked, and it
 // never commits, tags, pushes or publishes. Device evidence is not written here;
 // see docs/maintenance.md#versions-and-releases.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,11 +16,14 @@ import { readGitState } from "../build/release.mjs";
 
 const usage = `Usage: pnpm release:stable <version>
 
-  <version>   MAJOR.MINOR.PATCH, 1.0.0 or later, with no prerelease suffix
+  <version>   MAJOR.MINOR.PATCH, 1.0.0 or later, or a prerelease of it such as 1.0.0-rc.1
 
-Sets the version, the latest dist-tag and the qualified release phase, dates the
-changelog, and replaces the react-native-roku@next install commands in the docs.
-Run it from a clean checkout. It does not write device evidence, commit or tag.`;
+Sets the version and the qualified release phase and dates the changelog. A
+release also sets the latest dist-tag and replaces the react-native-roku@next
+install commands in the docs; a prerelease keeps the next dist-tag and the
+commands. Running it for the release after its prerelease (1.0.0-rc.1, then
+1.0.0) promotes the prepared candidate. Run it from a clean checkout. It does
+not write device evidence, commit or tag.`;
 
 /** Docs whose install commands name the `next` tag until a stable version exists. */
 const installDocs = ["README.md", "docs/getting-started.md", "docs/upgrading.md"];
@@ -26,6 +31,29 @@ const installDocs = ["README.md", "docs/getting-started.md", "docs/upgrading.md"
 const fail = (message) => {
   throw new RokuUserError(message);
 };
+
+/** Semantic version precedence of two prerelease suffixes ("" is a release, which is higher). */
+function comparePrerelease(a, b) {
+  if (a === b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  const left = a.split("."),
+    right = b.split(".");
+  for (let index = 0; index < Math.max(left.length, right.length); index++) {
+    if (left[index] === undefined) return -1;
+    if (right[index] === undefined) return 1;
+    const x = left[index],
+      y = right[index];
+    if (x === y) continue;
+    const numeric = /^\d+$/;
+    if (numeric.test(x) && numeric.test(y)) return Number(x) - Number(y);
+    if (numeric.test(x)) return -1;
+    if (numeric.test(y)) return 1;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+}
+const suffix = (version) => version.split("-").slice(1).join("-");
 
 /** [major, minor, patch] of a version, ignoring a prerelease suffix. */
 const core = (version) => version.split("-")[0].split(".").map(Number);
@@ -54,10 +82,14 @@ function localDate(date = new Date()) {
  * version, the working tree or the files are not in the expected state.
  */
 export function prepareStableRelease(root, version, { git = readGitState(root), today } = {}) {
-  if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version))
+  if (
+    typeof version !== "string" ||
+    !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/.test(version)
+  )
     fail(
-      `"${version ?? ""}" is not a stable version. Use MAJOR.MINOR.PATCH without a prerelease suffix, for example 1.0.0.`,
+      `"${version ?? ""}" is not a stable version. Use MAJOR.MINOR.PATCH, for example 1.0.0, or a candidate of it such as 1.0.0-rc.1.`,
     );
+  const prerelease = version.includes("-");
   if (core(version)[0] < 1) fail(`A stable release is 1.0.0 or later; ${version} is below 1.0.`);
   if (!git.head) fail("Run this inside a git checkout with at least one commit.");
   if (!git.clean)
@@ -79,14 +111,23 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
   const manifest = JSON.parse(manifestText),
     policy = JSON.parse(policyText);
 
-  if (policy.phase === "qualified")
+  // A prepared candidate of the same MAJOR.MINOR.PATCH (1.0.0-rc.1) may be
+  // followed by the next candidate or promoted to the release.
+  const promotion =
+    manifest.version.includes("-") &&
+    compareCore(core(version), core(manifest.version)) === 0 &&
+    Number.parseInt(manifest.version, 10) >= 1;
+  if (policy.phase === "qualified" && !promotion)
     fail('config/release.json already has phase "qualified"; this release looks prepared.');
   if (changelog.includes(`## [${version}]`))
     fail(`CHANGELOG.md already has an entry for ${version}; this release looks prepared.`);
-  const order = compareCore(core(version), core(manifest.version));
+  const order =
+    compareCore(core(version), core(manifest.version)) ||
+    comparePrerelease(suffix(version), suffix(manifest.version));
   if (order < 0) fail(`${version} is older than the current version ${manifest.version}.`);
-  if (order === 0 && !manifest.version.includes("-"))
+  if (order === 0)
     fail(`package.json already has version ${manifest.version}; this release looks prepared.`);
+  const distTag = prerelease ? policy.prereleaseDistTag : "latest";
 
   const edits = new Map();
   edits.set(
@@ -95,7 +136,7 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
       replaceOnce(
         manifestText,
         /("publishConfig":\s*\{[^}]*?"tag":\s*")[^"]*(")/,
-        "$1latest$2",
+        `$1${distTag}$2`,
         "publishConfig.tag in package.json",
       ),
       /^(\s*"version":\s*")[^"]*(")/m,
@@ -103,19 +144,23 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
       "top-level version in package.json",
     ),
   );
+  const qualified = replaceOnce(
+    policyText,
+    /("phase":\s*")[^"]*(")/,
+    "$1qualified$2",
+    "phase in config/release.json",
+  );
+  // A candidate publishes under the prerelease tag, so the release tag waits.
   edits.set(
     "config/release.json",
-    replaceOnce(
-      replaceOnce(
-        policyText,
-        /("phase":\s*")[^"]*(")/,
-        "$1qualified$2",
-        "phase in config/release.json",
-      ),
-      /("distTag":\s*")[^"]*(")/,
-      "$1latest$2",
-      "distTag in config/release.json",
-    ),
+    prerelease
+      ? qualified
+      : replaceOnce(
+          qualified,
+          /("distTag":\s*")[^"]*(")/,
+          "$1latest$2",
+          "distTag in config/release.json",
+        ),
   );
 
   const heading = /^## Unreleased[ \t]*$/m;
@@ -132,7 +177,7 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
   );
 
   const commands = {};
-  for (const name of installDocs) {
+  for (const name of prerelease ? [] : installDocs) {
     const text = read(name);
     const count = text.split("react-native-roku@next").length - 1;
     if (!count) fail(`${name} has no react-native-roku@next command to replace.`);
@@ -143,11 +188,12 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
   // Everything is checked; now write.
   for (const [name, text] of edits) writeFileSync(path(name), text);
   const written = JSON.parse(readFileSync(path("package.json"), "utf8"));
-  if (written.version !== version || written.publishConfig?.tag !== "latest")
+  if (written.version !== version || written.publishConfig?.tag !== distTag)
     throw Error("package.json was not updated as intended");
 
   return {
     version,
+    distTag,
     date,
     previousVersion: manifest.version,
     changed: [...edits.keys()],
@@ -163,8 +209,12 @@ function main() {
     const root = process.cwd();
     const result = prepareStableRelease(root, args[0]);
     console.log(`Prepared ${result.version} (was ${result.previousVersion}). Changed:`);
-    console.log(`  package.json              version ${result.version}, publishConfig.tag latest`);
-    console.log(`  config/release.json       phase qualified, distTag latest`);
+    console.log(
+      `  package.json              version ${result.version}, publishConfig.tag ${result.distTag}`,
+    );
+    console.log(
+      `  config/release.json       phase qualified${result.distTag === "latest" ? ", distTag latest" : ""}`,
+    );
     console.log(
       `  CHANGELOG.md              ## [${result.version}] - ${result.date}, with an empty ## Unreleased above it`,
     );
