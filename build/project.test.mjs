@@ -393,6 +393,16 @@ test("a dispose request never starts a task, and a closing channel never restart
     assert.match(source, /m\.task\.command = FormatJson\(\{ type: "dispose"/, name);
 });
 
+test("the text raster returns mask pixels with native calls only, never a regex over the bitmap", (t) => {
+  const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
+  // On a Roku Ultra (OS 16.0.4), roRegex.replaceAll over the hex text of a 764x58
+  // mask took 74 s, past the 20 s request deadline, so an app whose first screen
+  // had letter-spaced text never started. getByteArray plus toBase64String took
+  // 3-6 ms for masks up to 365,632 bytes.
+  assert.doesNotMatch(task, /replaceAll|alphaBase64|toHexString/);
+  assert.match(task, /return \{ format: "rgba8", pixels: rgba\.toBase64String\(\) \}/);
+});
+
 test("configuration errors name the file, the field and the offending value", (t) => {
   const root = temporaryRoot(t, "roku-config-messages-");
   const file = resolve(root, "roku.config.json");

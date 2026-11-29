@@ -15,8 +15,6 @@ sub runRaster()
     m.fs.createDirectory(m.directory)
     m.fonts = {}
     m.assetName = CreateObject("roRegex", "^text-[0-9]+\.png$", "")
-    ' Matches one RGBA pixel in hex text and captures its alpha byte.
-    m.alphaByte = CreateObject("roRegex", ".{6}(.{2})", "")
     port = CreateObject("roMessagePort")
     m.top.observeField("command", port)
     command = m.top.command
@@ -124,44 +122,14 @@ function rasterMask(request as object) as object
     return maskPixels(bitmap, width, height)
 end function
 
-' JS only uses the alpha channel, so send one byte per pixel when possible.
-' Fall back to full RGBA (four times larger) if alpha extraction fails.
+' Send the bitmap as RGBA with native calls only; JS reads the alpha channel.
+' Extracting alpha in BrightScript is far slower than sending four times the
+' bytes: a regex over the hex text of a 764x58 mask took 74 s on a Roku Ultra,
+' past the 20 s request deadline, while this readback takes milliseconds.
 function maskPixels(bitmap as object, width as integer, height as integer) as object
-    alpha = invalid
-    try
-        alpha = alphaBase64(bitmap, width, height)
-    catch failure
-        alpha = invalid
-    end try
-    if alpha <> invalid then return { format: "alpha8", pixels: alpha }
     rgba = bitmap.getByteArray(0, 0, width, height)
     if rgba = invalid then return { error: "Native text bitmap readback failed" }
     return { format: "rgba8", pixels: rgba.toBase64String() }
-end function
-
-' There is no native call that copies one channel, and a BrightScript loop over
-' up to four million pixels would cost more than sending RGBA. Each band of rows
-' therefore goes through native calls only: RGBA bytes -> hex text -> a regex
-' keeps every fourth byte -> bytes -> base64. Bands keep the temporary hex text
-' near 0.5 MB, and every band except the last holds a multiple of three pixels,
-' so the base64 pieces join without padding in the middle.
-function alphaBase64(bitmap as object, width as integer, height as integer) as dynamic
-    rows = Int(65536 / width / 3) * 3
-    if rows < 3 then rows = 3
-    parts = []
-    bytes = CreateObject("roByteArray")
-    y = 0
-    while y < height
-        count = rows
-        if y + count > height then count = height - y
-        rgba = bitmap.getByteArray(0, y, width, count)
-        if rgba = invalid then return invalid
-        bytes.fromHexString(m.alphaByte.replaceAll(rgba.toHexString(), "\1"))
-        if bytes.count() <> width * count then return invalid
-        parts.push(bytes.toBase64String())
-        y = y + count
-    end while
-    return parts.join("")
 end function
 
 function writeTextAsset(request as object) as object
