@@ -7,19 +7,31 @@ workflow and publication stay with the owner; nothing here has been published.
 
 ## Evidence on the release candidate
 
-Tag `v1.0.0-rc.1`, November 29, 2026. Device results are from one Roku Ultra
-4850X on Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
+Tag `v1.0.0-rc.2`, November 29, 2026. It is `v1.0.0-rc.1` plus the text
+raster fix, the release check that covers it, and fixes to the release
+workflow (see the changelog). Device results are from one Roku Ultra 4850X on
+Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
 [release candidate record](../benchmarks/navigation/results/2026-11-29-release-candidate/README.md).
+
+- **Text raster (rc.2).** Player's TV app did not start on the Roku with
+  rc.1: its letter-spaced text goes through the device's text raster, whose
+  alpha readback took 74 s for one mask, past the 20 s deadline. rc.2 sends
+  RGBA instead (milliseconds). The settings journey now waits for a
+  letter-spaced line drawn by the raster; the rc.1 archive fails it at its
+  first state and the fixed runtime passes. With the fix, Player's fixture
+  build starts, opens a detail page and returns with Back on the Ultra.
 
 - **Release archive.** Every device check that
   `scripts/write-device-evidence.mjs` requires runs on the exact archive that
-  `pnpm release:pack` made from the tag: the device smoke test, the image,
-  settings, saved-settings and catalog journeys (untraced) and the physical
-  clipping check (24 corner observations). `release-evidence/device.json`
+  the release workflow made from the tag: the device smoke test, the image,
+  settings (with its letter-spaced raster line), saved-settings and catalog
+  journeys (untraced) and the physical clipping check (24 corner
+  observations). A local pack of the tag is byte-identical once unpacked but
+  compresses differently, so the checks run on the workflow's archive. `release-evidence/device.json`
   names the archive's SHA-256 and the results; the archive records the tagged
   commit, so they cannot be written into this page.
 - **Host checks.** `pnpm check` passes on the tagged commit (format, types,
-  1,887 unit tests, 237 build tests, the navigation suites and every packed
+  1,887 unit tests, 238 build tests, the navigation suites and every packed
   qualification lane). The API check classifies 76 exports: 16 stable, 42
   experimental and 18 internal.
 - **Residency soak** (`af235da`): 600 rounds of catalog navigation, 14,400
@@ -95,8 +107,8 @@ Tag `v1.0.0-rc.1`, November 29, 2026. Device results are from one Roku Ultra
    `preparation-run`, `tarball-sha256`, `seal-sha256`, `clipping-receipt` and
    `device-evidence` (the contents of `release-evidence/device.json`).
 4. **Approve** the staged version with 2FA after comparing its SHA-256. A
-   candidate publishes under `next`; npm has `latest: 0.2.0-preview.3` and
-   `preview: 0.2.0-preview.1`, and no `next` yet.
+   candidate publishes under `next`; npm has `latest: 0.2.0-preview.3`,
+   `preview: 0.2.0-preview.1` and `next: 1.0.0-rc.1`.
 5. **Release notes.** Copy the known limitations below, and say that the
    adapters listed as experimental are host-tested or device-checked only in
    the journeys named in the record.
@@ -143,6 +155,11 @@ Tag `v1.0.0-rc.1`, November 29, 2026. Device results are from one Roku Ultra
 - With `exactOptionalPropertyTypes`, `@roku-sdk/solid` 2.19.1 reports one type
   error of its own; `rk build` prints Babel "deoptimised styling" notes from
   `@roku-sdk/tooling`.
+- Text with `letterSpacing` or a text shadow is drawn by the device's text
+  raster, one native bitmap round trip per text (about 0.1–0.3 s each on the
+  Ultra, with replies of up to a few MB). A screen with much of it starts and
+  navigates slowly: Player's fixture build took 40 s to `AppLaunchComplete`
+  and 20–30 s to open a detail page. Plain text uses native Labels.
 - A structural commit (for example a FlatList window mounting new rows) walks,
   lays out and plans the whole mounted tree, so its cost grows with the window.
   On the holdout screen the commit that mounts three offscreen rows lands about

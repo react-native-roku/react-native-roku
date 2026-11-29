@@ -1,4 +1,4 @@
-# Release candidate 1.0.0-rc.1, November 29, 2026
+# Release candidates 1.0.0-rc.1 and 1.0.0-rc.2, November 29, 2026
 
 Roku Ultra 4850X, Roku OS 16.0.4, SDK 2.19.1. Branch `release/1.0`. Raw results
 are outside the repository, in `.local/release-1.0-20261129/` of the
@@ -15,9 +15,41 @@ adds only the fixes named; the tag has the same runtime code as `e0ac3ce`.
 | `9840450`     | a key kept while a new screen waits for its first focus                                                                                   | video soak (50 rounds), navigation soak (240 rounds), focus diagnostic (60 tries) |
 | `e0ac3ce`     | keys replayed after a late focus report                                                                                                   | the failing step 150 times, the gates                                             |
 | `v1.0.0-rc.1` | the version, the changelog date, these docs, and fixes to the release and fixture scripts (no runtime change)                             | the device checks of the release archive, `pnpm check`                            |
+| `aa3ff3f`     | the text raster fix (rc.2)                                                                                                                | Player's fixture build by hand, the settings journey A/B                          |
+| `v1.0.0-rc.2` | the settings fixture's raster line, the release workflow fixes, the version and these docs                                                | the device checks of the release archive, `pnpm check`                            |
 
 The [release archive](#release-archive) section lists the checks the release
-needs; they ran on the exact archive packed from the tag.
+needs; they ran on the exact archive the release workflow packed from each tag.
+
+## Text raster fix (rc.2)
+
+After rc.1 was published, Player's TV app was sideloaded on the Ultra. It
+stayed blank: startup failed with `C04_RASTER_TIMEOUT`. Player's 0.3.0-alpha.0
+build failed the same way, so this was not new in rc.1. Text with
+`letterSpacing` or a text shadow is drawn by the native text raster, and none
+of the release checks drew any.
+
+Prints added to the channel's raster task showed where the time went for one
+764×58 mask at size 16: font, bitmap, drawing and PNG readback finished at
+once, and the alpha extraction, `roRegex.replaceAll` over 354,496 characters of
+hex text, returned after **74,385 ms**. The request deadline is 20 s.
+
+Returning the RGBA bytes instead (`getByteArray`, `toBase64String`) took 3 ms
+for a 177,248-byte mask and 6 ms for a 365,632-byte one; whole requests took
+134–292 ms. With that change Player's fixture build reached
+`RNR_HOST_READY`, drew Home, moved focus, opened a detail page and returned
+to Home with Back, focus restored at each step. It is slow: 40 s to
+`AppLaunchComplete` and 20–30 s to open the detail page, because its
+letter-spaced text makes many such requests (a known limitation in the
+release checklist).
+
+The settings fixture now has a 1,804-pixel-wide letter-spaced line, and the
+settings journey waits for its raster Poster to load:
+
+| Archive         | Settings journey                                                 |
+| --------------- | ---------------------------------------------------------------- |
+| 1.0.0-rc.1      | fails: "Expected native state: initial" (the screen stays blank) |
+| fix (`aa3ff3f`) | passes all five steps                                            |
 
 ## Residency soak
 
@@ -183,14 +215,15 @@ Each fix has a host test that failed first.
 
 ## Release archive
 
-The checks the release needs run on the exact archive that `pnpm release:pack`
-made from the tag `v1.0.0-rc.1` (see
+The checks the release needs run on the exact archive that the release
+workflow made from the tag (`v1.0.0-rc.1`, then `v1.0.0-rc.2`; see
 [maintenance](../../../../docs/maintenance.md#versions-and-releases)), each
 from a build of that archive made with `benchmarks/consumers/prepare.mjs`:
 
 - the device smoke test (the clipping screen: launch, two Selects, its text
   and a screenshot, no console errors, the device restored);
-- the image, settings, saved-settings and catalog journeys, untraced;
+- the image, settings (for rc.2, with its letter-spaced raster line),
+  saved-settings and catalog journeys, untraced;
 - the physical clipping check, 24 corner observations.
 
 `pnpm release:device-evidence` checks every receipt against the archive's
@@ -203,7 +236,7 @@ release notes, not here.
 ## Host checks
 
 `pnpm check` passes on the tagged commit: format, types, 1,887 unit tests (one
-skipped), 237 build tests, the package, the compatibility registry,
+skipped), 238 build tests, the package, the compatibility registry,
 independence, 32 navigation tests, and the packed consumer, SDK, development,
 Metro, Metro development and fast refresh lanes on one packed archive. The API
 check classifies 76 exports: 16 stable, 42 experimental and 18 internal.

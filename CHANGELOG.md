@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Fixes
+
+- An app whose first screen has text with `letterSpacing` or a text shadow
+  starts. That text is drawn by the device's text raster, which read each mask
+  back through a BrightScript regex: on a Roku Ultra (Roku OS 16.0.4) one
+  764×58 mask took 74 s, past the 20 s request deadline, so startup failed with
+  `C04_RASTER_TIMEOUT` and the screen stayed blank. The raster now returns the
+  bitmap's RGBA bytes with native calls (3–6 ms for masks up to 365,632 bytes).
+  Player's TV app, whose typography is letter-spaced, did not start on a Roku
+  with 0.3.0-alpha.0 or 1.0.0-rc.1 and does now.
+
+### Tooling and process
+
+- The settings fixture has a wide letter-spaced line, and the settings journey
+  waits for its raster Poster, so the release device checks draw text through
+  the raster. The 1.0.0-rc.1 archive fails this journey at its first state.
+- `release.yml` uploads each attempt's artifact under its own name and verifies
+  a download of that upload by its immutable ID and SHA-256, and a failed job
+  prints the end of each failed lane's log. The browser harness gives Chromium
+  a short private `TMPDIR` on Linux and reports why it failed to start. Both
+  were found while publishing the 0.2.0 previews.
+
 ## [1.0.0-rc.1] - 2026-11-29
 
 ### Highlights
