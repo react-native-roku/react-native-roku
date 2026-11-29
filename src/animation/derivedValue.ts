@@ -17,10 +17,21 @@ function sameAnimationShape(left: Animation, right: Animation): boolean {
     }
     case "spring": {
       const next = right as typeof left;
-      return Object.is(left.to, next.to) && left.stiffness === next.stiffness;
+      return (
+        Object.is(left.to, next.to) &&
+        left.stiffness === next.stiffness &&
+        left.damping === next.damping &&
+        left.mass === next.mass &&
+        left.velocity === next.velocity &&
+        left.overshootClamping === next.overshootClamping &&
+        left.restDisplacementThreshold === next.restDisplacementThreshold &&
+        left.restSpeedThreshold === next.restSpeedThreshold
+      );
     }
-    case "decay":
-      return left.velocity === (right as typeof left).velocity;
+    case "decay": {
+      const next = right as typeof left;
+      return left.velocity === next.velocity && left.deceleration === next.deceleration;
+    }
     case "delay": {
       const next = right as typeof left;
       return left.duration === next.duration && sameAnimationShape(left.animation, next.animation);
@@ -59,8 +70,11 @@ function animationFacade(read: () => Animation): Animation {
       };
     }
     case "spring":
-    case "decay":
-      return initial;
+    case "decay": {
+      // The physics stays as admitted; the callback is the latest committed one.
+      const current = () => read() as typeof initial;
+      return { ...initial, callback: (finished, value) => current().callback?.(finished, value) };
+    }
     case "delay":
       return {
         kind: "delay",
