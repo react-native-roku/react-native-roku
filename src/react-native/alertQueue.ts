@@ -63,6 +63,6 @@ export function useAlertDialog(component: ComponentType<{ request: AlertRequest 
  * `mountApplication` beside the application, never by application code. */
 export function AlertHost(): ReactElement | null {
   const request = useSyncExternalStore(subscribe, head);
-  // A new key remounts the dialog so each alert gets its own initial focus.
-  return request && dialog ? createElement(dialog, { key: request.id, request }) : null;
+  // The dialog stays mounted while alerts follow one another (see AlertDialog).
+  return request && dialog ? createElement(dialog, { request }) : null;
 }

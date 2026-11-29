@@ -6,7 +6,7 @@ import { Alert } from "./alert";
 import { AlertHost, clearAlerts } from "./alertQueue";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
-import { Text } from "./primitives";
+import { Pressable, Text } from "./primitives";
 
 const text = {
   prepare() {},
@@ -248,4 +248,51 @@ describe("Alert host ownership", () => {
       await second.dispose();
     }
   });
+});
+
+describe("Alert focus return", () => {
+  const opener = (scene: RecordingSceneGraph) =>
+    all(scene.root).find((node) => node.fields.id === "opener")!;
+  const focusWrites = (scene: RecordingSceneGraph, id: number) =>
+    scene.operations.filter(
+      (operation) =>
+        operation.field === "gainFocus" && operation.value === true && operation.node === id,
+    ).length;
+
+  for (const [name, raise] of [
+    ["queued alerts", () => (Alert.alert("First"), Alert.alert("Second"))],
+    [
+      "an alert raised by another alert's button",
+      () => Alert.alert("Confirm", undefined, [{ text: "OK", onPress: () => Alert.alert("Done") }]),
+    ],
+  ] as const)
+    it(`returns focus to the opener after ${name}`, async () => {
+      const { scene, input, root } = setup();
+      try {
+        root.render(
+          createElement(
+            "group" as never,
+            null,
+            createElement(Pressable, { nativeID: "opener", style: { width: 10, height: 10 } }),
+            createElement(AlertHost),
+          ),
+        );
+        await settle(root);
+        input.observeFocus("opener", true);
+        await settle(root);
+        raise();
+        await settle(root);
+        const before = focusWrites(scene, opener(scene).id);
+        for (const label of [labels(scene).at(-1)!, "OK"]) {
+          focus(scene, label);
+          press(input);
+          await settle(root);
+        }
+        expect(labels(scene)).toEqual([]);
+        expect(focusWrites(scene, opener(scene).id) - before).toBe(1);
+      } finally {
+        root.unmount();
+        input.dispose();
+      }
+    });
 });
