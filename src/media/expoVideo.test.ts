@@ -133,6 +133,34 @@ describe("expo-video on Roku", () => {
     }
   });
 
+  it("reports each replaced source that fails, even with the same error", async () => {
+    const f = setup();
+    const player = createVideoPlayer("https://cdn.invalid/clip.mp4");
+    const statuses: unknown[] = [];
+    player.addListener("statusChange", ({ status, error }) =>
+      statuses.push(error ? `${status}: ${error.message}` : status),
+    );
+    try {
+      f.root.render(createElement(VideoView, { player, nativeControls: false }));
+      await f.settle();
+      player.replace({ uri: "https://cdn.invalid/play?id=1" });
+      await f.settle();
+      expect(player.status).toBe("error");
+      player.replace({ uri: "https://cdn.invalid/play?id=2" });
+      await f.settle();
+      expect(player.status).toBe("error");
+      player.replace({ uri: "https://cdn.invalid/clip.m3u8", headers: { "Bad name": "x" } });
+      await f.settle();
+      expect(player.status).toBe("error");
+      expect(statuses.filter((status) => String(status).startsWith("error"))).toHaveLength(3);
+      expect(String(statuses.at(-1))).toMatch(/header/i);
+      expect(f.node("video")).toBeUndefined();
+    } finally {
+      f.root.unmount();
+      player.release();
+    }
+  });
+
   it("refuses fullscreen quietly and picture in picture with a code", async () => {
     const f = setup(),
       ref = createRef<{

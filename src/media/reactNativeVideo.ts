@@ -12,7 +12,12 @@ import { Image } from "../react-native/image";
 import { View } from "../react-native/primitives";
 import type { NativeStyle } from "../react-native/styleSheet";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { SceneGraphVideo, type SceneGraphVideoRef, type SceneVideoSource } from "./SceneGraphVideo";
+import {
+  SceneGraphVideo,
+  videoHeaderError,
+  type SceneGraphVideoRef,
+  type SceneVideoSource,
+} from "./SceneGraphVideo";
 import type { NativeVideoErrorDetails } from "./videoErrorDetails";
 import type { VideoObservation } from "./videoSession";
 import { videoFormat, warnOnce } from "./reactNativeVideoSupport";
@@ -291,6 +296,8 @@ function resolveSource(
           : "The stream format is not in the address; set source.type to m3u8, mpd, mp4, mkv or ism",
       ),
     };
+  const headerError = videoHeaderError(source.headers);
+  if (headerError) return { kind: "error", error: headerError };
   const start = source.startPosition;
   return {
     kind: "ready",
@@ -612,13 +619,17 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
 
 /** A `react-native-video` `Video` that plays through Roku's Video node. */
 export const Video = forwardRef<VideoRef, ReactVideoProps>((props, ref) => {
-  const resolved = useMemo(
-    () => resolveSource(props.source, props.drm),
-    // A new source object with the same fields keeps the playing stream.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(props.source ?? null), props.drm !== undefined],
-  );
-  const key = resolved.kind === "ready" ? JSON.stringify(resolved.source) : resolved.kind;
+  const next = resolveSource(props.source, props.drm);
+  // A source with the same playback fields keeps the playing stream and does
+  // not load again; fields Roku ignores (metadata, caching, text tracks) change
+  // nothing. Any change to a source that fails reports it again.
+  const playback =
+    next.kind === "ready"
+      ? JSON.stringify(next.source)
+      : `${next.kind} ${JSON.stringify(props.source ?? null)} ${props.drm !== undefined}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const resolved = useMemo(() => next, [playback]);
+  const key = next.kind === "ready" ? playback : next.kind;
   return createElement(MountedVideo, { ...props, resolved, ref, key });
 });
 Video.displayName = "Video";

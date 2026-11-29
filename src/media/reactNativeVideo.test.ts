@@ -97,6 +97,25 @@ describe("react-native-video on Roku", () => {
     }
   });
 
+  it("does not start loading again when only fields Roku ignores change", async () => {
+    const f = setup(),
+      starts: unknown[] = [];
+    try {
+      const onLoadStart = (event: unknown) => starts.push(event);
+      const uri = "https://cdn.invalid/a.m3u8";
+      await f.render({ source: { uri, metadata: { title: "A" } }, onLoadStart });
+      const first = f.video();
+      await f.render({ source: { uri, metadata: { title: "B" }, shouldCache: true }, onLoadStart });
+      await f.render({ source: { uri, type: "m3u8" }, onLoadStart });
+      expect(f.video()).toBe(first);
+      expect(starts).toHaveLength(1);
+      await f.render({ source: { uri: "https://cdn.invalid/b.m3u8" }, onLoadStart });
+      expect(starts).toHaveLength(2);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it("maps paused, rate 0, muted, volume 0 and repeat to the Video node", async () => {
     const f = setup(),
       source = { uri: "https://cdn.invalid/a.m3u8" };
@@ -276,6 +295,16 @@ describe("react-native-video on Roku", () => {
     ],
     ["a file address", { source: { uri: "file:///sdcard/a.mp4" } }, "C30_VIDEO_URI"],
     ["a required asset", { source: 7 as never }, "C30_VIDEO_URI"],
+    [
+      "a request header value with a line break",
+      { source: { uri: "https://cdn.invalid/a.m3u8", headers: { Authorization: "token\n" } } },
+      "C30_VIDEO_HEADER",
+    ],
+    [
+      "a request header name with a space",
+      { source: { uri: "https://cdn.invalid/a.m3u8", headers: { "Auth token": "x" } } },
+      "C30_VIDEO_HEADER",
+    ],
     [
       "DRM",
       { source: { uri: "https://cdn.invalid/a.mpd" }, drm: { type: "widevine" } },

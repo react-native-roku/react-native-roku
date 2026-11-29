@@ -23,6 +23,19 @@ export interface SceneVideoSource {
   readonly headers?: Readonly<Record<string, string>>;
   readonly startPosition?: number;
 }
+/**
+ * The error `SceneGraphVideo` throws for these request headers: a name outside
+ * HTTP's token characters, or a value with a line break. Library adapters
+ * report it as a playback error instead of failing the render.
+ */
+export function videoHeaderError(
+  headers: Readonly<Record<string, string>> | undefined,
+): RokuHostError | undefined {
+  for (const [key, value] of Object.entries(headers ?? {}))
+    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(key) || /[\r\n]/.test(String(value)))
+      return new RokuHostError("C30_VIDEO_HEADER", "Invalid media request header");
+  return undefined;
+}
 export interface SceneGraphVideoRef {
   seek(time: number): void;
   pause(): void;
@@ -190,11 +203,9 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
       (!Number.isFinite(source.startPosition) || source.startPosition < 0)
     )
       throw new RokuHostError("C30_VIDEO_START", "Invalid source start position");
-    const headers = Object.entries(source.headers ?? {}).map(([key, value]) => {
-      if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(key) || /[\r\n]/.test(value))
-        throw new RokuHostError("C30_VIDEO_HEADER", "Invalid media request header");
-      return `${key}: ${value}`;
-    });
+    const headerError = videoHeaderError(source.headers);
+    if (headerError) throw headerError;
+    const headers = Object.entries(source.headers ?? {}).map(([key, value]) => `${key}: ${value}`);
     return createElement(
       "video",
       {

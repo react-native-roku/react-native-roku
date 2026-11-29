@@ -11,7 +11,12 @@ import { View } from "../react-native/primitives";
 import type { NativeStyle } from "../react-native/styleSheet";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { EventEmitter } from "../services/expoCore";
-import { SceneGraphVideo, type SceneGraphVideoRef, type SceneVideoSource } from "./SceneGraphVideo";
+import {
+  SceneGraphVideo,
+  videoHeaderError,
+  type SceneGraphVideoRef,
+  type SceneVideoSource,
+} from "./SceneGraphVideo";
 import { videoFormat, warnOnce } from "./reactNativeVideoSupport";
 import type { VideoObservation } from "./videoSession";
 
@@ -125,6 +130,8 @@ function sceneSource(
         "The stream format is not in the address; set contentType to hls, dash, smoothStreaming or progressive",
       ),
     };
+  const headerError = videoHeaderError(object.headers);
+  if (headerError) return { error: headerError };
   return {
     source: { uri: object.uri, format, ...(object.headers ? { headers: object.headers } : {}) },
   };
@@ -430,9 +437,11 @@ export const VideoView = forwardRef<VideoViewRef, VideoViewProps>((props, ref) =
   const state = stateOf(player);
   const resolved = sceneSource(state.source);
   const failure = resolved?.error;
+  // replace() resets the status, so every replaced source that fails reports
+  // again, even with the same message.
   useEffect(() => {
     if (failure) setStatus(player, "error", { message: failure.message });
-  }, [player, failure?.message]);
+  }, [player, state.source, failure?.message]);
   return createElement(
     View,
     {

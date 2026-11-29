@@ -1127,6 +1127,10 @@ What does not, or differs:
   stack's cards) listen to it, so a card shows as soon as the card above starts
   closing. `Animated` interpolations and arithmetic nodes take `addListener`, as
   in React Native.
+- Transparent presentations (`transparentModal`, `containedTransparentModal`,
+  `formSheet`) still hide the screen below, so the new screen draws over the
+  app's background. For an overlay, use React Native's `Modal`, which keeps
+  the screen below visible and out of remote focus.
 - No `linking` deep links: a channel is launched with routes by the host, so
   `Linking.getInitialURL()` is `null` and `url` events never fire. The browser
   document title and history are not used.

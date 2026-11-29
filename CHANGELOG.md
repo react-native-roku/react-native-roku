@@ -70,7 +70,9 @@ sections below give each change in full.
   failing inside its native code.
 - `expo-video` works: `useVideoPlayer`, `VideoView` and the player's methods
   and events play through Roku's Video node, with `useEvent` and
-  `useEventListener` from a small `expo` module. Checked on a Roku Ultra.
+  `useEventListener` from a small `expo` module. A source Roku cannot play,
+  including each one given to `replace()`, sets the status to `error`. Checked
+  on a Roku Ultra.
 - `expo-device`, `expo-application` and `expo-localization` report the Roku,
   the channel and the locale, for Expo apps.
 - `import Config from "react-native-config"` works: the Roku build reads the
@@ -112,9 +114,11 @@ sections below give each change in full.
   `source.type` or the address), `paused`, `muted`, `repeat`, `poster`,
   `renderLoader`, `selectedAudioTrack`, the ref's `seek`, `pause`, `resume` and
   `getCurrentPosition`, and the usual events in react-native-video's shapes.
-  An address Roku cannot play, DRM or a `file://` address reports `onError`
-  instead of stopping the screen; props Roku cannot honour warn once in
-  development. Checked on a Roku Ultra with HLS and MP4.
+  An address Roku cannot play, DRM, a `file://` address or an invalid request
+  header reports `onError` instead of stopping the screen, and a new `source`
+  that changes only fields Roku ignores (such as `metadata`) keeps playing
+  without loading again; props Roku cannot honour warn once in development.
+  Checked on a Roku Ultra with HLS and MP4.
 - React Navigation 7 runs on Roku: `@react-navigation/native` with the native
   stack, the JavaScript stack and bottom tabs. Remote Back pops the stack
   (the Roku build now takes React Navigation's React Native Back, title and
