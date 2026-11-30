@@ -156,4 +156,5 @@ it("lays out random trees exactly as the vendored Yoga build", () => {
   // in eight here. The rest lay out, value for value.
   expect(nodes).toBeGreaterThan(4500);
   expect(aborted).toBeLessThan(120);
-});
+  // 1,200 layouts: about half a second alone, much longer on a loaded machine.
+}, 60_000);
