@@ -61,6 +61,15 @@ The 72-card catalog route on the Ultra checks such a title
 measured again since 0.2.x, so check the visible text on the target when the
 last word matters.
 
+## React Native surface inventory
+
+The registry reviews what this package exports. A generated inventory of what
+React Native exports, with a status for every export, prop and member, is kept
+per React Native minor in `compatibility/react-native/` of the
+[repository](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/rn-surface.md).
+Today most of that ledger is unclassified: an item with no status is not
+reviewed, which is different from unsupported.
+
 ## Device evidence
 
 Device testing covers focus and navigation, images, settings storage, text

@@ -4,6 +4,13 @@
 
 ### Added
 
+- A generated inventory of React Native's public surface per minor
+  (`compatibility/react-native/<minor>/surface.json`), a status ledger for
+  every export, prop and member (`status.json`), `pnpm compat:diff` between two
+  minors and a gap report. `pnpm check:rn-surface` (part of `check:fast`)
+  reports counts by status; `--strict` will fail on unclassified items. See
+  `docs/rn-surface.md`. A draft of RN-matched versioning is in
+  `docs/versioning.md`; nothing in the release tooling has changed.
 - Experimental render-thread focus. With `"focusEngine": true` in
   `roku.config.json` (or `focusEngine: true` and `components.FocusRouter` in
   `createRokuHost`), the host receives the remote through the new native

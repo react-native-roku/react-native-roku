@@ -1,0 +1,116 @@
+# React Native surface inventory
+
+`compatibility/registry.json` reviews what react-native-roku exports. It says
+nothing about what React Native exports that react-native-roku does not. The
+inventory closes that gap: for each React Native minor it lists every public
+item of `react-native`, a ledger says how react-native-roku handles each one,
+and a diff command shows what changed between two minors.
+
+| File                                              | Written by                   | What it is                                                               |
+| ------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------ |
+| `compatibility/react-native/<minor>/surface.json` | `pnpm compat:surface`        | Generated: every export, prop and member                                 |
+| `compatibility/react-native/<minor>/status.json`  | people, `pnpm compat:ledger` | The ledger: a status for every item                                      |
+| `compatibility/react-native/<minor>/REPORT.md`    | `pnpm compat:report`         | Generated gap report                                                     |
+| `compatibility/react-native/diffs/<a>-to-<b>.*`   | `pnpm compat:diff`           | Generated: what changed, and which ledger entries it touches             |
+| `compatibility/react-native/priorities.json`      | people                       | Which gaps matter for TV apps; proposed statuses for what does not apply |
+
+Only the minor that `compatibility/registry.json` pins for `react-native` needs
+a ledger. The other surfaces exist so that `compat:diff` can run offline.
+
+## What counts as the surface
+
+The runtime value exports of the `react-native` entry: components with every
+prop (inherited ones included, each tagged with the interface that declares it,
+and with its `@platform` when the declaration has one), API objects and classes
+with their static and instance members, hooks, functions and constants. Type-only
+exports are listed by name (`typeOnlyExports`); they need no runtime adapter.
+Items that `react-native-tvos` adds are marked `tvos: true`.
+
+React Native's `index.js` is also parsed (never run): `runtime.removedStubs`
+names APIs whose export now throws an explanatory error, and `runtime.runtimeOnly`
+and `runtime.declaredOnly` must stay empty, which shows the declarations and the
+runtime agree.
+
+## Where the declarations come from
+
+react-native 0.80 and later ship `types_generated/`: a snapshot of the public API
+translated from the Flow sources and selected by the `react-native-strict-api`
+export condition (from 0.88 it is the default `types` condition and the old
+declarations moved to `types_DEPRECATED/`). It is the closest thing to an
+official list of the public API, so it is the base of the surface. A release
+without it falls back to the legacy `types/` entry. The choice is recorded in
+`surface.json` under `header.reactNative.typesSource`.
+
+react-native-tvos 0.86 lists the strict entry in its `package.json` but does not
+ship the directory; it has only the legacy `types/`, and its TV additions are
+`declare module 'react-native'` augmentations of those. A TV addition is
+therefore found by reading react-native's declarations and react-native-tvos's
+declarations of the same kind with the same reader and keeping the difference.
+From 0.88 the fork ships `types_generated/` too and the two strict snapshots are
+compared. `compat:diff` warns when two surfaces were read from different kinds,
+because type texts and tvOS markings then change for reasons unrelated to the
+API.
+
+A type text in the surface is the compiler's rendering. It names aliases such as
+`ColorValue` without expanding them, so a change inside an alias does not show;
+a text longer than 240 characters is cut and carries a hash of the whole text,
+so a change past the cut still shows as a change.
+
+## Packages are untrusted data
+
+`compat:surface` downloads the tarballs of `react-native`, `react-native-tvos`
+and their `virtualized-lists` packages from the public registry into
+`.local/rn-surface-cache/<package>@<version>/` (ignored by git). Each tarball's
+SHA-512 must equal the registry's `dist.integrity` before it is extracted, and an
+archive that contains a symbolic link is refused. The files are only read as text
+by the TypeScript compiler API: nothing is installed, imported or run. The
+integrity values are recorded in `surface.json`.
+
+## Commands
+
+```sh
+pnpm compat:surface 0.86.2 --tvos 0.86.2-0   # writes compatibility/react-native/0.86/surface.json
+pnpm compat:surface 0.89.0-rc.3 --no-tvos    # when the fork has no matching release yet
+pnpm compat:ledger 0.86                      # add new items as unclassified, drop removed ones
+pnpm compat:diff 0.85 0.86                   # markdown and JSON in compatibility/react-native/diffs/
+pnpm compat:report 0.86                      # the gap report
+pnpm check:rn-surface [--strict]             # part of check:fast
+```
+
+Without `--tvos` the newest `react-native-tvos` release for the same
+`MAJOR.MINOR.PATCH` is used. The output is deterministic: running a command twice
+writes the same bytes.
+
+## The ledger
+
+Every export, and every prop and member of every export, has an entry:
+
+| Status         | Meaning                          | Needs                                                                 |
+| -------------- | -------------------------------- | --------------------------------------------------------------------- |
+| `supported`    | Implemented and covered by tests | at least one test                                                     |
+| `partial`      | Implemented with limits          | `limitations`                                                         |
+| `no-op`        | Accepted and ignored on purpose  | `limitations` saying why                                              |
+| `unsupported`  | Fails with a named error         | `error`, an `rnr` code such as `C05_PLATFORM_COLOR` that `src` raises |
+| `unclassified` | Not reviewed yet                 |                                                                       |
+
+Every path in `tests` must exist. `pnpm check:rn-surface` fails when the ledger and
+the surface differ (a missing or an unknown item), when a test path is missing,
+when an unsupported item has no error code that `src` raises, and when the ledger
+contradicts the reviewed registry. It prints counts by status. It passes while
+items are unclassified; `--strict` also fails on them, and becomes the gate once
+the ledger is complete.
+
+The first ledger was seeded from `compatibility/registry.json` (module
+`react-native`): its export statuses, and `partial` for the props and members the
+registry lists. Nothing is `supported` yet; that needs a reviewed record. Test
+paths were attached where a test file is named for the export.
+
+## Adopting a new React Native minor
+
+1. `pnpm compat:surface <new version>`.
+2. `pnpm compat:diff <current minor> <new minor>`. Removed and changed items name
+   the status the current ledger gave them: those need a decision first.
+3. `pnpm compat:ledger <new minor> --from <current minor>`. Entries carry over for
+   items that still exist; new items arrive as `unclassified`.
+4. Classify what the diff touched, then `pnpm compat:report <new minor>`.
+5. Follow [versioning](versioning.md) for the release line.
