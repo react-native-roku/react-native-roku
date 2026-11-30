@@ -4,6 +4,7 @@ import { FlexLayoutTree } from "../layout/flexLayout";
 import { PreparedFieldCache } from "../layout/preparedFields";
 import {
   createPreparedSceneRoot,
+  forgetAppliedFields,
   reuseSceneGeometry,
   tryUpdateCommittedOpacity,
   type SceneRoot,
@@ -26,6 +27,7 @@ import { LayoutPass } from "./root/layoutPass";
 import { NativeOverrides } from "./root/nativeOverrides";
 import type { CommittedPlacements, RootLifetime } from "./root/placementWalk";
 import { Announcer, PublicationQueue, systemAllowsInput } from "./root/publication";
+import { contentExtent } from "./root/scrollPlans";
 import { presentScrollLayers } from "./root/scrollPresentation";
 import { RasterLeases } from "./root/textRasters";
 export type { NativeRootOptions } from "./nativeRoot.types";
@@ -162,6 +164,17 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     requestFocus: focus.requestFocus,
     registerFocusGuide: focus.registerFocusGuide,
     focusTopologyChanged: focus.topologyChanged,
+    refreshNative: () => root.refreshNative(),
+    forgetNativeFields(id, fields) {
+      const handle = committed.placements.get(id)?.handle;
+      if (handle) forgetAppliedFields(root, handle, fields);
+    },
+    focusScrollExtent(id, layerId) {
+      const walk = committed.walk,
+        node = committed.placements.get(id)?.node,
+        layer = committed.placements.get(layerId)?.node;
+      return walk && node && layer ? contentExtent(walk, node, layer) : undefined;
+    },
     announceFocus(id) {
       announcer.speak(id);
     },

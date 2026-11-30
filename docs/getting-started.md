@@ -399,6 +399,35 @@ waiting for JavaScript; see
 [render-thread focus](tv-focus-performance.md#render-thread-focus-experimental).
 The generated app builds already contain the component, which the package ships in `native/components/RNRFocusRouter.xml` and `.brs` and lists in `native/manifest.json`. A custom host registers it like the other native components, passes `components.FocusRouter: "RNRFocusRouter"` and sets `focusEngine: true` in the `createRokuHost` options.
 
+## Scroll with focus (experimental)
+
+With the render-thread focus engine, a row that has to scroll to show the card
+that just gained focus can scroll in the same transaction as the move. The
+application says where; `tvFocusScrollPlan` on a `ScrollView` or `FlatList`
+returns the content offset to scroll to when a descendant gains focus, or
+`undefined` to leave it to the ordinary rule (the smallest move that shows the
+descendant):
+
+```tsx
+// Keep the focused card a quarter of the way in from the start of the row.
+const planRow = ({ start, viewport }: TVFocusScrollTarget) => Math.max(0, start - viewport * 0.25);
+
+<FlatList horizontal tvFocusScrollPlan={planRow} data={items} renderItem={renderCard} />;
+```
+
+`TVFocusScrollTarget` is `{ horizontal, start, size, viewport, content, offset }`,
+all in points along the scroll axis: `start` and `size` are the descendant's
+layout extent measured from the top left corner of the scroll content (its focus
+scale is not included), `viewport` is the visible extent, `content` the content
+extent and `offset` the committed scroll offset. Nested containers each get
+their own call, with the descendant's extent in that container's content. The
+plan runs for the cards the engine prepares, once per distinct geometry, so keep
+it cheap and pure. Without the engine, `ScrollView` also uses the plan when a
+descendant gains focus, in place of the ordinary rule. An answer beyond the
+scrollable range is applied as it is on the render thread and limited to the
+range when JavaScript follows. See
+[render-thread focus](tv-focus-performance.md#render-thread-focus-experimental).
+
 ## Start fast in a large app
 
 A sideloaded channel cannot ship compiled bytecode, so the Roku parses all of

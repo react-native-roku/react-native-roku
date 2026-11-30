@@ -110,6 +110,9 @@ may change in a minor release, and the changelog lists every change.
 - `tvFocusPresentation.presence` and the type `TVFocusPresence` of
   `react-native-roku/react-native`: Views whose opacity or visibility follows a
   Pressable's focus. The rest of `tvFocusPresentation` stays stable.
+- `tvFocusScrollPlan` on `ScrollView` and `FlatList` and the type
+  `TVFocusScrollTarget`: the scroll offset the application wants when a
+  descendant gains focus, also executed on the render thread by the focus engine.
 
 ## Versions and npm tags
 

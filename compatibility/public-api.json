@@ -13,7 +13,7 @@
       "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
-      "summary": "The supported React Native subset that applications import as react-native. tvFocusPresentation.presence is experimental."
+      "summary": "The supported React Native subset that applications import as react-native. tvFocusPresentation.presence and tvFocusScrollPlan are experimental."
     },
     "./scene": {
       "stability": "stable",

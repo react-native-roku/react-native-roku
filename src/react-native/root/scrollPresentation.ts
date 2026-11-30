@@ -5,7 +5,7 @@ import {
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
 import type { NativeOverrides } from "./nativeOverrides";
-import type { CommittedPlacements } from "./placementWalk";
+import type { CommittedPlacements, PlacementWalk } from "./placementWalk";
 
 export interface ScrollLayerOffset {
   readonly id: string;
@@ -40,30 +40,8 @@ export function presentScrollLayers(
   const writes: SceneFieldWrite[] = [];
   for (const { id, scroll, opacity } of layers) {
     const node = context.committed.placements.get(id)?.node;
-    const committedScroll = node && walk.parents.get(node);
-    const base = node && (walk.bases.get(node)?.translation as readonly number[] | undefined);
-    const solved = node && walk.rectangles.get(node);
-    const applied = node && (walk.fields.get(node)?.translation as readonly number[] | undefined);
-    const authored = node?.props.layout?.scrollTranslation;
-    if (!node || !committedScroll || !base || !solved || !applied || !authored) return false;
-    const translate = (offset: readonly [number, number]): readonly [number, number] => {
-      // Mirrors the field walk, including leaving an unscrolled layer exactly
-      // at its solved translation.
-      if (!offset[0] && !offset[1]) return [base[0], base[1]];
-      return [
-        base[0] + (Math.fround(solved.x + Math.fround(offset[0])) - solved.x),
-        base[1] + (Math.fround(solved.y + Math.fround(offset[1])) - solved.y),
-      ];
-    };
-    const committedTranslation = translate(authored);
-    if (
-      !Object.is(authored[0], committedScroll.scrollX) ||
-      !Object.is(authored[1], committedScroll.scrollY) ||
-      !Object.is(committedTranslation[0], applied[0]) ||
-      !Object.is(committedTranslation[1], applied[1]) ||
-      !visibleOutsideBaseline(walk.parents, node)
-    )
-      return false;
+    const translate = node && scrollTranslator(walk, node);
+    if (!node || !translate) return false;
     writes.push({
       node,
       fields:
@@ -73,6 +51,43 @@ export function presentScrollLayers(
     });
   }
   return trySubmitSceneFields(context.root(), writes);
+}
+
+/**
+ * The function that gives a scroll layer's native translation for a scroll
+ * offset (negative of the content offset), or undefined when the committed
+ * walk cannot be trusted to reproduce it: the layer's committed fields must
+ * follow from its committed offset, and no ancestor lets Yoga position scrolled
+ * content. Mirrors the field walk, including leaving an unscrolled layer
+ * exactly at its solved translation.
+ */
+export function scrollTranslator(
+  walk: PlacementWalk,
+  node: SceneTreeElement,
+): ((offset: readonly [number, number]) => readonly [number, number]) | undefined {
+  const committedScroll = walk.parents.get(node);
+  const base = walk.bases.get(node)?.translation as readonly number[] | undefined;
+  const solved = walk.rectangles.get(node);
+  const applied = walk.fields.get(node)?.translation as readonly number[] | undefined;
+  const authored = node.props.layout?.scrollTranslation;
+  if (!committedScroll || !base || !solved || !applied || !authored) return undefined;
+  const translate = (offset: readonly [number, number]): readonly [number, number] => {
+    if (!offset[0] && !offset[1]) return [base[0], base[1]];
+    return [
+      base[0] + (Math.fround(solved.x + Math.fround(offset[0])) - solved.x),
+      base[1] + (Math.fround(solved.y + Math.fround(offset[1])) - solved.y),
+    ];
+  };
+  const committedTranslation = translate(authored);
+  if (
+    !Object.is(authored[0], committedScroll.scrollX) ||
+    !Object.is(authored[1], committedScroll.scrollY) ||
+    !Object.is(committedTranslation[0], applied[0]) ||
+    !Object.is(committedTranslation[1], applied[1]) ||
+    !visibleOutsideBaseline(walk.parents, node)
+  )
+    return undefined;
+  return translate;
 }
 
 /** A hidden layer keeps its unscrolled translation, and Yoga positions scrolled

@@ -265,13 +265,23 @@ On the host, `FocusRouterModel` in `src/testing/FocusRouterModel.ts` is a model 
 the component used in the repository's tests; it is not device evidence. The
 engine has not been run on a device.
 
-Scrolling is not prepared: a row that scrolls to reveal the new card still
-scrolls when React renders the move. The design for preparing it: the table
-would carry, for each target in a scrolling row, the row's viewport size and the
-card's extent in the row's content, and the component would write the layer's
-translation by the same smallest-move rule `ScrollView` uses, which needs the
-row's current offset to be readable on the render thread (a field the layer
-publishes). That is not built.
+### Scrolling with the move
+
+A row or page that scrolls to show the card that gained focus would otherwise
+scroll only when React renders the move. A `ScrollView` (or `FlatList`) with
+`tvFocusScrollPlan` lets the render thread scroll in the same transaction as the
+focus move; see [scroll with focus](getting-started.md#scroll-with-focus-experimental).
+The application owns the alignment; the plan only says where to scroll. For each
+card in the table, and for each scroll container around it that has a plan
+(a horizontal row inside a vertical page counts twice), the package asks the
+plan with the card's committed extent and writes the container's content
+translation into the card's move. A plan that answers `undefined`, a container
+whose committed layout cannot be reproduced and a `ScrollView` with
+`scrollEnabled={false}` are left to JavaScript. The answer is not limited to the
+scrollable range on the render thread; when JavaScript follows the move its
+`ScrollView` asks the same plan, limits the answer and renders it. The
+re-application of the focused card's writes after a stale commit includes its
+scroll.
 
 ## Hints in a development build
 

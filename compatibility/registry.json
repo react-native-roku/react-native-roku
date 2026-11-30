@@ -764,6 +764,7 @@
             "showsVerticalScrollIndicator",
             "style",
             "testID",
+            "tvFocusScrollPlan",
             "updateCellsBatchingPeriod",
             "viewabilityConfig",
             "windowSize"
@@ -1360,7 +1361,8 @@
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
             "style",
-            "testID"
+            "testID",
+            "tvFocusScrollPlan"
           ],
           "openProps": false,
           "status": "partial",
@@ -1457,6 +1459,7 @@
             "stickySectionHeadersEnabled",
             "style",
             "testID",
+            "tvFocusScrollPlan",
             "updateCellsBatchingPeriod",
             "viewabilityConfig",
             "windowSize"
@@ -2182,6 +2185,7 @@
             "showsVerticalScrollIndicator",
             "style",
             "testID",
+            "tvFocusScrollPlan",
             "updateCellsBatchingPeriod",
             "viewabilityConfig",
             "windowSize"
@@ -3984,6 +3988,7 @@
             "showsVerticalScrollIndicator",
             "style",
             "testID",
+            "tvFocusScrollPlan",
             "updateCellsBatchingPeriod",
             "viewabilityConfig",
             "windowSize"
@@ -4091,6 +4096,7 @@
             "showsVerticalScrollIndicator",
             "style",
             "testID",
+            "tvFocusScrollPlan",
             "updateCellsBatchingPeriod",
             "viewabilityConfig",
             "windowSize"
@@ -5029,6 +5035,7 @@
             "showsVerticalScrollIndicator",
             "style",
             "testID",
+            "tvFocusScrollPlan",
             "updateCellsBatchingPeriod",
             "viewabilityConfig",
             "windowSize"
@@ -5320,7 +5327,8 @@
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
             "style",
-            "testID"
+            "testID",
+            "tvFocusScrollPlan"
           ],
           "openProps": false,
           "status": "partial"

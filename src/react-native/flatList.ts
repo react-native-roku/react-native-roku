@@ -94,6 +94,8 @@ export interface FlatListProps<T> extends NativeElementProps {
   readonly showsVerticalScrollIndicator?: boolean;
   readonly showsHorizontalScrollIndicator?: boolean;
   readonly scrollEventThrottle?: number;
+  /** Experimental; see `ScrollView`. */
+  readonly tvFocusScrollPlan?: ScrollViewProps["tvFocusScrollPlan"];
   readonly onScroll?: (event: ScrollEvent) => void;
   readonly onContentSizeChange?: (width: number, height: number) => void;
   readonly onScrollToIndexFailed?: (info: {

@@ -18,6 +18,14 @@
   Pressable's focus, written in the same transaction as the focus move with the
   values the application names.
 
+- Experimental `tvFocusScrollPlan` on `ScrollView` and `FlatList` (type
+  `TVFocusScrollTarget`): the application returns the content offset it wants
+  when a descendant gains focus, and the focus engine writes each planned
+  container's translation in the same transaction as the focus move, for rows
+  inside pages too. The `ScrollView` applies the same plan when JavaScript
+  follows the move, so its state and committed layout end up where the render
+  thread put it.
+
 ### Performance
 
 - A small update to a screen with letter-spaced or shadowed text, rounded

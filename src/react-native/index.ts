@@ -6,6 +6,7 @@ export type {
   TVFocusPresence,
   TVFocusPresentation,
   TVFocusPresentationLabel,
+  TVFocusScrollTarget,
 } from "./nativeHostContext";
 export type { NativeViewHandle } from "./nativeViewHandle";
 export { findNodeHandle } from "./nativeViewHandle";

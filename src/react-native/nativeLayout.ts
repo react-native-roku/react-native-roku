@@ -3,8 +3,21 @@ import type { LayoutStyle } from "../layout/flexLayout";
 import type { GradientSpec } from "../graphics/gradient";
 import type { AccessibilitySemantics } from "./accessibility";
 import type { NativeFocusBinding } from "./focusEvents";
-import type { NativePlacement, TVFocusPresentation } from "./nativeHostContext";
+import type {
+  NativePlacement,
+  TVFocusPresentation,
+  TVFocusScrollTarget,
+} from "./nativeHostContext";
 import type { NativeViewHandle } from "./nativeViewHandle";
+
+/** A scroll content layer that lets the render thread align a focus move. */
+export interface FocusScrollSource {
+  readonly horizontal: boolean;
+  /** The application's plan: the content offset to scroll to for this target. */
+  readonly plan: (target: TVFocusScrollTarget) => number | undefined;
+  /** The visible and content extents along the axis, once measured. */
+  readonly extents: () => { readonly viewport: number; readonly content: number } | undefined;
+}
 
 /** Semantic view: identity, focus, accessibility and layout callbacks. */
 export interface NativeViewLayout {
@@ -27,6 +40,8 @@ export interface NativeViewLayout {
   readonly testID?: string;
   /** Scroll content offset, applied after layout. */
   readonly scrollTranslation?: readonly [number, number];
+  /** Present on a scroll content layer whose ScrollView has a `tvFocusScrollPlan`. */
+  readonly focusScroll?: FocusScrollSource;
 }
 
 /** Text views: measured labels, inline runs and rasterized text. */

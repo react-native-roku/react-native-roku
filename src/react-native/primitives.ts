@@ -47,7 +47,7 @@ import { hasRoundedCorners, uniformBorder, type NativeGraphics } from "../graphi
 import { scalarPressableKeyOrder, usesScalarPressableStyle } from "./compilerPressable";
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
 import type { NativeInput } from "./NativeInput";
-import type { NativeViewLayout } from "./nativeLayout";
+import type { FocusScrollSource, NativeViewLayout } from "./nativeLayout";
 import { normalizeAccessibility, type AccessibilityProps } from "./accessibility";
 import {
   registerAutomaticPresentation,
@@ -335,7 +335,10 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
 type ViewProps = NativeElementProps & { readonly collapsable?: boolean };
 export const ScrollViewLayer = forwardRef<
   NativeViewHandle,
-  ViewProps & { readonly scrollTranslation?: readonly [number, number] }
+  ViewProps & {
+    readonly scrollTranslation?: readonly [number, number];
+    readonly focusScroll?: FocusScrollSource;
+  }
 >((props, ref) => {
   const element = useElement(props, ref),
     host = useNativeHost();
@@ -343,9 +346,14 @@ export const ScrollViewLayer = forwardRef<
     "group",
     {
       fields: element.fields,
-      layout: props.scrollTranslation
-        ? { ...element.layout, scrollTranslation: props.scrollTranslation }
-        : element.layout,
+      layout:
+        props.scrollTranslation || props.focusScroll
+          ? {
+              ...element.layout,
+              ...(props.scrollTranslation ? { scrollTranslation: props.scrollTranslation } : {}),
+              ...(props.focusScroll ? { focusScroll: props.focusScroll } : {}),
+            }
+          : element.layout,
     },
     ...background(element.style, host.graphics),
     element.style.overflow === "hidden" && hasRoundedCorners(element.style)

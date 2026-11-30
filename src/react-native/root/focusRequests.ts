@@ -23,6 +23,7 @@ import type { NativeRootOptions } from "../nativeRoot.types";
 import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
 import { createFocusEngine } from "./focusEngine";
+import { scrollAlignments } from "./scrollPlans";
 import type { PreparedWrite } from "./focusTable";
 import { createLabelPrefetch } from "./labelPrefetch";
 import {
@@ -396,7 +397,9 @@ export function createFocusRequests(context: FocusContext) {
       return undefined;
     const presence = presenceOf(node);
     const presentation = presentationOf(node);
-    if (!presentation && !presence.length) return undefined;
+    // Where each planned scroll layer around the card goes once it has focus.
+    const alignments = scrollAlignments(walk, node);
+    if (!presentation && !presence.length && !alignments.length) return undefined;
     const prepared = (writes: readonly FocusPresentationWrite[]) =>
       writes.flatMap(({ node: target, fields }): PreparedWrite[] => {
         const name = routerId(target, `${id}#paint`);
@@ -425,8 +428,13 @@ export function createFocusRequests(context: FocusContext) {
         });
       }
       const lose = side(false);
+      const scrolled = alignments.flatMap(({ layer, translation }): PreparedWrite[] => {
+        const name = routerId(layer, `${id}#scroll`);
+        return name ? [{ node: name, fields: { translation } }] : [];
+      });
+      const preparedGain = [...prepared(gain), ...scrolled];
       return {
-        ...(gain.length ? { gain: prepared(gain) } : {}),
+        ...(preparedGain.length ? { gain: preparedGain } : {}),
         ...(lose.length ? { lose: prepared(lose) } : {}),
       };
     } catch {

@@ -21,6 +21,22 @@ export interface TVFocusPresentationLabel {
 }
 
 /**
+ * What an application's scroll plan is told about a focus target. All extents
+ * are along the scroll axis, in points; `start` and `size` are the target's
+ * layout extent measured from the origin of the scroll content container (its
+ * top left corner), unaffected by the target's focus scale. `offset` is the
+ * committed scroll offset. Experimental.
+ */
+export interface TVFocusScrollTarget {
+  readonly horizontal: boolean;
+  readonly start: number;
+  readonly size: number;
+  readonly viewport: number;
+  readonly content: number;
+  readonly offset: number;
+}
+
+/**
  * A View that is always mounted and laid out whose presence follows a
  * Pressable's focus: a focus ring, a glow, a marker. The application authors
  * both values, as it does every other color and size, and renders the same ones
@@ -144,6 +160,16 @@ export interface NativeHostContextValue {
   registerFocusGuide?(id: string, guide: import("./root/focusRequests").FocusGuide): () => void;
   /** A guide's destinations changed outside a commit: prepared moves are stale. */
   focusTopologyChanged?(): void;
+  /** The layout rectangle of `id` in the content of the scroll layer `layerId`,
+   * for a scroll plan; undefined when the committed layout cannot say. */
+  focusScrollExtent?(
+    id: string,
+    layerId: string,
+  ): { x: number; y: number; width: number; height: number } | undefined;
+  /** The render thread wrote these fields of `id`: assert them again at the next write. */
+  forgetNativeFields?(id: string, fields: string[]): void;
+  /** Commit the screen again, so fields the render thread wrote are asserted. */
+  refreshNative?(): void;
   announceFocus(id: string): void;
   setNativeProps(id: string, props: Readonly<Record<string, unknown>>): void;
   /** Mechanical media commands; field observers remain the source of playback truth. */

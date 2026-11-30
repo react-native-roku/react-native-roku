@@ -146,6 +146,7 @@ const HOST_TYPES = new Set([
 ]);
 const references = new WeakMap<object, SceneHandle>();
 const elementsByHandle = new WeakMap<SceneHandle, ElementNode>();
+const fieldForgets = new WeakMap<SceneRoot, (handle: SceneHandle, fields: string[]) => void>();
 const opacityUpdates = new WeakMap<SceneRoot, (handle: SceneHandle, value: number) => boolean>();
 
 export type FocusPresentationWrite = {
@@ -204,6 +205,15 @@ export function trySubmitFocusPresentation(
  */
 export function trySubmitSceneFields(root: SceneRoot, writes: readonly SceneFieldWrite[]): boolean {
   return sceneFieldWrites.get(root)?.(writes) ?? false;
+}
+
+/**
+ * The render thread wrote these fields of a node behind the renderer's back:
+ * stop treating them as applied, so the next write or commit asserts them again
+ * instead of finding them equal to what it believes is there.
+ */
+export function forgetAppliedFields(root: SceneRoot, handle: SceneHandle, fields: string[]): void {
+  fieldForgets.get(root)?.(handle, fields);
 }
 
 /** Internal native-host bridge. Decline unless the entire native commit is stable. */
@@ -1285,6 +1295,14 @@ export function createPreparedSceneRoot(
     const preview = state.focusPresentation ?? openPreview();
     port.batch(() => writePreview(preview, staged));
     return true;
+  });
+  fieldForgets.set(root, (handle, fields) => {
+    const node = elementsByHandle.get(handle);
+    if (!node) return;
+    const applied = { ...node.appliedFields };
+    for (const field of fields) delete applied[field];
+    node.appliedFields = applied;
+    node.appliedAuthoredFields = undefined;
   });
   opacityUpdates.set(root, (handle, value) => {
     if (!mounted || retiring || state.error || committedGeneration !== state.generation)
