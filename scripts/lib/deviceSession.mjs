@@ -137,6 +137,8 @@ export function createDeviceSession({
   // A channel this session started is not closed before it can have finished starting:
   // closing one that is still starting ends in a system kill.
   let startedAt = 0;
+  // The installer starts what it installs, except an upload identical to the installed channel.
+  let installerLaunched = true;
   /** Ends a running developer channel and lets the device settle before the next command. */
   async function closeDev(label) {
     if (await notDev()) return;
@@ -228,7 +230,8 @@ export function createDeviceSession({
         // A running channel, such as an instant-resume rollback, is never replaced while it runs.
         await closeDev("channel stop before sideload");
         try {
-          await client.install(channel.bytes, password);
+          const reply = await client.install(channel.bytes, password);
+          installerLaunched = !/Identical to previous version/i.test(reply);
         } catch (error) {
           // The installer can drop the upload connection while it restarts the
           // channel; trust the installed checksum rather than the reply.
@@ -246,7 +249,7 @@ export function createDeviceSession({
       await step("launch channel", async () => {
         // Sideloading starts the channel; stop it once it has drawn, so the ECP
         // launch is a cold start that does not overlap the installer's launch.
-        await settleInstallerLaunch(channel);
+        if (installerLaunched) await settleInstallerLaunch(channel);
         await closeDev("channel stop");
         // The channel the installer started may already have logged the ready
         // marker, so only a marker logged after this launch counts.

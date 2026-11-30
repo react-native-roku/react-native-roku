@@ -162,6 +162,13 @@ export async function startFakeRoku({
         headers: { "Content-Type": request.headers["content-type"] },
       }).formData();
       const archive = Buffer.from(await form.get("archive").arrayBuffer());
+      // As on a Roku, uploading what is already installed neither restarts nor launches it.
+      if (state.installed?.md5 === md5(archive))
+        return send(
+          "<html>Identical to previous version -- not replacing.</html>",
+          200,
+          "text/html",
+        );
       state.installed = { md5: md5(archive), size: archive.length };
       state.installs++;
       start(0);
