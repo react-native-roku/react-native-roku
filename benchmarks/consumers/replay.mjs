@@ -80,6 +80,14 @@ try {
         [0, 1, 2].some((index) => focus(xml, `dense-0-${row}-${index}`)),
       );
     }
+    // Loose budgets that a screen laid out again in full on every commit
+    // exceeds; ECP polling adds up to about 150 ms to each.
+    for (const [step, ms] of Object.entries(timings))
+      if (step !== "initial")
+        assert.ok(
+          ms <= (step === "chosen" ? 2500 : 1000),
+          `${step} took ${ms} ms, over its budget`,
+        );
   } else if (mode === "settings-storage") {
     await verifySavedLayout(client, expect, (name, value) =>
       writeFileSync(join(output, name + ".json"), value, { flag: "wx" }),

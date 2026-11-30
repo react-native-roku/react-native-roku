@@ -4,7 +4,8 @@
 //
 // One qualification pass of a packed runtime on one Roku, in this order:
 //   gates    the starter smoke test, image catalog, settings, saved settings across a
-//            cold launch, and the 64-card deep route (candidate only);
+//            cold launch, the text-dense settings screen within its time budgets, and
+//            the 64-card deep route (candidate only);
 //   ab       focus timing of the candidate against the control: the 24-card shelf eight
 //            times and the holdout FlatList four times, alternating C B B C;
 //   startup  cold starts of both starters (benchmarks/startup.mjs);
@@ -262,6 +263,7 @@ async function main() {
         ["images", "images", "images"],
         ["settings", "settings", "settings"],
         ["storage", "settings-storage", "settings"],
+        ["dense", "dense", "dense"],
       ]) {
         const { code } = await labRun(
           scenario,
