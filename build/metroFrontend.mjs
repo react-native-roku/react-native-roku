@@ -13,8 +13,6 @@ import { createRokuImageAssets } from "./assets.cjs";
 
 const platformRequire = createRequire(import.meta.url);
 
-/** Finite optional frontend; applications retain their Metro/Babel configuration
- * and export ordinary mount functions. SDK/Solid compilation remains separate. */
 /**
  * Metro transform options for a Roku build. Hermes on Roku runs the channel from
  * source, so each module costs time when it first runs; with inline requires
@@ -34,6 +32,8 @@ export function rokuTransformOptions(getTransformOptions, observe = () => {}) {
   };
 }
 
+/** Finite optional frontend; applications retain their Metro/Babel configuration
+ * and export ordinary mount functions. SDK/Solid compilation remains separate. */
 export async function buildRokuMetroModules({
   root = process.cwd(),
   entry,

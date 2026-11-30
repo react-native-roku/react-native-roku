@@ -906,9 +906,10 @@ export class FlexLayoutTree {
     // less the margin, so a title that gains less room than its margin keeps
     // the narrower wrap. Without a margin both sides agree, and the cache only
     // reuses a measurement whose constraints match or are stricter and still
-    // fit, which greedy wrapping reproduces. Marking every text dirty also dirtied every ancestor and laid
-    // a text-heavy screen out again in full on each commit (2.9 s for Player's
-    // settings on a Roku Ultra), so only text with a margin is marked.
+    // fit, which greedy wrapping reproduces. Marking every text dirty also
+    // dirtied every ancestor and laid a text-heavy screen out again in full on
+    // each commit (2.9 s for Player's settings on a Roku Ultra), so only text
+    // with a margin is marked.
     for (const scope of scopes)
       for (const record of scope)
         if (record.measuring && record.measured && !hidden.has(record) && hasMargin(record))
