@@ -7,7 +7,7 @@ import { fixture } from "../navigation/device-fixture.mjs";
 import { verifySavedLayout } from "./settings-storage.mjs";
 
 const [mode, zip, receipt, output] = process.argv.slice(2);
-assert.ok(["images", "settings", "settings-storage", "dense", "adapters"].includes(mode));
+assert.ok(["images", "settings", "settings-storage", "dense", "adapters", "large"].includes(mode));
 mkdirSync(output, { mode: 0o700 });
 const { client, sha256 } = await fixture(zip, receipt, process.env.ROKU_BENCHMARK_HOST);
 const steps = [];
@@ -74,6 +74,23 @@ try {
     assert.match(xml, /text="Adapters: 12\/12 passed"/);
     for (const name of ["tour-gradient", "tour-expo-gradient", "tour-svg", "tour-fast-image"])
       assert.ok(xml.includes(`name="${name}"`), `${name} is not in the scene`);
+  } else if (mode === "large") {
+    // A 1,500-module app: the first screen, then two screens opened from the
+    // navigator, each with a dozen cards and five lists.
+    const press = async (key) => {
+      since = Date.now();
+      await client.keypress(key);
+    };
+    await expect("initial", (xml) => text(xml, "Large app ready") && focus(xml, "large-open"));
+    for (const index of [1, 2]) {
+      await press("Select");
+      await expect(
+        `screen-${index}`,
+        (xml) => text(xml, `Screen ${index}`) && focus(xml, "large-open"),
+      );
+    }
+    for (const [step, ms] of Object.entries(timings))
+      if (step !== "initial") assert.ok(ms <= 2500, `${step} took ${ms} ms, over its budget`);
   } else if (mode === "dense") {
     // A text-dense settings screen (about 300 layout nodes): the first frame,
     // focus moves along a row and down the rows, and a choice that changes a

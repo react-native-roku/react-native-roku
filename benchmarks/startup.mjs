@@ -1,5 +1,5 @@
 // node benchmarks/startup.mjs OUT_DIR LAUNCHES label=channel.zip [label=channel.zip ...]
-//   [--blocks=2] [--dwell=3]
+//   [--blocks=2] [--dwell=3] [--budget=label:MS ...]
 //
 // Cold-start comparison on one Roku. Each block installs each ZIP once, then launches it
 // LAUNCHES times from Home and closes it with Back, so every launch is the start a viewer
@@ -8,6 +8,8 @@
 // `Main` to RNR_HOST_READY (after the first React commit), and the host's startup phases
 // when the build has them (RNR_T markers). Blocks alternate the ZIPs so drift during the
 // run affects them alike. Writes launches.jsonl, console.log and summary.json.
+// A budget fails the run (exit 1) when that label's median from `Main` to host
+// ready is over MS or any of its launches froze; budgets.json records each.
 //
 // Needs ROKU_HOST, ROKU_DEV_PASSWORD and ROKU_LEASE_DIR (see benchmarks/navigation/lab.mjs).
 import assert from "node:assert/strict";
@@ -45,6 +47,31 @@ export function readLaunch(lines) {
       ? undefined
       : Object.fromEntries(Object.entries(result.marks).map(([name, at]) => [name, at - base]));
   return result;
+}
+
+/** Checks `label:ms` budgets against each label's median from Main to host ready. */
+export function checkBudgets(summary, budgets) {
+  return Object.fromEntries(
+    budgets.map((spec) => {
+      const [label, value] = spec.split(":");
+      const budgetMs = Number(value);
+      assert.ok(label && budgetMs > 0, `A budget is label:MS; got ${spec}`);
+      const row = summary[label];
+      return [
+        label,
+        {
+          budgetMs,
+          mainToReadyMs: row?.mainToReadyMs ?? null,
+          frozen: row?.frozen ?? null,
+          passed:
+            row !== undefined &&
+            row.frozen === 0 &&
+            typeof row.mainToReadyMs === "number" &&
+            row.mainToReadyMs <= budgetMs,
+        },
+      ];
+    }),
+  );
 }
 
 export function median(values) {
@@ -254,6 +281,16 @@ async function main() {
   const summary = summarize(launches);
   writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
   console.log(JSON.stringify(summary));
+  const budgets = args.filter((arg) => arg.startsWith("--budget=")).map((arg) => arg.slice(9));
+  if (budgets.length) {
+    const checked = checkBudgets(summary, budgets);
+    writeFileSync(join(out, "budgets.json"), JSON.stringify(checked, null, 2) + "\n");
+    for (const [label, row] of Object.entries(checked))
+      console.log(
+        `${label}: main to ready ${row.mainToReadyMs} ms, budget ${row.budgetMs} ms, ${row.passed ? "pass" : "FAIL"}`,
+      );
+    if (!Object.values(checked).every((row) => row.passed)) process.exitCode = 1;
+  }
 }
 
 if (import.meta.main) await main();

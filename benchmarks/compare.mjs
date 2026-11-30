@@ -4,11 +4,13 @@
 //
 // One qualification pass of a packed runtime on one Roku, in this order:
 //   gates    the starter smoke test, image catalog, settings, saved settings across a
-//            cold launch, the text-dense settings screen within its time budgets, and
-//            the 64-card deep route (candidate only);
+//            cold launch, the text-dense settings screen within its time budgets, the
+//            adapter tour, the large app's first screens and the 64-card deep route
+//            (candidate only);
 //   ab       focus timing of the candidate against the control: the 24-card shelf eight
 //            times and the holdout FlatList four times, alternating C B B C;
-//   startup  cold starts of both starters (benchmarks/startup.mjs);
+//   startup  cold starts of both starters and of the 1,500-module large app, which must
+//            reach host ready within its budget (benchmarks/startup.mjs);
 //   video    HLS and MP4 playback (benchmarks/media).
 // The navigation runs share one lab batch, so a fixture stays installed between its
 // launches and the rollback ZIP is reinstalled once, at the end. A run that fails because
@@ -264,6 +266,8 @@ async function main() {
         ["settings", "settings", "settings"],
         ["storage", "settings-storage", "settings"],
         ["dense", "dense", "dense"],
+        ["adapters", "adapters", "adapters"],
+        ["large", "large", "large"],
       ]) {
         const { code } = await labRun(
           scenario,
@@ -277,7 +281,10 @@ async function main() {
 
   if (!skip.has("startup"))
     await timed("startup", async () => {
-      const apps = [`candidate=${join(fixtures, "hello-trace/dist/roku-app.zip")}`];
+      const apps = [
+        `candidate=${join(fixtures, "hello-trace/dist/roku-app.zip")}`,
+        `large=${join(fixtures, "large/fixture.zip")}`,
+      ];
       if (controlFixtures)
         apps.unshift(`control=${join(controlFixtures, "hello-trace/dist/roku-app.zip")}`);
       const dir = join(out, "startup");
@@ -289,11 +296,16 @@ async function main() {
           option("startup-launches") ?? "6",
           ...apps,
           `--blocks=${option("startup-blocks") ?? "2"}`,
+          // 4.4 s on the Ultra on 2026-11-29; a quarter more fails.
+          "--budget=large:5500",
         ],
         dir + ".log",
         env,
       );
-      return code === 0 ? JSON.parse(readFileSync(join(dir, "summary.json"), "utf8")) : { code };
+      const read = (name) =>
+        existsSync(join(dir, name)) ? JSON.parse(readFileSync(join(dir, name), "utf8")) : undefined;
+      const result = read("summary.json");
+      return result ? { ...result, budgets: read("budgets.json") ?? null, code } : { code };
     });
 
   if (!skip.has("video"))
@@ -454,11 +466,21 @@ export function markdown(summary) {
       "| Cold start | AppLaunchComplete | Main to host ready | launches (frozen) |",
       "| --- | ---: | ---: | ---: |",
       ...Object.entries(startup)
-        .filter(([key]) => key !== "seconds")
+        .filter(([key]) => !["seconds", "budgets", "code"].includes(key))
         .map(
           ([label, row]) =>
             `| ${label} | ${ms(row.launchCompleteMs)} | ${ms(row.mainToReadyMs)} | ${row.launches} (${row.frozen}) |`,
         ),
+      "",
+    );
+  if (startup?.budgets)
+    lines.push(
+      `Startup budgets: ${Object.entries(startup.budgets)
+        .map(
+          ([label, row]) =>
+            `${label} ${ms(row.mainToReadyMs)} of ${row.budgetMs} ms ${row.passed ? "pass" : "FAIL"}`,
+        )
+        .join(", ")}.`,
       "",
     );
   if (video) lines.push(`Video: ${video.line ?? video.error ?? "no report"}.`, "");

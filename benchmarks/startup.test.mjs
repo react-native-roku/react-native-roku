@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { median, readLaunch, summarize } from "./startup.mjs";
+import { checkBudgets, median, readLaunch, summarize } from "./startup.mjs";
 
 // Console lines as port 8085 delivered them for one Roku Ultra launch (November 28, 2026).
 const launch = [
@@ -39,4 +39,17 @@ test("a build without startup markers has no phases, and frozen launches are cou
   assert.equal(summary.a.launchCompleteMs, 3062);
   assert.equal(summary.b.phases.committed, 1406);
   assert.equal(median([]), null);
+});
+
+test("a budget passes on the median from Main to host ready and fails on a frozen launch", () => {
+  const ready = (mainToReadyMs) => ({ label: "large", mainToReadyMs });
+  const summary = summarize([ready(4400), ready(4420), ready(9000)]);
+  assert.deepEqual(checkBudgets(summary, ["large:5500"]), {
+    large: { budgetMs: 5500, mainToReadyMs: 4420, frozen: 0, passed: true },
+  });
+  assert.equal(checkBudgets(summary, ["large:4000"]).large.passed, false);
+  const froze = summarize([ready(4400), { label: "large", frozen: true }]);
+  assert.equal(checkBudgets(froze, ["large:5500"]).large.passed, false);
+  assert.equal(checkBudgets(summary, ["missing:5500"]).missing.passed, false);
+  assert.throws(() => checkBudgets(summary, ["large"]), /label:MS/);
 });

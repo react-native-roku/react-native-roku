@@ -71,6 +71,9 @@ export const fixtures = {
   adapters: {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "adapters"]],
   },
+  large: {
+    command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "large"]],
+  },
   video: {
     command: (tgz, dir) => [
       "node",

@@ -4,13 +4,16 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pinRuntimeArchive } from "../shelf/runtimeLock.mjs";
+import { writeLargeApp } from "./largeApp.mjs";
 
 const [archive, directory, screen = "catalog"] = process.argv.slice(2);
 assert.ok(
   archive &&
     directory &&
-    ["catalog", "images", "settings", "clipping", "video", "dense", "adapters"].includes(screen),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|dense|adapters]",
+    ["catalog", "images", "settings", "clipping", "video", "dense", "adapters", "large"].includes(
+      screen,
+    ),
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|dense|adapters|large]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -39,6 +42,7 @@ const entry = {
   video: "Video.tsx",
   dense: "Dense.tsx",
   adapters: "Adapters.tsx",
+  large: "Large.tsx",
 }[screen];
 if (screen === "clipping") {
   for (const file of [entry, "coreUiFixture.tsx"])
@@ -49,6 +53,7 @@ if (screen === "clipping") {
 } else if (screen !== "catalog") {
   copyFileSync(join(import.meta.dirname, entry), join(app, "src", entry));
 }
+if (screen === "large") writeLargeApp(join(app, "src", "large"));
 if (screen === "video") {
   // The media server (benchmarks/media/serve.mjs) must be reachable from the Roku.
   const origin = process.env.ROKU_MEDIA_ORIGIN;
