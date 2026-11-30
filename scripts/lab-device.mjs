@@ -1,0 +1,285 @@
+// Build an app from this checkout, sideload it on a Roku, run journeys (key
+// sequences with the focus expected after each key) and report how long each
+// key took to move focus.
+//
+//   ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=... \
+//     pnpm lab:device --app=examples/tv-reference [--journey=open-back] [--trace] [--compare=PREVIOUS]
+//
+// Run with --help for every option; docs/dev-loop.md explains the loop.
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { parseArgs } from "node:util";
+import { createDeviceSession } from "./lib/deviceSession.mjs";
+import { buildApp, describeBuild, repositoryRoot, resolveApp } from "./lab/app.mjs";
+import { createFocusReader } from "./lab/ecp.mjs";
+import { planJourneys, runJourneys, validateJourneys } from "./lab/journeys.mjs";
+import { buildReport, compareReports, renderText } from "./lab/report.mjs";
+import { captureTimedConsole } from "./lab/timedConsole.mjs";
+import { parseTraceLines, patchChannelZip, traceWindows } from "./lab/traceAdapter.mjs";
+
+export const labDefaults = { pollMs: 40, journeyTimeoutMs: 6000 };
+
+/** Read a previous report from a report.json path or the directory holding one. */
+export function readPreviousReport(path) {
+  const file = statSync(path).isDirectory() ? join(path, "report.json") : path;
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+/** Load and check an app's journeys file. */
+export function loadJourneys(path) {
+  return validateJourneys(JSON.parse(readFileSync(path, "utf8")));
+}
+
+/**
+ * Run the lab. Returns { report, comparison, text, output }. `build` and the
+ * timed console are injectable for tests; everything else is the real thing.
+ */
+export async function runLabDevice({
+  app: appPath = "examples/tv-reference",
+  zip,
+  journeys: selected = [],
+  journeysFile,
+  trace = false,
+  compare,
+  output,
+  rollback,
+  host,
+  password,
+  profile = "production",
+  pollMs = labDefaults.pollMs,
+  journeyTimeoutMs = labDefaults.journeyTimeoutMs,
+  dryRun = false,
+  build = buildApp,
+  root = repositoryRoot,
+  log = (line) => console.log(line),
+  ...sessionOptions
+}) {
+  const app = resolveApp(appPath, root);
+  const document = loadJourneys(journeysFile ?? app.journeys);
+  const names = planJourneys(document, selected);
+  const previous = compare ? readPreviousReport(compare) : null;
+  if (!dryRun && (!host || !password))
+    throw Error("The lab needs a Roku host and developer password");
+  const folder = resolve(
+    output ?? join(root, ".local/lab-device", new Date().toISOString().replaceAll(":", "-")),
+  );
+  mkdirSync(dirname(folder), { recursive: true });
+  mkdirSync(folder);
+  const save = (name, content) => writeFileSync(join(folder, name), content, { flag: "wx" });
+
+  const built = zip
+    ? {
+        zip: resolve(zip),
+        profile: "given",
+        buildMs: null,
+        zipSha256: null,
+        commit: null,
+        dirty: null,
+      }
+    : await build(app, { profile, root, log });
+  let sideloadZip = built.zip,
+    traceHooks = null;
+  if (trace) {
+    sideloadZip = join(folder, "channel-traced.zip");
+    traceHooks = patchChannelZip(built.zip, sideloadZip, { workDirectory: folder });
+    log(
+      `note trace hooks applied: ${traceHooks.applied.join(", ")}${traceHooks.missing.length ? `; not found: ${traceHooks.missing.join(", ")}` : ""}`,
+    );
+  }
+  const buildInfo = {
+    ...built,
+    zip: undefined,
+    traced: trace,
+    ...(traceHooks ? { traceHooks } : {}),
+  };
+  const options = { journeys: names, pollMs, trace, profile: built.profile };
+  const startedAt = new Date().toISOString();
+  if (dryRun) {
+    log(
+      `dry run: ${app.name} builds to ${built.zip}${built.buildMs ? ` in ${(built.buildMs / 1000).toFixed(1)} s` : ""}; journeys ${names.join(", ")} are valid`,
+    );
+    return { report: null, built, names, output: folder };
+  }
+
+  const report = { steps: [], failures: [] };
+  // The lab drives a channel it can't see: end it with ECP, never with blind Back keys.
+  const session = createDeviceSession({
+    host,
+    password,
+    zip: sideloadZip,
+    rollback,
+    report,
+    log,
+    exitWith: "terminate",
+    captureConsole: captureTimedConsole,
+    ...sessionOptions,
+  });
+  const focus = createFocusReader(session.client);
+  const marks = [];
+  let results = [],
+    outcome,
+    runStartedMs = Date.now();
+  try {
+    await session.checkDevice();
+    await session.connectConsole();
+    await session.sideload();
+    await session.launch();
+    const driver = {
+      key: (name) => session.client.keypress(name),
+      // One transient failure of the tree query is not a journey failure.
+      focus: async () => {
+        try {
+          return await focus();
+        } catch {
+          await sleep(100);
+          return focus().catch(() => null);
+        }
+      },
+      now: () => performance.now(),
+      sleep,
+      mark: (event) => marks.push(event),
+    };
+    await session
+      .step("run journeys", async () => {
+        runStartedMs = Date.now();
+        results = await runJourneys(document, names, driver, {
+          pollMs,
+          defaultTimeoutMs: journeyTimeoutMs,
+          log,
+        });
+        const failed = results.filter((result) => result.status !== "passed");
+        if (failed.length)
+          throw Error(`${failed.map((result) => `${result.name}: ${result.failure}`).join("; ")}`);
+        return { journeys: results.length };
+      })
+      .catch(() => {});
+  } catch {
+    // The failing step is already in the report; restore the device below.
+  } finally {
+    const capture = await session.finish();
+    const timed = capture?.timed ?? [];
+    let traceDocument = null;
+    if (trace) {
+      traceDocument = traceWindows(parseTraceLines(timed), marks);
+      traceDocument.hooks = traceHooks;
+      for (const name of traceHooks?.missing ?? [])
+        traceDocument.notes.push(
+          `hook "${name}" was not found in this build, so its numbers are missing`,
+        );
+    }
+    if (capture) save("console.json", JSON.stringify(capture, null, 2) + "\n");
+    const finalReport = buildReport({
+      app: { name: app.name, path: appPath, journeysFile: journeysFile ?? "journeys.json" },
+      build: buildInfo,
+      device: session.report.device ?? null,
+      results,
+      consoleCapture: capture && {
+        lines: timed.map((line) => ({ atMs: line.t - runStartedMs, text: line.text })),
+      },
+      trace: traceDocument,
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      steps: session.report.steps,
+      failures: session.report.failures,
+      options,
+    });
+    finalReport.restoration = session.report.restoration ?? null;
+    finalReport.consoleSummary = session.report.console ?? null;
+    const comparison = previous ? compareReports(finalReport, previous) : null;
+    if (comparison) finalReport.comparison = comparison;
+    const text = renderText(finalReport, comparison);
+    save("report.json", JSON.stringify(finalReport, null, 2) + "\n");
+    save("report.txt", text);
+    if (trace) rmSync(sideloadZip, { force: true });
+    outcome = { report: finalReport, comparison, text, output: folder };
+  }
+  return outcome;
+}
+
+const usage = `Usage: ROKU_HOST=... ROKU_DEV_PASSWORD=... pnpm lab:device [options]
+
+  --app=DIR              App directory in this checkout (default examples/tv-reference)
+  --journey=NAME         Journey to run (repeatable; default all, in file order)
+  --journeys=FILE        Journeys file (default <app>/journeys.json)
+  --zip=PATH             Sideload this channel ZIP instead of building the app
+  --profile=NAME         production (default) or development
+  --trace                Time commits and native passes per key by patching the built
+                         bundle (a temporary adapter; compare traced runs with traced runs)
+  --compare=PATH         A previous report.json (or its directory) to compare with
+  --output=DIR           New directory for report.json, report.txt and console.json
+                         (default .local/lab-device/<time>)
+  --rollback=PATH        ZIP currently installed on the device; reinstalled afterwards
+  --poll-ms=N            Pause between focus polls (default ${labDefaults.pollMs})
+  --dry-run              Build and check the journeys; do not touch the device
+  --fail-on-regression   Exit 1 when --compare finds a slower step
+
+Environment: ROKU_HOST and ROKU_DEV_PASSWORD (the Roku's developer password). ROKU_LEASE_DIR is
+the lock directory shared by every job that uses the device (default ~/.roku-leases).
+Run it through the lab's device lock when other jobs share the Roku.`;
+
+export async function main(argv = process.argv.slice(2), env = process.env) {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      app: { type: "string" },
+      journey: { type: "string", multiple: true },
+      journeys: { type: "string" },
+      zip: { type: "string" },
+      profile: { type: "string" },
+      trace: { type: "boolean" },
+      compare: { type: "string" },
+      output: { type: "string" },
+      rollback: { type: "string" },
+      "poll-ms": { type: "string" },
+      "dry-run": { type: "boolean" },
+      "fail-on-regression": { type: "boolean" },
+      help: { type: "boolean" },
+    },
+  });
+  if (values.help) {
+    console.log(usage);
+    return 0;
+  }
+  if (!values["dry-run"]) {
+    const missing = ["ROKU_HOST", "ROKU_DEV_PASSWORD"].filter((name) => !env[name]);
+    if (missing.length) {
+      console.error(`The lab needs ${missing.join(" and ")} in the environment.\n\n${usage}`);
+      return 2;
+    }
+  }
+  const pollMs = values["poll-ms"] === undefined ? labDefaults.pollMs : Number(values["poll-ms"]);
+  if (!Number.isFinite(pollMs) || pollMs < 0) {
+    console.error("--poll-ms must be a non-negative number");
+    return 2;
+  }
+  let outcome;
+  try {
+    outcome = await runLabDevice({
+      app: values.app,
+      journeys: (values.journey ?? []).flatMap((value) => value.split(",")).filter(Boolean),
+      journeysFile: values.journeys,
+      zip: values.zip,
+      profile: values.profile,
+      trace: values.trace,
+      compare: values.compare,
+      output: values.output,
+      rollback: values.rollback,
+      host: env.ROKU_HOST,
+      password: env.ROKU_DEV_PASSWORD,
+      pollMs,
+      dryRun: values["dry-run"],
+    });
+  } catch (error) {
+    console.error(`The lab could not run: ${error.message}`);
+    return 1;
+  }
+  if (!outcome.report) return 0;
+  console.log("\n" + outcome.text);
+  console.log(`Report: ${join(outcome.output, "report.json")}`);
+  if (outcome.report.status !== "passed") return 1;
+  if (values["fail-on-regression"] && outcome.comparison?.regressions.length) return 1;
+  return 0;
+}
+
+if (import.meta.main) process.exitCode = await main();
