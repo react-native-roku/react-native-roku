@@ -454,7 +454,8 @@ yet by jumping to their estimated offset and retrying, as FlashList does;
 `overrideItemLayout` and the recycle pool settings are accepted and ignored;
 `masonry` throws (`C03_FLASH_LIST`). `AnimatedFlashList`, `useRecyclingState`,
 `useLayoutState` and `useMappingHelper` are provided; the benchmark helpers
-are not.
+are not. On a Roku Ultra the adapter tour's horizontal FlashList drew its tiles
+and called `onLoad` (unreleased branch).
 
 ## Keep awake and web browser
 
