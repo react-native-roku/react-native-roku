@@ -62,13 +62,58 @@ it("keeps native font positions and alignment, admits whole non-Latin runs, and 
       layout: { ...original.layout, lines: ["مرحبا"] },
     }).commands[0].text,
   ).toBe("مرحبا");
+  // Tracking that would reverse a glyph's advance is still refused.
   expect(() =>
     textRasterSpec({
       ...original,
-      style: { fontSize: 10, letterSpacing: 1 },
-      layout: { ...original.layout, lines: ["مرحبا"] },
+      style: { fontSize: 10, letterSpacing: -100 },
+      layout: { ...original.layout, lines: ["ab"] },
     }),
-  ).toThrow("shaping");
+  ).toThrow("reverse");
+});
+
+it.each([
+  ["an emoji", "Behind the 🎬 scenes"],
+  ["CJK", "映画の予告編"],
+  ["Arabic", "مرحبا بالعالم"],
+  ["a family emoji sequence", "👨‍👩‍👧 Home"],
+])("draws a letter-spaced line with %s whole, at its measured width", (_name, line) => {
+  const original = request();
+  const metrics = { lineHeight: 10, width: (text: string) => Array.from(text).length * 5 };
+  for (const textAlign of ["left", "center", "right"] as const) {
+    const spec = textRasterSpec({
+      ...original,
+      width: 200,
+      metrics,
+      style: { fontSize: 10, letterSpacing: 2, textAlign },
+      layout: { ...original.layout, text: line, lines: [line] },
+    });
+    // One command with the whole line, not a command for each character.
+    expect(spec.commands).toHaveLength(1);
+    expect(spec.commands[0].text).toBe(line);
+    // The tracked layout measured the line with its spacing; the command keeps that width.
+    const measured = metrics.width(line) + (Array.from(line).length - 1) * 2;
+    expect(spec.commands[0].width).toBe(measured * spec.scale);
+  }
+  // A line that can be tracked is still drawn glyph by glyph.
+  expect(
+    textRasterSpec({
+      ...original,
+      metrics,
+      style: { fontSize: 10, letterSpacing: 2 },
+      layout: { ...original.layout, text: "ab", lines: ["ab"] },
+    }).commands,
+  ).toHaveLength(2);
+});
+
+it("tracks the lines of a paragraph that can be tracked and draws the others whole", () => {
+  const original = request();
+  const spec = textRasterSpec({
+    ...original,
+    style: { fontSize: 10, letterSpacing: 1 },
+    layout: { ...original.layout, text: "ab 🎬", lines: ["ab", "🎬"] },
+  });
+  expect(spec.commands.map((command) => command.text)).toEqual(["a", "b", "🎬"]);
 });
 
 it("preserves fractional logical font sizes with an integral native bitmap font", () => {

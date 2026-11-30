@@ -61,7 +61,22 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
             ? request.width - width
             : 0),
       y = inset + index * lineHeight;
-    if (!spacing) {
+    // Tracked runs admit Latin and punctuation and independent rating stars. A
+    // line with any other character (an emoji, CJK, Arabic) must not become
+    // isolated codepoints, which would break its grapheme and script shaping,
+    // and real titles contain such text. It is drawn whole, as an untracked
+    // line is, keeping the measured width and position the tracked layout gave
+    // it; its letters lose the tracking, not the screen.
+    const trackable = Array.from(line).every((char) => {
+      const point = char.codePointAt(0)!;
+      return (
+        point <= 0x024f ||
+        (point >= 0x2000 && point <= 0x206f) ||
+        point === 0x2605 ||
+        point === 0x2606
+      );
+    });
+    if (!spacing || !trackable) {
       // A whole line keeps native shaping and spacing. Hinted advances do not
       // scale exactly (Inter runs about 5% wider at twice the measured size),
       // so the line carries its measured width and the native raster draws the
@@ -69,23 +84,6 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
       commands.push({ text: line, x: x * scale, y: y * scale, width: width * scale });
       continue;
     }
-    // Whole runs retain native shaping. Tracked runs currently admit Latin and
-    // punctuation and independent rating stars; complex shaping must never
-    // become isolated codepoints.
-    const unsupported = Array.from(line).find((char) => {
-      const point = char.codePointAt(0)!;
-      return (
-        point > 0x024f &&
-        !(point >= 0x2000 && point <= 0x206f) &&
-        point !== 0x2605 &&
-        point !== 0x2606
-      );
-    });
-    if (unsupported)
-      throw new RokuHostError(
-        "C04_TRACKED_SCRIPT",
-        `Tracked U+${unsupported.codePointAt(0)!.toString(16).toUpperCase()} requires grapheme and script shaping`,
-      );
     const points = Array.from(line);
     if (points.some((char) => metrics.width(char) + spacing < 0))
       throw new RokuHostError("C04_LETTER_SPACING", "Tracking cannot reverse a glyph advance");

@@ -26,6 +26,15 @@
   follows the move, so its state and committed layout end up where the render
   thread put it.
 
+### Fixed
+
+- Letter-spaced text that contains a character the tracked raster cannot place
+  one by one (an emoji, CJK, Arabic) no longer fails the screen with
+  `C04_TRACKED_SCRIPT`. That line is drawn whole, with native shaping and no
+  tracking, at the width and position the tracked layout measured. Lines of the
+  same text that can be tracked still are. Tracking that would reverse a
+  glyph's advance still fails with `C04_LETTER_SPACING`.
+
 ### Performance
 
 - A small update to a screen with letter-spaced or shadowed text, rounded

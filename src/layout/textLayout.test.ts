@@ -27,6 +27,14 @@ describe("P02 text layout consumes supplied font metrics", () => {
       layoutText("Advanced", { letterSpacing: 0.1 }, measured, frameWidth - 1).lines.length,
     ).toBeGreaterThan(1);
   });
+  it("measures tracked text with emoji, CJK and Arabic without refusing it", () => {
+    for (const text of ["Behind the 🎬 scenes", "映画の予告編", "مرحبا بالعالم", "👨‍👩‍👧 Home"]) {
+      const layout = layoutText(text, { letterSpacing: 2 }, metrics, 400);
+      expect(layout.lines.join(" ").length).toBeGreaterThan(0);
+      expect(layout.width).toBeGreaterThan(0);
+      expect(() => layoutText(text, { letterSpacing: 2 }, metrics, 60, 1)).not.toThrow();
+    }
+  });
   it("uses authored tracking for wrapping and ellipsis", () => {
     expect(layoutText("abc", { letterSpacing: 2 }, metrics).width).toBe(28);
     expect(layoutText("abcd", { letterSpacing: 2 }, metrics, 30, 1).text).toBe("ab…");
