@@ -275,7 +275,8 @@ async function main() {
         const { code } = await labRun(
           scenario,
           join(fixtures, fixture, "fixture.zip"),
-          "gate-" + scenario,
+          // Gates can share a scenario (large and large-lazy), so runs are named by gate.
+          "gate-" + name,
         );
         results[name] = code === 0;
       }
