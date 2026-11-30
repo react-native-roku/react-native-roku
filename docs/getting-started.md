@@ -377,6 +377,48 @@ new highlight in the first update after a remote key. Pass
 The title is still rendered from state; the prop only lets the screen show it
 earlier. [When it applies and how to check it](tv-focus-performance.md).
 
+## Start fast in a large app
+
+A sideloaded channel cannot ship compiled bytecode, so the Roku parses all of
+the app's JavaScript at launch. Then, before the first render, the default
+esbuild build runs every module the entry imports. When a navigator imports
+every screen, that means every module in the app. Load the screens a viewer
+does not see first with `React.lazy`:
+
+```tsx
+import { lazy, Suspense, useState } from "react";
+import { Text } from "react-native";
+import { Home } from "./screens/Home";
+
+const Details = lazy(() => import("./screens/Details"));
+
+export default function App() {
+  const [route, setRoute] = useState<"home" | "details">("home");
+  return (
+    <Suspense fallback={<Text>Loading</Text>}>
+      {route === "home" ? <Home onOpen={() => setRoute("details")} /> : <Details />}
+    </Suspense>
+  );
+}
+```
+
+The build keeps the `import()` in the channel's one script, and the screen's
+modules run when it first opens. While a screen loads, Suspense hides the
+previous one and remote keys do nothing until the new screen appears.
+
+In a test app of 1,500 modules (40 screens, 2.0 MB of JavaScript) on a Roku
+Ultra, loading 39 of the screens this way brought AppLaunchComplete from 4.56 s
+down to 4.08 s, and module evaluation from 0.81 s down to 0.30 s. Opening each
+lazy screen for the first time took about 0.2 s longer than opening it
+already loaded. The
+[results](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-large-app/README.md)
+break the start down.
+
+With `bundler: "metro"`, inline requires (on for Roku builds) run a module when
+code first uses it. A navigator that lists every screen still uses them all at
+its first render, so load screens lazily there too: with `React.lazy`, or with
+React Navigation's `getComponent`.
+
 ## Sideload and debug on a Roku
 
 The benchmarked device is a Roku Ultra 4850X running Roku OS 16.0.4 build 853

@@ -76,7 +76,8 @@ try {
       assert.ok(xml.includes(`name="${name}"`), `${name} is not in the scene`);
   } else if (mode === "large") {
     // A 1,500-module app: the first screen, then two screens opened from the
-    // navigator, each with a dozen cards and five lists.
+    // navigator, each with a dozen cards and five lists. Each screen shows its
+    // own title, so a screen React.lazy is still loading does not count.
     const press = async (key) => {
       since = Date.now();
       await client.keypress(key);
@@ -86,7 +87,7 @@ try {
       await press("Select");
       await expect(
         `screen-${index}`,
-        (xml) => text(xml, `Screen ${index}`) && focus(xml, "large-open"),
+        (xml) => text(xml, `Screen ${index}`) && !text(xml, "Loading") && focus(xml, "large-open"),
       );
     }
     for (const [step, ms] of Object.entries(timings))

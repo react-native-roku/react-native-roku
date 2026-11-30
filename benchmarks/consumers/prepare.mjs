@@ -10,10 +10,18 @@ const [archive, directory, screen = "catalog"] = process.argv.slice(2);
 assert.ok(
   archive &&
     directory &&
-    ["catalog", "images", "settings", "clipping", "video", "dense", "adapters", "large"].includes(
-      screen,
-    ),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|dense|adapters|large]",
+    [
+      "catalog",
+      "images",
+      "settings",
+      "clipping",
+      "video",
+      "dense",
+      "adapters",
+      "large",
+      "large-lazy",
+    ].includes(screen),
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|dense|adapters|large|large-lazy]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -43,6 +51,7 @@ const entry = {
   dense: "Dense.tsx",
   adapters: "Adapters.tsx",
   large: "Large.tsx",
+  "large-lazy": "Large.tsx",
 }[screen];
 if (screen === "clipping") {
   for (const file of [entry, "coreUiFixture.tsx"])
@@ -53,7 +62,8 @@ if (screen === "clipping") {
 } else if (screen !== "catalog") {
   copyFileSync(join(import.meta.dirname, entry), join(app, "src", entry));
 }
-if (screen === "large") writeLargeApp(join(app, "src", "large"));
+if (screen.startsWith("large"))
+  writeLargeApp(join(app, "src", "large"), { lazy: screen === "large-lazy" });
 if (screen === "video") {
   // The media server (benchmarks/media/serve.mjs) must be reachable from the Roku.
   const origin = process.env.ROKU_MEDIA_ORIGIN;

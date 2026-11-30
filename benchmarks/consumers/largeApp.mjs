@@ -9,7 +9,8 @@
 //
 // The large fixture times the cold start and the first screens of an app this
 // size; a regression in module evaluation, bytecode loading or lazy
-// compilation shows up there and not in the small starter.
+// compilation shows up there and not in the small starter. The large-lazy
+// fixture loads screens with React.lazy, the pattern the docs recommend.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -217,6 +218,9 @@ export function Screen${s}({ onOpen }: { readonly onOpen: (next: number) => void
   const rows = [${lists.map((d) => `...d${d}.ranked.slice(0, 2)`).join(", ")}];
   return (
     <View style={styles.box}>
+      <Text nativeID="large-title" style={{ fontSize: 32, color: "#ffffff" }}>
+        ${s === 0 ? "Large app ready" : `Screen ${s}`}
+      </Text>
       <Text style={styles.title}>{heading}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <C${used[0]} depth={1} id="large-open" onPress={() => onOpen(${(s + 1) % screens})} />
@@ -237,8 +241,9 @@ ${used
 `;
 }
 
-const shared = (shape) => ({
+const shared = (shape, lazy) => ({
   "theme.ts": `export const theme = Object.freeze({
+  background: "#101014",
   surface: ["#1c1c22", "#20202a", "#242430", "#1a1f2a"],
   text: "#ffffff",
   muted: "#b0b0c0",
@@ -255,7 +260,21 @@ ${["en", "es", "fr", "de", "pt", "it"]
   .join("\n")}
 });
 `,
-  "screens.ts": `import type { ComponentType } from "react";
+  "screens.ts": lazy
+    ? `import { lazy, type ComponentType } from "react";
+import { Screen0 } from "./screens/Screen0";
+
+/** The first screen loads with the app; React.lazy loads each other one when it opens. */
+export const screens: readonly ComponentType<{ readonly onOpen: (next: number) => void }>[] = [
+  Screen0,
+${Array.from(
+  { length: shape.screens - 1 },
+  (_, n) =>
+    `  lazy(() => import("./screens/Screen${n + 1}").then((module) => ({ default: module.Screen${n + 1} }))),`,
+).join("\n")}
+];
+`
+    : `import type { ComponentType } from "react";
 ${Array.from({ length: shape.screens }, (_, s) => `import { Screen${s} } from "./screens/Screen${s}";`).join("\n")}
 
 /** Every screen, as a navigator imports them. */
@@ -264,16 +283,13 @@ ${Array.from({ length: shape.screens }, (_, s) => `  Screen${s},`).join("\n")}
 ];
 `,
   "Frame.tsx": `import type { ReactNode } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { theme } from "./theme";
 
-/** The app's frame: a title line above the current screen. */
-export function Frame({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+/** The app's frame around the current screen. */
+export function Frame({ children }: { readonly children: ReactNode }) {
   return (
-    <View style={{ width: 1920, height: 1080, padding: 48, backgroundColor: "#101014" }}>
-      <Text nativeID="large-title" style={{ fontSize: 32, color: theme.text, marginBottom: 12 }}>
-        {title}
-      </Text>
+    <View style={{ width: 1920, height: 1080, padding: 48, backgroundColor: theme.background }}>
       {children}
     </View>
   );
@@ -281,10 +297,14 @@ export function Frame({ title, children }: { readonly title: string; readonly ch
 `,
 });
 
-/** Writes the generated modules into `directory` (for example the app's src/large). */
-export function writeLargeApp(directory) {
+/**
+ * Writes the generated modules into `directory` (for example the app's
+ * src/large). With `lazy`, the navigator loads every screen but the first with
+ * React.lazy, as a large app should.
+ */
+export function writeLargeApp(directory, { lazy = false } = {}) {
   const shape = largeAppShape;
-  const files = new Map(Object.entries(shared(shape)));
+  const files = new Map(Object.entries(shared(shape, lazy)));
   for (let i = 0; i < shape.components; i++) files.set(`components/c${i}.tsx`, component(i, shape));
   for (let i = 0; i < shape.hooks; i++) files.set(`hooks/useH${i}.ts`, hook(i, shape));
   for (let i = 0; i < shape.utilities; i++) files.set(`utils/u${i}.ts`, utility(i, shape));

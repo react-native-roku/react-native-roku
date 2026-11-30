@@ -60,3 +60,26 @@ above (both traced):
 | ------------------- | ----------------: | -----------------: | -----------: |
 | `3358731`           |          4,615 ms |           4,421 ms |       903 ms |
 | `d537dcf` (inlined) |          4,517 ms |           4,321 ms |       809 ms |
+
+## Screens loaded with React.lazy
+
+The `large-lazy` fixture is the same app with 39 of its 40 screens loaded by
+`React.lazy(() => import(...))` inside `Suspense`, as
+[getting started](../../../../docs/getting-started.md#start-fast-in-a-large-app)
+recommends. Every component is still reachable from the first screen, so this
+saves the other screens and their data modules, not the whole app. Commit
+`d537dcf`, two blocks of three launches each, untraced builds:
+
+| Build      | AppLaunchComplete | Main to host ready | Budget (main to ready) |
+| ---------- | ----------------: | -----------------: | ---------------------: |
+| large      |          4,564 ms |           4,321 ms |               5,500 ms |
+| large-lazy |          4,079 ms |           3,828 ms |               4,800 ms |
+
+In traced builds, evaluating the app's modules took 298 ms instead of 809 ms.
+The journey passed on both. Opening the second and third screens took 0.99 s and
+0.86 s eager, and 1.11 s and 1.09 s lazy, because each loads its modules and
+React shows the fallback first. While a screen loads, Suspense hides the
+previous one, and Select does nothing there
+(`src/react-native/lazyScreens.test.ts`). An earlier lazy run failed because the
+title sat outside `Suspense` and changed before the screen appeared; the title
+now belongs to each screen.

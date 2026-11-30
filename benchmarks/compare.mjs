@@ -5,12 +5,13 @@
 // One qualification pass of a packed runtime on one Roku, in this order:
 //   gates    the starter smoke test, image catalog, settings, saved settings across a
 //            cold launch, the text-dense settings screen within its time budgets, the
-//            adapter tour, the large app's first screens and the 64-card deep route
+//            adapter tour, the large apps' first screens and the 64-card deep route
 //            (candidate only);
 //   ab       focus timing of the candidate against the control: the 24-card shelf eight
 //            times and the holdout FlatList four times, alternating C B B C;
-//   startup  cold starts of both starters and of the 1,500-module large app, which must
-//            reach host ready within its budget (benchmarks/startup.mjs);
+//   startup  cold starts of both starters and of the 1,500-module large app, eager and
+//            with React.lazy screens, which must reach host ready within their budgets
+//            (benchmarks/startup.mjs);
 //   video    HLS and MP4 playback (benchmarks/media).
 // The navigation runs share one lab batch, so a fixture stays installed between its
 // launches and the rollback ZIP is reinstalled once, at the end. A run that fails because
@@ -268,6 +269,7 @@ async function main() {
         ["dense", "dense", "dense"],
         ["adapters", "adapters", "adapters"],
         ["large", "large", "large"],
+        ["large-lazy", "large", "large-lazy"],
       ]) {
         const { code } = await labRun(
           scenario,
@@ -284,6 +286,7 @@ async function main() {
       const apps = [
         `candidate=${join(fixtures, "hello-trace/dist/roku-app.zip")}`,
         `large=${join(fixtures, "large/fixture.zip")}`,
+        `large-lazy=${join(fixtures, "large-lazy/fixture.zip")}`,
       ];
       if (controlFixtures)
         apps.unshift(`control=${join(controlFixtures, "hello-trace/dist/roku-app.zip")}`);
@@ -296,8 +299,9 @@ async function main() {
           option("startup-launches") ?? "6",
           ...apps,
           `--blocks=${option("startup-blocks") ?? "2"}`,
-          // 4.4 s on the Ultra on 2026-11-29; a quarter more fails.
+          // 4.3 and 3.8 s on the Ultra on 2026-11-29; a quarter more fails.
           "--budget=large:5500",
+          "--budget=large-lazy:4800",
         ],
         dir + ".log",
         env,
