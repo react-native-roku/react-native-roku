@@ -30,6 +30,10 @@ sub init()
     ' Moves this component made, and arrow presses it left to JavaScript.
     m.sequence = 0
     m.forwarded = 0
+    ' The JavaScript session whose table this is. The app can be reloaded inside
+    ' the same host (after an error view's Reload); this component then outlives
+    ' the session that filled it, and starts afresh when it hears a new one.
+    m.session = ""
     m.sceneObserved = false
     ' Keys reach this component only while focus is inside it. When the focused
     ' node leaves the tree (a screen or an error view is replaced) or focus
@@ -68,6 +72,9 @@ end sub
 sub onFocusTable(event as object)
     table = ParseJson(event.getData())
     if type(table) <> "roAssociativeArray" then return
+    session = table.ses
+    if session = invalid then session = ""
+    if session <> m.session then resetSession(session)
     if table.full = true or m.nodes = invalid then m.nodes = {}
     for each id in table.nodes
         m.nodes[id] = table.nodes[id]
@@ -91,9 +98,22 @@ sub onFocusTable(event as object)
     end if
 end sub
 
+' A new session's counters start at zero, as its JavaScript's do, and nothing of
+' the old table or the moves and presses counted for it applies to the new one.
+sub resetSession(session as string)
+    m.session = session
+    m.nodes = invalid
+    m.found = {}
+    m.generation = 0
+    m.acknowledged = 0
+    m.sequence = 0
+    m.forwarded = 0
+end sub
+
 function onKeyEvent(key as string, press as boolean) as boolean
     event = { "key": key, "press": press }
     if m.nodes <> invalid
+        event["session"] = m.session
         event["generation"] = m.generation
         index = m.directions[key]
         if press and index <> invalid then routeArrow(event, index)

@@ -15,6 +15,11 @@ import type { RootLifetime } from "./placementWalk";
  *
  * Wire format, one JSON string in the router's `focusTable` field:
  *
+ *   ses    session. The router outlives a reloaded app, and when it hears a
+ *          session it has not seen it drops its table and resets its counters,
+ *          as the new session's JavaScript starts its own at zero. Keys carry
+ *          the session they were routed for, and JavaScript ignores the route
+ *          of another one. A session opens with an empty full table.
  *   gen    generation. A request of JavaScript's that must win over a prepared
  *          move starts a new one, with `full` and no nodes, so the router has
  *          nothing to follow until the next table. Keys the router moved on an
@@ -55,6 +60,8 @@ export interface FocusEngine {
   /** Stop the router following older tables: JavaScript is about to move focus
    * itself, or input was cancelled. */
   invalidate(): void;
+  /** The root is being torn down: the router has no tree to follow. */
+  retire(): void;
   /** Counters for tests and development. */
   readonly stats: {
     publications: number;
@@ -65,6 +72,7 @@ export interface FocusEngine {
   };
 }
 
+let sessions = 0;
 const statistics = new WeakMap<NativeInput, FocusEngine["stats"]>();
 /** What the engine of this input has published and what it cost. @internal */
 export function focusEngineStats(input: NativeInput): FocusEngine["stats"] | undefined {
@@ -120,6 +128,10 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     context.source.refresh?.();
     memo.destinations.clear();
   }
+  // One JavaScript session per root: the router outlives it when the app is
+  // reloaded inside the same host, and starts afresh when it hears a new one.
+  const session = `${Date.now().toString(36)}.${++sessions}`;
+  input.beginRouteSession(session);
   const stats = { publications: 0, bytes: 0, lastEntries: 0, milliseconds: 0, computations: 0 };
   statistics.set(input, stats);
 
@@ -137,6 +149,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     // Only a quiet input has settled the keys it was sent.
     if (quiescent) acknowledged = state.forwarded;
     return {
+      ses: session,
       gen: state.generation,
       rev: ++revision,
       seq: state.sequence,
@@ -206,9 +219,23 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     }, 0);
   };
 
+  // Tell the router at once that a new session has begun, so it drops what an
+  // earlier one left (a table of nodes that are gone, counters of keys nobody
+  // will acknowledge) before it can move focus on them.
+  send({ ...header(false), full: true, nodes: {} });
+
   let stamp: string | undefined;
   return {
     stats,
+    retire() {
+      // The router must not keep moving focus in a tree that is going away. It
+      // can already be gone at shutdown, which has nothing left to tell.
+      try {
+        send({ ...header(false), gen: input.startRouteGeneration(), full: true, nodes: {} });
+      } catch {
+        // Nothing to unlearn.
+      }
+    },
     commit() {
       // A commit that moved no control and enabled or disabled none (a focus
       // style, a title) leaves every answer as it was.

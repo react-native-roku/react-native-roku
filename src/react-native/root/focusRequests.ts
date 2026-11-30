@@ -569,6 +569,10 @@ export function createFocusRequests(context: FocusContext) {
         }
       };
     },
+    /** The root is unmounting: stop the router following this root's table. */
+    retire() {
+      engine?.retire();
+    },
     /** A commit changed what a directional search reads of a placement. */
     placementsChanged() {
       placementRevision++;

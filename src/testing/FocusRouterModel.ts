@@ -11,6 +11,7 @@ interface Entry {
   readonly lose?: readonly Write[];
 }
 interface Table {
+  readonly ses?: string;
   readonly gen: number;
   readonly seq: number;
   readonly ack: number;
@@ -31,6 +32,8 @@ const directions: Readonly<Record<string, number>> = { up: 0, down: 1, left: 2, 
  */
 export class FocusRouterModel {
   nodes: Map<string, Entry> | undefined;
+  /** The JavaScript session whose table this is. */
+  session = "";
   generation = 0;
   acknowledged = 0;
   /** Moves the router made and arrow presses it left to JavaScript. */
@@ -64,6 +67,15 @@ export class FocusRouterModel {
   receive(json: string): void {
     const table = JSON.parse(json) as Table;
     this.tables.push(table);
+    const session = table.ses ?? "";
+    if (session !== this.session) {
+      this.session = session;
+      this.nodes = undefined;
+      this.generation = 0;
+      this.acknowledged = 0;
+      this.sequence = 0;
+      this.forwarded = 0;
+    }
     if (table.full === true || !this.nodes) this.nodes = new Map();
     for (const [id, entry] of Object.entries(table.nodes)) this.nodes.set(id, entry);
     for (const id of table.drop ?? []) this.nodes.delete(id);
@@ -128,6 +140,7 @@ export class FocusRouterModel {
       return event;
     }
     if (this.nodes) {
+      event.session = this.session;
       event.generation = this.generation;
       const index = directions[key];
       if (press && index !== undefined) this.route(event, index);

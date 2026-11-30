@@ -235,10 +235,11 @@ it("applies the router's moves in order and ignores a report older than one it a
     await f.render(grid(1, 4));
     await f.focus("t00");
     const generation = f.table().last!.gen;
+    const { session } = f.input.routeState;
     const route = (id: string, sequence: number, from: string) => ({
       key: "right" as const,
       phase: "down" as const,
-      route: { generation, moved: true, focus: { id, sequence, from } },
+      route: { session, generation, moved: true, focus: { id, sequence, from } },
     });
     f.input.dispatch(route("t02", 2, "t01"));
     expect(f.input.focusedID).toBe("t02");
@@ -260,10 +261,11 @@ it("drops the device's observations of moves it already applied, so focus never 
     await f.render(grid(1, 3));
     await f.focus("t00");
     const { generation } = { generation: f.table().last!.gen };
+    const { session } = f.input.routeState;
     const route = (id: string, sequence: number, from: string) => ({
       key: "right" as const,
       phase: "down" as const,
-      route: { generation, moved: true, focus: { id, sequence, from } },
+      route: { session, generation, moved: true, focus: { id, sequence, from } },
     });
     // Two moves, t00 to t01 and back, reach JavaScript before any observation.
     f.input.dispatch(route("t01", 1, "t00"));
@@ -477,12 +479,9 @@ it("sends a key it cannot prepare to JavaScript, and holds later keys until Java
   }
 });
 
-it("keeps the router out of the way until a table exists, and for keys that are not arrows", async () => {
+it("only sends keys that are not arrows on, and never routes a release", async () => {
   const f = fixture();
   try {
-    // No table has been published: the key is a plain key.
-    const early = f.scene.router.press("right");
-    expect(early).toEqual({ key: "right", press: true });
     await f.render(grid(1, 3));
     await f.focus("t00");
     const select = await f.press("OK");
@@ -634,5 +633,96 @@ it("leaves focus with a dialog, and takes it back when the dialog closes with no
     expect(key.forwarded).toBeGreaterThan(0);
   } finally {
     f.close();
+  }
+});
+
+it("starts the router afresh when the app is reloaded inside the same host", async () => {
+  // The router node and its table outlive the app: an error view's Reload mounts
+  // a new root, with a new NativeInput, on the same scene.
+  let input = new NativeInput();
+  const keys = new RokuKeySession();
+  const scene: RoutedSceneGraph = new RoutedSceneGraph((event) =>
+    keys.handle(
+      String(event.key),
+      event.press === true,
+      (intent) => input.dispatch(intent),
+      routeOf(event),
+    ),
+  );
+  const mount = async () => {
+    const root = createNativeRoot(scene, {
+      input,
+      text,
+      viewport: { width: 640, height: 360 },
+    });
+    root.render(h(View, { style: { width: 640, height: 360 } }, grid(1, 4)));
+    for (let index = 0; index < 4; index++) {
+      await root.whenCommitted();
+      root.flush();
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    return root;
+  };
+  const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id)!;
+  const deliver = async () => {
+    scene.router.flush();
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  };
+  const first = await mount();
+  scene.router.setFocus(node("t00"));
+  await deliver();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  // The first session moves, and leaves the router's counters well above zero.
+  scene.router.press("right");
+  scene.router.press("right");
+  await deliver();
+  const firstSession = scene.router.session;
+  expect(scene.router.sequence).toBe(2);
+  // Past the last card, a press is sent to JavaScript, which settles it.
+  scene.router.press("right");
+  scene.router.press("right");
+  await deliver();
+  expect(scene.router.sequence).toBe(3);
+  expect(scene.router.forwarded).toBe(1);
+  first.unmount();
+  input.dispose();
+  scene.router.flush();
+  // The router has nothing of the old tree to move on.
+  expect(scene.router.nodes?.size ?? 0).toBe(0);
+
+  input = new NativeInput();
+  const second = await mount();
+  try {
+    // A new session: the router dropped the counters and table of the first.
+    expect(scene.router.session).not.toBe(firstSession);
+    expect(scene.router.session).toBe(input.routeState.session);
+    expect(scene.router.sequence).toBe(0);
+    expect(scene.router.forwarded).toBe(0);
+    scene.router.setFocus(node("t00"));
+    await deliver();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(input.focusedID).toBe("t00");
+    // It routes natively again, and the new JavaScript follows the move.
+    const move = scene.router.press("right");
+    expect(move).toMatchObject({ moved: true, sequence: 1, session: scene.router.session });
+    await deliver();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(input.focusedID).toBe("t01");
+    // A key still routed for the first session is only a key: it moves nothing.
+    scene.operations.length = 0;
+    input.dispatch({
+      key: "right",
+      phase: "down",
+      route: {
+        session: firstSession,
+        generation: 0,
+        moved: true,
+        focus: { id: "t03", sequence: 9, from: "t02" },
+      },
+    });
+    expect(input.focusedID).toBe("t01");
+  } finally {
+    second.unmount();
+    input.dispose();
   }
 });

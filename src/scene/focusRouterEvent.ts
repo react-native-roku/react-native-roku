@@ -5,6 +5,7 @@ import type { NativeKeyRoute } from "../react-native/NativeInput";
 export interface FocusRouterKeyEvent {
   readonly key: string;
   readonly press: boolean;
+  readonly session?: string;
   readonly generation?: number;
   readonly moved?: boolean;
   readonly focus?: string;
@@ -27,6 +28,7 @@ export function routeOf(event: Readonly<Record<string, unknown>>): NativeKeyRout
         }
       : undefined;
   return {
+    ...(typeof event.session === "string" ? { session: event.session } : {}),
     generation: event.generation,
     ...(moved ? { moved } : {}),
     ...(focus ? { focus } : {}),

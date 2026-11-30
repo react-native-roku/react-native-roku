@@ -28,6 +28,15 @@
 
 ### Fixed
 
+- The focus router no longer leaves the app without a remote: when the focused
+  node's subtree is replaced (a render error view, its Reload) or focus falls
+  to the Scene, it takes focus back, unless a dialog (the keyboard) has it, and
+  the next direction key reaches JavaScript, which recovers a control.
+- The focus router starts afresh when the app is reloaded inside the same host.
+  Each JavaScript session names itself in every table and the router resets its
+  table and counters when the session changes, so the reloaded app's counters,
+  which restart, never meet the old session's. A key routed for another session
+  is only a key.
 - Letter-spaced text that contains a character the tracked raster cannot place
   one by one (an emoji, CJK, Arabic) no longer fails the screen with
   `C04_TRACKED_SCRIPT`. That line is drawn whole, with native shaping and no

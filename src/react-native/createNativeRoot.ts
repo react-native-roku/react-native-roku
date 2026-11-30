@@ -365,6 +365,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         lifetime.retired = true;
         lifetime.publication++;
         focus.fence();
+        focus.retire();
         rasters.invalidate();
         attempt(() => root.unmount(), false);
         cleanup.add(releaseInput);

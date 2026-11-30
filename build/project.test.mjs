@@ -435,6 +435,13 @@ test("the focus router keeps the table logic to lookups, setFocus and field writ
     /sub retakeFocus\(\)\n\s+if m\.top\.isInFocusChain\(\) then return[\s\S]*if scene\.dialog <> invalid then return\n\s+m\.top\.setFocus\(true\)/,
   );
   assert.match(router, /scene\.observeFieldScoped\("dialog", "onDialogChanged"\)/);
+  // The router outlives a reloaded app: a table of another session resets it, and every key says which.
+  assert.match(router, /if session <> m\.session then resetSession\(session\)/);
+  assert.match(
+    router,
+    /sub resetSession\(session as string\)[\s\S]*m\.sequence = 0\n\s+m\.forwarded = 0\nend sub/,
+  );
+  assert.match(router, /event\["session"\] = m\.session/);
   // A table older than the router's own moves puts the device's focus back on top of a stale commit.
   assert.match(router, /if table\.seq < m\.sequence/);
 });

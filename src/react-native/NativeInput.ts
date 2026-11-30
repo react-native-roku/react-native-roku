@@ -37,6 +37,10 @@ export interface DeferredRenderer {
  * move again. See `src/react-native/root/focusEngine.ts` for the protocol.
  */
 export interface NativeKeyRoute {
+  /** The JavaScript session whose table the router used. The router keeps its
+   * table and counters while the host does; a reloaded app is a new session,
+   * and a key routed for an earlier one is only a key. */
+  readonly session?: string;
   /** Generation of the table the router used. A key from an older generation
    * was routed before a newer request of JavaScript's reached the router. */
   readonly generation: number;
@@ -124,6 +128,8 @@ export class NativeInput {
   private readonly activityListeners = new Set<(kind: "key" | "focus" | "settled") => void>();
   /** Generation of the router's table that JavaScript last published. */
   private routeGeneration = 0;
+  /** Identity of this input's table session; routes of other sessions are ignored. */
+  private routeSession: string | undefined;
   /** The highest router move sequence JavaScript has applied. */
   private physicalSequence = 0;
   /** The highest forwarded arrow press JavaScript has received. */
@@ -302,6 +308,7 @@ export class NativeInput {
    * forwarded presses it has received. @internal
    */
   get routeState(): {
+    readonly session: string | undefined;
     readonly generation: number;
     readonly sequence: number;
     readonly forwarded: number;
@@ -309,6 +316,7 @@ export class NativeInput {
     readonly quiescent: boolean;
   } {
     return {
+      session: this.routeSession,
       generation: this.routeGeneration,
       sequence: this.physicalSequence,
       forwarded: this.forwardedSeen,
@@ -319,6 +327,15 @@ export class NativeInput {
         this.queuedSelect === null &&
         this.directionHolds === 0,
     };
+  }
+  /** Names this input's session with the router. @internal */
+  beginRouteSession(session: string): void {
+    this.routeSession = session;
+  }
+  /** The route of a key, when the router routed it for this session. */
+  private routeOfEvent(event: NativeRemoteEvent): NativeKeyRoute | undefined {
+    const route = event.route;
+    return route !== undefined && route.session === this.routeSession ? route : undefined;
   }
   /** Starts a new table generation: keys the router moved on an older one are
    * stale. Returns the new generation. @internal */
@@ -497,8 +514,8 @@ export class NativeInput {
     this.deferredRenderer?.settle();
     this.notifyActivity("key");
     // Counted even when the key is dropped: the router waits for this count.
-    if (event.route?.forwarded !== undefined)
-      this.forwardedSeen = Math.max(this.forwardedSeen, event.route.forwarded);
+    const forwarded = this.routeOfEvent(event)?.forwarded;
+    if (forwarded !== undefined) this.forwardedSeen = Math.max(this.forwardedSeen, forwarded);
     if (!this.active) return false;
     if (directions.includes(event.key)) return this.dispatchDirection(event);
     if (event.key === "select" && this.queueSelect(event)) return true;
@@ -579,7 +596,7 @@ export class NativeInput {
         );
         if (queuedRepeat >= 0) this.queuedDirections.splice(queuedRepeat, 1);
       } else if (!handled) {
-        const route = event.route;
+        const route = this.routeOfEvent(event);
         // A key routed on an older generation was moved, if at all, before a
         // newer request of JavaScript's reached the router; that request wins,
         // and the device's own observations report whatever the router did.
