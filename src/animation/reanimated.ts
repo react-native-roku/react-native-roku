@@ -12,6 +12,7 @@ import { Image } from "../react-native/image";
 import { ScrollView } from "../react-native/scrollView";
 import { styleComponent } from "../react-native/styleInterop";
 import { createDerivedMapper } from "./derivedValue";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   collectValues,
@@ -219,11 +220,15 @@ export function dispatchCommand(
     !target ||
     typeof target !== "object" ||
     typeof (target as Record<string, unknown>)[command] !== "function"
-  )
-    throw new RokuHostError(
+  ) {
+    // Reanimated's dispatchCommand does nothing for a view that lacks the command.
+    degraded(
       "C06_COMMAND",
-      `Native command ${command} is unavailable on this target`,
+      `Native command ${command} is unavailable on this target; it is not sent.`,
+      `C06_COMMAND:${command}`,
     );
+    return;
+  }
   (target as Record<string, (...args: unknown[]) => void>)[command](...args);
 }
 export function interpolate(

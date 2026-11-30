@@ -14,6 +14,7 @@ import { ScrollViewLayer, View, type NativeElementProps } from "./primitives";
 import { useNativeHost, type TVFocusScrollTarget } from "./nativeHostContext";
 import type { FocusScrollSource } from "./nativeLayout";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { ScrollLayerOffset } from "./root/scrollPresentation";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
@@ -164,12 +165,17 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>(
     );
     const apply = (options: { x?: number; y?: number; animated?: boolean }, present = true) => {
       scrolls.current++;
-      for (const value of [options.x, options.y])
-        if (value != null && (!Number.isFinite(value) || value < 0))
-          throw new RokuHostError(
-            "C05_SCROLL_OFFSET",
-            "Scroll offsets must be finite and nonnegative",
-          );
+      // React Native scrolls to the nearest valid offset, so a negative or
+      // missing number goes to the start. Offsets past the end are clamped below.
+      const nearest = (value: number | undefined) =>
+        value == null || (Number.isFinite(value) && value >= 0) || value === Infinity
+          ? value
+          : (degraded(
+              "C05_SCROLL_OFFSET",
+              `Scroll offset ${String(value)} is negative or not a number; the view scrolls to the start of that axis.`,
+            ),
+            0);
+      options = { ...options, x: nearest(options.x), y: nearest(options.y) };
       pending.current = options;
       if (!viewport.current || !content.current) return;
       const nextX = Math.min(

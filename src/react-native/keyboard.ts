@@ -1,4 +1,4 @@
-import { RokuHostError } from "../scene/sceneGraph.types";
+import { degraded } from "../host/degrade";
 import type { TextEntrySession } from "../services/DeviceServices";
 
 export type KeyboardEventName =
@@ -93,8 +93,14 @@ export function trackKeyboardSession(
  * frame events are accepted and never fire, as on Android. */
 export const Keyboard = Object.freeze({
   addListener(name: KeyboardEventName, listener: (event: KeyboardEvent) => void) {
-    if (!eventNames.has(name))
-      throw new RokuHostError("C07_KEYBOARD_EVENT", `Unknown keyboard event ${String(name)}`);
+    if (!eventNames.has(name)) {
+      // Upstream's event emitter accepts any name; nothing ever emits this one.
+      degraded(
+        "C07_KEYBOARD_EVENT",
+        `Keyboard event ${String(name)} does not exist on Roku; the listener is never called.`,
+      );
+      return { remove: () => undefined };
+    }
     let set = listeners.get(name);
     if (!set) listeners.set(name, (set = new Set()));
     set.add(listener);

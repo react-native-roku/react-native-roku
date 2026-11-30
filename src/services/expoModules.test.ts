@@ -61,7 +61,7 @@ describe("Expo device modules on Roku", () => {
     expect(await Application.getApplicationReleaseTypeAsync()).toBe(
       Application.ApplicationReleaseType.DEVELOPMENT,
     );
-    expect(() => Application.getAndroidId()).toThrow(/C03_EXPO_APPLICATION/);
+    expect(Application.getAndroidId()).toBe("");
   });
 
   it("gives one locale and calendar through expo-localization", async () => {

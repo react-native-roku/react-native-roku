@@ -237,8 +237,8 @@ it("tracks the enable and freeze flags", () => {
   enableFreeze(false);
 });
 
-it("fails clearly for the native search bar and finishes transitions at once", () => {
-  expect(() => SearchBar()).toThrow(/C09_SCREENS_SEARCH_BAR/);
+it("draws nothing for the native search bar and finishes transitions at once", () => {
+  expect(SearchBar()).toBeNull();
   expect(useTransitionProgress().closing).toBeDefined();
 });
 

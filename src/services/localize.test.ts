@@ -64,7 +64,7 @@ describe("react-native-localize on Roku", () => {
       expect(Localize.getCurrencies()).toEqual([]);
     }));
 
-  it("refuses the app language settings screen", async () => {
-    await expect(Localize.openAppLanguageSettings()).rejects.toThrow(/C03_LOCALIZE_SETTINGS/);
+  it("opens nothing for the app language settings screen", async () => {
+    await expect(Localize.openAppLanguageSettings()).resolves.toBeUndefined();
   });
 });

@@ -1,0 +1,589 @@
+import { createElement as h } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
+import { fontFaceFamily } from "../layout/fontFaces.mjs";
+import { sceneTransform, transformOrigin } from "../layout/transform";
+import { layoutText } from "../layout/textLayout";
+import { gradientFields } from "../graphics/gradient";
+import { textRasterSpec } from "../graphics/textRasterGeometry";
+import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
+import { createNativeRoot } from "./createNativeRoot";
+import { NativeInput } from "./NativeInput";
+import { Alert } from "./alert";
+import { clearAlerts } from "./alertQueue";
+import { ActivityIndicator } from "./activityIndicator";
+import { AccessibilityInfo, BackHandler } from "./environment";
+import { Image } from "./image";
+import { Keyboard } from "./keyboard";
+import { Linking } from "./linking";
+import { Modal } from "./modal";
+import { Share } from "./nativeModules";
+import { Pressable, Text, View } from "./primitives";
+import { PlatformColor, processColor } from "./processColor";
+import { ScrollView } from "./scrollView";
+import { SearchBar } from "./screens";
+import { rokuColor } from "./styleSheet";
+import { FlatList } from "./flatList";
+import { SectionList } from "./sectionList";
+import { VirtualizedList } from "./virtualizedList";
+import { LinearGradient } from "./linearGradient";
+import { FlashList } from "./shopifyFlashList";
+import codegenNativeComponentShim from "./privateImports/codegenNativeComponent";
+import resolveAssetSourceShim from "./privateImports/resolveAssetSource";
+import PlatformShim from "./privateImports/Platform";
+import processColorShim from "./privateImports/processColor";
+import ViewShim from "./privateImports/ViewNativeComponent";
+import { Animated } from "../animation/legacyAnimated";
+import { dispatchCommand } from "../animation/reanimated";
+import { openAppLanguageSettings } from "../services/localize";
+import * as Application from "../services/expoApplication";
+import * as Font from "../services/expoFont";
+import * as WebBrowser from "../services/expoWebBrowser";
+import { createPortableFetch } from "../services/webRuntime";
+
+/**
+ * Rule 1 (docs/failure-policy.md): each case that used to throw for a cosmetic
+ * or approximate feature gives the closest reasonable result, does not throw,
+ * and says so in development exactly once.
+ */
+const warnings = developmentWarnings();
+const text = {
+  prepare() {},
+  metrics: () => ({ lineHeight: 20, width: (value: string) => Array.from(value).length * 10 }),
+};
+const units = { lineHeight: 10, width: (value: string) => value.length };
+const all = (node: RecordedSceneNode): RecordedSceneNode[] => [node, ...node.children.flatMap(all)];
+
+async function mount(element: unknown, options: Record<string, unknown> = {}) {
+  const scene = new RecordingSceneGraph(),
+    root = createNativeRoot(scene, {
+      text,
+      input: new NativeInput(),
+      viewport: { width: 800, height: 600 },
+      ...options,
+    });
+  root.render(element as never);
+  await root.whenCommitted();
+  return {
+    scene,
+    root,
+    nodes: () => all(scene.root),
+    byId: (id: string) => all(scene.root).find((node) => node.fields.id === id),
+  };
+}
+
+describe("text", () => {
+  it("numberOfLines that is fractional, negative or not a number does not throw", () => {
+    const style = {};
+    expect(layoutText("one two three", style, units, 6, 1.5).lines).toHaveLength(1);
+    expect(warnings.count("C04_TEXT_LINES")).toBe(1);
+    expect(layoutText("one two three", style, units, 6, -1).lines.length).toBeGreaterThan(1);
+    expect(layoutText("one two three", style, units, 6, Number.NaN).lines.length).toBeGreaterThan(
+      1,
+    );
+    expect(warnings.count("C04_TEXT_LINES")).toBe(1);
+  });
+
+  it("an unknown ellipsizeMode cuts with tail", () => {
+    const tail = layoutText("abcdefghij", {}, units, 6, 1, "tail").lines;
+    expect(layoutText("abcdefghij", {}, units, 6, 1, "start" as never).lines).toEqual(tail);
+    expect(layoutText("abcdefghij", {}, units, 6, 1, "other" as never).lines).toEqual(tail);
+    expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(1);
+  });
+
+  it("an unknown textTransform draws the text as written", () => {
+    expect(layoutText("Ab", { textTransform: "full-width" as never }, units).text).toBe("Ab");
+    expect(layoutText("Ab", { textTransform: "full-width" as never }, units).text).toBe("Ab");
+    expect(warnings.count("C04_TEXT_TRANSFORM")).toBe(1);
+  });
+
+  it("letterSpacing that is not finite draws without spacing", () => {
+    const plain = layoutText("abc", {}, units, 100);
+    expect(layoutText("abc", { letterSpacing: Number.NaN }, units, 100)).toEqual(plain);
+    expect(warnings.count("C04_LETTER_SPACING")).toBe(1);
+  });
+
+  const request = {
+    style: { fontSize: 10 } as Record<string, unknown>,
+    metrics: { lineHeight: 12, width: (value: string) => value.length * 5 },
+    layout: { text: "ab", lines: ["ab"], width: 10, height: 12 },
+    width: 100,
+    height: 20,
+  };
+
+  it("tracking that would reverse a glyph draws the line whole", () => {
+    const spec = textRasterSpec({
+      ...request,
+      style: { fontSize: 10, letterSpacing: -100 },
+    } as never);
+    expect(spec.commands.map((command) => command.text)).toEqual(["ab"]);
+    expect(warnings.count("C04_LETTER_SPACING")).toBe(1);
+  });
+
+  it("justified text aligns left, and a shadow radius above 32 draws with 32", () => {
+    const left = textRasterSpec({
+      ...request,
+      style: { fontSize: 10, textAlign: "left" },
+    } as never);
+    const justified = textRasterSpec({
+      ...request,
+      style: { fontSize: 10, textAlign: "justify" },
+    } as never);
+    expect(justified.commands).toEqual(left.commands);
+    expect(warnings.count("C04_TEXT_ALIGN")).toBe(1);
+    const capped = textRasterSpec({
+      ...request,
+      style: { fontSize: 10, textShadowRadius: 32, textShadowColor: "black" },
+    } as never);
+    const over = textRasterSpec({
+      ...request,
+      style: { fontSize: 10, textShadowRadius: 99, textShadowColor: "black" },
+    } as never);
+    expect(over.width).toBe(capped.width);
+    expect(warnings.count("C04_TEXT_SHADOW")).toBe(1);
+  });
+
+  it("tracked text on a root with no raster provider draws plain text", async () => {
+    const f = await mount(
+      h(Text, { nativeID: "t", style: { letterSpacing: 2, fontSize: 20 } }, "tracked"),
+    );
+    try {
+      expect(f.byId("t")?.type).toBe("label");
+      expect(warnings.count("C04_TEXT_RASTER")).toBe(1);
+      expect(warnings.count("C04_LETTER_SPACING")).toBeLessThanOrEqual(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
+  it("an unknown ellipsizeMode on Text renders", async () => {
+    const f = await mount(h(Text, { ellipsizeMode: "start" as never }, "x"));
+    f.root.unmount();
+    expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(1);
+  });
+
+  it("onPress on nested Text is ignored", async () => {
+    const f = await mount(
+      h(Text, null, "a ", h(Text, { onPress() {} }, "b"), " ", h(Text, { onPress() {} }, "c")),
+      { text: { ...text, fontAsset: () => "pkg:/fonts/Inter.ttf" } },
+    );
+    f.root.unmount();
+    expect(warnings.count("C07_TEXT_PRESS")).toBe(1);
+  });
+});
+
+describe("fonts", () => {
+  const assets = { Inter: "pkg:/fonts/Inter.ttf" };
+  it("a family the build did not package draws the default family", () => {
+    expect(fontFaceFamily("Roboto-Bold", {}, assets, {}, "Inter")).toBe("Inter");
+    expect(fontFaceFamily("Roboto-Bold", {}, assets, {}, "Inter")).toBe("Inter");
+    expect(fontFaceFamily("Other", {}, assets, {}, "Inter")).toBe("Inter");
+    expect(warnings.count("C04_FONT_ASSET")).toBe(1);
+  });
+  it("a weight or style React Native does not know draws the nearest face", () => {
+    expect(fontFaceFamily("Inter", { fontWeight: "450" }, assets, {}, "Inter")).toBe("Inter");
+    expect(fontFaceFamily("Inter", { fontWeight: "bolder" }, assets, {}, "Inter")).toBe("Inter");
+    expect(fontFaceFamily("Inter", { fontStyle: "oblique" }, assets, {}, "Inter")).toBe("Inter");
+    expect(warnings.count("C04_FONT_WEIGHT")).toBe(1);
+    expect(warnings.count("C04_FONT_STYLE")).toBe(1);
+  });
+  it("expo-font loads a font the build did not package, and says so once", async () => {
+    // Which fonts are packaged is known once a root mounts.
+    const f = await mount(h(View, null), { text: { ...text, hasFont: () => false } });
+    try {
+      await expect(Font.loadAsync({ NotPackaged: 1 })).resolves.toBeUndefined();
+      await expect(Font.loadAsync({ NotPackaged: 1 })).resolves.toBeUndefined();
+      expect(warnings.count("C04_FONT_ASSET")).toBe(1);
+      expect(warnings.all()[0]).toContain("NotPackaged");
+    } finally {
+      f.root.unmount();
+    }
+  });
+});
+
+describe("transforms, gradients and colors", () => {
+  const rect = { x: 0, y: 0, width: 100, height: 50 };
+  it("transform operations Roku cannot draw are skipped", () => {
+    expect(sceneTransform([{ rotateX: "10deg" }, { skewX: "5deg" }, { scale: 2 }], rect)).toEqual(
+      sceneTransform([{ scale: 2 }], rect),
+    );
+    expect(warnings.count("C03_TRANSFORM")).toBe(2);
+  });
+  it("shear draws without the skew", () => {
+    expect(() => sceneTransform([{ scaleX: 2 }, { rotate: "45deg" }], rect)).not.toThrow();
+    expect(warnings.count("C03_TRANSFORM_SHEAR")).toBe(1);
+  });
+  it("transformOrigin falls back to the center", () => {
+    expect(transformOrigin([1, 2, 3, 4], 100, 50)).toEqual([50, 25]);
+    expect(transformOrigin([0, 0, 5], 100, 50)).toEqual([0, 0]);
+    expect(transformOrigin("left nonsense", 100, 50)).toEqual([0, 25]);
+    expect(warnings.count("C03_TRANSFORM_ORIGIN")).toBe(3);
+  });
+  it("gradient stops are clamped and ordered, and equal endpoints draw top to bottom", () => {
+    const fields = gradientFields(
+      { start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, locations: [-1, 0.8, 0.2, 5] },
+      100,
+      100,
+    );
+    const stops = fields.gradientStops as number[];
+    expect(stops.every((stop, index) => index === 0 || stop >= stops[index - 1])).toBe(true);
+    expect(warnings.count("C03_GRADIENT")).toBe(1);
+    expect(
+      gradientFields({ start: { x: 0, y: 0 }, end: { x: 0, y: 0 }, locations: [0, 1] }, 10, 10),
+    ).toEqual({ gradientAngle: 0, gradientStops: [0, 1] });
+    expect(warnings.count("C03_GRADIENT")).toBe(2);
+  });
+  it("a LinearGradient without the Effect capability fills with the average color, and dither is ignored", async () => {
+    const f = await mount(
+      h(LinearGradient, {
+        colors: ["#000000", "#ffffff"],
+        dither: false,
+        style: { width: 20, height: 20 },
+      }),
+    );
+    try {
+      const filled = f.nodes().find((node) => node.type === "rectangle");
+      expect(String(filled?.fields.color)).toBe("0x7F7F7FFF".replace("7F7F7F", "808080"));
+      expect(warnings.count("C03_GRADIENT")).toBe(1);
+      expect(warnings.count("C03_GRADIENT_DITHER")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+  it("a color Roku cannot parse is transparent", () => {
+    expect(rokuColor("var(--x)")).toBe("0x00000000");
+    expect(rokuColor({} as never)).toBe("0x00000000");
+    expect(warnings.count("C05_COLOR")).toBe(1);
+  });
+  it("platform colors are transparent or undefined", () => {
+    expect(PlatformColor("label")).toBe("transparent");
+    expect(processColor({} as never)).toBeUndefined();
+    expect(warnings.count("C05_PLATFORM_COLOR")).toBe(2);
+  });
+  it("rounded corners without the Effect capability are square, and borders still draw", async () => {
+    const f = await mount(
+      h(View, {
+        nativeID: "card",
+        style: { width: 40, height: 40, borderRadius: 8, borderWidth: 2, borderColor: "red" },
+      }),
+    );
+    try {
+      expect(f.byId("card")).toBeDefined();
+      expect(warnings.count("C03_ROUNDED_SURFACE")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+  it("rounded clipping without corner masks draws the children", async () => {
+    const f = await mount(
+      h(
+        View,
+        { style: { width: 40, height: 40, borderRadius: 8, overflow: "hidden" } },
+        h(View, { nativeID: "inside" }),
+      ),
+      { graphics: { effects: true } },
+    );
+    try {
+      expect(f.byId("inside")).toBeDefined();
+      expect(warnings.count("C03_ROUNDED_CLIP")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+});
+
+describe("images", () => {
+  it("transition, content position and an unknown fit draw the image", async () => {
+    const f = await mount(
+      h(Image, {
+        source: { uri: "https://example.invalid/a.png" },
+        transition: 300,
+        contentPosition: "top left",
+        contentFit: "wobble" as never,
+        style: { width: 10, height: 10 },
+      } as never),
+    );
+    try {
+      const poster = f.nodes().find((node) => node.type === "poster");
+      expect(poster?.fields.uri).toBe("https://example.invalid/a.png");
+      expect(poster?.fields.loadDisplayMode).toBe("scaleToZoom");
+      expect(warnings.count("C08_IMAGE_TRANSITION")).toBe(1);
+      expect(warnings.count("C08_IMAGE_POSITION")).toBe(1);
+      expect(warnings.count("C08_IMAGE_FIT")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+  it("source headers are dropped and the image still loads", async () => {
+    const f = await mount(
+      h(Image, {
+        source: { uri: "https://example.invalid/h.png", headers: { Authorization: "x" } },
+        style: { width: 10, height: 10 },
+      }),
+    );
+    try {
+      expect(f.nodes().some((node) => node.fields.uri === "https://example.invalid/h.png")).toBe(
+        true,
+      );
+      expect(warnings.count("C08_IMAGE_HEADERS")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+  it("a numeric asset that did not resolve draws nothing", async () => {
+    const f = await mount(h(Image, { source: 7 as never, style: { width: 10, height: 10 } }));
+    try {
+      expect(f.nodes().some((node) => node.type === "poster")).toBe(false);
+      expect(Image.resolveAssetSource(7)).toBeNull();
+      expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+});
+
+describe("controls", () => {
+  it("an ActivityIndicator size outside (0, 512] is clamped", async () => {
+    const f = await mount(h(ActivityIndicator, { size: 5000 }));
+    f.root.unmount();
+    const g = await mount(h(ActivityIndicator, { size: -3 }));
+    g.root.unmount();
+    expect(warnings.count("C03_SPINNER_SIZE")).toBe(1);
+  });
+  it("a Modal with an unknown animationType shows without animation", async () => {
+    const f = await mount(
+      h(Modal, { visible: true, animationType: "spin" as never }, h(View, { nativeID: "m" })),
+    );
+    try {
+      expect(warnings.count("C03_MODAL_ANIMATION")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+  it("className without interop is ignored", async () => {
+    const f = await mount(h(View, { nativeID: "c", className: "p-4" } as never));
+    f.root.unmount();
+    expect(warnings.count("C05_NATIVEWIND")).toBe(1);
+  });
+  it("setNativeProps with a style Roku does not bind is ignored", async () => {
+    const ref = { current: null as null | { setNativeProps(props: object): void } };
+    const f = await mount(h(View, { ref: ref as never, nativeID: "n" }));
+    try {
+      expect(() =>
+        ref.current!.setNativeProps({ style: { backgroundColor: "red" } }),
+      ).not.toThrow();
+      expect(() =>
+        ref.current!.setNativeProps({ style: { backgroundColor: "blue" } }),
+      ).not.toThrow();
+      expect(warnings.count("C03_IMPERATIVE_PROPS")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+  it("the first three alert buttons show", () => {
+    clearAlerts();
+    expect(() =>
+      Alert.alert("t", "m", [{ text: "1" }, { text: "2" }, { text: "3" }, { text: "4" }]),
+    ).not.toThrow();
+    expect(warnings.count("C03_ALERT")).toBe(1);
+    clearAlerts();
+  });
+  it("SearchBar draws nothing", () => {
+    expect(SearchBar()).toBeNull();
+    expect(SearchBar()).toBeNull();
+    expect(warnings.count("C09_SCREENS_SEARCH_BAR")).toBe(1);
+  });
+  it("a masonry FlashList draws a grid", async () => {
+    const f = await mount(
+      h(FlashList, {
+        data: [1, 2, 3],
+        masonry: true,
+        numColumns: 2,
+        renderItem: ({ item }: { item: number }) => h(View, { nativeID: `i${item}` }),
+        keyExtractor: (item: number) => String(item),
+        style: { width: 200, height: 200 },
+      } as never),
+    );
+    try {
+      expect(f.byId("i1")).toBeDefined();
+      expect(warnings.count("C03_FLASH_LIST")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+});
+
+describe("scrolling and lists", () => {
+  it("a negative scrollTo offset scrolls to the start", async () => {
+    const ref = { current: null as null | { scrollTo(options: object): void } };
+    const f = await mount(
+      h(
+        ScrollView,
+        { ref: ref as never, style: { width: 100, height: 100 } },
+        h(View, { style: { width: 100, height: 400 } }),
+      ),
+    );
+    try {
+      expect(() => ref.current!.scrollTo({ y: -20 })).not.toThrow();
+      expect(() => ref.current!.scrollTo({ y: Number.NaN })).not.toThrow();
+      expect(warnings.count("C05_SCROLL_OFFSET")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+  it("initialScrollIndex without getItemLayout starts at the top", async () => {
+    const f = await mount(
+      h(FlatList, {
+        data: [1, 2, 3, 4],
+        initialScrollIndex: 2,
+        renderItem: ({ item }: { item: number }) =>
+          h(View, { nativeID: `r${item}`, style: { height: 50 } }),
+        keyExtractor: (item: number) => String(item),
+        style: { width: 100, height: 100 },
+      } as never),
+    );
+    try {
+      expect(f.byId("r1")).toBeDefined();
+      expect(warnings.count("C05_LIST_INITIAL_LAYOUT")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+  it("inverted lists draw in normal order, with one warning each kind", async () => {
+    const renderItem = ({ item }: { item: number }) => h(View, { nativeID: `x${item}` });
+    const flat = await mount(
+      h(FlatList, { data: [1], inverted: true, renderItem, keyExtractor: String } as never),
+    );
+    flat.root.unmount();
+    const section = await mount(
+      h(SectionList, {
+        sections: [{ title: "s", data: [1] }],
+        inverted: true,
+        renderItem,
+        keyExtractor: String,
+      } as never),
+    );
+    section.root.unmount();
+    const virtual = await mount(
+      h(VirtualizedList, {
+        data: [1],
+        inverted: true,
+        getItem: (data: number[], index: number) => data[index],
+        getItemCount: (data: number[]) => data.length,
+        renderItem,
+        keyExtractor: String,
+      } as never),
+    );
+    virtual.root.unmount();
+    expect(warnings.count("C05_LIST_INVERTED")).toBe(1);
+  });
+});
+
+describe("events and platform answers", () => {
+  it("unknown BackHandler, Keyboard and Linking events give inert subscriptions", () => {
+    const handler = vi.fn();
+    BackHandler.addEventListener("somethingElse" as never, handler).remove();
+    Keyboard.addListener("keyboardDidFlip" as never, handler).remove();
+    Linking.addEventListener("change" as never, handler).remove();
+    expect(warnings.count("C07_BACK_EVENT")).toBe(1);
+    expect(warnings.count("C07_KEYBOARD_EVENT")).toBe(1);
+    expect(warnings.count("C09_LINKING_EVENT")).toBe(1);
+    expect(handler).not.toHaveBeenCalled();
+  });
+  it("exitApp without an exit capability does nothing", async () => {
+    const f = await mount(h(View, null));
+    try {
+      expect(() => BackHandler.exitApp()).not.toThrow();
+      BackHandler.exitApp();
+      expect(warnings.count("C07_EXIT")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+  it("accessibility calls Roku cannot perform do nothing", () => {
+    expect(() => AccessibilityInfo.setAccessibilityFocus(-1)).not.toThrow();
+    expect(() => AccessibilityInfo.setAccessibilityFocus(0)).not.toThrow();
+    expect(warnings.count("C25_ACCESSIBILITY_FOCUS")).toBe(1);
+  });
+  it("Linking.openSettings and Share.share resolve", async () => {
+    await expect(Linking.openSettings()).resolves.toBeUndefined();
+    await expect(Share.share()).resolves.toMatchObject({ action: "dismissedAction" });
+    await expect(Share.share()).resolves.toMatchObject({ action: "dismissedAction" });
+    expect(warnings.count("C09_EXTERNAL_URL")).toBe(1);
+    expect(warnings.count("C21_SHARE")).toBe(1);
+  });
+  it("expo-web-browser resolves cancel, and expo-localization opens nothing", async () => {
+    await expect(WebBrowser.openBrowserAsync("https://example.com")).resolves.toEqual({
+      type: "cancel",
+    });
+    await expect(openAppLanguageSettings()).resolves.toBeUndefined();
+    expect(warnings.count("C21_WEB_BROWSER")).toBe(1);
+    expect(warnings.count("C03_LOCALIZE_SETTINGS")).toBe(1);
+  });
+  it("expo-application answers empty strings outside Android", async () => {
+    expect(Application.getAndroidId()).toBe("");
+    await expect(Application.getInstallReferrerAsync()).resolves.toBe("");
+    expect(warnings.count("C03_EXPO_APPLICATION")).toBe(2);
+  });
+  it("fetch with credentials include sends the request without cookies", async () => {
+    const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "ok" }));
+    const fetch = createPortableFetch(transport);
+    await expect(
+      fetch("https://fixture.invalid/a", { credentials: "include" }),
+    ).resolves.toBeDefined();
+    await expect(
+      fetch("https://fixture.invalid/b", { credentials: "include" }),
+    ).resolves.toBeDefined();
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(warnings.count("C22_FETCH_COOKIES")).toBe(1);
+  });
+});
+
+describe("Dimensions before a root mounts", () => {
+  it("gives the full HD UI resolution, or the last mounted size, with one warning", async () => {
+    vi.resetModules();
+    const fresh = await import("./environment");
+    expect(fresh.Dimensions.get("window")).toMatchObject({ width: 1920, height: 1080, scale: 1 });
+    expect(fresh.Dimensions.get("screen").width).toBe(1920);
+    expect(fresh.PixelRatio.get()).toBe(1);
+    expect(warnings.count("C01_ENVIRONMENT")).toBe(1);
+  });
+});
+
+describe("private React Native imports", () => {
+  it("map to the public adapters, with the same behavior", async () => {
+    const component = codegenNativeComponentShim("BlurView");
+    const f = await mount(h(component as never, null, h(View, { nativeID: "kid" })));
+    try {
+      expect(f.byId("kid")).toBeDefined();
+      expect(warnings.count("C03_NATIVE_COMPONENT")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+    expect(resolveAssetSourceShim("https://x.invalid/a.png")).toMatchObject({
+      uri: "https://x.invalid/a.png",
+    });
+    expect(PlatformShim.OS).toBe("roku");
+    expect(processColorShim("#fff")).toBe(-1);
+    expect(ViewShim).toBe(View);
+  });
+});
+
+describe("animation", () => {
+  it("Animated.divide by zero gives 0", () => {
+    const value = Animated.divide(new Animated.Value(1), new Animated.Value(0));
+    expect((value as unknown as { __getValue(): number }).__getValue()).toBe(0);
+    expect(warnings.count("C06_ANIMATION_VALUE")).toBe(1);
+  });
+  it("a native command the target lacks is not sent", () => {
+    expect(() => dispatchCommand({ current: {} } as never, "scrollTo", [0])).not.toThrow();
+    expect(() => dispatchCommand({ current: null } as never, "scrollTo", [0])).not.toThrow();
+    expect(warnings.count("C06_COMMAND")).toBe(1);
+  });
+});
+
+describe("Pressable stays strict where React Native is", () => {
+  it("still throws without an input port", async () => {
+    await expect(mount(h(Pressable, null), { input: undefined })).rejects.toThrow("C07_INPUT_HOST");
+  });
+});

@@ -178,7 +178,7 @@ describe("expo-video on Roku", () => {
       await f.settle();
       expect(f.node("video")).toBeUndefined();
       await expect(ref.current!.enterFullscreen()).resolves.toBeUndefined();
-      await expect(ref.current!.startPictureInPicture()).rejects.toThrow(/C30_VIDEO_UNSUPPORTED/);
+      await expect(ref.current!.startPictureInPicture()).resolves.toBeUndefined();
     } finally {
       f.root.unmount();
     }

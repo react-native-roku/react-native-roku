@@ -104,6 +104,7 @@ it("captures firmware-shaped globals lazily and does not require absent feature 
     body: '{"ok":true}',
   });
   expect(abort).not.toHaveBeenCalled();
+  // Without native cancellation the request still goes out; an abort rejects locally.
   await expect(
     transport({
       url: "http://fixture.invalid/api",
@@ -111,8 +112,8 @@ it("captures firmware-shaped globals lazily and does not require absent feature 
       headers: {},
       signal: new PortableAbortController().signal as unknown as AbortSignal,
     }),
-  ).rejects.toMatchObject({ code: "C22_FETCH_ABORT" });
-  expect(fetch).toHaveBeenCalledTimes(1);
+  ).resolves.toMatchObject({ status: 200 });
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 it("recognizes case-sensitive firmware binary headers before decoding and fences unsupported methods", async () => {
   const text = vi.fn(async () => "lossy");

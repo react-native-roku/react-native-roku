@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { NativeInput, TVEvent } from "./NativeInput";
@@ -41,6 +42,15 @@ const systemListeners = new Set<(event: SystemEvent) => void>();
 let releaseSystem: (() => void) | undefined;
 const system = () => current().system ?? defaultSystem;
 let size: ScaledSize | undefined;
+/** The last size a root mounted at, for code that asks after it unmounts. */
+let lastKnownSize: ScaledSize | undefined;
+/** Roku's full HD UI resolution, what a library that reads `Dimensions` at import gets before any root. */
+const defaultSize: ScaledSize = Object.freeze({
+  width: 1920,
+  height: 1080,
+  scale: 1,
+  fontScale: 1,
+});
 const current = () => {
   const environment = bindings[bindings.length - 1];
   if (!environment)
@@ -81,7 +91,7 @@ export function bindNativeEnvironment(environment: Environment): () => void {
     );
   const changed = !size || size.width !== width || size.height !== height;
   // SceneGraph logical coordinates, not a statement about HDMI pixels or decoder capabilities.
-  if (changed) size = Object.freeze({ width, height, scale: 1, fontScale: 1 });
+  if (changed) size = lastKnownSize = Object.freeze({ width, height, scale: 1, fontScale: 1 });
   const token = { ...environment };
   if (bindings.length && current().services !== token.services)
     throw new RokuHostError(
@@ -199,19 +209,24 @@ export const AppState = Object.freeze({
 });
 export const AccessibilityInfo = Object.freeze({
   setAccessibilityFocus(tag: number): void {
-    if (!Number.isSafeInteger(tag) || tag <= 0)
-      throw new RokuHostError(
+    // React Native does nothing for a tag that is not a mounted view.
+    if (!Number.isSafeInteger(tag) || tag <= 0) {
+      degraded(
         "C25_ACCESSIBILITY_FOCUS",
-        "Accessibility focus requires a positive native tag",
+        `setAccessibilityFocus(${String(tag)}) is not a native view tag; nothing is focused.`,
       );
+      return;
+    }
     requestNativeAccessibilityFocus(tag);
   },
   sendAccessibilityEvent(handle: NativeViewHandle, eventType: "focus"): void {
-    if (eventType !== "focus")
-      throw new RokuHostError(
+    if (eventType !== "focus") {
+      degraded(
         "C25_ACCESSIBILITY_EVENT",
-        "Only the focus accessibility event is supported",
+        `Accessibility event ${String(eventType)} is not sent on Roku, which supports only "focus"; nothing happens.`,
       );
+      return;
+    }
     const tag = findNodeHandle(handle);
     if (tag !== null) requestNativeAccessibilityFocus(tag);
   },
@@ -285,8 +300,15 @@ export const Dimensions = Object.freeze({
   get(name: "window" | "screen"): ScaledSize {
     if (name !== "window" && name !== "screen")
       throw new RokuHostError("C03_VIEWPORT", `Unknown dimension source ${String(name)}`);
-    current();
-    return size!;
+    if (size) return size;
+    // Libraries read Dimensions when they are imported, before any root is
+    // mounted. React Native has the screen by then; Roku has the last root's
+    // size, or else the full HD UI resolution.
+    degraded(
+      "C01_ENVIRONMENT",
+      `Dimensions.get was read before a root mounted; it gives ${lastKnownSize ? "the last mounted size" : "1920x1080, the full HD UI resolution"}. Read it in a component to get the real size.`,
+    );
+    return lastKnownSize ?? defaultSize;
   },
   addEventListener(
     type: "change",
@@ -328,14 +350,22 @@ export const PixelRatio = Object.freeze({
 });
 export const BackHandler = Object.freeze({
   addEventListener(type: "hardwareBackPress", handler: () => boolean) {
-    if (type !== "hardwareBackPress")
-      throw new RokuHostError("C07_BACK_EVENT", `Unknown back event ${String(type)}`);
+    if (type !== "hardwareBackPress") {
+      // React Native's BackHandler registers a handler for any event name and never calls it.
+      degraded(
+        "C07_BACK_EVENT",
+        `BackHandler event ${String(type)} does not exist on Roku; the handler is never called.`,
+      );
+      return { remove: () => undefined };
+    }
     return { remove: input().addBackHandler(handler) };
   },
   exitApp() {
     const exit = current().requestExit;
-    if (!exit) throw new RokuHostError("C07_EXIT", "The host has no application exit capability");
-    exit();
+    // BackHandler.exitApp does nothing on iOS, which has no way to exit either.
+    if (!exit)
+      degraded("C07_EXIT", "The host has no application exit capability; exitApp does nothing.");
+    else exit();
   },
 });
 export function useTVEventHandler(handler: (event: TVEvent) => void): void {

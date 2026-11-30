@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import {
   createElement,
   forwardRef,
@@ -98,7 +99,7 @@ export interface SectionListProps<ItemT, SectionT = DefaultSectionT> extends Omi
   /** Accepted and ignored: there is no pull to refresh on a TV. */
   readonly refreshing?: boolean | null;
   readonly onRefresh?: (() => void) | null;
-  /** Rendering an inverted list is not supported; `true` throws. */
+  /** Inverted lists are not drawn; `true` is ignored with one development warning. */
   readonly inverted?: boolean | null;
 }
 
@@ -250,9 +251,9 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
     ...rest
   } = props;
   if (inverted === true)
-    throw new RokuHostError(
+    degraded(
       "C05_LIST_INVERTED",
-      "SectionList does not support inverted. Reverse the sections instead",
+      "SectionList does not draw inverted lists; the rows are drawn in their normal order. Reverse the sections to show the newest last.",
     );
   const list = useRef<FlatListHandle>(null),
     controls = useRef(new Map<string, SeparatorControl>()).current,

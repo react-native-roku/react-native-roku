@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import {
   createElement,
   forwardRef,
@@ -23,7 +24,7 @@ export interface VirtualizedListProps<T, D = unknown> extends Omit<
     data: D | null | undefined,
     index: number,
   ) => { length: number; offset: number; index?: number };
-  /** Rendering an inverted list is not supported; `true` throws. */
+  /** Inverted lists are not drawn; `true` is ignored with one development warning. */
   readonly inverted?: boolean | null;
 }
 
@@ -43,9 +44,9 @@ function VirtualizedListInner<T, D>(
 ) {
   const { data, getItem, getItemCount, getItemLayout, inverted, ...rest } = props;
   if (inverted === true)
-    throw new RokuHostError(
+    degraded(
       "C05_LIST_INVERTED",
-      "VirtualizedList does not support inverted. Reverse the data instead",
+      "VirtualizedList does not draw inverted lists; the rows are drawn in their normal order. Reverse the data to show the newest last.",
     );
   const count = getItemCount(data as D);
   if (!Number.isSafeInteger(count) || count < 0)

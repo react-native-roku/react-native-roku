@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { nativeDeviceDescription } from "../react-native/environment";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
@@ -24,12 +25,25 @@ export const nativeBuildVersion: string | null = version[2] ?? null;
 
 const unavailable = (name: string) =>
   Promise.reject(new RokuHostError("C03_EXPO_APPLICATION", `${name} is not available on Roku`));
+/** An empty string, as expo-application answers outside Android, with one development warning. */
 export function getAndroidId(): string {
-  throw new RokuHostError("C03_EXPO_APPLICATION", "getAndroidId is not available on Roku");
+  degraded(
+    "C03_EXPO_APPLICATION",
+    "getAndroidId is Android-only; it returns an empty string on Roku.",
+    "C03_EXPO_APPLICATION:getAndroidId",
+  );
+  return "";
 }
 export const getIosIdForVendorAsync = (): Promise<string | null> => Promise.resolve(null);
-export const getInstallReferrerAsync = (): Promise<string> =>
-  unavailable("getInstallReferrerAsync");
+/** The install referrer is a Google Play fact; with no store, the referrer is empty. */
+export const getInstallReferrerAsync = (): Promise<string> => {
+  degraded(
+    "C03_EXPO_APPLICATION",
+    "getInstallReferrerAsync is Android-only; it resolves an empty string on Roku.",
+    "C03_EXPO_APPLICATION:getInstallReferrerAsync",
+  );
+  return Promise.resolve("");
+};
 export const getInstallationTimeAsync = (): Promise<Date> =>
   unavailable("getInstallationTimeAsync");
 export const getLastUpdateTimeAsync = (): Promise<Date> => unavailable("getLastUpdateTimeAsync");

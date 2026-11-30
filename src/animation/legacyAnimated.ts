@@ -9,6 +9,7 @@ import { View, Text } from "../react-native/primitives";
 import { Image } from "../react-native/image";
 import { ScrollView } from "../react-native/scrollView";
 import { styleComponent } from "../react-native/styleInterop";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 export { Easing };
 let listenerID = 0,
@@ -621,7 +622,16 @@ export const Animated = Object.freeze({
   multiply: (a: AnimatedNode | number, b: AnimatedNode | number) => binary(a, b, (x, y) => x * y),
   divide: (a: AnimatedNode | number, b: AnimatedNode | number) =>
     binary(a, b, (x, y) => {
-      if (!y) throw new RokuHostError("C06_ANIMATION_VALUE", "Animated division by zero");
+      // React Native logs "Detected division by zero in AnimatedDivision" and goes on with
+      // the quotient, which no native prop can use; Roku goes on with 0.
+      if (!y) {
+        degraded(
+          "C06_ANIMATION_VALUE",
+          "Animated.divide divided by zero; the quotient is 0.",
+          "C06_ANIMATION_VALUE:divide",
+        );
+        return 0;
+      }
       return x / y;
     }),
   spring,

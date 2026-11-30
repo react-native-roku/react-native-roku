@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { encodeUtf8 } from "./utf8";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
@@ -270,7 +271,10 @@ export function createPortableFetch(transport: WebTransport) {
     if (signal?.aborted)
       throw signal.reason ?? new PortableDOMException("The operation was aborted", "AbortError");
     if ((init.credentials ?? request?.credentials) === "include")
-      throw new RokuHostError("C22_FETCH_COOKIES", "Native requests have no browser cookie jar");
+      degraded(
+        "C22_FETCH_COOKIES",
+        'Native requests have no browser cookie jar; credentials: "include" sends and stores no cookies. Send an Authorization header instead.',
+      );
     const redirect = init.redirect ?? request?.redirect ?? "follow";
     if (!["follow", "error", "manual"].includes(redirect))
       throw new TypeError("Invalid redirect policy");

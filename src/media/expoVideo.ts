@@ -17,6 +17,7 @@ import {
   type SceneGraphVideoRef,
   type SceneVideoSource,
 } from "./SceneGraphVideo";
+import { degraded } from "../host/degrade";
 import { videoFormat, warnOnce } from "./reactNativeVideoSupport";
 import type { VideoObservation } from "./videoSession";
 
@@ -418,9 +419,13 @@ export const VideoView = forwardRef<VideoViewRef, VideoViewProps>((props, ref) =
         warnOnce("expo-fullscreen", "fullscreen is not available; size the VideoView with style"),
       ),
     exitFullscreen: () => Promise.resolve(),
+    // expo-video resolves when the platform has no picture in picture; nothing happens.
     startPictureInPicture: () =>
-      Promise.reject(
-        new RokuHostError("C30_VIDEO_UNSUPPORTED", "Picture in picture is not available on Roku"),
+      Promise.resolve(
+        degraded(
+          "C30_VIDEO_UNSUPPORTED",
+          "Picture in picture is not available on Roku; startPictureInPicture does nothing.",
+        ),
       ),
     stopPictureInPicture: () => Promise.resolve(),
   }));

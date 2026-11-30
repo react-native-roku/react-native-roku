@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import type {
   AbortControllerInstance,
   FetchFunction,
@@ -52,9 +53,11 @@ export function createSdkWebTransport(
       try {
         controller = new NativeAbortController();
       } catch {
-        throw new RokuHostError(
+        // The caller still sees AbortError and never sees a late response; the
+        // firmware request itself runs to its end.
+        degraded(
           "C22_FETCH_ABORT",
-          "Firmware request cancellation is unavailable; no request was started",
+          "Firmware request cancellation is unavailable; an aborted fetch rejects with AbortError but the request is not stopped.",
         );
       }
     }
