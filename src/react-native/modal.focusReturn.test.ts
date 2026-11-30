@@ -1,4 +1,4 @@
-import { createElement, createRef, Fragment, useState } from "react";
+import { createElement, createRef, Fragment, useState, type ReactElement } from "react";
 import { expect, it } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { Modal } from "./modal";
@@ -95,4 +95,68 @@ it("leaves focus that onDismiss moved itself", async () => {
 
 it("leaves focus that already moved outside the modal", async () => {
   expect(await scenario({ moveOutside: true })).toEqual({ opener: 0, elsewhere: 0 });
+});
+
+it("returns focus through two nested modals after browsing every control in each", async () => {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const root = createNativeRoot(scene, { input, text, viewport: { width: 1280, height: 720 } });
+  const show: Array<(visible: boolean) => void> = [];
+  const buttons = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      createElement(Pressable, {
+        key: index,
+        nativeID: `${prefix}-${index}`,
+        style: { width: 60, height: 30 },
+      }),
+    );
+  function Layer({ level }: { level: number }): ReactElement {
+    const [visible, setVisible] = useState(false);
+    show[level] = setVisible;
+    return createElement(
+      Modal,
+      { visible, transparent: true },
+      ...buttons(`m${level}`, 12),
+      level === 1 ? createElement(Layer, { level: 2 }) : null,
+    );
+  }
+  const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
+  const focusWrites = (id: string) =>
+    scene.operations.filter(
+      (operation) =>
+        operation.field === "gainFocus" &&
+        operation.value === true &&
+        operation.node === node(id)?.id,
+    ).length;
+  const browse = async (prefix: string, count: number) => {
+    for (let index = 0; index < count; index++) {
+      input.observeFocus(`${prefix}-${index}`, true);
+      await settle(root);
+    }
+  };
+  try {
+    root.render(
+      createElement(Fragment, {}, ...buttons("screen", 20), createElement(Layer, { level: 1 })),
+    );
+    await settle(root);
+    await browse("screen", 10);
+    root.runSync(() => show[1]!(true));
+    await settle(root);
+    await browse("m1", 12);
+    root.runSync(() => show[2]!(true));
+    await settle(root);
+    await browse("m2", 12);
+    const before = { inner: focusWrites("m1-11"), outer: focusWrites("screen-9") };
+    root.runSync(() => show[2]!(false));
+    await settle(root);
+    expect(focusWrites("m1-11") - before.inner).toBe(1);
+    input.observeFocus("m1-11", true);
+    await settle(root);
+    root.runSync(() => show[1]!(false));
+    await settle(root);
+    expect(focusWrites("screen-9") - before.outer).toBe(1);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
 });
