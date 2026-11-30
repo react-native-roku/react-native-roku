@@ -11,13 +11,18 @@ import type { NativeRootOptions } from "../nativeRoot.types";
  * Bitmap leases for rasterized text and composed rounded masks. Each field
  * preparation owns a generation; only the applied commit keeps its leases,
  * and a newer or failed preparation releases the leases it acquired.
+ *
+ * Each lease belongs to the node that shows its bitmap. A commit that planned
+ * only part of the tree keeps the committed leases of the nodes it did not
+ * plan, so an incremental commit never releases a bitmap that is still on
+ * screen.
  */
 export class RasterLeases {
   generation = 0;
   private committedGeneration = 0;
-  private committed = new Set<TextRasterLease>();
+  private committed = new Map<SceneTreeElement, TextRasterLease>();
   private preparing = new Set<TextRasterLease>();
-  private readonly byTree = new WeakMap<readonly SceneTreeElement[], Set<TextRasterLease>>();
+  private readonly byTree = new WeakMap<readonly SceneTreeElement[], RasterPass>();
 
   /** No field preparation is pending since the last applied commit. */
   get settled(): boolean {
@@ -29,17 +34,26 @@ export class RasterLeases {
     for (const lease of this.preparing) lease.release();
     this.preparing = new Set();
     const pass = new RasterPass(this, generation, retired);
-    this.byTree.set(tree, pass.retained);
+    this.byTree.set(tree, pass);
     return pass;
   }
 
-  /** Keep the applied tree's leases and release the previous commit's. */
+  /**
+   * Keep the applied tree's leases and release the superseded ones. A partial
+   * pass replaces the leases of the nodes it planned and keeps the others.
+   */
   commit(tree: readonly SceneTreeElement[]): void {
     this.committedGeneration = this.generation;
-    const retained = this.byTree.get(tree) ?? new Set<TextRasterLease>();
-    for (const lease of this.committed) lease.release();
-    this.committed = retained;
-    for (const lease of retained) this.preparing.delete(lease);
+    const pass = this.byTree.get(tree);
+    const previous = this.committed;
+    const next = new Map(pass?.partial ? previous : undefined);
+    if (pass?.partial) for (const node of pass.planned) next.delete(node);
+    for (const [node, lease] of pass?.retained ?? []) next.set(node, lease);
+    const kept = new Set(next.values());
+    // A refused release leaves the committed leases in place for a retry.
+    for (const lease of previous.values()) if (!kept.has(lease)) lease.release();
+    this.committed = next;
+    for (const lease of kept) this.preparing.delete(lease);
   }
 
   /** Make every pending preparation stale, as on unmount. */
@@ -58,10 +72,10 @@ export class RasterLeases {
   /** Release every lease; failed releases stay owned for a later retry. */
   releaseAll(): void {
     const errors: unknown[] = [];
-    for (const lease of new Set([...this.committed, ...this.preparing])) {
+    for (const lease of new Set([...this.committed.values(), ...this.preparing])) {
       try {
         lease.release();
-        this.committed.delete(lease);
+        for (const [node, held] of this.committed) if (held === lease) this.committed.delete(node);
         this.preparing.delete(lease);
       } catch (error) {
         errors.push(error);
@@ -73,7 +87,12 @@ export class RasterLeases {
 
 /** Leases acquired by one field preparation. */
 export class RasterPass {
-  readonly retained = new Set<TextRasterLease>();
+  /** The new bitmap of each planned node that has one. */
+  readonly retained = new Map<SceneTreeElement, TextRasterLease>();
+  /** Nodes whose bitmap this preparation decided, with or without a new lease. */
+  readonly planned = new Set<SceneTreeElement>();
+  /** The preparation planned only part of the tree; the rest keeps its leases. */
+  partial = false;
   private failed = false;
 
   constructor(
@@ -90,7 +109,7 @@ export class RasterPass {
   /** Release this preparation's leases and rethrow. */
   fail(error: unknown): never {
     this.failed = true;
-    for (const lease of this.retained) {
+    for (const lease of this.retained.values()) {
       this.leases.drop(lease);
       lease.release();
     }
@@ -98,13 +117,18 @@ export class RasterPass {
     throw error;
   }
 
+  /** Note that this preparation decides the node's bitmap, even if it has none. */
+  plan(node: SceneTreeElement): void {
+    this.planned.add(node);
+  }
+
   /** Keep a resolved lease, or release it when the preparation is stale. */
-  accept(lease: TextRasterLease): boolean {
+  accept(node: SceneTreeElement, lease: TextRasterLease): boolean {
     if (!this.current) {
       lease.release();
       return false;
     }
-    this.retained.add(lease);
+    this.retained.set(node, lease);
     this.leases.hold(lease);
     return true;
   }
@@ -167,7 +191,7 @@ export function acquireTextRaster(
           height: rect.height,
         })
   ).then((lease) => {
-    if (!pass.accept(lease)) return;
+    if (!pass.accept(entry, lease)) return;
     native.uri = lease.image.uri;
     native.loadDisplayMode = "scaleToFill";
     native.width = lease.image.width;
@@ -187,6 +211,7 @@ export function acquireTextRaster(
 export function acquireMask(
   options: NativeRootOptions,
   pass: RasterPass,
+  entry: SceneTreeElement,
   radiusStyle: LayoutStyle,
   rect: LayoutRect,
   native: Record<string, SceneValue>,
@@ -199,7 +224,7 @@ export function acquireMask(
     );
   const mask = roundedMask(radiusStyle, rect.width, rect.height);
   return provider.acquirePixels(mask).then((lease) => {
-    if (!pass.accept(lease)) return;
+    if (!pass.accept(entry, lease)) return;
     native.maskUri = lease.image.uri;
     native.maskSize = [rect.width, rect.height];
   });

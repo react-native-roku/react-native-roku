@@ -85,6 +85,8 @@ export function planFields(
   fieldPlanStatistics.plans++;
   const { rectangles, previous, incremental, canRetainWalk, entries, inputs, styleFor } = layout;
   const prepareNode = preparedFields.begin(options.text);
+  // A walk that reuses the committed one leaves skipped nodes' bitmaps alone.
+  pass.partial = !!previous;
   const sparseWalk = !!incremental;
   if (sparseWalk) fieldPlanStatistics.sparse++;
   const bases = new Map<SceneTreeElement, SceneFields>();
@@ -305,13 +307,12 @@ export function planFields(
     // Measurements describe the semantic view's transformed bounds, not
     // a text raster's extra shadow pixels or a mask's internal geometry.
     const world = sceneWorld(parentWorld, native);
-    if (
+    const rasterText =
       entry.type !== "multiStyleLabel" &&
       entry.type !== "inlineText" &&
-      entry.props.layout?.textRaster &&
-      rect.width > 0 &&
-      rect.height > 0
-    ) {
+      entry.props.layout?.textRaster;
+    if (rasterText) pass.plan(entry);
+    if (rasterText && rect.width > 0 && rect.height > 0) {
       const preparation = acquireTextRaster(
         options,
         pass,
@@ -336,7 +337,15 @@ export function planFields(
     if (entry.type === "effect" && entry.props.layout?.gradient)
       Object.assign(native, gradientFields(entry.props.layout.gradient, rect.width, rect.height));
     if (entry.type === "maskGroup" && parent && entry.props.layout?.composedMask) {
-      const preparation = acquireMask(options, pass, entry.props.layout.radiusStyle!, rect, native);
+      pass.plan(entry);
+      const preparation = acquireMask(
+        options,
+        pass,
+        entry,
+        entry.props.layout.radiusStyle!,
+        rect,
+        native,
+      );
       rasters.push(preparation);
       void preparation.catch(() => undefined);
     }
