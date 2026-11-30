@@ -20,8 +20,9 @@ assert.ok(
       "adapters",
       "large",
       "large-lazy",
+      "stack",
     ].includes(screen),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|dense|adapters|large|large-lazy]",
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|dense|adapters|large|large-lazy|stack]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -52,6 +53,7 @@ const entry = {
   adapters: "Adapters.tsx",
   large: "Large.tsx",
   "large-lazy": "Large.tsx",
+  stack: "Stack.tsx",
 }[screen];
 if (screen === "clipping") {
   for (const file of [entry, "coreUiFixture.tsx"])

@@ -5,7 +5,8 @@
 // One qualification pass of a packed runtime on one Roku, in this order:
 //   gates    the starter smoke test, image catalog, settings, saved settings across a
 //            cold launch, typing a name through the keyboard dialog, the text-dense settings screen within its time budgets, the
-//            adapter tour, the large apps' first screens and the 64-card deep route
+//            adapter tour, the large apps' first screens, focus returning through a
+//            stack of browsed screens and the 64-card deep route
 //            (candidate only);
 //   ab       focus timing of the candidate against the control: the 24-card shelf eight
 //            times and the holdout FlatList four times, alternating C B B C;
@@ -271,6 +272,7 @@ async function main() {
         ["adapters", "adapters", "adapters"],
         ["large", "large", "large"],
         ["large-lazy", "large", "large-lazy"],
+        ["stack", "stack", "stack"],
       ]) {
         const { code } = await labRun(
           scenario,

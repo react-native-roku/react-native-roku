@@ -68,7 +68,7 @@ def main():
     process.add_argument("run", type=Path)
     process.add_argument("--processor", required=True)
     live = commands.add_parser("device", help="run a journey on an already-installed fixture")
-    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "holdout-startup", "cold", "catalog-cold", "recovery", "images", "settings", "settings-storage", "settings-typing", "dense", "adapters", "large", "clipping") + DEEP)
+    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "holdout-startup", "cold", "catalog-cold", "recovery", "images", "settings", "settings-storage", "settings-typing", "dense", "adapters", "large", "stack", "clipping") + DEEP)
     live.add_argument("renderer", choices=("react", "solid"))
     live.add_argument("zip", type=Path)
     live.add_argument("receipt", type=Path)
@@ -114,7 +114,7 @@ def main():
     paths = [str(p.resolve()) for p in (args.zip, args.receipt, args.output)]
     if args.rounds is not None and (args.scenario != "catalog" or not 1 <= args.rounds <= 2000):
         parser.error("--rounds applies to catalog and must be between 1 and 2000")
-    if args.scenario in ("images", "settings", "settings-storage", "settings-typing", "dense", "adapters", "large", "clipping"):
+    if args.scenario in ("images", "settings", "settings-storage", "settings-typing", "dense", "adapters", "large", "stack", "clipping"):
         if args.renderer != "react":
             parser.error("the public fixture requires React")
         if args.scenario == "clipping":

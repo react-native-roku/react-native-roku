@@ -77,6 +77,9 @@ export const fixtures = {
   "large-lazy": {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "large-lazy"]],
   },
+  stack: {
+    command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "stack"]],
+  },
   video: {
     command: (tgz, dir) => [
       "node",

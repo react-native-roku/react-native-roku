@@ -18,6 +18,7 @@ assert.ok(
     "dense",
     "adapters",
     "large",
+    "stack",
   ].includes(mode),
 );
 mkdirSync(output, { mode: 0o700 });
@@ -90,6 +91,44 @@ try {
     assert.deepEqual(failed, [], "Adapters failed on the device: " + failed.join(", "));
     assert.match(xml, /text="Adapters: 17\/17 passed"/);
     assert.equal(screenBox(xml, "tour-animated")?.width, 200, "The animated box did not widen");
+  } else if (mode === "stack") {
+    // Three screens of 4 × 3 cards: browse each, open the next from a card, then
+    // Back twice. Focus must return to each opener, though the viewer focused
+    // 29 cards in all, more than focus recovery once remembered.
+    let step = 0;
+    const move = async (key, level, card) => {
+      await client.keypress(key);
+      await expect(`${++step}-s${level}-c${card}`, (xml) => focus(xml, `s${level}-c${card}`));
+    };
+    // From the first card, across the top row, down, back along the middle
+    // row, down, and across the bottom row: every card once.
+    const everyCard = [
+      ["Right", 1],
+      ["Right", 2],
+      ["Right", 3],
+      ["Down", 7],
+      ["Left", 6],
+      ["Left", 5],
+      ["Left", 4],
+      ["Down", 8],
+      ["Right", 9],
+      ["Right", 10],
+      ["Right", 11],
+    ];
+    await expect("start", (xml) => focus(xml, "s1-c0"));
+    for (const [key, card] of [
+      ["Right", 1],
+      ["Right", 2],
+      ["Down", 6],
+      ["Right", 7],
+    ])
+      await move(key, 1, card);
+    await move("Select", 2, 0);
+    for (const [key, card] of everyCard) await move(key, 2, card);
+    await move("Select", 3, 0);
+    for (const [key, card] of everyCard) await move(key, 3, card);
+    await move("Back", 2, 11);
+    await move("Back", 1, 7);
   } else if (mode === "large") {
     // A 1,500-module app: the first screen, then two screens opened from the
     // navigator, each with a dozen cards and five lists. Each screen shows its
