@@ -28,6 +28,24 @@
 
 ### Fixed
 
+- A `display: "none"` subtree is hidden like a covered native screen: it stays
+  mounted and costs nothing. Hiding it writes only its root's `visible`; its
+  descendants keep their native nodes, fields and text bitmaps, and are not
+  laid out, planned or drawn again while the root is hidden and nothing inside
+  has changed. Showing it again with nothing changed and the same geometry
+  writes nothing to any descendant and draws no bitmap. Changes made while it
+  was hidden (data, new or removed views, a new size) are applied when it is
+  shown, and the result equals a fresh render. This also applies to inactive
+  `react-native-screens` screens and to `ScreenStack`, so React Navigation
+  stacks keep the screens under the top one cheaply when their elements are
+  memoized. A covered screen gets no `onLayout`: it is not told that it
+  collapsed, and when shown it reports only a rectangle that differs from the
+  last one it published. The layout of a subtree that is shown again is still
+  solved again by Yoga.
+- A text bitmap or mask that stopped showing no longer sends `null` for its
+  `uri`, `loadDisplayMode`, `maskUri`, `maskSize`, `maskOffset` or `text`,
+  which the device rejects as `Transaction error TypeMismatch ... propName=uri`;
+  they are cleared to their typed defaults.
 - The focus router no longer leaves the app without a remote: when the focused
   node's subtree is replaced (a render error view, its Reload) or focus falls
   to the Scene, it takes focus back, unless a dialog (the keyboard) has it, and

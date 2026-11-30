@@ -12,7 +12,12 @@ import { hasOnlyBuiltinObjectPrototypeFields, sameStyle } from "../../layout/lay
 import { labelText, type MeasuredLabel } from "../../layout/nativeNodeFields";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { layoutText } from "../../layout/textLayout";
-import { isRasterText, type SceneTreeElement } from "../../renderer/SceneRoot";
+import {
+  currentMutationStamp,
+  isRasterText,
+  subtreeUnchangedSince,
+  type SceneTreeElement,
+} from "../../renderer/SceneRoot";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import type { NativeOverrides } from "./nativeOverrides";
 import {
@@ -35,6 +40,12 @@ export interface LayoutContext {
   readonly layoutTree: FlexLayoutTree;
   /** Stable Yoga identity of the scene's synthetic root. */
   readonly sceneKey: object;
+}
+
+/** Whether the node is below the root of a hidden subtree whose plan is kept. */
+function insidePreserved(walk: PlacementWalk, node: SceneTreeElement): boolean {
+  for (const kept of walk.preserved?.values() ?? []) if (kept.fields.has(node)) return true;
+  return false;
 }
 
 /** Inputs of a sparse walk after an in-place layout update. */
@@ -65,6 +76,12 @@ export interface PlannedLayout {
   readonly scrollPositionedByYoga?: ReadonlySet<SceneTreeElement>;
   /** The last text layout of each label measured in this pass. */
   readonly measuredLabels: ReadonlyMap<SceneTreeElement, MeasuredLabel>;
+  /** The mutation stamp this pass planned the tree at. */
+  readonly plannedAt: number;
+  /** Hidden subtrees whose descendants this pass did not lay out. */
+  readonly hiddenRoots: ReadonlySet<SceneTreeElement>;
+  /** Subtrees that were hidden and are shown unchanged: their kept plan may apply again. */
+  readonly reviving: ReadonlySet<SceneTreeElement>;
 }
 
 /**
@@ -82,6 +99,9 @@ export class LayoutPass {
   private readonly sceneInput?: LayoutInput;
   private readonly measuredLabels = new Map<SceneTreeElement, MeasuredLabel>();
   private readonly measure: TextMeasure;
+  private readonly plannedAt = currentMutationStamp();
+  private readonly hiddenRoots = new Set<SceneTreeElement>();
+  private readonly reviving = new Set<SceneTreeElement>();
 
   constructor(
     private readonly context: LayoutContext,
@@ -114,6 +134,9 @@ export class LayoutPass {
       styleFor,
       scrollPositionedByYoga: this.scrollPositionedByYoga,
       measuredLabels,
+      plannedAt: this.plannedAt,
+      hiddenRoots: this.hiddenRoots,
+      reviving: this.reviving,
     };
     if (incremental)
       return {
@@ -208,6 +231,8 @@ export class LayoutPass {
     )
       return undefined;
     for (const node of changes) {
+      // A node inside a kept hidden subtree was not laid out: plan it in full.
+      if (previous.preserved && insidePreserved(previous, node)) return undefined;
       const context = previous.parents.get(node);
       const layout = node.props.layout;
       const scroll = layout?.scrollTranslation;
@@ -324,6 +349,40 @@ export class LayoutPass {
     return { previous, rectangles, changedBases, restyled, scrollChanges };
   }
 
+  /**
+   * A hidden subtree behaves like a covered native screen: stays mounted, costs
+   * nothing. When it is hidden, was last planned visible and nothing in it has
+   * changed since, its descendants are not laid out here and are not planned
+   * (see planFields): they keep their native nodes and last fields. A subtree
+   * that was kept this way and is shown again unchanged is laid out as usual,
+   * and its kept plan applies again if the geometry comes out the same.
+   */
+  private keepsHidden(entry: SceneTreeElement, style: LayoutStyle): boolean {
+    const walk = this.context.committed.walk;
+    // Only a hidden root, or one shown after being kept, is of interest.
+    if (style.display !== "none" && !walk?.preserved?.size) return false;
+    if (
+      !this.reactCommit ||
+      !walk?.retained ||
+      walk.plannedAt === undefined ||
+      !this.context.overrides.empty ||
+      !walk.fields.has(entry) ||
+      !entry.children.some(isElement)
+    )
+      return false;
+    const kept = walk.preserved?.get(entry);
+    if (style.display !== "none") {
+      if (kept && subtreeUnchangedSince(entry, walk.plannedAt, false)) this.reviving.add(entry);
+      return false;
+    }
+    // A subtree last planned hidden has the zero geometry of a hidden one.
+    const committedDisplay = walk.snapshots.get(entry)?.style?.values.display;
+    if (!kept && committedDisplay === "none") return false;
+    if (!subtreeUnchangedSince(entry, walk.plannedAt, false)) return false;
+    this.hiddenRoots.add(entry);
+    return true;
+  }
+
   private buildChildren(
     entry: SceneTreeElement,
     baselineAlignment: boolean,
@@ -357,6 +416,7 @@ export class LayoutPass {
       (this.scrollPositionedByYoga ??= new Set()).add(entry);
     }
     this.styles.set(entry, style);
+    const skipped = this.keepsHidden(entry, style);
     const inline =
       entry.type === "multiStyleLabel" ||
       entry.type === "inlineText" ||
@@ -370,7 +430,7 @@ export class LayoutPass {
       key: entry,
       ...(measuredText ? { measureKey: textMeasureKey(entry) } : {}),
       style,
-      children: measuredText ? [] : this.buildChildren(entry, baselineAlignment),
+      children: measuredText || skipped ? [] : this.buildChildren(entry, baselineAlignment),
       ...(inline
         ? {
             text: inlineTextRuns(entry)

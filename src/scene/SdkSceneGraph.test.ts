@@ -125,6 +125,32 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     }
   });
 
+  it("clears string and mask fields to typed defaults, never to null", () => {
+    const scene = createScene();
+    const node = scene.create("poster");
+    scene.set(node, "uri", "pkg:/a.png");
+    scene.set(node, "loadDisplayMode", "scaleToFill");
+    scene.set(node, "maskUri", "pkg:/m.png");
+    scene.set(node, "maskSize", [4, 4]);
+    scene.set(node, "maskOffset", [1, 1]);
+    const written = vi.spyOn(tmTransaction, "setProperty");
+    try {
+      for (const field of ["uri", "loadDisplayMode", "maskUri", "maskSize", "maskOffset"])
+        scene.set(node, field, null);
+      expect(
+        Object.fromEntries(written.mock.calls.map(([, field, value]) => [field, value])),
+      ).toEqual({
+        uri: "",
+        loadDisplayMode: "noScale",
+        maskUri: "",
+        maskSize: [0, 0],
+        maskOffset: [0, 0],
+      });
+    } finally {
+      written.mockRestore();
+    }
+  });
+
   it("preserves a moved subtree when its old parent is removed", async () => {
     const scene = createScene();
     const first = scene.create("group"),

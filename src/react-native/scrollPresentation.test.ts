@@ -467,7 +467,10 @@ describe("scrolling falls back to React's commit", () => {
         f.scroll.scrollTo({ y: 50 });
         expect(early.written, JSON.stringify(frame)).toBe(0);
         await settle(f.root);
-        expect(f.events.length).toBeGreaterThan(0);
+        // A hidden view reports no layout, so it has no viewport to scroll in
+        // until it is shown; the offset waits for that.
+        if (frame.display === "none") expect(f.events.length).toBe(0);
+        else expect(f.events.length).toBeGreaterThan(0);
       } finally {
         f.dispose();
       }

@@ -399,6 +399,21 @@ waiting for JavaScript; see
 [render-thread focus](tv-focus-performance.md#render-thread-focus-experimental).
 The generated app builds already contain the component, which the package ships in `native/components/RNRFocusRouter.xml` and `.brs` and lists in `native/manifest.json`. A custom host registers it like the other native components, passes `components.FocusRouter: "RNRFocusRouter"` and sets `focusEngine: true` in the `createRokuHost` options.
 
+## Keep a screen mounted under another
+
+A view with `display: "none"` behaves like a covered native screen. It stays
+mounted with its state, is out of remote focus and the focus table, and costs
+nothing while it is hidden: hiding it writes only its root's `visible`, its
+descendants keep their native nodes, fields and text bitmaps, and nothing in it
+is laid out, planned or drawn again while it is hidden and unchanged. Showing
+it again unchanged writes nothing to its descendants. Changes made while it
+was hidden are applied when it is shown. It gets no `onLayout` while hidden, and
+reports again only a rectangle that differs from the last one it published.
+Keep the screen's elements memoized so React does not touch them when its
+parent hides them: a screen that React updates is planned again like any other.
+`react-native-screens` screens and `ScreenStack` hide their inactive screens
+this way.
+
 ## Scroll with focus (experimental)
 
 With the render-thread focus engine, a row that has to scroll to show the card

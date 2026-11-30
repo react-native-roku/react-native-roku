@@ -48,12 +48,18 @@ export class RasterLeases {
     const previous = this.committed;
     const next = new Map(pass?.partial ? previous : undefined);
     if (pass?.partial) for (const node of pass.planned) next.delete(node);
+    for (const [node, lease] of pass?.kept ?? []) next.set(node, lease);
     for (const [node, lease] of pass?.retained ?? []) next.set(node, lease);
     const kept = new Set(next.values());
     // A refused release leaves the committed leases in place for a retry.
     for (const lease of previous.values()) if (!kept.has(lease)) lease.release();
     this.committed = next;
     for (const lease of kept) this.preparing.delete(lease);
+  }
+
+  /** The lease the applied commit holds for a node. */
+  leaseOf(node: SceneTreeElement): TextRasterLease | undefined {
+    return this.committed.get(node);
   }
 
   /** Make every pending preparation stale, as on unmount. */
@@ -89,6 +95,8 @@ export class RasterLeases {
 export class RasterPass {
   /** The new bitmap of each planned node that has one. */
   readonly retained = new Map<SceneTreeElement, TextRasterLease>();
+  /** Committed bitmaps this preparation leaves in place; failing does not release them. */
+  readonly kept = new Map<SceneTreeElement, TextRasterLease>();
   /** Nodes whose bitmap this preparation decided, with or without a new lease. */
   readonly planned = new Set<SceneTreeElement>();
   /** The preparation planned only part of the tree; the rest keeps its leases. */
@@ -120,6 +128,12 @@ export class RasterPass {
   /** Note that this preparation decides the node's bitmap, even if it has none. */
   plan(node: SceneTreeElement): void {
     this.planned.add(node);
+  }
+
+  /** The node's committed bitmap stays as it is: nothing about it is planned. */
+  keep(node: SceneTreeElement): void {
+    const lease = this.leases.leaseOf(node);
+    if (lease && !this.planned.has(node)) this.kept.set(node, lease);
   }
 
   /** Keep a resolved lease, or release it when the preparation is stale. */

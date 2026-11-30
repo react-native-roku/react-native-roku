@@ -39,6 +39,16 @@ const clearedDefaults: ReadonlyMap<string, SceneValue> = new Map<string, SceneVa
   ["scaleRotateCenter", [0, 0]],
   ["translation", [0, 0]],
   ["clippingRect", [0, 0, 0, 0]],
+  // A string field cleared with null is a type mismatch, which the SDK reports
+  // as a transaction error and does not apply. A text bitmap that stops
+  // showing (its node is hidden, or its text changes to a plain label) clears
+  // these.
+  ["uri", ""],
+  ["loadDisplayMode", "noScale"],
+  ["maskUri", ""],
+  ["maskSize", [0, 0]],
+  ["maskOffset", [0, 0]],
+  ["text", ""],
 ]);
 
 /** All unstable SDK Tree API access stays in this device-only adapter. */

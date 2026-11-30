@@ -26,10 +26,12 @@ import {
   indexPlacementParents,
   retainPlacementInputs,
   sameFieldValue,
+  sameRect,
   snapshotOf,
   type CommittedPlacements,
   type LayoutDelivery,
   type PlacementWalk,
+  type PreservedSubtree,
 } from "./placementWalk";
 import { acquireMask, acquireTextRaster, type RasterPass } from "./textRasters";
 
@@ -52,7 +54,15 @@ export const fieldPlanStatistics = {
   visited: 0,
   /** Plans that kept a walk for the next commit. */
   retained: 0,
+  /** Hidden subtrees that kept their last visible plan instead of being planned. */
+  preserved: 0,
+  /** Shown subtrees that applied the plan they kept while hidden. */
+  revived: 0,
 };
+
+const sameWorld = (a: Affine | undefined, b: Affine | undefined) =>
+  a === b ||
+  (!!a && !!b && a.length === b.length && a.every((value, index) => Object.is(value, b[index])));
 
 /** Text nodes draw their own text; a walk goes through every other node's children. */
 const childrenWalked = (entry: SceneTreeElement) =>
@@ -94,7 +104,13 @@ export function planFields(
 ): FieldPlan {
   const { options, committed, overrides, preparedFields, inlineLines } = context;
   fieldPlanStatistics.plans++;
-  const { rectangles, previous, incremental, canRetainWalk, entries, inputs, styleFor } = layout;
+  const { previous, incremental, canRetainWalk, entries, inputs, styleFor } = layout;
+  const { hiddenRoots, reviving } = layout;
+  // Kept subtrees add their own rectangles to the walk's.
+  const rectangles: Map<SceneTreeElement, LayoutRect> =
+    hiddenRoots.size > 0
+      ? new Map(layout.rectangles)
+      : (layout.rectangles as Map<SceneTreeElement, LayoutRect>);
   const prepareNode = preparedFields.begin(options.text);
   // A walk that reuses the committed one leaves skipped nodes' bitmaps alone.
   pass.partial = !!previous;
@@ -205,6 +221,126 @@ export function planFields(
     if (!childrenWalked(entry)) return;
     for (const child of entry.children) if (child.kind === "element") relocate(child, world);
   };
+  /** Hidden subtrees whose plan this walk keeps, for the next one. */
+  const preservedNext = new Map<SceneTreeElement, PreservedSubtree>();
+  const keptSnapshots = new Map<SceneTreeElement, ReturnType<typeof snapshotOf>>();
+  const elementsBelow = (root: SceneTreeElement) => {
+    const found: SceneTreeElement[] = [];
+    const collect = (node: SceneTreeElement) => {
+      for (const child of node.children)
+        if (child.kind === "element") {
+          found.push(child);
+          collect(child);
+        }
+    };
+    collect(root);
+    return found;
+  };
+  /** The visible plan of everything below `root`, from the committed walk; undefined
+   * when any of it is missing, or something in it relates to the rest of the screen. */
+  const preserve = (root: SceneTreeElement): PreservedSubtree | undefined => {
+    const walked = committed.walk;
+    const rootId = root.props.layout?.id;
+    const rootPlacement = typeof rootId === "string" ? committed.placements.get(rootId) : undefined;
+    if (!walked || !rootPlacement || rootPlacement.handle !== root.handle) return undefined;
+    const elements = elementsBelow(root);
+    const kept = {
+      fields: new Map<SceneTreeElement, SceneFields>(),
+      bases: new Map<SceneTreeElement, SceneFields>(),
+      rectangles: new Map<SceneTreeElement, LayoutRect>(),
+      snapshots: new Map<SceneTreeElement, ReturnType<typeof snapshotOf>>(),
+      labels: new Map<SceneTreeElement, string>(),
+      placements: new Map<string, NativePlacement>(),
+      hiddenPlacements: new Map<string, NativePlacement>(),
+      callbacks: [] as LayoutDelivery[],
+    };
+    for (const element of elements) {
+      const nativeFields = walked.fields.get(element),
+        base = walked.bases.get(element),
+        rect = walked.rectangles.get(element),
+        snapshot = walked.snapshots.get(element);
+      if (!nativeFields || !base || !rect || !snapshot) return undefined;
+      kept.fields.set(element, nativeFields);
+      kept.bases.set(element, base);
+      kept.rectangles.set(element, rect);
+      kept.snapshots.set(element, snapshot);
+      const label = walked.contentLabels.get(element);
+      if (label !== undefined) kept.labels.set(element, label);
+      const id = element.props.layout?.id;
+      if (typeof id !== "string") continue;
+      const placement = committed.placements.get(id);
+      const accessibility = placement?.accessibility;
+      if (
+        !placement ||
+        placement.handle !== element.handle ||
+        // Relations and a modal scope reach across the screen.
+        accessibility?.modal ||
+        accessibility?.labelledBy.length ||
+        accessibility?.describedBy.length
+      )
+        return undefined;
+      kept.placements.set(id, placement);
+      kept.hiddenPlacements.set(id, {
+        ...placement,
+        visible: false,
+        focusable: placement.focusable === undefined ? undefined : false,
+        accessibilityHidden: true,
+      });
+      const callback = element.props.layout?.onLayout;
+      if (typeof callback === "function")
+        kept.callbacks.push({
+          id,
+          rect: placement.local,
+          callback: callback as (e: unknown) => void,
+        });
+    }
+    return { elements, ...kept, root: rootPlacement };
+  };
+  /** Put a kept subtree's plan into this walk, below a root that is not walked further. */
+  const apply = (root: SceneTreeElement, kept: PreservedSubtree, hidden: boolean) => {
+    for (const element of kept.elements) {
+      fields.set(element, kept.fields.get(element)!);
+      bases.set(element, kept.bases.get(element)!);
+      const label = kept.labels.get(element);
+      if (label !== undefined) contentLabels?.set(element, label);
+      if (hidden) {
+        rectangles.set(element, kept.rectangles.get(element)!);
+        keptSnapshots.set(element, kept.snapshots.get(element)!);
+      }
+      pass.keep(element);
+    }
+    for (const [id, placement] of hidden ? kept.hiddenPlacements : kept.placements)
+      next.set(id, placement);
+    if (!hidden) for (const delivery of kept.callbacks) callbacks.push(delivery);
+    if (hidden) preservedNext.set(root, kept);
+  };
+  /** A hidden root keeps the plan of everything below it, planning none of it. */
+  const keepHidden = (root: SceneTreeElement): boolean => {
+    const kept = committed.walk?.preserved?.get(root) ?? preserve(root);
+    if (!kept) return false;
+    apply(root, kept, true);
+    fieldPlanStatistics.preserved++;
+    return true;
+  };
+  /** A shown root applies the plan it kept while hidden when nothing came out differently. */
+  const reviveShown = (root: SceneTreeElement, placement: NativePlacement | undefined): boolean => {
+    const kept = committed.walk?.preserved?.get(root);
+    if (!kept || !placement) return false;
+    const before = kept.root;
+    if (
+      !sameRect(before.local, placement.local) ||
+      before.parentID !== placement.parentID ||
+      before.accessibilityHidden !== placement.accessibilityHidden ||
+      before.pointerEvents !== placement.pointerEvents ||
+      !sameWorld(before.world, placement.world)
+    )
+      return false;
+    for (const element of kept.elements)
+      if (!sameRect(kept.rectangles.get(element), rectangles.get(element)!)) return false;
+    apply(root, kept, false);
+    fieldPlanStatistics.revived++;
+    return true;
+  };
   const walk = (
     entry: SceneTreeElement,
     parentWorld: Affine,
@@ -218,7 +354,8 @@ export function planFields(
     scrolled = false,
   ) => {
     if (visited && !visited.has(entry)) {
-      if (scrolled) relocate(entry, parentWorld);
+      if (hiddenRoots.has(entry)) keepHidden(entry);
+      else if (scrolled) relocate(entry, parentWorld);
       return;
     }
     if (
@@ -444,9 +581,18 @@ export function planFields(
         nativeTag: props?.nativeTag ?? undefined,
         focusTargets: props?.focusTargets,
       });
+      // A covered native screen gets no layout events: a hidden view has no
+      // geometry to report, and the zero rectangle its subtree is given would
+      // tell the app it has collapsed. It reports again when shown, if its
+      // rectangle differs from the one last published.
       const callback = entry.props.layout?.onLayout;
-      if (typeof callback === "function")
+      if (visible && typeof callback === "function")
         callbacks.push({ id, rect, callback: callback as (event: unknown) => void });
+    }
+    if (hiddenRoots.has(entry) && !visible) {
+      if (keepHidden(entry)) return;
+    } else if (reviving.has(entry) && visible && typeof id === "string") {
+      if (reviveShown(entry, next.get(id) ?? placementChanges.get(id))) return;
     }
     if (childrenWalked(entry))
       for (const [index, child] of entry.children.entries())
@@ -489,17 +635,17 @@ export function planFields(
       previous?.parents ?? indexPlacementParents(fields, !!options.text.preparedFieldFont);
     if (parents)
       retainedWalk = {
+        plannedAt: layout.plannedAt,
+        preserved: sparseWalk
+          ? previous!.preserved
+          : preservedNext.size
+            ? preservedNext
+            : undefined,
         rectangles,
         viewport: { ...options.viewport },
         snapshots: incremental
           ? previous!.snapshots
-          : new Map(
-              entries.map(([element]) => [
-                element,
-                (previous && !layout.restyled!.has(element) && previous.snapshots.get(element)) ||
-                  snapshotOf(element),
-              ]),
-            ),
+          : snapshotsOf(entries, previous, layout.restyled, keptSnapshots),
         callbacks,
         fields: fieldBase ?? fields,
         bases: sparseWalk ? previous!.bases : bases,
@@ -533,6 +679,24 @@ export function planFields(
     walk: retainedWalk,
     stableGeometry: !!previous && !!changes,
   };
+}
+
+/** The committed props of every laid-out element, and of those a hidden root keeps. */
+function snapshotsOf(
+  entries: PlannedLayout["entries"],
+  previous: PlacementWalk | undefined,
+  restyled: ReadonlySet<SceneTreeElement> | undefined,
+  kept: ReadonlyMap<SceneTreeElement, ReturnType<typeof snapshotOf>>,
+): Map<SceneTreeElement, ReturnType<typeof snapshotOf>> {
+  const snapshots = new Map<SceneTreeElement, ReturnType<typeof snapshotOf>>();
+  for (const [element] of entries)
+    snapshots.set(
+      element,
+      (previous && !restyled!.has(element) && previous.snapshots.get(element)) ||
+        snapshotOf(element),
+    );
+  for (const [element, snapshot] of kept) snapshots.set(element, snapshot);
+  return snapshots;
 }
 
 /** Merge a sparse walk's changes into the committed walk it extended. */

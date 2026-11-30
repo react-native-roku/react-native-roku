@@ -41,7 +41,34 @@ export interface PlacementScroll {
   scrollY?: number;
 }
 export type PlacementParents = Map<SceneTreeElement, PlacementAncestor>;
+/**
+ * What a hidden subtree keeps while it is hidden: the plan of its descendants
+ * from when it was last planned visible, as a covered native screen keeps its
+ * nodes and their last fields. Nothing below the root is laid out, planned or
+ * rasterized while the root is hidden and nothing below it has changed; when it
+ * is shown with the same geometry, this plan applies again as it was.
+ */
+export interface PreservedSubtree {
+  /** The elements below the root, parents first. */
+  readonly elements: readonly SceneTreeElement[];
+  readonly fields: ReadonlyMap<SceneTreeElement, SceneFields>;
+  readonly bases: ReadonlyMap<SceneTreeElement, SceneFields>;
+  readonly rectangles: ReadonlyMap<SceneTreeElement, LayoutRect>;
+  readonly snapshots: ReadonlyMap<SceneTreeElement, CommittedProps>;
+  readonly labels: ReadonlyMap<SceneTreeElement, string>;
+  /** The placements as planned visible, and the same as they are while hidden. */
+  readonly placements: ReadonlyMap<string, NativePlacement>;
+  readonly hiddenPlacements: ReadonlyMap<string, NativePlacement>;
+  readonly callbacks: readonly LayoutDelivery[];
+  /** The root's own placement when the subtree was planned visible. */
+  readonly root: NativePlacement;
+}
+
 export interface PlacementWalk {
+  /** The mutation stamp this walk was planned at (see `subtreeUnchangedSince`). */
+  plannedAt?: number;
+  /** Hidden subtrees whose last visible plan is kept, by root. */
+  preserved?: ReadonlyMap<SceneTreeElement, PreservedSubtree>;
   rectangles: ReadonlyMap<SceneTreeElement, LayoutRect>;
   viewport: { readonly width: number; readonly height: number };
   /** Props of every laid-out element when the walk was planned. */
