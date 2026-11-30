@@ -17,7 +17,7 @@ async function bundled(development: boolean): Promise<string> {
       {
         name: "external-yoga",
         setup(context) {
-          context.onResolve({ filter: /yogaAssembly\.mjs$/ }, (args) => ({
+          context.onResolve({ filter: /yogaAssembly(\.inlined)?\.mjs$/ }, (args) => ({
             path: args.path,
             external: true,
           }));

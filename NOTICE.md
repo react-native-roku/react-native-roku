@@ -12,8 +12,11 @@ distribution notices when redistributing a generated channel with those fonts.
 `src/layout/yogaAssembly.mjs` is the asm.js build of Yoga 2.0.1
 (`binaries/asmjs-sync-web.js` from the `yoga-layout@2.0.1` npm package,
 SHA-256 `729e2b35877e419da402bace12a1b1b574bf4b945a68ba3e5f9bc8bbe626e3d1`),
-unchanged except that its UMD footer is replaced by an ES module export. Yoga
-is distributed under the MIT License:
+unchanged except that its UMD footer is replaced by an ES module export.
+`src/layout/yogaAssembly.inlined.mjs`, which the layout code loads, is generated
+from it by `scripts/derive-yoga.mjs`: the same build with its float-bit helper
+calls inlined and its constant `Math.fround` calls folded. Yoga is distributed
+under the MIT License:
 
 > Copyright (c) Meta Platforms, Inc. and affiliates.
 >

@@ -45,9 +45,9 @@ test("Metro adapter selects Roku only for its target and preserves other native 
 });
 
 test("Metro preserves upstream transform behavior", async () => {
-  // The vendored Yoga build is an ordinary module: Hermes cannot run local eval
-  // or the Function constructor, and Metro passes the module through unchanged.
-  const module = resolve(packageRoot, "src/layout/yogaAssembly.mjs");
+  // The Yoga build the layout code loads is an ordinary module: Hermes cannot run
+  // local eval or the Function constructor, and Metro passes it through unchanged.
+  const module = resolve(packageRoot, "src/layout/yogaAssembly.inlined.mjs");
   const source = readFileSync(module, "utf8");
   assert.doesNotMatch(source, /\beval\(|new Function/);
   const upstream = {

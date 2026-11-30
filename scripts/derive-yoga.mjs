@@ -1,0 +1,184 @@
+// Writes src/layout/yogaAssembly.inlined.mjs from the vendored Yoga build,
+// src/layout/yogaAssembly.mjs, with the same behavior and fewer calls.
+//
+//   node scripts/derive-yoga.mjs          write the file
+//   node scripts/derive-yoga.mjs --check  fail when the file is out of date
+//
+// Roku runs Hermes as an interpreter, where a function call costs far more
+// than the work in these: wasm2js reinterprets float bits through one-line
+// helpers that write and read a scratch typed array, and wraps constants in
+// Math.fround on every call. A fresh layout of a 323-node settings screen made
+// about 440,000 such calls. This replaces each helper call with the same typed
+// array access, a float32 NaN test through the scratch array with x != x, and
+// Math.fround of a constant or of NaN with its value. Nothing else changes; the
+// layout tests compare the two builds tree by tree.
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { transformSync, types as t } from "@babel/core";
+import { packageRoot } from "../build/index.mjs";
+
+export const yogaSource = "src/layout/yogaAssembly.mjs";
+export const yogaDerived = "src/layout/yogaAssembly.inlined.mjs";
+
+// Stable names for the scratch views (`s`, `t`, `u` in the build), since the
+// layout functions reuse those letters for their own locals.
+const views = { s: "$rnrI32", t: "$rnrF32", u: "$rnrF64" };
+const access = (view, index) => t.memberExpression(t.identifier(views[view]), index, true);
+// Each helper and the expression it becomes.
+const helpers = {
+  v: { arity: 1, inline: ([index]) => access("s", index) },
+  D: { arity: 0, inline: () => access("t", t.numericLiteral(2)) },
+  z: { arity: 0, inline: () => access("u", t.numericLiteral(0)) },
+  x: {
+    arity: 2,
+    setter: true,
+    inline: ([index, value]) => t.assignmentExpression("=", access("s", index), value),
+  },
+  C: {
+    arity: 1,
+    setter: true,
+    inline: ([value]) => t.assignmentExpression("=", access("t", t.numericLiteral(2)), value),
+  },
+  A: {
+    arity: 1,
+    setter: true,
+    inline: ([value]) => t.assignmentExpression("=", access("u", t.numericLiteral(0)), value),
+  },
+};
+
+/** True when the call's value is not used: a setter returns undefined. */
+function discarded(path) {
+  const parent = path.parentPath;
+  if (parent.isExpressionStatement()) return true;
+  if (parent.isSequenceExpression())
+    return parent.node.expressions.at(-1) !== path.node || discarded(parent);
+  return false;
+}
+
+/** The variable's initializer when `name` is bound by `var name = init` here. */
+function initializer(path, name) {
+  const binding = path.scope.getBinding(name);
+  return binding?.path.isVariableDeclarator() ? binding.path.node.init : undefined;
+}
+
+export function deriveYoga(source) {
+  const stats = { nanTests: 0, helpers: 0, constants: 0 };
+  for (const name of Object.values(views))
+    if (source.includes(name)) throw Error(`${name} is already used in the Yoga build`);
+  // ((C(a),v(2))&2147483647)>>>0 > 2139095040 is a float32 NaN test of a.
+  const code = source.replace(
+    /\(\(C\(([A-Za-z_$][\w$]*)\),v\(2\)\)&2147483647\)>>>0(<=|>)2139095040/g,
+    (_, name, operator) => {
+      stats.nanTests++;
+      return operator === ">" ? `(${name}!=${name})` : `(${name}==${name})`;
+    },
+  );
+  let declared = false;
+  const result = transformSync(code, {
+    babelrc: false,
+    configFile: false,
+    sourceType: "module",
+    generatorOpts: { compact: true, comments: true, jsescOption: { minimal: true } },
+    plugins: [
+      () => ({
+        visitor: {
+          VariableDeclaration(path) {
+            // var u=new Float64Array(r) is the last scratch view; alias all three after it.
+            const [only, ...rest] = path.node.declarations;
+            if (
+              declared ||
+              rest.length ||
+              !t.isIdentifier(only.id, { name: "u" }) ||
+              !t.isNewExpression(only.init) ||
+              !t.isIdentifier(only.init.callee, { name: "Float64Array" })
+            )
+              return;
+            declared = true;
+            path.insertAfter(
+              t.variableDeclaration(
+                "var",
+                Object.entries(views).map(([view, alias]) =>
+                  t.variableDeclarator(t.identifier(alias), t.identifier(view)),
+                ),
+              ),
+            );
+          },
+          CallExpression(path) {
+            const { callee, arguments: args } = path.node;
+            if (!t.isIdentifier(callee)) return;
+            if (callee.name === "Q" && args.length === 1) {
+              const fround = initializer(path, "Q");
+              if (
+                !t.isMemberExpression(fround) ||
+                !t.isIdentifier(fround.object, { name: "Math" }) ||
+                !t.isIdentifier(fround.property, { name: "fround" })
+              )
+                return;
+              const [arg] = args;
+              if (
+                t.isIdentifier(arg) &&
+                t.isIdentifier(initializer(path, arg.name), { name: "NaN" })
+              ) {
+                stats.constants++;
+                path.replaceWith(arg);
+                return;
+              }
+              const value = t.isNumericLiteral(arg)
+                ? arg.value
+                : t.isUnaryExpression(arg, { operator: "-" }) && t.isNumericLiteral(arg.argument)
+                  ? -arg.argument.value
+                  : undefined;
+              if (value === undefined) return;
+              const rounded = Math.fround(value);
+              if (Object.is(rounded, -0)) return;
+              stats.constants++;
+              path.replaceWith(
+                rounded < 0
+                  ? t.unaryExpression("-", t.numericLiteral(-rounded))
+                  : t.numericLiteral(rounded),
+              );
+              return;
+            }
+            const helper = helpers[callee.name];
+            if (!helper || args.length !== helper.arity) return;
+            // Only the build's own helper, declared beside the scratch views.
+            const binding = path.scope.getBinding(callee.name);
+            if (
+              !binding?.path.isFunctionDeclaration() ||
+              !["s", "t", "u"].every((view) => binding.scope.hasOwnBinding(view))
+            )
+              return;
+            if (helper.setter && !discarded(path)) return;
+            stats.helpers++;
+            path.replaceWith(helper.inline(args));
+          },
+        },
+      }),
+    ],
+  });
+  if (!declared) throw Error("The Yoga build's scratch views were not found");
+  if (stats.nanTests !== 4 || stats.helpers < 140 || stats.constants < 380)
+    throw Error(`The Yoga build changed shape: ${JSON.stringify(stats)}`);
+  const header = `// Generated by scripts/derive-yoga.mjs from yogaAssembly.mjs; do not edit.
+// The same Yoga 2.0.1 asm.js build with its float-bit helpers inlined and its
+// constant Math.fround calls folded, which Roku's interpreter runs faster.
+// yogaAssemblyInlined.test.ts checks that it lays out trees exactly as the
+// vendored file does.
+`;
+  return { code: header + result.code + "\n", stats };
+}
+
+if (import.meta.main) {
+  const source = readFileSync(resolve(packageRoot, yogaSource), "utf8");
+  const { code, stats } = deriveYoga(source);
+  const target = resolve(packageRoot, yogaDerived);
+  if (process.argv.includes("--check")) {
+    if (readFileSync(target, "utf8") !== code) {
+      console.error(`${yogaDerived} is out of date; run node scripts/derive-yoga.mjs`);
+      process.exitCode = 1;
+    }
+  } else {
+    writeFileSync(target, code);
+    console.log(`Wrote ${yogaDerived}: ${JSON.stringify(stats)}`);
+  }
+}
