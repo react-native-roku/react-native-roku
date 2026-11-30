@@ -281,6 +281,7 @@
     "release:snapshot": "node scripts/release.mjs --pack --snapshot",
     "release:stable": "node scripts/prepare-stable-release.mjs",
     "release:device-evidence": "node scripts/write-device-evidence.mjs",
+    "release:device-record": "node scripts/write-device-record.mjs",
     "prepublishOnly": "pnpm release:check && pnpm check",
     "test:navigation": "python3 benchmarks/navigation/suite.py test",
     "test:benchmarks": "node --test benchmarks/*.test.mjs benchmarks/media/*.test.mjs benchmarks/shelf/*.test.mjs",

@@ -240,7 +240,7 @@ function main() {
         `  ${name.padEnd(25)} ${count} install command${count === 1 ? "" : "s"}: react-native-roku@next -> react-native-roku`,
       );
     console.log(
-      "Not changed: compatibility/registry.json (device status stays pending until a signed device record exists), the device evidence, git.",
+      "Not changed: compatibility/registry.json (module device records are written after the release with pnpm release:device-record), the device evidence, git.",
     );
     console.log(
       `\nNext:\n  1. Review the diff (git diff), then commit it.\n  2. Build the release archive, run the device checks on it and write the evidence:\n     pnpm release:pack, then pnpm release:device-evidence (see docs/maintenance.md#versions-and-releases)\n  3. git tag v${result.version} on the reviewed commit, then pnpm release:check.\n  4. Run release.yml on the tag with the clipping receipt and the device evidence.`,

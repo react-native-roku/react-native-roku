@@ -1,0 +1,6 @@
+{
+  "sha256": "f7da77852d82476cbfcb93a3d25818ed4a3e7a2b2005f0a731897274aa506bd8",
+  "steps": ["results"],
+  "timings": { "results": 1077 },
+  "passed": true
+}

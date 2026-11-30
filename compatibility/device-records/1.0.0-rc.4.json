@@ -1,0 +1,51 @@
+{
+  "schema": "react-native-roku-module-device-record/v1",
+  "version": "1.0.0-rc.4",
+  "sourceCommit": "e0894c2b634d2007e2ec719be1c4a03482be324d",
+  "artifactSha256": "95ec6337e4ceac465d98b1ee45622360ce707467ca5810c7c3f5ecc9ee680a16",
+  "releaseEvidenceSha256": "0912ad979fe21a87812d70469707c9f27c9750e6305dbedc553c37ba3f53a152",
+  "device": {
+    "model": "4850X",
+    "firmware": "16.0.4"
+  },
+  "journeys": [
+    {
+      "id": "adapter-tour",
+      "screen": "adapters",
+      "result": "summary.json",
+      "resultSha256": "3dc395c2a73de89256a33d3af9f45f26df4168bd741f4b5062a028ae942ccbeb",
+      "zipSha256": "230b736cc10a4cb9e4c001c21f89f010ffdabd9d5807b833212de67455bf6c9a",
+      "checks": {
+        "async-storage": "PASS round trip",
+        "netinfo": "FAIL connected null",
+        "device-info": "PASS Ultra",
+        "localize": "PASS en-US US/Eastern",
+        "expo-crypto": "PASS uuid",
+        "expo-secure-store": "PASS round trip",
+        "expo-device": "PASS Ultra",
+        "expo-application": "PASS React Native Roku Hello",
+        "expo-localization": "PASS en",
+        "expo-constants": "PASS 0.1.0",
+        "safe-area": "PASS 0,0,0,0",
+        "fast-image": "PASS loaded"
+      }
+    }
+  ],
+  "modules": {
+    "@react-native-async-storage/async-storage": ["adapter-tour:async-storage"],
+    "react-native-device-info": ["adapter-tour:device-info"],
+    "react-native-localize": ["adapter-tour:localize"],
+    "expo-crypto": ["adapter-tour:expo-crypto"],
+    "expo-secure-store": ["adapter-tour:expo-secure-store"],
+    "expo-device": ["adapter-tour:expo-device"],
+    "expo-application": ["adapter-tour:expo-application"],
+    "expo-localization": ["adapter-tour:expo-localization"],
+    "expo-constants": ["adapter-tour:expo-constants"],
+    "react-native-safe-area-context": ["adapter-tour:safe-area"],
+    "react-native-fast-image": ["adapter-tour:fast-image"]
+  },
+  "failed": {
+    "@react-native-community/netinfo": ["adapter-tour:netinfo FAIL connected null"]
+  },
+  "recordedAt": "2026-11-30T01:50:11.680Z"
+}

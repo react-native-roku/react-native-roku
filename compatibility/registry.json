@@ -2176,7 +2176,8 @@
           "members": ["svgTag"],
           "props": ["children"],
           "openProps": true,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "ClipPath": {
           "members": ["svgTag"],
@@ -2188,7 +2189,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "Defs": {
           "members": ["svgTag"],
@@ -2545,7 +2547,10 @@
       "version": "5.8.1",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["react-native-safe-area-context-subset", "core-ui-catalog-adoption"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "initialWindowMetrics": {
           "members": [],
@@ -2569,7 +2574,8 @@
           "members": [],
           "props": ["children", "initialMetrics"],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "SafeAreaView": {
           "members": [],
@@ -2587,7 +2593,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         }
       }
     },
@@ -2597,14 +2604,17 @@
       "version": "2.2.0",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["react-native-async-storage-async-storage-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "default": {
           "members": ["getItem", "multiGet", "multiRemove", "multiSet", "removeItem", "setItem"],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["settings-storage"]
+          "deviceJourneys": ["settings-storage", "adapter-tour"]
         },
         "getItem": {
           "members": [],
@@ -3012,7 +3022,8 @@
             "testID"
           ],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         }
       }
     },
@@ -3022,13 +3033,17 @@
       "version": "57.0.20",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["expo-constants-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "default": {
           "members": ["appOwnership", "expoConfig", "nativeAppVersion", "nativeBuildVersion"],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         }
       }
     },
@@ -3094,25 +3109,31 @@
       "version": "57.0.4",
       "limitations": "Registry-backed adapter; hardware storage protection is not certified.",
       "contracts": ["expo-secure-store-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "deleteItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "getItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "setItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "WHEN_UNLOCKED_THIS_DEVICE_ONLY": {
           "members": [
@@ -3178,13 +3199,17 @@
       "version": "57.0.3",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["expo-crypto-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "getRandomBytes": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "getRandomBytesAsync": {
           "members": [],
@@ -3196,7 +3221,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         }
       }
     },
@@ -3362,7 +3388,8 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "fetch": {
           "members": [],
@@ -3424,7 +3451,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         }
       }
     },
@@ -3434,7 +3462,10 @@
       "version": "10.11.0",
       "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.",
       "contracts": ["react-native-fast-image-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "default": {
           "members": [
@@ -3447,7 +3478,8 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         }
       }
     },
@@ -4976,7 +5008,10 @@
       "version": "15.0.2",
       "limitations": "Bounded adapter contract: model, Roku OS version, the channel's ID, title and version and Roku's per-channel device ID are real; memory, disk, battery, network addresses and install times answer unknown or -1.",
       "contracts": ["react-native-device-info-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "default": {
           "members": [
@@ -5112,7 +5147,8 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "getAndroidId": {
           "members": [],
@@ -5896,7 +5932,10 @@
       "version": "3.8.0",
       "limitations": "Bounded adapter contract: Roku has one locale; number, clock, unit and currency conventions come from a small table, and an unknown country gives no currency.",
       "contracts": ["react-native-localize-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "default": {
           "members": [
@@ -5946,7 +5985,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "getNumberFormatSettings": {
           "members": [],
@@ -5964,7 +6004,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "openAppLanguageSettings": {
           "members": [],
@@ -6004,13 +6045,17 @@
       "version": "58.0.5",
       "limitations": "Bounded adapter contract: model, Roku OS version and device type TV are real; memory, year class and CPU facts are null and uptime rejects.",
       "contracts": ["expo-device-modules-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "brand": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "designName": {
           "members": [],
@@ -6028,13 +6073,15 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "DeviceType": {
           "members": ["DESKTOP", "PHONE", "TABLET", "TV", "UNKNOWN"],
           "props": [],
           "openProps": false,
-          "status": "supported"
+          "status": "supported",
+          "deviceJourneys": ["adapter-tour"]
         },
         "deviceYearClass": {
           "members": [],
@@ -6106,7 +6153,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "osBuildFingerprint": {
           "members": [],
@@ -6170,7 +6218,10 @@
       "version": "58.1.2",
       "limitations": "Bounded adapter contract: the channel's title, ID and manifest version are real; install times and referrer reject.",
       "contracts": ["expo-device-modules-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "applicationId": {
           "members": [],
@@ -6182,7 +6233,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "ApplicationReleaseType": {
           "members": ["AD_HOC", "APP_STORE", "DEVELOPMENT", "ENTERPRISE", "SIMULATOR", "UNKNOWN"],
@@ -6246,7 +6298,10 @@
       "version": "58.0.5",
       "limitations": "Bounded adapter contract: one locale and one Gregorian calendar from the device's locale, country and time zone, with conventions from a small table.",
       "contracts": ["expo-device-modules-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "CalendarIdentifier": {
           "members": ["GREGORIAN"],
@@ -6264,7 +6319,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "useCalendars": {
           "members": [],
@@ -6477,6 +6533,33 @@
       "evidence": [
         "benchmarks/navigation/results/2026-11-27-solid-parity-climb/README.md",
         "benchmarks/navigation/results/2026-11-27-commit-path/README.md"
+      ],
+      "device": {
+        "model": "Roku Ultra 4850X",
+        "firmware": "16.0.4",
+        "sdk": "2.19.1"
+      }
+    },
+    "adapter-tour": {
+      "summary": "One screen calls twelve library adapters as an app would and shows each result: an AsyncStorage and a SecureStore round trip, NetInfo.fetch connected, device info and expo-device brand and model, react-native-localize and expo-localization locales, expo-crypto UUIDs and random bytes, expo-application's name, expo-constants' app version, safe-area insets and a FastImage onLoad. Two gradients and an SVG are drawn on the same screen; their pixels are not checked.",
+      "screen": "adapters",
+      "checks": {
+        "async-storage": "@react-native-async-storage/async-storage",
+        "netinfo": "@react-native-community/netinfo",
+        "device-info": "react-native-device-info",
+        "localize": "react-native-localize",
+        "expo-crypto": "expo-crypto",
+        "expo-secure-store": "expo-secure-store",
+        "expo-device": "expo-device",
+        "expo-application": "expo-application",
+        "expo-localization": "expo-localization",
+        "expo-constants": "expo-constants",
+        "safe-area": "react-native-safe-area-context",
+        "fast-image": "react-native-fast-image"
+      },
+      "evidence": [
+        "benchmarks/navigation/results/2026-11-29-adapter-tour/README.md",
+        "compatibility/device-records/1.0.0-rc.4.json"
       ],
       "device": {
         "model": "Roku Ultra 4850X",

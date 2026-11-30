@@ -78,10 +78,31 @@ pnpm check:compatibility
 
 An API that ran in a recorded device journey names it in `deviceJourneys`, and
 the top-level `deviceJourneys` map records the device, firmware and the reports
-in the repository. That is evidence of use on one device, not a qualification:
-each module keeps `device: "pending"` until a device record attested to a
-release commit exists. Add a journey only after a run that passed, with its
-report committed.
+in the repository. That is evidence of use on one device, not a qualification.
+Add a journey only after a run that passed, with its report committed.
+
+A module leaves `device: "pending"` only through a module device record: a file
+in `compatibility/device-records/` that names a release, its commit and archive,
+and the result of each check a journey ran on a build of that archive. A
+journey with `checks` (such as `adapter-tour`) maps each result on its screen to
+the modules it covers. After a release, build the journey from the released
+archive, run it, and write the record:
+
+```sh
+node benchmarks/consumers/prepare.mjs react-native-roku-X.tgz build-dir adapters
+node benchmarks/navigation/lab.mjs adapters react build-dir/fixture.zip ROLLBACK.zip run-dir
+pnpm release:device-record --evidence=device.json --archive=react-native-roku-X.tgz \
+  --journey=adapter-tour,build-dir,run-dir
+```
+
+`device.json` is the release's device evidence (`pnpm release:device-evidence`).
+The record is refused unless the archive is the one the evidence names, the
+build came from that archive and the run used the same device. Modules whose
+checks all passed then read `{"release": "X", "record": "compatibility/device-records/X.json"}`;
+a module with a failed check goes back to `"pending"`. `check:compatibility`
+rejects a module whose record is missing, of another release, or does not show
+its checks passing. A record says the module's checks passed on that device
+with that release; it does not cover what the checks do not exercise.
 
 An exported type is not proof of a complete implementation. Partial adapters
 and unsupported placeholders stay marked as such. Host tests cannot prove

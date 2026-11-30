@@ -1,0 +1,20 @@
+{
+  "sha256": "230b736cc10a4cb9e4c001c21f89f010ffdabd9d5807b833212de67455bf6c9a",
+  "steps": ["results"],
+  "checks": {
+    "async-storage": "PASS round trip",
+    "netinfo": "FAIL connected null",
+    "device-info": "PASS Ultra",
+    "localize": "PASS en-US US/Eastern",
+    "expo-crypto": "PASS uuid",
+    "expo-secure-store": "PASS round trip",
+    "expo-device": "PASS Ultra",
+    "expo-application": "PASS React Native Roku Hello",
+    "expo-localization": "PASS en",
+    "expo-constants": "PASS 0.1.0",
+    "safe-area": "PASS 0,0,0,0",
+    "fast-image": "PASS loaded"
+  },
+  "passed": false,
+  "error": "Adapters failed on the device: netinfo (connected null)\n+ actual - expected\n\n+ [\n+   'netinfo (connected null)'\n+ ]\n- []\n"
+}

@@ -39,7 +39,7 @@ const fail = (message) => {
   throw new RokuUserError(message);
 };
 
-function readJson(path, what) {
+export function readJson(path, what) {
   let text;
   try {
     text = readFileSync(path, "utf8");
@@ -100,7 +100,12 @@ function checkSmoke(file, buildDirectory, archiveSha256) {
   };
 }
 
-function checkJourney(spec, archiveSha256) {
+/**
+ * A journey run on a build of the archive that restored the device. It must
+ * have passed unless `requirePassed` is false (a device record keeps the
+ * results of each check, including failed ones).
+ */
+export function checkJourney(spec, archiveSha256, { requirePassed = true } = {}) {
   const [buildDirectory, runDirectory, ...rest] = spec.split(",");
   if (!buildDirectory || !runDirectory || rest.length)
     fail(`Pass each --journey as BUILD_DIR,RUN_DIR; got ${spec}`);
@@ -137,7 +142,7 @@ function checkJourney(spec, archiveSha256) {
         (Number.isInteger(value.rounds) &&
           value.rounds > 0 &&
           value.completedRounds === value.rounds);
-  if (!passed) fail(`${what} did not pass`);
+  if (!passed && requirePassed) fail(`${what} did not pass`);
   return {
     receipt: {
       screen: inputs.screen ?? null,
@@ -146,6 +151,8 @@ function checkJourney(spec, archiveSha256) {
       zipSha256: inputs.zipSha256,
     },
     device: identityOf(`${what} identity.json`, identity),
+    passed,
+    result: value,
   };
 }
 

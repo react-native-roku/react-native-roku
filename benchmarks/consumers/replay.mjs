@@ -13,6 +13,8 @@ const { client, sha256 } = await fixture(zip, receipt, process.env.ROKU_BENCHMAR
 const steps = [];
 // Milliseconds from the key (or the launch) to each state, by step name.
 const timings = {};
+// The adapter tour's result for each check, by name ("PASS …" or "FAIL …").
+let checks;
 let since = Date.now();
 async function expect(name, predicate) {
   const deadline = Date.now() + 12000;
@@ -59,9 +61,15 @@ try {
   } else if (mode === "adapters") {
     // Each library adapter called as an app would; the screen lists results.
     const xml = await expect("results", (xml) => /text="Adapters: \d+\/\d+ passed"/.test(xml));
-    const failed = [...xml.matchAll(/text="([a-z-]+): FAIL ([^"]*)"/g)].map(
-      ([, name, why]) => `${name} (${why})`,
+    checks = Object.fromEntries(
+      [...xml.matchAll(/text="([a-z-]+): ((?:PASS|FAIL)[^"]*)"/g)].map(([, name, result]) => [
+        name,
+        result,
+      ]),
     );
+    const failed = Object.entries(checks)
+      .filter(([, result]) => result.startsWith("FAIL"))
+      .map(([name, result]) => `${name} (${result.slice(5)})`);
     assert.deepEqual(failed, [], "Adapters failed on the device: " + failed.join(", "));
     assert.match(xml, /text="Adapters: 12\/12 passed"/);
     for (const name of ["tour-gradient", "tour-expo-gradient", "tour-svg", "tour-fast-image"])
@@ -133,7 +141,7 @@ try {
   }
   writeFileSync(
     join(output, "summary.json"),
-    JSON.stringify({ sha256, steps, timings, passed: true }),
+    JSON.stringify({ sha256, steps, timings, ...(checks ? { checks } : {}), passed: true }),
     {
       flag: "wx",
     },
@@ -141,7 +149,13 @@ try {
 } catch (error) {
   writeFileSync(
     join(output, "summary.json"),
-    JSON.stringify({ sha256, steps, passed: false, error: error.message }),
+    JSON.stringify({
+      sha256,
+      steps,
+      ...(checks ? { checks } : {}),
+      passed: false,
+      error: error.message,
+    }),
     { flag: "wx" },
   );
   throw error;

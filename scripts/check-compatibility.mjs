@@ -3,6 +3,7 @@ import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
 import { compatibility, discoverAdapterSurface } from "../build/compatibility.mjs";
+import { deviceRecordProblems } from "../build/deviceRecords.mjs";
 const discovered = discoverAdapterSurface(packageRoot);
 const write = process.argv.includes("--write");
 for (const [name, module] of Object.entries(compatibility.modules)) {
@@ -41,13 +42,12 @@ for (const [name, module] of Object.entries(compatibility.modules)) {
       );
     }
   }
-  assert.equal(
-    module.device,
-    "pending",
-    "Device qualification requires a separate attested device record",
-  );
+  // A module is "pending" until a module device record shows every check that
+  // covers it passing on a device with a released archive.
+  const problems = deviceRecordProblems(packageRoot, compatibility, name);
+  assert.deepEqual(problems, [], problems.join("\n"));
   // An API names the device journeys that exercised it. That is evidence of
-  // use on a device, not a qualification: the module stays pending above.
+  // use on a device; only a module device record changes the module's status.
   for (const [apiName, api] of Object.entries(module.exports))
     for (const id of api.deviceJourneys ?? []) {
       assert.ok(compatibility.deviceJourneys?.[id], `${apiName} names unknown journey ${id}`);
@@ -65,6 +65,13 @@ for (const [id, journey] of Object.entries(compatibility.deviceJourneys ?? {})) 
   assert.ok(journey.summary && journey.device?.model && journey.device?.firmware, id);
   assert.ok(journey.evidence?.length, `${id} needs evidence`);
   for (const path of journey.evidence) assert.ok(existsSync(resolve(packageRoot, path)), path);
+  // A journey with checks maps each result on its screen to the modules it covers.
+  if (journey.checks !== undefined) {
+    assert.ok(typeof journey.screen === "string", `${id} with checks names its screen`);
+    for (const [check, covered] of Object.entries(journey.checks))
+      for (const name of [covered].flat())
+        assert.ok(compatibility.modules[name], `${id} maps ${check} to unknown module ${name}`);
+  }
 }
 // The focus presentation prop is stable and its old spelling is a documented
 // deprecated alias: the registry, the source declaration and the stability
@@ -105,5 +112,8 @@ else
       modules: Object.keys(discovered).length,
       apis: Object.values(discovered).reduce((sum, value) => sum + Object.keys(value).length, 0),
       deviceQualified: false,
+      deviceRecords: Object.values(compatibility.modules).filter(
+        (module) => module.device !== "pending",
+      ).length,
     }),
   );

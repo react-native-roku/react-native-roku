@@ -66,11 +66,24 @@ last word matters.
 Device testing covers focus and navigation, images, settings storage, text
 display and the Back and exit behavior (typing was not tested), on one device: a Roku Ultra 4850X, firmware
 16.0.4, Roku OS 16.0.4, 1080p UI, SDK 2.19.1. It does not cover media
-playback, SVG, the router and the other surfaces named below, and it is not a
-per-module qualification: every module in
-[`compatibility/registry.json`](../compatibility/registry.json) keeps
-`device: "pending"`, and the journeys that ran are listed here and per API in
-the registry under `deviceJourneys`. The journeys below ran on builds of
+playback, SVG, the router and the other surfaces named below. The journeys that
+ran are listed here and per API in
+[`compatibility/registry.json`](../compatibility/registry.json) under
+`deviceJourneys`.
+
+Eleven modules have a module device record for 1.0.0-rc.4
+([`compatibility/device-records/1.0.0-rc.4.json`](../compatibility/device-records/1.0.0-rc.4.json)):
+the adapter tour, built from the released rc.4 archive, passed their checks on
+the Ultra. They are AsyncStorage, react-native-device-info,
+react-native-localize, expo-crypto, expo-secure-store, expo-device,
+expo-application, expo-localization, expo-constants,
+react-native-safe-area-context and react-native-fast-image. NetInfo failed
+there (`fetch` resolved before the device reported its network) and stays
+`"pending"`; the fix is in the next release. Every other module is
+`"pending"`. A record covers what the tour checks, not each module's whole API:
+see the [adapter tour](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-adapter-tour/README.md).
+
+The journeys below ran on builds of
 commits from the 0.3.0 development branches, so their reports are not a receipt
 for the release commit. A stable release is published only with a separate
 device evidence record, written by `pnpm release:device-evidence`, that names
