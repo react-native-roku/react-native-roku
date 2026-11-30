@@ -1,5 +1,12 @@
 import type { LayoutRect } from "../../layout/flexLayout";
-import { affineBounds, identityAffine, sceneWorld, type Affine } from "../../layout/affine";
+import {
+  affineBounds,
+  identityAffine,
+  nestedMaskSpace,
+  sceneWorld,
+  type Affine,
+  type NestedMaskSpace,
+} from "../../layout/affine";
 import { labelText, nativeInlineTextLines, nativeNodeFields } from "../../layout/nativeNodeFields";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { surfaceRadii } from "../../graphics/surfaces";
@@ -63,6 +70,18 @@ export const fieldPlanStatistics = {
 const sameWorld = (a: Affine | undefined, b: Affine | undefined) =>
   a === b ||
   (!!a && !!b && a.length === b.length && a.every((value, index) => Object.is(value, b[index])));
+
+/**
+ * Roku places the mask of a MaskGroup nested inside another MaskGroup from
+ * the outermost one's origin, not its own: an unadjusted nested mask lands
+ * as far up and left as the nested group sits inside the outer one, and its
+ * clamped transparent corner hides the lower right of the content (seen on
+ * OS 16, Roku Ultra). A nested mask's offset and size are therefore given in
+ * the outermost mask's space. This keeps each nested mask's last origin in
+ * that space, so a walk that skips it can still move its mask when a node
+ * between the two scrolls or moves.
+ */
+const nestedMaskOrigins = new WeakMap<SceneTreeElement, readonly [number, number]>();
 
 /** Text nodes draw their own text; a walk goes through every other node's children. */
 const childrenWalked = (entry: SceneTreeElement) =>
@@ -202,11 +221,23 @@ export function planFields(
   let lastBackground: SceneFields | undefined;
   // A retained scroll changes world coordinates without changing the
   // descendants' local fields, accessibility relationships or layout.
-  const relocate = (entry: SceneTreeElement, parentWorld: Affine) => {
+  const relocate = (entry: SceneTreeElement, parentWorld: Affine, maskRoot?: Affine) => {
     // A text bitmap's committed fields are shifted by its shadow inset, which
     // the semantic view's bounds do not include.
     const native = (isRasterText(entry) ? previous!.bases : previous!.fields).get(entry)!;
     const world = sceneWorld(parentWorld, native);
+    const origin = entry.type === "maskGroup" ? nestedMaskOrigins.get(entry) : undefined;
+    if (origin && maskRoot) {
+      const space = nestedMaskSpace(maskRoot, world);
+      const offset = native.maskOffset as readonly number[] | undefined;
+      if (space && offset && (space.x !== origin[0] || space.y !== origin[1])) {
+        fields.set(entry, {
+          ...native,
+          maskOffset: [offset[0] + space.x - origin[0], offset[1] + space.y - origin[1]],
+        });
+        nestedMaskOrigins.set(entry, [space.x, space.y]);
+      }
+    }
     // Paint without a placement moves with its parent's native node, but
     // views inside a mask wrapper still move with the ancestor.
     const id = entry.props.layout?.id;
@@ -219,7 +250,9 @@ export function planFields(
       });
     }
     if (!childrenWalked(entry)) return;
-    for (const child of entry.children) if (child.kind === "element") relocate(child, world);
+    const childMaskRoot = entry.type === "maskGroup" ? (maskRoot ?? world) : maskRoot;
+    for (const child of entry.children)
+      if (child.kind === "element") relocate(child, world, childMaskRoot);
   };
   /** Hidden subtrees whose plan this walk keeps, for the next one. */
   const preservedNext = new Map<SceneTreeElement, PreservedSubtree>();
@@ -352,10 +385,11 @@ export function planFields(
     siblingIndex = 0,
     parentVisible = true,
     scrolled = false,
+    maskRoot?: Affine,
   ) => {
     if (visited && !visited.has(entry)) {
       if (hiddenRoots.has(entry)) keepHidden(entry);
-      else if (scrolled) relocate(entry, parentWorld);
+      else if (scrolled) relocate(entry, parentWorld, maskRoot);
       return;
     }
     if (
@@ -500,6 +534,13 @@ export function planFields(
     }
     if (entry.type === "effect" && entry.props.layout?.gradient)
       Object.assign(native, gradientFields(entry.props.layout.gradient, rect.width, rect.height));
+    let nested: NestedMaskSpace | undefined;
+    if (entry.type === "maskGroup") {
+      nested = maskRoot ? nestedMaskSpace(maskRoot, world) : undefined;
+      if (nested) nestedMaskOrigins.set(entry, [nested.x, nested.y]);
+      else if (nestedMaskOrigins.delete(entry) && entry.props.layout?.composedMask)
+        native.maskOffset = [0, 0];
+    }
     if (entry.type === "maskGroup" && parent && entry.props.layout?.composedMask) {
       pass.plan(entry);
       const preparation = acquireMask(
@@ -509,6 +550,7 @@ export function planFields(
         entry.props.layout.radiusStyle!,
         rect,
         native,
+        nested,
       );
       rasters.push(preparation);
       void preparation.catch(() => undefined);
@@ -528,6 +570,15 @@ export function planFields(
           corner === 1 || corner === 2 ? rect.width + 257 : -rect.width - 257,
           corner === 2 || corner === 3 ? rect.height + 257 : -rect.height - 257,
         ];
+      if (nested) {
+        const size = native.maskSize as number[],
+          offset = native.maskOffset as number[];
+        native.maskSize = [size[0] * nested.scaleX, size[1] * nested.scaleY];
+        native.maskOffset = [
+          nested.x + offset[0] * nested.scaleX,
+          nested.y + offset[1] * nested.scaleY,
+        ];
+      }
     }
     if (entry.props.layout?.maskReadiness != null)
       native.visible = entry.props.layout.maskReadiness === true;
@@ -608,6 +659,7 @@ export function planFields(
             index,
             visible,
             scrolled || moved || !!incremental?.scrollChanges.has(entry),
+            entry.type === "maskGroup" ? (maskRoot ?? world) : maskRoot,
           );
   };
   for (const [index, entry] of tree.entries())

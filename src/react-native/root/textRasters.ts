@@ -1,3 +1,4 @@
+import type { NestedMaskSpace } from "../../layout/affine";
 import type { LayoutRect, LayoutStyle } from "../../layout/flexLayout";
 import { inlineTextRuns } from "../../layout/inlineText";
 import { layoutText } from "../../layout/textLayout";
@@ -229,6 +230,7 @@ export function acquireMask(
   radiusStyle: LayoutStyle,
   rect: LayoutRect,
   native: Record<string, SceneValue>,
+  nested?: NestedMaskSpace,
 ): Promise<void> {
   const provider = options.textRaster;
   if (!provider?.acquirePixels)
@@ -240,6 +242,10 @@ export function acquireMask(
   return provider.acquirePixels(mask).then((lease) => {
     if (!pass.accept(entry, lease)) return;
     native.maskUri = lease.image.uri;
-    native.maskSize = [rect.width, rect.height];
+    // A nested mask is placed in the outermost mask's space (see fieldWalk).
+    native.maskSize = nested
+      ? [rect.width * nested.scaleX, rect.height * nested.scaleY]
+      : [rect.width, rect.height];
+    if (nested) native.maskOffset = [nested.x, nested.y];
   });
 }

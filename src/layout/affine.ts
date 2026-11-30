@@ -87,3 +87,32 @@ export function inverseAffine(matrix: Affine): Affine | null {
     (b * x - a * y) / determinant,
   ];
 }
+
+/** Where a nested mask sits in the outermost mask's space, when that is a translation and scale. */
+export interface NestedMaskSpace {
+  readonly x: number;
+  readonly y: number;
+  readonly scaleX: number;
+  readonly scaleY: number;
+}
+
+/**
+ * The transform from `root`'s local space to `world`'s, as a translation and
+ * scale. Undefined when it rotates or shears, or `root` is singular.
+ */
+export function nestedMaskSpace(root: Affine, world: Affine): NestedMaskSpace | undefined {
+  const [a, b, c, d, e, f] = root;
+  const determinant = a * d - b * c;
+  if (!determinant) return undefined;
+  const inverse: Affine = [
+    d / determinant,
+    -b / determinant,
+    -c / determinant,
+    a / determinant,
+    (c * f - d * e) / determinant,
+    (b * e - a * f) / determinant,
+  ];
+  const relative = multiplyAffine(inverse, world);
+  if (Math.abs(relative[1]) > 1e-9 || Math.abs(relative[2]) > 1e-9) return undefined;
+  return { x: relative[4], y: relative[5], scaleX: relative[0], scaleY: relative[3] };
+}

@@ -3,6 +3,7 @@ import { FontResources, type FontResourcesOptions } from "../layout/FontResource
 import { RecordingSceneGraph, type RecordedSceneNode } from "./RecordingSceneGraph";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { encodeBase64 } from "../services/base64";
+import { identityAffine, multiplyAffine, sceneAffine, type Affine } from "../layout/affine";
 import type { TextMetricProvider } from "../layout/textLayout";
 export { createCanvasTextEntry, type CanvasTextEntryPort } from "./CanvasTextEntry";
 export { createCanvasFontRegistry } from "./CanvasResources";
@@ -184,9 +185,24 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
   draw() {
     const ctx = this.context;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    const visit = (node: RecordedSceneNode, ctx = this.context) => {
+    // Like a Roku, a MaskGroup nested in another one places its mask in the
+    // outermost one's space; `fromMaskRoot` maps that space to this node's.
+    const visit = (node: RecordedSceneNode, ctx = this.context, fromMaskRoot?: Affine) => {
       const fields = node.fields;
       if (fields.visible === false) return;
+      const here = fromMaskRoot && multiplyAffine(fromMaskRoot, sceneAffine(fields));
+      const childMaskRoot = node.type === "maskGroup" ? (here ?? identityAffine) : here;
+      // The mask rectangle in this node's own space.
+      const maskRect = (offset: readonly number[], size: readonly number[]) => {
+        if (!here) return { x: offset[0], y: offset[1], width: size[0], height: size[1] };
+        const [a, , , d, e, f] = here;
+        return {
+          x: (offset[0] - e) / a,
+          y: (offset[1] - f) / d,
+          width: size[0] / a,
+          height: size[1] / d,
+        };
+      };
       ctx.save();
       const translation = fields.translation as number[] | undefined,
         scale = fields.scale as number[] | undefined,
@@ -208,8 +224,12 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
         fields.maskUri &&
         (fields.maskSize as number[] | undefined)?.[0]
       ) {
-        const size = fields.maskSize as number[],
-          offset = fields.maskOffset as number[],
+        const placed = maskRect(
+            (fields.maskOffset as number[] | undefined) ?? [0, 0],
+            fields.maskSize as number[],
+          ),
+          size = [placed.width, placed.height],
+          offset = [placed.x, placed.y],
           radius = (size[0] * 256) / 257;
         const corner = /corner-(\d)\.png$/.exec(String(fields.maskUri));
         if (!corner) {
@@ -218,18 +238,19 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
             const surface = this.factory.canvas(image.naturalWidth, image.naturalHeight);
             const layer = surface.getContext("2d")!;
             layer.scale(image.naturalWidth / size[0], image.naturalHeight / size[1]);
-            for (const child of node.children) visit(child, layer);
+            layer.translate(-offset[0], -offset[1]);
+            for (const child of node.children) visit(child, layer, childMaskRoot);
             layer.globalCompositeOperation = "destination-in";
-            layer.drawImage(image, 0, 0, size[0], size[1]);
-            ctx.drawImage(surface, 0, 0, size[0], size[1]);
+            layer.drawImage(image, offset[0], offset[1], size[0], size[1]);
+            ctx.drawImage(surface, offset[0], offset[1], size[0], size[1]);
           }
           ctx.restore();
           return;
         }
         const index = Number(corner[1]),
           extent = 100_000,
-          left = index === 1 || index === 2 ? -extent : 0,
-          top = index === 2 || index === 3 ? -extent : 0;
+          left = index === 1 || index === 2 ? -extent : here ? offset[0] : 0,
+          top = index === 2 || index === 3 ? -extent : here ? offset[1] : 0;
         const right = index === 1 || index === 2 ? offset[0] + radius : extent,
           bottom = index === 2 || index === 3 ? offset[1] + radius : extent;
         const radii = [0, 0, 0, 0];
@@ -408,7 +429,7 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
             ctx.fillText(line, x, index * (height + Number(fields.lineSpacing ?? 0))),
           );
       }
-      for (const child of node.children) visit(child, ctx);
+      for (const child of node.children) visit(child, ctx, childMaskRoot);
       ctx.restore();
     };
     for (const node of this.root.children) visit(node);

@@ -46,6 +46,19 @@
   `uri`, `loadDisplayMode`, `maskUri`, `maskSize`, `maskOffset` or `text`,
   which the device rejects as `Transaction error TypeMismatch ... propName=uri`;
   they are cleared to their typed defaults.
+- Rounded clipping inside rounded clipping (a View with `overflow: "hidden"`
+  and a border radius inside another one, like an avatar in a rounded card).
+  A Roku places the mask of a `MaskGroup` nested in another one from the
+  outermost one's origin, not its own, so the inner mask landed as far up
+  and left as the inner View sits inside the outer one: its content was
+  unclipped at three corners and cut away at the fourth, showing what was
+  behind. Nested masks are now placed in the outermost mask's space, for
+  composed and corner masks, and move with a scroll between the two. Seen
+  and fixed on a Roku Ultra (OS 16). The canvas preview now places nested
+  masks the way a Roku does. A nested mask rotated relative to the outer one
+  stays in its own space. A render-thread scroll between two masks moves the
+  inner one when JavaScript next commits.
+
 - The focus router no longer leaves the app without a remote: when the focused
   node's subtree is replaced (a render error view, its Reload) or focus falls
   to the Scene, it takes focus back, unless a dialog (the keyboard) has it, and
