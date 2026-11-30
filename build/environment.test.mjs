@@ -86,7 +86,10 @@ test("supported toolchain rejects older/new-major Node and manifests use one flo
   for (const version of ["24.18.1", "24.19.0", "24.18.2"])
     assert.equal(supportedNode(version), true, version);
   const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
-  assert.equal(manifest.engines.node, `>=${toolchain.node.minimum} <25`);
+  // Newer Node majors install and run with a warning; the Roku SDK needs Node 24 or later.
+  assert.equal(manifest.engines.node, `>=${toolchain.node.minimum}`);
+  // Apps use npm, Yarn, pnpm or Bun; only this repository pins pnpm.
+  assert.equal(manifest.engines.pnpm, undefined);
   assert.equal(
     readFileSync(new URL("../.node-version", import.meta.url), "utf8").trim(),
     toolchain.node.minimum,

@@ -59,7 +59,7 @@ async function main(args) {
     );
   else if (!supportedNode())
     throw new RokuUserError(
-      `Use Node >=${toolchain.node.minimum} <25 before running react-native-roku (found ${process.versions.node}).`,
+      `Use Node ${toolchain.node.minimum} or later before running react-native-roku (found ${process.versions.node}).`,
     );
   const [command, ...rest] = args;
   if (!command || isHelp(command)) {

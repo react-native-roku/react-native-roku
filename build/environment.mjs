@@ -169,7 +169,7 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
     if (newerNode())
       return `Node ${process.versions.node} is newer than the tested Node ${toolchain.node.minimum}; if a build fails, try Node ${toolchain.node.major}`;
     if (!supportedNode())
-      throw Error(`Use Node >=${toolchain.node.minimum} <25; found ${process.versions.node}`);
+      throw Error(`Use Node ${toolchain.node.minimum} or later; found ${process.versions.node}`);
   });
   check("host OS", () => {
     if (!["darwin", "linux"].includes(process.platform))

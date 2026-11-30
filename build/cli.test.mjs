@@ -16,6 +16,20 @@ import { resolve } from "node:path";
 import { packageRoot } from "./index.mjs";
 import { toolchain } from "./environment.mjs";
 const cli = resolve(packageRoot, "bin/react-native-roku.mjs");
+/** Runs Node with the CLI. On a Node newer than the tested one the CLI warns on
+ * its first line; these assertions concern what follows. */
+const nodeCli = (...args) => {
+  const result = spawnSync(process.execPath, ...args);
+  return typeof result.stderr === "string"
+    ? {
+        ...result,
+        stderr: result.stderr.replace(
+          /^Warning: Node \S+ is newer than the tested Node[^\n]*\n/,
+          "",
+        ),
+      }
+    : result;
+};
 test("Metro initialization selects its optional cohort and rejects invalid flags before mutation", () => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-init-metro-"));
   try {
@@ -132,7 +146,7 @@ test("an installed CLI copies the starter and skips generated starter directorie
 });
 
 const run = (args, options = {}) => {
-  const result = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", ...options });
+  const result = nodeCli([cli, ...args], { encoding: "utf8", ...options });
   return { ...result, output: `${result.stdout}${result.stderr}` };
 };
 test("help and version flags print usage or the version without creating anything", (t) => {
@@ -263,7 +277,7 @@ test("doctor prints one line per check in a terminal and JSON through a pipe", (
   assert.match(terminal.stdout, /^✓ Node$/m);
   assert.match(terminal.stdout, /^✗ configuration and entry$/m);
   assert.match(terminal.stdout, /Doctor failed \d+ of \d+ checks; fix the items marked ✗\.$/m);
-  const piped = spawnSync(process.execPath, [cli, "doctor"], { cwd: root, encoding: "utf8" });
+  const piped = nodeCli([cli, "doctor"], { cwd: root, encoding: "utf8" });
   assert.equal(piped.status, 1);
   assert.equal(JSON.parse(piped.stdout).status, "failed");
 });
@@ -273,12 +287,12 @@ test("ROKU_JSON keeps JSON in a terminal, and doctor outside an app reports JSON
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const tty =
     '--import=data:text/javascript,Object.defineProperty(process.stdout,"isTTY",{value:true})';
-  const outside = spawnSync(process.execPath, [cli, "doctor"], { cwd: root, encoding: "utf8" });
+  const outside = nodeCli([cli, "doctor"], { cwd: root, encoding: "utf8" });
   assert.equal(outside.status, 1);
   const report = JSON.parse(outside.stdout);
   assert.equal(report.status, "failed");
   assert.match(report.checks[0].message, /no roku.config.json or package.json/);
-  const terminal = spawnSync(process.execPath, [tty, cli, "doctor"], {
+  const terminal = nodeCli([tty, cli, "doctor"], {
     cwd: root,
     encoding: "utf8",
   });
@@ -286,7 +300,7 @@ test("ROKU_JSON keeps JSON in a terminal, and doctor outside an app reports JSON
   assert.match(terminal.stderr, /^Error: There is no roku.config.json or package.json/m);
   writeFileSync(resolve(root, "package.json"), "{}");
   writeFileSync(resolve(root, "roku.config.json"), "{}");
-  const forced = spawnSync(process.execPath, [tty, cli, "doctor"], {
+  const forced = nodeCli([tty, cli, "doctor"], {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, ROKU_JSON: "1" },
