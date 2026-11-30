@@ -39,7 +39,9 @@
   `useFonts` and `loadAsync` report fonts listed in `roku.config.json` as
   loaded, and fail with the `fonts.assets` change for any other name instead
   of leaving an app waiting on a font that never arrives. Before, importing
-  `expo-font` failed on its native module.
+  `expo-font` failed on its native module. The build also warns about a
+  literal `useFonts` or `loadAsync` name that `roku.config.json` does not
+  package, with the `fonts.assets` line to add.
 - An `expo-splash-screen` adapter, and Expo Router's `SplashScreen` no longer
   rejects: `preventAutoHideAsync` holds Roku's `AppLaunchComplete` beacon
   past the first screen until `hideAsync` or `hide`, so Roku records the

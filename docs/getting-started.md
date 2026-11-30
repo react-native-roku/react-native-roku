@@ -640,7 +640,8 @@ as a location history without file-based routes (see
 - **Fonts are packaged when the channel is built.** List each font file your
   `useFonts` or `loadAsync` call names under `fonts.assets` in
   `roku.config.json`, with the same name. `useFonts` then reports them loaded;
-  a name that is missing fails with the change to make.
+  a name that is missing fails with the change to make, and the build warns
+  about literal `useFonts`/`loadAsync` names it cannot find there.
 - **The splash screen holds the launch beacon.** `SplashScreen.preventAutoHideAsync()`
   keeps Roku from recording the launch as complete until
   `SplashScreen.hideAsync()`; Roku draws its own splash, not yours (see

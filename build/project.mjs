@@ -26,6 +26,7 @@ import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
 import { readAppModules } from "./appModules.mjs";
+import { fontRequestWarnings } from "./fontRequests.mjs";
 import { isRokuDeviceHost } from "./device.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
 import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
@@ -607,6 +608,7 @@ export async function prepareRokuProject(
     warnings: [
       ...frontendWarnings,
       ...findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
+      ...fontRequestWarnings(imageMetafile, root, config.fonts),
     ],
     ...(refreshGraph ? { refreshGraph } : {}),
   };
