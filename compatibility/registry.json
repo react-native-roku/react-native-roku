@@ -505,8 +505,8 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Build the choices with Modal and Pressable. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "No-op. Methods do nothing and warn once with C32_PLATFORM_API; no option is chosen. Android has no module to call either. An option dialog like Alert is a follow-up."
         },
         "ActivityIndicator": {
           "members": [],
@@ -663,22 +663,22 @@
           "members": ["getString", "setString"],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Roku has no clipboard. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "No-op. Roku has no clipboard: getString resolves an empty string and setString drops the text, with one C32_PLATFORM_API warning."
         },
         "codegenNativeCommands": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C03_NATIVE_COMPONENT: Needs a native view manager; the Roku host has none. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "Gives commands that do nothing, with one C03_NATIVE_COMPONENT warning per command."
         },
         "codegenNativeComponent": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C03_NATIVE_COMPONENT: Needs a native view manager; the Roku host has none. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "Gives a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it."
         },
         "DeviceEventEmitter": {
           "members": ["addListener", "emit", "listenerCount", "listeners", "removeAllListeners"],
@@ -715,17 +715,17 @@
         },
         "DrawerLayoutAndroid": {
           "members": [],
-          "props": [],
+          "props": ["children", "style"],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Build the drawer with View, Pressable and TVFocusGuideView. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
         },
         "DynamicColorIOS": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C05_PLATFORM_COLOR: Platform colors do not exist on Roku; same contract as PlatformColor. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "Gives its light color, with one C05_PLATFORM_COLOR warning; there is no dark variant."
         },
         "Easing": {
           "members": [
@@ -1075,10 +1075,10 @@
         },
         "InputAccessoryView": {
           "members": [],
-          "props": [],
+          "props": ["children", "nativeID"],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Roku shows its own keyboard dialog for TextInput. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "No-op. Draws nothing and warns once with C32_PLATFORM_API; Roku shows its own keyboard dialog for TextInput."
         },
         "InteractionManager": {
           "members": ["clearInteractionHandle", "createInteractionHandle", "runAfterInteractions"],
@@ -1259,8 +1259,8 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C03_NATIVE_COMPONENT: Needs native view configs; the Roku host has none. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "get and getWithFallback_DEPRECATED give a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it; setRuntimeConfigProvider does nothing and unstable_hasStaticViewConfig is false."
         },
         "NativeDialogManagerAndroid": {
           "members": [],
@@ -1285,8 +1285,8 @@
           "members": ["abortRequest", "addListener", "clearCookies", "sendRequest"],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: It is internal to React Native; use fetch. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "abortRequest, addListener and clearCookies are inert and warn once with C32_PLATFORM_API; sendRequest still throws C32_PLATFORM_API, because a request through it would never answer. Use fetch."
         },
         "PanResponder": {
           "members": ["create"],
@@ -1306,8 +1306,8 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Roku has no runtime permissions. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "check resolves false, request resolves \"denied\" and requestMultiple resolves {}, as React Native does off Android, with one C32_PLATFORM_API warning. The constants are React Native's."
         },
         "PixelRatio": {
           "members": ["get", "getFontScale", "getPixelSizeForLayoutSize", "roundToNearestPixel"],
@@ -1334,8 +1334,8 @@
         "PlatformColor": {
           "members": [],
           "props": [
-            "__@iterator@208",
-            "__@unscopables@462",
+            "__@iterator@212",
+            "__@unscopables@518",
             "at",
             "concat",
             "copyWithin",
@@ -1371,8 +1371,8 @@
             "values"
           ],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Roku has no platform colors; calling PlatformColor throws C05_PLATFORM_COLOR. Use a color string or number."
+          "status": "partial",
+          "limitations": "Draws as transparent with one C05_PLATFORM_COLOR warning; processColor gives undefined for it."
         },
         "Pressable": {
           "members": [],
@@ -1459,10 +1459,10 @@
         },
         "ProgressBarAndroid": {
           "members": [],
-          "props": [],
+          "props": ["color", "indeterminate", "style"],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Use ActivityIndicator. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
         },
         "PushNotificationIOS": {
           "members": [
@@ -1487,8 +1487,8 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Roku channels have no push notifications. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "No-op. Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
         },
         "ReactNativeVersion": {
           "members": ["getVersionString", "major", "minor", "patch", "prerelease"],
@@ -1508,8 +1508,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C03_NATIVE_MODULE: Needs a native caller; the Roku host has none. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "No-op. Nothing on Roku calls a registered JavaScript module, so registering one does nothing and warns once with C03_NATIVE_MODULE."
         },
         "requireNativeComponent": {
           "members": [],
@@ -1705,11 +1705,11 @@
           "members": ["clearWatch", "get", "set", "watchKeys"],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Use AsyncStorage. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "No-op. get gives null, set and clearWatch do nothing and watchKeys gives -1, as React Native's Settings does on Android, with one C32_PLATFORM_API warning. Use AsyncStorage."
         },
         "Share": {
-          "members": ["share"],
+          "members": ["dismissedAction", "share", "sharedAction"],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -1963,15 +1963,15 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Show the message with Alert or draw it yourself. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "No-op. show, showWithGravity and showWithGravityAndOffset show nothing and warn once with C32_PLATFORM_API, as on iOS. A toast overlay is a follow-up. The constants are React Native's."
         },
         "Touchable": {
           "members": ["Mixin", "renderDebugView"],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Removed from React Native's public API in 0.88; use Pressable. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "No-op. Mixin is empty and renderDebugView draws nothing, with one C32_PLATFORM_API warning; React Native removed it in 0.88."
         },
         "TouchableHighlight": {
           "members": [],
@@ -2051,9 +2051,9 @@
             "canUseNativeForeground"
           ],
           "props": [],
-          "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Use Pressable or TouchableOpacity. Importing it works; using it fails."
+          "openProps": true,
+          "status": "partial",
+          "limitations": "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
         },
         "TouchableOpacity": {
           "members": [],
@@ -2375,7 +2375,7 @@
           "props": [],
           "openProps": false,
           "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it fails."
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it throws because a made-up answer would make the app act wrongly."
         },
         "unstable_DEFAULT_INITIAL_NUM_TO_RENDER": {
           "members": [
@@ -2394,64 +2394,64 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; keep a ref to the ScrollView. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "Finds no scroll parent and gives null, with one C32_PLATFORM_API warning."
         },
         "unstable_NativeText": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use Text. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "The Text Roku draws, as an alias."
         },
         "unstable_NativeView": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use View. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "The View Roku draws, as an alias."
         },
         "unstable_TextAncestorContext": {
-          "members": [],
+          "members": ["Consumer", "Provider"],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; nothing reads it on Roku. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "The context Text provides to nested Text."
         },
         "unstable_VirtualArray": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use an array and FlatList. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "A read-only view of an array-like with at and size."
         },
         "unstable_VirtualColumn": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "Draws its children in a View, with one C32_PLATFORM_API warning. Use FlatList for long content."
         },
         "unstable_VirtualColumnGenerator": {
           "members": ["initial", "next"],
           "props": [],
           "openProps": false,
           "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it fails."
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it throws because a made-up answer would make the app act wrongly."
         },
         "unstable_VirtualRow": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use a horizontal FlatList. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "Draws its children in a row View, with one C32_PLATFORM_API warning. Use a horizontal FlatList."
         },
         "unstable_VirtualView": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it fails."
+          "status": "partial",
+          "limitations": "Draws its children in a View, with one C32_PLATFORM_API warning. Use FlatList for long content."
         },
         "useAnimatedColor": {
           "members": [],
@@ -2484,7 +2484,7 @@
           "props": [],
           "openProps": false,
           "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Internal to React Native; use Pressable. Importing it works; using it fails."
+          "limitations": "Throws C32_PLATFORM_API: Internal to React Native; use Pressable. Importing it works; using it throws because a made-up answer would make the app act wrongly."
         },
         "useTVEventHandler": {
           "members": [],
@@ -3767,7 +3767,7 @@
       "adapter": "react-native-roku/expo-font",
       "source": "src/services/expoFont.ts",
       "version": "57.0.1",
-      "limitations": "Bounded adapter contract: fonts are packaged at build time from roku.config.json \"fonts\"; useFonts and loadAsync check that each family was packaged and do not read the font files; unloading keeps them; renderToImageAsync rejects.",
+      "limitations": "Bounded adapter contract: fonts are packaged at build time from roku.config.json \"fonts\"; useFonts and loadAsync say once in development when a family was not packaged, still succeed, and do not read the font files; unloading keeps them; renderToImageAsync rejects.",
       "contracts": ["expo-font-subset"],
       "device": {
         "release": "1.0.0-rc.5",
@@ -3836,7 +3836,7 @@
       "adapter": "react-native-roku/expo-asset",
       "source": "src/services/expoAsset.ts",
       "version": "57.0.10",
-      "limitations": "A channel's assets are packaged with it: every asset is already downloaded and downloadAsync fetches nothing; numeric Metro asset IDs fail as Image's do.",
+      "limitations": "A channel's assets are packaged with it: every asset is already downloaded and downloadAsync fetches nothing; numeric Metro asset IDs draw nothing in Image and make fromModule throw.",
       "contracts": ["expo-asset-subset"],
       "device": {
         "release": "1.0.0-rc.5",
@@ -4014,7 +4014,7 @@
       "adapter": "react-native-roku/expo-web-browser",
       "source": "src/services/expoWebBrowser.ts",
       "version": "57.0.3",
-      "limitations": "A Roku has no web browser: openBrowserAsync and openAuthSessionAsync reject with C21_WEB_BROWSER; use a device code flow to sign in.",
+      "limitations": "A Roku has no web browser: openBrowserAsync resolves cancel with one development warning and openAuthSessionAsync rejects with C21_WEB_BROWSER; use a device code flow to sign in.",
       "contracts": ["expo-web-browser-subset"],
       "device": {
         "release": "1.0.0-rc.5",
@@ -4461,7 +4461,7 @@
       "adapter": "react-native-roku/fast-image",
       "source": "src/react-native/fastImage.ts",
       "version": "10.11.0",
-      "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.",
+      "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers are dropped like Image's, and the caches belong to Roku.",
       "contracts": ["react-native-fast-image-subset"],
       "device": {
         "release": "1.0.0-rc.5",
@@ -4488,7 +4488,7 @@
       "adapter": "react-native-roku/flash-list",
       "source": "src/react-native/shopifyFlashList.ts",
       "version": "2.3.2",
-      "limitations": "FlashList 2 needs React Native's new architecture; this draws it with the windowed FlatList. Recycling hints (drawDistance, getItemType, overrideItemLayout, recycle pools) are ignored, masonry throws, and the benchmark helpers and some ref methods are not provided.",
+      "limitations": "FlashList 2 needs React Native's new architecture; this draws it with the windowed FlatList. Recycling hints (drawDistance, getItemType, overrideItemLayout, recycle pools) are ignored, masonry draws a grid with one development warning, and the benchmark helpers and some ref methods are not provided.",
       "contracts": ["shopify-flash-list-subset"],
       "device": {
         "release": "1.0.0-rc.5",
@@ -4744,7 +4744,7 @@
       "adapter": "react-native-roku/fast-image",
       "source": "src/react-native/fastImage.ts",
       "version": "8.13.0",
-      "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.",
+      "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers are dropped like Image's, and the caches belong to Roku.",
       "contracts": ["react-native-fast-image-subset"],
       "device": {
         "release": "1.0.0-rc.5",
@@ -7483,7 +7483,7 @@
       "adapter": "react-native-roku/expo-application",
       "source": "src/services/expoApplication.ts",
       "version": "58.1.2",
-      "limitations": "Bounded adapter contract: the channel's title, ID and manifest version are real; install times and referrer reject.",
+      "limitations": "Bounded adapter contract: the channel's title, ID and manifest version are real; install times reject and the Android-only referrer and ID are empty strings.",
       "contracts": ["expo-device-modules-subset"],
       "device": {
         "release": "1.0.0-rc.5",

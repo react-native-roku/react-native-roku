@@ -6,7 +6,8 @@
 //   supported     implemented and covered by the named tests
 //   partial       implemented with the listed limitations
 //   no-op         accepted and ignored on purpose (the limitation says why)
-//   unsupported   fails with the named error code
+//   unsupported   fails with the named error code, only where a made-up answer
+//                 would make the app act wrongly (docs/failure-policy.md)
 //   unclassified  not reviewed yet
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -170,8 +171,10 @@ export function seedLedger({ surface, registryModule, previous, root }) {
       statuses: {
         supported: "implemented and covered by the named tests",
         partial: "implemented with the listed limitations",
-        "no-op": "accepted and ignored on purpose; the limitation says why",
-        unsupported: "fails with the named error code",
+        "no-op":
+          "accepted and ignored on purpose, with one development warning where it is an API from another platform; the limitation says why",
+        unsupported:
+          "fails with the named error code, only where a made-up answer would make the app act wrongly (docs/failure-policy.md)",
         unclassified: "not reviewed yet",
       },
       seeding:

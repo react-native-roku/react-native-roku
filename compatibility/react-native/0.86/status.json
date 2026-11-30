@@ -8,8 +8,8 @@
     "statuses": {
       "supported": "implemented and covered by the named tests",
       "partial": "implemented with the listed limitations",
-      "no-op": "accepted and ignored on purpose; the limitation says why",
-      "unsupported": "fails with the named error code",
+      "no-op": "accepted and ignored on purpose, with one development warning where it is an API from another platform; the limitation says why",
+      "unsupported": "fails with the named error code, only where a made-up answer would make the app act wrongly (docs/failure-policy.md)",
       "unclassified": "not reviewed yet"
     },
     "seeding": "Entries marked seed: registry come from compatibility/registry.json (module react-native); nothing is marked supported without a reviewed record. The 48 exports that were unclassified in the first ledger were classified in one pass, each with the test that shows it; their props and members carry the export's status, except values that work on an otherwise unsupported module (ToastAndroid.SHORT and the like), which are supported."
@@ -84,26 +84,34 @@
       }
     },
     "ActionSheetIOS": {
-      "status": "unsupported",
+      "status": "no-op",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "members": {
         "dismissActionSheet": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Methods do nothing and warn once with C32_PLATFORM_API; no option is chosen. Android has no module to call either. An option dialog like Alert is a follow-up."
+          ]
         },
         "showActionSheetWithOptions": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Methods do nothing and warn once with C32_PLATFORM_API; no option is chosen. Android has no module to call either. An option dialog like Alert is a follow-up."
+          ]
         },
         "showShareActionSheetWithOptions": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Methods do nothing and warn once with C32_PLATFORM_API; no option is chosen. Android has no module to call either. An option dialog like Alert is a follow-up."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "Methods do nothing and warn once with C32_PLATFORM_API; no option is chosen. Android has no module to call either. An option dialog like Alert is a follow-up."
+      ]
     },
     "ActivityIndicator": {
       "status": "partial",
@@ -1095,21 +1103,27 @@
       }
     },
     "Clipboard": {
-      "status": "unsupported",
+      "status": "no-op",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "members": {
         "getString": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Roku has no clipboard: getString resolves an empty string and setString drops the text, with one C32_PLATFORM_API warning."
+          ]
         },
         "setString": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Roku has no clipboard: getString resolves an empty string and setString drops the text, with one C32_PLATFORM_API warning."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "Roku has no clipboard: getString resolves an empty string and setString drops the text, with one C32_PLATFORM_API warning."
+      ]
     },
     "DevMenu": {
       "status": "no-op",
@@ -1239,723 +1253,1009 @@
       }
     },
     "DrawerLayoutAndroid": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "props": {
         "accessibilityActions": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityElementsHidden": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityHint": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityIgnoresInvertColors": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityLabel": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityLabelledBy": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityLanguage": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityLargeContentTitle": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityLiveRegion": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityRespondsToUserInteraction": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityRole": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityShowsLargeContentViewer": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityState": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityValue": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessibilityViewIsModal": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "accessible": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-busy": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-checked": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-disabled": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-expanded": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-hidden": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-label": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-labelledby": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-live": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-modal": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-selected": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-valuemax": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-valuemin": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-valuenow": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "aria-valuetext": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "children": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "collapsable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "collapsableChildren": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "drawerBackgroundColor": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "drawerLockMode": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "drawerPosition": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "drawerWidth": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "experimental_accessibilityOrder": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "focusable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "hasTVPreferredFocus": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "hitSlop": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "id": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "importantForAccessibility": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "keyboardDismissMode": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "nativeBackgroundAndroid": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "nativeForegroundAndroid": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "nativeID": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "needsOffscreenAlphaCompositing": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "nextFocusDown": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "nextFocusForward": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "nextFocusLeft": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "nextFocusRight": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "nextFocusUp": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onAccessibilityAction": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onAccessibilityEscape": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onAccessibilityTap": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onBlur": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onBlurCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onClick": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onClickCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onDrawerClose": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onDrawerOpen": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onDrawerSlide": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onDrawerStateChanged": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onFocus": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onFocusCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onGotPointerCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onGotPointerCaptureCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onKeyDown": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onKeyDownCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onKeyUp": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onKeyUpCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onLayout": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onLostPointerCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onLostPointerCaptureCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onMagicTap": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onMouseEnter": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onMouseLeave": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onMoveShouldSetResponder": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onMoveShouldSetResponderCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerCancel": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerCancelCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerDown": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerDownCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerEnter": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerEnterCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerLeave": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerLeaveCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerMove": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerMoveCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerOut": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerOutCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerOver": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerOverCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerUp": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPointerUpCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPressIn": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onPressOut": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onResponderEnd": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onResponderGrant": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onResponderMove": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onResponderReject": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onResponderRelease": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onResponderStart": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onResponderTerminate": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onResponderTerminationRequest": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onStartShouldSetResponder": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onStartShouldSetResponderCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onTouchCancel": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onTouchCancelCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onTouchEnd": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onTouchEndCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onTouchMove": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onTouchMoveCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onTouchStart": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "onTouchStartCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "pointerEvents": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "removeClippedSubviews": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "renderNavigationView": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "renderToHardwareTextureAndroid": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "role": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "screenReaderFocusable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "scrollSnapAlign": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "scrollSnapOffset": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "shouldRasterizeIOS": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "statusBarBackgroundColor": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "style": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "tabIndex": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "testID": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "tvFocusable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "tvParallaxProperties": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         }
       },
       "instanceMembers": {
         "blur": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "closeDrawer": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "focus": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "measure": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "measureInWindow": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "measureLayout": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "openDrawer": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "render": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "requestTVFocus": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         },
         "setNativeProps": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
+      ]
     },
     "DynamicColorIOS": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C05_PLATFORM_COLOR"
+      "limitations": [
+        "Gives its light color, with one C05_PLATFORM_COLOR warning; there is no dark variant."
+      ]
     },
     "Easing": {
       "status": "partial",
@@ -4251,31 +4551,41 @@
       }
     },
     "InputAccessoryView": {
-      "status": "unsupported",
+      "status": "no-op",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "props": {
         "backgroundColor": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws nothing and warns once with C32_PLATFORM_API; Roku shows its own keyboard dialog for TextInput."
+          ]
         },
         "children": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws nothing and warns once with C32_PLATFORM_API; Roku shows its own keyboard dialog for TextInput."
+          ]
         },
         "nativeID": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws nothing and warns once with C32_PLATFORM_API; Roku shows its own keyboard dialog for TextInput."
+          ]
         },
         "style": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Draws nothing and warns once with C32_PLATFORM_API; Roku shows its own keyboard dialog for TextInput."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "Draws nothing and warns once with C32_PLATFORM_API; Roku shows its own keyboard dialog for TextInput."
+      ]
     },
     "InteractionManager": {
       "status": "partial",
@@ -5406,31 +5716,41 @@
       }
     },
     "NativeComponentRegistry": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C03_NATIVE_COMPONENT",
       "members": {
         "get": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C03_NATIVE_COMPONENT"
+          "limitations": [
+            "get and getWithFallback_DEPRECATED give a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it; setRuntimeConfigProvider does nothing and unstable_hasStaticViewConfig is false."
+          ]
         },
         "getWithFallback_DEPRECATED": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C03_NATIVE_COMPONENT"
+          "limitations": [
+            "get and getWithFallback_DEPRECATED give a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it; setRuntimeConfigProvider does nothing and unstable_hasStaticViewConfig is false."
+          ]
         },
         "setRuntimeConfigProvider": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C03_NATIVE_COMPONENT"
+          "limitations": [
+            "get and getWithFallback_DEPRECATED give a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it; setRuntimeConfigProvider does nothing and unstable_hasStaticViewConfig is false."
+          ]
         },
         "unstable_hasStaticViewConfig": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C03_NATIVE_COMPONENT"
+          "limitations": [
+            "get and getWithFallback_DEPRECATED give a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it; setRuntimeConfigProvider does nothing and unstable_hasStaticViewConfig is false."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "get and getWithFallback_DEPRECATED give a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it; setRuntimeConfigProvider does nothing and unstable_hasStaticViewConfig is false."
+      ]
     },
     "NativeDialogManagerAndroid": {
       "status": "no-op",
@@ -5462,31 +5782,39 @@
       "seed": "registry"
     },
     "Networking": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "members": {
         "abortRequest": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "abortRequest, addListener and clearCookies are inert and warn once with C32_PLATFORM_API; sendRequest still throws C32_PLATFORM_API, because a request through it would never answer. Use fetch."
+          ]
         },
         "addListener": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "abortRequest, addListener and clearCookies are inert and warn once with C32_PLATFORM_API; sendRequest still throws C32_PLATFORM_API, because a request through it would never answer. Use fetch."
+          ]
         },
         "clearCookies": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "abortRequest, addListener and clearCookies are inert and warn once with C32_PLATFORM_API; sendRequest still throws C32_PLATFORM_API, because a request through it would never answer. Use fetch."
+          ]
         },
         "sendRequest": {
           "status": "unsupported",
           "tests": ["src/react-native/platformOnly.test.ts"],
           "error": "C32_PLATFORM_API"
         }
-      }
+      },
+      "limitations": [
+        "abortRequest, addListener and clearCookies are inert and warn once with C32_PLATFORM_API; sendRequest still throws C32_PLATFORM_API, because a request through it would never answer. Use fetch."
+      ]
     },
     "PanResponder": {
       "status": "partial",
@@ -5507,9 +5835,8 @@
       }
     },
     "PermissionsAndroid": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "members": {
         "PERMISSIONS": {
           "status": "supported",
@@ -5517,31 +5844,44 @@
         },
         "RESULTS": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
         "check": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "check resolves false, request resolves \"denied\" and requestMultiple resolves {}, as React Native does off Android, with one C32_PLATFORM_API warning. The constants are React Native's."
+          ]
         },
         "checkPermission": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "check resolves false, request resolves \"denied\" and requestMultiple resolves {}, as React Native does off Android, with one C32_PLATFORM_API warning. The constants are React Native's."
+          ]
         },
         "request": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "check resolves false, request resolves \"denied\" and requestMultiple resolves {}, as React Native does off Android, with one C32_PLATFORM_API warning. The constants are React Native's."
+          ]
         },
         "requestMultiple": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "check resolves false, request resolves \"denied\" and requestMultiple resolves {}, as React Native does off Android, with one C32_PLATFORM_API warning. The constants are React Native's."
+          ]
         },
         "requestPermission": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "check resolves false, request resolves \"denied\" and requestMultiple resolves {}, as React Native does off Android, with one C32_PLATFORM_API warning. The constants are React Native's."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "check resolves false, request resolves \"denied\" and requestMultiple resolves {}, as React Native does off Android, with one C32_PLATFORM_API warning. The constants are React Native's."
+      ]
     },
     "PixelRatio": {
       "status": "partial",
@@ -5654,10 +5994,12 @@
       }
     },
     "PlatformColor": {
-      "status": "unsupported",
-      "tests": ["src/react-native/processColor.test.ts"],
-      "error": "C05_PLATFORM_COLOR",
-      "seed": "registry"
+      "status": "partial",
+      "tests": ["src/react-native/processColor.test.ts", "src/react-native/platformOnly.test.ts"],
+      "seed": "registry",
+      "limitations": [
+        "Draws as transparent with one C05_PLATFORM_COLOR warning; processColor gives undefined for it."
+      ]
     },
     "Pressable": {
       "status": "partial",
@@ -6155,781 +6497,1087 @@
       }
     },
     "ProgressBarAndroid": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "props": {
         "accessibilityActions": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityElementsHidden": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityHint": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityIgnoresInvertColors": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLabel": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLabelledBy": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLanguage": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLargeContentTitle": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLiveRegion": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityRespondsToUserInteraction": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityRole": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityShowsLargeContentViewer": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityState": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityValue": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityViewIsModal": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "accessible": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "animating": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-busy": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-checked": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-disabled": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-expanded": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-hidden": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-label": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-labelledby": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-live": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-modal": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-selected": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-valuemax": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-valuemin": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-valuenow": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "aria-valuetext": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "children": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "collapsable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "collapsableChildren": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "color": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "experimental_accessibilityOrder": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "focusable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "hasTVPreferredFocus": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "hitSlop": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "id": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "importantForAccessibility": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "indeterminate": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "nativeBackgroundAndroid": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "nativeForegroundAndroid": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "nativeID": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "needsOffscreenAlphaCompositing": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusDown": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusForward": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusLeft": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusRight": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusUp": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onAccessibilityAction": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onAccessibilityEscape": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onAccessibilityTap": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onBlur": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onBlurCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onClick": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onClickCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onFocus": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onFocusCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onGotPointerCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onGotPointerCaptureCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onKeyDown": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onKeyDownCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onKeyUp": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onKeyUpCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onLayout": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onLostPointerCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onLostPointerCaptureCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onMagicTap": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onMouseEnter": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onMouseLeave": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onMoveShouldSetResponder": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onMoveShouldSetResponderCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerCancel": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerCancelCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerDown": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerDownCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerEnter": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerEnterCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerLeave": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerLeaveCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerMove": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerMoveCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerOut": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerOutCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerOver": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerOverCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerUp": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPointerUpCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPressIn": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onPressOut": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onResponderEnd": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onResponderGrant": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onResponderMove": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onResponderReject": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onResponderRelease": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onResponderStart": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onResponderTerminate": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onResponderTerminationRequest": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onStartShouldSetResponder": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onStartShouldSetResponderCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onTouchCancel": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onTouchCancelCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onTouchEnd": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onTouchEndCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onTouchMove": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onTouchMoveCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onTouchStart": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "onTouchStartCapture": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "pointerEvents": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "removeClippedSubviews": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "renderToHardwareTextureAndroid": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "role": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "screenReaderFocusable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "scrollSnapAlign": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "scrollSnapOffset": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "shouldRasterizeIOS": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "style": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "styleAttr": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "tabIndex": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "testID": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "tvFocusable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         },
         "tvParallaxProperties": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         }
       },
       "instanceMembers": {
         "requestTVFocus": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
+      ]
     },
     "PushNotificationIOS": {
-      "status": "unsupported",
+      "status": "no-op",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "members": {
         "FetchResult": {
           "status": "supported",
           "tests": ["src/react-native/platformOnly.test.ts"]
         },
         "abandonPermissions": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "addEventListener": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "cancelAllLocalNotifications": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "cancelLocalNotifications": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "checkPermissions": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getApplicationIconBadgeNumber": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getAuthorizationStatus": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getDeliveredNotifications": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getInitialNotification": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getScheduledLocalNotifications": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "presentLocalNotification": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "removeAllDeliveredNotifications": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "removeDeliveredNotifications": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "removeEventListener": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "requestPermissions": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "scheduleLocalNotification": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "setApplicationIconBadgeNumber": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         }
       },
       "instanceMembers": {
         "finish": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getAlert": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getBadgeCount": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getCategory": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getContentAvailable": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getData": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getMessage": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getSound": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         },
         "getThreadID": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
+      ]
     },
     "ReactNativeVersion": {
       "status": "partial",
@@ -9435,31 +10083,41 @@
       }
     },
     "Settings": {
-      "status": "unsupported",
+      "status": "no-op",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "members": {
         "clearWatch": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "get gives null, set and clearWatch do nothing and watchKeys gives -1, as React Native's Settings does on Android, with one C32_PLATFORM_API warning. Use AsyncStorage."
+          ]
         },
         "get": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "get gives null, set and clearWatch do nothing and watchKeys gives -1, as React Native's Settings does on Android, with one C32_PLATFORM_API warning. Use AsyncStorage."
+          ]
         },
         "set": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "get gives null, set and clearWatch do nothing and watchKeys gives -1, as React Native's Settings does on Android, with one C32_PLATFORM_API warning. Use AsyncStorage."
+          ]
         },
         "watchKeys": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "get gives null, set and clearWatch do nothing and watchKeys gives -1, as React Native's Settings does on Android, with one C32_PLATFORM_API warning. Use AsyncStorage."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "get gives null, set and clearWatch do nothing and watchKeys gives -1, as React Native's Settings does on Android, with one C32_PLATFORM_API warning. Use AsyncStorage."
+      ]
     },
     "Share": {
       "status": "partial",
@@ -11716,9 +12374,8 @@
       "instanceMembers": { "requestTVFocus": { "status": "unclassified", "tests": [] } }
     },
     "ToastAndroid": {
-      "status": "unsupported",
+      "status": "no-op",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "members": {
         "BOTTOM": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
         "CENTER": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
@@ -11726,38 +12383,53 @@
         "SHORT": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
         "TOP": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
         "show": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "show, showWithGravity and showWithGravityAndOffset show nothing and warn once with C32_PLATFORM_API, as on iOS. A toast overlay is a follow-up. The constants are React Native's."
+          ]
         },
         "showWithGravity": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "show, showWithGravity and showWithGravityAndOffset show nothing and warn once with C32_PLATFORM_API, as on iOS. A toast overlay is a follow-up. The constants are React Native's."
+          ]
         },
         "showWithGravityAndOffset": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "show, showWithGravity and showWithGravityAndOffset show nothing and warn once with C32_PLATFORM_API, as on iOS. A toast overlay is a follow-up. The constants are React Native's."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "show, showWithGravity and showWithGravityAndOffset show nothing and warn once with C32_PLATFORM_API, as on iOS. A toast overlay is a follow-up. The constants are React Native's."
+      ]
     },
     "Touchable": {
-      "status": "unsupported",
+      "status": "no-op",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "members": {
         "Mixin": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Mixin is empty and renderDebugView draws nothing, with one C32_PLATFORM_API warning; React Native removed it in 0.88."
+          ]
         },
         "renderDebugView": {
-          "status": "unsupported",
+          "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Mixin is empty and renderDebugView draws nothing, with one C32_PLATFORM_API warning; React Native removed it in 0.88."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "Mixin is empty and renderDebugView draws nothing, with one C32_PLATFORM_API warning; React Native removed it in 0.88."
+      ]
     },
     "TouchableHighlight": {
       "status": "partial",
@@ -12180,380 +12852,528 @@
       }
     },
     "TouchableNativeFeedback": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "props": {
         "accessibilityActions": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityElementsHidden": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityHint": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityIgnoresInvertColors": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLabel": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLabelledBy": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLanguage": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLargeContentTitle": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityLiveRegion": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityRespondsToUserInteraction": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityRole": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityShowsLargeContentViewer": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityState": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityValue": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessibilityViewIsModal": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "accessible": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-busy": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-checked": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-disabled": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-expanded": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-hidden": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-label": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-labelledby": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-live": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-modal": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-selected": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-valuemax": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-valuemin": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-valuenow": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "aria-valuetext": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "background": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "children": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "delayLongPress": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "delayPressIn": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "delayPressOut": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "disabled": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "focusable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "hasTVPreferredFocus": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "hitSlop": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "id": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "importantForAccessibility": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "nativeID": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusDown": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusForward": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusLeft": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusRight": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "nextFocusUp": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "onAccessibilityAction": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "onBlur": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "onFocus": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "onLayout": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "onLongPress": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "onPress": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "onPressIn": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "onPressOut": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "pressRetentionOffset": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "rejectResponderTermination": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "role": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "screenReaderFocusable": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "style": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "testID": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "touchSoundDisabled": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "tvParallaxProperties": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "useForeground": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         }
       },
       "members": {
         "Ripple": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "SelectableBackground": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "SelectableBackgroundBorderless": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "canUseNativeForeground": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         }
       },
       "instanceMembers": {
         "componentDidMount": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "componentDidUpdate": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "componentWillUnmount": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "render": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         },
         "state": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": [
+            "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+          ]
         }
-      }
+      },
+      "limitations": [
+        "Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning."
+      ]
     },
     "TouchableOpacity": {
       "status": "partial",
@@ -16198,14 +17018,18 @@
       }
     },
     "codegenNativeCommands": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C03_NATIVE_COMPONENT"
+      "limitations": [
+        "Gives commands that do nothing, with one C03_NATIVE_COMPONENT warning per command."
+      ]
     },
     "codegenNativeComponent": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C03_NATIVE_COMPONENT"
+      "limitations": [
+        "Gives a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it."
+      ]
     },
     "experimental_LayoutConformance": {
       "status": "no-op",
@@ -16231,9 +17055,11 @@
       "seed": "registry"
     },
     "registerCallableModule": {
-      "status": "unsupported",
+      "status": "no-op",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C03_NATIVE_MODULE"
+      "limitations": [
+        "Nothing on Roku calls a registered JavaScript module, so registering one does nothing and warns once with C03_NATIVE_MODULE."
+      ]
     },
     "requireNativeComponent": {
       "status": "partial",
@@ -16248,52 +17074,50 @@
       "tests": ["src/react-native/utilities.test.ts"]
     },
     "unstable_NativeText": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "limitations": ["The Text Roku draws, as an alias."]
     },
     "unstable_NativeView": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "limitations": ["The View Roku draws, as an alias."]
     },
     "unstable_TextAncestorContext": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "limitations": ["The context Text provides to nested Text."]
     },
     "unstable_VirtualArray": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
       "instanceMembers": {
         "at": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": ["A read-only view of an array-like with at and size."]
         },
         "size": {
-          "status": "unsupported",
+          "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
+          "limitations": ["A read-only view of an array-like with at and size."]
         }
-      }
+      },
+      "limitations": ["A read-only view of an array-like with at and size."]
     },
     "unstable_VirtualColumn": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "limitations": [
+        "Draws its children in a View, with one C32_PLATFORM_API warning. Use FlatList for long content."
+      ]
     },
     "unstable_VirtualColumnGenerator": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
       "members": {
-        "initial": {
-          "status": "unsupported",
-          "tests": ["src/react-native/platformOnly.test.ts"],
-          "error": "C32_PLATFORM_API"
-        },
+        "initial": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
         "next": {
           "status": "unsupported",
           "tests": ["src/react-native/platformOnly.test.ts"],
@@ -16302,14 +17126,18 @@
       }
     },
     "unstable_VirtualRow": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "limitations": [
+        "Draws its children in a row View, with one C32_PLATFORM_API warning. Use a horizontal FlatList."
+      ]
     },
     "unstable_VirtualView": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "limitations": [
+        "Draws its children in a View, with one C32_PLATFORM_API warning. Use FlatList for long content."
+      ]
     },
     "unstable_batchedUpdates": {
       "status": "supported",
@@ -16321,9 +17149,9 @@
       "error": "C32_PLATFORM_API"
     },
     "unstable_getScrollParent": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "limitations": ["Finds no scroll parent and gives null, with one C32_PLATFORM_API warning."]
     },
     "useAnimatedColor": {
       "status": "partial",
