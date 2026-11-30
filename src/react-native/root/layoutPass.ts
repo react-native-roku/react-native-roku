@@ -156,6 +156,8 @@ export class LayoutPass {
     private readonly changes: ReadonlySet<SceneTreeElement> | undefined,
     /** Roots that must be laid out and planned in full this time. */
     private readonly unkeep: ReadonlySet<SceneTreeElement> = new Set(),
+    /** The commit before this one was never applied, and `changes` includes what it changed. */
+    private readonly unapplied = false,
   ) {
     this.measure = this.createMeasure();
     // React owns structural edits. Validate authored geometry and live fonts
@@ -383,7 +385,7 @@ export class LayoutPass {
     }
     for (const [font, height] of fonts.fonts)
       if (!Object.is(fonts.readLineHeight(font), height)) return undefined;
-    const moved = layoutTree.update(updates, options.viewport, this.measure);
+    const moved = layoutTree.update(updates, options.viewport, this.measure, this.unapplied);
     if (!moved) return undefined;
     let rectangles: ReadonlyMap<SceneTreeElement, LayoutRect> = previous.rectangles;
     if (moved.size) {

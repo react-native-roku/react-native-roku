@@ -363,6 +363,12 @@ export class FlexLayoutTree {
   /** Records whose rectangle changed in the last calculation. */
   private moved = new Set<LayoutRecord>();
   /**
+   * Every record whose rectangle changed in the latest {@link update}, and in
+   * those it followed while none of them was applied; undefined after a
+   * complete {@link layout}, which reports no change set.
+   */
+  private latestMoved?: Set<LayoutRecord>;
+  /**
    * Records Yoga must lay out again, since the last calculation. The value is
    * true when the change can alter the record's own size or position (a style
    * write, a new node) and false when only its contents changed (children,
@@ -397,11 +403,19 @@ export class FlexLayoutTree {
     changes: readonly LayoutInput[],
     viewport: { width: number; height: number },
     measureText?: TextMeasure,
+    /**
+     * The layout this one follows was never applied (a newer commit replaced it
+     * in flight): the rectangles that changed in it are reported too, as the
+     * caller's own are older than Yoga's.
+     */
+    unapplied = false,
   ): Map<object, LayoutRect> | undefined {
     const root = this.root;
     if (
       this.disposed ||
       !root ||
+      // What the unapplied layout changed is not known.
+      (unapplied && !this.latestMoved) ||
       root.viewport?.width !== viewport.width ||
       root.viewport?.height !== viewport.height ||
       !hasOnlyBuiltinObjectPrototypeFields()
@@ -431,7 +445,10 @@ export class FlexLayoutTree {
       }
       if (this.changed) this.calculate(viewport);
       else this.moved.clear();
-      return new Map([...this.moved].map((record) => [record.key, record.rect!]));
+      const reported = new Set(unapplied ? this.latestMoved : undefined);
+      for (const record of this.moved) reported.add(record);
+      this.latestMoved = reported;
+      return new Map([...reported].map((record) => [record.key, record.rect!]));
     } catch (error) {
       this.clear();
       throw error;
@@ -458,6 +475,7 @@ export class FlexLayoutTree {
       throw new RokuHostError("C03_LAYOUT_TREE", "A disposed layout tree cannot be reused");
     try {
       this.pass++;
+      this.latestMoved = undefined;
       this.order = [];
       this.missingRetained = [];
       this.measure = measureText;
@@ -813,6 +831,7 @@ export class FlexLayoutTree {
     this.records = new Map();
     this.order = [];
     this.root = undefined;
+    this.latestMoved = undefined;
     this.changed = true;
     this.full = true;
     // Detach every child first so no freed node remains attached to an owner.

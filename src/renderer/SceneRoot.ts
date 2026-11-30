@@ -57,6 +57,8 @@ interface PreparedSceneRootOptions extends SceneRootOptions {
     tree: readonly SceneTreeElement[],
     reactCommit?: boolean,
     changes?: SceneChanges,
+    /** The commit before this one was never applied: `changes` include what it changed. */
+    unapplied?: boolean,
   ): PreparedFields | Promise<PreparedFields>;
 }
 
@@ -1057,6 +1059,10 @@ export function createPreparedSceneRoot(
   let syncDepth = 0;
   let committedGeneration = -1;
   let committedFields: PreparedFields | undefined;
+  // What every React commit since the last applied one changed. A commit that
+  // arrives while the one before it is still in flight replaces it, so it has
+  // to bring what that one changed along; undefined when that is not known.
+  let sinceApplied: Set<SceneTreeElement> | undefined;
   const state: RootState = {
     port,
     children: [],
@@ -1071,18 +1077,22 @@ export function createPreparedSceneRoot(
     settled: () => !state.error && state.errorKind === null,
     commit(reactCommit = false, changes) {
       const generation = ++state.generation;
+      const followsApplied = committedGeneration === generation - 1;
+      if (!changes || state.error || (!followsApplied && !sinceApplied)) sinceApplied = undefined;
+      else if (followsApplied) sinceApplied = new Set(changes);
+      else sinceApplied = new Set([...sinceApplied!, ...changes]);
+      const settledChanges = sinceApplied;
       const tree = state.children.filter((child): child is ElementNode => child.kind === "element");
       const apply = (fields: ReadonlyMap<SceneTreeElement, SceneFields>) => {
         if (generation !== state.generation) return;
         const preview = state.focusPresentation;
         const base = stableGeometry.get(fields);
         if (
-          !changes ||
+          !settledChanges ||
           !committedFields ||
-          committedGeneration !== generation - 1 ||
           !stableGeometry.has(fields) ||
           (base != null && base !== committedFields) ||
-          !commitStableFields(state, committedFields, fields, changes, base != null)
+          !commitStableFields(state, committedFields, fields, settledChanges, base != null)
         ) {
           const complete = base ? new Map(base) : undefined;
           if (complete) for (const [node, next] of fields) complete.set(node, next);
@@ -1102,6 +1112,7 @@ export function createPreparedSceneRoot(
         }
         options.afterCommit?.(tree);
         committedGeneration = generation;
+        sinceApplied = undefined;
         committedFields = base ?? fields;
         if (
           !retiring &&
@@ -1124,9 +1135,8 @@ export function createPreparedSceneRoot(
         throw failure;
       };
       try {
-        const settledChanges =
-          committedGeneration === generation - 1 && !state.error ? changes : undefined;
-        const prepared = options.prepareFields?.(tree, reactCommit, settledChanges) ?? new Map();
+        const prepared =
+          options.prepareFields?.(tree, reactCommit, settledChanges, !followsApplied) ?? new Map();
         if (prepared instanceof Promise) state.pending = prepared.then(apply).catch(fail);
         else {
           apply(prepared);
