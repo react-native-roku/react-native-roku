@@ -4,7 +4,11 @@ import { labelText, nativeInlineTextLines, nativeNodeFields } from "../../layout
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { surfaceRadii } from "../../graphics/surfaces";
 import { gradientFields } from "../../graphics/gradient";
-import { plainBackgroundLayout, type SceneTreeElement } from "../../renderer/SceneRoot";
+import {
+  isRasterText,
+  plainBackgroundLayout,
+  type SceneTreeElement,
+} from "../../renderer/SceneRoot";
 import { RokuHostError, type SceneFields, type SceneValue } from "../../scene/sceneGraph.types";
 import type { NativePlacement } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
@@ -49,6 +53,13 @@ export const fieldPlanStatistics = {
   /** Plans that kept a walk for the next commit. */
   retained: 0,
 };
+
+/** Text nodes draw their own text; a walk goes through every other node's children. */
+const childrenWalked = (entry: SceneTreeElement) =>
+  entry.type !== "label" &&
+  entry.type !== "multiStyleLabel" &&
+  entry.type !== "inlineText" &&
+  !entry.props.layout?.textRaster;
 
 /** Native fields and placements planned for one commit. */
 export interface FieldPlan {
@@ -109,10 +120,15 @@ export function planFields(
       for (const node of incremental.changedBases) includeAncestry(node);
       for (const node of incremental.scrollChanges.keys()) includeAncestry(node);
       for (const node of changes) {
-        // Backgrounds, images and border sides have no placement.
         const props = node.props.layout;
         const id = props?.id;
-        if (!props || id === undefined) continue;
+        if (!props || id === undefined) {
+          // Paint has no placement, but its fields come from its own props
+          // (a border's thickness, a rounded surface's radii, a mask gate)
+          // and its parent's size, so plan it again.
+          includeAncestry(node);
+          continue;
+        }
         const old = committed.placements.get(id)!;
         const accessibility = props.accessibility;
         const focusable = node.props.fields?.focusable ?? props.focusable;
@@ -171,16 +187,22 @@ export function planFields(
   // A retained scroll changes world coordinates without changing the
   // descendants' local fields, accessibility relationships or layout.
   const relocate = (entry: SceneTreeElement, parentWorld: Affine) => {
-    // Paint without a placement moves with its parent's native node.
+    // A text bitmap's committed fields are shifted by its shadow inset, which
+    // the semantic view's bounds do not include.
+    const native = (isRasterText(entry) ? previous!.bases : previous!.fields).get(entry)!;
+    const world = sceneWorld(parentWorld, native);
+    // Paint without a placement moves with its parent's native node, but
+    // views inside a mask wrapper still move with the ancestor.
     const id = entry.props.layout?.id;
-    if (id === undefined) return;
-    const placement = next.get(id) ?? originalPlacements!.get(id)!;
-    const world = sceneWorld(parentWorld, previous!.fields.get(entry)!);
-    next.set(id, {
-      ...placement,
-      world,
-      global: affineBounds(world, placement.local.width, placement.local.height),
-    });
+    if (id !== undefined) {
+      const placement = next.get(id) ?? originalPlacements!.get(id)!;
+      next.set(id, {
+        ...placement,
+        world,
+        global: affineBounds(world, placement.local.width, placement.local.height),
+      });
+    }
+    if (!childrenWalked(entry)) return;
     for (const child of entry.children) if (child.kind === "element") relocate(child, world);
   };
   const walk = (
@@ -318,7 +340,7 @@ export function planFields(
         pass,
         entry,
         styleFor(entry),
-        inputs.get(entry)?.text ?? "",
+        sparseWalk ? labelText(entry) : (inputs.get(entry)?.text ?? ""),
         rect,
         native,
       );
@@ -421,12 +443,7 @@ export function planFields(
       if (typeof callback === "function")
         callbacks.push({ id, rect, callback: callback as (event: unknown) => void });
     }
-    if (
-      entry.type !== "label" &&
-      entry.type !== "multiStyleLabel" &&
-      entry.type !== "inlineText" &&
-      !entry.props.layout?.textRaster
-    )
+    if (childrenWalked(entry))
       for (const [index, child] of entry.children.entries())
         if (child.kind === "element")
           walk(
@@ -461,7 +478,6 @@ export function planFields(
   }
   if (modal) blockFocusOutsideModal(fields, next, modal);
   const plan = { fields, placements: next, local, callbacks, rasters };
-  if (rasters.length) return { ...plan, stableGeometry: false };
   let retainedWalk: PlacementWalk | undefined;
   if (canRetainWalk) {
     const parents =

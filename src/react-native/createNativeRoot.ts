@@ -224,9 +224,12 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       const plan = planFields(fieldContext, tree, solved, changes, pass);
       if (traced) startupMark(`commit-fields-planned-${plan.rasters.length}-rasters`);
       plans.set(tree, plan);
-      if (plan.rasters.length) return Promise.all(plan.rasters).then(() => plan.fields);
-      if (plan.stableGeometry) reuseSceneGeometry(plan.fields, plan.fieldBase);
-      return plan.fields;
+      const reuse = () => {
+        if (plan.stableGeometry) reuseSceneGeometry(plan.fields, plan.fieldBase);
+        return plan.fields;
+      };
+      // Bitmaps complete the planned fields of the nodes they belong to.
+      return plan.rasters.length ? Promise.all(plan.rasters).then(reuse) : reuse();
     };
     let layout: LayoutPass;
     try {

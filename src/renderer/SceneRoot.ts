@@ -439,6 +439,12 @@ function applyActivationFields(
   child.appliedFields = fields;
 }
 
+/** Text that the renderer draws as one bitmap: a poster of a single text style. */
+export function isRasterText(node: SceneTreeElement): boolean {
+  const layout = node.props.layout;
+  return node.type === "poster" && layout?.textRaster === true && !layout.inlineRaster;
+}
+
 /** These generated host nodes carry immutable scalar native inputs. */
 export function hasGeneratedSceneFields(node: SceneTreeElement): boolean {
   const { fields, events } = node.props;
@@ -449,7 +455,8 @@ export function hasGeneratedSceneFields(node: SceneTreeElement): boolean {
     (node.type === "group" ||
       node.type === "rectangle" ||
       node.type === "label" ||
-      (node.type === "poster" && node.props.layout === plainImageLayout))
+      (node.type === "poster" && node.props.layout === plainImageLayout) ||
+      isRasterText(node))
   );
 }
 
@@ -470,7 +477,19 @@ function commitStableFields(
     if (sparse && !changed && !previewed && !changes.has(node)) continue;
     const before = previous.get(node);
     const next = changed ?? (sparse ? before : undefined);
-    if (!hasGeneratedSceneFields(node) || !next || !before) return false;
+    if (!next || !before) return false;
+    if (!hasGeneratedSceneFields(node)) {
+      // Authored fields that are not renderer-generated scalars (decorations'
+      // effects, masks, app host nodes) cannot be compared cheaply; the field
+      // writer compares them with what was applied, so it sees every node a
+      // commit changed or replanned.
+      if (root.focusPresentation?.nodes.has(node) || changes.has(node) || next !== before) {
+        // A paragraph's native lines are written only by a full commit.
+        if (node.type === "inlineText") return false;
+        affected.push(node);
+      }
+      continue;
+    }
     if (root.focusPresentation) {
       const inputs = { ...node.props.fields, ...next, ...heldPreviewFields(root, node) };
       if (inputs.visible == null || typeof inputs.visible !== "object")
@@ -768,7 +787,10 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   },
   commitTextUpdate: (node, _previous, text) => {
     const parent = textParents.get(node);
-    if (parent && "kind" in parent && parent.type === "label") mutations?.nodes.add(parent);
+    // A label or a text bitmap is measured again from its own text, which the
+    // layout owner can do without a structural commit.
+    if (parent && "kind" in parent && (parent.type === "label" || isRasterText(parent)))
+      mutations?.nodes.add(parent);
     else noteStructureChange();
     node.text = text;
   },

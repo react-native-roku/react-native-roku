@@ -12,7 +12,7 @@ import { hasOnlyBuiltinObjectPrototypeFields, sameStyle } from "../../layout/lay
 import { labelText, type MeasuredLabel } from "../../layout/nativeNodeFields";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { layoutText } from "../../layout/textLayout";
-import type { SceneTreeElement } from "../../renderer/SceneRoot";
+import { isRasterText, type SceneTreeElement } from "../../renderer/SceneRoot";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import type { NativeOverrides } from "./nativeOverrides";
 import {
@@ -79,7 +79,6 @@ export class LayoutPass {
   private readonly inputs = new Map<SceneTreeElement, LayoutInput>();
   private readonly styles = new Map<SceneTreeElement, LayoutStyle>();
   private scrollPositionedByYoga?: Set<SceneTreeElement>;
-  private reusableLayout = true;
   private readonly sceneInput?: LayoutInput;
   private readonly measuredLabels = new Map<SceneTreeElement, MeasuredLabel>();
   private readonly measure: TextMeasure;
@@ -125,10 +124,7 @@ export class LayoutPass {
         canRetainWalk: true,
       };
     const canRetainWalk =
-      this.reusableLayout &&
-      !this.preparations.length &&
-      !this.scrollPositionedByYoga &&
-      context.overrides.empty;
+      !this.preparations.length && !this.scrollPositionedByYoga && context.overrides.empty;
     const layout = context.layoutTree.layout(
       this.sceneInput!,
       context.options.viewport,
@@ -246,7 +242,9 @@ export class LayoutPass {
       if (
         committed.style &&
         Object.is(element.props.layout?.numberOfLines, committed.lines) &&
-        sameStyle(style, committed.style, noStyleKeys)
+        sameStyle(style, committed.style, noStyleKeys) &&
+        // A text bitmap is measured and drawn from its text.
+        (committed.text === undefined || committed.text === labelText(element))
       )
         continue;
       if (
@@ -276,16 +274,21 @@ export class LayoutPass {
     if (!restyled) return undefined;
     const changedBases = new Set(restyled);
     const updates: LayoutInput[] = [];
-    for (const element of previous.snapshots.keys()) {
+    // Only restyled nodes and changed labels need a style or text update;
+    // a text bitmap whose text changed is restyled (see restyledNodes).
+    for (const element of new Set([...restyled, ...changes])) {
+      const snapshot = previous.snapshots.get(element);
+      if (!snapshot) continue;
       const label = element.type === "label";
+      const measured = label || isRasterText(element);
       if (!restyled.has(element)) {
         if (!label || !changes.has(element)) continue;
         const base = previous.bases.get(element);
         if (labelText(element) === preparedFields.retained(element, base)?.content) continue;
       }
       const style = element.props.layout?.style ?? emptyStyle;
-      const committed = previous.snapshots.get(element)!.style!;
-      if (label && restyled.has(element) && !sameStyle(style, committed, PAINT_STYLE_KEYS)) {
+      const committed = snapshot.style!;
+      if (measured && restyled.has(element) && !sameStyle(style, committed, PAINT_STYLE_KEYS)) {
         // A new text style can need a font that is not ready yet.
         const preparation = options.text.prepare(style);
         if (preparation) {
@@ -298,7 +301,7 @@ export class LayoutPass {
         key: element,
         style,
         children: [],
-        ...(label ? { text: labelText(element), measureKey: textMeasureKey(element) } : {}),
+        ...(measured ? { text: labelText(element), measureKey: textMeasureKey(element) } : {}),
       });
     }
     for (const [font, height] of fonts.fonts)
@@ -338,14 +341,6 @@ export class LayoutPass {
 
   private build(entry: SceneTreeElement, ancestorBaseline: boolean): LayoutInput {
     const { options, overrides } = this.context;
-    // Complex inline/raster measurement has additional run/lease dependencies.
-    // Keep its existing path until separately characterized.
-    if (
-      entry.type === "multiStyleLabel" ||
-      entry.type === "inlineText" ||
-      entry.props.layout?.textRaster
-    )
-      this.reusableLayout = false;
     let style: LayoutStyle = entry.props.layout?.style ?? {};
     const id = entry.props.layout?.id;
     if (typeof id === "string") style = overrides.layoutStyle(id, style);

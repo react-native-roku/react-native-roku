@@ -49,6 +49,12 @@ const steps: ReadonlyArray<readonly [string, (props: ScreenProps) => ScreenProps
   ["border color", (p) => ({ ...p, borderColor: "#ffcc00" })],
   ["border width", (p) => ({ ...p, borderWidth: 5 })],
   ["raster title text", (p) => ({ ...p, titles: { ...p.titles, 3: "Another title" } })],
+  [
+    "several raster titles at once",
+    (p) => ({ ...p, titles: { ...p.titles, 1: "One", 5: "Five", 10: "Ten", 20: "Twenty" } }),
+  ],
+  ["empty raster title", (p) => ({ ...p, titles: { ...p.titles, 3: "" } })],
+  ["raster title back", (p) => ({ ...p, titles: { ...p.titles, 3: "Back again" } })],
   ["long raster title", (p) => ({ ...p, titles: { ...p.titles, 3: "x".repeat(60) } })],
   [
     "label text",
@@ -56,8 +62,16 @@ const steps: ReadonlyArray<readonly [string, (props: ScreenProps) => ScreenProps
   ],
   ["hero title", (p) => ({ ...p, hero: { ...p.hero, title: "A new hero title" } })],
   ["hero label", (p) => ({ ...p, hero: { ...p.hero, label: "Shorter" } })],
+  ["hero mixed text", (p) => ({ ...p, hero: { ...p.hero, accent: "a longer accent" } })],
   ["hero opacity", (p) => ({ ...p, hero: { ...p.hero, opacity: 0.5 } })],
   ["dim a card", (p) => ({ ...p, dimmed: { ...p.dimmed, 7: true } })],
+  ["scale a card alone", (p) => ({ ...p, scales: { ...p.scales, 6: 1.2 } })],
+  ["scroll a lane", (p) => ({ ...p, scroll: { ...p.scroll, 1: -120 } })],
+  [
+    "scroll it further while focusing",
+    (p) => ({ ...p, focused: 12, scroll: { ...p.scroll, 1: -300 } }),
+  ],
+  ["scale it back", (p) => ({ ...p, scales: { ...p.scales, 6: 1 } })],
   ["card radius", (p) => ({ ...p, radius: 14 })],
   ["add glow", (p) => ({ ...p, glow: true })],
   ["new poster source", (p) => ({ ...p, sources: { ...p.sources, 4: "other.jpg" } })],
@@ -126,7 +140,7 @@ function mutate(props: ScreenProps, next: () => number): [string, ScreenProps] {
   const cards = props.lanes * props.perLane;
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)];
   const card = Math.floor(next() * cards);
-  switch (Math.floor(next() * 11)) {
+  switch (Math.floor(next() * 12)) {
     case 0:
       return [`focus ${card}`, { ...props, focused: card }];
     case 1:
@@ -146,7 +160,19 @@ function mutate(props: ScreenProps, next: () => number): [string, ScreenProps] {
     case 8:
       return ["hero opacity", { ...props, hero: { ...props.hero, opacity: pick([1, 0.7, 0.4]) } }];
     case 9:
-      return ["radius", { ...props, radius: pick([6, 10, 14]) }];
+      return [
+        `scale ${card}`,
+        { ...props, scales: { ...props.scales, [card]: pick([1, 1.1, 1.25]) } },
+      ];
+    case 11:
+      return next() < 0.15
+        ? [
+            `scroll`,
+            { ...props, scroll: { ...props.scroll, [card % props.lanes]: pick([0, -100, -250]) } },
+          ]
+        : next() < 0.3
+          ? ["hero accent", { ...props, hero: { ...props.hero, accent: pick(words) } }]
+          : ["radius", { ...props, radius: pick([6, 10, 14]) }];
     default:
       // Structural changes keep the incremental path honest about falling back.
       return next() < 0.5

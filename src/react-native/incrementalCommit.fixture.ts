@@ -1,4 +1,4 @@
-import { createElement as h, type ReactNode } from "react";
+import { createElement as h, Fragment, memo, type ReactNode } from "react";
 import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
@@ -23,11 +23,17 @@ export interface ScreenProps {
   readonly labels?: Readonly<Record<number, string>>;
   readonly sources?: Readonly<Record<number, string>>;
   readonly dimmed?: Readonly<Record<number, boolean>>;
+  /** Extra scale of single cards, which moves their descendants and nothing else. */
+  readonly scales?: Readonly<Record<number, number>>;
+  /** Horizontal scroll of each lane, which moves every descendant's window bounds. */
+  readonly scroll?: Readonly<Record<number, number>>;
   readonly hero: {
     readonly title: string;
     readonly label: string;
     readonly opacity: number;
     readonly source: string;
+    /** The styled part of the hero's mixed-style lines. */
+    readonly accent: string;
   };
   readonly glow: boolean;
   /** Radius of every card's rounded corners. */
@@ -43,7 +49,21 @@ export function Screen(props: ScreenProps): ReactNode {
     const cards: ReactNode[] = [];
     for (let slot = 0; slot < props.perLane; slot++) {
       const index = lane * props.perLane + slot;
-      cards.push(h(Card, { key: index, index, props }));
+      cards.push(
+        h(Card, {
+          key: index,
+          index,
+          focused: props.focused === index,
+          radius: props.radius ?? 10,
+          borderWidth: props.borderWidth ?? 3,
+          borderColor: props.focused === index ? (props.borderColor ?? "#ffffff") : "#303040",
+          dimmed: props.dimmed?.[index] === true,
+          scale: props.scales?.[index] ?? 1,
+          title: props.titles?.[index] ?? `Title ${index}`,
+          label: props.labels?.[index] ?? `Label ${index}`,
+          source: props.sources?.[index] ?? `https://images.example/poster-${index}.jpg`,
+        }),
+      );
     }
     lanes.push(
       h(
@@ -51,7 +71,7 @@ export function Screen(props: ScreenProps): ReactNode {
         {
           key: lane,
           nativeID: `lane-${lane}`,
-          scrollTranslation: [0, 0],
+          scrollTranslation: [props.scroll?.[lane] ?? 0, 0],
           style: { flexDirection: "row", height: 280, marginBottom: 12 },
         },
         ...cards,
@@ -90,6 +110,7 @@ export function Screen(props: ScreenProps): ReactNode {
           hero.title,
         ),
         h(Text, { nativeID: "hero-label", style: { width: 600, color: "#cccccc" } }, hero.label),
+        h(MixedLines, { accent: hero.accent }),
       ),
       props.glow
         ? h(View, {
@@ -110,10 +131,50 @@ export function Screen(props: ScreenProps): ReactNode {
   );
 }
 
-function Card({ index, props }: { index: number; props: ScreenProps }) {
-  const focused = props.focused === index;
-  const radius = props.radius ?? 10;
-  const source = props.sources?.[index] ?? `https://images.example/poster-${index}.jpg`;
+/** Mixed-style lines: a one-line label, a paragraph and a tracked bitmap. They
+ * render again only when the styled part changes. */
+const MixedLines = memo(function MixedLines({ accent }: { accent: string }) {
+  return h(
+    Fragment,
+    null,
+    h(
+      Text,
+      { nativeID: "hero-mixed", numberOfLines: 1, style: { width: 600 } },
+      "Season ",
+      h(Text, { style: { fontWeight: "bold" } }, accent),
+    ),
+    h(
+      Text,
+      { nativeID: "hero-paragraph", style: { width: 600 } },
+      "About ",
+      h(Text, { style: { fontStyle: "italic" } }, accent),
+      " the show",
+    ),
+    h(
+      Text,
+      { nativeID: "hero-tracked", numberOfLines: 1, style: { width: 600, letterSpacing: 1 } },
+      "Tracked ",
+      h(Text, { style: { fontWeight: "bold" } }, accent),
+    ),
+  );
+});
+
+interface CardProps {
+  readonly index: number;
+  readonly focused: boolean;
+  readonly radius: number;
+  readonly borderWidth: number;
+  readonly borderColor: string;
+  readonly dimmed: boolean;
+  readonly scale: number;
+  readonly title: string;
+  readonly label: string;
+  readonly source: string;
+}
+
+/** Only a card whose own values changed renders again, as in a real catalog. */
+const Card = memo(function Card(card: CardProps) {
+  const { index, focused } = card;
   return h(
     Pressable,
     {
@@ -122,18 +183,18 @@ function Card({ index, props }: { index: number; props: ScreenProps }) {
         width: 180,
         height: 270,
         marginRight: 16,
-        borderRadius: radius,
-        borderWidth: props.borderWidth ?? 3,
-        borderColor: focused ? (props.borderColor ?? "#ffffff") : "#303040",
+        borderRadius: card.radius,
+        borderWidth: card.borderWidth,
+        borderColor: card.borderColor,
         backgroundColor: focused ? "#334466" : "#222233",
         overflow: "hidden",
-        opacity: props.dimmed?.[index] ? 0.6 : 1,
-        transform: [{ scale: focused ? 1.08 : 1 }],
+        opacity: card.dimmed ? 0.6 : 1,
+        transform: [{ scale: (focused ? 1.08 : 1) * card.scale }],
       },
     },
     h(Image, {
       nativeID: `poster-${index}`,
-      source: { uri: source },
+      source: { uri: card.source },
       style: { width: 168, height: 200, borderRadius: 8 },
     }),
     h(
@@ -149,21 +210,23 @@ function Card({ index, props }: { index: number; props: ScreenProps }) {
           ...(index % 2 ? { textShadowColor: "#000000", textShadowRadius: 3 } : {}),
         },
       },
-      props.titles?.[index] ?? `Title ${index}`,
+      card.title,
     ),
-    h(
-      Text,
-      { nativeID: `label-${index}`, style: { width: 168, color: "#888899" } },
-      props.labels?.[index] ?? `Label ${index}`,
-    ),
+    h(Text, { nativeID: `label-${index}`, style: { width: 168, color: "#888899" } }, card.label),
   );
-}
+});
 
 export const defaultScreen: ScreenProps = {
   lanes: 3,
   perLane: 8,
   focused: 0,
-  hero: { title: "The hero title", label: "A hero label", opacity: 1, source: "hero-a.jpg" },
+  hero: {
+    title: "The hero title",
+    label: "A hero label",
+    opacity: 1,
+    source: "hero-a.jpg",
+    accent: "bold",
+  },
   glow: false,
 };
 
@@ -191,6 +254,16 @@ export function recordingRasters() {
       const { layout, style, width, height } = request;
       const key = `text:${JSON.stringify({ text: layout.text, style, width, height })}`;
       return lease(key, width + 4, height + 4, 2);
+    },
+    async acquireInline(request) {
+      await Promise.resolve();
+      const { runs, width, height } = request;
+      return lease(
+        `inline:${JSON.stringify({ runs: runs.map((run) => [run.text, run.style]), width, height })}`,
+        width + 4,
+        height + 4,
+        2,
+      );
     },
     async acquirePixels(request) {
       await Promise.resolve();
@@ -234,6 +307,7 @@ export function screenFixture(options: { stableFont?: boolean; trackRasters?: bo
     text: {
       prepare() {},
       metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+      fontAsset: (style) => `fixture:/${String(style.fontWeight ?? "regular")}.ttf`,
       ...(options.stableFont === false
         ? {}
         : { preparedFieldFont: () => scene.root, readRetainedFontLineHeight: () => 20 }),
@@ -326,7 +400,17 @@ export function normalizedSnapshot(scene: RecordingSceneGraph): unknown {
 }
 
 export function screenIds(props: ScreenProps): string[] {
-  const ids = ["screen", heroId, "hero-image", "hero-title", "hero-label", "glow"];
+  const ids = [
+    "screen",
+    heroId,
+    "hero-image",
+    "hero-title",
+    "hero-label",
+    "hero-mixed",
+    "hero-paragraph",
+    "hero-tracked",
+    "glow",
+  ];
   for (let lane = 0; lane < props.lanes; lane++) ids.push(`lane-${lane}`);
   for (let index = 0; index < props.lanes * props.perLane; index++)
     ids.push(`card-${index}`, `poster-${index}`, `title-${index}`, `label-${index}`);

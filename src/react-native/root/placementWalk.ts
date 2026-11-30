@@ -3,8 +3,11 @@ import { captureStyle, type LayoutStyleSnapshot } from "../../layout/layoutReuse
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import type { RetainedFontMetrics } from "../../layout/textLayout";
 import { inlineTextRuns } from "../../layout/inlineText";
+import { keepsPreparedFields } from "../../layout/preparedFields";
+import { labelText } from "../../layout/nativeNodeFields";
 import {
   hasGeneratedSceneFields,
+  isRasterText,
   plainBackgroundLayout,
   plainImageLayout,
   type SceneTreeElement,
@@ -61,6 +64,8 @@ export interface PlacementWalk {
 export interface CommittedProps {
   readonly style?: LayoutStyleSnapshot;
   readonly lines: unknown;
+  /** The text a bitmap shows; text bitmaps are measured and drawn from it. */
+  readonly text?: string;
 }
 
 export const noStyleKeys: ReadonlySet<string> = new Set();
@@ -69,7 +74,17 @@ export function snapshotOf(element: SceneTreeElement): CommittedProps {
   return {
     style: captureStyle(element.props.layout?.style ?? emptyStyle, noStyleKeys),
     lines: element.props.layout?.numberOfLines,
+    ...(isRasterText(element) ? { text: labelText(element) } : {}),
   };
+}
+
+/** Text of several styles: a one-line mixed label, a paragraph or a mixed bitmap. */
+export function isMixedText(element: SceneTreeElement): boolean {
+  return (
+    element.type === "multiStyleLabel" ||
+    element.type === "inlineText" ||
+    !!element.props.layout?.inlineRaster
+  );
 }
 
 /** Inputs besides text and style that text measurement depends on. */
@@ -234,27 +249,81 @@ export function retainPlacementInputs(
   const readLineHeight = text.readRetainedFontLineHeight;
   if (!readLineHeight) return undefined;
   const fonts = new Map<SceneNodeRef, number>();
+  // Coercions and variant collections stay on the ordinary font resolution path.
+  const plainFont = (style: LayoutStyle) =>
+    !fontStyleKeys.some((key) => {
+      const value = style[key];
+      return value != null && typeof value !== "string" && typeof value !== "number";
+    });
+  const readyFont = (style: LayoutStyle) => {
+    const font = plainFont(style) ? text.preparedFieldFont?.(style) : undefined;
+    if (font) fonts.set(font, text.metrics(style).lineHeight);
+    return font !== undefined;
+  };
   for (const [element, style] of elements) {
+    if (!keepsPreparedFields(element)) {
+      // The cache keeps no plan for this node; its fields are planned again
+      // whenever it changes. Text still depends on its ready fonts: one for a
+      // bitmap, one per run for mixed styles.
+      if (isRasterText(element)) {
+        if (!readyFont(style)) return undefined;
+      } else if (isMixedText(element)) {
+        for (const run of inlineTextRuns(element)) if (!readyFont(run.style)) return undefined;
+      }
+      continue;
+    }
     const prepared = preparedFields.retained(element, bases.get(element));
     if (!prepared) return undefined;
     if (element.type !== "label") continue;
     const { font, lineHeight } = prepared;
-    // Coercions and variant collections stay on the ordinary font resolution path.
-    if (
-      !font ||
-      lineHeight === undefined ||
-      fontStyleKeys.some((key) => {
-        const value = style[key];
-        return value != null && typeof value !== "string" && typeof value !== "number";
-      })
-    )
-      return undefined;
+    if (!font || lineHeight === undefined || !plainFont(style)) return undefined;
     fonts.set(font, lineHeight);
   }
   return { readLineHeight: readLineHeight.bind(text), text, fonts };
 }
 
+/** Accessibility that reads or blocks other nodes, so any node's change can
+ * change another node's placement. */
+function hasCrossReferences(node: SceneTreeElement): boolean {
+  const semantics = node.props.layout?.accessibility;
+  return (
+    !!semantics &&
+    (!!semantics.modal || !!semantics.labelledBy.length || !!semantics.describedBy.length)
+  );
+}
+
+const paintTypes: ReadonlySet<string> = new Set([
+  "rectangle",
+  "poster",
+  "effect",
+  "group",
+  "maskGroup",
+]);
+
+/**
+ * Paint the renderer adds to a view (backgrounds, borders, rounded surfaces,
+ * resources, mask wrappers). It has no placement or accessibility; its fields
+ * come from its own props and its parent's size, and its parent's size can
+ * change only when the parent is planned again.
+ */
+function isOwnedPaint(node: SceneTreeElement): boolean {
+  const layout = node.props.layout;
+  return (
+    !!layout &&
+    layout.id === undefined &&
+    !layout.accessibility &&
+    layout.focusable === undefined &&
+    paintTypes.has(node.type) &&
+    (!!layout.decoration || !!layout.resource || !!layout.paintWrapper)
+  );
+}
+
+/**
+ * Whether a changed node can be planned from its own props, its rectangle and
+ * its ancestors' committed context, without any other node's help.
+ */
 export function hasLocalPlacement(node: SceneTreeElement): boolean {
+  if (isOwnedPaint(node)) return true;
   if (!hasGeneratedSceneFields(node)) return false;
   const layout = node.props.layout;
   if (node.type === "rectangle")
@@ -267,23 +336,25 @@ export function hasLocalPlacement(node: SceneTreeElement): boolean {
           layout?.decoration === "Left" ||
           layout?.decoration === "Right"))
     );
-  if (node.type === "poster") return layout === plainImageLayout;
+  if (node.type === "poster" && !isRasterText(node)) return layout === plainImageLayout;
   if (
     typeof layout?.id !== "string" ||
     layout.resource ||
     layout.decoration ||
     layout.paintWrapper ||
-    layout.textRaster ||
+    (layout.textRaster && !isRasterText(node)) ||
     layout.maskReadiness != null
   )
     return false;
-  const semantics = layout.accessibility;
-  return (
-    !semantics ||
-    (!semantics.modal && !semantics.labelledBy.length && !semantics.describedBy.length)
-  );
+  return !hasCrossReferences(node);
 }
 
+/**
+ * Records every node's parent and the inherited state it sees. Returns
+ * nothing when any node's placement can depend on another node (accessibility
+ * relations or a modal), or a label's font is not ready: those trees are
+ * planned in full.
+ */
 export function indexPlacementParents(
   fields: ReadonlyMap<SceneTreeElement, SceneFields>,
   readyFonts: boolean,
@@ -299,7 +370,7 @@ export function indexPlacementParents(
     scrollY: node.props.layout?.scrollTranslation?.[1],
   });
   for (const node of fields.keys()) {
-    if (!hasLocalPlacement(node) || (node.type === "label" && !readyFonts)) return undefined;
+    if (hasCrossReferences(node) || (node.type === "label" && !readyFonts)) return undefined;
     if (!parents.has(node)) parents.set(node, record(node));
     for (const child of node.children)
       if (child.kind === "element" && fields.has(child)) parents.set(child, record(child, node));

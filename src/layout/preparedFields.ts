@@ -19,6 +19,19 @@ interface PreparedFields {
 
 const noKeys: ReadonlySet<string> = new Set();
 
+/** Plain groups, rectangles and labels keep their field plans in the cache;
+ * decorations, resources, wrappers, text bitmaps and other types do not. */
+export function keepsPreparedFields(node: SceneTreeElement): boolean {
+  const layout = node.props.layout;
+  return (
+    !layout?.resource &&
+    !layout?.decoration &&
+    !layout?.paintWrapper &&
+    !layout?.textRaster &&
+    (node.type === "group" || node.type === "rectangle" || node.type === "label")
+  );
+}
+
 /** Native field plans of plain groups, rectangles and labels, reused while
  * every input of the plan is unchanged: style, rectangle, line limit, text,
  * the ready native font and its line height, and the effect child. */
@@ -43,11 +56,7 @@ export class PreparedFieldCache {
     ) => {
       const layout = node.props.layout;
       if (
-        layout?.resource ||
-        layout?.decoration ||
-        layout?.paintWrapper ||
-        layout?.textRaster ||
-        (node.type !== "group" && node.type !== "rectangle" && node.type !== "label") ||
+        !keepsPreparedFields(node) ||
         (node.type === "label" && (!text.preparedFieldFont || content === undefined))
       )
         return nativeNodeFields(node, style, rect, text);
