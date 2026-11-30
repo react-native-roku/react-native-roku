@@ -900,14 +900,19 @@ export class FlexLayoutTree {
     for (const scope of scopes)
       for (const record of scope)
         if (record.uncached && record.parent && !hidden.has(record)) this.invalidate(record);
-    // Yoga's measurement cache can hand a text node a size measured under other
-    // constraints, and any change above the text can change its constraints: a
-    // sibling that grows, an ancestor that resizes. A fresh tree measures every
-    // text from scratch, so measured text is marked dirty in every calculation.
-    // Fixed-size boxes that did not change are not walked, so their text is not.
+    // Old Yoga can hand a text node with a margin a size measured under other
+    // constraints: to decide whether new constraints are stricter, its cache
+    // compares the previous available size, margin included, with the new one
+    // less the margin, so a title that gains less room than its margin keeps
+    // the narrower wrap. Without a margin both sides agree, and the cache only
+    // reuses a measurement whose constraints match or are stricter and still
+    // fit, which greedy wrapping reproduces. Marking every text dirty also dirtied every ancestor and laid
+    // a text-heavy screen out again in full on each commit (2.9 s for Player's
+    // settings on a Roku Ultra), so only text with a margin is marked.
     for (const scope of scopes)
       for (const record of scope)
-        if (record.measuring && record.measured && !hidden.has(record)) this.invalidate(record);
+        if (record.measuring && record.measured && !hidden.has(record) && hasMargin(record))
+          this.invalidate(record);
     const solve = () => {
       if (boundaries)
         for (const boundary of boundaries)
@@ -1037,6 +1042,15 @@ export class FlexLayoutTree {
     this.buildStyle(record.input.style, record.viewport);
     record.node.copyStyle(this.scratch);
   }
+}
+
+/** Whether the node's style sets a margin on any edge. */
+function hasMargin(record: LayoutRecord): boolean {
+  const style = record.input.style;
+  return EDGE_SUFFIXES.some((suffix) => {
+    const value = style[`margin${suffix}`];
+    return value != null && value !== 0;
+  });
 }
 
 /** Whether Yoga lays this container out as a baseline line: from its own

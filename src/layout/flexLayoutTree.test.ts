@@ -337,6 +337,32 @@ describe("persistent flex layout", () => {
     expect(boundarySolves).toBeGreaterThan(300);
   }, 30_000);
 
+  it("matches a fresh Yoga tree for text without margins under changing ancestors", () => {
+    // The layout marks only text with a margin dirty in every calculation, so
+    // these trees are mostly text whose cached measurements Yoga keeps.
+    const unmargined = (style: LayoutStyle) =>
+      Object.fromEntries(
+        Object.entries(style).filter(([key]) => !key.startsWith("margin")),
+      ) as LayoutStyle;
+    const leaf: fc.Arbitrary<Shape> = fc.record({
+      style: styles.map(unmargined),
+      text: texts,
+      children: fc.constant<readonly Shape[]>([]),
+    });
+    const textTree = fc.letrec<{ node: Shape }>((tie) => ({
+      node: fc.oneof(
+        { depthSize: "small", withCrossShrink: true },
+        leaf,
+        leaf,
+        fc.record({
+          style: styles,
+          children: fc.array(tie("node"), { minLength: 1, maxLength: 4 }),
+        }),
+      ),
+    })).node;
+    sequencesMatchFreshTrees(fc.array(textTree, { minLength: 1, maxLength: 4 }), 1500);
+  }, 60_000);
+
   it("matches a fresh Yoga tree when edits stay inside fixed-size boxes", () => {
     const boundarySolves = sequencesMatchFreshTrees(boxedShapes, 1500);
     expect(boundarySolves).toBeGreaterThan(500);
