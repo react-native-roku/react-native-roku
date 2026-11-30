@@ -43,8 +43,8 @@ fixture, waited for the results and restored the lab's idle channel.
 | Released 1.0.0-rc.4 archive `95ec6337…0a16` (commit `e0894c2`)          | 19 of 20; `netinfo` failed | [rc4-summary.json](rc4-summary.json)       |
 | `maturity/next` snapshot `9eadc365…21dd` (commit `6e92d21`, unreleased) | 20 of 20                   | [branch-summary.json](branch-summary.json) |
 
-[`rc4-screenshot.jpg`](rc4-screenshot.jpg) is the screenshot the rc.4 run
-checked. A first version of the tour (the first 12 checks only) ran earlier the
+[`rc4-drawings.jpg`](rc4-drawings.jpg) is the part of the rc.4 run's screenshot with the
+gradients, the SVG and the images; the full screenshot is not kept in git. A first version of the tour (the first 12 checks only) ran earlier the
 same evening with the same results for those checks. The 300 ms Reanimated
 animation reported its finish after about 600 ms on both builds.
 
