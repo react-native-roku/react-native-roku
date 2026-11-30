@@ -12,7 +12,7 @@
       "unsupported": "fails with the named error code",
       "unclassified": "not reviewed yet"
     },
-    "seeding": "Entries marked seed: registry come from compatibility/registry.json (module react-native); nothing is marked supported without a reviewed record. The 48 exports that were unclassified in the first ledger were classified in one pass, each with the test that shows it; their props and members carry the export's status, except values that work on an otherwise unsupported module (ToastAndroid.SHORT and the like), which are supported."
+    "seeding": "Entries marked seed: registry come from compatibility/registry.json (module react-native); nothing is marked supported without a reviewed record."
   },
   "exports": {
     "AccessibilityInfo": {
@@ -16254,12 +16254,13 @@
       "alternative": "A library that needs this must have a Roku version of its own: a .roku.tsx file next to the importing file, or \"modules\" in roku.config.json."
     },
     "requireNativeComponent": {
-      "status": "partial",
-      "tests": [],
+      "status": "unsupported",
+      "tests": ["src/react-native/nativeModules.test.ts"],
+      "error": "C03_NATIVE_COMPONENT",
+      "alternative": "A library that needs a native view must have a Roku version of its own: a .roku.tsx file next to the importing file, or \"modules\" in roku.config.json.",
       "limitations": [
-        "No export-specific limitation is recorded; the module limitation in compatibility/registry.json applies."
-      ],
-      "seed": "registry"
+        "Throws C03_NATIVE_COMPONENT today: the Roku host has no native view managers. The dev/graceful-degradation branch may change this behaviour; the ledger and registry follow whichever lands."
+      ]
     },
     "unstable_DEFAULT_INITIAL_NUM_TO_RENDER": {
       "status": "supported",

@@ -48,6 +48,21 @@ export function loadDocsData(root, { minor } = {}) {
   };
 }
 
+/** How a count of libraries reads for each status word: one, then several. */
+const PHRASES = {
+  works: ["works", "work"],
+  "works, with limits": ["works with limits", "work with limits"],
+  "partly unavailable": ["is partly unavailable", "are partly unavailable"],
+  unavailable: ["is unavailable", "are unavailable"],
+};
+
+/** "3 supported, 6 partial": the statuses that have APIs, in reading order. */
+const apiCounts = (counts) =>
+  ["supported", "partial", "no-op", "unsupported", "unclassified"]
+    .filter((status) => counts[status])
+    .map((status) => `${counts[status]} ${status}`)
+    .join(", ");
+
 const bar = (count, total) => {
   const filled = count === 0 ? 0 : Math.max(1, Math.round((count / total) * WIDTH));
   return "█".repeat(filled) + "░".repeat(WIDTH - filled);
@@ -56,6 +71,23 @@ const pad = (value, width) => String(value).padStart(width);
 const link = (text, target) => `[${text}](${target})`;
 const test = (path) => link(path.split("/").at(-1), REPOSITORY + path);
 const list = (names) => names.map((name) => `\`${name}\``).join(", ");
+
+/**
+ * One readable word for a set of API statuses: "works" when every API is
+ * supported, "works, with limits" when they are supported, partial or no-op,
+ * "partly unavailable" when some APIs are unsupported and others are not, and
+ * "unavailable" when all are.
+ */
+export function overallStatus(counts) {
+  const unsupported = counts.unsupported ?? 0,
+    rest = Object.entries(counts).reduce(
+      (sum, [status, count]) => sum + (status === "unsupported" ? 0 : count),
+      0,
+    );
+  if (unsupported && !rest) return "unavailable";
+  if (unsupported) return "partly unavailable";
+  return rest && rest === (counts.supported ?? 0) ? "works" : "works, with limits";
+}
 
 /** The library modules (everything in the registry except react-native itself). */
 function libraries(data) {
@@ -67,12 +99,7 @@ function libraries(data) {
         counts[
           ["supported", "partial", "unsupported"].includes(api.status) ? api.status : "unclassified"
         ]++;
-      const status =
-        counts.partial + counts.unclassified === 0 && counts.unsupported === 0
-          ? "supported"
-          : counts.supported + counts.partial === 0 && counts.unclassified === 0
-            ? "unsupported"
-            : "partial";
+      const status = overallStatus(counts);
       const record = module.device?.record;
       return { name, module, counts, status, record, release: module.device?.release };
     })
@@ -99,26 +126,37 @@ function summary(data) {
   const counts = countLedger(data.ledger);
   const libs = libraries(data);
   const verified = libs.filter((lib) => lib.record).length;
-  return { counts, libs, verified, device: device(data) };
+  // The core row: the status of React Native's exports from the ledger.
+  const core = {
+    counts: counts.exports,
+    status: overallStatus(counts.exports),
+    journeys: !data.registry.modules["react-native"]?.device?.record,
+  };
+  return { counts, libs, verified, core, device: device(data) };
 }
 
 /** The sentence under the title. */
 export function renderStatusLine(data) {
   const { counts, libs, verified, device: roku } = summary(data);
   const exports = counts.exports;
+  const tally = ["works", "works, with limits", "partly unavailable", "unavailable"]
+    .map((word) => [word, libs.filter((lib) => lib.status === word).length])
+    .filter(([, count]) => count)
+    .map(([word, count]) => `${count} ${PHRASES[word][count === 1 ? 0 : 1]}`)
+    .join(", ");
   const classified = exports.total - exports.unclassified;
   const react = data.ledger.header.reactNative.split(".").slice(0, 2).join(".");
   return (
     `Runs React Native ${react} apps on Roku: ${classified} of ${exports.total} core APIs classified ` +
     `(${exports.supported} supported, ${exports.partial} partial, ${exports["no-op"]} no-op, ` +
     `${exports.unsupported} throw a clear error), ${verified} of ${libs.length} libraries verified on a ` +
-    `${roku ? `${roku.short} (Roku OS ${roku.os})` : "Roku"}. ${link("See what works", "#what-works-on-a-roku")}.`
+    `${roku ? `${roku.short} (Roku OS ${roku.os})` : "Roku"}. Library status: ${tally}. ${link("See what works", "#what-works-on-a-roku")}.`
   );
 }
 
 /** The "What works on a Roku" section (without its markers). */
 export function renderReadmeBlock(data) {
-  const { counts, libs, verified, device: roku } = summary(data);
+  const { counts, libs, verified, core, device: roku } = summary(data);
   const { exports, props, members } = counts;
   const rn = data.ledger.header;
   const lines = [
@@ -156,19 +194,20 @@ export function renderReadmeBlock(data) {
     "",
     `Members (the methods and values of APIs such as \`Platform\` or \`Animated\`): ${members.total - members.unclassified} of ${members.total} classified.`,
     "",
-    `**Libraries: ${libs.length}** (${verified} verified on a Roku, ${libs.length - verified} pending). Status is the worst case over the library's exported APIs: supported only if every API is.`,
+    `**Libraries: ${libs.length}** (${verified} verified on a Roku, ${libs.length - verified} pending). Status comes from the mix of a library's APIs: *works* when every API is supported, *works, with limits* when they are supported, partial or no-op, *partly unavailable* when some APIs throw.`,
     "",
     "| Library | Version | Status | APIs | On a Roku |",
     "| --- | --- | --- | --- | --- |",
+    `| \`react-native\` (core) | ${rn.reactNative} | ${core.status} | ${apiCounts(core.counts)} | ${
+      core.journeys
+        ? `device journeys ran on earlier builds (${link("device evidence", "docs/compatibility.md#device-evidence")}); no module record for a release yet`
+        : "verified"
+    } |`,
     ...libs.map((lib) => {
-      const apis = ["supported", "partial", "unsupported", "unclassified"]
-        .filter((status) => lib.counts[status])
-        .map((status) => `${lib.counts[status]} ${status}`)
-        .join(", ");
       const onRoku = lib.record
         ? `verified, ${link(lib.release ?? "record", lib.record)}`
         : "pending (host tests only)";
-      return `| \`${lib.name}\` | ${lib.module.version} | ${lib.status} | ${apis} | ${onRoku} |`;
+      return `| \`${lib.name}\` | ${lib.module.version} | ${lib.status} | ${apiCounts(lib.counts)} | ${onRoku} |`;
     }),
     "",
     `Every API with its limits, what to use instead where it throws, its tests and its device evidence: the ${link("compatibility matrix", "docs/compatibility-matrix.md")}. To see how your own app fares, run \`npx react-native-roku@next audit\` in it (see ${link("will my app work?", "docs/getting-started.md#will-my-app-work")}).`,
@@ -250,6 +289,8 @@ export function renderMatrix(data) {
     "| unsupported | Importing works; using it throws an error that names the API, with the code shown and what to use instead |",
     "| not classified yet | Not reviewed; says nothing about whether it works |",
     "",
+    "A library's status is read from the mix of its APIs: **works** when every API is supported, **works, with limits** when they are supported, partial or no-op, **partly unavailable** when some APIs are unsupported.",
+    "",
     "A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.",
     "",
     `- ${link("React Native exports", "#react-native-exports")}: ${counts.exports.total} (${STATUSES.filter(
@@ -260,6 +301,8 @@ export function renderMatrix(data) {
     `- ${link("Libraries", "#libraries")}: ${libs.length}`,
     "",
     "## React Native exports",
+    "",
+    `Core status: **${summary(data).core.status}** (${apiCounts(summary(data).core.counts)}).`,
     "",
     `General limits of the React Native adapter: ${data.registry.modules["react-native"].limitations}`,
     "",

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   applyReadme,
+  overallStatus,
   renderMatrix,
   renderReadmeBlock,
   renderStatusLine,
@@ -89,7 +90,10 @@ test("the status line counts exports, libraries and verified libraries", () => {
   assert.match(line, /^Runs React Native 0\.99 apps on Roku: 4 of 5 core APIs classified/);
   assert.match(line, /\(1 supported, 1 partial, 1 no-op, 1 throw a clear error\)/);
   assert.match(line, /1 of 2 libraries verified on a Roku Ultra \(Roku OS 16\)/);
-  assert.match(line, /\[See what works\]\(#what-works-on-a-roku\)\.$/);
+  assert.match(
+    line,
+    /Library status: 1 works with limits, 1 is partly unavailable\. \[See what works\]\(#what-works-on-a-roku\)\.$/,
+  );
 });
 
 test("the README block shows counts honestly, the device, and every library", () => {
@@ -110,15 +114,41 @@ test("the README block shows counts honestly, the device, and every library", ()
   assert.match(block, /unclassified {0,}█+░+ +2 +not reviewed yet/);
   assert.match(
     block,
-    /\| `lib-verified` \| 1\.2\.3 \| partial \| 1 supported, 1 partial, 1 unsupported \| verified, \[9\.9\.9-rc\.1\]\(compatibility\/device-records\/9\.9\.9-rc\.1\.json\) \|/,
+    /\| `lib-verified` \| 1\.2\.3 \| partly unavailable \| 1 supported, 1 partial, 1 unsupported \| verified, \[9\.9\.9-rc\.1\]\(compatibility\/device-records\/9\.9\.9-rc\.1\.json\) \|/,
   );
   assert.match(
     block,
-    /\| `lib-pending` \| 0\.1\.0 \| partial \| 1 partial \| pending \(host tests only\) \|/,
+    /\| `lib-pending` \| 0\.1\.0 \| works, with limits \| 1 partial \| pending \(host tests only\) \|/,
   );
   assert.match(block, /1 verified on a Roku, 1 pending/);
   assert.ok(!/https?:\/\//.test(block), "no external links or badge services");
   assert.ok(!block.includes("!["), "no images");
+});
+
+test("a status word is read from the mix of APIs", () => {
+  assert.equal(overallStatus({ supported: 3 }), "works");
+  assert.equal(overallStatus({ supported: 2, partial: 1 }), "works, with limits");
+  assert.equal(overallStatus({ supported: 1, "no-op": 1 }), "works, with limits");
+  assert.equal(overallStatus({ partial: 4, unsupported: 1 }), "partly unavailable");
+  assert.equal(overallStatus({ supported: 1, unsupported: 1 }), "partly unavailable");
+  assert.equal(overallStatus({ unsupported: 2 }), "unavailable");
+  assert.equal(
+    overallStatus({ unsupported: 0 }),
+    "works, with limits",
+    "an empty library is not called working",
+  );
+});
+
+test("the table starts with a core react-native row built from the ledger", () => {
+  const rows = renderReadmeBlock(data)
+    .split("\n")
+    .filter((line) => line.startsWith("| `"));
+  assert.match(
+    rows[0],
+    /^\| `react-native` \(core\) \| 0\.99\.1 \| partly unavailable \| 1 supported, 1 partial, 1 no-op, 1 unsupported, 1 unclassified \| device journeys ran on earlier builds \(\[device evidence\]\(docs\/compatibility\.md#device-evidence\)\); no module record for a release yet \|$/,
+  );
+  assert.match(rows[1], /^\| `lib-pending`/);
+  assert.match(renderMatrix(data), /Core status: \*\*partly unavailable\*\*/);
 });
 
 test("replaceBetween rewrites only what is between the markers and needs both", () => {
