@@ -1244,8 +1244,11 @@ What does not, or differs:
   Screens are kept from re-rendering by the adapter; give a screen's own
   expensive children `memo` if its parent re-renders for other reasons.
 - Device behavior is not claimed: the tests are host tests on a recording
-  SceneGraph, and the example builds with esbuild only. A Metro build of an
-  Expo Router app has not been run.
+  SceneGraph, and the example builds with esbuild. The same app, with a route
+  that imports `@react-navigation/native`, also built with Metro (production
+  profile, in an installed consumer): the bundle holds the generated route
+  context and the redirect module, and that route's React Navigation imports
+  resolve to it. The Metro build has not been run on the host or a device.
 
 ## React Navigation
 

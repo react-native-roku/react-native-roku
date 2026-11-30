@@ -15,8 +15,8 @@
   screens a push covers mounted and hidden, and Back on the remote pops it
   and returns focus to the control that had it; tabs keep every tab that was
   shown, with a focusable tab bar. `"entry": "expo-router/entry"` selects the
-  routes explicitly. `examples/router-stack` is a complete app. Host and esbuild
-  tests only; not run on a device or built with Metro. See
+  routes explicitly. `examples/router-stack` is a complete app. Host tests, an
+  esbuild build and a Metro build of the example; not run on a device. See
   [Expo Router](docs/compatibility.md#expo-router).
 - In an Expo Router build, `useIsFocused`, `useNavigation`, `useFocusEffect`,
   `useRoute` and `useNavigationState` that the app's own files import from
