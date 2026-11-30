@@ -1,42 +1,52 @@
 # Adapter tour on a Roku Ultra, 2026-11-29
 
 One screen ([`benchmarks/consumers/Adapters.tsx`](../../../consumers/Adapters.tsx))
-calls twelve library adapters the way an app would, in a mount effect, and shows
-each result as a line of text. The `adapters` journey in
-[`benchmarks/consumers/replay.mjs`](../../../consumers/replay.mjs) reads the lines
-from the scene, records each result and fails on any `FAIL`.
+calls library adapters the way an app would and shows each result as a line of
+text. The `adapters` journey in
+[`benchmarks/consumers/replay.mjs`](../../../consumers/replay.mjs) reads the 17
+lines from the scene, takes a screenshot to check three drawings by their pixels
+([`tourPixels.mjs`](../../../consumers/tourPixels.mjs)), records the 20 results
+and fails on any `FAIL`. It also requires the Reanimated box to end 200 px wide.
 
 Device: Roku Ultra 4850X, firmware 16.0.4, 1080p UI. Each run sideloaded the
 fixture, waited for the results and restored the lab's idle channel.
 
 ## What each check does
 
-| Check               | Module                                      | Passes when                                                                     |
-| ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| `async-storage`     | `@react-native-async-storage/async-storage` | `setItem`, `getItem` and `removeItem` round-trip a value and remove it          |
-| `netinfo`           | `@react-native-community/netinfo`           | `NetInfo.fetch()` resolves with `isConnected: true`                             |
-| `device-info`       | `react-native-device-info`                  | `getBrand()` is `Roku` and `getModel()` is not empty                            |
-| `localize`          | `react-native-localize`                     | `getLocales()[0].languageTag` and `getTimeZone()` are not empty                 |
-| `expo-crypto`       | `expo-crypto`                               | `randomUUID()` is a version 4 UUID and `getRandomBytes(16)` has 16 bytes        |
-| `expo-secure-store` | `expo-secure-store`                         | `setItemAsync`, `getItemAsync` and `deleteItemAsync` round-trip a value         |
-| `expo-device`       | `expo-device`                               | `brand` is `Roku`, `deviceType` is `DeviceType.TV` and `modelName` is not empty |
-| `expo-application`  | `expo-application`                          | `applicationName` is not empty                                                  |
-| `expo-localization` | `expo-localization`                         | `getLocales()[0].languageCode` is not empty                                     |
-| `expo-constants`    | `expo-constants`                            | `Constants.nativeAppVersion` is not empty                                       |
-| `safe-area`         | `react-native-safe-area-context`            | `useSafeAreaInsets()` under `SafeAreaProvider` gives four finite numbers        |
-| `fast-image`        | `react-native-fast-image`                   | a packaged image's `onLoad` fires                                               |
-
-The same screen draws a `react-native-linear-gradient` and an
-`expo-linear-gradient` gradient and a `react-native-svg` circle. The journey
-checks that their nodes are in the scene, not their pixels, so those modules get
-no device record from it.
+| Check                  | Module                                      | Passes when                                                                   |
+| ---------------------- | ------------------------------------------- | ----------------------------------------------------------------------------- |
+| `async-storage`        | `@react-native-async-storage/async-storage` | `setItem`, `getItem` and `removeItem` round-trip a value and remove it        |
+| `netinfo`              | `@react-native-community/netinfo`           | `NetInfo.fetch()` resolves with `isConnected: true`                           |
+| `device-info`          | `react-native-device-info`                  | `getBrand()` is `Roku` and `getModel()` is not empty                          |
+| `localize`             | `react-native-localize`                     | `getLocales()[0].languageTag` and `getTimeZone()` are not empty               |
+| `expo-crypto`          | `expo-crypto`                               | `randomUUID()` is a version 4 UUID and `getRandomBytes(16)` has 16 bytes      |
+| `expo-secure-store`    | `expo-secure-store`                         | `setItemAsync`, `getItemAsync` and `deleteItemAsync` round-trip a value       |
+| `expo-device`          | `expo-device`                               | `brand` is `Roku`, `deviceType` is `DeviceType.TV`, `modelName` is not empty  |
+| `expo-application`     | `expo-application`                          | `applicationName` is not empty                                                |
+| `expo-localization`    | `expo-localization`                         | `getLocales()[0].languageCode` is not empty                                   |
+| `expo-constants`       | `expo-constants`                            | `Constants.nativeAppVersion` is not empty                                     |
+| `safe-area`            | `react-native-safe-area-context`            | `useSafeAreaInsets()` under `SafeAreaProvider` gives four finite numbers      |
+| `fast-image`           | `react-native-fast-image`                   | a packaged image's `onLoad` fires                                             |
+| `d11-fast-image`       | `@d11/react-native-fast-image`              | a packaged image's `onLoad` fires                                             |
+| `expo-image`           | `expo-image`                                | a packaged image's `onLoad` fires                                             |
+| `reanimated`           | `react-native-reanimated`                   | `withTiming` finishes with the shared value at its target                     |
+| `worklets`             | `react-native-worklets`                     | `scheduleOnRN` from that animation's finish callback reaches the app          |
+| `expo`                 | `expo`                                      | an `EventEmitter` event re-renders a `useEvent` reader with its payload       |
+| `svg`                  | `react-native-svg`                          | screenshot: the circle's centre has its fill, the box's corner the background |
+| `linear-gradient`      | `react-native-linear-gradient`              | screenshot: 10% down is near the first colour and 90% down near the last      |
+| `expo-linear-gradient` | `expo-linear-gradient`                      | screenshot: 10% down is near the first colour and 90% down near the last      |
 
 ## Runs
 
-| Build                                                                   | Result                        | Summary                                    |
-| ----------------------------------------------------------------------- | ----------------------------- | ------------------------------------------ |
-| Released 1.0.0-rc.4 archive `95ec6337…0a16` (commit `e0894c2`)          | 11 of 12; `netinfo` failed    | [rc4-summary.json](rc4-summary.json)       |
-| `maturity/next` snapshot `a76fda26…e5c2` (commit `3358731`, unreleased) | 12 of 12, results in 1,077 ms | [branch-summary.json](branch-summary.json) |
+| Build                                                                   | Result                     | Summary                                    |
+| ----------------------------------------------------------------------- | -------------------------- | ------------------------------------------ |
+| Released 1.0.0-rc.4 archive `95ec6337…0a16` (commit `e0894c2`)          | 19 of 20; `netinfo` failed | [rc4-summary.json](rc4-summary.json)       |
+| `maturity/next` snapshot `9eadc365…21dd` (commit `6e92d21`, unreleased) | 20 of 20                   | [branch-summary.json](branch-summary.json) |
+
+[`rc4-screenshot.jpg`](rc4-screenshot.jpg) is the screenshot the rc.4 run
+checked. A first version of the tour (the first 12 checks only) ran earlier the
+same evening with the same results for those checks. The 300 ms Reanimated
+animation reported its finish after about 600 ms on both builds.
 
 On rc.4, `NetInfo.fetch()` resolved with the "unknown" state
 (`isConnected: null`): the app called it while mounting, before the device
@@ -47,14 +57,14 @@ seconds), as on Android and iOS; the branch run passes.
 The rc.4 run is the source of the module device record
 [`compatibility/device-records/1.0.0-rc.4.json`](../../../../compatibility/device-records/1.0.0-rc.4.json),
 written by `pnpm release:device-record` from rc.4's device evidence, the
-released archive and this run. It gives eleven modules a record and keeps
-NetInfo `"pending"`. The record's `resultSha256` (`3dc395c2…cbeb`) is the hash of
-the run's original one-line `summary.json`; the copy here is formatted for
-reading. The branch run's original hash is `93d61386…8e86`.
+released archive and this run. It gives nineteen modules a record and keeps
+NetInfo `"pending"`. The record's `resultSha256` (`1b9e3119…5ae8`) is the hash
+of the run's original one-line `summary.json`; the copy here is formatted for
+reading. The branch run's original hash is `6897c856…5d64`.
 
-An earlier attempt failed with `Duplicate native view identity tour-fast-image`:
-the fixture gave the FastImage and its result line the same `nativeID`. That was
-a fixture bug, and the error named the identity, so it was quick to find.
+An early attempt failed with `Duplicate native view identity tour-fast-image`:
+the fixture gave the FastImage and its result line the same `nativeID`. That
+was a fixture bug, and the error named the identity, so it was quick to find.
 
 ## Rerun
 

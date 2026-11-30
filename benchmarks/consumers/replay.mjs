@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fixture } from "../navigation/device-fixture.mjs";
 
+import { decode } from "../clipping/score.mjs";
 import { verifySavedLayout } from "./settings-storage.mjs";
+import { screenBox, tourPixels } from "./tourPixels.mjs";
 
 const [mode, zip, receipt, output] = process.argv.slice(2);
 assert.ok(
@@ -71,19 +73,23 @@ try {
   } else if (mode === "adapters") {
     // Each library adapter called as an app would; the screen lists results.
     const xml = await expect("results", (xml) => /text="Adapters: \d+\/\d+ passed"/.test(xml));
-    checks = Object.fromEntries(
-      [...xml.matchAll(/text="([a-z-]+): ((?:PASS|FAIL)[^"]*)"/g)].map(([, name, result]) => [
-        name,
-        result,
-      ]),
-    );
+    const { data, format } = await client.screenshot(process.env.ROKU_DEV_PASSWORD);
+    writeFileSync(join(output, "results." + format), data, { flag: "wx" });
+    checks = {
+      ...Object.fromEntries(
+        [...xml.matchAll(/text="([a-z0-9-]+): ((?:PASS|FAIL)[^"]*)"/g)].map(([, name, result]) => [
+          name,
+          result,
+        ]),
+      ),
+      ...tourPixels(decode(data), xml),
+    };
     const failed = Object.entries(checks)
       .filter(([, result]) => result.startsWith("FAIL"))
       .map(([name, result]) => `${name} (${result.slice(5)})`);
     assert.deepEqual(failed, [], "Adapters failed on the device: " + failed.join(", "));
-    assert.match(xml, /text="Adapters: 12\/12 passed"/);
-    for (const name of ["tour-gradient", "tour-expo-gradient", "tour-svg", "tour-fast-image"])
-      assert.ok(xml.includes(`name="${name}"`), `${name} is not in the scene`);
+    assert.match(xml, /text="Adapters: 17\/17 passed"/);
+    assert.equal(screenBox(xml, "tour-animated")?.width, 200, "The animated box did not widen");
   } else if (mode === "large") {
     // A 1,500-module app: the first screen, then two screens opened from the
     // navigator, each with a dozen cards and five lists. Each screen shows its

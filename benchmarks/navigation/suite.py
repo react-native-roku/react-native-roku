@@ -85,7 +85,8 @@ def main():
                         str(SHELF / "score.test.mjs"), str(SHELF / "burst.test.mjs"),
                         str(HERE.parent / "media/video-journey.test.mjs"),
                         str(HERE.parent / "startup.test.mjs"),
-                        str(HERE.parent / "largeApp.test.mjs")], env=test_env, check=True)
+                        str(HERE.parent / "largeApp.test.mjs"),
+                        str(HERE.parent / "tourPixels.test.mjs")], env=test_env, check=True)
         return 0
     if args.command == "rescore":
         results = [score(p) for p in args.runs]

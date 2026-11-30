@@ -32,10 +32,9 @@
   record names a release, its commit and archive, and the result of each
   check a device journey ran on a build of that archive.
   `pnpm release:device-record` writes it, and `check:compatibility` validates
-  it. Eleven modules have a 1.0.0-rc.4 record from the adapter tour:
-  AsyncStorage, device info, localize, expo-crypto, expo-secure-store,
-  expo-device, expo-application, expo-localization, expo-constants, safe area
-  and FastImage.
+  it. Nineteen modules have a 1.0.0-rc.4 record from the adapter tour,
+  among them Reanimated, worklets, expo-image, SVG and both gradient
+  libraries (their pixels are checked in a screenshot).
 - Getting started explains how to start a large app fast: load the screens a
   viewer does not see first with `React.lazy`. In a 1,500-module test app this
   brought `AppLaunchComplete` from 4.56 s down to 4.08 s.
@@ -60,7 +59,8 @@
 
 - New device journeys, run by `benchmarks/compare.mjs`:
   - a text-dense settings screen held to time budgets;
-  - an adapter tour that calls twelve library adapters;
+  - an adapter tour that checks 20 library adapters, three of them by
+    screenshot pixels;
   - typing into a `TextInput` through Roku's keyboard dialog;
   - a generated 1,500-module app, eager and with `React.lazy` screens.
 - A renderer test opens every screen of the 1,500-module app on the host and

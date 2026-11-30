@@ -564,11 +564,14 @@ async function main() {
       {
         stdio: "inherit",
         detached: true,
-        ...((startupLaunchNs || scenario === "clipping") && {
+        ...((startupLaunchNs || scenario === "clipping" || scenario === "adapters") && {
           env: {
             ...process.env,
             ...(startupLaunchNs && { ROKU_HOLDOUT_STARTUP_LAUNCH_NS: startupLaunchNs }),
-            ...(scenario === "clipping" && { ROKU_DEV_PASSWORD: target.password }),
+            // Both take screenshots to check pixels.
+            ...((scenario === "clipping" || scenario === "adapters") && {
+              ROKU_DEV_PASSWORD: target.password,
+            }),
           },
         }),
       },

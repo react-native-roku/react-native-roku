@@ -2171,7 +2171,10 @@
       "version": "15.15.5",
       "limitations": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification.",
       "contracts": ["react-native-svg-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "Circle": {
           "members": ["svgTag"],
@@ -2390,7 +2393,10 @@
       "version": "4.5.3",
       "limitations": "JavaScript-host animation subset; no native UI worklet thread.",
       "contracts": ["react-native-reanimated-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "cancelAnimation": {
           "members": [],
@@ -2408,7 +2414,8 @@
           "members": ["Image", "ScrollView", "Text", "View", "createAnimatedComponent"],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "dispatchCommand": {
           "members": [],
@@ -2462,7 +2469,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "useDerivedValue": {
           "members": [],
@@ -2480,7 +2488,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "withDelay": {
           "members": [],
@@ -2504,7 +2513,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         }
       }
     },
@@ -2514,7 +2524,10 @@
       "version": "0.11.3",
       "limitations": "Functions execute on the JavaScript host; not upstream UI-thread worklets.",
       "contracts": ["react-native-worklets-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "runOnJS": {
           "members": [],
@@ -2538,7 +2551,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         }
       }
     },
@@ -2754,7 +2768,10 @@
       "version": "57.0.2",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["expo-image-subset", "image-preparation-lifetimes"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "Image": {
           "members": [
@@ -2853,7 +2870,8 @@
             "width"
           ],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "ImageBackground": {
           "members": [],
@@ -2959,7 +2977,10 @@
       "version": "57.0.1",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["expo-linear-gradient-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "LinearGradient": {
           "members": [],
@@ -3446,7 +3467,10 @@
       "version": "2.8.3",
       "limitations": "Bounded adapter contract: the expo-linear-gradient adapter's native gradient (2 to 8 colors, OS 16 Effect) with useAngle, angle and angleCenter.",
       "contracts": ["react-native-linear-gradient-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "default": {
           "members": [],
@@ -3490,7 +3514,10 @@
       "version": "8.13.0",
       "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.",
       "contracts": ["react-native-fast-image-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "default": {
           "members": [
@@ -3503,7 +3530,8 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         }
       }
     },
@@ -6349,13 +6377,17 @@
       "version": "58.1.0",
       "limitations": "Bounded adapter contract: registerRootComponent, useEvent, useEventListener and a JavaScript EventEmitter; Expo native modules do not exist and requireNativeModule throws.",
       "contracts": ["expo-video-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.4",
+        "record": "compatibility/device-records/1.0.0-rc.4.json"
+      },
       "exports": {
         "EventEmitter": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "isRunningInExpoGo": {
           "members": [],
@@ -6385,7 +6417,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "useEventListener": {
           "members": [],
@@ -6542,7 +6575,7 @@
       }
     },
     "adapter-tour": {
-      "summary": "One screen calls twelve library adapters as an app would and shows each result: an AsyncStorage and a SecureStore round trip, NetInfo.fetch connected, device info and expo-device brand and model, react-native-localize and expo-localization locales, expo-crypto UUIDs and random bytes, expo-application's name, expo-constants' app version, safe-area insets and a FastImage onLoad. Two gradients and an SVG are drawn on the same screen; their pixels are not checked.",
+      "summary": "One screen calls library adapters as an app would and shows each result: an AsyncStorage and a SecureStore round trip, NetInfo.fetch connected, device info and expo-device brand and model, react-native-localize and expo-localization locales, expo-crypto UUIDs and random bytes, expo-application's name, expo-constants' app version, safe-area insets, onLoad from FastImage, @d11/react-native-fast-image and expo-image, a Reanimated withTiming whose finish callback reports through react-native-worklets' scheduleOnRN while an animated box widens to 200 px, and expo's EventEmitter with useEvent. A screenshot checks the SVG circle's pixels and that both gradients run from their first colour to their last.",
       "screen": "adapters",
       "checks": {
         "async-storage": "@react-native-async-storage/async-storage",
@@ -6556,7 +6589,15 @@
         "expo-localization": "expo-localization",
         "expo-constants": "expo-constants",
         "safe-area": "react-native-safe-area-context",
-        "fast-image": "react-native-fast-image"
+        "fast-image": "react-native-fast-image",
+        "reanimated": "react-native-reanimated",
+        "worklets": "react-native-worklets",
+        "expo": "expo",
+        "expo-image": "expo-image",
+        "d11-fast-image": "@d11/react-native-fast-image",
+        "svg": "react-native-svg",
+        "linear-gradient": "react-native-linear-gradient",
+        "expo-linear-gradient": "expo-linear-gradient"
       },
       "evidence": [
         "benchmarks/navigation/results/2026-11-29-adapter-tour/README.md",

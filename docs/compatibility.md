@@ -71,17 +71,21 @@ ran are listed here and per API in
 [`compatibility/registry.json`](../compatibility/registry.json) under
 `deviceJourneys`.
 
-Eleven modules have a module device record for 1.0.0-rc.4
+Nineteen modules have a module device record for 1.0.0-rc.4
 ([`compatibility/device-records/1.0.0-rc.4.json`](../compatibility/device-records/1.0.0-rc.4.json)):
 the adapter tour, built from the released rc.4 archive, passed their checks on
 the Ultra. They are AsyncStorage, react-native-device-info,
 react-native-localize, expo-crypto, expo-secure-store, expo-device,
 expo-application, expo-localization, expo-constants,
-react-native-safe-area-context and react-native-fast-image. NetInfo failed
-there (`fetch` resolved before the device reported its network) and stays
-`"pending"`; the fix is in the next release. Every other module is
-`"pending"`. A record covers what the tour checks, not each module's whole API:
-see the [adapter tour](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-adapter-tour/README.md).
+react-native-safe-area-context, react-native-fast-image,
+@d11/react-native-fast-image, expo-image, react-native-reanimated,
+react-native-worklets, expo, react-native-svg, react-native-linear-gradient and
+expo-linear-gradient. The SVG and gradient checks read pixels from a
+screenshot. NetInfo failed there (`fetch` resolved before the device reported
+its network) and stays `"pending"`; the fix is in the next release. Every other
+module is `"pending"`. A record covers what the tour checks, not each module's
+whole API: see the
+[adapter tour](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-adapter-tour/README.md).
 
 The journeys below ran on builds of
 commits from the 0.3.0 development branches, so their reports are not a receipt
@@ -111,12 +115,13 @@ also ran an unmodified react-native-tvos screen on the Ultra, with
 `react-native-fast-image`, `react-native-linear-gradient`, `Alert`,
 `TVFocusGuideView` and typing through the keyboard dialog; the compare tool's
 video journey plays the HLS and MP4 fixtures on every qualification pass. The
-adapter tour calls twelve library adapters on one screen, among them safe-area
+adapter tour checks twenty library adapters on one screen, among them safe-area
 insets, `expo-secure-store` and `expo-crypto`, and the typing journey types into
 a `TextInput` through the keyboard dialog; both run on every qualification pass.
-The tour also draws an SVG and two gradients, without checking their pixels.
-The following have never run on a device: audio playback, Reanimated and
-worklets, the router and Expo Router (navigation history; the catalog's Back
+The tour also checks an SVG circle's and two gradients' pixels in a screenshot.
+A Reanimated timing animation in the tour reports its finish through
+react-native-worklets. The following have never run on a device: audio
+playback, Reanimated's other animations and gestures, the router and Expo Router (navigation history; the catalog's Back
 restoration above does not use them), React Navigation's JavaScript stack and
 tabs, spoken accessibility output and lower-tier hardware. An hour-long navigation soak (600 rounds,
 14,400 inputs) held React's mounted tree constant, SceneGraph nodes were

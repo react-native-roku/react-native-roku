@@ -15,10 +15,16 @@ import * as SecureStore from "expo-secure-store";
 import * as Device from "expo-device";
 import * as Application from "expo-application";
 import * as Localization from "expo-localization";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { EventEmitter, useEvent } from "expo";
+import { Image as ExpoImage } from "expo-image";
+import D11FastImage from "@d11/react-native-fast-image";
 import cover from "./catalog-cover.png";
 
 // One screen that calls each library adapter the way an app would and shows
-// what came back. The device journey reads the results from the scene.
+// what came back. The device journey reads the results from the scene, and
+// checks the SVG's and the gradients' pixels in a screenshot.
 type Check = readonly [name: string, run: () => unknown | Promise<unknown>];
 const nonEmpty = (value: unknown, what: string) => {
   if (typeof value !== "string" || !value) throw Error(`${what} is ${JSON.stringify(value)}`);
@@ -89,7 +95,44 @@ const checks: readonly Check[] = [
   ["expo-constants", () => nonEmpty(Constants.nativeAppVersion, "app version")],
 ];
 
-function Insets({ onResult }: { onResult: (name: string, detail: string) => void }) {
+type Report = (name: string, detail: string) => void;
+
+// A Reanimated timing animation widens a box from 20 to 200 px; its finish
+// callback reports through react-native-worklets' scheduleOnRN, as an app's
+// worklet would. The journey also reads the box's final width from the scene.
+function Animation({ onResult }: { onResult: Report }) {
+  const progress = useSharedValue(0);
+  const style = useAnimatedStyle(() => ({ width: 20 + progress.value * 180 }));
+  useEffect(() => {
+    const started = Date.now();
+    progress.value = withTiming(1, { duration: 300 }, (finished) => {
+      onResult(
+        "reanimated",
+        finished && progress.value === 1 ? `PASS ${Date.now() - started} ms` : `FAIL ${finished}`,
+      );
+      scheduleOnRN(onResult, "worklets", "PASS scheduleOnRN");
+    });
+  }, [progress, onResult]);
+  return (
+    <Animated.View
+      nativeID="tour-animated"
+      style={[{ height: 12, backgroundColor: "#facc15", marginTop: 12 }, style]}
+    />
+  );
+}
+
+// expo's EventEmitter and useEvent: an emitted event re-renders the hook's reader.
+const emitter = new EventEmitter<{ ping: (value: string) => void }>();
+function Events({ onResult }: { onResult: Report }) {
+  const value = useEvent(emitter, "ping");
+  useEffect(() => {
+    if (value === undefined || value === null) emitter.emit("ping", "pong");
+    else onResult("expo", value === "pong" ? "PASS useEvent" : `FAIL ${String(value)}`);
+  }, [value, onResult]);
+  return null;
+}
+
+function Insets({ onResult }: { onResult: Report }) {
   const insets = useSafeAreaInsets();
   useEffect(() => {
     const values = [insets.top, insets.right, insets.bottom, insets.left];
@@ -117,7 +160,8 @@ export default function Adapters() {
             record(name, `FAIL ${error instanceof Error ? error.message : String(error)}`),
         );
   }, [record]);
-  const total = checks.length + 2;
+  // safe-area, fast-image, reanimated, worklets, expo, expo-image, d11-fast-image.
+  const total = checks.length + 7;
   const done = Object.keys(results).length;
   const passed = Object.values(results).filter((value) => value.startsWith("PASS")).length;
   return (
@@ -127,6 +171,7 @@ export default function Adapters() {
           Adapter tour
         </Text>
         <Insets onResult={record} />
+        <Events onResult={record} />
         <View style={{ flexDirection: "row", gap: 24, marginVertical: 24 }}>
           <LinearGradient
             nativeID="tour-gradient"
@@ -148,8 +193,32 @@ export default function Adapters() {
             onLoad={() => record("fast-image", "PASS loaded")}
             onError={() => record("fast-image", "FAIL error")}
           />
+          <ExpoImage
+            nativeID="tour-expo-image"
+            source={cover}
+            style={{ width: 200, height: 120 }}
+            onLoad={() => record("expo-image", "PASS loaded")}
+            onError={() => record("expo-image", "FAIL error")}
+          />
+          <D11FastImage
+            nativeID="tour-d11-fast-image"
+            source={cover}
+            style={{ width: 200, height: 120 }}
+            onLoad={() => record("d11-fast-image", "PASS loaded")}
+            onError={() => record("d11-fast-image", "FAIL error")}
+          />
         </View>
-        {[...checks.map(([name]) => name), "safe-area", "fast-image"].map((name) => (
+        <Animation onResult={record} />
+        {[
+          ...checks.map(([name]) => name),
+          "safe-area",
+          "fast-image",
+          "reanimated",
+          "worklets",
+          "expo",
+          "expo-image",
+          "d11-fast-image",
+        ].map((name) => (
           <Text
             key={name}
             nativeID={`tour-result-${name}`}

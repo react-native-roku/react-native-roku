@@ -13,8 +13,8 @@
       "id": "adapter-tour",
       "screen": "adapters",
       "result": "summary.json",
-      "resultSha256": "3dc395c2a73de89256a33d3af9f45f26df4168bd741f4b5062a028ae942ccbeb",
-      "zipSha256": "230b736cc10a4cb9e4c001c21f89f010ffdabd9d5807b833212de67455bf6c9a",
+      "resultSha256": "1b9e311934621941262716c9e44c3a76e0d1cc617cdc3adf3dfcdfb96f685ae8",
+      "zipSha256": "bf611b01f2f9d787a6375bc1b51e7b576503d0470d03a5b022d2b7905d5b9a73",
       "checks": {
         "async-storage": "PASS round trip",
         "netinfo": "FAIL connected null",
@@ -27,7 +27,15 @@
         "expo-localization": "PASS en",
         "expo-constants": "PASS 0.1.0",
         "safe-area": "PASS 0,0,0,0",
-        "fast-image": "PASS loaded"
+        "fast-image": "PASS loaded",
+        "reanimated": "PASS 593 ms",
+        "worklets": "PASS scheduleOnRN",
+        "expo": "PASS useEvent",
+        "expo-image": "PASS loaded",
+        "d11-fast-image": "PASS loaded",
+        "svg": "PASS circle drawn",
+        "linear-gradient": "PASS top to bottom",
+        "expo-linear-gradient": "PASS top to bottom"
       }
     }
   ],
@@ -42,10 +50,18 @@
     "expo-localization": ["adapter-tour:expo-localization"],
     "expo-constants": ["adapter-tour:expo-constants"],
     "react-native-safe-area-context": ["adapter-tour:safe-area"],
-    "react-native-fast-image": ["adapter-tour:fast-image"]
+    "react-native-fast-image": ["adapter-tour:fast-image"],
+    "react-native-reanimated": ["adapter-tour:reanimated"],
+    "react-native-worklets": ["adapter-tour:worklets"],
+    "expo": ["adapter-tour:expo"],
+    "expo-image": ["adapter-tour:expo-image"],
+    "@d11/react-native-fast-image": ["adapter-tour:d11-fast-image"],
+    "react-native-svg": ["adapter-tour:svg"],
+    "react-native-linear-gradient": ["adapter-tour:linear-gradient"],
+    "expo-linear-gradient": ["adapter-tour:expo-linear-gradient"]
   },
   "failed": {
     "@react-native-community/netinfo": ["adapter-tour:netinfo FAIL connected null"]
   },
-  "recordedAt": "2026-11-30T01:50:11.680Z"
+  "recordedAt": "2026-11-30T03:48:08.376Z"
 }

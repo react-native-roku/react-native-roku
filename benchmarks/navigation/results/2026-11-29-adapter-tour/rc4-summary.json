@@ -1,5 +1,5 @@
 {
-  "sha256": "230b736cc10a4cb9e4c001c21f89f010ffdabd9d5807b833212de67455bf6c9a",
+  "sha256": "bf611b01f2f9d787a6375bc1b51e7b576503d0470d03a5b022d2b7905d5b9a73",
   "steps": ["results"],
   "checks": {
     "async-storage": "PASS round trip",
@@ -13,7 +13,15 @@
     "expo-localization": "PASS en",
     "expo-constants": "PASS 0.1.0",
     "safe-area": "PASS 0,0,0,0",
-    "fast-image": "PASS loaded"
+    "fast-image": "PASS loaded",
+    "reanimated": "PASS 593 ms",
+    "worklets": "PASS scheduleOnRN",
+    "expo": "PASS useEvent",
+    "expo-image": "PASS loaded",
+    "d11-fast-image": "PASS loaded",
+    "svg": "PASS circle drawn",
+    "linear-gradient": "PASS top to bottom",
+    "expo-linear-gradient": "PASS top to bottom"
   },
   "passed": false,
   "error": "Adapters failed on the device: netinfo (connected null)\n+ actual - expected\n\n+ [\n+   'netinfo (connected null)'\n+ ]\n- []\n"
