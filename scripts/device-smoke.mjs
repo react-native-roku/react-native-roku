@@ -397,9 +397,13 @@ export async function runDeviceSmoke({
         throw Error(`Another job holds this device's lease in ${leaseDirectory}`);
       }
       const media = parseMediaPlayer(await client.query("media-player")).state;
-      if (media && !["close", "none"].includes(media))
-        throw Error(`The device is playing media (${media}); not interrupting it`);
-      initial = await activeApp();
+      const activeXml = await client.query("active-app");
+      // Home plays preview video when left idle, and launching a channel stops
+      // it; only another channel's media session is worth not interrupting.
+      const home = /<app\b[^>]*\btype="home"/i.test(activeXml);
+      if (media && !["close", "none"].includes(media) && !home)
+        throw Error(`The device is playing media (${media}) in another app; not interrupting it`);
+      initial = parseActiveApp(activeXml);
       if (original && !(await isInstalled(original)))
         throw Error("The installed developer channel does not match the rollback ZIP");
       return { model, firmware, initialApp: initial.id ?? "home" };
