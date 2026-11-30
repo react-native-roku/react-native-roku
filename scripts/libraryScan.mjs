@@ -531,7 +531,12 @@ export function classify(observation) {
       reason:
         "builds, but the bundle did not include the library (tree-shaken), so it was not exercised",
     };
-  return { class: "builds-pure-js", reasonCode: "pure-js", reason: "no native code in the bundle" };
+  const adapters = (build.adaptersUsed ?? []).filter((name) => name !== "react-native");
+  return {
+    class: "builds-pure-js",
+    reasonCode: "pure-js",
+    reason: `no native code in the bundle${adapters.length ? `; relies on rnr adapters for ${adapters.join(", ")}` : ""}`,
+  };
 }
 
 const firstLine = (value) =>

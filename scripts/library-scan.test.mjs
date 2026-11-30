@@ -223,6 +223,10 @@ test("classification of successful builds", () => {
   assert.equal(classify({ ...built(), adapter: true }).class, "builds-adapted");
   assert.equal(classify(built()).class, "builds-pure-js");
   assert.equal(classify(built()).reasonCode, "pure-js");
+  assert.match(
+    classify(built({ build: { adaptersUsed: ["react-native", "react-native-screens"] } })).reason,
+    /relies on rnr adapters for react-native-screens$/,
+  );
   const degraded = classify(built({ build: { nativeLibraries: [{ name: "native-lib" }] } }));
   assert.equal(degraded.class, "builds-degraded");
   assert.match(degraded.reason, /native-lib/);
