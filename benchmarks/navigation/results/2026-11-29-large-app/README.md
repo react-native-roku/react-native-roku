@@ -49,3 +49,14 @@ Each step must finish within 2,500 ms, including ECP polling.
 | --------------- | -------: |
 | Screen 1 opened | 1,109 ms |
 | Screen 2 opened |   864 ms |
+
+## With the inlined Yoga build
+
+Commit `d537dcf` loads a Yoga build with its float-bit helper calls inlined
+(`scripts/derive-yoga.mjs`). The same two-block comparison against the build
+above (both traced):
+
+| Build               | AppLaunchComplete | Main to host ready | First layout |
+| ------------------- | ----------------: | -----------------: | -----------: |
+| `3358731`           |          4,615 ms |           4,421 ms |       903 ms |
+| `d537dcf` (inlined) |          4,517 ms |           4,321 ms |       809 ms |
