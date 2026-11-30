@@ -625,6 +625,33 @@ can set `"bundler": "metro"` (see [Metro](#existing-build-pipelines-and-metro)).
 The registration key must be a Roku app name: letters, digits or underscores,
 starting with a letter. React Native's own templates already use such names.
 
+### Expo apps
+
+These Expo modules keep their imports and work on Roku, within the limits the
+[compatibility notes](compatibility.md) list: `expo-constants`,
+`expo-application`, `expo-device`, `expo-localization`, `expo-crypto`,
+`expo-secure-store`, `expo-linking`, `expo-status-bar`, `expo-image`,
+`expo-linear-gradient`, `expo-video`, `expo-font`, `expo-asset`,
+`expo-splash-screen`, `expo-keep-awake`, `expo-web-browser` and the core of
+`expo` (`registerRootComponent`, `useEvent`, `EventEmitter`). Expo Router works
+as a location history without file-based routes (see
+[Expo Router](#expo-router-experimental)). Three things change on a TV:
+
+- **Fonts are packaged when the channel is built.** List each font file your
+  `useFonts` or `loadAsync` call names under `fonts.assets` in
+  `roku.config.json`, with the same name. `useFonts` then reports them loaded;
+  a name that is missing fails with the change to make.
+- **The splash screen holds the launch beacon.** `SplashScreen.preventAutoHideAsync()`
+  keeps Roku from recording the launch as complete until
+  `SplashScreen.hideAsync()`; Roku draws its own splash, not yours (see
+  [Launch beacon](#launch-beacon)).
+- **There is no web browser.** `WebBrowser.openBrowserAsync` and
+  `openAuthSessionAsync` reject; show an address or QR code for a phone, and
+  sign in with a device code flow.
+
+The adapter tour checks all of them but `expo-linking`, `expo-status-bar` and
+`expo-video` on a Roku Ultra ([results](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-adapter-tour/README.md)).
+
 ### Libraries with Android or iOS code
 
 Libraries written only in JavaScript work unchanged. A library with native
@@ -637,9 +664,9 @@ Navigation (with `react-native-screens` and `react-native-gesture-handler`),
 `react-native-video`, AsyncStorage, NetInfo, `react-native-linear-gradient`,
 `react-native-fast-image`, `react-native-safe-area-context`,
 `react-native-svg`, Reanimated, `react-native-device-info`,
-`react-native-localize`, `react-native-config` and several Expo modules
-([registry](../compatibility/registry.json)); the build substitutes them, so
-imports stay the same. Some capabilities cannot be adapted because Roku does
+`react-native-localize`, `react-native-config`, FlashList and several Expo
+modules ([registry](../compatibility/registry.json)); the build substitutes
+them, so imports stay the same. Some capabilities cannot be adapted because Roku does
 not have them: a camera, Bluetooth, biometrics, push notifications, a web view
 or GPU drawing such as Skia.
 
