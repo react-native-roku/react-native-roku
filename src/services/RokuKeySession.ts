@@ -1,4 +1,8 @@
-import type { NativeRemoteEvent, NativeRemoteKey } from "../react-native/NativeInput";
+import type {
+  NativeKeyRoute,
+  NativeRemoteEvent,
+  NativeRemoteKey,
+} from "../react-native/NativeInput";
 const keys: Readonly<Record<string, NativeRemoteKey>> = {
   up: "up",
   down: "down",
@@ -15,13 +19,19 @@ const keys: Readonly<Record<string, NativeRemoteKey>> = {
 /** Firmware reports repeated presses without a separate repeat flag. */
 export class RokuKeySession {
   private readonly held = new Set<NativeRemoteKey>();
-  handle(key: string, press: boolean, dispatch: (event: NativeRemoteEvent) => boolean): boolean {
+  /** `route` says what the render-thread router already did with the key. */
+  handle(
+    key: string,
+    press: boolean,
+    dispatch: (event: NativeRemoteEvent) => boolean,
+    route?: NativeKeyRoute,
+  ): boolean {
     const mapped = keys[key];
     if (!mapped) return false;
     const phase = press ? (this.held.has(mapped) ? "repeat" : "down") : "up";
     if (press) this.held.add(mapped);
     else this.held.delete(mapped);
-    return dispatch({ key: mapped, phase });
+    return dispatch(route ? { key: mapped, phase, route } : { key: mapped, phase });
   }
   reset(): void {
     this.held.clear();

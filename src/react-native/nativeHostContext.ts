@@ -119,6 +119,8 @@ export interface NativeHostContextValue {
   dispatchFocus(id: string, focused: boolean): void;
   /** Directional-navigation rules of a TVFocusGuideView; returns its removal. */
   registerFocusGuide?(id: string, guide: import("./root/focusRequests").FocusGuide): () => void;
+  /** A guide's destinations changed outside a commit: prepared moves are stale. */
+  focusTopologyChanged?(): void;
   announceFocus(id: string): void;
   setNativeProps(id: string, props: Readonly<Record<string, unknown>>): void;
   /** Mechanical media commands; field observers remain the source of playback truth. */

@@ -53,17 +53,26 @@ export class SdkSceneGraph implements SceneGraphPort {
   private focusSampleSequence = 0;
   private releaseFocusSample?: () => void;
 
+  /** Present only with a focus router: hands it the table of prepared moves. */
+  readonly publishFocusTable?: (table: string) => void;
+
   /**
    * @param focusControl The app control node that answers focus samples.
    * @param audioComponent The registered native Audio component (RNRAudio).
    *   Without it, Audio nodes use the SDK Audio fields directly.
+   * @param focusRouter The focus router (RNRFocusRouter), when the host runs
+   *   the render-thread focus engine.
    */
   constructor(
     container: DomNode,
     private readonly focusControl?: DomNode,
     private readonly audioComponent?: string,
+    focusRouter?: DomNode,
   ) {
     this.root = this.retain(container);
+    if (focusRouter)
+      this.publishFocusTable = (table) =>
+        this.batch(() => tmTransaction.setProperty(focusRouter, "focusTable", table));
   }
   cancelFocusSample(): void {
     this.releaseFocusSample?.();

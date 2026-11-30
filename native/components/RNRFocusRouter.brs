@@ -1,0 +1,132 @@
+' The render-thread half of the focus engine (src/react-native/root/focusEngine.ts
+' describes the table and why it is published). This component replaces the SDK
+' KeyHandler as the root of the host: it receives every remote key, moves focus
+' by itself when the table has a prepared target for the focused node, and sends
+' every key on to JavaScript through keyEvent, annotated with what it did.
+'
+' SceneGraph facts this relies on:
+'  * A key press goes to onKeyEvent of the focused node first and then of each
+'    ancestor, up to the Scene, until one returns true. This component is an
+'    ancestor of every node the host creates, so it sees each key a focused
+'    control did not handle. Returning true ends the bubbling, as KeyHandler does
+'    with handleAllKeys.
+'  * onKeyEvent runs on the render thread. JavaScript runs elsewhere, so a long
+'    JavaScript commit does not delay anything here.
+'  * node.setFocus(true) takes effect at once on this thread: hasFocus() answers
+'    for it in the same function, and the focusedChild fields of the nodes that
+'    lost and gained focus change, which is what JavaScript's focus observers
+'    report. Their reports and keyEvent reach JavaScript in the order the fields
+'    change, but JavaScript does not rely on that order.
+'  * A key held down arrives as repeated presses (press = true).
+
+sub init()
+    m.directions = { up: 0, down: 1, left: 2, right: 3 }
+    ' Placement id -> { dirs: [up, down, left, right], gain, lose }. Invalid until
+    ' the first table arrives, and keys then reach JavaScript as plain keys.
+    m.nodes = invalid
+    m.found = {}
+    m.generation = 0
+    m.acknowledged = 0
+    ' Moves this component made, and arrow presses it left to JavaScript.
+    m.sequence = 0
+    m.forwarded = 0
+end sub
+
+sub onFocusTable(event as object)
+    table = ParseJson(event.getData())
+    if type(table) <> "roAssociativeArray" then return
+    if table.full = true or m.nodes = invalid then m.nodes = {}
+    for each id in table.nodes
+        m.nodes[id] = table.nodes[id]
+    end for
+    if table.drop <> invalid
+        for each id in table.drop
+            m.nodes.delete(id)
+        end for
+    end if
+    m.generation = table.gen
+    m.acknowledged = table.ack
+    ' A commit JavaScript made before it saw this component's latest move paints
+    ' the older focus. Its table follows that commit, so put the focus the
+    ' device really has back on top of it.
+    if table.seq < m.sequence
+        current = focusedLeaf()
+        if current <> invalid and current.id <> table.focus
+            applyWrites(table.focus, "lose")
+            applyWrites(current.id, "gain")
+        end if
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    event = { "key": key, "press": press }
+    if m.nodes <> invalid
+        event["generation"] = m.generation
+        index = m.directions[key]
+        if press and index <> invalid then routeArrow(event, index)
+    end if
+    m.top.keyEvent = event
+    return true
+end function
+
+' Moves focus when a prepared target exists and JavaScript is not still deciding
+' an earlier key; otherwise counts the press for JavaScript, which decides.
+sub routeArrow(event as object, index as integer)
+    current = focusedLeaf()
+    if current <> invalid and m.forwarded <= m.acknowledged
+        entry = m.nodes[current.id]
+        if entry <> invalid
+            targetId = entry.dirs[index]
+            if targetId <> ""
+                target = nodeFor(targetId)
+                if target <> invalid
+                    target.setFocus(true)
+                    if target.hasFocus()
+                        m.sequence = m.sequence + 1
+                        event["moved"] = true
+                        event["focus"] = targetId
+                        event["from"] = current.id
+                        event["sequence"] = m.sequence
+                        applyWrites(current.id, "lose")
+                        applyWrites(targetId, "gain")
+                        return
+                    end if
+                end if
+            end if
+        end if
+    end if
+    m.forwarded = m.forwarded + 1
+    event["forwarded"] = m.forwarded
+end sub
+
+' The node that has focus, below this one.
+function focusedLeaf() as dynamic
+    leaf = m.top.focusedChild
+    while leaf <> invalid
+        child = leaf.focusedChild
+        if child = invalid or child.isSameNode(leaf) then exit while
+        leaf = child
+    end while
+    return leaf
+end function
+
+sub applyWrites(id as string, kind as string)
+    entry = m.nodes[id]
+    if entry = invalid or entry[kind] = invalid then return
+    for each write in entry[kind]
+        node = nodeFor(write.node)
+        if node <> invalid then node.setFields(write.fields)
+    end for
+end sub
+
+' Finds a node by its id once; a node that left the tree is looked up again.
+function nodeFor(id as string) as dynamic
+    node = m.found[id]
+    if node <> invalid
+        if node.getScene() <> invalid then return node
+        m.found.delete(id)
+    end if
+    node = m.top.findNode(id)
+    if node <> invalid then m.found[id] = node
+    return node
+end function

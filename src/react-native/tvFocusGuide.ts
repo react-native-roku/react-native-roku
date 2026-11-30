@@ -88,6 +88,7 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
       Object.assign(view.current!, {
         setDestinations(destinations: readonly Destination[]) {
           assigned.current = [...destinations];
+          host.focusTopologyChanged?.();
         },
       }),
     );

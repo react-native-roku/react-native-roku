@@ -1,0 +1,107 @@
+import { createElement as h } from "react";
+import { expect, it } from "vitest";
+import { RoutedSceneGraph } from "../testing/FocusRouterModel";
+import { Screen, defaultScreen, recordingRasters } from "./incrementalCommit.fixture";
+import { createNativeRoot } from "./createNativeRoot";
+import { NativeInput } from "./NativeInput";
+import { focusEngineStats } from "./root/focusEngine";
+import { tableLimit } from "./root/focusTable";
+import { View } from "./primitives";
+
+async function measure(lanes: number, perLane: number) {
+  const scene = new RoutedSceneGraph(() => {});
+  const input = new NativeInput();
+  const rasters = recordingRasters();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 1920, height: 1080 },
+    input,
+    graphics: { effects: true, composedMasks: true },
+    textRaster: rasters.provider,
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+      fontAsset: () => "fixture:/regular.ttf",
+      preparedFieldFont: () => scene.root,
+    },
+  });
+  const settle = async () => {
+    for (let index = 0; index < 4; index++) {
+      await root.whenCommitted();
+      root.flush();
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      // The device reports each mask bitmap once.
+      for (const node of scene.nodes.values())
+        if (node.type === "maskGroup" && !node.fields.maskBitmapWidth) {
+          node.fields.maskBitmapWidth = 100;
+          root.runSync(() => {
+            scene.emit(node, "maskBitmapWidth", 100);
+            scene.emit(node, "maskBitmapHeight", 100);
+          });
+        }
+    }
+  };
+  const props = { ...defaultScreen, lanes, perLane };
+  root.render(h(View, null, h(Screen, props)));
+  await settle();
+  const nodes = scene.nodes.size;
+  const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id)!;
+  scene.router.setFocus(node("card-0"));
+  scene.router.flush();
+  const before = scene.published.length;
+  const start = performance.now();
+  await settle();
+  const first = performance.now() - start;
+  // A commit that changes only focus styling: the typical cost of one key's commit.
+  const focusStart = performance.now();
+  root.render(h(View, null, h(Screen, { ...props, focused: 1 })));
+  await settle();
+  const commit = performance.now() - focusStart;
+  // Ten moves along the lane, each followed by the commit that renders it.
+  const stats = focusEngineStats(input)!;
+  const movesStart = {
+    ms: stats.milliseconds,
+    computations: stats.computations,
+    bytes: stats.bytes,
+  };
+  const moveClock = performance.now();
+  for (let move = 0; move < 10; move++) {
+    scene.router.press("right");
+    scene.router.flush();
+    root.render(h(View, null, h(Screen, { ...props, focused: move + 1 })));
+    await settle();
+  }
+  const perMove = {
+    moveMs: Math.round(((performance.now() - moveClock) / 10) * 10) / 10,
+    engineMsPerMove: Math.round(((stats.milliseconds - movesStart.ms) / 10) * 100) / 100,
+    computationsPerMove: (stats.computations - movesStart.computations) / 10,
+    bytesPerMove: (stats.bytes - movesStart.bytes) / 10,
+  };
+  const result = {
+    ...perMove,
+    lanes,
+    perLane,
+    nodes,
+    publications: scene.published.length - before,
+    bytes: scene.published.slice(-1)[0]?.length ?? 0,
+    entries: Object.keys(JSON.parse(scene.published[0] ?? "{}").nodes ?? {}).length,
+    firstMs: Math.round(first * 10) / 10,
+    commitMs: Math.round(commit * 10) / 10,
+    computations: focusEngineStats(input)!.computations,
+    engineMs: Math.round(focusEngineStats(input)!.milliseconds * 100) / 100,
+  };
+  root.unmount();
+  input.dispose();
+  return result;
+}
+
+it("bounds what it publishes on large screens", async () => {
+  for (const [lanes, perLane] of [
+    [3, 8],
+    [8, 20],
+    [10, 30],
+  ]) {
+    const result = await measure(lanes, perLane);
+    console.log(JSON.stringify(result));
+    expect(result.entries).toBeLessThanOrEqual(tableLimit);
+  }
+}, 120_000);

@@ -51,7 +51,17 @@ export interface RokuHostOptions {
     readonly SecureTextSocketTask?: string;
     /** Native Audio component that holds seeks until playback can take them. */
     readonly Audio?: string;
+    /** Native key router for the render-thread focus engine (`focusEngine`). */
+    readonly FocusRouter?: string;
   };
+  /**
+   * Run the render-thread focus engine (experimental): the host receives the
+   * remote through the `FocusRouter` native component in place of the SDK
+   * KeyHandler, and the renderer prepares directional targets that the
+   * component follows on the render thread while JavaScript is busy. Keys the
+   * table does not cover go to JavaScript as before. Needs `components.FocusRouter`.
+   */
+  readonly focusEngine?: boolean;
   readonly fonts: FontResourcesOptions;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly storageNamespace?: string;

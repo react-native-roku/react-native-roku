@@ -2706,6 +2706,13 @@ export const sceneGraphSchema = {
         "reply"
       ]
     },
+    "RNRFocusRouter": {
+      "extends": "Group",
+      "fields": [
+        "focusTable",
+        "keyEvent"
+      ]
+    },
     "RNRSecureTextSocketTask": {
       "extends": "Task",
       "fields": [

@@ -406,6 +406,31 @@ test("a dispose request never starts a task, and a closing channel never restart
     assert.match(source, /m\.task\.command = FormatJson\(\{ type: "dispose"/, name);
 });
 
+test("the focus router keeps the table logic to lookups, setFocus and field writes, and sends every key on", (t) => {
+  const files = generatedChannel(t);
+  const router = files.get("components/RNRFocusRouter.brs");
+  const xml = files.get("components/RNRFocusRouter.xml");
+  for (const field of ["focusTable", "keyEvent"])
+    assert.match(xml, new RegExp(`<field id="${field}" `));
+  assert.match(xml, /onChange="onFocusTable"/);
+  // Every key ends in keyEvent and is consumed, as KeyHandler does with handleAllKeys.
+  assert.match(
+    router,
+    /function onKeyEvent\(key as string, press as boolean\) as boolean[\s\S]*m\.top\.keyEvent = event\n\s+return true\nend function/,
+  );
+  // Only a press that is an arrow with a table is routed; a release never is.
+  assert.match(router, /if press and index <> invalid then routeArrow\(event, index\)/);
+  // A move needs a prepared target for the node that has focus, a node that took focus, and
+  // keys JavaScript has finished with; everything else is counted for JavaScript.
+  assert.match(router, /m\.forwarded <= m\.acknowledged/);
+  assert.match(router, /target\.setFocus\(true\)\n\s+if target\.hasFocus\(\)/);
+  assert.match(router, /m\.forwarded = m\.forwarded \+ 1\n\s+event\["forwarded"\] = m\.forwarded/);
+  // The router reads nothing but the table; it computes no direction itself.
+  assert.doesNotMatch(router, /\.translation|\.boundingRect|sgDirection/);
+  // A table older than the router's own moves puts the device's focus back on top of a stale commit.
+  assert.match(router, /if table\.seq < m\.sequence/);
+});
+
 test("the text raster returns mask pixels with native calls only, never a regex over the bitmap", (t) => {
   const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
   // On a Roku Ultra (OS 16.0.4), roRegex.replaceAll over the hex text of a 764x58
@@ -572,6 +597,9 @@ test("the generated entry signals the launch beacon unless launchCompleteBeacon 
   };
   assert.doesNotMatch(entry({}), /launchCompleteBeacon/);
   assert.match(entry({ launchCompleteBeacon: false }), /launchCompleteBeacon:false,/);
+  // The focus engine is off unless the app asks for it.
+  assert.doesNotMatch(entry({}), /focusEngine/);
+  assert.match(entry({ focusEngine: true }), /focusEngine:true,/);
   const root = mkdtempSync(resolve(tmpdir(), "rnr-beacon-config-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(resolve(root, "src"));
@@ -581,4 +609,9 @@ test("the generated entry signals the launch beacon unless launchCompleteBeacon 
     JSON.stringify({ name: "Beacon", entry: "src/App.tsx", launchCompleteBeacon: "no" }),
   );
   assert.throws(() => readRokuConfig(root), /"launchCompleteBeacon" must be a boolean/);
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({ name: "Beacon", entry: "src/App.tsx", focusEngine: "yes" }),
+  );
+  assert.throws(() => readRokuConfig(root), /"focusEngine" must be a boolean/);
 });

@@ -13,10 +13,15 @@ import {
 import type { SceneFields, SceneGraphPort } from "../../scene/sceneGraph.types";
 import { automaticFocusPresentation } from "../automaticFocusPresentation";
 import { directionalFocusTarget } from "../directionalFocus";
-import type { FocusPresentation, NativeHostContextValue } from "../nativeHostContext";
+import type {
+  FocusPresentation,
+  NativeHostContextValue,
+  NativePlacement,
+} from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
+import { createFocusEngine } from "./focusEngine";
 import { createLabelPrefetch } from "./labelPrefetch";
 import {
   sameFieldValue,
@@ -40,6 +45,14 @@ export interface FocusGuide {
   /** Directions in which focus cannot leave the guide. */
   trapped(direction: FocusDirection): boolean;
   lastFocused(): string | undefined;
+}
+
+/** What a destination search read that a commit does not carry. */
+interface Trace {
+  /** The answer follows state that changes without a commit. */
+  dynamic: boolean;
+  /** A guide whose answer follows that state was asked, but may not matter. */
+  volatile: boolean;
 }
 
 export interface FocusContext {
@@ -212,14 +225,17 @@ export function createFocusRequests(context: FocusContext) {
     return result;
   };
   /** Where focus entering guide `guide` from `origin` lands: a destination, the
-   * descendant that last had focus, or the nearest focusable descendant. */
-  const entry = (guide: string, origin: string, direction: FocusDirection) => {
+   * descendant that last had focus, or the nearest focusable descendant. An
+   * answer that comes from the descendant that last had focus is dynamic: it
+   * changes with every focus move, with no commit between. */
+  const entry = (guide: string, origin: string, direction: FocusDirection, trace: Trace) => {
     const state = guides.get(guide)!;
     const destination = state
       .destinations()
       .find((candidate) => candidate !== origin && enabled(candidate));
     if (destination) return destination;
     const last = state.autoFocus ? state.lastFocused() : undefined;
+    if (state.autoFocus) trace.dynamic = true;
     if (last && last !== origin && enabled(last) && within(last, guide)) return last;
     const placement = committed.placements.get(origin);
     return placement
@@ -231,22 +247,33 @@ export function createFocusRequests(context: FocusContext) {
         )
       : undefined;
   };
-  /** A guide whose own region takes a spatial move: one with somewhere to send it. */
-  const catches = (id: string) => {
+  /** A guide whose own region takes a spatial move: one with somewhere to send it.
+   * With `assume`, a guide whose answer depends on the descendant that last had
+   * focus (and has no destination) answers as if it always, or never, did. */
+  const catches = (id: string, trace: Trace, assume?: boolean) => {
     const guide = guides.get(id);
     if (!guide) return false;
-    const last = guide.autoFocus ? guide.lastFocused() : undefined;
-    return guide.destinations().some(enabled) || (last !== undefined && enabled(last));
+    if (guide.destinations().some(enabled)) return true;
+    if (!guide.autoFocus) return false;
+    trace.volatile = true;
+    if (assume !== undefined) return assume;
+    const last = guide.lastFocused();
+    return last !== undefined && enabled(last);
   };
   /** Applies TVFocusGuideView rules to a spatial move from `id` that found `target`. */
-  const guided = (id: string, direction: FocusDirection, target: string | undefined) => {
+  const guided = (
+    id: string,
+    direction: FocusDirection,
+    target: string | undefined,
+    trace: Trace,
+  ) => {
     if (!guides.size) return target;
     // Focus entering a guide from outside goes where the guide says; the
     // outermost guide entered decides.
     if (target !== undefined) {
       const entered = guidesOf(target).filter((guide) => !within(id, guide));
       const outermost = entered.at(-1);
-      if (outermost !== undefined) target = entry(outermost, id, direction);
+      if (outermost !== undefined) target = entry(outermost, id, direction, trace);
     }
     // A trapped direction keeps focus inside the guide.
     for (const guide of guidesOf(id))
@@ -256,37 +283,59 @@ export function createFocusRequests(context: FocusContext) {
   };
 
   /** The card a directional key would move focus to, and whether the key is
-   * handled at all. It requests nothing. */
-  const destination = (
+   * handled at all. It requests nothing. `dynamic` is true when the answer reads
+   * state that changes without a commit (the descendant a guide returns to), so
+   * it cannot be prepared ahead of the key. */
+  const destinationDetail = (
     id: string,
     direction: FocusDirection,
-  ): { handled: boolean; target?: string } => {
+    /** The placements that can be candidates, in committed order; all of them by default. */
+    pool: Iterable<readonly [string, NativePlacement]> = committed.placements,
+  ): { handled: boolean; target?: string; dynamic: boolean } => {
+    const trace: Trace = { dynamic: false, volatile: false };
     const placement = committed.placements.get(id);
     const override = context.overrides.focusTarget(id, direction);
     const tag = override ? override.tag : placement?.focusTargets?.[direction];
-    if (tag === null) return { handled: true };
+    if (tag === null) return { handled: true, dynamic: false };
     if (tag === undefined) {
-      if (!placement) return { handled: false };
+      if (!placement) return { handled: false, dynamic: false };
       // An empty guide region can catch a move too, when it has somewhere to send it.
-      const target = guided(
-        id,
-        direction,
-        directionalFocusTarget(
-          placement.global,
+      const search = (assume?: boolean) => {
+        const seen: Trace = assume === undefined ? trace : { dynamic: false, volatile: false };
+        return guided(
+          id,
           direction,
-          committed.placements,
-          (candidate) =>
-            candidate !== id &&
-            (enabled(candidate) || (catches(candidate) && !within(id, candidate))),
-        ),
-      );
-      if (target === id) return { handled: true };
-      return target ? { handled: true, target } : { handled: false };
+          directionalFocusTarget(
+            placement.global,
+            direction,
+            pool,
+            (candidate) =>
+              candidate !== id &&
+              (enabled(candidate) || (catches(candidate, seen, assume) && !within(id, candidate))),
+          ),
+          seen,
+        );
+      };
+      const target = search();
+      // A guide that returns focus to the descendant that last had it catches a
+      // move or not as focus moves. The answer is still prepared when it comes
+      // out the same whether each such guide catches or not.
+      if (trace.volatile && (search(true) !== target || search(false) !== target))
+        trace.dynamic = true;
+      if (target === id) return { handled: true, dynamic: trace.dynamic };
+      return target
+        ? { handled: true, target, dynamic: trace.dynamic }
+        : { handled: false, dynamic: trace.dynamic };
     }
     const target = committed.placedTags.get(tag);
-    if (!target || !options.input?.isTargetEnabled(target)) return { handled: false };
-    return { handled: true, target: target !== id ? target : undefined };
+    if (!target || !options.input?.isTargetEnabled(target))
+      return { handled: false, dynamic: false };
+    return { handled: true, target: target !== id ? target : undefined, dynamic: false };
   };
+  const destination = (
+    id: string,
+    direction: FocusDirection,
+  ): { handled: boolean; target?: string } => destinationDetail(id, direction);
   const prefetch = createLabelPrefetch({
     options,
     committed,
@@ -300,9 +349,44 @@ export function createFocusRequests(context: FocusContext) {
     destination: (id, direction) => destination(id, direction).target,
   });
 
+  /** The placements a directional search can choose from: the controls and the
+   * guides, which are a few hundred of a screen's thousand placements. Held
+   * between commits for the table, which asks for dozens of searches. */
+  let candidates: [string, NativePlacement][] | undefined;
+  /** Counts the commits that moved, hid, linked or modally covered a control. */
+  let placementRevision = 0;
+  const engine = options.input
+    ? createFocusEngine({
+        port,
+        input: options.input,
+        lifetime,
+        source: {
+          destination: (id, direction) =>
+            destinationDetail(
+              id,
+              direction,
+              (candidates ??= [...committed.placements].filter(
+                ([candidate]) => enabled(candidate) || guides.has(candidate),
+              )),
+            ),
+          usable,
+          refresh: () => {
+            candidates = undefined;
+          },
+          stamp: () => `${placementRevision}|${options.input!.enabledTargetsKey()}`,
+        },
+        ready: () => allowed() && context.rasters.settled,
+      })
+    : undefined;
+
   const requestFocus: NativeHostContextValue["requestFocus"] = (id, view, isCurrent, origin) => {
     if (lifetime.retired || !allowed()) return;
     prefetch.cancel();
+    // JavaScript's own request wins over anything the render thread would move
+    // to from its prepared table: stop the router following it. A directional
+    // request does not need this, because the router already waits for the
+    // keys it sent here.
+    if (origin !== "directional" && id !== options.input?.focusedID) engine?.invalidate();
     const generation = ++request;
     const eligible = () => {
       const placement = committed.placements.get(id);
@@ -388,11 +472,23 @@ export function createFocusRequests(context: FocusContext) {
     registerFocusGuide(id: string, guide: FocusGuide): () => void {
       guides.set(id, guide);
       return () => {
-        if (guides.get(id) === guide) guides.delete(id);
+        if (guides.get(id) === guide) {
+          guides.delete(id);
+          engine?.topologyChanged();
+        }
       };
+    },
+    /** A commit changed what a directional search reads of a placement. */
+    placementsChanged() {
+      placementRevision++;
+    },
+    /** A guide's destinations or a node's focus links changed outside a commit. */
+    topologyChanged() {
+      engine?.topologyChanged();
     },
     /** Supersede every pending request, for input cancellation or suspension. */
     fence() {
+      engine?.invalidate();
       prefetch.cancel();
       cancelRecovery();
       admitted = ++request;
@@ -414,12 +510,18 @@ export function createFocusRequests(context: FocusContext) {
       for (const submit of [...deferred]) submit();
       prefetch.schedule();
       scheduleRecovery();
+      engine?.commit();
     },
     /** The device reported a focus change: remember the control for recovery. */
     focusObserved() {
       const id = options.input?.focusedID;
       if (id) remember(id);
       prefetch.schedule();
+      engine?.settled();
+    },
+    /** Input stopped waiting: the keys it held were handled or its request ended. */
+    inputSettled() {
+      engine?.settled();
     },
     /** Development only: a commit is about to be published. When the device has
      * confirmed a move to a card without a title presentation and this commit

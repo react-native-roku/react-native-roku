@@ -139,6 +139,7 @@ for (const name of [
   "RNRTextRasterTask",
   "RNRDeviceFacts",
   "RNRDeviceFactsTask",
+  "RNRFocusRouter",
 ])
   for (const extension of ["xml", "brs"])
     assert.ok(files.includes(`components/${name}.${extension}`));

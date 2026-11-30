@@ -16,6 +16,8 @@ type NativeDirection = Extract<NativeRemoteKey, "up" | "down" | "left" | "right"
 const directions: readonly NativeRemoteKey[] = ["up", "right", "down", "left"];
 const MAX_QUEUED_DIRECTIONS = 8;
 const FOCUS_OBSERVATION_TIMEOUT_MS = 250;
+/** The observations of a router move arrive within a few turns of its key. */
+const ECHO_TIMEOUT_MS = 1000;
 type QueuedSelect = { key: "select"; phase: "down" | "up"; gesture: object };
 
 /**
@@ -28,9 +30,34 @@ export interface DeferredRenderer {
   settle(): void;
 }
 
+/**
+ * What the render-thread router did with a key before JavaScript saw it. A
+ * router that has a prepared table of directional targets moves focus itself
+ * and still delivers the key, so JavaScript can follow without resolving the
+ * move again. See `src/react-native/root/focusEngine.ts` for the protocol.
+ */
+export interface NativeKeyRoute {
+  /** Generation of the table the router used. A key from an older generation
+   * was routed before a newer request of JavaScript's reached the router. */
+  readonly generation: number;
+  /** The router moved focus for this key. */
+  readonly moved?: boolean;
+  /** Where physical focus is after the router handled the key. `sequence`
+   * counts the router's own moves, so a late report never replaces a newer one.
+   * `from` is the node the router's own move left. */
+  readonly focus?: {
+    readonly id: string;
+    readonly sequence: number;
+    readonly from?: string;
+  };
+  /** Counts the arrow presses the router sent here instead of moving. */
+  readonly forwarded?: number;
+}
+
 export interface NativeRemoteEvent {
   readonly key: NativeRemoteKey;
   readonly phase: "down" | "repeat" | "up";
+  readonly route?: NativeKeyRoute;
 }
 /** react-native-tvos's long-press event names, sent once when a held key starts repeating. */
 export type NativeLongPressEvent = `long${Capitalize<NativeRemoteKey>}`;
@@ -94,7 +121,24 @@ export class NativeInput {
   private blockedSelect = false;
   private renderer: ((work: () => void) => void) | undefined;
   private deferredRenderer: DeferredRenderer | undefined;
-  private readonly activityListeners = new Set<(kind: "key" | "focus") => void>();
+  private readonly activityListeners = new Set<(kind: "key" | "focus" | "settled") => void>();
+  /** Generation of the router's table that JavaScript last published. */
+  private routeGeneration = 0;
+  /** The highest router move sequence JavaScript has applied. */
+  private physicalSequence = 0;
+  /** The highest forwarded arrow press JavaScript has received. */
+  private forwardedSeen = 0;
+  private settleQueued = false;
+  /**
+   * Device observations that repeat a move already applied from the router's
+   * report. The router's key and the focus observations of the same move reach
+   * JavaScript in either order, and the observations carry no sequence, so each
+   * applied report leaves one expected focus and one expected blur; the
+   * matching observation is dropped instead of moving focus back to an older
+   * control. They are forgotten when JavaScript asks for focus itself, starts a
+   * new generation, or one has waited longer than the observations can take.
+   */
+  private echoes = new Map<string, { focus: number; blur: number; until: number }>();
   private navigation: ((direction: NativeDirection) => boolean) | undefined;
   isTargetEnabled(id: string): boolean {
     return this.targets.get(id)?.enabled() === true;
@@ -127,6 +171,7 @@ export class NativeInput {
     )
       return;
     if (origin === "imperative") this.clearQueuedInput();
+    this.echoes.clear();
     this.expired = null;
     this.clearFocusRequest();
     const from = this.navigationFocusID;
@@ -191,6 +236,15 @@ export class NativeInput {
   get lastFocusedID(): string | null {
     return this.lastFocused;
   }
+  /**
+   * The registered targets that can take focus now, for noticing that a commit
+   * enabled or disabled one. @internal
+   */
+  enabledTargetsKey(): string {
+    let key = "";
+    for (const [id, target] of this.targets) if (target.enabled()) key += id + "\n";
+    return key;
+  }
   /** Whether any focusable target is registered. @internal */
   get hasTargets(): boolean {
     return this.targets.size > 0;
@@ -224,13 +278,88 @@ export class NativeInput {
    * work only while the user is not pressing keys.
    * @internal
    */
-  subscribeActivity(listener: (kind: "key" | "focus") => void): () => void {
+  subscribeActivity(listener: (kind: "key" | "focus" | "settled") => void): () => void {
     this.assertActive();
     this.activityListeners.add(listener);
     return () => this.activityListeners.delete(listener);
   }
-  private notifyActivity(kind: "key" | "focus"): void {
+  private notifyActivity(kind: "key" | "focus" | "settled"): void {
     for (const listener of [...this.activityListeners]) listener(kind);
+  }
+  /** Tells listeners, once per turn, that input may have stopped waiting: a
+   * key was handled or a request ended. The router's table is published then. */
+  private notifySettled(): void {
+    if (this.settleQueued || this.retired || !this.activityListeners.size) return;
+    this.settleQueued = true;
+    void Promise.resolve().then(() => {
+      this.settleQueued = false;
+      if (!this.retired) this.notifyActivity("settled");
+    });
+  }
+  /**
+   * What the render-thread router needs to know about JavaScript's input: the
+   * table generation it is on, the router sequence it has applied and the
+   * forwarded presses it has received. @internal
+   */
+  get routeState(): {
+    readonly generation: number;
+    readonly sequence: number;
+    readonly forwarded: number;
+    /** No directional move is waiting for a request, a replay or the renderer. */
+    readonly quiescent: boolean;
+  } {
+    return {
+      generation: this.routeGeneration,
+      sequence: this.physicalSequence,
+      forwarded: this.forwardedSeen,
+      quiescent:
+        this.requestedFocus === null &&
+        this.recovery === null &&
+        this.queuedDirections.length === 0 &&
+        this.queuedSelect === null &&
+        this.directionHolds === 0,
+    };
+  }
+  /** Starts a new table generation: keys the router moved on an older one are
+   * stale. Returns the new generation. @internal */
+  startRouteGeneration(): number {
+    this.echoes.clear();
+    return ++this.routeGeneration;
+  }
+  private expectEcho(id: string, kind: "focus" | "blur"): void {
+    const echo = this.echoes.get(id) ?? { focus: 0, blur: 0, until: 0 };
+    echo[kind]++;
+    echo.until = performance.now() + ECHO_TIMEOUT_MS;
+    this.echoes.set(id, echo);
+  }
+  private consumeEcho(id: string, focused: boolean): boolean {
+    const echo = this.echoes.get(id);
+    if (!echo) return false;
+    if (echo.until < performance.now()) {
+      this.echoes.delete(id);
+      return false;
+    }
+    const kind = focused ? "focus" : "blur";
+    if (!echo[kind]) return false;
+    echo[kind]--;
+    if (!echo.focus && !echo.blur) this.echoes.delete(id);
+    return true;
+  }
+  /**
+   * Follows the router to where it left physical focus. The router numbers its
+   * moves, and an older number than the last applied is a late report that must
+   * not move focus back. Observations from the device carry no number, so the
+   * report is applied before the key that carries it is handled.
+   */
+  private followRouter(focus: NonNullable<NativeKeyRoute["focus"]>): void {
+    if (focus.sequence <= this.physicalSequence) return;
+    this.physicalSequence = focus.sequence;
+    if (this.focused === focus.id || !this.targets.has(focus.id)) return;
+    // The device reports this move too; those observations repeat what is
+    // applied here.
+    this.expectEcho(focus.id, "focus");
+    if (focus.from !== undefined) this.expectEcho(focus.from, "blur");
+    this.observeFocus(focus.id, true, true);
   }
   get navigationFocusID(): string | null {
     return this.focused ?? this.recovery?.from ?? null;
@@ -278,8 +407,9 @@ export class NativeInput {
       if (this.recovery?.from === id) this.recovery.from = null;
     };
   }
-  observeFocus(id: string, focused: boolean): void {
+  observeFocus(id: string, focused: boolean, followed = false): void {
     if (this.retired) return;
+    if (!followed && this.consumeEcho(id, focused)) return;
     const observedRevision = this.focusRevision;
     let acknowledgedRevision: number | undefined;
     const work = () => {
@@ -337,6 +467,7 @@ export class NativeInput {
       // presentation. Its writes must not supersede the next prepared target.
       if (acknowledgedRevision === this.focusRevision && !this.retired)
         this.replayQueuedDirections();
+      this.notifySettled();
     };
     if (!this.retired && this.deferredRenderer) this.deferredRenderer.run(work, finish);
     else {
@@ -365,6 +496,9 @@ export class NativeInput {
     // Input sees its result, as it did when the render was immediate.
     this.deferredRenderer?.settle();
     this.notifyActivity("key");
+    // Counted even when the key is dropped: the router waits for this count.
+    if (event.route?.forwarded !== undefined)
+      this.forwardedSeen = Math.max(this.forwardedSeen, event.route.forwarded);
     if (!this.active) return false;
     if (directions.includes(event.key)) return this.dispatchDirection(event);
     if (event.key === "select" && this.queueSelect(event)) return true;
@@ -445,9 +579,16 @@ export class NativeInput {
         );
         if (queuedRepeat >= 0) this.queuedDirections.splice(queuedRepeat, 1);
       } else if (!handled) {
-        handled = this.navigate(key, event.phase === "repeat");
+        const route = event.route;
+        // A key routed on an older generation was moved, if at all, before a
+        // newer request of JavaScript's reached the router; that request wins,
+        // and the device's own observations report whatever the router did.
+        const current = route !== undefined && route.generation === this.routeGeneration;
+        if (current && route.focus) this.followRouter(route.focus);
+        handled = route?.moved === true ? true : this.navigate(key, event.phase === "repeat");
       }
     });
+    this.notifySettled();
     return handled;
   }
   private dispatchNow(event: NativeRemoteEvent): boolean {
@@ -581,6 +722,7 @@ export class NativeInput {
       // A held move that was never sent leaves focus where it is: resume from it.
       if (this.directionHolds === 0 && this.requestedFocus === null && !this.retired)
         this.replayQueuedDirections();
+      this.notifySettled();
     };
   }
   private navigate(key: NativeDirection, repeat: boolean): boolean {
@@ -641,6 +783,7 @@ export class NativeInput {
   private retireFocusRequest(): void {
     this.clearFocusRequest();
     this.clearQueuedInput();
+    this.notifySettled();
   }
   private clearQueuedInput(): void {
     this.queuedDirections.length = 0;

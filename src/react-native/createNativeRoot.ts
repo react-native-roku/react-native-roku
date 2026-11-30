@@ -37,6 +37,29 @@ const mediaCommandFields = {
 
 declare const __DEV__: boolean;
 
+/** Whether a directional search reads the same of both placements. */
+function sameForNavigation(a: NativePlacement | undefined, b: NativePlacement): boolean {
+  if (!a) return false;
+  if (a === b) return true;
+  const [x, y] = [a.global, b.global];
+  return (
+    x.x === y.x &&
+    x.y === y.y &&
+    x.width === y.width &&
+    x.height === y.height &&
+    a.visible === b.visible &&
+    a.focusable === b.focusable &&
+    a.modalBlocked === b.modalBlocked &&
+    a.parentID === b.parentID &&
+    a.view === b.view &&
+    (a.focusTargets === b.focusTargets ||
+      (a.focusTargets?.up === b.focusTargets?.up &&
+        a.focusTargets?.down === b.focusTargets?.down &&
+        a.focusTargets?.left === b.focusTargets?.left &&
+        a.focusTargets?.right === b.focusTargets?.right))
+  );
+}
+
 export function createNativeRoot(port: SceneGraphPort, options: NativeRootOptions): SceneRoot {
   const lifetime: RootLifetime = { retired: false, publication: 0 };
   const committed: CommittedPlacements = {
@@ -138,11 +161,14 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     },
     requestFocus: focus.requestFocus,
     registerFocusGuide: focus.registerFocusGuide,
+    focusTopologyChanged: focus.topologyChanged,
     announceFocus(id) {
       announcer.speak(id);
     },
     setNativeProps(id, props) {
       const change = overrides.set(id, props);
+      // A nextFocus link can change here, without a commit.
+      focus.topologyChanged();
       const placement = committed.placements.get(id);
       if (
         change.opacityOnly &&
@@ -251,10 +277,15 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     if (plan?.local) {
       rebuildTags = false;
       for (const [id, placement] of plan.placements) {
-        if (placements.get(id)?.nativeTag !== placement.nativeTag) rebuildTags = true;
+        const previous = placements.get(id);
+        if (previous?.nativeTag !== placement.nativeTag) rebuildTags = true;
+        if (!sameForNavigation(previous, placement)) focus.placementsChanged();
         placements.set(id, placement);
       }
-    } else committed.placements = plan?.placements ?? new Map<string, NativePlacement>();
+    } else {
+      committed.placements = plan?.placements ?? new Map<string, NativePlacement>();
+      focus.placementsChanged();
+    }
     announcer.retainPlaced();
     for (const [id, previous] of committed.deliveredLayouts)
       if (committed.placements.get(id)?.handle !== previous.handle)
@@ -279,9 +310,11 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       settle: root.settleDeferred,
     });
     releaseNavigation = options.input?.bindNavigation(focus.navigate);
-    releaseKeys = options.input?.subscribeActivity((kind) =>
-      kind === "key" ? focus.cancelPrefetch() : focus.focusObserved(),
-    );
+    releaseKeys = options.input?.subscribeActivity((kind) => {
+      if (kind === "key") focus.cancelPrefetch();
+      else if (kind === "settled") focus.inputSettled();
+      else focus.focusObserved();
+    });
   } catch (error) {
     releaseInput?.();
     releaseNavigation?.();

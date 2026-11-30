@@ -14,6 +14,7 @@ import { getAppInfo } from "@roku-sdk/runtime/app-info";
 import { getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
 import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
 import { beginLaunch, launchCommitted } from "../application/launchComplete";
+import { routeOf } from "./focusRouterEvent";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
@@ -47,9 +48,12 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     names.DeviceFactsTask !== "RNRDeviceFactsTask" ||
     (names.SecureTextSocketTask !== undefined &&
       names.SecureTextSocketTask !== "RNRSecureTextSocketTask") ||
-    (names.Audio !== undefined && names.Audio !== "RNRAudio")
+    (names.Audio !== undefined && names.Audio !== "RNRAudio") ||
+    (names.FocusRouter !== undefined && names.FocusRouter !== "RNRFocusRouter")
   )
     throw Error("Native task registration differs from the react-native-roku contract");
+  if (options.focusEngine === true && names.FocusRouter === undefined)
+    throw Error("focusEngine needs the RNRFocusRouter native component in components.FocusRouter");
   if (!(
     options.viewport.width > 0 &&
     Number.isFinite(options.viewport.width) &&
@@ -57,8 +61,11 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     Number.isFinite(options.viewport.height)
   ))
     throw Error("The Roku viewport must have finite positive dimensions");
+  // With the focus engine the router is the root: it is the group that holds the
+  // app's nodes and the component that receives the remote.
+  const router = options.focusEngine === true ? createElement(names.FocusRouter!) : undefined;
   const container = createElement("group"),
-    wrapper = createElement("group");
+    wrapper = router ?? createElement("group");
   // Roku completes AppLaunchComplete on the render pass after its signal. When
   // an app releases a held beacon over a screen that is already still, the host
   // tints this transparent pixel for a moment so a render pass follows.
@@ -66,7 +73,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const control = createElement(names.AppControl),
     raster = createElement(names.TextRaster),
     facts = createElement(names.DeviceFacts);
-  const scene = new SdkSceneGraph(container, control, names.Audio),
+  const scene = new SdkSceneGraph(container, control, names.Audio, router),
     keys = new RokuKeySession();
   const textEntry = new SdkTextEntry(control);
   // Socket tasks attach beside the app control nodes, outside the rendered container.
@@ -265,17 +272,29 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   onCleanup(() => {
     void dispose().catch((error) => report(error, "dispose"));
   });
-  return KeyHandler({
-    handleAllKeys: true,
-    children: wrapper as unknown as JSX.Element,
-    onKeyEvent(event) {
-      if (disposed) return;
-      keys.handle(event.key, event.press, (intent) => {
+  const onKeyEvent = (event: Readonly<Record<string, unknown>>) => {
+    if (disposed) return;
+    keys.handle(
+      String(event.key),
+      event.press === true,
+      (intent) => {
         const handled = application?.remote(intent) ?? false;
         if (!handled && intent.key === "back" && intent.phase === "down") requestExit();
         return handled;
-      });
-    },
+      },
+      routeOf(event),
+    );
+  };
+  if (router) {
+    // The router sends every key through its keyEvent field, as KeyHandler does
+    // with handleAllKeys, and the keys it moved focus for carry that move.
+    scene.batch(() => tmTransaction.setProperty(router, "onKeyEvent", onKeyEvent as never));
+    return router as unknown as JSX.Element;
+  }
+  return KeyHandler({
+    handleAllKeys: true,
+    children: wrapper as unknown as JSX.Element,
+    onKeyEvent: (event) => onKeyEvent({ key: event.key, press: event.press }),
   });
 }
 

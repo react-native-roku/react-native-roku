@@ -52,6 +52,7 @@ export const rokuConfigKeys = Object.freeze([
   "bundler",
   "reactCompiler",
   "launchCompleteBeacon",
+  "focusEngine",
   "instantResume",
   "storageNamespace",
   "mountOptions",
@@ -250,6 +251,10 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "launchCompleteBeacon" must be a boolean (true or false); got ${show(value.launchCompleteBeacon)}.`,
     );
+  if (value.focusEngine !== undefined && typeof value.focusEngine !== "boolean")
+    throw new RokuUserError(
+      `${path}: "focusEngine" must be a boolean (true or false); got ${show(value.focusEngine)}.`,
+    );
   if (value.reactCompiler && value.bundler === "metro")
     throw new RokuUserError(
       `${path}: "reactCompiler": true applies to the esbuild bundler only. With "bundler": "metro", add babel-plugin-react-compiler to the Metro Babel config instead (see the React Compiler section of the getting-started guide).`,
@@ -367,6 +372,7 @@ export function generateSdkEntry({
   staticAssetsModule,
   buildIdentity,
   launchCompleteBeacon = true,
+  focusEngine = false,
 }) {
   if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name))
     throw Error("The native application identifier must contain letters, digits or underscores");
@@ -384,7 +390,7 @@ export function generateSdkEntry({
     : "";
   write(
     resolve(directory, "RokuAnchor.ts"),
-    `import {defineAnchorNode} from "@roku-sdk/rsg-ts";\nimport {createRokuHost} from "react-native-roku/sdk-host";\nimport * as components from ${JSON.stringify(componentsModule)};\nimport {fontAssets} from ${JSON.stringify(fontsModule)};\nimport {${mountExport} as mount} from ${JSON.stringify(mountModule)};\n${svgAtlasModule ? `import {svgAtlas} from ${JSON.stringify(svgAtlasModule)};` : ""}\n${cornerMasksModule ? `import {cornerMasks} from ${JSON.stringify(cornerMasksModule)};` : ""}\n${assetImport}export default defineAnchorNode({componentName:${JSON.stringify(anchor)},extends:"Group",inputFields:{},outputFields:{}},()=>{${assetValidation}${identity ? `console.log("RNR_BUILD",${JSON.stringify(JSON.stringify(identity))});` : ""}return createRokuHost({onReady:info=>console.log("RNR_HOST_READY",JSON.stringify({application:${JSON.stringify(name)},...info})),onMemorySnapshot:info=>console.log("RNR_HOST_MEMORY",JSON.stringify(info,(_key,value)=>typeof value==="bigint"?value.toString():value)),onError:(error,phase)=>console.error("ROKU_HOST_ERROR",phase,error.message),components,fonts:{defaultFamily:${JSON.stringify(defaultFamily)},assets:fontAssets,families:${JSON.stringify(fontFamilies)}},viewport:${JSON.stringify(viewport)},storageNamespace:${JSON.stringify(storageNamespace)},${launchCompleteBeacon ? "" : "launchCompleteBeacon:false,"}${svgAtlasModule ? "svgAtlas," : ""}${cornerMasksModule ? "cornerMasks," : ""}mount:context=>mount({...context,...${JSON.stringify(mountOptions)},onError:(error:Error,kind:string)=>console.error("ROKU_RENDER_ERROR",kind,error.message)})});});\n`,
+    `import {defineAnchorNode} from "@roku-sdk/rsg-ts";\nimport {createRokuHost} from "react-native-roku/sdk-host";\nimport * as components from ${JSON.stringify(componentsModule)};\nimport {fontAssets} from ${JSON.stringify(fontsModule)};\nimport {${mountExport} as mount} from ${JSON.stringify(mountModule)};\n${svgAtlasModule ? `import {svgAtlas} from ${JSON.stringify(svgAtlasModule)};` : ""}\n${cornerMasksModule ? `import {cornerMasks} from ${JSON.stringify(cornerMasksModule)};` : ""}\n${assetImport}export default defineAnchorNode({componentName:${JSON.stringify(anchor)},extends:"Group",inputFields:{},outputFields:{}},()=>{${assetValidation}${identity ? `console.log("RNR_BUILD",${JSON.stringify(JSON.stringify(identity))});` : ""}return createRokuHost({onReady:info=>console.log("RNR_HOST_READY",JSON.stringify({application:${JSON.stringify(name)},...info})),onMemorySnapshot:info=>console.log("RNR_HOST_MEMORY",JSON.stringify(info,(_key,value)=>typeof value==="bigint"?value.toString():value)),onError:(error,phase)=>console.error("ROKU_HOST_ERROR",phase,error.message),components,fonts:{defaultFamily:${JSON.stringify(defaultFamily)},assets:fontAssets,families:${JSON.stringify(fontFamilies)}},viewport:${JSON.stringify(viewport)},storageNamespace:${JSON.stringify(storageNamespace)},${launchCompleteBeacon ? "" : "launchCompleteBeacon:false,"}${focusEngine ? "focusEngine:true," : ""}${svgAtlasModule ? "svgAtlas," : ""}${cornerMasksModule ? "cornerMasks," : ""}mount:context=>mount({...context,...${JSON.stringify(mountOptions)},onError:(error:Error,kind:string)=>console.error("ROKU_RENDER_ERROR",kind,error.message)})});});\n`,
   );
   write(
     resolve(directory, "entry.ts"),
@@ -548,6 +554,7 @@ export async function prepareRokuProject(
     background: config.background,
     storageNamespace: config.storageNamespace ?? config.name,
     launchCompleteBeacon: config.launchCompleteBeacon !== false,
+    focusEngine: config.focusEngine === true,
     staticAssetsModule: "./imageAssets",
     ...(frontend ? { cornerMasksModule: "./surfaceAssets" } : {}),
   });

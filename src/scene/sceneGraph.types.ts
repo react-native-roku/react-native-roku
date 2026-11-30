@@ -27,6 +27,12 @@ export interface SceneGraphPort {
   batch(work: () => void): void;
   /** Optional native readback after a focus event was missed. */
   sampleFocus?(nodes: readonly SceneNodeRef[], receive: (node: SceneNodeRef) => void): void;
+  /**
+   * Optional: hands the render-thread focus router its table of prepared
+   * directional targets, as JSON (see `root/focusEngine.ts`). A port without a
+   * router leaves it out and every key is decided by JavaScript.
+   */
+  publishFocusTable?(table: string): void;
 }
 
 export class RokuHostError extends Error {

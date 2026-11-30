@@ -19,7 +19,7 @@ test("native package assets use one registration manifest and generate consumer 
   const directory = mkdtempSync(resolve(tmpdir(), "roku-native-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const result = prepareNativeComponents(directory);
-  assert.equal(result.files.length, 14);
+  assert.equal(result.files.length, 16);
   const imports = readFileSync(resolve(directory, "nativeComponents.ts"), "utf8");
   for (const name of Object.values(result.components)) {
     assert.match(imports, new RegExp(name + "\\.xml"));

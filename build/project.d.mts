@@ -23,6 +23,12 @@ export interface RokuProjectConfig {
    */
   launchCompleteBeacon?: boolean;
   /**
+   * Experimental. Receive the remote through a native router that moves focus on the render
+   * thread from targets JavaScript prepares, so focus keeps up while JavaScript is busy.
+   * Defaults to false.
+   */
+  focusEngine?: boolean;
+  /**
    * Set sdk_instant_resume=1 so Home suspends the channel and a later launch resumes it.
    * Defaults to false: on Roku OS 16, Home pressed while the channel is still loading
    * leaves a resumed channel that never finishes starting.
@@ -79,6 +85,7 @@ export declare function generateSdkEntry(options: {
   background?: string;
   storageNamespace?: string;
   launchCompleteBeacon?: boolean;
+  focusEngine?: boolean;
   svgAtlasModule?: string;
   cornerMasksModule?: string;
   staticAssetsModule?: string;

@@ -122,7 +122,8 @@ function boot(
     mountError?: Error;
     publishSystem?: MountedRokuApplication["publishSystem"];
     remote?: MountedRokuApplication["remote"];
-    components?: Partial<Record<"SecureTextSocketTask" | "Audio", string>>;
+    components?: Partial<Record<"SecureTextSocketTask" | "Audio" | "FocusRouter", string>>;
+    focusEngine?: boolean;
     launchCompleteBeacon?: boolean;
     onMount?: () => void;
   } = {},
@@ -158,6 +159,7 @@ function boot(
     mount,
     onReady: ready,
     onError: error,
+    ...(behavior.focusEngine === undefined ? {} : { focusEngine: behavior.focusEngine }),
     ...(behavior.launchCompleteBeacon === undefined
       ? {}
       : { launchCompleteBeacon: behavior.launchCompleteBeacon }),
@@ -454,3 +456,59 @@ it.each(["publication", "application", "font"] as const)(
     expect(sdk.factsDisposed).toHaveBeenCalledOnce();
   },
 );
+it("receives the remote through the focus router, with what it did to each key, when the engine is on", async () => {
+  const state = boot(Promise.resolve(), {
+    components: { FocusRouter: "RNRFocusRouter" },
+    focusEngine: true,
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  // The router replaces the SDK KeyHandler as the root.
+  expect(sdk.keyHandlers).toEqual([]);
+  const handler = sdk.setProperty.mock.calls.find(([, field]) => field === "onKeyEvent");
+  expect(handler?.[0]).toMatchObject({ t: "RNRFocusRouter" });
+  const key = handler![2] as (event: Record<string, unknown>) => void;
+  key({ key: "right", press: true });
+  key({
+    key: "right",
+    press: true,
+    generation: 3,
+    moved: true,
+    focus: "b",
+    from: "a",
+    sequence: 7,
+  });
+  key({ key: "down", press: true, generation: 3, forwarded: 4 });
+  key({ key: "OK", press: true, generation: 3 });
+  expect(state.remote.mock.calls.map(([event]) => event)).toEqual([
+    { key: "right", phase: "down" },
+    {
+      key: "right",
+      phase: "repeat",
+      route: { generation: 3, moved: true, focus: { id: "b", sequence: 7, from: "a" } },
+    },
+    { key: "down", phase: "down", route: { generation: 3, forwarded: 4 } },
+    { key: "select", phase: "down", route: { generation: 3 } },
+  ]);
+  // The scene the application renders into hands its tables to the router.
+  const scene = state.mount.mock.calls[0][0].scene;
+  scene.publishFocusTable?.('{"gen":1}');
+  expect(sdk.setProperty).toHaveBeenCalledWith(
+    expect.objectContaining({ t: "RNRFocusRouter" }),
+    "focusTable",
+    '{"gen":1}',
+  );
+});
+
+it("has no focus table without the engine, and refuses the engine without its router", async () => {
+  const plain = boot(Promise.resolve(), { components: { FocusRouter: "RNRFocusRouter" } });
+  await vi.waitFor(() => expect(plain.mount).toHaveBeenCalledOnce());
+  expect(plain.mount.mock.calls[0][0].scene.publishFocusTable).toBeUndefined();
+  expect(sdk.keyHandlers).toHaveLength(1);
+  sdk.mounts.length = 0;
+  expect(() => boot(Promise.resolve(), { focusEngine: true })).toThrow(
+    "focusEngine needs the RNRFocusRouter native component",
+  );
+  expect(() =>
+    boot(Promise.resolve(), { components: { FocusRouter: "Other" }, focusEngine: true }),
+  ).toThrow("Native task registration differs");
+});
