@@ -33,7 +33,6 @@ import {
   indexPlacementParents,
   retainPlacementInputs,
   sameFieldValue,
-  sameRect,
   snapshotOf,
   type CommittedPlacements,
   type LayoutDelivery,
@@ -287,30 +286,76 @@ export function planFields(
     else fieldPlanStatistics.revived++;
   };
   /**
-   * Whether a root shown again sits where its kept plan was made, with the same
-   * geometry and the same inherited state: then everything below it is as it was.
+   * Whether a root shown again has the size, the inherited state and the place
+   * its kept plan was made for, so that everything below it is as it was. When
+   * the root only moved (a scroll, a sibling that came or went), what is below
+   * it moved with it: the kept placements are shifted by as much. Returns the
+   * kept plan to apply, or undefined when the root came out differently.
    */
-  const fitsKept = (
+  const fitKept = (
     root: SceneTreeElement,
     kept: PreservedSubtree,
     placement: NativePlacement | undefined,
-  ) => {
+    maskRoot: Affine | undefined,
+  ): PreservedSubtree | undefined => {
     const before = kept.root;
     const props = root.props.layout;
     const context = kept.rootContext;
-    return (
-      !!placement &&
-      sameRect(kept.rootRect, rectangles.get(root)!) &&
-      sameRect(before.local, placement.local) &&
-      before.parentID === placement.parentID &&
-      before.accessibilityHidden === placement.accessibilityHidden &&
-      before.pointerEvents === placement.pointerEvents &&
-      sameWorld(before.world, placement.world) &&
-      Object.is(context.pointerEvents, props?.pointerEvents) &&
-      Object.is(context.importance, props?.importantForAccessibility) &&
-      Object.is(context.accessibilityElementsHidden, props?.accessibilityElementsHidden) &&
-      Object.is(context.accessible, props?.accessible)
-    );
+    const rect = rectangles.get(root)!;
+    if (
+      !placement ||
+      kept.rootRect.width !== rect.width ||
+      kept.rootRect.height !== rect.height ||
+      before.parentID !== placement.parentID ||
+      before.accessibilityHidden !== placement.accessibilityHidden ||
+      before.pointerEvents !== placement.pointerEvents ||
+      !Object.is(context.pointerEvents, props?.pointerEvents) ||
+      !Object.is(context.importance, props?.importantForAccessibility) ||
+      !Object.is(context.accessibilityElementsHidden, props?.accessibilityElementsHidden) ||
+      !Object.is(context.accessible, props?.accessible)
+    )
+      return undefined;
+    const was = before.world,
+      now = placement.world;
+    if (sameWorld(was, now)) return kept.rootRect === rect ? kept : { ...kept, rootRect: rect };
+    // The same linear part, a different origin. Masks inside an outer mask are placed from
+    // its origin, which a move of the root changes.
+    if (
+      (kept.hasMask && maskRoot) ||
+      !was ||
+      !now ||
+      was[0] !== now[0] ||
+      was[1] !== now[1] ||
+      was[2] !== now[2] ||
+      was[3] !== now[3]
+    )
+      return undefined;
+    const dx = now[4] - was[4],
+      dy = now[5] - was[5];
+    const moveAll = (from: ReadonlyMap<string, NativePlacement>) => {
+      const moved = new Map<string, NativePlacement>();
+      for (const [id, entry] of from) {
+        const w = entry.world;
+        if (!w) {
+          moved.set(id, entry);
+          continue;
+        }
+        const world: Affine = [w[0], w[1], w[2], w[3], w[4] + dx, w[5] + dy];
+        moved.set(id, {
+          ...entry,
+          world,
+          global: affineBounds(world, entry.local.width, entry.local.height),
+        });
+      }
+      return moved;
+    };
+    return {
+      ...kept,
+      root: placement,
+      rootRect: rect,
+      placements: moveAll(kept.placements),
+      hiddenPlacements: moveAll(kept.hiddenPlacements),
+    };
   };
   const walk = (
     entry: SceneTreeElement,
@@ -585,9 +630,16 @@ export function planFields(
     const keptHere = keptRoots.get(entry);
     if (keptHere) {
       if (!visible) apply(entry, keptHere, true);
-      else if (fitsKept(entry, keptHere, typeof id === "string" ? next.get(id) : undefined))
-        apply(entry, keptHere, false);
-      else mismatched.push(entry);
+      else {
+        const fit = fitKept(
+          entry,
+          keptHere,
+          typeof id === "string" ? next.get(id) : undefined,
+          maskRoot,
+        );
+        if (fit) apply(entry, fit, false);
+        else mismatched.push(entry);
+      }
       return;
     }
     if (childrenWalked(entry))

@@ -72,6 +72,8 @@ export interface PreservedSubtree {
   readonly plannedAt: number;
   /** The root is hidden in the walk that carries this: its descendants are not laid out. */
   readonly hidden: boolean;
+  /** A mask group below the root places its mask from the outer mask's origin. */
+  readonly hasMask: boolean;
 }
 
 export interface PlacementWalk {

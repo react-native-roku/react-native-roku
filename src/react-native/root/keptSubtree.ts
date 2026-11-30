@@ -198,6 +198,7 @@ function readSubtree(
     fonts,
     plannedAt,
     hidden: false,
+    hasMask: elements.some((element) => element.type === "maskGroup"),
   };
 }
 

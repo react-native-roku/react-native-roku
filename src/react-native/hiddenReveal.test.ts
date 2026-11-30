@@ -5,7 +5,8 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { normalizedSnapshot, recordingRasters } from "./incrementalCommit.fixture";
 import { NativeInput } from "./NativeInput";
-import { Pressable, Text, View } from "./primitives";
+import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
+import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
 import { fieldPlanStatistics } from "./root/fieldWalk";
 
 const textProvider = (scene: RecordingSceneGraph) => ({
@@ -23,6 +24,8 @@ interface RowsProps {
   readonly onLayout?: (event: unknown) => void;
   /** The index of the focused card: only that card changes. */
   readonly focus?: number;
+  /** Scrolls the rows, which moves every card and nothing else about it. */
+  readonly scroll?: number;
 }
 
 interface CardProps {
@@ -77,7 +80,14 @@ const Card = memo(function Card({ prefix, row, column, label, focused }: CardPro
 
 /** A screen's worth of cards. Memoized, as a kept screen is, so React does not touch it
  * unless its props change; a change of `focus` renders it again but not its other cards. */
-const Rows = memo(function Rows({ prefix, rows, label = "Label", onLayout, focus }: RowsProps) {
+const Rows = memo(function Rows({
+  prefix,
+  rows,
+  label = "Label",
+  onLayout,
+  focus,
+  scroll = 0,
+}: RowsProps) {
   const out: ReactNode[] = [];
   for (let r = 0; r < rows; r++) {
     const cards: ReactNode[] = [];
@@ -98,7 +108,15 @@ const Rows = memo(function Rows({ prefix, rows, label = "Label", onLayout, focus
       ),
     );
   }
-  return h(View, { nativeID: `${prefix}-rows`, style: { flex: 1 } }, ...out);
+  return h(
+    ScrollViewLayer,
+    {
+      nativeID: `${prefix}-rows`,
+      scrollTranslation: [0, -scroll],
+      style: { flex: 1 },
+    },
+    ...out,
+  );
 });
 
 interface AppProps {
@@ -116,10 +134,32 @@ interface AppProps {
   readonly badge?: boolean;
   readonly onLayout?: (event: unknown) => void;
   readonly focus?: number;
+  readonly scroll?: number;
   /** Moves the whole screen area, and with it where a kept screen is. */
   readonly shift?: number;
+  /** Scales the whole screen area: what was kept is the wrong size on screen. */
+  readonly zoom?: number;
   readonly extraStyle?: Record<string, unknown>;
 }
+
+let host: NativeHostContextValue | undefined;
+const Probe = () => {
+  host = useNativeHost();
+  return null;
+};
+const placementsOf = (ids: readonly string[]) =>
+  ids.map((id) => {
+    const placement = host?.placement(id);
+    return (
+      placement && {
+        id,
+        local: placement.local,
+        global: placement.global,
+        visible: placement.visible,
+        accessibilityHidden: placement.accessibilityHidden,
+      }
+    );
+  });
 
 const app = (props: AppProps) =>
   h(
@@ -129,9 +169,12 @@ const app = (props: AppProps) =>
       style: {
         width: props.width ?? 1920,
         height: 1080,
-        ...(props.shift ? { transform: [{ translateX: props.shift }] } : {}),
+        ...(props.shift || props.zoom
+          ? { transform: [{ translateX: props.shift ?? 0 }, { scale: props.zoom ?? 1 }] }
+          : {}),
       },
     },
+    h(Probe),
     h(
       View,
       {
@@ -152,6 +195,7 @@ const app = (props: AppProps) =>
         label: props.label,
         onLayout: props.onLayout,
         focus: props.focus,
+        scroll: props.scroll,
       }),
     ),
     props.sibling ? h(View, { nativeID: "flow", style: { height: props.sibling } }) : null,
@@ -546,23 +590,91 @@ it("lays a kept screen out again when its area is resized while it stays shown",
   }
 });
 
-it("plans a kept screen in full when it comes back somewhere else, and equals a fresh render", async () => {
+it("moves a kept screen's placements with it when it comes back somewhere else", async () => {
   const f = mount();
   try {
     await f.render({ hidden: false, rows: 4 });
     await f.render({ hidden: true, rows: 4, title: true });
-    // The area moved while the screen was hidden: what was kept is at the wrong place.
+    // The area moved while the screen was hidden: what was kept is shifted, not planned again.
     const back = await f.cost({ hidden: false, rows: 4, shift: 12 });
+    expect(back.mismatched).toBe(0);
+    expect(back.revived).toBeGreaterThanOrEqual(1);
+    expect(back.measures).toBe(0);
+    expect(back.acquired).toBe(0);
+    // Its views are where a fresh render puts them on screen.
+    const ids = ["h-card-0-0", "h-label-2-3", "h-card-3-5", "h-rows"];
+    const moved = placementsOf(ids);
+    expect(moved.every(Boolean)).toBe(true);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, shift: 12 }));
+    const g = mount();
+    try {
+      await g.render({ hidden: false, rows: 4, shift: 12 });
+      expect(moved).toEqual(placementsOf(ids));
+    } finally {
+      g.dispose();
+    }
+  } finally {
+    f.dispose();
+  }
+});
+
+it("plans a kept screen in full when what was kept is the wrong size on screen", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 4 });
+    await f.render({ hidden: true, rows: 4, title: true });
+    const back = await f.cost({ hidden: false, rows: 4, zoom: 0.5 });
     expect(back.mismatched).toBeGreaterThanOrEqual(1);
     expect(back.plans).toBeLessThanOrEqual(3);
-    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, shift: 12 }));
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, zoom: 0.5 }));
     // Kept again from the new plan: the next reveal costs nothing.
-    await f.render({ hidden: true, rows: 4, title: true, shift: 12 });
-    const again = await f.cost({ hidden: false, rows: 4, shift: 12 });
+    await f.render({ hidden: true, rows: 4, title: true, zoom: 0.5 });
+    const again = await f.cost({ hidden: false, rows: 4, zoom: 0.5 });
     expect(again.mismatched).toBe(0);
     expect(again.revived).toBeGreaterThanOrEqual(1);
     expect(again.measures).toBe(0);
-    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, shift: 12 }));
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, zoom: 0.5 }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps later changes inside a revealed screen local to what changed", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 6 });
+    await f.render({ hidden: true, rows: 6, title: true });
+    await f.render({ hidden: false, rows: 6 });
+    // A change inside the screen after it was revealed: planned from the retained walk,
+    // with the screen's own Yoga nodes, not a layout of all of it again.
+    const changed = await f.cost({ hidden: false, rows: 6, label: "Changed" });
+    expect(changed.sparse).toBe(1);
+    expect(changed.nodes).toBe(0);
+    // The changed labels and what plans with them, not the 250 nodes of the screen.
+    expect(changed.visited).toBeLessThan(f.scene.nodes.size);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, label: "Changed" }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("lays a kept screen out again when its area is resized while it stays shown", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 6 });
+    // The screen's own elements did not change, but the room it is laid out in did.
+    const resized = await f.cost({ hidden: false, rows: 6, width: 1500 });
+    // Planned again without the kept plan, once; no endless attempts.
+    expect(resized.plans).toBeLessThanOrEqual(3);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, width: 1500 }));
+    // And back: the kept plan of the wider screen is not applied to the narrower one.
+    await f.render({ hidden: false, rows: 6, width: 1920 });
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, width: 1920 }));
+    // A second resize is as local as the first commit after it.
+    await f.render({ hidden: false, rows: 6, width: 1920, badge: true });
+    expect(visibleTree(f.scene)).toEqual(
+      await fresh({ hidden: false, rows: 6, width: 1920, badge: true }),
+    );
   } finally {
     f.dispose();
   }
@@ -612,6 +724,34 @@ it("plans the commits after a reveal that changed a card from the retained walk"
       expect(next.acquired).toBe(0);
     }
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, focus: 10 }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("moves the cards of a kept screen with a scroll, and plans none of them again", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 6 });
+    // A structural change next to the rows, in the commit that scrolls them.
+    const scrolled = await f.cost({ hidden: false, rows: 6, scroll: 240, badge: true });
+    expect(scrolled.mismatched).toBe(0);
+    expect(scrolled.revived).toBeGreaterThanOrEqual(30);
+    expect(scrolled.measures).toBe(0);
+    expect(scrolled.acquired).toBe(0);
+    const ids = ["h-card-0-0", "h-title-2-3", "h-card-5-5", "h-rows", "badge"];
+    const placed = placementsOf(ids);
+    expect(placed.every(Boolean)).toBe(true);
+    expect(visibleTree(f.scene)).toEqual(
+      await fresh({ hidden: false, rows: 6, scroll: 240, badge: true }),
+    );
+    const g = mount();
+    try {
+      await g.render({ hidden: false, rows: 6, scroll: 240, badge: true });
+      expect(placed).toEqual(placementsOf(ids));
+    } finally {
+      g.dispose();
+    }
   } finally {
     f.dispose();
   }
