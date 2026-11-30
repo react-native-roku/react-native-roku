@@ -2,6 +2,7 @@ import type { SceneTreeElement } from "../../renderer/SceneRoot";
 import type { TVFocusScrollTarget } from "../nativeHostContext";
 import type { PlacementWalk } from "./placementWalk";
 import { scrollTranslator } from "./scrollPresentation";
+import { identityAffine, nestedMaskSpace, sceneWorld, type Affine } from "../../layout/affine";
 
 /**
  * Where a focus move would scroll, as the application's `tvFocusScrollPlan`
@@ -112,6 +113,98 @@ export function scrollAlignments(walk: PlacementWalk, node: SceneTreeElement): S
       }
     }
     at = parent;
+  }
+  return result;
+}
+
+/** A mask's offset once the scroll layers around a focus target have moved. */
+export interface NestedMaskShift {
+  readonly mask: SceneTreeElement;
+  readonly maskOffset: readonly [number, number];
+}
+
+/** The masks a layer's scroll moves from the outermost mask's origin, with the
+ * scale from the layer's parent to that mask's space. */
+interface LayerMasks {
+  readonly scale: readonly [number, number];
+  readonly masks: readonly SceneTreeElement[];
+}
+const layerMasks = new WeakMap<PlacementWalk, Map<SceneTreeElement, LayerMasks | null>>();
+
+function masksUnder(walk: PlacementWalk, layer: SceneTreeElement): LayerMasks | null {
+  let known = layerMasks.get(walk);
+  if (!known) layerMasks.set(walk, (known = new Map()));
+  const cached = known.get(layer);
+  if (cached !== undefined) return cached;
+  let result: LayerMasks | null = null;
+  const ancestors: SceneTreeElement[] = [];
+  for (let at = walk.parents.get(layer)?.parent; at; at = walk.parents.get(at)?.parent)
+    ancestors.push(at);
+  let outermost = -1;
+  ancestors.forEach((node, index) => {
+    if (node.type === "maskGroup") outermost = index;
+  });
+  if (outermost >= 0) {
+    let world: Affine = identityAffine,
+      root: Affine | undefined;
+    for (let index = ancestors.length - 1; index >= 0; index--) {
+      const fields = walk.fields.get(ancestors[index]);
+      if (!fields) {
+        known.set(layer, null);
+        return null;
+      }
+      world = sceneWorld(world, fields);
+      if (index === outermost) root = world;
+    }
+    const space = root && nestedMaskSpace(root, world);
+    if (space) {
+      const masks: SceneTreeElement[] = [];
+      const visit = (node: SceneTreeElement) => {
+        for (const child of node.children)
+          if (child.kind === "element") {
+            if (child.type === "maskGroup") masks.push(child);
+            visit(child);
+          }
+      };
+      visit(layer);
+      if (masks.length) result = { scale: [space.scaleX, space.scaleY], masks };
+    }
+  }
+  known.set(layer, result);
+  return result;
+}
+
+/**
+ * The offsets of the masks that the planned scrolls move relative to a mask
+ * outside them. A Roku places a nested mask from the outermost mask's origin
+ * (see fieldWalk), so a render-thread scroll between the two leaves the inner
+ * mask behind unless it is written in the same transaction. A mask inside
+ * several moving layers moves by all of them.
+ */
+export function nestedMaskShifts(
+  walk: PlacementWalk,
+  alignments: readonly ScrollAlignment[],
+): NestedMaskShift[] {
+  const shifts = new Map<SceneTreeElement, [number, number]>();
+  for (const { layer, translation } of alignments) {
+    const committed = walk.fields.get(layer)?.translation as readonly number[] | undefined;
+    if (!committed) continue;
+    const dx = translation[0] - committed[0],
+      dy = translation[1] - committed[1];
+    if (!dx && !dy) continue;
+    const under = masksUnder(walk, layer);
+    if (!under) continue;
+    for (const mask of under.masks) {
+      const shift = shifts.get(mask) ?? [0, 0];
+      shift[0] += dx * under.scale[0];
+      shift[1] += dy * under.scale[1];
+      shifts.set(mask, shift);
+    }
+  }
+  const result: NestedMaskShift[] = [];
+  for (const [mask, [dx, dy]] of shifts) {
+    const offset = walk.fields.get(mask)?.maskOffset as readonly number[] | undefined;
+    if (offset) result.push({ mask, maskOffset: [offset[0] + dx, offset[1] + dy] });
   }
   return result;
 }

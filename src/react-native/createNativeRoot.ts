@@ -166,8 +166,20 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     focusTopologyChanged: focus.topologyChanged,
     refreshNative: () => root.refreshNative(),
     forgetNativeFields(id, fields) {
-      const handle = committed.placements.get(id)?.handle;
-      if (handle) forgetAppliedFields(root, handle, fields);
+      const placement = committed.placements.get(id);
+      if (placement?.handle) forgetAppliedFields(root, placement.handle, fields);
+      // A render-thread scroll moved the masks nested in the layer with it.
+      if (placement?.node && fields.includes("translation")) {
+        const visit = (node: SceneTreeElement) => {
+          for (const child of node.children)
+            if (child.kind === "element") {
+              if (child.type === "maskGroup")
+                forgetAppliedFields(root, child.handle, ["maskOffset"]);
+              visit(child);
+            }
+        };
+        visit(placement.node);
+      }
     },
     focusScrollExtent(id, layerId) {
       const walk = committed.walk,

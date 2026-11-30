@@ -56,8 +56,9 @@
   composed and corner masks, and move with a scroll between the two. Seen
   and fixed on a Roku Ultra (OS 16). The canvas preview now places nested
   masks the way a Roku does. A nested mask rotated relative to the outer one
-  stays in its own space. A render-thread scroll between two masks moves the
-  inner one when JavaScript next commits.
+  stays in its own space. The focus engine's render-thread scroll writes the
+  nested masks inside a moving row in the same transaction as the row, and
+  JavaScript restores them with the row when it limits that scroll.
 
 - The focus router no longer leaves the app without a remote: when the focused
   node's subtree is replaced (a render error view, its Reload) or focus falls

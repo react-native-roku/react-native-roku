@@ -283,6 +283,12 @@ scrollable range on the render thread; when JavaScript follows the move its
 re-application of the focused card's writes after a stale commit includes its
 scroll.
 
+A Roku places a mask nested in another mask from the outermost mask's origin,
+so a rounded clip inside a scrolling row inside another rounded clip would stay
+behind when only the row moved. The move also writes the offset of each such
+nested mask, moved by every scrolling container around it, and JavaScript
+restores those offsets with the row when it limits the scroll.
+
 ## Hints in a development build
 
 A development build (`__DEV__` true, see the build profiles in

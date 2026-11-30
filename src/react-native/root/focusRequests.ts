@@ -23,7 +23,7 @@ import type { NativeRootOptions } from "../nativeRoot.types";
 import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
 import { createFocusEngine } from "./focusEngine";
-import { scrollAlignments } from "./scrollPlans";
+import { nestedMaskShifts, scrollAlignments } from "./scrollPlans";
 import type { PreparedWrite } from "./focusTable";
 import { createLabelPrefetch } from "./labelPrefetch";
 import {
@@ -370,6 +370,23 @@ export function createFocusRequests(context: FocusContext) {
   };
   /** Nodes given an id for the router's writes: a card's background has none. */
   const named = new WeakSet<SceneNodeRef>();
+  /** Masks are shared by every card in their layer, so their names are their own. */
+  const maskNames = new WeakMap<SceneNodeRef, string>();
+  let maskSequence = 0;
+  const maskRouterId = (node: SceneTreeElement): string | undefined => {
+    const own = node.props.fields?.id;
+    if (typeof own === "string") return own;
+    const ref = node.handle.nativeRef;
+    if (!ref) return undefined;
+    let name = maskNames.get(ref);
+    if (!name) {
+      name = `rnr-mask:${++maskSequence}`;
+      const assigned = name;
+      port.batch(() => port.set(ref, "id", assigned));
+      maskNames.set(ref, name);
+    }
+    return name;
+  };
   /** The `id` the router finds `node` by, naming it `fallback` when it has none. */
   const routerId = (node: SceneTreeElement, fallback: string): string | undefined => {
     const own = node.props.fields?.id;
@@ -432,6 +449,12 @@ export function createFocusRequests(context: FocusContext) {
         const name = routerId(layer, `${id}#scroll`);
         return name ? [{ node: name, fields: { translation } }] : [];
       });
+      // Masks nested under a mask outside a moving layer are placed from that
+      // mask's origin, so they move with the layer only if written too.
+      for (const { mask, maskOffset } of nestedMaskShifts(walk, alignments)) {
+        const maskName = maskRouterId(mask);
+        if (maskName) scrolled.push({ node: maskName, fields: { maskOffset } });
+      }
       const preparedGain = [...prepared(gain), ...scrolled];
       return {
         ...(preparedGain.length ? { gain: preparedGain } : {}),
