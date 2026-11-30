@@ -211,8 +211,21 @@ async function main() {
   const install = async (app) => {
     if (installed(await client.installerPage(password), app)) return false;
     await close("/exit-app/dev/true");
-    await client.install(app.bytes, password).catch(() => {});
-    await until(async () => installed(await client.installerPage(password), app), 60000, 500);
+    // An install that did not take would leave the previous channel installed,
+    // and its launches would be timed under this label: try twice, then stop.
+    let done = null;
+    for (let attempt = 1; attempt <= 2 && done === null; attempt++) {
+      await client.install(app.bytes, password).catch(() => {});
+      done = await until(
+        async () => installed(await client.installerPage(password), app),
+        60000,
+        500,
+      );
+    }
+    assert.ok(
+      done !== null,
+      `Installing ${app.label} did not take; stopping rather than timing another channel`,
+    );
     startedAt = Date.now();
     // The installer launches the channel; let it draw before closing it.
     await until(async () => (await foreground(app)) && (await drawn()), 45000);
@@ -231,6 +244,11 @@ async function main() {
           const from = lines.length;
           const launchAt = now();
           startedAt = Date.now();
+          // The installed channel must still be this one when it launches.
+          assert.ok(
+            installed(await client.installerPage(password), app),
+            `${app.label} is no longer the installed channel`,
+          );
           await post("/launch/dev");
           const ready = await until(
             async () => lines.slice(from).some((line) => line.text.includes("RNR_HOST_READY")),
