@@ -578,7 +578,7 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["catalog-long-route", "shelf-focus"]
+          "deviceJourneys": ["catalog-long-route", "shelf-focus", "stack-focus"]
         },
         "Button": {
           "members": [],
@@ -1252,7 +1252,8 @@
             "settings-modal",
             "catalog-long-route",
             "shelf-focus",
-            "settings-typing"
+            "settings-typing",
+            "stack-focus"
           ]
         },
         "processColor": {
@@ -1588,7 +1589,8 @@
             "image-gallery",
             "settings-modal",
             "catalog-long-route",
-            "shelf-focus"
+            "shelf-focus",
+            "stack-focus"
           ]
         },
         "TextInput": {
@@ -2064,7 +2066,8 @@
             "image-gallery",
             "settings-modal",
             "catalog-long-route",
-            "shelf-focus"
+            "shelf-focus",
+            "stack-focus"
           ]
         },
         "VirtualizedList": {
@@ -6612,6 +6615,15 @@
     "settings-typing": {
       "summary": "In the settings modal, Select on the TextInput opens Roku's keyboard dialog; Backspace removes \"Guest\", literal keys type \"Ana\", OK enters it, onChangeText updates the screen, and focus returns to the field and then to the control that opened the modal.",
       "evidence": ["benchmarks/navigation/results/2026-11-29-typing/README.md"],
+      "device": {
+        "model": "Roku Ultra 4850X",
+        "firmware": "16.0.4",
+        "sdk": "2.19.1"
+      }
+    },
+    "stack-focus": {
+      "summary": "Three screens of 4 \u00d7 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
+      "evidence": ["benchmarks/navigation/results/2026-11-29-stack-focus/README.md"],
       "device": {
         "model": "Roku Ultra 4850X",
         "firmware": "16.0.4",

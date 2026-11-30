@@ -56,7 +56,9 @@
   browsing the next, the first screen's opener was forgotten and focus went to
   its top-left control. The history now keeps the opener of each covered screen
   or modal, forgetting unmounted and other controls first. A test pushes 30
-  React Navigation screens, browses each and goes back, checking every opener.
+  React Navigation screens, browses each and goes back, checking every opener,
+  and a device journey that browses 29 cards across three screens passes on a
+  Roku Ultra where rc.4 sent focus to the first card.
 - `NetInfo.fetch()` and `refresh()` called while the app mounts wait for the
   device's first network report (at most 5 seconds), and a listener's first
   call is the device's state. Before, they gave `isConnected: null` on a
