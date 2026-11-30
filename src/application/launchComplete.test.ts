@@ -61,3 +61,17 @@ it("warns when a held launch is never released, and a new launch starts clear", 
   vi.advanceTimersByTime(launchHoldWarningMs);
   expect(warn).toHaveBeenCalledOnce();
 });
+
+it("shares the hold between the host's copy of this module and the app's", async () => {
+  // The SDK host and the app are bundled separately, each with its own copy.
+  const copy = "./launchComplete?app-copy";
+  const app = (await import(/* @vite-ignore */ copy)) as typeof import("./launchComplete");
+  expect(app.holdLaunchComplete).not.toBe(holdLaunchComplete);
+  beginLaunch();
+  const signal = vi.fn();
+  expect(app.holdLaunchComplete()).toBe(true);
+  launchCommitted(signal);
+  expect(signal).not.toHaveBeenCalled();
+  app.releaseLaunchComplete();
+  expect(signal).toHaveBeenCalledOnce();
+});
