@@ -21,6 +21,7 @@ import { EventEmitter, useEvent } from "expo";
 import { Image as ExpoImage } from "expo-image";
 import D11FastImage from "@d11/react-native-fast-image";
 import { isLoaded, useFonts } from "expo-font";
+import * as SplashScreen from "expo-splash-screen";
 import cover from "./catalog-cover.png";
 
 // One screen that calls each library adapter the way an app would and shows
@@ -97,6 +98,10 @@ const checks: readonly Check[] = [
 ];
 
 type Report = (name: string, detail: string) => void;
+
+// As an Expo app does: hold the splash (on Roku, the AppLaunchComplete beacon)
+// while the screen loads, and hide it once every check has reported.
+const held = SplashScreen.preventAutoHideAsync();
 
 // A Reanimated timing animation widens a box from 20 to 200 px; its finish
 // callback reports through react-native-worklets' scheduleOnRN, as an app's
@@ -176,10 +181,19 @@ export default function Adapters() {
             record(name, `FAIL ${error instanceof Error ? error.message : String(error)}`),
         );
   }, [record]);
-  // safe-area, fast-image, reanimated, worklets, expo, expo-image, d11-fast-image, expo-font.
-  const total = checks.length + 8;
+  // safe-area, fast-image, reanimated, worklets, expo, expo-image, d11-fast-image,
+  // expo-font, expo-splash-screen.
+  const total = checks.length + 9;
   const done = Object.keys(results).length;
   const passed = Object.values(results).filter((value) => value.startsWith("PASS")).length;
+  useEffect(() => {
+    void held.then((holding) =>
+      record("expo-splash-screen", holding ? "PASS held" : "FAIL not held"),
+    );
+  }, [record]);
+  useEffect(() => {
+    if (done === total) void SplashScreen.hideAsync();
+  }, [done, total]);
   return (
     <SafeAreaProvider>
       <View style={{ width: 1920, height: 1080, padding: 60, backgroundColor: "#101014" }}>
@@ -236,6 +250,7 @@ export default function Adapters() {
           "expo-image",
           "d11-fast-image",
           "expo-font",
+          "expo-splash-screen",
         ].map((name) => (
           <Text
             key={name}

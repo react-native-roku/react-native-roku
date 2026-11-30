@@ -89,7 +89,7 @@ try {
       .filter(([, result]) => result.startsWith("FAIL"))
       .map(([name, result]) => `${name} (${result.slice(5)})`);
     assert.deepEqual(failed, [], "Adapters failed on the device: " + failed.join(", "));
-    assert.match(xml, /text="Adapters: 18\/18 passed"/);
+    assert.match(xml, /text="Adapters: 19\/19 passed"/);
     assert.equal(screenBox(xml, "tour-animated")?.width, 200, "The animated box did not widen");
   } else if (mode === "stack") {
     // Three screens of 4 × 3 cards: browse each, open the next from a card, then
