@@ -50,6 +50,13 @@
 
 ### Fixes
 
+- Back returns focus to the control that opened a screen even after the
+  viewer browsed many controls above it. Focus recovery remembered only the
+  last 16 controls that had focus, so after scrolling a grid on one screen and
+  browsing the next, the first screen's opener was forgotten and focus went to
+  its top-left control. The history now keeps the opener of each covered screen
+  or modal, forgetting unmounted and other controls first. A test pushes 30
+  React Navigation screens, browses each and goes back, checking every opener.
 - `NetInfo.fetch()` and `refresh()` called while the app mounts wait for the
   device's first network report (at most 5 seconds), and a listener's first
   call is the device's state. Before, they gave `isConnected: null` on a

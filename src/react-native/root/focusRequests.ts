@@ -78,15 +78,33 @@ export function createFocusRequests(context: FocusContext) {
   const enabled = (id: string) => options.input?.isTargetEnabled(id) === true;
   /** Placements that recently had focus, newest last, for focus recovery. */
   const recent: string[] = [];
+  /** How many controls `recent` remembers. */
+  const focusHistory = 32;
   /** Recent placements that were hidden, disabled or covered since they last had focus. */
   const covered = new Set<string>();
+  /** The control each covered screen or modal was opened from: Back returns focus there. */
+  const openers = new Set<string>();
   const remember = (id: string) => {
     covered.delete(id);
+    openers.delete(id);
     if (recent[recent.length - 1] === id) return;
     const index = recent.indexOf(id);
     if (index >= 0) recent.splice(index, 1);
     recent.push(id);
-    if (recent.length > 16) covered.delete(recent.shift()!);
+    if (recent.length > focusHistory) {
+      // Forget unmounted controls first, then ones that stayed usable, then
+      // the rest of covered screens, and their openers last, so Back returns
+      // focus to an opener however long the viewer browsed above it.
+      const older = recent.length - 1;
+      const oldest = (test: (entry: string) => boolean) =>
+        recent.findIndex((entry, at) => at < older && test(entry));
+      let evict = oldest((entry) => !committed.placements.has(entry));
+      if (evict < 0) evict = oldest((entry) => !covered.has(entry));
+      if (evict < 0) evict = oldest((entry) => !openers.has(entry));
+      const [forgotten] = recent.splice(Math.max(evict, 0), 1);
+      covered.delete(forgotten!);
+      openers.delete(forgotten!);
+    }
   };
   /** A placed control that a focus request would be sent to now. */
   const usable = (id: string) => {
@@ -369,7 +387,15 @@ export function createFocusRequests(context: FocusContext) {
      * native focus as soon as its tree detaches, so the return target must not
      * wait for the application's layout callbacks. */
     retryDeferred() {
-      for (const id of recent) if (!usable(id)) covered.add(id);
+      // The newest control a commit covers is the one its screen or modal was
+      // opened from.
+      let opener: string | undefined;
+      for (const id of recent)
+        if (!usable(id) && !covered.has(id)) {
+          covered.add(id);
+          opener = id;
+        }
+      if (opener) openers.add(opener);
       for (const submit of [...deferred]) submit();
       prefetch.schedule();
       scheduleRecovery();

@@ -284,3 +284,62 @@ it("keeps focus on screens with no focus code: the new screen's first control, t
   expect(app.focusable("item-2")).toBe(true);
   expect(app.focusRequests("item-2")).toBe(1);
 });
+
+it("pushes 30 screens deep, browsing each, and back, returning focus to each opener and leaving no nodes behind", async () => {
+  type Push = Navigation & { push(name: string, params: object): void };
+  const app = await setup(() => ({
+    Screen: ({ navigation, route }) => {
+      const depth: number = route.params?.depth ?? 0;
+      // A screen with a title, a row of cards and the card that opens the next one.
+      return createElement(
+        View,
+        {},
+        createElement(Text, {}, `Depth ${depth}`),
+        ...Array.from({ length: 6 }, (_, index) => button(`d${depth}-card-${index}`)),
+        button(`d${depth}-open`, {
+          onPress: () => (navigation as Push).push("Screen", { depth: depth + 1 }),
+        }),
+      );
+    },
+  }));
+  const recovered = async () => {
+    for (let index = 0; index < 3; index++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await app.settle();
+    }
+  };
+  await recovered();
+  const baseline = app.scene.nodes.size;
+  const sizes: number[] = [];
+  for (let depth = 0; depth < 30; depth++) {
+    // The device reports the focus each new screen asked for; the viewer moves
+    // across every card, then opens the next screen.
+    for (let card = 0; card < 6; card++) {
+      app.input.observeFocus(`d${depth}-card-${card}`, true);
+      await app.settle();
+    }
+    await app.press(`d${depth}-open`);
+    await recovered();
+    expect(app.visible(`d${depth + 1}-open`)).toBe(true);
+    expect(app.visible(`d${depth}-open`)).toBe(false);
+    sizes.push(app.scene.nodes.size);
+  }
+  // Pushed screens stay mounted under the top one, so the tree grows with depth.
+  expect(sizes[29]).toBeGreaterThan(sizes[0]!);
+  // The device reports the focus the top screen asked for, then the user goes back.
+  app.input.observeFocus("d30-card-0", true);
+  await app.settle();
+  for (let depth = 30; depth > 0; depth--) {
+    const opener = `d${depth - 1}-open`;
+    expect(await app.back()).toBe(true);
+    await recovered();
+    expect(app.node(`d${depth}-open`), `screen ${depth} is gone`).toBeUndefined();
+    expect(app.focusable(opener), `${opener} is usable again`).toBe(true);
+    // Focus goes back to the card that opened the screen, and the device reports it.
+    expect(app.focusRequests(opener), `focus returns to ${opener}`).toBe(1);
+    app.input.observeFocus(opener, true);
+    await app.settle();
+  }
+  expect(app.scene.nodes.size).toBe(baseline);
+  expect(app.errors).toEqual([]);
+});
