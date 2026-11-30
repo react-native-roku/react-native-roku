@@ -1,0 +1,355 @@
+// Compare two React Native surfaces (see rnSurface.mjs) and say which ledger
+// entries the differences touch.
+import { compare } from "./rnSurface.mjs";
+import { MEMBER_FIELDS } from "./rnLedger.mjs";
+
+export const DIFF_SCHEMA = "react-native-roku-rn-diff/v1";
+const SHAPE_FIELDS = [
+  "kind",
+  "optional",
+  "source",
+  "platform",
+  "deprecated",
+  "stability",
+  "tvos",
+  "type",
+  "typeHash",
+  "signatures",
+  "signaturesHash",
+];
+
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const brief = (item) =>
+  Object.fromEntries(
+    SHAPE_FIELDS.filter((field) => item[field] !== undefined).map((field) => [field, item[field]]),
+  );
+
+function changedFields(before, after) {
+  const fields = SHAPE_FIELDS.filter((field) => !same(before[field], after[field]));
+  // Only the interface that declares a prop changed: the API is the same.
+  if (fields.length === 1 && fields[0] === "source")
+    return { moved: true, fields, from: { source: before.source }, to: { source: after.source } };
+  return fields.length
+    ? {
+        fields,
+        from: Object.fromEntries(fields.map((f) => [f, before[f] ?? null])),
+        to: Object.fromEntries(fields.map((f) => [f, after[f] ?? null])),
+      }
+    : null;
+}
+
+function diffRecords(before = {}, after = {}) {
+  const added = Object.keys(after)
+    .filter((name) => !(name in before))
+    .sort(compare);
+  const removed = Object.keys(before)
+    .filter((name) => !(name in after))
+    .sort(compare);
+  const changed = [];
+  const moved = [];
+  for (const name of Object.keys(after).sort(compare))
+    if (name in before) {
+      const change = changedFields(before[name], after[name]);
+      if (change) (change.moved ? moved : changed).push({ name, ...change });
+    }
+  return { added, removed, changed, moved };
+}
+
+/**
+ * The status of an item in a ledger, or null when there is no ledger or the
+ * item is not in it.
+ */
+export function ledgerEntry(ledger, id) {
+  if (!ledger) return null;
+  const [name, field, ...rest] = id.split(".");
+  const entry = ledger.exports?.[name];
+  if (!field) return entry ?? null;
+  return entry?.[field]?.[rest.join(".")] ?? null;
+}
+
+function affected(ledger, id, side) {
+  const entry = ledgerEntry(ledger, id);
+  return entry ? { ledger: side, status: entry.status } : { ledger: side, status: null };
+}
+
+/**
+ * Differences from `before` to `after`. `ledgers` may hold the ledger of each
+ * side: a removed or changed item affects the entry it had in the `from`
+ * ledger; an added item lands as unclassified in the `to` ledger.
+ */
+export function diffSurfaces(before, after, ledgers = {}) {
+  const warnings = [];
+  const kinds = [before, after].map((surface) => surface.header.reactNative.typesSource.kind);
+  if (kinds[0] !== kinds[1])
+    warnings.push(
+      `The surfaces were read from different declaration sources (${kinds[0]} and ${kinds[1]}); type texts differ for reasons unrelated to React Native's API.`,
+    );
+  if (!before.header.reactNativeTvos || !after.header.reactNativeTvos)
+    warnings.push(
+      `No react-native-tvos release was read for ${[before, after]
+        .filter((surface) => !surface.header.reactNativeTvos)
+        .map((surface) => surface.header.minor)
+        .join(" and ")}; its TV-only items are missing from that side.`,
+    );
+  const tvKinds = [before, after].map(
+    (surface) => surface.header.reactNativeTvos?.typesSource?.kind,
+  );
+  if (tvKinds[0] && tvKinds[1] && tvKinds[0] !== tvKinds[1])
+    warnings.push(
+      `react-native-tvos was read from ${tvKinds[0]} on one side and ${tvKinds[1]} on the other, so some tvOS-only additions and removals may come from the change of declaration source.`,
+    );
+  const exports = diffRecords(before.exports, after.exports);
+  const changes = [];
+  const movedCount = { props: 0, members: 0 };
+  const push = (type, level, id, detail) => changes.push({ change: type, level, id, ...detail });
+  for (const name of exports.added)
+    push("added", "export", name, {
+      kind: after.exports[name].kind,
+      ...(after.exports[name].tvos ? { tvos: true } : {}),
+      affects: { ledger: "to", status: ledgerEntry(ledgers.to, name)?.status ?? "unclassified" },
+    });
+  for (const name of exports.removed)
+    push("removed", "export", name, {
+      kind: before.exports[name].kind,
+      ...(before.exports[name].tvos ? { tvos: true } : {}),
+      affects: affected(ledgers.from, name, "from"),
+    });
+  for (const change of exports.changed)
+    push("changed", "export", change.name, {
+      fields: change.fields,
+      from: change.from,
+      to: change.to,
+      affects: affected(ledgers.from, change.name, "from"),
+    });
+  for (const name of Object.keys(after.exports).sort(compare)) {
+    if (!(name in before.exports)) continue;
+    for (const field of MEMBER_FIELDS) {
+      const level = field === "props" ? "props" : "members";
+      const diff = diffRecords(before.exports[name][field], after.exports[name][field]);
+      for (const child of diff.added)
+        push("added", level, `${name}.${field}.${child}`, {
+          ...brief(after.exports[name][field][child]),
+          affects: {
+            ledger: "to",
+            status: ledgerEntry(ledgers.to, `${name}.${field}.${child}`)?.status ?? "unclassified",
+          },
+        });
+      for (const child of diff.removed)
+        push("removed", level, `${name}.${field}.${child}`, {
+          ...brief(before.exports[name][field][child]),
+          affects: affected(ledgers.from, `${name}.${field}.${child}`, "from"),
+        });
+      movedCount[level] += diff.moved.length;
+      for (const change of diff.changed)
+        push("changed", level, `${name}.${field}.${change.name}`, {
+          fields: change.fields,
+          from: change.from,
+          to: change.to,
+          affects: affected(ledgers.from, `${name}.${field}.${change.name}`, "from"),
+        });
+    }
+  }
+  const types = {
+    added: after.typeOnlyExports
+      .filter((name) => !before.typeOnlyExports.includes(name))
+      .sort(compare),
+    removed: before.typeOnlyExports
+      .filter((name) => !after.typeOnlyExports.includes(name))
+      .sort(compare),
+  };
+  const count = (type, level) =>
+    changes.filter((value) => value.change === type && value.level === level).length;
+  const classified = (value) =>
+    value.affects.ledger === "from" &&
+    value.affects.status &&
+    value.affects.status !== "unclassified";
+  return {
+    schema: DIFF_SCHEMA,
+    from: describe(before),
+    to: describe(after),
+    warnings,
+    summary: Object.fromEntries(
+      ["export", "props", "members"].map((level) => [
+        level === "export" ? "exports" : level,
+        {
+          added: count("added", level),
+          removed: count("removed", level),
+          changed: count("changed", level),
+          ...(level === "props" ? { rehomed: movedCount.props } : {}),
+        },
+      ]),
+    ),
+    note: "rehomed counts props whose only difference is the interface that declares them; they are not listed.",
+    typeOnlyExports: { added: types.added.length, removed: types.removed.length },
+    classifiedEntriesAffected: changes.filter(classified).length,
+    changes,
+    typeOnlyExportChanges: types,
+  };
+}
+
+function describe(surface) {
+  return {
+    minor: surface.header.minor,
+    reactNative: surface.header.reactNative.version,
+    reactNativeTvos: surface.header.reactNativeTvos?.version ?? null,
+    typesSource: surface.header.reactNative.typesSource.kind,
+  };
+}
+
+const cell = (text) => String(text).replace(/\|/g, "\\|").replace(/\n/g, " ");
+/** Show the part of two texts that differs, with a little context. */
+function windowed(before, after, length = 100) {
+  const a = typeof before === "string" ? before : JSON.stringify(before);
+  const b = typeof after === "string" ? after : JSON.stringify(after);
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let end = 0;
+  while (end < a.length - start && end < b.length - start && a.at(-1 - end) === b.at(-1 - end))
+    end++;
+  const from = Math.max(0, start - 15);
+  const piece = (text) => {
+    const middle = text.slice(from, text.length - end + 10);
+    return (
+      (from > 0 ? "…" : "") + (middle.length > length ? middle.slice(0, length) + "…" : middle)
+    );
+  };
+  return `${piece(a)} → ${piece(b)}`;
+}
+const changeText = (row) =>
+  cell(
+    row.fields
+      .filter((field) => !field.endsWith("Hash"))
+      .map((field) => {
+        const detail = windowed(row.from[field] ?? null, row.to[field] ?? null);
+        const beyondCap =
+          row.from[field] === row.to[field] ? " (differs beyond the recorded text)" : "";
+        return `${field}: ${detail}${beyondCap}`;
+      })
+      .join("; ") || row.fields.join(", ") + " (differs beyond the recorded text)",
+  );
+const affectsText = (affects) =>
+  affects.ledger === "to"
+    ? `new: ${affects.status}`
+    : affects.status
+      ? `${affects.status}`
+      : "not in ledger";
+
+/** Markdown for a diff: summary first, then each change by kind and export. */
+export function renderDiffMarkdown(diff) {
+  const lines = [];
+  const { from, to } = diff;
+  lines.push(`# React Native ${from.minor} to ${to.minor}: public surface diff`, "");
+  lines.push(
+    "Generated by `pnpm compat:diff`; do not edit. Compares `surface.json` of each minor.",
+    "",
+    `| | From | To |`,
+    `| --- | --- | --- |`,
+    `| react-native | ${from.reactNative} | ${to.reactNative} |`,
+    `| react-native-tvos | ${from.reactNativeTvos ?? "none"} | ${to.reactNativeTvos ?? "none"} |`,
+    `| declarations | ${from.typesSource} | ${to.typesSource} |`,
+    "",
+  );
+  for (const warning of diff.warnings) lines.push(`> ${warning}`, "");
+  lines.push(
+    "## Summary",
+    "",
+    "| Level | Added | Removed | Changed |",
+    "| --- | ---: | ---: | ---: |",
+  );
+  for (const [level, value] of Object.entries(diff.summary))
+    lines.push(
+      `| ${level} | ${value.added} | ${value.removed} | ${value.changed}${value.rehomed ? ` (+${value.rehomed} moved to another declaring interface)` : ""} |`,
+    );
+  lines.push(
+    `| type-only exports | ${diff.typeOnlyExports.added} | ${diff.typeOnlyExports.removed} | |`,
+    "",
+    `Removed or changed items that the ${from.minor} ledger had already classified (these need a decision when adopting ${to.minor}): **${diff.classifiedEntriesAffected}**. Items added in ${to.minor} land as unclassified unless the ${to.minor} ledger already classifies them.`,
+    "",
+  );
+  const byType = (type, level) =>
+    diff.changes.filter((value) => value.change === type && value.level === level);
+  const section = (title, rows, render) => {
+    if (!rows.length) return;
+    lines.push(`## ${title} (${rows.length})`, "");
+    lines.push(...render(rows), "");
+  };
+  const exportRows = (rows) => [
+    "| Export | Kind | Ledger |",
+    "| --- | --- | --- |",
+    ...rows.map(
+      (row) =>
+        `| \`${row.id}\`${row.tvos ? " (tvOS)" : ""} | ${row.kind ?? ""} | ${affectsText(row.affects)} |`,
+    ),
+  ];
+  section("Removed exports", byType("removed", "export"), exportRows);
+  section("Added exports", byType("added", "export"), exportRows);
+  section("Changed exports", byType("changed", "export"), (rows) => [
+    "| Export | What changed | Ledger |",
+    "| --- | --- | --- |",
+    ...rows.map((row) => `| \`${row.id}\` | ${changeText(row)} | ${affectsText(row.affects)} |`),
+  ]);
+  // Props and members are listed per export so a reader sees one component at a time.
+  const grouped = (rows) => {
+    const groups = new Map();
+    for (const row of rows) {
+      const [name, field, ...rest] = row.id.split(".");
+      const key = `${name} ${field}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ ...row, child: rest.join(".") });
+    }
+    return groups;
+  };
+  for (const [title, type] of [
+    ["Removed", "removed"],
+    ["Added", "added"],
+  ])
+    for (const [level, label] of [
+      ["props", "props"],
+      ["members", "members"],
+    ]) {
+      const rows = byType(type, level);
+      if (!rows.length) continue;
+      lines.push(`## ${title} ${label} (${rows.length})`, "");
+      for (const [key, group] of [...grouped(rows)].sort(([a], [b]) => compare(a, b))) {
+        const [name, field] = key.split(" ");
+        lines.push(
+          `- \`${name}\` ${field === "props" ? "" : `(${field}) `}${group
+            .map(
+              (row) =>
+                `\`${row.child}\`${row.tvos ? " (tvOS)" : ""}${type === "removed" && row.affects.status && row.affects.status !== "unclassified" ? ` [${row.affects.status}]` : ""}`,
+            )
+            .join(", ")}`,
+        );
+      }
+      lines.push("");
+    }
+  for (const [level, label] of [
+    ["props", "props"],
+    ["members", "members"],
+  ]) {
+    const rows = byType("changed", level);
+    if (!rows.length) continue;
+    lines.push(
+      `## Changed ${label} (${rows.length})`,
+      "",
+      "| Item | What changed | Ledger |",
+      "| --- | --- | --- |",
+    );
+    for (const row of rows)
+      lines.push(`| \`${row.id}\` | ${changeText(row)} | ${affectsText(row.affects)} |`);
+    lines.push("");
+  }
+  if (diff.typeOnlyExportChanges.removed.length || diff.typeOnlyExportChanges.added.length) {
+    lines.push("## Type-only exports", "", "These need no runtime adapter.", "");
+    if (diff.typeOnlyExportChanges.removed.length)
+      lines.push(
+        `- Removed: ${diff.typeOnlyExportChanges.removed.map((name) => `\`${name}\``).join(", ")}`,
+      );
+    if (diff.typeOnlyExportChanges.added.length)
+      lines.push(
+        `- Added: ${diff.typeOnlyExportChanges.added.map((name) => `\`${name}\``).join(", ")}`,
+      );
+    lines.push("");
+  }
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n");
+}

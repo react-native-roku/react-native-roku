@@ -43,6 +43,7 @@ if (group === "tests") {
     "test",
     "check:package",
     "check:compatibility",
+    "check:rn-surface",
     "check:independence",
     "test:navigation",
   ])
