@@ -48,6 +48,10 @@
   after the first screen moved `AppLaunchComplete` 2 s later. A beacon
   released over a still screen is followed by a render pass, which Roku needs
   to complete it.
+- `expo-keep-awake` and `expo-web-browser` adapters, so apps that import them
+  run. Keep awake succeeds without effect (`isAvailableAsync` is false: Roku
+  suspends the screen saver only during video), and opening a web page or an
+  auth session rejects with `C21_WEB_BROWSER` and what to do instead.
 - Getting started explains how to start a large app fast: load the screens a
   viewer does not see first with `React.lazy`. In a 1,500-module test app this
   brought `AppLaunchComplete` from 4.56 s down to 4.08 s.

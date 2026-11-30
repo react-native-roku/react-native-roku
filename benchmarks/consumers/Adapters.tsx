@@ -22,6 +22,8 @@ import { Image as ExpoImage } from "expo-image";
 import D11FastImage from "@d11/react-native-fast-image";
 import { isLoaded, useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
+import { isAvailableAsync, useKeepAwake } from "expo-keep-awake";
+import { openBrowserAsync } from "expo-web-browser";
 import cover from "./catalog-cover.png";
 
 // One screen that calls each library adapter the way an app would and shows
@@ -95,6 +97,24 @@ const checks: readonly Check[] = [
   ["expo-application", () => nonEmpty(Application.applicationName, "application name")],
   ["expo-localization", () => nonEmpty(Localization.getLocales()[0]?.languageCode, "language")],
   ["expo-constants", () => nonEmpty(Constants.nativeAppVersion, "app version")],
+  [
+    "expo-keep-awake",
+    async () => {
+      if (await isAvailableAsync()) throw Error("reports keep awake as available");
+      return "not available";
+    },
+  ],
+  [
+    "expo-web-browser",
+    async () => {
+      const error = await openBrowserAsync("https://example.com").then(
+        () => undefined,
+        (failure: unknown) => String(failure),
+      );
+      if (!error?.includes("C21_WEB_BROWSER")) throw Error(`opened: ${error}`);
+      return "rejects";
+    },
+  ],
 ];
 
 type Report = (name: string, detail: string) => void;
@@ -166,6 +186,8 @@ function Insets({ onResult }: { onResult: Report }) {
 }
 
 export default function Adapters() {
+  // A screen that asks to stay awake still renders.
+  useKeepAwake();
   const [results, setResults] = useState<Record<string, string>>({});
   const record = useState(
     () => (name: string, detail: string) =>

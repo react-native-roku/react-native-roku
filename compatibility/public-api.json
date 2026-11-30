@@ -327,6 +327,18 @@
       "contract": "docs/getting-started.md",
       "summary": "Alias target for expo-splash-screen: holding the splash holds Roku's AppLaunchComplete beacon until it is hidden."
     },
+    "./expo-keep-awake": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-keep-awake: calls succeed and do nothing; isAvailableAsync resolves false."
+    },
+    "./expo-web-browser": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-web-browser: opening a page or auth session rejects with what to do instead."
+    },
     "./fonts": {
       "stability": "experimental",
       "audience": "advanced-host",

@@ -424,6 +424,14 @@
     "expo-splash-screen-subset": {
       "tests": ["src/application/launchComplete.test.ts", "src/scene/SdkHost.test.ts"],
       "scope": "preventAutoHideAsync holds the AppLaunchComplete beacon past the first commit; hideAsync or hide releases it once; setOptions is accepted."
+    },
+    "expo-keep-awake-subset": {
+      "tests": ["src/services/expoKeepAwake.test.ts"],
+      "scope": "Calls succeed and do nothing; isAvailableAsync resolves false; useKeepAwake renders."
+    },
+    "expo-web-browser-subset": {
+      "tests": ["src/services/expoKeepAwake.test.ts"],
+      "scope": "openBrowserAsync and openAuthSessionAsync reject with C21_WEB_BROWSER; preparation helpers resolve empty; maybeCompleteAuthSession fails as on Android and iOS."
     }
   },
   "modules": {
@@ -3235,6 +3243,201 @@
           "props": [],
           "openProps": false,
           "status": "partial"
+        }
+      }
+    },
+    "expo-keep-awake": {
+      "adapter": "react-native-roku/expo-keep-awake",
+      "source": "src/services/expoKeepAwake.ts",
+      "version": "57.0.1",
+      "limitations": "A Roku channel cannot keep the screen saver away outside video playback: calls succeed and do nothing, and isAvailableAsync resolves false.",
+      "contracts": ["expo-keep-awake-subset"],
+      "device": "pending",
+      "exports": {
+        "activateKeepAwake": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "activateKeepAwakeAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "addListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "deactivateKeepAwake": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ExpoKeepAwakeTag": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "isAvailableAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
+        },
+        "KeepAwakeEventState": {
+          "members": ["RELEASE"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "useKeepAwake": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
+        }
+      }
+    },
+    "expo-web-browser": {
+      "adapter": "react-native-roku/expo-web-browser",
+      "source": "src/services/expoWebBrowser.ts",
+      "version": "57.0.3",
+      "limitations": "A Roku has no web browser: openBrowserAsync and openAuthSessionAsync reject with C21_WEB_BROWSER; use a device code flow to sign in.",
+      "contracts": ["expo-web-browser-subset"],
+      "device": "pending",
+      "exports": {
+        "coolDownAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "dismissAuthSession": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "dismissBrowser": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getCustomTabsSupportingBrowsersAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "maybeCompleteAuthSession": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "mayInitWithUrlAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "openAuthSessionAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "openBrowserAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "warmUpAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "WebBrowserPresentationStyle": {
+          "members": [
+            "AUTOMATIC",
+            "CURRENT_CONTEXT",
+            "FORM_SHEET",
+            "FULL_SCREEN",
+            "OVER_CURRENT_CONTEXT",
+            "OVER_FULL_SCREEN",
+            "PAGE_SHEET",
+            "POPOVER"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "WebBrowserResultType": {
+          "members": ["CANCEL", "DISMISS", "LOCKED", "OPENED"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
         }
       }
     },
@@ -6688,7 +6891,7 @@
       }
     },
     "adapter-tour": {
-      "summary": "One screen calls library adapters as an app would and shows each result: an AsyncStorage and a SecureStore round trip, NetInfo.fetch connected, device info and expo-device brand and model, react-native-localize and expo-localization locales, expo-crypto UUIDs and random bytes, expo-application's name, expo-constants' app version, safe-area insets, onLoad from FastImage, @d11/react-native-fast-image and expo-image, a Reanimated withTiming whose finish callback reports through react-native-worklets' scheduleOnRN while an animated box widens to 200 px, expo's EventEmitter with useEvent,, expo-font's useFonts for the packaged Inter family and face, and expo-splash-screen's preventAutoHideAsync holding the launch beacon until every check has reported. A screenshot checks the SVG circle's pixels and that both gradients run from their first colour to their last.",
+      "summary": "One screen calls library adapters as an app would and shows each result: an AsyncStorage and a SecureStore round trip, NetInfo.fetch connected, device info and expo-device brand and model, react-native-localize and expo-localization locales, expo-crypto UUIDs and random bytes, expo-application's name, expo-constants' app version, safe-area insets, onLoad from FastImage, @d11/react-native-fast-image and expo-image, a Reanimated withTiming whose finish callback reports through react-native-worklets' scheduleOnRN while an animated box widens to 200 px, expo's EventEmitter with useEvent,, expo-font's useFonts for the packaged Inter family and face, expo-keep-awake's useKeepAwake and isAvailableAsync (false), expo-web-browser's openBrowserAsync rejecting, and expo-splash-screen's preventAutoHideAsync holding the launch beacon until every check has reported. A screenshot checks the SVG circle's pixels and that both gradients run from their first colour to their last.",
       "screen": "adapters",
       "checks": {
         "async-storage": "@react-native-async-storage/async-storage",
@@ -6712,7 +6915,9 @@
         "linear-gradient": "react-native-linear-gradient",
         "expo-linear-gradient": "expo-linear-gradient",
         "expo-font": "expo-font",
-        "expo-splash-screen": "expo-splash-screen"
+        "expo-splash-screen": "expo-splash-screen",
+        "expo-keep-awake": "expo-keep-awake",
+        "expo-web-browser": "expo-web-browser"
       },
       "evidence": [
         "benchmarks/navigation/results/2026-11-29-adapter-tour/README.md",

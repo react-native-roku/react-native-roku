@@ -439,6 +439,19 @@ On a Roku Ultra the adapter tour's `useFonts` check passed for the starter's
 packaged Inter family and a face (on the unreleased branch; rc.4 has no
 adapter).
 
+## Keep awake and web browser
+
+`expo-keep-awake` resolves to `react-native-roku/expo-keep-awake`. A Roku
+channel cannot keep the screen saver away; Roku suspends it only while video
+plays. `useKeepAwake`, `activateKeepAwakeAsync` and `deactivateKeepAwake`
+succeed and do nothing, and `isAvailableAsync` resolves `false`.
+
+`expo-web-browser` resolves to `react-native-roku/expo-web-browser`. A Roku has
+no web browser: `openBrowserAsync` and `openAuthSessionAsync` reject with
+`C21_WEB_BROWSER`. Show the address or a QR code for a phone instead, and sign
+in with a device code flow. The Android Custom Tabs helpers resolve empty, and
+`maybeCompleteAuthSession` fails as it does on Android and iOS.
+
 ## Expo device, application and localization
 
 `expo-device`, `expo-application` and `expo-localization` read the same device

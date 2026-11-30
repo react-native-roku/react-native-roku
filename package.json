@@ -212,6 +212,14 @@
       "types": "./dist/types/services/expoSplashScreen.d.ts",
       "default": "./src/services/expoSplashScreen.ts"
     },
+    "./expo-keep-awake": {
+      "types": "./dist/types/services/expoKeepAwake.d.ts",
+      "default": "./src/services/expoKeepAwake.ts"
+    },
+    "./expo-web-browser": {
+      "types": "./dist/types/services/expoWebBrowser.d.ts",
+      "default": "./src/services/expoWebBrowser.ts"
+    },
     "./fonts": {
       "types": "./dist/types/layout/FontResources.d.ts",
       "default": "./src/layout/FontResources.ts"

@@ -26,6 +26,8 @@
       "expo-status-bar": ["./dist/types/services/expoStatusBar.d.ts"],
       "expo-font": ["./dist/types/services/expoFont.d.ts"],
       "expo-splash-screen": ["./dist/types/services/expoSplashScreen.d.ts"],
+      "expo-keep-awake": ["./dist/types/services/expoKeepAwake.d.ts"],
+      "expo-web-browser": ["./dist/types/services/expoWebBrowser.d.ts"],
       "expo-secure-store": ["./dist/types/services/secureStore.d.ts"],
       "expo-crypto": ["./dist/types/services/crypto.d.ts"],
       "react-native-video": ["./dist/types/media/reactNativeVideo.d.ts"],
