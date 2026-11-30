@@ -523,6 +523,48 @@ react-native-config. The module's default export, its `Config` export and
 empty. The esbuild build watches the env file in `dev`; Metro builds write the
 module to `.roku/env/`. Values ship inside the channel, so they are not secret.
 
+## How Roku resolves platform code
+
+Roku is treated as an Android-flavoured TV when an app or library has nothing
+Roku-specific, so React Native code written for Android or iOS builds and runs
+without changes. Anything Roku-specific you write always wins, and a fallback
+never changes an app that already has Roku or native files.
+
+- `Platform.OS` stays `"roku"`, with `Platform.isTV` true. Code that checks
+  `Platform.OS === "android"` does not take the Android branch. Use
+  `Platform.select` or `Platform.isTV` instead.
+- `Platform.select` takes the first of `roku`, `native`, `default`, `android`,
+  `ios` that is present. A value given only for `android` or `ios` is used last
+  (`android` first), and a development build warns once, naming the keys, so you
+  can add a `roku`, `native` or `default` key. Values are returned as given: a
+  function is not called and a nested object is not merged.
+- Platform files are chosen in this order: `.roku` (or `.tv`), then the plain
+  file or a `.native` file, then `.android`, then `.ios`. A library that ships
+  only `Foo.ios.js` and `Foo.android.js` builds with `Foo.android.js`; a library
+  that ships `Foo.js` and `Foo.android.js` uses `Foo.js`. This applies inside
+  `node_modules`, in the esbuild and Metro frontends alike, and also to a
+  package entry (`"main": "src/index"`) or a folder's `index` file. The build
+  warns once per package, naming the first file it chose. With esbuild, a
+  `.native` file is now used when there is no plain file.
+- To opt out or override: add the Roku file yourself (`Foo.roku.js` next to it);
+  map the import in `roku.config.json` `"modules"`; or set `"platformFallback"`
+  in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
+  as `["ios"]` or `["ios", "android"]` for the order to try.
+- A native module Roku lacks does not stop a library from loading.
+  `TurboModuleRegistry.get(name)` still returns `null`, as in React Native.
+  `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
+  stub instead of throwing: `getConstants()` returns `{}`, listener
+  registration does nothing, and every other method returns `undefined`,
+  except a method named `...Async` or starting with `request`, `fetch`,
+  `authenticate` or `prompt`, which returns a promise resolved with
+  `undefined`. Names in CAPITAL_LETTERS read as `undefined`. Each stub warns
+  once in development, naming the module and saying the feature is unavailable
+  on Roku, and warns once more when a method is first called. Modules Roku
+  provides (`NativeModules.RokuCapabilities`) take precedence. A library that
+  tests `NativeModules.Foo` to detect a missing module now sees an object, so
+  check what it does next. `requireNativeComponent` still throws
+  `C03_NATIVE_COMPONENT` when a native view is needed.
+
 ## Libraries with Android or iOS code
 
 After bundling, the build looks at each installed package in the bundle. One
@@ -531,9 +573,9 @@ podspec) that has no Roku adapter gets a warning from `build` and `run`:
 
 ```text
 Warning: react-native-splash-screen (imported by src/App.tsx) contains Android or iOS code,
-which Roku cannot load. Code that calls it throws C03_NATIVE_COMPONENT or C03_NATIVE_MODULE
-on the device. On Roku use nothing: Roku shows roku.config.json's background color while it
-starts, for example in a .roku.tsx file next to the importing file.
+which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the
+device, and its native modules do nothing. On Roku use nothing: Roku shows roku.config.json's
+background color while it starts, for example in a .roku.tsx file next to the importing file.
 ```
 
 Code left out by tree shaking is not reported. Some of these libraries still

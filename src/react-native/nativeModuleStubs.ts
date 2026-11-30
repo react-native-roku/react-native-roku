@@ -1,0 +1,100 @@
+import { warnOnce } from "./devWarning";
+
+declare const __DEV__: boolean;
+
+/**
+ * Warning stubs for native modules Roku does not have. A React Native library
+ * that asks for its Android or iOS module at import time (for example
+ * `TurboModuleRegistry.getEnforcing("RNFoo")`) must still load, so the module
+ * comes back as an object whose methods do nothing, warn once in development,
+ * and give back the neutral result:
+ *
+ * - `getConstants()` returns `{}`.
+ * - `addListener` / `removeListeners` (the NativeEventEmitter protocol) are
+ *   silent no-ops.
+ * - A method that is conventionally asynchronous returns a promise resolved
+ *   with `undefined`. That is deliberately narrow: a name ending in `Async`
+ *   (the Expo convention) or starting with `request`, `fetch`, `authenticate`
+ *   or `prompt` followed by a capital letter or nothing. Every other method
+ *   returns `undefined`.
+ * - Names written in CAPITAL_LETTERS are constants and read as `undefined`.
+ * - Symbols, `then` and the usual interop probes (`default`, `__esModule`,
+ *   `toJSON`, names starting with `_`) read as `undefined`, so a stub is never
+ *   mistaken for a promise, an ES module or serialisable data.
+ */
+const emptyConstants = Object.freeze({});
+const asyncMethod = /(?:Async|^(?:request|fetch|authenticate|prompt)(?:[A-Z].*)?)$/;
+const constantName = /^[A-Z][A-Z0-9_]*$/;
+const probes = new Set(["then", "toJSON", "default", "constructor", "prototype", "length", "name"]);
+const quietListenerMethods = new Set(["addListener", "removeListeners"]);
+const stubs = new Map<string, object>();
+
+// Only development-guarded calls use these, so a production bundle drops the text.
+const callMessage = (name: string, method: string) =>
+  `${name}.${method}() does nothing on Roku: the native module ${name} is not available, so the feature that uses it is unavailable.`;
+const unavailableMessage = (name: string) =>
+  `The native module "${name}" is not available on Roku, so the feature that uses it is unavailable and its methods do nothing. To give Roku a real version, map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.`;
+
+/** Whether a method name is treated as returning a promise. */
+export const isAsyncMethodName = (name: string): boolean => asyncMethod.test(name);
+
+export function nativeModuleStub(name: string): object {
+  let stub = stubs.get(name);
+  if (stub) return stub;
+  const methods = new Map<string, (...args: unknown[]) => unknown>();
+  const method = (property: string) => {
+    let made = methods.get(property);
+    if (made) return made;
+    const returnsPromise = isAsyncMethodName(property);
+    made = (): unknown => {
+      // The literal __DEV__ test lets a production bundle drop the message.
+      if (typeof __DEV__ !== "undefined" && __DEV__ && !quietListenerMethods.has(property))
+        warnOnce(
+          `native-module-call:${name}`,
+          "RNR_NATIVE_MODULE_CALL",
+          callMessage(name, property),
+        );
+      return returnsPromise ? Promise.resolve(undefined) : undefined;
+    };
+    methods.set(property, made);
+    return made;
+  };
+  stub = new Proxy(Object.create(null) as Record<string, unknown>, {
+    get(_target, property) {
+      if (typeof property !== "string") return undefined;
+      if (property === "getConstants") return () => emptyConstants;
+      if (probes.has(property) || property.startsWith("_") || constantName.test(property))
+        return undefined;
+      return method(property);
+    },
+    // A stub has no state of its own.
+    set: () => true,
+    has: () => false,
+    ownKeys: () => [],
+    getOwnPropertyDescriptor: () => undefined,
+  });
+  stubs.set(name, stub);
+  if (typeof __DEV__ !== "undefined" && __DEV__)
+    warnOnce(`native-module:${name}`, "RNR_NATIVE_MODULE_UNAVAILABLE", unavailableMessage(name));
+  return stub;
+}
+
+/**
+ * A module table whose known entries (Roku's own modules) win, and whose other
+ * string names come back as stubs. `known` must hold only real modules.
+ */
+export function withNativeModuleStubs<T extends object>(known: T): T {
+  return new Proxy(Object.freeze(known), {
+    get(target, property, receiver) {
+      if (typeof property !== "string" || Reflect.has(target, property))
+        return Reflect.get(target, property, receiver);
+      if (probes.has(property) || property.startsWith("_")) return undefined;
+      return nativeModuleStub(property);
+    },
+  });
+}
+
+/** Test hook: forget the stubs made so far. */
+export function resetNativeModuleStubs(): void {
+  stubs.clear();
+}

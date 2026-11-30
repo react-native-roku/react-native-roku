@@ -6,12 +6,17 @@ const { nativewindLeaf } = require("./nativewind.mjs");
 const { reactNavigationLeaf } = require("./reactNavigation.mjs");
 const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
+const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
 exports.withRokuBabelTransformer = require("./metroTransformer.cjs").withRokuBabelTransformer;
 /** Target-scoped Metro resolver integration. SDK packaging/HMR is a separate stage. */
 exports.withRoku = function withRoku(config, { root = config.projectRoot ?? process.cwd() } = {}) {
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   const previous = config.resolver?.resolveRequest;
+  const fallbackPlatforms = appFallbackPlatforms(root);
+  const fallbackReporter = createFallbackReporter(root);
+  const resolveFor = (context, name, platform) =>
+    previous ? previous(context, name, platform) : context.resolveRequest(context, name, platform);
   return {
     ...config,
     resolver: {
@@ -42,9 +47,33 @@ exports.withRoku = function withRoku(config, { root = config.projectRoot ?? proc
           const selected = resolveRokuRelative(context.originModulePath, name);
           if (selected) return { type: "sourceFile", filePath: selected };
         }
-        return previous
-          ? previous(context, name, platform)
-          : context.resolveRequest(context, name, platform);
+        if (platform !== "roku" || !fallbackPlatforms.length)
+          return resolveFor(context, name, platform);
+        // Roku is an Android-flavoured TV: a module with no .roku, .native or
+        // plain file uses its .android (then .ios) file. Metro has already
+        // preferred anything Roku or native, so this only runs for what failed.
+        try {
+          return resolveFor(context, name, platform);
+        } catch (failure) {
+          for (const fallback of fallbackPlatforms) {
+            let resolution;
+            try {
+              resolution = resolveFor(context, name, fallback);
+            } catch {
+              continue;
+            }
+            if (resolution?.type === "sourceFile") {
+              const text = fallbackReporter.report(
+                resolution.filePath,
+                name,
+                context.originModulePath,
+              );
+              if (text) console.warn("react-native-roku: " + text);
+            }
+            return resolution;
+          }
+          throw failure;
+        }
       },
     },
   };

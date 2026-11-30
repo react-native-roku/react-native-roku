@@ -52,8 +52,8 @@ const ignored = new Set(["react", "react-native", "react-native-roku", "react-do
 /**
  * Installed packages in the Roku bundle that carry Android or iOS code, with
  * the app file that imports each and a Roku alternative when there is one.
- * Such code cannot load on Roku: the parts that call it throw
- * C03_NATIVE_COMPONENT or C03_NATIVE_MODULE when they run.
+ * Such code cannot load on Roku: its views throw C03_NATIVE_COMPONENT and its
+ * native modules are stubs that do nothing.
  */
 export function findNativeLibraries(metafile, root) {
   if (!metafile) return [];
@@ -97,7 +97,7 @@ export function findNativeLibraries(metafile, root) {
 export function nativeLibraryWarning({ name, importer, alternative }) {
   return [
     `${name}${importer ? ` (imported by ${importer})` : ""} contains Android or iOS code, which Roku cannot load.`,
-    "Code that calls it throws C03_NATIVE_COMPONENT or C03_NATIVE_MODULE on the device.",
+    "Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing.",
     alternative
       ? `On Roku use ${alternative}, for example in a .roku.tsx file next to the importing file.`
       : `Give Roku its own version: map "${name}" to a file in roku.config.json "modules", use a .roku.tsx file next to the importing file, or leave it out of the Roku build.`,

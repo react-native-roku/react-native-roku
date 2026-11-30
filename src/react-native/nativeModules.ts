@@ -1,4 +1,6 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { NativeModules } from "./environment";
+import { nativeModuleStub } from "./nativeModuleStubs";
 type Listener = (...values: unknown[]) => void;
 /** JavaScript event delivery; native capabilities still require an explicit installed port. */
 export class EventEmitter {
@@ -73,12 +75,20 @@ export function requireNativeComponent(name: string): never {
   );
 }
 export const TurboModuleRegistry = Object.freeze({
+  // Libraries probe with get() and carry on without the module; that stays null.
   get: (_name: string): null => null,
-  getEnforcing(name: string): never {
-    throw new RokuHostError(
-      "C03_NATIVE_MODULE",
-      `No TurboModule ${name} is installed in the Roku host. ${nativeLibraryAdvice}`,
-    );
+  /**
+   * Roku's own modules first, otherwise a warning stub, so a library that asks
+   * for its Android or iOS module at import time still loads.
+   */
+  getEnforcing(name: string): object {
+    let own: unknown;
+    try {
+      own = (NativeModules as Record<string, unknown>)[name];
+    } catch {
+      // Roku's own modules need a mounted root; a library importing earlier gets a stub.
+    }
+    return (own as object | undefined) ?? nativeModuleStub(name);
   },
 });
 export const Share = Object.freeze({

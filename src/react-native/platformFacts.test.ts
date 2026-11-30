@@ -1,5 +1,6 @@
 import { createElement } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetDevWarnings } from "./devWarning";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { Platform, useColorScheme } from "./environment";
@@ -22,8 +23,9 @@ describe("Platform facts", () => {
     expect(Platform.select({ roku: 1, native: 2, default: 3 })).toBe(1);
     expect(Platform.select({ native: 2, default: 3 })).toBe(2);
     expect(Platform.select({ default: 3 })).toBe(3);
-    // No iOS/Android fallback.
-    expect(Platform.select({ ios: 1, android: 2, default: 3 } as never)).toBe(3);
+    // android and ios only count when nothing Roku-shaped is given.
+    expect(Platform.select({ ios: 1, android: 2, default: 3 })).toBe(3);
+    expect(Platform.select({ ios: 1, android: 2, native: 3 })).toBe(3);
   });
 
   it("is readable without a mounted root and reports an unknown OS version as 0", () => {
@@ -95,5 +97,58 @@ describe("useColorScheme", () => {
       root.unmount();
     }
     expect(system.listenerCount).toBe(0);
+  });
+});
+
+describe("Platform.select Android-flavoured fallback", () => {
+  const dev = globalThis as { __DEV__?: boolean };
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    resetDevWarnings();
+    dev.__DEV__ = true;
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    delete dev.__DEV__;
+    warn.mockRestore();
+  });
+
+  it("falls back to android, then ios, only after roku, native and default", () => {
+    expect(Platform.select({ ios: "i", android: "a" })).toBe("a");
+    expect(Platform.select({ ios: "i" })).toBe("i");
+    expect(Platform.select({} as never)).toBeUndefined();
+    expect(Platform.select({ roku: "r", android: "a" })).toBe("r");
+    expect(Platform.select({ native: "n", android: "a", ios: "i" })).toBe("n");
+    expect(Platform.select({ default: "d", android: "a", ios: "i" })).toBe("d");
+    // The Roku-shaped keys stay quiet.
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns once in development, naming the keys", () => {
+    expect(Platform.select({ ios: 1, android: 2 })).toBe(2);
+    expect(Platform.select({ ios: 3 })).toBe(3);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toBe("RNR_PLATFORM_SELECT_FALLBACK");
+    expect(warn.mock.calls[0]![1]).toMatch(/keys: ios, android\)/);
+    expect(warn.mock.calls[0]![1]).toMatch(/using "android"/);
+  });
+
+  it("returns nested objects and functions as given, without calling them", () => {
+    const nested = { padding: { top: 1 } },
+      fn = vi.fn(() => "called");
+    expect(Platform.select({ android: nested })).toBe(nested);
+    expect(Platform.select({ ios: fn })).toBe(fn);
+    expect(fn).not.toHaveBeenCalled();
+    expect(Platform.select({ android: { ios: 1 }, default: { android: 2 } })).toEqual({
+      android: 2,
+    });
+  });
+
+  it("is silent in production and when __DEV__ is false", () => {
+    dev.__DEV__ = false;
+    expect(Platform.select({ android: 1 })).toBe(1);
+    delete dev.__DEV__;
+    expect(Platform.select({ ios: 2 })).toBe(2);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

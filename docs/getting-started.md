@@ -737,8 +737,9 @@ not have them: a camera, Bluetooth, biometrics, push notifications, a web view
 or GPU drawing such as Skia.
 
 For a library without an adapter, the build warns and names the file that
-imports it, and code that calls it throws `C03_NATIVE_MODULE` or
-`C03_NATIVE_COMPONENT` on the device. Give Roku its own version in one of two
+imports it, code that needs its native view throws `C03_NATIVE_COMPONENT` on
+the device, and its native modules are stubs that warn and do nothing (see
+[how Roku resolves platform code](compatibility.md#how-roku-resolves-platform-code)). Give Roku its own version in one of two
 ways:
 
 - a `.roku.tsx` (or `.roku.ts`) file next to the importing file, when only a
