@@ -1,10 +1,13 @@
 import { createElement } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 import { Text } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import NetInfo, { useNetInfo, useNetInfoInstance, type NetInfoState } from "./netInfo";
+
+// How long fetch waits for the device's first network report.
+const firstReportTimeout = 5000;
 
 const text = {
   prepare() {},
@@ -36,16 +39,45 @@ function mount(system: NativeSystemState, element = createElement(Text, {}, "app
 }
 
 describe("@react-native-community/netinfo on Roku", () => {
-  it("is unknown until the device reports its network, and with no root mounted", async () => {
-    expect(await NetInfo.fetch()).toEqual({
-      type: "unknown",
-      isConnected: null,
-      isInternetReachable: null,
-      details: null,
-    });
-    const app = mount(new NativeSystemState());
+  it("is unknown when the device does not report its network in time, and with no root mounted", async () => {
+    vi.useFakeTimers();
     try {
-      expect((await NetInfo.fetch()).type).toBe("unknown");
+      const early = NetInfo.fetch();
+      await vi.advanceTimersByTimeAsync(firstReportTimeout);
+      expect(await early).toEqual({
+        type: "unknown",
+        isConnected: null,
+        isInternetReachable: null,
+        details: null,
+      });
+      const app = mount(new NativeSystemState());
+      try {
+        const late = NetInfo.fetch();
+        await vi.advanceTimersByTimeAsync(firstReportTimeout);
+        expect((await late).type).toBe("unknown");
+      } finally {
+        app.root.unmount();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("waits for the device's first report when fetched while the app mounts", async () => {
+    // As an app does in a mount effect: fetch before the device-facts task has
+    // published the network, which it does just after startup.
+    const system = new NativeSystemState(),
+      app = mount(system);
+    try {
+      const pending = Promise.all([NetInfo.fetch(), NetInfo.refresh()]);
+      let settled = false;
+      void pending.then(() => (settled = true));
+      await tick();
+      expect(settled).toBe(false);
+      system.publish({ network: { connected: true, connectionType: "WiredConnection" } });
+      const [fetched, refreshed] = await pending;
+      expect(fetched).toMatchObject({ type: "ethernet", isConnected: true });
+      expect(refreshed).toBe(fetched);
     } finally {
       app.root.unmount();
     }
@@ -98,20 +130,23 @@ describe("@react-native-community/netinfo on Roku", () => {
       seen.push(`${state.type}:${state.isInternetReachable}`),
     );
     await tick();
-    expect(seen).toEqual(["unknown:null"]);
+    // No placeholder: the first call is the device's state, as on Android and
+    // iOS, so an app does not flash an offline banner while it starts.
+    expect(seen).toEqual([]);
     const app = mount(system);
     try {
-      expect(seen).toEqual(["unknown:null", "ethernet:true"]);
+      await tick();
+      expect(seen).toEqual(["ethernet:true"]);
       system.publish({
         network: { connected: true, connectionType: "WiredConnection", internet: true },
       });
       system.publish({ appState: "active" });
-      expect(seen).toHaveLength(2);
+      expect(seen).toHaveLength(1);
       system.publish({ network: { connected: false, connectionType: "" } });
       expect(seen.at(-1)).toBe("none:false");
       unsubscribe();
       system.publish({ network: { connected: true, connectionType: "WiFiConnection" } });
-      expect(seen).toHaveLength(3);
+      expect(seen).toHaveLength(2);
     } finally {
       app.root.unmount();
     }

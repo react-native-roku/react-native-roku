@@ -136,22 +136,54 @@ const subscribe = (listener: () => void) =>
     if (event.type === "network") listener();
   });
 
+/**
+ * How long `fetch` waits for the device's first network report. The device
+ * reports just after startup; an app that calls `fetch` while it mounts gets
+ * the real state, as on Android and iOS, not a placeholder.
+ */
+const firstReportTimeout = 5000;
+let waiting: Promise<NetInfoState> | undefined;
+/** The state once the device has reported it, or `unknown` after `firstReportTimeout`. */
+function known(): Promise<NetInfoState> {
+  const state = current();
+  if (state !== unknown) return Promise.resolve(state);
+  return (waiting ??= new Promise<NetInfoState>((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      release();
+      waiting = undefined;
+      resolve(current());
+    };
+    const timer = setTimeout(finish, firstReportTimeout);
+    const release = subscribe(() => {
+      if (current() !== unknown) finish();
+    });
+  }));
+}
+
 /** Accepted; Roku's internet check replaces NetInfo's reachability requests. */
 export function configure(_configuration: NetInfoConfiguration): void {}
 
-/** The latest state. `requestedInterface` is accepted and ignored. */
+/**
+ * The device's state. Before its first report this waits for it (at most
+ * `firstReportTimeout`). `requestedInterface` is accepted and ignored.
+ */
 export function fetch(_requestedInterface?: string): Promise<NetInfoState> {
-  return Promise.resolve(current());
+  return known();
 }
 
-/** The latest state; the device pushes changes as they happen. */
+/** Like `fetch`; the device pushes changes as they happen. */
 export function refresh(): Promise<NetInfoState> {
-  return Promise.resolve(current());
+  return known();
 }
 
-/** Calls `listener` with the current state, then whenever it changes. Returns the unsubscribe function. */
+/**
+ * Calls `listener` with the device's state once it is known (as `fetch`
+ * resolves), then whenever it changes. Returns the unsubscribe function.
+ */
 export function addEventListener(listener: NetInfoChangeHandler): NetInfoSubscription {
   let active = true,
+    started = false,
     last: NetInfoState | undefined;
   const deliver = () => {
     const state = current();
@@ -159,8 +191,13 @@ export function addEventListener(listener: NetInfoChangeHandler): NetInfoSubscri
     last = state;
     listener(state);
   };
-  const release = subscribe(deliver);
-  void Promise.resolve().then(deliver);
+  const release = subscribe(() => {
+    if (started) deliver();
+  });
+  void known().then(() => {
+    started = true;
+    deliver();
+  });
   return () => {
     active = false;
     release();
