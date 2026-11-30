@@ -7,14 +7,31 @@ workflow and publication stay with the owner; nothing here has been published.
 
 ## Evidence on the release candidate
 
-Tag `v1.0.0-rc.4`, November 29, 2026. It is `v1.0.0-rc.3` plus a channel
-built as a classic script, a faster Intl start and four drawing fixes; rc.3
-was `v1.0.0-rc.2` plus text drawn, shadowed and encoded on the device; rc.2
-was `v1.0.0-rc.1` plus the text raster fix and release workflow fixes (see
-the changelog). Device results are from one Roku Ultra 4850X on
-Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
+Tag `v1.0.0-rc.5`, November 30, 2026. It is `v1.0.0-rc.4` plus faster
+layout of text-heavy screens, six library adapters, module device records and
+two fixes (focus after Back through browsed screens, NetInfo at mount); rc.4
+was `v1.0.0-rc.3` plus a channel built as a classic script, a faster Intl
+start and four drawing fixes; rc.3 was `v1.0.0-rc.2` plus text drawn,
+shadowed and encoded on the device; rc.2 was `v1.0.0-rc.1` plus the text
+raster fix and release workflow fixes (see the changelog). Device results are
+from one Roku Ultra 4850X on Roku OS 16.0.4 with SDK 2.19.1. Details and raw
+numbers: the
 [release candidate record](../benchmarks/navigation/results/2026-11-29-release-candidate/README.md).
 
+- **Layout, adapters and focus (rc.5).** After Player's settings screen
+  first changes, the next layout takes 415 ms instead of 2,983 ms, and a
+  text-dense settings journey makes a choice in 1.1 s instead of 1.8 s. The
+  [adapter tour](../benchmarks/navigation/results/2026-11-29-adapter-tour/README.md)
+  passes all 26 checks on the Ultra (rc.4's NetInfo check fails). A
+  [stack of browsed screens](../benchmarks/navigation/results/2026-11-29-stack-focus/README.md)
+  returns focus to each opener on Back where rc.4 sent it to the first card,
+  and 1,200 pushes and pops keep
+  [flat memory](../benchmarks/navigation/results/2026-11-30-stack-soak/README.md).
+  A 1,500-module app reaches `AppLaunchComplete` in 4.6 s (4.1 s with
+  `React.lazy` screens, [large app record](../benchmarks/navigation/results/2026-11-29-large-app/README.md));
+  the starter's cold start (2.0 s), focus timing and video (32/32) match rc.4.
+  These ran on unreleased snapshots of the branch; the release archive passes
+  the checks below.
 - **Startup (rc.4).** The SDK build wrapped the channel in one function, so
   Hermes copied every top-level binding each time it compiled a function on
   its first call: about 5 ms per module. Built as a classic script, Player's
@@ -47,8 +64,8 @@ Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
   names the archive's SHA-256 and the results; the archive records the tagged
   commit, so they cannot be written into this page.
 - **Host checks.** `pnpm check` passes on the tagged commit (format, types,
-  1,899 unit tests, 243 build tests, the navigation suites and every packed
-  qualification lane). The API check classifies 76 exports: 16 stable, 42
+  1,924 unit tests, 260 build tests, the navigation suites and every packed
+  qualification lane). The API check classifies 82 exports: 16 stable, 48
   experimental and 18 internal.
 - **Residency soak** (`af235da`): 600 rounds of catalog navigation, 14,400
   remote inputs in 38 minutes, every round completed. Resident memory reached
