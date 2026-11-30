@@ -1,0 +1,34 @@
+import { fileURLToPath } from "node:url";
+
+/**
+ * Private React Native imports that popular libraries make, and the file in
+ * this package that stands in for each. Fabric-style libraries import
+ * `codegenNativeComponent` from React Native's internals; an adapter here lets
+ * them load and follow Rule 1 (docs/failure-policy.md): an unknown native
+ * component draws its children, with one development warning.
+ *
+ * Any other `react-native/...` import still fails the build and names the
+ * import, so a missing adapter is visible.
+ */
+const adapters = Object.freeze({
+  "react-native/Libraries/Utilities/codegenNativeComponent": "codegenNativeComponent.ts",
+  "react-native/Libraries/Utilities/codegenNativeCommands": "codegenNativeCommands.ts",
+  "react-native/Libraries/ReactNative/requireNativeComponent": "requireNativeComponent.ts",
+  "react-native/Libraries/Image/resolveAssetSource": "resolveAssetSource.ts",
+  "react-native/Libraries/StyleSheet/processColor": "processColor.ts",
+  "react-native/Libraries/StyleSheet/flattenStyle": "flattenStyle.ts",
+  "react-native/Libraries/Utilities/Platform": "Platform.ts",
+  "react-native/Libraries/Components/View/ViewNativeComponent": "ViewNativeComponent.ts",
+  "react-native/Libraries/Text/TextNativeComponent": "TextNativeComponent.ts",
+});
+
+export const privateImportAdapters = adapters;
+
+/** The adapter file for a private React Native import, or null. A `.js` ending and `/index` are ignored. */
+export function resolvePrivateImport(specifier) {
+  const name = specifier.replace(/\.js$/, "").replace(/\/index$/, "");
+  const file = Object.hasOwn(adapters, name) ? adapters[name] : undefined;
+  return file
+    ? fileURLToPath(new URL(`../src/react-native/privateImports/${file}`, import.meta.url))
+    : null;
+}

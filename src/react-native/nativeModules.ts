@@ -1,3 +1,5 @@
+import { degraded } from "../host/degrade";
+import { nativeLibraryAdvice, unknownNativeComponent } from "./nativeComponentFallback";
 import { RokuHostError } from "../scene/sceneGraph.types";
 type Listener = (...values: unknown[]) => void;
 /** JavaScript event delivery; native capabilities still require an explicit installed port. */
@@ -56,21 +58,18 @@ export class NativeEventEmitter {
 export const UIManager = Object.freeze({
   // This host has no Fabric view-manager registry. Renderer capabilities are separate ports.
   getViewManagerConfig: (_name: string): null => null,
-  dispatchViewManagerCommand(): never {
-    throw new RokuHostError(
+  // There is no native view to receive the command, so it is dropped.
+  dispatchViewManagerCommand(): void {
+    degraded(
       "C03_NATIVE_MANAGER",
-      "No Fabric view manager is installed in the Roku host",
+      "No Fabric view manager is installed in the Roku host; the view manager command is dropped.",
     );
   },
 });
-/** What to do about a library's Android or iOS part, which Roku cannot load. */
-export const nativeLibraryAdvice =
-  'It belongs to a library with Android or iOS code and no Roku adapter. Give Roku its own version: map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.';
-export function requireNativeComponent(name: string): never {
-  throw new RokuHostError(
-    "C03_NATIVE_COMPONENT",
-    `Native component ${name} has no installed Roku view manager. ${nativeLibraryAdvice}`,
-  );
+export { nativeLibraryAdvice } from "./nativeComponentFallback";
+/** A native component without a Roku view manager draws its children; see `unknownNativeComponent`. */
+export function requireNativeComponent(name: string) {
+  return unknownNativeComponent(name);
 }
 export const TurboModuleRegistry = Object.freeze({
   get: (_name: string): null => null,
@@ -81,9 +80,16 @@ export const TurboModuleRegistry = Object.freeze({
     );
   },
 });
+/** React Native resolves `dismissedAction` when the person closes the sheet without sharing. */
 export const Share = Object.freeze({
-  share: async (): Promise<never> => {
-    throw new RokuHostError("C21_SHARE", "The Roku host has no external share destination");
+  sharedAction: "sharedAction",
+  dismissedAction: "dismissedAction",
+  share: async (): Promise<{ action: "dismissedAction"; activityType?: null }> => {
+    degraded(
+      "C21_SHARE",
+      "The Roku host has no share destination; Share.share resolves as if the sheet was dismissed.",
+    );
+    return { action: "dismissedAction", activityType: null };
   },
 });
 export { Keyboard } from "./keyboard";
