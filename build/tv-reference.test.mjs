@@ -102,6 +102,15 @@ test(
     const built = await buildApp(app, { profile: "production", root: packageRoot });
     assert.ok(existsSync(built.zip));
     assert.ok(statSync(built.zip).size > 100000, "the ZIP holds a program");
+    // The app type-checks against the package's declarations, as a consumer's would.
+    execFileSync(
+      join(packageRoot, "node_modules/.bin/tsc6"),
+      ["--noEmit", "-p", "tsconfig.react.json"],
+      {
+        cwd: copy,
+        stdio: "pipe",
+      },
+    );
     execFileSync("unzip", ["-tq", built.zip]);
     const manifest = execFileSync("unzip", ["-p", built.zip, "manifest"], { encoding: "utf8" });
     assert.match(manifest, /^title=RNR TV Reference$/m);

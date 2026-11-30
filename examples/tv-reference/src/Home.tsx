@@ -31,7 +31,7 @@ export function Home({ visible, route, onSelectNav, onOpen }: HomeProps) {
   const [loaded, setLoaded] = useState<readonly (readonly Item[] | undefined)[]>([]);
   // The first card asks for focus when it mounts, until focus has been on any card.
   const [preferFirst, setPreferFirst] = useState(true);
-  const lastFocused = useRef<string>();
+  const lastFocused = useRef<string | undefined>(undefined);
   useEffect(() => {
     let current = true;
     rowTitles.forEach((_, row) =>
