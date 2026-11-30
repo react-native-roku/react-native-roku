@@ -15,6 +15,7 @@ import {
   type SceneValue,
 } from "../scene/sceneGraph.types";
 import type { NativeLayout } from "../react-native/nativeLayout";
+import { captureStyleOf, sameHostProps, type StyleCapture } from "./hostPropsEquality";
 
 export interface SceneElementProps {
   readonly children?: ReactNode;
@@ -107,6 +108,9 @@ interface ElementNode {
   readonly kind: "element";
   readonly type: string;
   props: SceneElementProps;
+  /** Copies of the styles as last accepted, to tell a new props object that changes nothing. */
+  styleCapture: StyleCapture;
+  radiusCapture: StyleCapture;
   readonly children: HostChild[];
   background?: ElementNode;
   readonly handle: SceneHandle;
@@ -115,6 +119,10 @@ interface ElementNode {
   /** Mutation stamp of the node's own props, and of its list of children. */
   touched: number;
   reshaped: number;
+  /** The latest stamp of any element below it, and how many elements are below it. */
+  below: number;
+  size: number;
+  parent?: ElementNode;
   appliedFields: SceneFields;
   appliedAuthoredFields?: SceneFields;
   appliedEvents?: SceneElementProps["events"];
@@ -131,6 +139,8 @@ interface RootState extends Parent {
   parents: Map<ElementNode, SceneNodeRef>;
   orders: Map<SceneNodeRef, SceneNodeRef[]>;
   commit(reactCommit?: boolean, changes?: SceneChanges): void;
+  /** Whether no native error is waiting to be cleared by the next commit. */
+  settled(): boolean;
   error: Error | null;
   errorGeneration: number;
   errorKind: "native" | "react" | null;
@@ -351,9 +361,36 @@ function noteStructureChange(): void {
 // Every change to a host element's props or children takes the next stamp, so a
 // planner can tell that a subtree is as it was when it last planned it.
 let mutationStamp = 0;
+
+/** Note a mutation of `node` on every element above it, so a subtree's state is read in one step. */
+function stampAbove(node: ElementNode, stamp: number): void {
+  for (let above = node.parent; above; above = above.parent) above.below = stamp;
+}
+function touch(node: ElementNode): void {
+  node.touched = ++mutationStamp;
+  stampAbove(node, mutationStamp);
+}
 function reshape(parent: unknown): void {
   const node = parent as Partial<ElementNode>;
-  if (node.kind === "element") node.reshaped = ++mutationStamp;
+  if (node.kind !== "element") return;
+  node.reshaped = ++mutationStamp;
+  stampAbove(node as ElementNode, mutationStamp);
+}
+/** Count `delta` more elements below `node` and everything above it. */
+function resize(node: ElementNode | undefined, delta: number): void {
+  for (let at = node; at; at = at.parent) at.size += delta;
+}
+function adopt(parent: ElementNode | RootState, child: HostChild): void {
+  if (child.kind !== "element" || child.parent === parent) return;
+  if (child.parent) resize(child.parent, -(1 + child.size));
+  const owner = "kind" in parent ? (parent as ElementNode) : undefined;
+  child.parent = owner;
+  resize(owner, 1 + child.size);
+}
+function release(parent: ElementNode | RootState, child: HostChild): void {
+  if (child.kind !== "element" || child.parent !== parent) return;
+  resize(child.parent, -(1 + child.size));
+  child.parent = undefined;
 }
 
 /** The stamp of the latest mutation of any host element. */
@@ -376,17 +413,10 @@ export function subtreeUnchangedSince(root: SceneTreeElement, stamp: number, sel
  * mutated since `stamp` (see {@link subtreeUnchangedSince}), otherwise -1.
  */
 export function unchangedSubtreeSize(root: SceneTreeElement, stamp: number, self = true): number {
-  let count = 0;
-  const walk = (node: ElementNode, own: boolean): boolean => {
-    if ((own && node.touched > stamp) || node.reshaped > stamp) return false;
-    for (const child of node.children)
-      if (child.kind === "element") {
-        count++;
-        if (!walk(child, true)) return false;
-      }
-    return true;
-  };
-  return walk(root as unknown as ElementNode, self) ? count : -1;
+  const node = root as unknown as ElementNode;
+  return (self && node.touched > stamp) || node.reshaped > stamp || node.below > stamp
+    ? -1
+    : node.size;
 }
 
 function insert(parent: ElementNode | RootState, child: HostChild, before?: HostChild): void {
@@ -398,6 +428,7 @@ function insert(parent: ElementNode | RootState, child: HostChild, before?: Host
     throw new RokuHostError("TREE_ANCHOR", "React requested an absent insertion anchor");
   parent.children.splice(index, 0, child);
   if (child.kind === "text") textParents.set(child, parent);
+  adopt(parent, child);
   reshape(parent);
 }
 
@@ -416,6 +447,7 @@ function remove(parent: Parent, child: HostChild): void {
     throw new RokuHostError("TREE_PARENT", "React requested removal from an unrelated parent");
   parent.children.splice(index, 1);
   if (child.kind === "text" && textParents.get(child) === parent) textParents.delete(child);
+  release(parent as ElementNode | RootState, child);
   reshape(parent);
   noteStructureChange();
 }
@@ -785,11 +817,15 @@ function sceneNode(type: string, props: SceneElementProps): ElementNode {
     kind: "element",
     type,
     props,
+    styleCapture: captureStyleOf(props.layout?.style),
+    radiusCapture: captureStyleOf(props.layout?.radiusStyle),
     children: [],
     ref: null,
     hidden: false,
     touched: ++mutationStamp,
     reshaped: mutationStamp,
+    below: 0,
+    size: 0,
     appliedFields: {},
     inlineLines: [],
     subscriptions: new Map(),
@@ -808,7 +844,7 @@ function updateBackground(node: ElementNode, fields: SceneFields | undefined): v
   if (fields && background) {
     if (background.props.fields !== fields) {
       background.props = { fields, layout: plainBackgroundLayout };
-      background.touched = ++mutationStamp;
+      touch(background);
       mutations?.nodes.add(background);
     }
     return;
@@ -817,6 +853,7 @@ function updateBackground(node: ElementNode, fields: SceneFields | undefined): v
     const background = sceneNode("rectangle", { fields, layout: plainBackgroundLayout });
     node.background = background;
     node.children.unshift(background);
+    adopt(node, background);
     reshape(node);
     noteStructureChange();
   } else if (background) {
@@ -854,6 +891,9 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   resetAfterCommit(root) {
     const changes = mutations;
     mutations = undefined;
+    // A commit that changed nothing (every update had the values its node had) has
+    // nothing to lay out or write. The one before it, still in flight or failed, is left as it is.
+    if (changes && !changes.structural && changes.nodes.size === 0 && root.settled()) return;
     root.commit(true, changes?.structural === false ? changes.nodes : undefined);
   },
   preparePortalMount: () => undefined,
@@ -883,6 +923,7 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   removeChildFromContainer: remove,
   resetTextContent: (node) => {
     noteStructureChange();
+    for (const child of [...node.children]) release(node, child);
     reshape(node);
     node.children.length = 0;
   },
@@ -897,14 +938,27 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
     node.text = text;
   },
   commitUpdate: (node, _type, _previous, props) => {
+    // A parent that rendered again built these props from the same values (a new
+    // style object, a new inline callback). The node keeps the new handlers, and
+    // nothing is laid out, planned or written for it.
+    if (
+      sameHostProps(node.props, props, node.styleCapture, node.radiusCapture, (fields) =>
+        generatedFields.has(fields),
+      )
+    ) {
+      node.props = props;
+      return;
+    }
+    node.styleCapture = captureStyleOf(props.layout?.style);
+    node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
     mutations?.nodes.add(node);
-    node.touched = ++mutationStamp;
+    touch(node);
     if (node.background || props.backgroundFields) updateBackground(node, props.backgroundFields);
     node.props = props;
   },
   hideInstance: (node) => {
     noteStructureChange();
-    node.touched = ++mutationStamp;
+    touch(node);
     node.hidden = true;
   },
   hideTextInstance: (node) => {
@@ -914,7 +968,7 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   },
   unhideInstance: (node) => {
     noteStructureChange();
-    node.touched = ++mutationStamp;
+    touch(node);
     node.hidden = false;
   },
   unhideTextInstance: (node) => {
@@ -1014,6 +1068,7 @@ export function createPreparedSceneRoot(
     errorKind: null,
     generation: 0,
     pending: Promise.resolve(),
+    settled: () => !state.error && state.errorKind === null,
     commit(reactCommit = false, changes) {
       const generation = ++state.generation;
       const tree = state.children.filter((child): child is ElementNode => child.kind === "element");

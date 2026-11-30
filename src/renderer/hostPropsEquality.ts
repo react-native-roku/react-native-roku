@@ -1,0 +1,160 @@
+import type { LayoutStyle } from "../layout/flexLayout";
+import { captureStyle, sameStyle, type LayoutStyleSnapshot } from "../layout/layoutReuse";
+import type { SceneFields } from "../scene/sceneGraph.types";
+
+/**
+ * React calls `commitUpdate` whenever a parent renders again and builds new
+ * props, even when every value in them is the one the node already has (a new
+ * style object with the same entries, a new inline callback). Nothing about
+ * such a node needs to be laid out, planned or written, so it must not count
+ * as a change. These helpers decide that by value.
+ */
+
+const none: Pick<ReadonlySet<string>, "has"> = new Set<string>();
+
+/**
+ * A detached copy of a style, taken when its props were accepted: apps mutate
+ * style objects and transform arrays in place and render again, so a style
+ * can only be compared with a copy of what it was. `null` is no style;
+ * `undefined` is a style that cannot be copied, which never compares equal.
+ */
+export type StyleCapture = LayoutStyleSnapshot | null | undefined;
+
+export function captureStyleOf(style: LayoutStyle | undefined): StyleCapture {
+  return style ? captureStyle(style, none) : null;
+}
+
+function sameCapturedStyle(style: LayoutStyle | undefined, capture: StyleCapture): boolean {
+  if (capture === null) return style === undefined || style === null;
+  return !!style && !!capture && sameStyle(style, capture, none);
+}
+
+/**
+ * Whether two values are the same but for the identity of functions: handlers
+ * are read from the node when they are called, so a new closure is not a change.
+ * Scene node references and other objects with their own identity compare by it.
+ */
+function sameValue(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a === "function" && typeof b === "function") return true;
+  if (depth > 16 || !a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b))
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, index) => sameValue(item, b[index], depth + 1))
+    );
+  const proto = Object.getPrototypeOf(a);
+  if (proto !== Object.prototype && proto !== null) return false;
+  if (Object.getPrototypeOf(b) !== proto) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      (key) =>
+        Object.hasOwn(b, key) &&
+        sameValue(
+          (a as Record<string, unknown>)[key],
+          (b as Record<string, unknown>)[key],
+          depth + 1,
+        ),
+    )
+  );
+}
+
+/** Authored scene fields: equal values, or the same frozen (generated) object. */
+export function sameFieldBag(
+  a: SceneFields | undefined,
+  b: SceneFields | undefined,
+  isGenerated: (fields: SceneFields) => boolean,
+): boolean {
+  if (a === b) return a === undefined || Object.isFrozen(a) || isGenerated(a);
+  if (!a || !b) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(b, key)) return false;
+    const x = a[key],
+      y = b[key];
+    // Scene node references are capabilities and compare by identity only.
+    if (x && typeof x === "object" && !Array.isArray(x) && "id" in x && "type" in x) {
+      if (x !== y) return false;
+    } else if (!sameValue(x, y) || typeof x === "function") return false;
+  }
+  return true;
+}
+
+function sameEventKeys(a: object | undefined, b: object | undefined): boolean {
+  if (a === b) return true;
+  const x = Object.keys(a ?? {}),
+    y = Object.keys(b ?? {});
+  return x.length === y.length && x.every((key) => Object.hasOwn(b ?? {}, key));
+}
+
+interface Layout {
+  readonly [key: string]: unknown;
+  readonly style?: LayoutStyle;
+  readonly radiusStyle?: LayoutStyle;
+}
+
+/**
+ * The layout of a host element, by value. `style` and `radiusStyle` compare
+ * with the copies taken when they were last accepted.
+ */
+export function sameLayout(
+  previous: Layout | undefined,
+  next: Layout | undefined,
+  style: StyleCapture,
+  radius: StyleCapture,
+): boolean {
+  if (!sameCapturedStyle(next?.style, style) || !sameCapturedStyle(next?.radiusStyle, radius))
+    return false;
+  if (previous === next) return true;
+  if (!previous || !next) return false;
+  const keys = Object.keys(previous);
+  if (keys.length !== Object.keys(next).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(next, key)) return false;
+    if (key === "style" || key === "radiusStyle") continue;
+    // A view handle is an identity, whatever it holds.
+    if (key === "view") {
+      if (previous[key] !== next[key]) return false;
+      continue;
+    }
+    if (!sameValue(previous[key], next[key])) return false;
+  }
+  return true;
+}
+
+export interface HostPropsView {
+  readonly fields?: SceneFields;
+  readonly events?: object;
+  readonly layout?: object;
+  readonly backgroundFields?: SceneFields;
+}
+
+/**
+ * Whether new props leave everything a node's fields, layout and events are
+ * made of as it was. Handlers may be new closures; the node reads them when
+ * they are called.
+ */
+export function sameHostProps(
+  previous: HostPropsView,
+  next: HostPropsView,
+  style: StyleCapture,
+  radius: StyleCapture,
+  isGenerated: (fields: SceneFields) => boolean,
+): boolean {
+  return (
+    sameEventKeys(previous.events, next.events) &&
+    sameFieldBag(previous.fields, next.fields, isGenerated) &&
+    sameFieldBag(previous.backgroundFields, next.backgroundFields, isGenerated) &&
+    sameLayout(
+      previous.layout as Layout | undefined,
+      next.layout as Layout | undefined,
+      style,
+      radius,
+    )
+  );
+}

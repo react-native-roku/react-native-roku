@@ -624,7 +624,8 @@ it("plans a kept screen in full when what was kept is the wrong size on screen",
     await f.render({ hidden: false, rows: 4 });
     await f.render({ hidden: true, rows: 4, title: true });
     const back = await f.cost({ hidden: false, rows: 4, zoom: 0.5 });
-    expect(back.mismatched).toBeGreaterThanOrEqual(1);
+    // Seen before it is tried: nothing of what was kept is applied.
+    expect(back.revived).toBe(0);
     expect(back.plans).toBeLessThanOrEqual(3);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, zoom: 0.5 }));
     // Kept again from the new plan: the next reveal costs nothing.
@@ -692,8 +693,9 @@ it("reveals a kept screen while one card changes, planning that card and not the
       costs.push(back);
       // The two cards that changed measure their two texts each; no other card does.
       expect(back.measures).toBeLessThanOrEqual(4);
-      // Every other card, however many, is applied as it was.
-      expect(back.revived).toBe(rows * 6 - 2);
+      // Every other card, however many, is applied as it was: each row that did not change
+      // as a whole, and the parts of the two cards that rendered again but changed nothing.
+      expect(back.revived).toBeGreaterThanOrEqual(rows - 1);
       expect(back.acquired).toBeLessThanOrEqual(2);
       expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 8 }));
     } finally {
@@ -736,7 +738,9 @@ it("moves the cards of a kept screen with a scroll, and plans none of them again
     // A structural change next to the rows, in the commit that scrolls them.
     const scrolled = await f.cost({ hidden: false, rows: 6, scroll: 240, badge: true });
     expect(scrolled.mismatched).toBe(0);
-    expect(scrolled.revived).toBeGreaterThanOrEqual(30);
+    // The rows render again with the scroll but are made of the same values: each is applied as
+    // one kept subtree, moved with it.
+    expect(scrolled.revived).toBeGreaterThanOrEqual(6);
     expect(scrolled.measures).toBe(0);
     expect(scrolled.acquired).toBe(0);
     const ids = ["h-card-0-0", "h-title-2-3", "h-card-5-5", "h-rows", "badge"];

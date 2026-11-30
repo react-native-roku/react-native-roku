@@ -44,6 +44,38 @@ export interface LayoutContext {
   readonly sceneKey: object;
 }
 
+/**
+ * Style that decides where a node's descendants are and how large they appear:
+ * all but paint and the display toggle of a node, which is not a change to them.
+ */
+const placementKeys: Pick<ReadonlySet<string>, "has"> = {
+  has: (key) =>
+    key === "display" ||
+    key === "zIndex" ||
+    key === "transform" ||
+    (PAINT_STYLE_KEYS.has(key) && key !== "transformOrigin" && key !== "pointerEvents"),
+};
+
+const identityOperation = (key: string, value: unknown) =>
+  key.startsWith("translate") ||
+  (key.startsWith("scale") && value === 1) ||
+  ((key.startsWith("rotate") || key.startsWith("skew")) &&
+    (value === 0 || value === "0deg" || value === "0rad"));
+
+/** A transform without its translations and the operations that do nothing: a move of the node moves what is below it with it. */
+function linearTransform(style: LayoutStyle): string {
+  const { transform } = style;
+  if (!Array.isArray(transform)) return transform == null ? "[]" : JSON.stringify(transform);
+  return JSON.stringify(
+    transform.filter(
+      (entry) =>
+        !entry ||
+        typeof entry !== "object" ||
+        !Object.entries(entry).every(([key, value]) => identityOperation(key, value)),
+    ),
+  );
+}
+
 /** Subtrees smaller than this are planned again rather than kept when only shown. */
 const minimumKeptSubtree = 16;
 
@@ -112,6 +144,8 @@ export class LayoutPass {
   private readonly kept = new Map<SceneTreeElement, PreservedSubtree>();
   /** Above zero while building the descendants of a root that must be laid out in full. */
   private unkept = 0;
+  /** Above zero while building below a node whose own style changed what lies below it. */
+  private shifted = 0;
   /** Kept plans of the roots being built, innermost last: what changed below them is only part of them. */
   private readonly sources: PreservedSubtree[] = [];
 
@@ -387,6 +421,7 @@ export class LayoutPass {
       !this.reactCommit ||
       !overrides.empty ||
       this.unkept > 0 ||
+      this.shifted > 0 ||
       this.unkeep.has(entry) ||
       !walk.fields.has(entry) ||
       !entry.children.some(isElement) ||
@@ -415,11 +450,26 @@ export class LayoutPass {
     return true;
   }
 
+  /** Whether the node's style came out differently, in what places or scales its descendants. */
+  private shiftsDescendants(entry: SceneTreeElement): boolean {
+    const committed = this.context.committed.walk?.snapshots.get(entry)?.style;
+    if (!committed) return false;
+    const style = this.styles.get(entry) ?? emptyStyle;
+    return (
+      !sameStyle(style, committed, placementKeys) ||
+      linearTransform(style) !== linearTransform(committed.values)
+    );
+  }
+
   private buildChildrenOf(entry: SceneTreeElement, baselineAlignment: boolean): LayoutInput[] {
     // A kept subtree that did not apply is not worth another try inside it:
     // what moved it moves everything below.
     const unkept = this.unkeep.has(entry);
     if (unkept) this.unkept++;
+    // What was kept below a node that was resized, moved or scaled would not fit where it is now:
+    // planning it again at once costs less than making the whole pass twice.
+    const shifted = this.shiftsDescendants(entry);
+    if (shifted) this.shifted++;
     // What is planned for this root, hidden or shown, serves the clean parts below it.
     const source = this.context.committed.walk?.preserved?.get(entry);
     if (source) this.sources.push(source);
@@ -427,6 +477,7 @@ export class LayoutPass {
       return this.buildChildren(entry, baselineAlignment);
     } finally {
       if (unkept) this.unkept--;
+      if (shifted) this.shifted--;
       if (source) this.sources.pop();
     }
   }

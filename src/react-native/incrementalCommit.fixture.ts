@@ -241,7 +241,9 @@ export function recordingRasters(deferred = false) {
   const releases = { count: 0, double: 0 };
   /** Texts whose bitmap cannot be drawn. */
   const failing = new Set<string>();
+  const requested: string[] = [];
   const lease = (key: string, width: number, height: number, inset = 0): TextRasterLease => {
+    requested.push(key);
     const uri = `fixture:/${key}#${++sequence}`;
     const state = { released: false, key };
     leases.set(uri, state);
@@ -290,6 +292,10 @@ export function recordingRasters(deferred = false) {
     },
     get acquired() {
       return sequence;
+    },
+    /** What each lease was for, in the order they were asked for. */
+    get requested(): readonly string[] {
+      return requested;
     },
     get released() {
       return releases.count;
