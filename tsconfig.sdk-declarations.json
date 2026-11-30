@@ -8,5 +8,5 @@
     "rootDir": "./src",
     "outDir": "./dist/types"
   },
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
+  "exclude": ["src/host/degrade.fixture.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
 }
