@@ -4,6 +4,20 @@
 
 ### Added
 
+- `react-native-roku audit [app-root] [--paths=...] [--json] [--strict[=unclassified]]`
+  reads an app's source and reports the React Native and adapted-library APIs
+  it uses (imports, members such as `Animated.Color`, literal JSX props,
+  spreads and one-level local barrel re-exports) with their status on a Roku:
+  limits that apply to what is used, what to use instead for unsupported APIs,
+  and what is not classified yet. See "Will my app work?" in the getting
+  started guide.
+- The README opens with a generated status line and a "What works on a Roku"
+  block (core API counts, props classified, every adapted library with its
+  device-record status), and `docs/compatibility-matrix.md` lists every export
+  and library with limits, alternatives, tests and device evidence. `pnpm
+compat:docs` writes them and `pnpm check:compat-readme` (part of
+  `check:fast`) fails when they are stale. Unsupported exports in the status
+  ledger now carry an `alternative`.
 - A generated inventory of React Native's public surface per minor
   (`compatibility/react-native/<minor>/surface.json`), a status ledger for
   every export, prop and member (`status.json`), `pnpm compat:diff` between two

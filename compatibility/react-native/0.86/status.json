@@ -87,6 +87,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Build the choices with Modal and Pressable.",
       "members": {
         "dismissActionSheet": {
           "status": "unsupported",
@@ -1098,6 +1099,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Roku has no clipboard.",
       "members": {
         "getString": {
           "status": "unsupported",
@@ -1242,6 +1244,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Build the drawer with View, Pressable and TVFocusGuideView.",
       "props": {
         "accessibilityActions": {
           "status": "unsupported",
@@ -1955,7 +1958,8 @@
     "DynamicColorIOS": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C05_PLATFORM_COLOR"
+      "error": "C05_PLATFORM_COLOR",
+      "alternative": "Use a color string or number."
     },
     "Easing": {
       "status": "partial",
@@ -4254,6 +4258,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Roku shows its own keyboard dialog for TextInput; there is nothing to add.",
       "props": {
         "backgroundColor": {
           "status": "unsupported",
@@ -5409,6 +5414,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C03_NATIVE_COMPONENT",
+      "alternative": "A library that needs this must have a Roku version of its own: a .roku.tsx file next to the importing file, or \"modules\" in roku.config.json.",
       "members": {
         "get": {
           "status": "unsupported",
@@ -5465,6 +5471,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Use fetch.",
       "members": {
         "abortRequest": {
           "status": "unsupported",
@@ -5510,6 +5517,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Roku has no runtime permissions; there is nothing to ask for.",
       "members": {
         "PERMISSIONS": {
           "status": "supported",
@@ -5657,7 +5665,8 @@
       "status": "unsupported",
       "tests": ["src/react-native/processColor.test.ts"],
       "error": "C05_PLATFORM_COLOR",
-      "seed": "registry"
+      "seed": "registry",
+      "alternative": "Use a color string or number."
     },
     "Pressable": {
       "status": "partial",
@@ -6158,6 +6167,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Use ActivityIndicator.",
       "props": {
         "accessibilityActions": {
           "status": "unsupported",
@@ -6792,6 +6802,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Roku channels have no push notifications.",
       "members": {
         "FetchResult": {
           "status": "supported",
@@ -9438,6 +9449,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Use AsyncStorage.",
       "members": {
         "clearWatch": {
           "status": "unsupported",
@@ -11719,6 +11731,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Show the message with Alert, or draw it yourself.",
       "members": {
         "BOTTOM": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
         "CENTER": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
@@ -11746,6 +11759,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Use Pressable.",
       "members": {
         "Mixin": {
           "status": "unsupported",
@@ -12183,6 +12197,7 @@
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Use Pressable or TouchableOpacity.",
       "props": {
         "accessibilityActions": {
           "status": "unsupported",
@@ -16200,12 +16215,14 @@
     "codegenNativeCommands": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C03_NATIVE_COMPONENT"
+      "error": "C03_NATIVE_COMPONENT",
+      "alternative": "A library that needs this must have a Roku version of its own: a .roku.tsx file next to the importing file, or \"modules\" in roku.config.json."
     },
     "codegenNativeComponent": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C03_NATIVE_COMPONENT"
+      "error": "C03_NATIVE_COMPONENT",
+      "alternative": "A library that needs this must have a Roku version of its own: a .roku.tsx file next to the importing file, or \"modules\" in roku.config.json."
     },
     "experimental_LayoutConformance": {
       "status": "no-op",
@@ -16233,7 +16250,8 @@
     "registerCallableModule": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C03_NATIVE_MODULE"
+      "error": "C03_NATIVE_MODULE",
+      "alternative": "A library that needs this must have a Roku version of its own: a .roku.tsx file next to the importing file, or \"modules\" in roku.config.json."
     },
     "requireNativeComponent": {
       "status": "partial",
@@ -16250,22 +16268,26 @@
     "unstable_NativeText": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "error": "C32_PLATFORM_API",
+      "alternative": "Use Text."
     },
     "unstable_NativeView": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "error": "C32_PLATFORM_API",
+      "alternative": "Use View."
     },
     "unstable_TextAncestorContext": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "error": "C32_PLATFORM_API",
+      "alternative": "Nothing reads it on Roku; remove it."
     },
     "unstable_VirtualArray": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Use an array and FlatList.",
       "instanceMembers": {
         "at": {
           "status": "unsupported",
@@ -16282,12 +16304,14 @@
     "unstable_VirtualColumn": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "error": "C32_PLATFORM_API",
+      "alternative": "Use FlatList."
     },
     "unstable_VirtualColumnGenerator": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
       "error": "C32_PLATFORM_API",
+      "alternative": "Use FlatList.",
       "members": {
         "initial": {
           "status": "unsupported",
@@ -16304,12 +16328,14 @@
     "unstable_VirtualRow": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "error": "C32_PLATFORM_API",
+      "alternative": "Use a horizontal FlatList."
     },
     "unstable_VirtualView": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "error": "C32_PLATFORM_API",
+      "alternative": "Use FlatList for long content."
     },
     "unstable_batchedUpdates": {
       "status": "supported",
@@ -16318,12 +16344,14 @@
     "unstable_createVirtualCollectionView": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "error": "C32_PLATFORM_API",
+      "alternative": "Use FlatList."
     },
     "unstable_getScrollParent": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "error": "C32_PLATFORM_API",
+      "alternative": "Keep a ref to the ScrollView."
     },
     "useAnimatedColor": {
       "status": "partial",
@@ -16358,7 +16386,8 @@
     "usePressability": {
       "status": "unsupported",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API"
+      "error": "C32_PLATFORM_API",
+      "alternative": "Use Pressable."
     },
     "useTVEventHandler": {
       "status": "partial",

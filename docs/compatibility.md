@@ -67,7 +67,7 @@ The registry reviews what this package exports. A generated inventory of what
 React Native exports, with a status for every export, prop and member, is kept
 per React Native minor in `compatibility/react-native/` of the
 [repository](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/rn-surface.md);
-the package ships the status ledger of its own line,
+the generated [compatibility matrix](compatibility-matrix.md) lists each export and library with its limits; the package ships the status ledger of its own line,
 `compatibility/react-native/0.86/status.json`. Every export of React Native
 0.86 has a status (`supported`, `partial`, `no-op`, `unsupported`); `pnpm check`
 fails if one does not. Props and members are still being classified: an item

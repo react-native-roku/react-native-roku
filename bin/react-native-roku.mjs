@@ -21,6 +21,17 @@ adds the Roku packages and roku:* scripts to package.json and ignores the build
 output. It installs nothing and changes no existing value.
   --entry=<file>  The app's AppRegistry entry or root component; found by default.
   --name=<name>   The Roku app name; defaults to the registration key or app.json.`;
+const auditUsage = `Usage: react-native-roku audit [app-root] [--paths=<dir>[,<dir>...]] [--json] [--strict[=unclassified]]
+Reads the source of an app and reports which React Native and adapted-library
+APIs it uses, and what each one is on a Roku: supported, partial (with the
+limits that apply to what you use), no-op, unsupported (with what to use
+instead) or unknown (not classified yet). It does not run the app.
+  app-root          The app's directory; this directory by default.
+  --paths=<dirs>    More directories to read, for a monorepo (comma-separated or repeated).
+  --json            Print the report as JSON.
+  --strict          Exit 1 if the app uses an unsupported API.
+  --strict=unclassified
+                    Also exit 1 for an API, prop or member that is not classified yet.`;
 const usages = {
   init: `${initUsage}\nCreates a new app in <new-directory>, which must not exist yet.`,
   add: addUsage,
@@ -29,6 +40,7 @@ const usages = {
   build: profileUsage("build"),
   run: runUsage,
   dev: profileUsage("dev"),
+  audit: auditUsage,
   doctor:
     "Usage: react-native-roku doctor\nChecks the toolchain and this app's configuration. Run it inside an app created by init.",
 };
@@ -42,6 +54,7 @@ Commands:
   run                    Build, sideload and launch on a Roku in developer mode
   devices                List the Rokus on this network
   doctor                 Check the toolchain and this app's configuration
+  audit [app-root]       Report what the app uses of React Native and what each is on a Roku
 
 Run react-native-roku <command> --help for a command's options.
 Options: -h, --help  Show help.  --version  Print the package version.
@@ -88,6 +101,7 @@ async function main(args) {
   }
   if (command === "init") return init(rest, usage);
   if (command === "add") return add(rest, usage);
+  if (command === "audit") return audit(rest, usage);
   if (command === "devices") {
     if (rest.length)
       throw new RokuUserError(`devices takes no arguments; got "${rest[0]}".`, { usage });
@@ -262,6 +276,38 @@ function init([destination, ...options], usage) {
   console.log(
     `Created ${target}\n\nNext:\n  cd ${JSON.stringify(target)}\n  pnpm install\n  pnpm run doctor   # check the toolchain and roku.config.json\n  pnpm typecheck\n  pnpm dev          # browser preview (prints its URL)\n  pnpm build        # writes dist/roku-app.zip for a Roku\n  pnpm run device   # build, sideload and launch on a Roku (set ROKU_HOST and ROKU_DEV_PASSWORD)\n\nNative behavior requires a Roku device; init itself performs no install or deployment.`,
   );
+}
+
+async function audit(options, usage) {
+  const paths = [];
+  let json = false,
+    strict = null,
+    directory;
+  for (const option of options) {
+    if (option === "--json") json = true;
+    else if (option === "--strict") strict = "unsupported";
+    else if (option === "--strict=unclassified") strict = "unclassified";
+    else if (option.startsWith("--paths="))
+      paths.push(...option.slice("--paths=".length).split(",").filter(Boolean));
+    else if (option.startsWith("-"))
+      throw new RokuUserError(`Unknown option "${option}".`, { usage });
+    else if (directory === undefined) directory = option;
+    else throw new RokuUserError(`audit takes one app directory; got "${option}" too.`, { usage });
+  }
+  const root = resolve(directory ?? ".");
+  if (!existsSync(root))
+    throw new RokuUserError(`The app directory ${root} does not exist.`, { usage });
+  const { auditApp, auditExitCode, renderAudit } = await import("../build/appAudit.mjs");
+  let report;
+  try {
+    report = auditApp({ root, paths });
+  } catch (error) {
+    if (/does not exist$/.test(error?.message ?? ""))
+      throw new RokuUserError(error.message, { usage });
+    throw error;
+  }
+  console.log(json ? JSON.stringify(report, null, 2) : renderAudit(report));
+  process.exitCode = auditExitCode(report, strict);
 }
 
 async function add(options, usage) {

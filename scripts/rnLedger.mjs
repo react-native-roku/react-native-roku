@@ -122,8 +122,12 @@ export function seedLedger({ surface, registryModule, previous, root }) {
       entry = { status: reviewed.status, tests: covering[name] ?? [] };
       if (reviewed.status === "unsupported") {
         const error = errorCodeIn(reviewed.limitations);
-        if (error) entry.error = error;
-        else entry = { ...blank(), seedNote: "Registry says unsupported but names no error code." };
+        if (error) {
+          entry.error = error;
+          // The registry's sentence says what happens and what to use instead.
+          entry.alternative = reviewed.limitations;
+        } else
+          entry = { ...blank(), seedNote: "Registry says unsupported but names no error code." };
       }
       if (reviewed.status === "partial") entry.limitations = [limitation];
       if (reviewed.deviceJourneys?.length) entry.deviceJourneys = reviewed.deviceJourneys;
@@ -277,6 +281,8 @@ export function checkLedger({
         problems.push(`${id}: unsupported needs an error code like C05_PLATFORM_COLOR`);
       else if (errorCodes && !errorCodes.has(entry.error))
         problems.push(`${id}: error code ${entry.error} is not raised anywhere in src`);
+      if (level === "export" && !entry.alternative)
+        problems.push(`${id}: an unsupported export needs an alternative (what to use on Roku)`);
     } else if (entry.error) problems.push(`${id}: only unsupported items carry an error code`);
     for (const journey of entry.deviceJourneys ?? [])
       if (reviewedDeviceJourneys && !reviewedDeviceJourneys[journey])

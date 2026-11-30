@@ -65,6 +65,10 @@ export function auditCompatibility({
   libraries = {},
   sourceOnly = true,
   workspacePrefixes = [],
+  /** Called for every use of a registered module: imports, member reads, JSX props and spreads. */
+  onUse,
+  /** `(specifier, fromFile) => Map(exportName -> { specifier, name }) | null`: what a local file re-exports from registered modules. */
+  resolveLocal,
 }) {
   const violations = [],
     imports = [],
@@ -129,6 +133,8 @@ export function auditCompatibility({
         return;
       }
       imports.push({ file: relative(root, file), line, module: specifier, names, kind: "adapter" });
+      for (const name of names)
+        onUse?.({ kind: "import", module: specifier, name, line, file: relative(root, file) });
       for (const name of names) {
         if (name === "*") continue;
         const api = module.exports[name];
@@ -167,7 +173,30 @@ export function auditCompatibility({
               bindings.set(item.name.text, { specifier, name });
             }
       }
-      record(specifier, names, source.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+      // `import RN from "react-native"` reads like a namespace.
+      if (clause?.name && specifier === "react-native") namespaces.set(clause.name.text, specifier);
+      const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+      // A local file that re-exports a registered module's API: its names stand for that API here.
+      if (!known[specifier] && specifier.startsWith(".") && resolveLocal) {
+        const exported = resolveLocal(specifier, file);
+        if (exported && clause?.namedBindings && ts.isNamedImports(clause.namedBindings))
+          for (const item of clause.namedBindings.elements) {
+            const name = item.propertyName?.text ?? item.name.text,
+              target = !item.isTypeOnly && exported.get(name);
+            if (!target) continue;
+            bindings.set(item.name.text, target);
+            onUse?.({
+              kind: "import",
+              module: target.specifier,
+              name: target.name,
+              line,
+              file: relative(root, file),
+              via: specifier,
+            });
+          }
+        continue;
+      }
+      record(specifier, names, line);
     }
     const visit = (node) => {
       const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
@@ -206,11 +235,38 @@ export function auditCompatibility({
           record(value.text, names, line);
         } else dynamic.push({ file: relative(root, file), line, kind: "nonliteral-module" });
       }
+      if (
+        onUse &&
+        ts.isPropertyAccessExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression)
+      ) {
+        // `RN.Animated.Color`: a member of an export reached through a namespace.
+        const namespace = namespaces.get(node.expression.expression.text);
+        if (namespace && known[namespace])
+          onUse({
+            kind: "member",
+            module: namespace,
+            name: node.expression.name.text,
+            member: node.name.text,
+            line,
+            file: relative(root, file),
+          });
+      }
       if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
         const namespace = namespaces.get(node.expression.text);
         if (namespace) record(namespace, [node.name.text], line);
         const binding = bindings.get(node.expression.text),
           api = binding && known[binding.specifier]?.exports[binding.name];
+        if (binding && known[binding.specifier])
+          onUse?.({
+            kind: "member",
+            module: binding.specifier,
+            name: binding.name,
+            member: node.name.text,
+            line,
+            file: relative(root, file),
+          });
         if (api?.members.length && !api.members.includes(node.name.text))
           issue(
             file,
@@ -219,8 +275,38 @@ export function auditCompatibility({
           );
       }
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-        const binding = bindings.get(node.tagName.getText(source));
+        const tag = node.tagName.getText(source),
+          binding = bindings.get(tag);
         const api = binding && known[binding.specifier]?.exports[binding.name];
+        if (onUse) {
+          // `<Animated.View>` and `<RN.View>`: the component is a member of a binding or namespace.
+          const [head, ...path] = tag.split(".");
+          const target = binding
+            ? { module: binding.specifier, name: binding.name }
+            : path.length && bindings.has(head)
+              ? {
+                  module: bindings.get(head).specifier,
+                  name: bindings.get(head).name,
+                  member: path.join("."),
+                }
+              : path.length && namespaces.has(head)
+                ? {
+                    module: namespaces.get(head),
+                    name: path[0],
+                    member: path.slice(1).join(".") || undefined,
+                  }
+                : undefined;
+          if (target && known[target.module]) {
+            const base = { ...target, line, file: relative(root, file) };
+            onUse({ kind: "component", ...base });
+            for (const attribute of node.attributes.properties)
+              onUse(
+                ts.isJsxSpreadAttribute(attribute)
+                  ? { kind: "spread", ...base }
+                  : { kind: "prop", ...base, prop: attribute.name.getText(source) },
+              );
+          }
+        }
         if (api?.props.length)
           for (const attribute of node.attributes.properties) {
             if (ts.isJsxSpreadAttribute(attribute))

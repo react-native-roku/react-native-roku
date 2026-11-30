@@ -502,6 +502,7 @@ test("seedLedger takes statuses from the registry and leaves the rest unclassifi
     status: "unsupported",
     tests: [],
     error: "C05_PLATFORM_COLOR",
+    alternative: "Throws C05_PLATFORM_COLOR.",
     seed: "registry",
   });
   assert.equal(ledger.exports.Alert.status, "unclassified");
@@ -581,6 +582,10 @@ test("checkLedger finds missing and unknown items, absent tests and unsupported 
   assert.match(
     run((value) => (value.exports.Alert.tests = ["src/nope.test.ts"])).join("\n"),
     /test src\/nope\.test\.ts does not exist/,
+  );
+  assert.match(
+    run((value) => delete value.exports.Color.alternative).join("\n"),
+    /unsupported export needs an alternative/,
   );
   assert.match(
     run((value) => delete value.exports.Color.error).join("\n"),

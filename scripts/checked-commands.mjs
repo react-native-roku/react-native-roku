@@ -44,6 +44,7 @@ if (group === "tests") {
     "check:package",
     "check:compatibility",
     "check:rn-surface",
+    "check:compat-readme",
     "check:independence",
     "test:navigation",
   ])
