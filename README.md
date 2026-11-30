@@ -1,16 +1,56 @@
 # react-native-roku
 
-A source-distributed React Native-compatible host for Roku SceneGraph
-(RSG 2.0 / Roku SDK 2.19.1). It renders React 19.2.8 through a custom reconciler,
-Yoga layout, native text metrics, and explicit platform adapters. It is not a
-complete React Native implementation. The package follows semantic versioning:
-a stable export does not break within a major version (see
-[API stability](docs/api-stability.md)), and the adapters that have not run on a
-device are listed as experimental.
+Run your React Native app on Roku TVs and streaming players. react-native-roku
+renders React Native components (React 19) to Roku's own SceneGraph nodes, lays
+them out with Yoga and moves remote focus the way tvOS and Android TV do. Your
+code keeps its `react-native` imports; `Platform.OS` is `"roku"`, and a file
+ending in `.roku.tsx` replaces its shared version where Roku needs something
+different.
 
-## Create your first Roku app
+It is not all of React Native: a Roku runs no Android or iOS code, so a library
+with native code needs a Roku version (see [libraries](#libraries)). Version 1.0
+is in release candidates, published as `react-native-roku@next`.
 
-Use Node 24.18.1 and pnpm 11.23.0. The starter includes a counter and a virtualized catalog you can navigate with a remote.
+## Add Roku to your React Native app
+
+You need Node 24 or later (Roku's build tools require it) and a Roku in
+[developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
+root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
+
+```sh
+npx --yes react-native-roku@next add
+npm install
+npm run roku:doctor
+ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=your-password npm run roku:run
+```
+
+`add` writes `roku.config.json` for your `AppRegistry` entry, adds the Roku
+packages and the `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
+scripts, and ignores the build output. It installs nothing and changes nothing
+else. `roku:run` builds the channel, sideloads it and launches it;
+`roku:dev` opens a browser preview that reloads as you edit.
+
+What to expect when you port an app:
+
+- **Focus.** Something is always focused, the remote moves between focusable
+  controls such as `Pressable` and `TextInput`, and closing a screen returns
+  focus to the control that opened it. An app built for tvOS or Android TV
+  ports most easily.
+- **Fonts.** Roku has no system fonts, so list your font files in
+  `roku.config.json`.
+- **Native libraries.** The build names any library with Android or iOS code
+  that has no Roku version, and the file that imports it.
+- **Metro.** With `"bundler": "metro"`, modules load on first use (Metro's
+  inline requires), which keeps a large app's start short; the build warns if
+  your Metro configuration turns that off, as Expo's default does.
+- **Iteration.** The browser preview reloads as you save; the Roku itself needs
+  a build and sideload.
+
+[Getting started](docs/getting-started.md#add-roku-to-an-existing-app) covers
+entries, Expo apps, pnpm and porting react-native-tvos screens. Moving from 0.2
+or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md).
+
+## Start a new Roku app
 
 ```sh
 npx --yes react-native-roku@next init my-roku-app
@@ -20,61 +60,55 @@ pnpm run doctor
 pnpm dev
 ```
 
-Edit `src/App.tsx` in the browser preview. Stop the preview and run `pnpm build` to create `dist/roku-app.zip`, or `pnpm run device` (with `ROKU_HOST` and `ROKU_DEV_PASSWORD` set) to build, sideload and launch it on a Roku in developer mode. Follow the [device setup and sideload guide](docs/getting-started.md).
+The starter has a counter and a virtualized catalog you can navigate with a
+remote. Edit `src/App.tsx` in the browser preview; `pnpm build` creates
+`dist/roku-app.zip`, and `pnpm run device` (with `ROKU_HOST` and
+`ROKU_DEV_PASSWORD` set) builds, sideloads and launches it. See the
+[device setup and sideload guide](docs/getting-started.md).
 
-## Add Roku to an existing React Native app
+## Libraries
 
-Run `add` in the root of a React Native or react-native-tvos app, with npm,
-Yarn, pnpm or Bun:
-
-```sh
-npx --yes react-native-roku@next add
-npm install
-npm run roku:run   # with ROKU_HOST and ROKU_DEV_PASSWORD set
-```
-
-It writes `roku.config.json` for the app's `AppRegistry` entry (or its root
-component), adds the Roku packages and `roku:dev`, `roku:build`, `roku:run` and
-`roku:doctor` scripts, and ignores the build output. It installs nothing and
-changes no existing value. The same source then builds for Roku: `react-native`
-imports resolve to this package, `Platform.OS` is `"roku"` and `Platform.isTV`
-is true, and files ending in `.roku.tsx` (then `.tv.tsx`) replace their shared
-versions. See [existing apps](docs/getting-started.md#add-roku-to-an-existing-app).
-
-Moving an existing app from 0.2 or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md) for the behaviour changes.
-
-## What it supports
-
-The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Device testing so far is on one device, a Roku Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage, text, and Back and exit, including an hour-long, 14,400-input navigation soak with flat memory, HLS and MP4 video, a React Navigation stack, and typing through Roku's keyboard dialog. Audio playback, SVG, Reanimated, Expo Router, safe-area insets and secure storage have only host tests. Lower-tier hardware, longer sessions, and spoken screen-reader output are not yet tested. [Device evidence](docs/compatibility.md#device-evidence) lists what ran and what did not.
-
-Common libraries keep their imports: the Roku build points them at adapters
-built on Roku's own nodes. They include React Navigation (with
-`react-native-screens` and `react-native-gesture-handler`), `react-native-video`,
+JavaScript-only libraries work unchanged. A library with native code calls Java
+or Kotlin on Android and Objective-C or Swift on iOS, and a Roku can run none
+of that, so it works only through an adapter: a Roku version of its JavaScript
+API built on Roku's own nodes, which the build substitutes so your imports stay
+the same. Adapters exist for React Navigation (with `react-native-screens` and
+`react-native-gesture-handler`), `react-native-video`,
 `@react-native-community/netinfo`, `react-native-linear-gradient`,
 `react-native-fast-image`, `@react-native-async-storage/async-storage`,
-`react-native-safe-area-context`, `react-native-svg`, `react-native-reanimated`
-and several Expo modules; the [registry](compatibility/registry.json) lists
-each export's status. A bundled library with Android or iOS code and no adapter
-gets a build warning that names it and the file that imports it. Remote focus
-behaves as on tvOS and Android TV: something is always focused, and closing a
-screen returns focus to the control that opened it.
+`react-native-safe-area-context`, `react-native-svg`, `react-native-reanimated`,
+`react-native-device-info`, `react-native-localize`, `react-native-config` and
+several Expo modules; the [registry](compatibility/registry.json) lists each
+export. Options Roku cannot support fail with an error that says so.
 
-The public `rokuPlugin` from `react-native-roku/build/esbuild` owns platform
-resolution and pinned compatibility transforms. React code can extend
-`react-native-roku/tsconfig`; SDK code uses `createRokuHost` from
-`react-native-roku/sdk-host`. A normal app supplies `src/App.tsx` and `roku.config.json`. The CLI generates
-SDK anchors, Scene/Main files and native helpers under `.roku/`; application
-code keeps ordinary React and supported `react-native` imports. Advanced
-consumers can retain their existing build pipeline through the public host and
-configuration helpers.
+For any other native library, give Roku its own version in a `.roku.tsx` file
+next to the importing file, or point the package at a file of yours with
+`"modules"` in `roku.config.json`. Capabilities Roku does not have, such as a
+camera, Bluetooth, biometrics, push notifications, a web view or GPU drawing
+(Skia), cannot be adapted. [More on libraries](docs/getting-started.md#libraries-with-android-or-ios-code).
 
-Use `pnpm dev` for the Canvas watch/reload preview, `pnpm run doctor` for readiness,
-and `pnpm build` for a finite SDK ZIP build. This development loop reloads the
-page after successful compilation; it does not preserve React state through
-Fast Refresh. `react-native-roku/metro` also supplies a target-scoped resolver
-adapter for existing Metro configurations. The separate Metro lanes cover
-packaged builds, browser reload and browser Fast Refresh. Native device
-updates require another build and sideload.
+## What has been tested
+
+The [compatibility matrix](docs/compatibility.md) lists supported React Native
+APIs and platform differences. Device testing so far is on one device, a Roku
+Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage,
+text, and Back and exit, including an hour-long, 14,400-input navigation soak
+with flat memory, HLS and MP4 video, a React Navigation stack, and typing
+through Roku's keyboard dialog. Audio playback, SVG, Reanimated, Expo Router,
+safe-area insets and secure storage have only host tests. Lower-tier hardware,
+longer sessions and spoken screen-reader output are not yet tested.
+[Device evidence](docs/compatibility.md#device-evidence) lists what ran and what
+did not.
+
+## Existing build pipelines
+
+An app with its own build can keep it: `rokuPlugin` from
+`react-native-roku/build/esbuild` resolves imports for Roku,
+`react-native-roku/metro` supplies `withRoku` for a Metro configuration,
+`createRokuSdkConfiguration` from `react-native-roku/build/project` configures
+the Roku SDK build, and `createRokuHost` from `react-native-roku/sdk-host` owns
+the native host. React code can extend `react-native-roku/tsconfig`. See
+[existing build pipelines and Metro](docs/getting-started.md#existing-build-pipelines-and-metro).
 
 ## Fast focus moves
 
@@ -107,7 +141,7 @@ commands below exist only in that checkout; they are not in your app or in the
 installed package. To build an app, use the commands in
 [getting started](docs/getting-started.md).
 
-In a clone of the repository, use Node 24.18.1 and pnpm 11.23.0:
+In a clone of the repository, use Node 24 (tested with 24.18.1) and pnpm 11.23.0:
 
 ```sh
 pnpm setup:repo
