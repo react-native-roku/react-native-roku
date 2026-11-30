@@ -40,6 +40,17 @@ export const isRokuDeviceHost = (host) =>
   typeof host === "string" &&
   /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)$/.test(host) &&
   !host.includes("..");
+/** True for a request that failed because the device closed the connection. */
+function closedConnection(error) {
+  const cause = error?.cause;
+  return (
+    error?.name === "TypeError" &&
+    (cause?.code === "UND_ERR_SOCKET" ||
+      cause?.code === "ECONNRESET" ||
+      /other side closed/i.test(String(cause?.message)))
+  );
+}
+
 export function createRokuDeviceClient({
   host,
   ecpPort = 8060,
@@ -53,13 +64,24 @@ export function createRokuDeviceClient({
   const origin = `http://${host}:${ecpPort}`,
     installer = `http://${host}:${installerPort}`;
   const request = async (path, { method = "GET", headers, body, base = origin } = {}) => {
-    const result = await fetch(new URL(path, base), {
-      method,
-      headers,
-      body,
-      redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    const send = () =>
+      fetch(new URL(path, base), {
+        method,
+        headers,
+        body,
+        redirect: "error",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    let result;
+    try {
+      result = await send();
+    } catch (error) {
+      // The Roku closes idle keep-alive connections; a query sent on one fails
+      // with "other side closed" before the device saw it. Ask once more. A
+      // POST is not repeated, since the device may have acted on it.
+      if (method !== "GET" || !closedConnection(error)) throw error;
+      result = await send();
+    }
     if (!result.ok) throw Error(`Roku ${method} ${path} returned ${result.status}`);
     return result;
   };

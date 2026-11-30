@@ -220,3 +220,28 @@ test("an unterminated native crash line is retained and redacted when its stream
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("a query the device dropped on a closed connection is asked once more; a key press is not", async () => {
+  const seen = [];
+  const server = createServer((request, response) => {
+    seen.push(request.url);
+    // The Roku closes idle keep-alive connections; the first attempt of each
+    // path finds the connection gone.
+    if (seen.filter((url) => url === request.url).length === 1) {
+      request.socket.destroy();
+      return;
+    }
+    response.end("ok");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const client = createRokuDeviceClient({ host: "127.0.0.1", ecpPort: server.address().port });
+    assert.equal(await client.query("device-info"), "ok");
+    assert.deepEqual(seen, ["/query/device-info", "/query/device-info"]);
+    await assert.rejects(client.keypress("Select"));
+    assert.equal(seen.filter((url) => url === "/keypress/Select").length, 1);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
