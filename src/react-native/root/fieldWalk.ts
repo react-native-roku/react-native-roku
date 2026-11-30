@@ -360,7 +360,10 @@ export function planFields(
       const global = affineBounds(world, rect.width, rect.height);
       const existing = next.get(id) ?? originalPlacements?.get(id);
       if (existing && (!previous || existing.handle !== entry.handle))
-        throw new RokuHostError("C03_VIEW_ID", `Duplicate native view identity ${id}`);
+        throw new RokuHostError(
+          "C03_VIEW_ID",
+          `Duplicate native view identity ${id}: two mounted views have nativeID "${id}". Give each view its own nativeID; it becomes the SceneGraph node's id.`,
+        );
       const accessibility = props?.accessibility;
       if (accessibility && (accessibility.labelledBy.length || accessibility.describedBy.length))
         references.push(id);
