@@ -409,8 +409,10 @@ is laid out, planned or drawn again while it is hidden and unchanged. Showing
 it again unchanged writes nothing to its descendants. Changes made while it
 was hidden are applied when it is shown. It gets no `onLayout` while hidden, and
 reports again only a rectangle that differs from the last one it published.
-Keep the screen's elements memoized so React does not touch them when its
-parent hides them: a screen that React updates is planned again like any other.
+Showing it again unchanged does not lay it out again either: its Yoga nodes
+stay while it is hidden. Keep the screen's elements memoized so React does not
+touch them when its parent hides or shows them: a screen that React updates is
+planned again like any other.
 `react-native-screens` screens and `ScreenStack` hide their inactive screens
 this way.
 

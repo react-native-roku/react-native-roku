@@ -1,0 +1,592 @@
+import { createElement as h, memo, type ReactNode } from "react";
+import { expect, it } from "vitest";
+import { flexLayoutStatistics } from "../layout/flexLayout";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { createNativeRoot } from "./createNativeRoot";
+import { normalizedSnapshot, recordingRasters } from "./incrementalCommit.fixture";
+import { NativeInput } from "./NativeInput";
+import { Pressable, Text, View } from "./primitives";
+import { fieldPlanStatistics } from "./root/fieldWalk";
+
+const textProvider = (scene: RecordingSceneGraph) => ({
+  prepare() {},
+  metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+  fontAsset: () => "fixture:/regular.ttf",
+  preparedFieldFont: () => scene.root,
+  readRetainedFontLineHeight: () => 20,
+});
+
+interface RowsProps {
+  readonly prefix: string;
+  readonly rows: number;
+  readonly label?: string;
+  readonly onLayout?: (event: unknown) => void;
+  /** The index of the focused card: only that card changes. */
+  readonly focus?: number;
+}
+
+interface CardProps {
+  readonly prefix: string;
+  readonly row: number;
+  readonly column: number;
+  readonly label: string;
+  readonly focused: boolean;
+}
+
+/** A bordered tile with a tracked title and a label. Memoized, as a catalog's cards are. */
+const Card = memo(function Card({ prefix, row, column, label, focused }: CardProps) {
+  return h(
+    Pressable,
+    {
+      nativeID: `${prefix}-card-${row}-${column}`,
+      style: {
+        width: 180,
+        height: 200,
+        marginRight: 10,
+        borderWidth: focused ? 4 : 0,
+        borderColor: "#ffffff",
+      },
+    },
+    h(View, { style: { width: 168, height: 120, backgroundColor: "#444444" } }),
+    h(
+      Text,
+      {
+        nativeID: `${prefix}-title-${row}-${column}`,
+        numberOfLines: 1,
+        style: { width: 168, fontSize: 18, letterSpacing: 1 },
+      },
+      `Title ${row} ${column}`,
+    ),
+    h(
+      Text,
+      { nativeID: `${prefix}-label-${row}-${column}`, style: { width: 168 } },
+      `${label} ${row}`,
+    ),
+    // Badges, as a catalog card has: the subtree is large enough to be kept on its own.
+    h(
+      View,
+      { style: { flexDirection: "row", height: 12 } },
+      ...Array.from({ length: 16 }, (_, index) =>
+        h(View, { key: index, style: { width: 12, height: 12, marginRight: 2 } }),
+      ),
+    ),
+  );
+});
+
+/** A screen's worth of cards. Memoized, as a kept screen is, so React does not touch it
+ * unless its props change; a change of `focus` renders it again but not its other cards. */
+const Rows = memo(function Rows({ prefix, rows, label = "Label", onLayout, focus }: RowsProps) {
+  const out: ReactNode[] = [];
+  for (let r = 0; r < rows; r++) {
+    const cards: ReactNode[] = [];
+    for (let c = 0; c < 6; c++)
+      cards.push(
+        h(Card, { key: c, prefix, row: r, column: c, label, focused: focus === r * 6 + c }),
+      );
+    out.push(
+      h(
+        View,
+        {
+          key: r,
+          nativeID: `${prefix}-row-${r}`,
+          style: { flexDirection: "row", height: 220, marginBottom: 8 },
+          ...(r === 0 ? { onLayout } : {}),
+        },
+        ...cards,
+      ),
+    );
+  }
+  return h(View, { nativeID: `${prefix}-rows`, style: { flex: 1 } }, ...out);
+});
+
+interface AppProps {
+  /** The screen is display:none. */
+  readonly hidden: boolean;
+  /** A page above it, as large as the screen. */
+  readonly title?: boolean;
+  readonly rows?: number;
+  readonly label?: string;
+  /** A sibling that is laid out in flow, so the screen's size counts. */
+  readonly sibling?: number;
+  /** The width of the whole screen area. */
+  readonly width?: number;
+  /** A small widget beside the kept screen, to change structure elsewhere. */
+  readonly badge?: boolean;
+  readonly onLayout?: (event: unknown) => void;
+  readonly focus?: number;
+  /** Moves the whole screen area, and with it where a kept screen is. */
+  readonly shift?: number;
+  readonly extraStyle?: Record<string, unknown>;
+}
+
+const app = (props: AppProps) =>
+  h(
+    View,
+    {
+      nativeID: "area",
+      style: {
+        width: props.width ?? 1920,
+        height: 1080,
+        ...(props.shift ? { transform: [{ translateX: props.shift }] } : {}),
+      },
+    },
+    h(
+      View,
+      {
+        nativeID: "home",
+        style: {
+          position: "absolute",
+          left: 0,
+          top: 0,
+          right: 0,
+          bottom: 0,
+          ...(props.hidden ? { display: "none" } : {}),
+          ...props.extraStyle,
+        },
+      },
+      h(Rows, {
+        prefix: "h",
+        rows: props.rows ?? 4,
+        label: props.label,
+        onLayout: props.onLayout,
+        focus: props.focus,
+      }),
+    ),
+    props.sibling ? h(View, { nativeID: "flow", style: { height: props.sibling } }) : null,
+    props.badge ? h(View, { nativeID: "badge", style: { width: 40, height: 40 } }) : null,
+    props.title
+      ? h(
+          View,
+          {
+            nativeID: "titlepage",
+            style: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
+          },
+          h(Rows, { prefix: "t", rows: 4 }),
+        )
+      : null,
+  );
+
+function mount() {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  const rasters = recordingRasters();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 1920, height: 1080 },
+    input,
+    graphics: { effects: true, composedMasks: true },
+    textRaster: rasters.provider,
+    text: textProvider(scene),
+  });
+  const render = async (props: AppProps) => {
+    root.render(app(props));
+    for (let index = 0; index < 4; index++) {
+      await root.whenCommitted();
+      root.flush();
+    }
+  };
+  /** What one render cost: Yoga work, planning, native writes and bitmaps asked for. */
+  const cost = async (props: AppProps) => {
+    const flex = { ...flexLayoutStatistics },
+      plans = { ...fieldPlanStatistics },
+      writes = scene.operations.length,
+      acquired = rasters.acquired;
+    await render(props);
+    return {
+      solves: flexLayoutStatistics.solves - flex.solves,
+      styleWrites: flexLayoutStatistics.styleWrites - flex.styleWrites,
+      measures: flexLayoutStatistics.measures - flex.measures,
+      nodes: flexLayoutStatistics.nodes - flex.nodes,
+      plans: fieldPlanStatistics.plans - plans.plans,
+      visited: fieldPlanStatistics.visited - plans.visited,
+      sparse: fieldPlanStatistics.sparse - plans.sparse,
+      revived: fieldPlanStatistics.revived - plans.revived,
+      mismatched: fieldPlanStatistics.mismatched - plans.mismatched,
+      writes: scene.operations.slice(writes).filter((op) => op.operation === "set").length,
+      acquired: rasters.acquired - acquired,
+    };
+  };
+  const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id)!;
+  const dispose = () => {
+    root.unmount();
+    input.dispose();
+  };
+  return { scene, input, rasters, root, render, cost, node, dispose };
+}
+
+/** What can be seen: a hidden node's descendants keep the fields of when it was shown. */
+function visibleTree(scene: RecordingSceneGraph): unknown {
+  const prune = (node: { fields?: Record<string, unknown>; children?: unknown[] }): unknown => ({
+    ...node,
+    children:
+      node.fields?.visible === false
+        ? []
+        : (node.children ?? []).map((child) => prune(child as never)),
+  });
+  return prune(normalizedSnapshot(scene) as never);
+}
+
+/** The native tree of a screen rendered from scratch. */
+async function fresh(props: AppProps) {
+  const f = mount();
+  try {
+    await f.render(props);
+    return visibleTree(f.scene);
+  } finally {
+    f.dispose();
+  }
+}
+
+/** The size of the screen in nodes, so a cost that does not grow with it can be told. */
+const sizes = [3, 10] as const;
+
+it("reveals an unchanged screen at a cost that does not grow with its size", async () => {
+  const costs = [];
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows });
+      await f.render({ hidden: true, rows, title: true });
+      const back = await f.cost({ hidden: false, rows });
+      const nodes = f.scene.nodes.size;
+      costs.push({ rows, nodes, back });
+      // One style write (the root's display) and one solve; no node of the
+      // screen was made, measured, planned, written or drawn.
+      expect(back.styleWrites, `${rows} rows`).toBeLessThanOrEqual(2);
+      expect(back.nodes).toBe(0);
+      expect(back.measures).toBe(0);
+      expect(back.visited).toBeLessThanOrEqual(4);
+      expect(back.revived).toBeGreaterThanOrEqual(1);
+      expect(back.acquired).toBe(0);
+      expect(back.writes).toBeLessThanOrEqual(2);
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows }));
+    } finally {
+      f.dispose();
+    }
+  }
+  // A screen three times the size costs the same.
+  expect(costs[1].nodes).toBeGreaterThan(costs[0].nodes * 2.5);
+  expect(costs[1].back.visited).toBe(costs[0].back.visited);
+  expect(costs[1].back.styleWrites).toBe(costs[0].back.styleWrites);
+});
+
+it("reveals it while a page above it is removed, without planning the kept screen", async () => {
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows });
+      await f.render({ hidden: true, rows, title: true });
+      const back = await f.cost({ hidden: false, rows });
+      // The removed page costs nothing to plan, and the screen below is applied as it was.
+      expect(back.plans).toBe(1);
+      expect(back.visited).toBeLessThanOrEqual(4);
+      expect(back.styleWrites).toBeLessThanOrEqual(2);
+      expect(back.measures).toBe(0);
+      expect(back.nodes).toBe(0);
+      expect(back.acquired).toBe(0);
+      expect(back.writes).toBeLessThanOrEqual(2);
+      expect(f.scene.nodes.size).toBeGreaterThan(rows * 6 * 4);
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows }));
+    } finally {
+      f.dispose();
+    }
+  }
+});
+
+it("reveals it while an unrelated screen stays: the large page that stays is not planned again", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 8 });
+    await f.render({ hidden: true, rows: 8, title: true });
+    const back = await f.cost({ hidden: false, rows: 8, title: true });
+    // Showing the screen changes its root's display; the page above is clean.
+    expect(back.visited).toBeLessThanOrEqual(6);
+    expect(back.styleWrites).toBeLessThanOrEqual(2);
+    expect(back.measures).toBe(0);
+    expect(back.acquired).toBe(0);
+    expect(back.writes).toBeLessThanOrEqual(2);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 8, title: true }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("does not plan or lay out a large clean part when something small changes elsewhere", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 8 });
+    const added = await f.cost({ hidden: false, rows: 8, badge: true });
+    // A structural change next to a screen of several hundred nodes.
+    expect(f.scene.nodes.size).toBeGreaterThan(240);
+    expect(added.visited).toBeLessThanOrEqual(8);
+    expect(added.measures).toBe(0);
+    expect(added.nodes).toBe(1);
+    expect(added.acquired).toBe(0);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 8, badge: true }));
+    const removed = await f.cost({ hidden: false, rows: 8 });
+    expect(removed.visited).toBeLessThanOrEqual(8);
+    expect(removed.measures).toBe(0);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 8 }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("lays out and plans what changed while the screen was hidden, as a fresh render does", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 4 });
+    await f.render({ hidden: true, rows: 4, title: true });
+    // Text, then structure, change under the hidden root.
+    await f.render({ hidden: true, rows: 4, title: true, label: "Changed" });
+    await f.render({ hidden: true, rows: 5, title: true, label: "Changed" });
+    await f.render({ hidden: false, rows: 5, label: "Changed" });
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 5, label: "Changed" }));
+    // And once more unchanged: hidden, then shown again at no cost.
+    await f.render({ hidden: true, rows: 5, label: "Changed", title: true });
+    const back = await f.cost({ hidden: false, rows: 5, label: "Changed" });
+    expect(back.measures).toBe(0);
+    expect(back.visited).toBeLessThanOrEqual(4);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 5, label: "Changed" }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("lays out a screen whose area was resized while it was hidden at the new size", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 4 });
+    await f.render({ hidden: true, rows: 4, title: true });
+    await f.render({ hidden: true, rows: 4, title: true, width: 1500 });
+    await f.render({ hidden: false, rows: 4, width: 1500 });
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, width: 1500 }));
+    // The root's own style changed while hidden.
+    await f.render({ hidden: true, rows: 4, title: true, width: 1500 });
+    await f.render({ hidden: true, rows: 4, title: true, width: 1500, extraStyle: { left: 100 } });
+    await f.render({ hidden: false, rows: 4, width: 1500, extraStyle: { left: 100 } });
+    expect(visibleTree(f.scene)).toEqual(
+      await fresh({ hidden: false, rows: 4, width: 1500, extraStyle: { left: 100 } }),
+    );
+    // A change of the root's size style that a kept plan cannot cover.
+    await f.render({ hidden: true, rows: 4, extraStyle: { left: 100 }, width: 1500 });
+    await f.render({
+      hidden: false,
+      rows: 4,
+      width: 1500,
+      extraStyle: { left: 100, paddingLeft: 30 },
+    });
+    expect(visibleTree(f.scene)).toEqual(
+      await fresh({
+        hidden: false,
+        rows: 4,
+        width: 1500,
+        extraStyle: { left: 100, paddingLeft: 30 },
+      }),
+    );
+  } finally {
+    f.dispose();
+  }
+});
+
+it("moves a shown screen's siblings as if it were display:none while it is hidden", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 4, sibling: 30 });
+    await f.render({ hidden: true, rows: 4, sibling: 30, title: true });
+    const kept = ["area", "flow"].map((id) => ({ ...f.node(id).fields }));
+    await f.render({ hidden: true, rows: 4, sibling: 30 });
+    expect(["area", "flow"].map((id) => ({ ...f.node(id).fields }))).toEqual(kept);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: true, rows: 4, sibling: 30 }));
+    await f.render({ hidden: false, rows: 4, sibling: 30 });
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, sibling: 30 }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps a screen hidden inside a hidden screen, and shows each unchanged", async () => {
+  const fill = { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 } as const;
+  // Elements made once, as a kept screen's are: React leaves them alone unless they change.
+  const rowsA = h(Rows, { prefix: "a", rows: 3 });
+  const rowsB = h(Rows, { prefix: "b", rows: 3, label: "Inner" });
+  const inners = [false, true].map((hidden) =>
+    h(
+      View,
+      { nativeID: "inner", style: { ...fill, ...(hidden ? { display: "none" } : {}) } },
+      rowsB,
+    ),
+  );
+  const outerStyles = [false, true].map((hidden) => ({
+    ...fill,
+    ...(hidden ? { display: "none" } : {}),
+  }));
+  const areaStyle = { width: 1920, height: 1080 };
+  const extraNode = h(View, { nativeID: "x", style: { width: 5, height: 5 } });
+  const nested = (outerHidden: boolean, innerHidden: boolean, extra = false) =>
+    h(
+      View,
+      { nativeID: "area", style: areaStyle },
+      h(
+        View,
+        { nativeID: "outer", style: outerStyles[Number(outerHidden)] },
+        rowsA,
+        inners[Number(innerHidden)],
+      ),
+      extra ? extraNode : null,
+    );
+  const f = mount();
+  const render = async (element: ReactNode) => {
+    f.root.render(element);
+    for (let index = 0; index < 4; index++) {
+      await f.root.whenCommitted();
+      f.root.flush();
+    }
+  };
+  const snapshotOf = async (element: ReactNode) => {
+    const g = mount();
+    try {
+      g.root.render(element);
+      for (let index = 0; index < 4; index++) {
+        await g.root.whenCommitted();
+        g.root.flush();
+      }
+      return visibleTree(g.scene);
+    } finally {
+      g.dispose();
+    }
+  };
+  try {
+    await render(nested(false, false));
+    await render(nested(false, true));
+    expect(visibleTree(f.scene)).toEqual(await snapshotOf(nested(false, true)));
+    await render(nested(true, true));
+    expect(visibleTree(f.scene)).toEqual(await snapshotOf(nested(true, true)));
+    // The inner screen stays hidden when the outer one is shown.
+    const flex = { ...flexLayoutStatistics };
+    await render(nested(false, true, true));
+    expect(flexLayoutStatistics.measures - flex.measures).toBe(0);
+    expect(visibleTree(f.scene)).toEqual(await snapshotOf(nested(false, true, true)));
+    await render(nested(false, false, true));
+    expect(visibleTree(f.scene)).toEqual(await snapshotOf(nested(false, false, true)));
+    await render(nested(true, false, true));
+    expect(visibleTree(f.scene)).toEqual(await snapshotOf(nested(true, false, true)));
+    await render(nested(false, false));
+    expect(visibleTree(f.scene)).toEqual(await snapshotOf(nested(false, false)));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("reports layout only while shown, and a revealed unchanged screen only if its rectangle differs", async () => {
+  const f = mount();
+  const reported: number[] = [];
+  const onLayout = (event: unknown) =>
+    reported.push(
+      (event as { nativeEvent: { layout: { width: number } } }).nativeEvent.layout.width,
+    );
+  try {
+    await f.render({ hidden: false, rows: 3, onLayout });
+    expect(reported).toEqual([reported[0]]);
+    const shown = reported.length;
+    await f.render({ hidden: true, rows: 3, onLayout, title: true });
+    await f.render({ hidden: false, rows: 3, onLayout });
+    // Told nothing: the rectangle is the one it last published.
+    expect(reported.length).toBe(shown);
+    // Resized while hidden: told when it is shown.
+    await f.render({ hidden: true, rows: 3, onLayout, title: true });
+    await f.render({ hidden: true, rows: 3, onLayout, title: true, width: 1500 });
+    expect(reported.length).toBe(shown);
+    await f.render({ hidden: false, rows: 3, onLayout, width: 1500 });
+    expect(reported.length).toBe(shown + 1);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps later changes inside a revealed screen local to what changed", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 6 });
+    await f.render({ hidden: true, rows: 6, title: true });
+    await f.render({ hidden: false, rows: 6 });
+    // A change inside the screen after it was revealed: planned from the retained walk,
+    // with the screen's own Yoga nodes, not a layout of all of it again.
+    const changed = await f.cost({ hidden: false, rows: 6, label: "Changed" });
+    expect(changed.sparse).toBe(1);
+    expect(changed.nodes).toBe(0);
+    // The changed labels and what plans with them, not the 250 nodes of the screen.
+    expect(changed.visited).toBeLessThanOrEqual(120);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, label: "Changed" }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("lays a kept screen out again when its area is resized while it stays shown", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 6 });
+    // The screen's own elements did not change, but the room it is laid out in did.
+    const resized = await f.cost({ hidden: false, rows: 6, width: 1500 });
+    // Planned again without the kept plan, once; no endless attempts.
+    expect(resized.plans).toBeLessThanOrEqual(3);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, width: 1500 }));
+    // And back: the kept plan of the wider screen is not applied to the narrower one.
+    await f.render({ hidden: false, rows: 6, width: 1920 });
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, width: 1920 }));
+    // A second resize is as local as the first commit after it.
+    await f.render({ hidden: false, rows: 6, width: 1920, badge: true });
+    expect(visibleTree(f.scene)).toEqual(
+      await fresh({ hidden: false, rows: 6, width: 1920, badge: true }),
+    );
+  } finally {
+    f.dispose();
+  }
+});
+
+it("plans a kept screen in full when it comes back somewhere else, and equals a fresh render", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 4 });
+    await f.render({ hidden: true, rows: 4, title: true });
+    // The area moved while the screen was hidden: what was kept is at the wrong place.
+    const back = await f.cost({ hidden: false, rows: 4, shift: 12 });
+    expect(back.mismatched).toBeGreaterThanOrEqual(1);
+    expect(back.plans).toBeLessThanOrEqual(3);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, shift: 12 }));
+    // Kept again from the new plan: the next reveal costs nothing.
+    await f.render({ hidden: true, rows: 4, title: true, shift: 12 });
+    const again = await f.cost({ hidden: false, rows: 4, shift: 12 });
+    expect(again.mismatched).toBe(0);
+    expect(again.revived).toBeGreaterThanOrEqual(1);
+    expect(again.measures).toBe(0);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, shift: 12 }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("reveals a kept screen while one card changes, planning that card and not the screen", async () => {
+  const costs = [];
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows, focus: 1 });
+      await f.render({ hidden: true, rows, focus: 1, title: true });
+      // Back: the screen is uncovered and focus returns to another card in the same commit.
+      const back = await f.cost({ hidden: false, rows, focus: 8 });
+      costs.push(back);
+      // The two cards that changed measure their two texts each; no other card does.
+      expect(back.measures).toBeLessThanOrEqual(4);
+      // Every other card, however many, is applied as it was.
+      expect(back.revived).toBe(rows * 6 - 2);
+      expect(back.acquired).toBeLessThanOrEqual(2);
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 8 }));
+    } finally {
+      f.dispose();
+    }
+  }
+  // Seven more rows add each row and its six card roots to walk, not the cards' contents.
+  expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(8 * (sizes[1] - sizes[0]));
+  expect(costs[1].nodes).toBe(costs[0].nodes);
+});

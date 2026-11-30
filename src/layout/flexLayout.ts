@@ -18,6 +18,15 @@ export interface LayoutInput {
   readonly key?: object;
   /** Extra values that text measurement depends on, such as line limits or inline runs. */
   readonly measureKey?: unknown;
+  /**
+   * The children are exactly as in the last layout, and are not supplied: the
+   * tree keeps their nodes and cached results. While the node is display:none
+   * its children are detached from Yoga, so that Yoga does not zero them and
+   * lose their results; they are attached again when it is shown. A node that
+   * has no children to keep in the tree is reported in
+   * {@link FlexLayoutTree.missingRetained} and laid out as a leaf.
+   */
+  readonly retained?: boolean;
 }
 export interface LayoutRect {
   readonly x: number;
@@ -309,6 +318,12 @@ interface LayoutRecord {
   /** Yoga children of `node`. */
   direct: LayoutRecord[];
   parent?: LayoutRecord;
+  /** The children are detached from Yoga while the node is hidden and retained. */
+  frozen: boolean;
+  /** Every descendant, and those attached to Yoga below nodes that are not frozen. */
+  family?: { readonly all: readonly LayoutRecord[]; readonly attached: readonly LayoutRecord[] };
+  /** Pass in which a retained node's calculation listed this record in the layout order. */
+  listed: number;
   measuring: boolean;
   /** Yoga called the measure function since the node was last marked dirty. */
   measured: boolean;
@@ -352,6 +367,8 @@ export class FlexLayoutTree {
   private percentPrefix?: number[];
   /** Something changed that cannot be attributed to records: lay out from the root. */
   private full = true;
+  /** Retained inputs of the last {@link layout} that had no children to keep. */
+  missingRetained: LayoutInput[] = [];
 
   constructor() {
     this.config.setPointScaleFactor(0);
@@ -431,6 +448,7 @@ export class FlexLayoutTree {
     try {
       this.pass++;
       this.order = [];
+      this.missingRetained = [];
       this.measure = measureText;
       // Inherited Object.prototype fields can change any style lookup without
       // changing an own property. Rewrite every style; Yoga ignores equal ones.
@@ -449,7 +467,8 @@ export class FlexLayoutTree {
       this.indexOrder();
       if (this.changed) this.calculate(viewport);
       const result = new Map<LayoutInput, LayoutRect>();
-      for (const record of this.order) result.set(record.input, record.rect!);
+      for (const record of this.order)
+        if (record.listed !== this.pass) result.set(record.input, record.rect!);
       return result;
     } catch (error) {
       // A rejected style or measurement can leave Yoga half updated.
@@ -495,6 +514,8 @@ export class FlexLayoutTree {
         end: 0,
         hidden: false,
         direct: [],
+        frozen: false,
+        listed: 0,
         measuring: false,
         measured: false,
       };
@@ -517,6 +538,13 @@ export class FlexLayoutTree {
     )
       this.writeStyle(record, style, viewport);
 
+    if (input.retained && input.text == null) {
+      if (record.direct.length && !record.measuring) {
+        this.keep(record, style.display === "none");
+        return record;
+      }
+      this.missingRetained.push(input);
+    }
     if (input.text != null) {
       if (input.children.length)
         throw new RokuHostError(
@@ -536,11 +564,49 @@ export class FlexLayoutTree {
       record.measureInputs = undefined;
       this.mark(record, true);
     }
+    if (record.frozen) this.thaw(record);
+    record.family = undefined;
     this.setChildren(
       record,
       input.children.map((child) => this.visit(child, undefined, polluted, remeasure)),
     );
     return record;
+  }
+
+  /**
+   * Keep a retained node's descendants as they are. Hidden, the node's children
+   * leave Yoga, which would otherwise zero them and drop their results; shown,
+   * they come back and the descendants join the layout order.
+   */
+  private keep(record: LayoutRecord, hidden: boolean): void {
+    const family = (record.family ??= describeFamily(record));
+    if (hidden && !record.frozen) this.freeze(record);
+    else if (!hidden && record.frozen) this.thaw(record);
+    for (const descendant of family.all) descendant.seen = this.pass;
+    if (hidden) return;
+    for (const descendant of family.attached) {
+      descendant.listed = this.pass;
+      this.order.push(descendant);
+    }
+  }
+
+  private freeze(record: LayoutRecord): void {
+    for (const child of record.direct)
+      if (child.parent === record) {
+        record.node.removeChild(child.node);
+        child.parent = undefined;
+      }
+    record.frozen = true;
+    this.mark(record, false);
+  }
+
+  private thaw(record: LayoutRecord): void {
+    record.direct.forEach((child, index) => {
+      record.node.insertChild(child.node, index);
+      child.parent = record;
+    });
+    record.frozen = false;
+    this.mark(record, false);
   }
 
   /** Build a record's complete Yoga style on the reset scratch node. */
@@ -1043,6 +1109,22 @@ export class FlexLayoutTree {
     this.buildStyle(record.input.style, record.viewport);
     record.node.copyStyle(this.scratch);
   }
+}
+
+/** The records below a retained one, depth first. A frozen record's own children are
+ * not attached to Yoga, so they are not in the layout order. */
+function describeFamily(root: LayoutRecord): NonNullable<LayoutRecord["family"]> {
+  const all: LayoutRecord[] = [],
+    attached: LayoutRecord[] = [];
+  const visit = (record: LayoutRecord, inOrder: boolean) => {
+    for (const child of record.direct) {
+      all.push(child);
+      if (inOrder) attached.push(child);
+      visit(child, inOrder && !child.frozen);
+    }
+  };
+  visit(root, true);
+  return { all, attached };
 }
 
 /** Whether the node's style sets a margin on any edge. */

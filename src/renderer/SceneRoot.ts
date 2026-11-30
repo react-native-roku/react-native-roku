@@ -61,6 +61,22 @@ interface PreparedSceneRootOptions extends SceneRootOptions {
 
 const stableGeometry = new WeakMap<PreparedFields, Map<SceneTreeElement, SceneFields> | null>();
 const generatedFields = new WeakSet<SceneFields>();
+const keptSubtrees = new WeakMap<
+  PreparedFields,
+  ReadonlyMap<SceneTreeElement, readonly SceneTreeElement[]>
+>();
+
+/**
+ * Only the native layout owner can attest that, below each given root, every
+ * element's planned fields are the ones already applied and nothing else about
+ * it changed: the commit then leaves those descendants alone.
+ */
+export function reuseKeptSubtrees(
+  fields: PreparedFields,
+  below: ReadonlyMap<SceneTreeElement, readonly SceneTreeElement[]>,
+): void {
+  keptSubtrees.set(fields, below);
+}
 
 /** Only the native layout owner can attest that it reused the committed geometry. */
 export function reuseSceneGeometry(
@@ -352,13 +368,25 @@ export function currentMutationStamp(): number {
  * its children.
  */
 export function subtreeUnchangedSince(root: SceneTreeElement, stamp: number, self = true): boolean {
+  return unchangedSubtreeSize(root, stamp, self) >= 0;
+}
+
+/**
+ * The number of elements below the root when none of the subtree has been
+ * mutated since `stamp` (see {@link subtreeUnchangedSince}), otherwise -1.
+ */
+export function unchangedSubtreeSize(root: SceneTreeElement, stamp: number, self = true): number {
+  let count = 0;
   const walk = (node: ElementNode, own: boolean): boolean => {
     if ((own && node.touched > stamp) || node.reshaped > stamp) return false;
     for (const child of node.children)
-      if (child.kind === "element" && !walk(child, true)) return false;
+      if (child.kind === "element") {
+        count++;
+        if (!walk(child, true)) return false;
+      }
     return true;
   };
-  return walk(root as unknown as ElementNode, self);
+  return walk(root as unknown as ElementNode, self) ? count : -1;
 }
 
 function insert(parent: ElementNode | RootState, child: HostChild, before?: HostChild): void {
@@ -588,6 +616,7 @@ function commitTree(
   root: RootState,
   prepared: ReadonlyMap<SceneTreeElement, SceneFields> = new Map(),
   inlineTextLines?: SceneRootOptions["inlineTextLines"],
+  kept?: ReadonlyMap<SceneTreeElement, readonly SceneTreeElement[]>,
 ): void {
   const { port } = root;
   const realized = new Map<ElementNode, SceneNodeRef>(),
@@ -608,6 +637,25 @@ function commitTree(
         }
     };
     allocate(root);
+    /** Carry the last commit's nodes below a kept root over, with no write to any of them. */
+    const adopt = (ref: SceneNodeRef, below: readonly SceneTreeElement[]) => {
+      // A held focus preview rewrites fields of nodes it covers.
+      if (root.focusPresentation) return false;
+      for (const node of below)
+        if (!root.realized.has(node as ElementNode) || !root.parents.has(node as ElementNode))
+          return false;
+      for (const node of below) {
+        const element = node as ElementNode;
+        const nodeRef = root.realized.get(element)!;
+        realized.set(element, nodeRef);
+        parents.set(element, root.parents.get(element)!);
+        const order = root.orders.get(nodeRef);
+        if (order) orders.set(nodeRef, order);
+      }
+      const own = root.orders.get(ref);
+      if (own) orders.set(ref, own);
+      return true;
+    };
     const visit = (parent: Parent, parentRef: SceneNodeRef) => {
       const children = parent.children
         .filter((child): child is ElementNode => child.kind === "element")
@@ -654,8 +702,10 @@ function commitTree(
           child.type !== "label" &&
           child.type !== "multiStyleLabel" &&
           !child.props.layout?.textRaster
-        )
-          visit(child, ref);
+        ) {
+          const below = kept?.get(child as SceneTreeElement);
+          if (!below || !adopt(ref, below)) visit(child, ref);
+        }
         applyActivationFields(port, child, ref, fields);
       }
       // Reparent/reorder live nodes before removing obsolete ancestors.
@@ -981,7 +1031,7 @@ export function createPreparedSceneRoot(
         ) {
           const complete = base ? new Map(base) : undefined;
           if (complete) for (const [node, next] of fields) complete.set(node, next);
-          commitTree(state, complete ?? fields, options.inlineTextLines);
+          commitTree(state, complete ?? fields, options.inlineTextLines, keptSubtrees.get(fields));
         }
         if (base) {
           if (generation !== state.generation) return;

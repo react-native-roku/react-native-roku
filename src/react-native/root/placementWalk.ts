@@ -62,6 +62,16 @@ export interface PreservedSubtree {
   readonly callbacks: readonly LayoutDelivery[];
   /** The root's own placement when the subtree was planned visible. */
   readonly root: NativePlacement;
+  /** The root's solved rectangle, committed props and inherited context at that plan. */
+  readonly rootRect: LayoutRect;
+  readonly rootStyle?: LayoutStyleSnapshot;
+  readonly rootContext: PlacementAncestor;
+  /** Line heights of the fonts the plan was made with. */
+  readonly fonts: ReadonlyMap<SceneNodeRef, number>;
+  /** The mutation stamp the plan was made at: nothing below the root changed since. */
+  readonly plannedAt: number;
+  /** The root is hidden in the walk that carries this: its descendants are not laid out. */
+  readonly hidden: boolean;
 }
 
 export interface PlacementWalk {

@@ -40,8 +40,17 @@
   stacks keep the screens under the top one cheaply when their elements are
   memoized. A covered screen gets no `onLayout`: it is not told that it
   collapsed, and when shown it reports only a rectangle that differs from the
-  last one it published. The layout of a subtree that is shown again is still
-  solved again by Yoga.
+  last one it published.
+- A `display: "none"` subtree that is shown again unchanged is not laid out
+  again. While it is hidden, Yoga keeps its nodes and their results (its root's
+  children leave Yoga, so Yoga does not zero them), and showing it writes the
+  root's display and solves from there; no descendant is written, measured,
+  planned or drawn. The same holds for any large subtree that did not change in
+  a commit that changed something else (a sibling page removed, another screen
+  shown): it is applied from the last plan instead of being planned again, so
+  the cost follows what changed, not the size of the tree. If the root's size,
+  place or inherited state came out differently, or Yoga had nothing to keep,
+  the pass is made again without the kept plan and equals a fresh render.
 - A text bitmap or mask that stopped showing no longer sends `null` for its
   `uri`, `loadDisplayMode`, `maskUri`, `maskSize`, `maskOffset` or `text`,
   which the device rejects as `Transaction error TypeMismatch ... propName=uri`;

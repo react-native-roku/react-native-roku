@@ -5,6 +5,7 @@ import { PreparedFieldCache } from "../layout/preparedFields";
 import {
   createPreparedSceneRoot,
   forgetAppliedFields,
+  reuseKeptSubtrees,
   reuseSceneGeometry,
   tryUpdateCommittedOpacity,
   type SceneRoot,
@@ -22,6 +23,7 @@ import { dispatchNativeFocus } from "./focusEvents";
 import { createImageProbe, registerImageProbe } from "./imageProbe";
 import { RetryableCleanup } from "./root/disposal";
 import { applyRetainedWalk, planFields, type FieldPlan } from "./root/fieldWalk";
+import { KeptSubtreeMismatch } from "./root/keptSubtree";
 import { createFocusRequests } from "./root/focusRequests";
 import { LayoutPass } from "./root/layoutPass";
 import { NativeOverrides } from "./root/nativeOverrides";
@@ -249,6 +251,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     reactCommit: boolean | undefined,
     changes: ReadonlySet<SceneTreeElement> | undefined,
     mayRecoverFont = true,
+    /** Kept subtrees that did not apply: this preparation lays them out in full. */
+    unkeep: ReadonlySet<SceneTreeElement> = new Set(),
   ): PreparedFields | Promise<PreparedFields> {
     const pass = rasters.begin(tree, () => lifetime.retired);
     const fail = (error: unknown): PreparedFields | Promise<PreparedFields> => {
@@ -263,7 +267,22 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       } catch {
         // The retry below replaces this failure.
       }
-      return prepareFields(tree, reactCommit, changes, false);
+      return prepareFields(tree, reactCommit, changes, false, unkeep);
+    };
+    /** Prepare the tree again without the kept subtrees that did not apply. */
+    const without = (roots: readonly SceneTreeElement[]) => {
+      try {
+        pass.fail(new Error("A kept subtree did not apply"));
+      } catch {
+        // The preparation below replaces this one.
+      }
+      return prepareFields(
+        tree,
+        reactCommit,
+        changes,
+        mayRecoverFont,
+        new Set([...unkeep, ...roots]),
+      );
     };
     const traced = traceFirstCommit;
     traceFirstCommit = false;
@@ -272,11 +291,19 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       if (traced) startupMark("commit-preparations-ready");
       const solved = layout.solve();
       if (traced) startupMark("commit-layout-solved");
-      const plan = planFields(fieldContext, tree, solved, changes, pass);
+      if (solved.unkept.size) return without([...solved.unkept]);
+      let plan: ReturnType<typeof planFields>;
+      try {
+        plan = planFields(fieldContext, tree, solved, changes, pass);
+      } catch (error) {
+        if (error instanceof KeptSubtreeMismatch) return without(error.roots);
+        throw error;
+      }
       if (traced) startupMark(`commit-fields-planned-${plan.rasters.length}-rasters`);
       plans.set(tree, plan);
       const reuse = () => {
         if (plan.stableGeometry) reuseSceneGeometry(plan.fields, plan.fieldBase);
+        else if (plan.kept.size) reuseKeptSubtrees(plan.fields, plan.kept);
         return plan.fields;
       };
       // Bitmaps complete the planned fields of the nodes they belong to.
@@ -285,7 +312,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     let layout: LayoutPass;
     try {
       if (traced) startupMark("commit-prepare-start");
-      layout = new LayoutPass(layoutContext, tree, reactCommit, changes);
+      layout = new LayoutPass(layoutContext, tree, reactCommit, changes, unkeep);
       const { preparations } = layout;
       if (traced) startupMark(`commit-preparations-${preparations.length}`);
       const prepared = preparations.length ? Promise.all(preparations).then(finish) : finish();

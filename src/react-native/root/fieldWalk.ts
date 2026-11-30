@@ -39,8 +39,10 @@ import {
   type LayoutDelivery,
   type PlacementWalk,
   type PreservedSubtree,
+  type RetainedPlacement,
 } from "./placementWalk";
 import { acquireMask, acquireTextRaster, type RasterPass } from "./textRasters";
+import { KeptSubtreeMismatch } from "./keptSubtree";
 
 export interface FieldContext {
   readonly options: NativeRootOptions;
@@ -65,6 +67,8 @@ export const fieldPlanStatistics = {
   preserved: 0,
   /** Shown subtrees that applied the plan they kept while hidden. */
   revived: 0,
+  /** Passes made again because a kept subtree came out in a different place. */
+  mismatched: 0,
 };
 
 const sameWorld = (a: Affine | undefined, b: Affine | undefined) =>
@@ -106,6 +110,8 @@ export interface FieldPlan {
   readonly walk?: PlacementWalk;
   /** The commit keeps the committed native tree's structure and order. */
   readonly stableGeometry: boolean;
+  /** The elements below each kept root, which this commit applies as they were. */
+  readonly kept: ReadonlyMap<SceneTreeElement, readonly SceneTreeElement[]>;
 }
 
 /**
@@ -124,10 +130,10 @@ export function planFields(
   const { options, committed, overrides, preparedFields, inlineLines } = context;
   fieldPlanStatistics.plans++;
   const { previous, incremental, canRetainWalk, entries, inputs, styleFor } = layout;
-  const { hiddenRoots, reviving } = layout;
+  const { kept: keptRoots } = layout;
   // Kept subtrees add their own rectangles to the walk's.
   const rectangles: Map<SceneTreeElement, LayoutRect> =
-    hiddenRoots.size > 0
+    keptRoots.size > 0
       ? new Map(layout.rectangles)
       : (layout.rectangles as Map<SceneTreeElement, LayoutRect>);
   const prepareNode = preparedFields.begin(options.text);
@@ -254,90 +260,21 @@ export function planFields(
     for (const child of entry.children)
       if (child.kind === "element") relocate(child, world, childMaskRoot);
   };
-  /** Hidden subtrees whose plan this walk keeps, for the next one. */
+  /** Subtrees whose plan this walk keeps, for the next one. */
   const preservedNext = new Map<SceneTreeElement, PreservedSubtree>();
   const keptSnapshots = new Map<SceneTreeElement, ReturnType<typeof snapshotOf>>();
-  const elementsBelow = (root: SceneTreeElement) => {
-    const found: SceneTreeElement[] = [];
-    const collect = (node: SceneTreeElement) => {
-      for (const child of node.children)
-        if (child.kind === "element") {
-          found.push(child);
-          collect(child);
-        }
-    };
-    collect(root);
-    return found;
-  };
-  /** The visible plan of everything below `root`, from the committed walk; undefined
-   * when any of it is missing, or something in it relates to the rest of the screen. */
-  const preserve = (root: SceneTreeElement): PreservedSubtree | undefined => {
-    const walked = committed.walk;
-    const rootId = root.props.layout?.id;
-    const rootPlacement = typeof rootId === "string" ? committed.placements.get(rootId) : undefined;
-    if (!walked || !rootPlacement || rootPlacement.handle !== root.handle) return undefined;
-    const elements = elementsBelow(root);
-    const kept = {
-      fields: new Map<SceneTreeElement, SceneFields>(),
-      bases: new Map<SceneTreeElement, SceneFields>(),
-      rectangles: new Map<SceneTreeElement, LayoutRect>(),
-      snapshots: new Map<SceneTreeElement, ReturnType<typeof snapshotOf>>(),
-      labels: new Map<SceneTreeElement, string>(),
-      placements: new Map<string, NativePlacement>(),
-      hiddenPlacements: new Map<string, NativePlacement>(),
-      callbacks: [] as LayoutDelivery[],
-    };
-    for (const element of elements) {
-      const nativeFields = walked.fields.get(element),
-        base = walked.bases.get(element),
-        rect = walked.rectangles.get(element),
-        snapshot = walked.snapshots.get(element);
-      if (!nativeFields || !base || !rect || !snapshot) return undefined;
-      kept.fields.set(element, nativeFields);
-      kept.bases.set(element, base);
-      kept.rectangles.set(element, rect);
-      kept.snapshots.set(element, snapshot);
-      const label = walked.contentLabels.get(element);
-      if (label !== undefined) kept.labels.set(element, label);
-      const id = element.props.layout?.id;
-      if (typeof id !== "string") continue;
-      const placement = committed.placements.get(id);
-      const accessibility = placement?.accessibility;
-      if (
-        !placement ||
-        placement.handle !== element.handle ||
-        // Relations and a modal scope reach across the screen.
-        accessibility?.modal ||
-        accessibility?.labelledBy.length ||
-        accessibility?.describedBy.length
-      )
-        return undefined;
-      kept.placements.set(id, placement);
-      kept.hiddenPlacements.set(id, {
-        ...placement,
-        visible: false,
-        focusable: placement.focusable === undefined ? undefined : false,
-        accessibilityHidden: true,
-      });
-      const callback = element.props.layout?.onLayout;
-      if (typeof callback === "function")
-        kept.callbacks.push({
-          id,
-          rect: placement.local,
-          callback: callback as (e: unknown) => void,
-        });
-    }
-    return { elements, ...kept, root: rootPlacement };
-  };
+  const mismatched: SceneTreeElement[] = [];
   /** Put a kept subtree's plan into this walk, below a root that is not walked further. */
   const apply = (root: SceneTreeElement, kept: PreservedSubtree, hidden: boolean) => {
     for (const element of kept.elements) {
       fields.set(element, kept.fields.get(element)!);
-      bases.set(element, kept.bases.get(element)!);
+      const base = kept.bases.get(element);
+      if (base) bases.set(element, base);
       const label = kept.labels.get(element);
       if (label !== undefined) contentLabels?.set(element, label);
-      if (hidden) {
-        rectangles.set(element, kept.rectangles.get(element)!);
+      const rect = kept.rectangles.get(element);
+      if (rect) {
+        rectangles.set(element, rect);
         keptSnapshots.set(element, kept.snapshots.get(element)!);
       }
       pass.keep(element);
@@ -345,34 +282,35 @@ export function planFields(
     for (const [id, placement] of hidden ? kept.hiddenPlacements : kept.placements)
       next.set(id, placement);
     if (!hidden) for (const delivery of kept.callbacks) callbacks.push(delivery);
-    if (hidden) preservedNext.set(root, kept);
+    preservedNext.set(root, kept.hidden === hidden ? kept : { ...kept, hidden });
+    if (hidden) fieldPlanStatistics.preserved++;
+    else fieldPlanStatistics.revived++;
   };
-  /** A hidden root keeps the plan of everything below it, planning none of it. */
-  const keepHidden = (root: SceneTreeElement): boolean => {
-    const kept = committed.walk?.preserved?.get(root) ?? preserve(root);
-    if (!kept) return false;
-    apply(root, kept, true);
-    fieldPlanStatistics.preserved++;
-    return true;
-  };
-  /** A shown root applies the plan it kept while hidden when nothing came out differently. */
-  const reviveShown = (root: SceneTreeElement, placement: NativePlacement | undefined): boolean => {
-    const kept = committed.walk?.preserved?.get(root);
-    if (!kept || !placement) return false;
+  /**
+   * Whether a root shown again sits where its kept plan was made, with the same
+   * geometry and the same inherited state: then everything below it is as it was.
+   */
+  const fitsKept = (
+    root: SceneTreeElement,
+    kept: PreservedSubtree,
+    placement: NativePlacement | undefined,
+  ) => {
     const before = kept.root;
-    if (
-      !sameRect(before.local, placement.local) ||
-      before.parentID !== placement.parentID ||
-      before.accessibilityHidden !== placement.accessibilityHidden ||
-      before.pointerEvents !== placement.pointerEvents ||
-      !sameWorld(before.world, placement.world)
-    )
-      return false;
-    for (const element of kept.elements)
-      if (!sameRect(kept.rectangles.get(element), rectangles.get(element)!)) return false;
-    apply(root, kept, false);
-    fieldPlanStatistics.revived++;
-    return true;
+    const props = root.props.layout;
+    const context = kept.rootContext;
+    return (
+      !!placement &&
+      sameRect(kept.rootRect, rectangles.get(root)!) &&
+      sameRect(before.local, placement.local) &&
+      before.parentID === placement.parentID &&
+      before.accessibilityHidden === placement.accessibilityHidden &&
+      before.pointerEvents === placement.pointerEvents &&
+      sameWorld(before.world, placement.world) &&
+      Object.is(context.pointerEvents, props?.pointerEvents) &&
+      Object.is(context.importance, props?.importantForAccessibility) &&
+      Object.is(context.accessibilityElementsHidden, props?.accessibilityElementsHidden) &&
+      Object.is(context.accessible, props?.accessible)
+    );
   };
   const walk = (
     entry: SceneTreeElement,
@@ -388,8 +326,12 @@ export function planFields(
     maskRoot?: Affine,
   ) => {
     if (visited && !visited.has(entry)) {
-      if (hiddenRoots.has(entry)) keepHidden(entry);
-      else if (scrolled) relocate(entry, parentWorld, maskRoot);
+      const kept = keptRoots.get(entry);
+      if (kept) {
+        const visibleHere =
+          parentVisible && entry.hidden !== true && styleFor(entry).display !== "none";
+        apply(entry, kept, !visibleHere);
+      } else if (scrolled) relocate(entry, parentWorld, maskRoot);
       return;
     }
     if (
@@ -640,10 +582,13 @@ export function planFields(
       if (visible && typeof callback === "function")
         callbacks.push({ id, rect, callback: callback as (event: unknown) => void });
     }
-    if (hiddenRoots.has(entry) && !visible) {
-      if (keepHidden(entry)) return;
-    } else if (reviving.has(entry) && visible && typeof id === "string") {
-      if (reviveShown(entry, next.get(id) ?? placementChanges.get(id))) return;
+    const keptHere = keptRoots.get(entry);
+    if (keptHere) {
+      if (!visible) apply(entry, keptHere, true);
+      else if (fitsKept(entry, keptHere, typeof id === "string" ? next.get(id) : undefined))
+        apply(entry, keptHere, false);
+      else mismatched.push(entry);
+      return;
     }
     if (childrenWalked(entry))
       for (const [index, child] of entry.children.entries())
@@ -664,6 +609,10 @@ export function planFields(
   };
   for (const [index, entry] of tree.entries())
     walk(entry, identityAffine, undefined, false, false, undefined, [], index);
+  if (mismatched.length) {
+    fieldPlanStatistics.mismatched++;
+    throw new KeptSubtreeMismatch(mismatched);
+  }
   // Cross-tree accessibility passes use the complete proposed layout.
   const local = !!originalPlacements && !modal && references.length === 0;
   if (originalPlacements && !local) {
@@ -716,11 +665,14 @@ export function planFields(
           : undefined,
         retained: sparseWalk
           ? previous?.retained
-          : retainPlacementInputs(
-              entries.map(([element, input]) => [element, input.style] as const),
-              bases,
-              preparedFields,
-              options.text,
+          : withKeptFonts(
+              retainPlacementInputs(
+                entries.map(([element, input]) => [element, input.style] as const),
+                bases,
+                preparedFields,
+                options.text,
+              ),
+              preservedNext,
             ),
       };
   }
@@ -730,10 +682,26 @@ export function planFields(
     fieldBase,
     walk: retainedWalk,
     stableGeometry: !!previous && !!changes,
+    // A modal rewrites the fields of what is outside it, kept or not.
+    kept: new Map(
+      modal ? [] : [...preservedNext].map(([root, subtree]) => [root, subtree.elements] as const),
+    ),
   };
 }
 
-/** The committed props of every laid-out element, and of those a hidden root keeps. */
+/** The fonts of kept subtrees stay among those a later commit checks. */
+function withKeptFonts(
+  retained: RetainedPlacement | undefined,
+  kept: ReadonlyMap<SceneTreeElement, PreservedSubtree>,
+): RetainedPlacement | undefined {
+  if (!retained || !kept.size) return retained;
+  const fonts = new Map(retained.fonts);
+  for (const subtree of kept.values())
+    for (const [font, height] of subtree.fonts) fonts.set(font, height);
+  return { ...retained, fonts };
+}
+
+/** The committed props of every laid-out element, and of those a kept root keeps. */
 function snapshotsOf(
   entries: PlannedLayout["entries"],
   previous: PlacementWalk | undefined,
