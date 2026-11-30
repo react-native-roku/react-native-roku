@@ -30,6 +30,39 @@ sub init()
     ' Moves this component made, and arrow presses it left to JavaScript.
     m.sequence = 0
     m.forwarded = 0
+    m.sceneObserved = false
+    ' Keys reach this component only while focus is inside it. When the focused
+    ' node leaves the tree (a screen or an error view is replaced) or focus
+    ' falls to the Scene, nothing would receive remote keys again, so take
+    ' focus back; the next direction key then reaches JavaScript, which
+    ' recovers a target. A system dialog (the keyboard) holds focus outside
+    ' legitimately and is left alone, and focus is taken back when it closes
+    ' if the node that had focus before it is gone.
+    m.top.observeFieldScoped("focusedChild", "onFocusedChild")
+end sub
+
+' focusedChild changes whenever focus enters, moves within or leaves this node.
+' Taking focus puts it in the chain, so this does not repeat: the change it
+' causes finds the router in the chain and returns.
+sub onFocusedChild()
+    retakeFocus()
+end sub
+
+sub onDialogChanged()
+    retakeFocus()
+end sub
+
+sub retakeFocus()
+    if m.top.isInFocusChain() then return
+    scene = m.top.getScene()
+    if scene = invalid then return
+    if not m.sceneObserved
+        ' The Scene is not known in init, before this node is attached.
+        m.sceneObserved = true
+        scene.observeFieldScoped("dialog", "onDialogChanged")
+    end if
+    if scene.dialog <> invalid then return
+    m.top.setFocus(true)
 end sub
 
 sub onFocusTable(event as object)

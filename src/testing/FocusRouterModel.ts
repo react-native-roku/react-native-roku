@@ -36,8 +36,14 @@ export class FocusRouterModel {
   /** Moves the router made and arrow presses it left to JavaScript. */
   sequence = 0;
   forwarded = 0;
-  /** The node that has focus on the device. */
+  /** The node that has focus on the device, below the router. */
   physical: RecordedSceneNode | undefined;
+  /** The router itself has focus: nothing below it does. */
+  onRouter = false;
+  /** A system dialog (the keyboard) holds focus outside the router. */
+  dialog = false;
+  /** Keys that never reached the router because focus was outside it. */
+  lostKeys = 0;
   /** Reports on their way to JavaScript, oldest first. */
   readonly outbox: Array<() => void> = [];
   /** Every table received, for tests. */
@@ -75,10 +81,36 @@ export class FocusRouterModel {
   /** What a gainFocus the application's JavaScript sent does on the device. */
   setFocus(node: RecordedSceneNode | undefined): void {
     const previous = this.physical;
+    if (node) this.onRouter = false;
     if (previous === node) return;
     this.physical = node;
     if (previous) this.report(previous, "");
     if (node) this.report(node, String(node.fields.id));
+  }
+
+  /**
+   * Focus left the router's subtree: the focused node was removed or focus fell
+   * to the Scene. Mirrors onFocusedChild: the router takes focus back unless a
+   * dialog has it.
+   */
+  focusLost(): void {
+    const previous = this.physical;
+    this.physical = undefined;
+    this.onRouter = false;
+    if (previous) this.report(previous, "");
+    this.retake();
+  }
+
+  /** The dialog closed and the node that had focus before it is gone. */
+  closeDialog(): void {
+    this.dialog = false;
+    this.retake();
+  }
+
+  /** retakeFocus: focus is taken only when it is outside the router and no dialog has it. */
+  private retake(): void {
+    if (this.physical || this.onRouter || this.dialog) return;
+    this.onRouter = true;
   }
 
   /**
@@ -89,6 +121,12 @@ export class FocusRouterModel {
   press(key: string, press = true, keyFirst = false): Record<string, unknown> {
     const start = this.outbox.length;
     const event: Record<string, unknown> = { key, press };
+    // A key goes to the focused node and up through its ancestors: with focus
+    // outside the router, it never arrives.
+    if (!this.physical && !this.onRouter) {
+      this.lostKeys++;
+      return event;
+    }
     if (this.nodes) {
       event.generation = this.generation;
       const index = directions[key];
@@ -161,6 +199,16 @@ export class RoutedSceneGraph extends RecordingSceneGraph {
     this.published.push(table);
     this.router.receive(table);
   };
+  override remove(
+    parent: Parameters<RecordingSceneGraph["remove"]>[0],
+    child: Parameters<RecordingSceneGraph["remove"]>[1],
+  ) {
+    const focused = this.router.physical;
+    let holds = false;
+    for (let at = focused; at; at = at.parent ?? undefined) if (at.id === child.id) holds = true;
+    super.remove(parent, child);
+    if (holds) this.router.focusLost();
+  }
   override set(ref: Parameters<RecordingSceneGraph["set"]>[0], field: string, value: SceneValue) {
     super.set(ref, field, value);
     if (field === "gainFocus" && value === true) this.router.setFocus(this.nodes.get(ref.id));

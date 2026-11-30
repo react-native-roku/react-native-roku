@@ -561,3 +561,78 @@ it("keeps a held key working: each repeat moves one card, and JavaScript hears d
     f.close();
   }
 });
+
+it("takes focus back when the focused card goes away, and a direction key lets JavaScript recover", async () => {
+  const f = fixture();
+  try {
+    await f.render(grid(1, 3));
+    await f.focus("t01");
+    f.scene.operations.length = 0;
+    // A screen replaced the focused card: focus falls out of the router's tree.
+    await f.render(grid(1, 3).filter((entry) => entry.key !== "t01"));
+    await f.settle();
+    // JavaScript's recovery asks for one control, once; the router took focus
+    // only until then and does not fight it.
+    const requests = f.scene.operations
+      .filter((op) => op.field === "gainFocus" && op.value === true)
+      .map((op) => f.scene.nodes.get(op.node)!.fields.id);
+    expect(requests).toEqual(["t00"]);
+    expect(f.scene.router.physical).toBe(f.node("t00"));
+    expect(f.scene.router.onRouter).toBe(false);
+    f.scene.router.flush();
+    await f.settle();
+    expect(f.input.focusedID).toBe("t00");
+    expect(f.scene.router.lostKeys).toBe(0);
+  } finally {
+    f.close();
+  }
+});
+
+it("receives keys again after focus falls to the Scene, and JavaScript picks a control for the first one", async () => {
+  const f = fixture();
+  try {
+    await f.render(grid(1, 3));
+    await f.focus("t00");
+    // Focus leaves without anything unmounting, as when an error view takes it.
+    f.scene.router.focusLost();
+    expect(f.scene.router.onRouter).toBe(true);
+    f.scene.router.flush();
+    await f.settle();
+    f.scene.operations.length = 0;
+    const key = await f.press("right");
+    // The router has no focused node to move from: the key goes to JavaScript.
+    expect(f.scene.router.lostKeys).toBe(0);
+    expect(key.moved).toBeUndefined();
+    expect(key.forwarded).toBeGreaterThan(0);
+    await f.settle();
+    const requests = f.scene.operations
+      .filter((op) => op.field === "gainFocus" && op.value === true)
+      .map((op) => f.scene.nodes.get(op.node)!.fields.id);
+    expect(requests).toHaveLength(1);
+    expect(f.scene.router.physical).toBe(f.node(String(requests[0])));
+    expect(f.scene.router.onRouter).toBe(false);
+  } finally {
+    f.close();
+  }
+});
+
+it("leaves focus with a dialog, and takes it back when the dialog closes with nothing to return to", async () => {
+  const f = fixture();
+  try {
+    await f.render(grid(1, 3));
+    await f.focus("t00");
+    f.scene.router.dialog = true;
+    f.scene.router.focusLost();
+    expect(f.scene.router.onRouter).toBe(false);
+    // Keys go to the dialog, not here.
+    await f.press("right");
+    expect(f.scene.router.lostKeys).toBe(1);
+    f.scene.router.closeDialog();
+    expect(f.scene.router.onRouter).toBe(true);
+    const key = await f.press("right");
+    expect(f.scene.router.lostKeys).toBe(1);
+    expect(key.forwarded).toBeGreaterThan(0);
+  } finally {
+    f.close();
+  }
+});

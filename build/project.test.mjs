@@ -427,6 +427,14 @@ test("the focus router keeps the table logic to lookups, setFocus and field writ
   assert.match(router, /m\.forwarded = m\.forwarded \+ 1\n\s+event\["forwarded"\] = m\.forwarded/);
   // The router reads nothing but the table; it computes no direction itself.
   assert.doesNotMatch(router, /\.translation|\.boundingRect|sgDirection/);
+  // Focus falling out of the router's tree must not lose every later key: the router takes it
+  // back unless the keyboard dialog holds it, and again when that dialog closes.
+  assert.match(router, /m\.top\.observeFieldScoped\("focusedChild", "onFocusedChild"\)/);
+  assert.match(
+    router,
+    /sub retakeFocus\(\)\n\s+if m\.top\.isInFocusChain\(\) then return[\s\S]*if scene\.dialog <> invalid then return\n\s+m\.top\.setFocus\(true\)/,
+  );
+  assert.match(router, /scene\.observeFieldScoped\("dialog", "onDialogChanged"\)/);
   // A table older than the router's own moves puts the device's focus back on top of a stale commit.
   assert.match(router, /if table\.seq < m\.sequence/);
 });
