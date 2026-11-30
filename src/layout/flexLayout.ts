@@ -318,8 +318,14 @@ interface LayoutRecord {
   /** Yoga children of `node`. */
   direct: LayoutRecord[];
   parent?: LayoutRecord;
-  /** The children are detached from Yoga while the node is hidden and retained. */
+  /** The children are detached from Yoga while the node is hidden, so Yoga keeps their results. */
   frozen: boolean;
+  /** The node whose children these are while it is frozen, and they are not in Yoga's tree. */
+  owner?: LayoutRecord;
+  /** Yoga zeroed this node as part of a display:none subtree, and its results are not to be trusted. */
+  zeroed: boolean;
+  /** The node is inside a frozen subtree: Yoga never reaches it. */
+  shelved: boolean;
   /** Every descendant, and those attached to Yoga below nodes that are not frozen. */
   family?: { readonly all: readonly LayoutRecord[]; readonly attached: readonly LayoutRecord[] };
   /** Pass in which a retained node's calculation listed this record in the layout order. */
@@ -416,6 +422,11 @@ export class FlexLayoutTree {
         record.input = { ...input, children: record.input.children };
         if (!record.yogaStyle || !sameStyle(style, record.yogaStyle, notYogaKeys))
           this.writeStyle(record, style, record.viewport);
+        // Shown again: its children go back to Yoga.
+        if (record.frozen && style.display !== "none") {
+          if (record.family) return undefined;
+          this.thaw(record);
+        }
         if (input.text != null) this.updateMeasurement(record, record.input, false, false);
       }
       if (this.changed) this.calculate(viewport);
@@ -515,6 +526,8 @@ export class FlexLayoutTree {
         hidden: false,
         direct: [],
         frozen: false,
+        zeroed: false,
+        shelved: false,
         listed: 0,
         measuring: false,
         measured: false,
@@ -564,8 +577,17 @@ export class FlexLayoutTree {
       record.measureInputs = undefined;
       this.mark(record, true);
     }
-    if (record.frozen) this.thaw(record);
     record.family = undefined;
+    // A hidden node's children stay out of Yoga, which would zero them and lose their
+    // results; they are laid out when the node is shown. The root is never hidden.
+    if (viewport === undefined && style.display === "none") {
+      this.hold(
+        record,
+        input.children.map((child) => this.visit(child, undefined, polluted, remeasure)),
+      );
+      return record;
+    }
+    if (record.frozen) this.thaw(record);
     this.setChildren(
       record,
       input.children.map((child) => this.visit(child, undefined, polluted, remeasure)),
@@ -591,11 +613,21 @@ export class FlexLayoutTree {
   }
 
   private freeze(record: LayoutRecord): void {
+    this.hold(record, record.direct);
+  }
+
+  /** Take over `direct` as the children of a hidden node, without giving them to Yoga. */
+  private hold(record: LayoutRecord, direct: LayoutRecord[]): void {
     for (const child of record.direct)
       if (child.parent === record) {
         record.node.removeChild(child.node);
         child.parent = undefined;
       }
+    for (const child of direct) {
+      if (child.parent) this.detach(child);
+      child.owner = record;
+    }
+    record.direct = direct;
     record.frozen = true;
     this.mark(record, false);
   }
@@ -604,6 +636,7 @@ export class FlexLayoutTree {
     record.direct.forEach((child, index) => {
       record.node.insertChild(child.node, index);
       child.parent = record;
+      child.owner = undefined;
     });
     record.frozen = false;
     this.mark(record, false);
@@ -808,7 +841,8 @@ export class FlexLayoutTree {
       order[index].end = (order[index].index = index) + 1;
     for (let index = order.length - 1; index > 0; index--) {
       const record = order[index];
-      if (record.parent) record.parent.end = Math.max(record.parent.end, record.end);
+      const above = record.parent ?? record.owner;
+      if (above) above.end = Math.max(above.end, record.end);
     }
   }
 
@@ -1031,18 +1065,28 @@ export class FlexLayoutTree {
 
   /** Work out how the cache quirks and display:none apply to one record. */
   private classify(record: LayoutRecord, hidden: Set<LayoutRecord>): void {
+    const above = record.parent ?? record.owner;
     if (
       record !== this.root &&
-      ((record.parent && hidden.has(record.parent)) || record.input.style.display === "none")
-    )
+      ((above && hidden.has(above)) || record.input.style.display === "none")
+    ) {
       hidden.add(record);
+      record.shelved = record.parent ? record.parent.shelved : !!record.owner;
+      if (!record.shelved) record.zeroed = true;
+    }
     // Zeroing also leaves a defined zero flex basis, which old Yoga keeps
     // even when the node is dirty. Detaching resets a node's whole layout.
-    else if (record.hidden && record.parent) {
+    else if (record.zeroed && record.parent) {
       const owner = record.parent.node;
       const index = record.parent.direct.indexOf(record);
       owner.removeChild(record.node);
       owner.insertChild(record.node, index);
+      record.zeroed = false;
+    }
+    if (!hidden.has(record)) {
+      record.shelved = false;
+      // Not zeroed and not attached: nothing was reset, and nothing needs to be.
+      if (record.parent) record.zeroed = false;
     }
     record.hidden = hidden.has(record);
   }

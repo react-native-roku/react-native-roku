@@ -205,4 +205,30 @@ describe("retained children", () => {
       tree.dispose();
     }
   });
+
+  it("keeps the results of children that were laid out and changed while their node was hidden", () => {
+    const tree = new FlexLayoutTree();
+    try {
+      const keys = screenChildren();
+      const full = parts(shown, keys);
+      const first = tree.layout(full.root, viewport, measure);
+      // Hidden with children supplied, as when the screen is touched while covered.
+      const hiddenFull = parts(hiddenStyle, keys, full);
+      tree.layout(hiddenFull.root, viewport, measure);
+      // Shown again with the same children supplied: Yoga writes the root's display and
+      // measures only what it cannot trust (margins and baselines), and nothing is made.
+      const before = stats();
+      const showFull = parts(shown, keys, hiddenFull);
+      const back = tree.layout(showFull.root, viewport, measure);
+      expect(delta(before)).toEqual({ measures: 4, styleWrites: 1, nodes: 0 });
+      expect(back.get(showFull.after)).toEqual(first.get(full.after));
+      const fresh = parts(shown, screenChildren());
+      close(
+        rectsOf(back, showFull.root),
+        rectsOf(calculateFlexLayout(fresh.root, viewport, measure), fresh.root),
+      );
+    } finally {
+      tree.dispose();
+    }
+  });
 });
