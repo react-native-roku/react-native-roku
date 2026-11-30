@@ -63,10 +63,13 @@ export const UIManager = Object.freeze({
     );
   },
 });
+/** What to do about a library's Android or iOS part, which Roku cannot load. */
+const nativeLibraryAdvice =
+  'It belongs to a library with Android or iOS code and no Roku adapter. Give Roku its own version: map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.';
 export function requireNativeComponent(name: string): never {
   throw new RokuHostError(
     "C03_NATIVE_COMPONENT",
-    `Native component ${name} has no installed Roku view manager`,
+    `Native component ${name} has no installed Roku view manager. ${nativeLibraryAdvice}`,
   );
 }
 export const TurboModuleRegistry = Object.freeze({
@@ -74,7 +77,7 @@ export const TurboModuleRegistry = Object.freeze({
   getEnforcing(name: string): never {
     throw new RokuHostError(
       "C03_NATIVE_MODULE",
-      `No TurboModule ${name} is installed in the Roku host`,
+      `No TurboModule ${name} is installed in the Roku host. ${nativeLibraryAdvice}`,
     );
   },
 });
