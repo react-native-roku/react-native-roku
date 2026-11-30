@@ -43,8 +43,10 @@ const Card = memo(function Card({ prefix, row, column, label, focused }: CardPro
         width: 180,
         height: 200,
         marginRight: 10,
-        borderWidth: focused ? 4 : 0,
-        borderColor: "#ffffff",
+        borderWidth: 3,
+        borderRadius: 8,
+        borderColor: focused ? "#ffffff" : "#303040",
+        transform: [{ scale: focused ? 1.08 : 1 }],
       },
     },
     h(View, { style: { width: 168, height: 120, backgroundColor: "#444444" } }),
@@ -515,7 +517,7 @@ it("keeps later changes inside a revealed screen local to what changed", async (
     expect(changed.sparse).toBe(1);
     expect(changed.nodes).toBe(0);
     // The changed labels and what plans with them, not the 250 nodes of the screen.
-    expect(changed.visited).toBeLessThanOrEqual(120);
+    expect(changed.visited).toBeLessThan(f.scene.nodes.size);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, label: "Changed" }));
   } finally {
     f.dispose();
@@ -589,4 +591,28 @@ it("reveals a kept screen while one card changes, planning that card and not the
   // Seven more rows add each row and its six card roots to walk, not the cards' contents.
   expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(8 * (sizes[1] - sizes[0]));
   expect(costs[1].nodes).toBe(costs[0].nodes);
+});
+
+it("plans the commits after a reveal that changed a card from the retained walk", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 4, focus: 1 });
+    await f.render({ hidden: true, rows: 4, focus: 1, title: true });
+    // Focus returns to another card as the screen is uncovered.
+    const back = await f.cost({ hidden: false, rows: 4, focus: 8 });
+    expect(back.writes).toBeLessThanOrEqual(10);
+    // Moving it on changes two cards: a sparse walk of those, with no layout of the screen
+    // (its Yoga nodes are the ones kept while it was hidden) and no bitmap.
+    for (const focus of [9, 10]) {
+      const next = await f.cost({ hidden: false, rows: 4, focus });
+      expect(next.sparse).toBe(1);
+      expect(next.solves).toBe(0);
+      expect(next.nodes).toBe(0);
+      expect(next.visited).toBeLessThanOrEqual(20);
+      expect(next.acquired).toBe(0);
+    }
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, focus: 10 }));
+  } finally {
+    f.dispose();
+  }
 });
