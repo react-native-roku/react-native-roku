@@ -1,0 +1,185 @@
+// Finding and building an app that lives inside this checkout (examples/*).
+// The build is the package's own CLI, run from the app directory like any
+// consumer would. An example has no node_modules of its own, so it gets a small
+// gitignored `node_modules`: links to this checkout's dependencies and
+// `react-native-roku` itself.
+//
+// For the browser preview that is a link to the checkout, so an edit to the
+// renderer shows up on reload. For a device build it is a copy of the package
+// files (without tests), because the Roku SDK step type-checks whatever it finds
+// outside node_modules, and the renderer's source does not pass that check; a
+// consumer's installed copy never faces it.
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+export function resolveApp(path, root = repositoryRoot) {
+  const dir = resolve(root, path);
+  const configPath = join(dir, "roku.config.json");
+  if (!existsSync(configPath))
+    throw Error(`${dir} has no roku.config.json; pass --app=examples/<name>`);
+  const config = JSON.parse(readFileSync(configPath, "utf8"));
+  return {
+    dir,
+    name: config.name ?? dir.split("/").pop(),
+    displayName: config.displayName ?? config.name,
+    config,
+    journeys: join(dir, "journeys.json"),
+  };
+}
+
+function link(target, path) {
+  try {
+    if (lstatSync(path).isSymbolicLink() && readlinkSync(path) === target) return;
+    rmSync(path, { recursive: true, force: true });
+  } catch {
+    // Nothing there yet.
+  }
+  mkdirSync(dirname(path), { recursive: true });
+  symlinkSync(target, path);
+}
+
+const newestSource = (directory) => {
+  let newest = 0;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) newest = Math.max(newest, newestSource(path));
+    else if (!/\.test\.[cm]?[jt]sx?$/.test(entry.name))
+      newest = Math.max(newest, statSync(path).mtimeMs);
+  }
+  return newest;
+};
+
+/**
+ * The SDK step of a build type-checks the renderer's source unless the package
+ * ships declarations, as an installed one does. Build `dist/types` when it is
+ * missing or older than the source (about a minute), and leave it otherwise.
+ */
+export async function ensureDeclarations(root = repositoryRoot, log = () => {}) {
+  const stamp = join(root, "dist/.lab-declarations");
+  const built =
+    existsSync(stamp) && existsSync(join(root, "dist/types")) ? statSync(stamp).mtimeMs : 0;
+  const manifestTime = statSync(join(root, "package.json")).mtimeMs;
+  if (built > Math.max(newestSource(join(root, "src")), manifestTime)) return false;
+  log("build the package declarations (dist/types)");
+  const { buildDeclarations } = await import(
+    pathToFileURL(join(root, "scripts/declarations.mjs")).href
+  );
+  buildDeclarations(root);
+  writeFileSync(stamp, new Date().toISOString() + "\n");
+  utimesSync(stamp, new Date(), new Date());
+  return true;
+}
+
+/** The package files a consumer's install holds, as listed in package.json "files", without tests. */
+export function copyPackage(root, destination) {
+  rmSync(destination, { recursive: true, force: true });
+  mkdirSync(destination, { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const wanted = new Set(["package.json", "tsconfig.consumer.json"]);
+  for (const entry of manifest.files ?? [])
+    if (!/^(?:docs|examples)\b|\.md$|^LICENSE$|^provenance\.json$/.test(entry)) wanted.add(entry);
+  for (const entry of wanted) {
+    if (!existsSync(join(root, entry))) continue;
+    cpSync(join(root, entry), join(destination, entry), {
+      recursive: true,
+      filter: (source) => !/\.test\.(?:ts|tsx|mjs|cjs)$/.test(source),
+    });
+  }
+}
+
+/** Make `<app>/node_modules` resolve what a build needs. Safe to repeat. */
+export function ensureAppLinks(appDir, root = repositoryRoot, { copy = false } = {}) {
+  const modules = join(appDir, "node_modules");
+  const created = [];
+  // Every top-level package of this checkout's hoisted install: the package copy
+  // resolves its own dependencies from here, as it would from a consumer's tree.
+  for (const name of readdirSync(join(root, "node_modules"))) {
+    if (name.startsWith(".") || name === "react-native-roku") continue;
+    link(join(root, "node_modules", name), join(modules, name));
+    created.push(name);
+  }
+  if (copy) {
+    rmSync(join(modules, "react-native-roku"), { recursive: true, force: true });
+    copyPackage(root, join(modules, "react-native-roku"));
+  } else link(root, join(modules, "react-native-roku"));
+  return created;
+}
+
+const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
+
+function git(args, cwd) {
+  try {
+    return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  } catch {
+    return null;
+  }
+}
+
+/** Build the channel ZIP with the package CLI. Returns the ZIP and what it was built from. */
+export async function buildApp(
+  app,
+  { profile = "production", root = repositoryRoot, log = () => {} } = {},
+) {
+  await ensureDeclarations(root, log);
+  ensureAppLinks(app.dir, root, { copy: true });
+  const started = Date.now();
+  log(`build ${app.name} (${profile} profile)`);
+  // Run the copy's CLI, as a consumer runs its installed one, so one runtime is used throughout.
+  const cli = join(app.dir, "node_modules/react-native-roku/bin/react-native-roku.mjs");
+  const result = spawnSync(process.execPath, [cli, "build", `--profile=${profile}`], {
+    cwd: app.dir,
+    encoding: "utf8",
+    env: { ...process.env, ROKU_JSON: "1" },
+    maxBuffer: 64 << 20,
+  });
+  if (result.status !== 0)
+    throw Error(
+      `The build failed (${result.status}):\n${(result.stderr || result.stdout).split("\n").slice(-25).join("\n")}`,
+    );
+  let zip;
+  try {
+    zip = JSON.parse(result.stdout.trim().split("\n").pop()).zip;
+  } catch {
+    zip = null;
+  }
+  zip = zip
+    ? resolve(app.dir, zip)
+    : join(
+        app.dir,
+        profile === "development" ? "dist/roku-app-development.zip" : "dist/roku-app.zip",
+      );
+  if (!existsSync(zip)) throw Error(`The build reported success but ${zip} does not exist`);
+  return { ...describeBuild(zip, root), profile, buildMs: Date.now() - started };
+}
+
+/** What a channel ZIP is, and the checkout it is taken to come from. */
+export function describeBuild(zip, root = repositoryRoot) {
+  return {
+    zip,
+    profile: "given",
+    buildMs: null,
+    zipSha256: sha256(zip),
+    commit: git(["rev-parse", "HEAD"], root),
+    dirty: Boolean(
+      git(["status", "--porcelain", "--", "src", "examples", "native", "build"], root),
+    ),
+  };
+}
