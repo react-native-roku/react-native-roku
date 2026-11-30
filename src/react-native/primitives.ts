@@ -1,6 +1,7 @@
 import {
   createContext,
   createElement,
+  Fragment,
   forwardRef,
   useContext,
   useId,
@@ -29,6 +30,8 @@ import {
 } from "../renderer/SceneRoot";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { hasOnlyBuiltinObjectPrototypeFields } from "../layout/layoutReuse";
+import { degraded } from "../host/degrade";
+import { usableEllipsizeMode } from "../layout/textLayout";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { MiteredBorder, needsMiteredBorder, RoundedBorder } from "../graphics/RoundedBorder";
 import {
@@ -43,7 +46,7 @@ import {
   type NativeViewHandle,
 } from "./nativeViewHandle";
 import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
-import { hasRoundedCorners, uniformBorder, type NativeGraphics } from "../graphics/surfaces";
+import { hasRoundedCorners, roundedBorder, type NativeGraphics } from "../graphics/surfaces";
 import { scalarPressableKeyOrder, usesScalarPressableStyle } from "./compilerPressable";
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
 import type { NativeInput } from "./NativeInput";
@@ -177,10 +180,12 @@ function primitiveStyle(
   props: Pick<NativeElementProps, "className">,
   nativeStyle: NativeStyle,
 ): LayoutStyle {
+  // React Native itself ignores className. NativeWind turns it into style
+  // before it gets here, so seeing it means the interop plugin is not running.
   if (props.className)
-    throw new RokuHostError(
+    degraded(
       "C05_NATIVEWIND",
-      `Class ${props.className} reached a primitive without style interop`,
+      `className "${props.className}" reached a primitive without style interop and is ignored; check that the NativeWind plugin is configured.`,
     );
   return flattenStyle(nativeStyle) ?? {};
 }
@@ -268,20 +273,14 @@ function useNativeElement(
 
 export function background(style: LayoutStyle, graphics?: NativeGraphics): ReactNode[] {
   const result: ReactNode[] = [];
-  if (hasRoundedCorners(style)) {
-    if (!graphics?.effects)
-      throw new RokuHostError(
-        "C03_ROUNDED_SURFACE",
-        "Rounded surfaces require an OS 16 OpenGL Effect capability",
-      );
-    let border = 0,
-      asymmetric = false;
-    try {
-      border = uniformBorder(style);
-    } catch (error) {
-      if (!(error instanceof RokuHostError) || error.code !== "C03_ROUNDED_BORDER") throw error;
-      asymmetric = true;
-    }
+  const rounded = hasRoundedCorners(style);
+  if (rounded && !graphics?.effects)
+    degraded(
+      "C03_ROUNDED_SURFACE",
+      "Rounded corners need the OS 16 OpenGL Effect capability, which this device lacks; the surface is drawn with square corners.",
+    );
+  if (rounded && graphics?.effects) {
+    const { width: border, asymmetric } = roundedBorder(style);
     return [
       createElement(
         "rectangle",
@@ -405,11 +404,13 @@ export function SurfaceClip({
       ),
     );
   }
-  if (!masks)
-    throw new RokuHostError(
+  if (!masks) {
+    degraded(
       "C03_ROUNDED_CLIP",
-      "Rounded child clipping requires the OpenGL corner-mask assets",
+      "Rounded child clipping needs the OpenGL corner-mask assets, which this build lacks; children are not clipped to the rounded corners.",
     );
+    return createElement(Fragment, null, children);
+  }
   let content: ReactNode = createElement(
     "group",
     {
@@ -460,20 +461,22 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     Object.hasOwn(props, "style") &&
     Object.hasOwn(props, "children") &&
     (typeof props.children === "string" || typeof props.children === "number");
-  const element = useNativeElement(useNativeHost(), props, ref, props.style, props.disabled, plain);
-  if (
-    props.ellipsizeMode != null &&
-    !["tail", "head", "middle", "clip"].includes(props.ellipsizeMode)
-  )
-    throw new RokuHostError(
-      "C04_TEXT_ELLIPSIS",
-      `ellipsizeMode must be tail, head, middle or clip, not ${String(props.ellipsizeMode)}`,
-    );
-  const ellipsizeMode = props.ellipsizeMode === "tail" ? undefined : props.ellipsizeMode;
-  const raster =
+  const host = useNativeHost();
+  const element = useNativeElement(host, props, ref, props.style, props.disabled, plain);
+  const mode = usableEllipsizeMode(props.ellipsizeMode);
+  const ellipsizeMode = mode === "tail" ? undefined : mode;
+  const wantsRaster =
     Number(element.style.letterSpacing ?? 0) !== 0 ||
     element.style.textShadowColor != null ||
     element.style.textShadowRadius != null;
+  // Tracking and shadows are drawn as a bitmap. A root without a raster
+  // provider draws the line whole in the native font instead.
+  const raster = wantsRaster && host.raster != null;
+  if (wantsRaster && !raster)
+    degraded(
+      "C04_TEXT_RASTER",
+      "Letter spacing and text shadows need a text raster provider, which this root lacks; the text is drawn without them.",
+    );
   let inline = false;
   const children = props.children;
   const scalarText =
@@ -520,6 +523,7 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
       key: ellipsisKey,
       type,
       id: element.id,
+      fields: element.fields,
       nativeTag: element.nativeTag,
       text: props,
       layout,
@@ -529,30 +533,36 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
 });
 Text.displayName = "RokuText";
 
-const TextAncestor = createContext(false);
+export const TextAncestor = createContext(false);
 
 /** The native node of a top-level Text with onPress or onLongPress. Like React
  * Native, adding or removing both handlers replaces the native text node. */
-function PressableTextNode({
-  type,
-  id,
-  nativeTag,
-  text,
-  layout,
-  children,
-}: {
+interface PressableTextProps {
   readonly type: string;
   readonly id: string;
+  readonly fields: SceneElementProps["fields"];
   readonly nativeTag: number | null;
   readonly text: NativeTextProps;
   readonly layout: SceneElementProps["layout"];
   readonly children?: ReactNode;
-}) {
-  if (useContext(TextAncestor))
-    throw new RokuHostError(
+}
+function PressableTextNode(props: PressableTextProps) {
+  // Nested Text has no native node of its own and cannot take focus, so its
+  // handler is left to the outer Text and this draws as plain text.
+  if (useContext(TextAncestor)) {
+    degraded(
       "C07_TEXT_PRESS",
-      "onPress on nested Text is not supported on Roku. Put the handler on the outer Text or use a Pressable.",
+      "onPress on nested Text cannot take focus on Roku and is ignored. Put the handler on the outer Text or use a Pressable.",
     );
+    return sceneElement(props.type, {
+      fields: props.fields,
+      layout: props.layout,
+      children: props.children,
+    });
+  }
+  return createElement(PressableTextLeaf, props);
+}
+function PressableTextLeaf({ type, id, nativeTag, text, layout, children }: PressableTextProps) {
   const host = useNativeHost(),
     input = host.input;
   if (!input)

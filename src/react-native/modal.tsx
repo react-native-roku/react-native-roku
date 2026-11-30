@@ -1,8 +1,8 @@
+import { degraded } from "../host/degrade";
 import { createElement, useEffect, useId, useState, useRef, type ReactNode } from "react";
 import { useNativeHost } from "./nativeHostContext";
 import { BackHandler } from "./environment";
 import { Animated, Easing } from "../animation/legacyAnimated";
-import { RokuHostError } from "../scene/sceneGraph.types";
 import type { AccessibilityProps } from "./accessibility";
 import type { NativeFocusEvent } from "./focusEvents";
 let sequence = 0;
@@ -20,12 +20,21 @@ export function Modal({
   children,
   visible = true,
   transparent = false,
-  animationType = "none",
+  animationType: requestedAnimation = "none",
   onShow,
   onRequestClose,
   onDismiss,
   ...accessibility
 }: ModalProps) {
+  // React Native shows a modal with an unknown animationType without animation.
+  const animationType = ["none", "fade", "slide"].includes(requestedAnimation)
+    ? requestedAnimation
+    : "none";
+  if (animationType !== requestedAnimation)
+    degraded(
+      "C03_MODAL_ANIMATION",
+      `Modal animationType ${String(requestedAnimation)} is not none, fade or slide; the modal appears without animation.`,
+    );
   const host = useNativeHost(),
     id = useId(),
     [order, setOrder] = useState(() => ++sequence),
@@ -48,11 +57,6 @@ export function Modal({
     setPresent(true);
     setOrder(++sequence);
   }
-  if (!["none", "fade", "slide"].includes(animationType))
-    throw new RokuHostError(
-      "C03_MODAL_ANIMATION",
-      "The modal animation must be none, fade or slide",
-    );
   const mounted = visible || (animationType !== "none" && present);
   const modalID = `roku-modal-${id}`;
   useEffect(() => {

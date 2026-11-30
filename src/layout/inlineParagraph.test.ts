@@ -69,12 +69,11 @@ it("refuses invalid constraints, unsupported raster effects and oversized native
   expect(() => layoutInlineParagraph([{ text: "x", style: {} }], provider, -1)).toThrow(
     "C04_TEXT_METRICS",
   );
-  expect(() => layoutInlineParagraph([{ text: "x", style: {} }], provider, 10, 1.5)).toThrow(
-    "C04_TEXT_LINES",
-  );
+  // A fractional line count rounds down, and tracking is drawn without spacing.
+  expect(() => layoutInlineParagraph([{ text: "x", style: {} }], provider, 10, 1.5)).not.toThrow();
   expect(() =>
     layoutInlineParagraph([{ text: "x", style: { letterSpacing: 1 } }], provider, 10),
-  ).toThrow("C04_INLINE_RASTER");
+  ).not.toThrow();
   expect(() =>
     layoutInlineParagraph([{ text: "x\n".repeat(513), style: {} }], provider, 10),
   ).toThrow("C04_INLINE_LINES");

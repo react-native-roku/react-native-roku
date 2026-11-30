@@ -1,12 +1,13 @@
+import { degraded } from "../host/degrade";
 import { nativeFontPackaged } from "../react-native/environment";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 /**
  * `expo-font` on Roku. A Roku channel packages its fonts when it is built, from
  * `roku.config.json` "fonts", so there is nothing to load at run time: a font
- * the build packaged is loaded, and asking for one it did not fails with the
- * change to make, instead of leaving the app waiting on a font that never
- * arrives. The file each `useFonts` or `loadAsync` entry names is not read.
+ * the build packaged is loaded, and asking for one it did not succeeds, says
+ * once in development which roku.config.json change would package it, and draws
+ * text in the default font. The file each `useFonts` or `loadAsync` entry names is not read.
  */
 
 /** A font file: a `require()`d asset, a URI, or `{ uri, display }`. Not read on Roku. */
@@ -32,13 +33,18 @@ function unpackaged(map: string | Record<string, unknown>): string[] {
   return families(map).filter((family) => nativeFontPackaged(family) === false);
 }
 
-function notPackaged(missing: readonly string[]): RokuHostError {
+/** Text in a font the build did not package draws in the default font, so loading it still succeeds. */
+function notPackaged(missing: readonly string[]): void {
   const [first] = missing;
-  return new RokuHostError(
+  degraded(
     "C04_FONT_ASSET",
     `Roku channels package their fonts when they are built, and ${missing
       .map((family) => `"${family}"`)
-      .join(", ")} ${missing.length === 1 ? "is" : "are"} not in roku.config.json "fonts". ` +
+      .join(
+        ", ",
+      )} ${missing.length === 1 ? "is" : "are"} not in roku.config.json "fonts"; text that uses ${
+      missing.length === 1 ? "it" : "them"
+    } draws in the default font. ` +
       `Add each file under "assets" with the name your code uses, for example ` +
       `{"fonts": {"assets": {"${first}": "./assets/fonts/${first}.ttf"}}}.`,
   );
@@ -59,13 +65,13 @@ export function getLoadedFonts(): string[] {
   return [...requested].filter(isLoaded);
 }
 
-/** Resolves when every font is packaged; rejects with the roku.config.json change otherwise. */
+/** Resolves. A font the build did not package is reported once in development; text in it draws in the default font. */
 export async function loadAsync(
   fontFamilyOrFontMap: string | Record<string, FontSource>,
   _source?: FontSource,
 ): Promise<void> {
   const missing = unpackaged(fontFamilyOrFontMap);
-  if (missing.length) throw notPackaged(missing);
+  if (missing.length) notPackaged(missing);
   for (const family of families(fontFamilyOrFontMap)) requested.add(family);
 }
 
@@ -79,13 +85,13 @@ export async function unloadAsync(
 export async function unloadAllAsync(): Promise<void> {}
 
 /**
- * `[true, null]` when every font is packaged. A font the build did not package
- * throws during render, so the error screen names the roku.config.json change
- * rather than `if (!loaded) return null` leaving the screen blank.
+ * `[true, null]`, so the screen renders. A font the build did not package is
+ * reported once in development with the roku.config.json change, and text that
+ * uses it draws in the default font.
  */
 export function useFonts(map: string | Record<string, FontSource>): [boolean, Error | null] {
   const missing = unpackaged(map);
-  if (missing.length) throw notPackaged(missing);
+  if (missing.length) notPackaged(missing);
   for (const family of families(map)) requested.add(family);
   return [true, null];
 }

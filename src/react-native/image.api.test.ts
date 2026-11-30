@@ -113,18 +113,15 @@ describe("Image.getSize and prefetch", () => {
     await expect(result).rejects.toMatchObject({ code: "C08_IMAGE_NO_ROOT" });
   });
 
-  it("rejects request headers with a clear error but loads without them", async () => {
+  it("loads without request headers, which the Poster cannot send", async () => {
     const f = mounted();
-    await expect(
-      Image.getSizeWithHeaders("https://example.invalid/h.png", {
-        Authorization: "x",
-      }) as Promise<unknown>,
-    ).rejects.toMatchObject({ code: "C08_IMAGE_HEADERS" });
-    expect(f.probes()).toHaveLength(0);
-    const failure = vi.fn();
-    Image.getSizeWithHeaders("https://example.invalid/h.png", { A: "b" }, vi.fn(), failure);
-    await vi.waitFor(() => expect(failure).toHaveBeenCalled());
-    const size = Image.getSizeWithHeaders("https://example.invalid/h.png", {}) as Promise<unknown>;
+    const withHeaders = Image.getSizeWithHeaders("https://example.invalid/h.png", {
+      Authorization: "x",
+    }) as Promise<unknown>;
+    expect(f.probes()).toHaveLength(1);
+    f.finish(f.probes()[0], 3, 4);
+    expect(await withHeaders).toEqual({ width: 3, height: 4 });
+    const size = Image.getSizeWithHeaders("https://example.invalid/h2.png", {}) as Promise<unknown>;
     f.finish(f.probes()[0], 8, 9);
     expect(await size).toEqual({ width: 8, height: 9 });
   });
@@ -196,8 +193,8 @@ describe("Image.resolveAssetSource", () => {
     expect(Image.resolveAssetSource(null)).toBeNull();
   });
 
-  it("explains that a bare asset number cannot be resolved", () => {
-    expect(() => Image.resolveAssetSource(7)).toThrow(/C08_IMAGE_ASSET/);
+  it("resolves a bare asset number to nothing, as an unknown asset does", () => {
+    expect(Image.resolveAssetSource(7)).toBeNull();
   });
 });
 

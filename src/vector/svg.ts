@@ -1,4 +1,5 @@
 import { createElement, forwardRef } from "react";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "../react-native/nativeHostContext";
 import { useElement } from "../react-native/primitives";
@@ -115,24 +116,37 @@ export const Svg = forwardRef<NativeViewHandle, SvgProps>((props, ref) => {
   if (atlas) {
     const fill = props.fill === "currentColor" ? foreground : props.fill;
     if (filled && rokuColor(fill) !== rokuColor(stroke))
-      throw new RokuHostError(
+      degraded(
         "C09_SVG_PAINT",
-        "Multi-color icon paint needs separate native raster layers",
+        "Multi-color icon paint needs separate native raster layers; the icon is drawn in its stroke color.",
       );
     if (
       (props.strokeLinecap && props.strokeLinecap !== "round") ||
       (props.strokeLinejoin && props.strokeLinejoin !== "round")
     )
-      throw new RokuHostError(
+      degraded(
         "C09_SVG_STROKE",
-        "The packaged Lucide raster uses its canonical round stroke joins and caps",
+        "The packaged icon raster has round stroke joins and caps; strokeLinecap and strokeLinejoin are ignored.",
       );
-    const uri = atlas.variants[`${props.strokeWidth ?? 2}:${filled ? "filled" : "outline"}`];
-    if (!uri)
-      throw new RokuHostError(
+    const kind = filled ? "filled" : "outline";
+    let uri = atlas.variants[`${props.strokeWidth ?? 2}:${kind}`];
+    if (!uri) {
+      // The nearest stroke width the build rasterized.
+      const wanted = Number(props.strokeWidth ?? 2);
+      const nearest = Object.keys(atlas.variants)
+        .filter((name) => name.endsWith(`:${kind}`))
+        .sort(
+          (a, b) =>
+            Math.abs(Number.parseFloat(a) - wanted) - Math.abs(Number.parseFloat(b) - wanted),
+        )[0];
+      if (!nearest)
+        return createElement("group", { fields: element.fields, layout: element.layout });
+      degraded(
         "C09_SVG_VARIANT",
-        `The build has no raster for stroke width ${props.strokeWidth ?? 2}`,
+        `The build has no icon raster for stroke width ${props.strokeWidth ?? 2}; the nearest one (${nearest.split(":")[0]}) is drawn.`,
       );
+      uri = atlas.variants[nearest];
+    }
     return createElement(
       "group",
       { fields: element.fields, layout: element.layout },
@@ -152,8 +166,21 @@ export const Svg = forwardRef<NativeViewHandle, SvgProps>((props, ref) => {
     box.length !== 4 ||
     box.some((value) => !Number.isFinite(value)) ||
     !(box[2] > 0 && box[3] > 0)
-  )
-    throw new RokuHostError("C09_SVG_VIEWBOX", "Svg requires a finite positive viewBox");
+  ) {
+    // react-native-svg draws without a viewBox it cannot read, at the authored size.
+    degraded(
+      "C09_SVG_VIEWBOX",
+      `Svg viewBox "${viewBox}" is not four finite numbers with a positive size; the width and height are used instead.`,
+    );
+    box.splice(
+      0,
+      box.length,
+      0,
+      0,
+      Number(props.width) > 0 ? Number(props.width) : 24,
+      Number(props.height) > 0 ? Number(props.height) : 24,
+    );
+  }
   if (
     typeof props.width !== "number" ||
     typeof props.height !== "number" ||
@@ -177,9 +204,10 @@ export const Svg = forwardRef<NativeViewHandle, SvgProps>((props, ref) => {
     scaleY = props.height / box[3];
   const rectangles = children.flatMap(([tag, attributes]) => {
     if (attributes.stroke && attributes.stroke !== "none")
-      throw new RokuHostError(
+      degraded(
         "C09_SVG_UNKNOWN",
-        `This SVG shape was not included in the build's raster atlas: ${key}`,
+        `This SVG shape was not included in the build's raster atlas (${key}); it is drawn without its stroke.`,
+        "C09_SVG_UNKNOWN:stroke",
       );
     const fill = attributes.fill ?? props.fill ?? "black";
     if (fill === "none" || fill === "transparent") return [];
@@ -196,8 +224,14 @@ export const Svg = forwardRef<NativeViewHandle, SvgProps>((props, ref) => {
         : tag === "path"
           ? paths.get(attributes)!
           : null;
-    if (!rects)
-      throw new RokuHostError("C09_SVG_UNKNOWN", `SVG ${tag} requires an admitted raster adapter`);
+    if (!rects) {
+      degraded(
+        "C09_SVG_UNKNOWN",
+        `SVG ${tag} needs a raster adapter that is not installed; it is left out of the drawing.`,
+        "C09_SVG_UNKNOWN:shape",
+      );
+      return [];
+    }
     return rects.map((rect) =>
       createElement("rectangle", {
         key: `${tag}:${rect.x}:${rect.y}:${rect.width}:${rect.height}`,

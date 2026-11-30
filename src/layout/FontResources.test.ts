@@ -148,8 +148,9 @@ describe("font resource ownership", () => {
       // A missing weight or italic draws with the nearest real face.
       expect(fonts.fontAsset({ fontWeight: 700 })).toBe("pkg:/fonts/Inter.ttf");
       expect(fonts.fontAsset({ fontStyle: "italic" })).toBe("pkg:/fonts/Inter.ttf");
-      expect(() => fonts.prepare({ fontWeight: "bolder" })).toThrow(/C04_FONT_WEIGHT/);
-      expect(() => fonts.prepare({ fontStyle: "oblique" })).toThrow(/C04_FONT_STYLE/);
+      // A weight or style React Native does not know draws the nearest real face.
+      expect(fonts.fontAsset({ fontWeight: "bolder" as never })).toBe("pkg:/fonts/Inter.ttf");
+      expect(fonts.fontAsset({ fontStyle: "oblique" as never })).toBe("pkg:/fonts/Inter.ttf");
       expect(scene.nodes.size).toBe(1);
     } finally {
       fonts.dispose();
@@ -236,7 +237,7 @@ describe("font resource ownership", () => {
     expect(scene.nodes.size).toBe(1);
   });
 
-  it("refuses unconfigured or unsupported font variants before allocating a native font", () => {
+  it("draws the plain face for font variants it has no file for", () => {
     const scene = new RecordingSceneGraph();
     const fonts = new FontResources(
       scene,
@@ -244,12 +245,12 @@ describe("font resource ownership", () => {
       options,
     );
     try {
-      expect(() => fonts.prepare({ fontVariant: ["tabular-nums"] })).toThrow(
-        /C04_FONT_VARIANT_ASSET/,
-      );
-      expect(() => fonts.prepare({ fontVariant: ["small-caps"] })).toThrow(/C04_FONT_VARIANT/);
-      expect(() => fonts.prepare({ fontVariant: "tabular-nums" })).toThrow(/C04_FONT_VARIANT/);
-      expect(scene.nodes.size).toBe(1);
+      // A variant without a packaged file, or a variant Roku lacks, draws the plain face.
+      const plain = fonts.fontAsset({});
+      expect(fonts.fontAsset({ fontVariant: ["tabular-nums"] })).toBe(plain);
+      expect(fonts.fontAsset({ fontVariant: ["small-caps"] })).toBe(plain);
+      expect(fonts.fontAsset({ fontVariant: "tabular-nums" })).toBe(plain);
+      expect(() => fonts.prepare({ fontVariant: ["small-caps"] })).not.toThrow();
     } finally {
       fonts.dispose();
     }
@@ -362,7 +363,7 @@ describe("font resource ownership", () => {
     expect(scene.nodes.size).toBe(1);
   });
 
-  it("rejects missing assets, invalid metrics and resource-budget growth", async () => {
+  it("rejects invalid metrics and resource-budget growth, and draws a missing family in the default", async () => {
     const scene = new RecordingSceneGraph();
     const fonts = new FontResources(
       scene,
@@ -372,7 +373,8 @@ describe("font resource ownership", () => {
       },
       { ...options, maximumFonts: 1 },
     );
-    expect(() => fonts.prepare({ fontFamily: "Missing" })).toThrow(/No packaged font/);
+    // A family the build did not package draws in the default family.
+    expect(fonts.fontAsset({ fontFamily: "Missing" })).toBe(fonts.fontAsset({}));
     await expect(fonts.prepare({ fontSize: 15 })).rejects.toThrow(/invalid metrics/);
     expect(scene.nodes.size).toBe(1);
     expect(() => fonts.prepare({ fontSize: 16 })).toThrow(/budget/);
@@ -464,16 +466,15 @@ describe("system font names", () => {
     }
   });
 
-  it("keeps a family the app declares under a system name, and refuses other unknown names", () => {
+  it("keeps a family the app declares under a system name, and draws other unknown names in the default", () => {
     const fonts = create({
       families: { ...families, "sans-serif": { normal: { 400: "Inter_700" } } },
     });
     try {
       expect(fonts.fontAsset({ fontFamily: "sans-serif" })).toBe("pkg:/700.ttf");
-      expect(() => fonts.fontAsset({ fontFamily: "Helvetica" })).toThrow(
-        /C04_FONT_ASSET: No packaged font asset for Helvetica/,
-      );
-      expect(() => fonts.fontAsset({ fontFamily: "monospace" })).toThrow(/C04_FONT_ASSET/);
+      // Another unknown name draws in the app's default family.
+      expect(fonts.fontAsset({ fontFamily: "Helvetica" })).toBe(fonts.fontAsset({}));
+      expect(fonts.fontAsset({ fontFamily: "monospace" })).toBe(fonts.fontAsset({}));
     } finally {
       fonts.dispose();
     }

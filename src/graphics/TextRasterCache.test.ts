@@ -62,14 +62,14 @@ it("keeps native font positions and alignment, admits whole non-Latin runs, and 
       layout: { ...original.layout, lines: ["مرحبا"] },
     }).commands[0].text,
   ).toBe("مرحبا");
-  // Tracking that would reverse a glyph's advance is still refused.
-  expect(() =>
+  // Tracking that would reverse a glyph's advance draws the line whole instead.
+  expect(
     textRasterSpec({
       ...original,
       style: { fontSize: 10, letterSpacing: -100 },
       layout: { ...original.layout, lines: ["ab"] },
-    }),
-  ).toThrow("reverse");
+    }).commands.map((command) => command.text),
+  ).toEqual(["ab"]);
 });
 
 it.each([

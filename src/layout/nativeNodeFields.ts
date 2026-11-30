@@ -7,6 +7,7 @@ import {
 } from "./textLayout";
 import type { SceneTreeElement } from "../renderer/SceneRoot";
 import { RokuHostError, type SceneFields, type SceneValue } from "../scene/sceneGraph.types";
+import { degraded } from "../host/degrade";
 import { rokuColor } from "../react-native/styleSheet";
 import { styleTransformFields } from "./transform";
 import { sceneNodeReference } from "../renderer/SceneRoot";
@@ -144,7 +145,11 @@ export function nativeNodeFields(
   if (effect?.kind === "element") fields.effect = sceneNodeReference(effect.handle);
   if (node.type === "label") {
     if (style.letterSpacing != null && style.letterSpacing !== 0)
-      throw new RokuHostError("C04_LETTER_SPACING", "Letter spacing requires a glyph-run renderer");
+      degraded(
+        "C04_LETTER_SPACING",
+        "Letter spacing needs a glyph-run renderer, which this text does not have; the line is drawn whole, without spacing.",
+        "C04_LETTER_SPACING:label",
+      );
     const metrics = text.metrics(style);
     const value =
       measuredLabel &&

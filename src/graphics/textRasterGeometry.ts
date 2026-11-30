@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
 import type { TextRasterRequest, TextRasterSpec, TextDrawCommand } from "./textRaster.types";
@@ -6,13 +7,15 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
     spacing = Number(style.letterSpacing ?? 0),
     size = Number(style.fontSize ?? 14);
   const shadow = style.textShadowOffset as { width?: number; height?: number } | undefined;
-  const radius = Number(style.textShadowRadius ?? 0),
+  const requestedRadius = Number(style.textShadowRadius ?? 0),
     sx = Number(shadow?.width ?? 0),
     sy = Number(shadow?.height ?? 0);
   if (
-    ![spacing, size, radius, sx, sy, request.width, request.height].every(Number.isFinite) ||
+    ![spacing, size, requestedRadius, sx, sy, request.width, request.height].every(
+      Number.isFinite,
+    ) ||
     size <= 0 ||
-    radius < 0 ||
+    requestedRadius < 0 ||
     request.width < 0 ||
     request.height < 0
   )
@@ -20,11 +23,12 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
       "C04_RASTER_GEOMETRY",
       "Text raster geometry must be finite and nonnegative",
     );
-  if (radius > 32)
-    throw new RokuHostError(
+  if (requestedRadius > 32)
+    degraded(
       "C04_TEXT_SHADOW",
-      "Text shadow radii above 32px exceed the beta raster budget",
+      `textShadowRadius ${requestedRadius} is above the 32px the text raster can blur; it is drawn with 32.`,
     );
+  const radius = Math.min(32, requestedRadius);
   const inset = Math.ceil(radius * 1.5 + Math.max(Math.abs(sx), Math.abs(sy)) + 2);
   const logicalWidth = Math.max(1, Math.ceil(request.width) + inset * 2),
     logicalHeight = Math.max(1, Math.ceil(request.height) + inset * 2);
@@ -52,7 +56,10 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
     const width = metrics.width(line) + Math.max(0, Array.from(line).length - 1) * spacing;
     const align = style.textAlign ?? "left";
     if (!["left", "auto", "center", "right"].includes(String(align)))
-      throw new RokuHostError("C04_TEXT_ALIGN", "Justified text needs a shaping adapter");
+      degraded(
+        "C04_TEXT_ALIGN",
+        `textAlign ${String(align)} needs a shaping adapter Roku lacks; the text is aligned left.`,
+      );
     const x =
         inset +
         (align === "center"
@@ -76,7 +83,16 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
         point === 0x2606
       );
     });
-    if (!spacing || !trackable) {
+    // Tracking so negative that a glyph would move backwards is drawn whole too.
+    const reversed =
+      spacing < 0 && Array.from(line).some((char) => metrics.width(char) + spacing < 0);
+    if (reversed)
+      degraded(
+        "C04_LETTER_SPACING",
+        `letterSpacing ${spacing} would move glyphs backwards; the line is drawn whole, without spacing.`,
+        "C04_LETTER_SPACING:reverse",
+      );
+    if (!spacing || !trackable || reversed) {
       // A whole line keeps native shaping and spacing. Hinted advances do not
       // scale exactly (Inter runs about 5% wider at twice the measured size),
       // so the line carries its measured width and the native raster draws the
@@ -85,8 +101,6 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
       continue;
     }
     const points = Array.from(line);
-    if (points.some((char) => metrics.width(char) + spacing < 0))
-      throw new RokuHostError("C04_LETTER_SPACING", "Tracking cannot reverse a glyph advance");
     points.forEach((char, position) =>
       commands.push({
         text: char,

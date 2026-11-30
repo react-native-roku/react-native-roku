@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { RokuHostError } from "../scene/sceneGraph.types";
 export interface NativeGraphics {
@@ -88,18 +89,29 @@ export function roundedMask(style: LayoutStyle, width: number, height: number) {
     },
   };
 }
-export function uniformBorder(style: LayoutStyle): number {
+/**
+ * The border width a rounded surface insets, and whether the four sides differ
+ * in width or color. Sides that differ are drawn by `RoundedBorder`; the inset
+ * then uses `borderWidth`, the closest uniform value.
+ */
+export function roundedBorder(style: LayoutStyle): { width: number; asymmetric: boolean } {
   const width = style.borderWidth ?? 0;
   if (typeof width !== "number" || width < 0 || !Number.isFinite(width))
     throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
-  for (const edge of ["Top", "Right", "Bottom", "Left"])
-    if (
+  const asymmetric = ["Top", "Right", "Bottom", "Left"].some(
+    (edge) =>
       (style[`border${edge}Width`] != null && style[`border${edge}Width`] !== width) ||
-      (style[`border${edge}Color`] != null && style[`border${edge}Color`] !== style.borderColor)
-    )
-      throw new RokuHostError(
-        "C03_ROUNDED_BORDER",
-        "Asymmetric rounded borders need a per-edge paint adapter",
-      );
+      (style[`border${edge}Color`] != null && style[`border${edge}Color`] !== style.borderColor),
+  );
+  return { width, asymmetric };
+}
+/** `roundedBorder(style).width`, saying once in development that differing sides are not inset exactly. */
+export function insetBorder(style: LayoutStyle): number {
+  const { width, asymmetric } = roundedBorder(style);
+  if (asymmetric)
+    degraded(
+      "C03_ROUNDED_BORDER",
+      "Sides of a rounded border differ; this surface insets its content by borderWidth.",
+    );
   return width;
 }

@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
 import type { TextMetricProvider } from "./textLayout";
@@ -281,6 +282,18 @@ export class FontResources implements TextMetricProvider {
   hasFont(family: string): boolean {
     return Object.hasOwn(this.options.assets, family) || Object.hasOwn(this.families, family);
   }
+  /** A fontVariant Roku has no face for (anything but tabular-nums) draws the plain face. */
+  private variantFamily(baseFamily: string, variant: unknown): string {
+    try {
+      return fontVariantFamily(baseFamily, variant);
+    } catch {
+      degraded(
+        "C04_FONT_VARIANT",
+        `fontVariant ${JSON.stringify(variant)} is not supported on Roku, which has only a tabular-nums face; the plain face "${baseFamily}" is used.`,
+      );
+      return baseFamily;
+    }
+  }
   private identity(style: LayoutStyle) {
     const baseFamily = fontFaceFamily(
         String(style.fontFamily ?? this.options.defaultFamily),
@@ -289,13 +302,18 @@ export class FontResources implements TextMetricProvider {
         this.families,
         this.options.defaultFamily,
       ),
-      family = fontVariantFamily(baseFamily, style.fontVariant),
+      variant = this.variantFamily(baseFamily, style.fontVariant),
       size = Number(style.fontSize ?? 14);
-    if (!this.options.assets[family])
-      throw new RokuHostError(
-        family === baseFamily ? "C04_FONT_ASSET" : "C04_FONT_VARIANT_ASSET",
-        `No packaged font asset for ${family}`,
+    // A variant (tabular digits) whose file the build did not package draws
+    // in the plain face; React Native also ignores a variant a font lacks.
+    if (variant !== baseFamily && !this.options.assets[variant])
+      degraded(
+        "C04_FONT_VARIANT_ASSET",
+        `fontVariant ${JSON.stringify(style.fontVariant)} needs "${variant}", which roku.config.json does not package; the plain face "${baseFamily}" is used.`,
       );
+    const family = this.options.assets[variant] ? variant : baseFamily;
+    if (!this.options.assets[family])
+      throw new RokuHostError("C04_FONT_ASSET", `No packaged font asset for ${family}`);
     if (!(Number.isFinite(size) && size > 0))
       throw new RokuHostError("C04_FONT_SIZE", "Font size must be positive and finite");
     return { key: `${family}\u0000${size}`, family, size };

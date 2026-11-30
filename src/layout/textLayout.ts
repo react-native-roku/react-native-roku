@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
 import { cacheableParagraphLength } from "./paragraphCache";
@@ -61,6 +62,60 @@ const ellipsizeModes: readonly unknown[] = ["tail", "head", "middle", "clip"];
 
 type Fits = (width: number) => boolean;
 
+/**
+ * React Native reads a negative or fractional numberOfLines as a count it can
+ * use and draws the text anyway. A count that is not a nonnegative integer is
+ * rounded down; one that is not a number or is negative means no limit.
+ */
+export function usableNumberOfLines(numberOfLines: unknown): number {
+  if (Number.isInteger(numberOfLines) && (numberOfLines as number) >= 0)
+    return numberOfLines as number;
+  degraded(
+    "C04_TEXT_LINES",
+    `numberOfLines ${String(numberOfLines)} is not a nonnegative integer; ${
+      typeof numberOfLines === "number" && numberOfLines > 0 && Number.isFinite(numberOfLines)
+        ? "it is rounded down"
+        : "the text is not limited"
+    }.`,
+  );
+  return typeof numberOfLines === "number" && numberOfLines > 0 && Number.isFinite(numberOfLines)
+    ? Math.floor(numberOfLines)
+    : 0;
+}
+/** An ellipsizeMode React Native does not know draws as its default, "tail". */
+export function usableEllipsizeMode<T>(mode: T | undefined): T | "tail" {
+  if (mode === undefined || ellipsizeModes.includes(mode)) return mode ?? "tail";
+  degraded(
+    "C04_TEXT_ELLIPSIS",
+    `ellipsizeMode ${String(mode)} is not tail, head, middle or clip; the text is cut with "tail".`,
+  );
+  return "tail";
+}
+/** Letter spacing that is not a finite number, and text transforms Roku lacks, draw as none. */
+function usableStyle(style: LayoutStyle): LayoutStyle {
+  let result = style;
+  if (style.letterSpacing != null && !Number.isFinite(Number(style.letterSpacing))) {
+    degraded(
+      "C04_LETTER_SPACING",
+      `letterSpacing ${String(style.letterSpacing)} is not a finite number; the line is drawn without spacing.`,
+      "C04_LETTER_SPACING:finite",
+    );
+    result = { ...result, letterSpacing: 0 };
+  }
+  const transform = style.textTransform;
+  if (
+    transform != null &&
+    !["none", "uppercase", "lowercase", "capitalize"].includes(String(transform))
+  ) {
+    degraded(
+      "C04_TEXT_TRANSFORM",
+      `textTransform ${String(transform)} is not none, uppercase, lowercase or capitalize; the text is drawn as written.`,
+    );
+    result = { ...result, textTransform: "none" };
+  }
+  return result;
+}
+
 /** The remaining text of the last visible line, cut at a grapheme boundary
  * and followed by an ellipsis unless the mode is clip. */
 function cutTail(
@@ -120,6 +175,9 @@ export function layoutText(
   ellipsizeMode: EllipsizeMode = "tail",
   reuseSoon?: boolean,
 ): TextLayout {
+  numberOfLines = usableNumberOfLines(numberOfLines);
+  ellipsizeMode = usableEllipsizeMode(ellipsizeMode);
+  style = usableStyle(style);
   const cache = metrics.paragraphs;
   if (!cache || typeof text !== "string" || text.length > cacheableParagraphLength)
     return computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode);
@@ -184,8 +242,6 @@ function computeLayout(
   ellipsizeMode: EllipsizeMode,
 ): TextLayout {
   const spacing = Number(style.letterSpacing ?? 0);
-  if (!Number.isFinite(spacing))
-    throw new RokuHostError("C04_LETTER_SPACING", "Letter spacing must be finite");
   if (spacing) {
     const original = metrics;
     metrics = {
@@ -225,21 +281,9 @@ function computeLayout(
       /(^|\s)(\S)/gu,
       (_match, space: string, character: string) => space + character.toUpperCase(),
     );
-  else if (style.textTransform != null && style.textTransform !== "none")
-    throw new RokuHostError(
-      "C04_TEXT_TRANSFORM",
-      `Text transform ${String(style.textTransform)} needs conformance`,
-    );
   const lineHeight = typeof style.lineHeight === "number" ? style.lineHeight : metrics.lineHeight;
   if (!(lineHeight > 0) || !Number.isFinite(lineHeight) || maxWidth < 0 || Number.isNaN(maxWidth))
     throw new RokuHostError("C04_TEXT_METRICS", "Text requires valid width and line height");
-  if (!Number.isInteger(numberOfLines) || numberOfLines < 0)
-    throw new RokuHostError("C04_TEXT_LINES", "numberOfLines must be a nonnegative integer");
-  if (!ellipsizeModes.includes(ellipsizeMode))
-    throw new RokuHostError(
-      "C04_TEXT_ELLIPSIS",
-      `ellipsizeMode must be tail, head, middle or clip, not ${String(ellipsizeMode)}`,
-    );
   const fits: Fits = (width) => fitsMeasuredWidth(width, maxWidth);
   const finite = Number.isFinite(maxWidth);
   const paragraphs = text.replaceAll("\r\n", "\n").split("\n");

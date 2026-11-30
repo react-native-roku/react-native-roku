@@ -69,6 +69,15 @@ export function nearestFontWeight(requested, declared) {
 }
 
 const warned = new Set();
+/** Development builds say once that a font setting is not one Roku can draw. */
+function degraded(code, did) {
+  if (typeof __DEV__ !== "undefined" && __DEV__) report(code, did);
+}
+function report(code, did) {
+  if (warned.has(code)) return;
+  warned.add(code);
+  console.warn(code, did);
+}
 /** Development builds say once which real face stands in for a missing one. */
 function substituted(family, slant, weight, chosen) {
   const key = `${family} ${slant} ${weight}`;
@@ -124,12 +133,26 @@ export function fontFaceFamily(family, style, assets, families, defaultFamily) {
     );
   }
   const authored = style.fontWeight ?? "normal";
-  const weight = authored === "normal" ? "400" : authored === "bold" ? "700" : String(authored);
-  if (!/^[1-9]00$/.test(weight))
-    fail("C04_FONT_WEIGHT", "Static font weights must be normal, bold or 100–900 in steps of 100");
-  const slant = style.fontStyle ?? "normal";
-  if (slant !== "normal" && slant !== "italic")
-    fail("C04_FONT_STYLE", "Only configured normal and italic faces are admitted");
+  let weight = authored === "normal" ? "400" : authored === "bold" ? "700" : String(authored);
+  if (!/^[1-9]00$/.test(weight)) {
+    degraded(
+      "C04_FONT_WEIGHT",
+      `fontWeight ${weight} is not normal, bold or 100 to 900 in steps of 100; the nearest face is used.`,
+    );
+    // A number between steps (450) or a CSS keyword takes the nearest step; anything else is regular.
+    const number = Number(weight);
+    weight = Number.isFinite(number)
+      ? String(Math.min(9, Math.max(1, Math.round(number / 100))) * 100)
+      : "400";
+  }
+  let slant = style.fontStyle ?? "normal";
+  if (slant !== "normal" && slant !== "italic") {
+    degraded(
+      "C04_FONT_STYLE",
+      `fontStyle ${String(slant)} is not normal or italic; the upright face is used.`,
+    );
+    slant = "normal";
+  }
   if (Object.hasOwn(families, family)) {
     // Text layout asks on every measurement: a declared face is one lookup.
     const exact = families[family][slant]?.[weight];
@@ -141,8 +164,17 @@ export function fontFaceFamily(family, style, assets, families, defaultFamily) {
     if (!selected.exact) substituted(family, slant, weight, selected.family);
     return selected.family;
   }
-  if (!Object.hasOwn(assets, family))
+  if (!Object.hasOwn(assets, family)) {
+    // React Native draws an unknown fontFamily in the platform's default font.
+    if (defaultFamily !== undefined && defaultFamily !== family) {
+      degraded(
+        "C04_FONT_ASSET",
+        `Text asks for the font "${family}", which roku.config.json does not package; using "${defaultFamily}". Add the file under "fonts" to draw it.`,
+      );
+      return fontFaceFamily(defaultFamily, style, assets, families);
+    }
     fail("C04_FONT_ASSET", `No packaged font asset for ${family}`);
+  }
   // Named physical families remain usable by shared controls that deliberately
   // normalize weight to 400 after selecting their own concrete face.
   if (slant === "normal" && weight === "400") return family;

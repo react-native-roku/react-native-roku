@@ -196,8 +196,9 @@ describe("text layout follows React Native line breaking and truncation", () => 
     for (const mode of ["head", "middle"] as const)
       expect(layoutText(text, {}, units, 9, 2, mode).lines).toEqual(["one two", "three fo…"]);
     expect(layoutText(text, {}, units, 9, 2, "clip").lines).toEqual(["one two", "three fou"]);
-    expect(() => layoutText(text, {}, units, 9, 1, "start" as unknown as "tail")).toThrow(
-      "C04_TEXT_ELLIPSIS",
+    // An unknown mode cuts the text with "tail".
+    expect(layoutText(text, {}, units, 9, 1, "start" as unknown as "tail").lines).toEqual(
+      layoutText(text, {}, units, 9, 1, "tail").lines,
     );
   });
 

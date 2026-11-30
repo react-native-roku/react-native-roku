@@ -170,12 +170,12 @@ it("activates a pressable Text that contains nested styled text", async () => {
   }
 });
 
-it("rejects onPress on nested Text with a plain explanation", async () => {
+it("ignores onPress on nested Text and draws it as plain text", async () => {
   const f = fixture();
   try {
     await expect(
       f.render(h(Text, null, "Read the ", h(Text, { onPress() {} }, "terms"), ".")),
-    ).rejects.toThrow("onPress on nested Text is not supported on Roku");
+    ).resolves.toBeUndefined();
   } finally {
     try {
       f.root.unmount();
