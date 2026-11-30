@@ -12,12 +12,12 @@ M2 laptop with a warm pnpm store; hosted machines are slower.
 
 | Loop               | Command                                       | What it tells you                                       | Time                                                                              |
 | ------------------ | --------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Host tests         | `pnpm test`, or one file (below)              | The renderer does what the specs say, in memory         | 2 s a file; about 20 s for all                                                    |
-| Fast check         | `pnpm check:fast`                             | Tests plus formats, types, package and API checks       | TIMES_FAST                                                                        |
+| Host tests         | `pnpm test`, or one file (below)              | The renderer does what the specs say, in memory         | 2 s a file; 40 s for all, on a busy machine                                       |
+| Fast check         | `pnpm check:fast`                             | Tests plus formats, types, package and API checks       | 2.5 min on a busy machine (35 to 60 s idle)                                       |
 | Browser preview    | `pnpm lab:dev --app=examples/tv-reference`    | How the app looks and moves, with live reload           | about 2 s to start, 0.6 s from save to reload                                     |
 | Device journeys    | `pnpm lab:device --app=examples/tv-reference` | Focus moves to the right control, and how long it takes | 1.5 to 2 min (build 10 s, sideload and launch 20 s to 1 min, journeys 30 to 45 s) |
 | Device smoke       | `pnpm test:device-smoke --zip=…`              | A channel installs, starts, takes keys and draws        | 1 to 2 min                                                                        |
-| Everything, packed | `pnpm check`                                  | The published bytes work in clean consumers             | tens of minutes (use `heavy --all`)                                               |
+| Everything, packed | `pnpm check`                                  | The published bytes work in clean consumers             | tens of minutes; give it the whole machine, its timing tests fail under load      |
 
 Start at the top and go down only as far as the change needs. A device run is the
 only thing that shows firmware behavior, but it is the slowest and the most shared,
