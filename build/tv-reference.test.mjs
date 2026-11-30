@@ -1,0 +1,122 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { packageRoot } from "./index.mjs";
+import { buildApp, resolveApp } from "../scripts/lab/app.mjs";
+import { loadJourneys } from "../scripts/lab-device.mjs";
+
+const source = join(packageRoot, "examples/tv-reference");
+
+function sources(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? sources(join(directory, entry.name))
+      : /\.(?:tsx?|json)$/.test(entry.name)
+        ? [join(directory, entry.name)]
+        : [],
+  );
+}
+
+test("the reference app uses only the public API, no network and no application code", () => {
+  const text = sources(join(source, "src"))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
+  const imports = [...text.matchAll(/from\s+["']([^"']+)["']/g)].map((match) => match[1]);
+  for (const specifier of imports)
+    assert.ok(
+      specifier.startsWith(".") ||
+        specifier === "react" ||
+        /^react-native(?:-roku\/(?:image|react-native))?$/.test(specifier),
+      `${specifier} is not a relative import, react, react-native or a public react-native-roku export`,
+    );
+  assert.doesNotMatch(text, /\bfetch\(|XMLHttpRequest|WebSocket|https?:\/\//, "no network use");
+  assert.doesNotMatch(text, /player|Player/, "nothing from a consuming application");
+  // The shapes the app exists to reproduce.
+  assert.match(text, /tvFocusScrollPlan/);
+  assert.match(text, /display: visible \? "flex" : "none"/);
+  assert.match(text, /overflow: "hidden"/);
+  assert.match(text, /letterSpacing/);
+  assert.match(text, /<Modal/);
+  assert.match(text, /memo\(/);
+  const config = JSON.parse(readFileSync(join(source, "roku.config.json"), "utf8"));
+  assert.equal(config.focusEngine, true);
+});
+
+test("the reference app's journeys name controls the app declares", () => {
+  const document = loadJourneys(join(source, "journeys.json"));
+  const text = sources(join(source, "src"))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
+  const known = [
+    /^profile:\d$/,
+    /^card:[0-4]:\d+$/,
+    /^rel:0:\d+$/,
+    /^nav:(?:home|search|library|settings|profile)$/,
+    /^detail:(?:play|more)$/,
+    /^modal:(?:ok|cancel)$/,
+  ];
+  const names = new Set();
+  for (const journey of Object.values(document.journeys)) {
+    names.add(journey.start);
+    for (const step of journey.steps) if (typeof step.expect === "string") names.add(step.expect);
+  }
+  for (const name of names)
+    assert.ok(
+      known.some((pattern) => pattern.test(name)),
+      `${name} is not a control name the app declares`,
+    );
+  for (const literal of ["detail:play", "detail:more", "modal:ok", "modal:cancel"])
+    assert.ok(text.includes(`"${literal}"`), `${literal} is in the source`);
+  assert.ok(text.includes("`profile:${index}`") && text.includes("`rel`") === false);
+  assert.equal(
+    document.journeys["pick-profile"].start,
+    "profile:0",
+    "the app starts on the profile picker",
+  );
+});
+
+test(
+  "the reference app builds a channel ZIP with the package CLI",
+  { timeout: 600000 },
+  async (t) => {
+    const root = mkdtempSync(join(tmpdir(), "roku-tv-reference-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const copy = join(root, "tv-reference");
+    cpSync(source, copy, {
+      recursive: true,
+      filter: (path) => !/[\\/](?:node_modules|dist|\.roku)(?:[\\/]|$)/.test(path),
+    });
+    const app = resolveApp(copy);
+    assert.equal(app.name, "TvReference");
+    const built = await buildApp(app, { profile: "production", root: packageRoot });
+    assert.ok(existsSync(built.zip));
+    assert.ok(statSync(built.zip).size > 100000, "the ZIP holds a program");
+    execFileSync("unzip", ["-tq", built.zip]);
+    const manifest = execFileSync("unzip", ["-p", built.zip, "manifest"], { encoding: "utf8" });
+    assert.match(manifest, /^title=RNR TV Reference$/m);
+    const program = execFileSync("unzip", ["-p", built.zip, "source/compiled/index.js"], {
+      encoding: "utf8",
+      maxBuffer: 64 << 20,
+    });
+    for (const marker of ["detail:play", "RNR_HOST_READY", "RNR_TV_WAVE"])
+      assert.ok(program.includes(marker), `the program contains ${marker}`);
+    const listing = execFileSync("unzip", ["-Z1", built.zip], { encoding: "utf8" });
+    assert.match(
+      listing,
+      /RNRFocusRouter\.brs/,
+      "focusEngine puts the focus router in the channel",
+    );
+    assert.match(listing, /\.png/, "the artwork is packaged");
+  },
+);
