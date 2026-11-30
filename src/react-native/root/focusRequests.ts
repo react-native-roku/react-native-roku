@@ -355,6 +355,18 @@ export function createFocusRequests(context: FocusContext) {
    * guides, which are a few hundred of a screen's thousand placements. Held
    * between commits for the table, which asks for dozens of searches. */
   let candidates: [string, NativePlacement][] | undefined;
+  /** What the guides decide, as a render of their props may change it with no
+   * placement moving. */
+  const guideKey = () => {
+    let key = "";
+    for (const [id, guide] of guides) {
+      const traps = (["up", "down", "left", "right"] as const).map((direction) =>
+        guide.trapped(direction),
+      );
+      key += `${id}:${guide.destinations().join(",")}:${guide.autoFocus}:${traps.join(",")}\n`;
+    }
+    return key;
+  };
   /** Nodes given an id for the router's writes: a card's background has none. */
   const named = new WeakSet<SceneNodeRef>();
   /** The `id` the router finds `node` by, naming it `fallback` when it has none. */
@@ -443,7 +455,7 @@ export function createFocusRequests(context: FocusContext) {
           refresh: () => {
             candidates = undefined;
           },
-          stamp: () => `${placementRevision}|${options.input!.enabledTargetsKey()}`,
+          stamp: () => `${placementRevision}|${guideKey()}|${options.input!.enabledTargetsKey()}`,
         },
         ready: () => allowed() && context.rasters.settled,
       })
@@ -541,6 +553,7 @@ export function createFocusRequests(context: FocusContext) {
     /** Register a TVFocusGuideView's rules for directional moves. */
     registerFocusGuide(id: string, guide: FocusGuide): () => void {
       guides.set(id, guide);
+      engine?.topologyChanged();
       return () => {
         if (guides.get(id) === guide) {
           guides.delete(id);

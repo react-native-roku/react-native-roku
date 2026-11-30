@@ -45,6 +45,13 @@ Vitest runs `src/**/*.test.ts` against in-memory scene graphs
   `vitest.config.ts`, which sit just under the measured totals (November 2026:
   84.7% lines, 81.5% branches). Raise them when coverage goes up.
 
+The focus router (`native/components/RNRFocusRouter.brs`) cannot run on the
+host. `FocusRouterModel` and `RoutedSceneGraph` in `src/testing/FocusRouterModel.ts`
+are a line-for-line model of it that tests drive with key presses and flush in
+the order they choose, to check what JavaScript does with the router's reports
+and tables. The build tests compile the BrightScript and check its structure.
+Neither says how the real component behaves on a device.
+
 Coverage includes everything under `src/` except tests and declaration files.
 `src/testing` is included on purpose: `RecordingSceneGraph` and the Canvas
 preview are public exports. The Canvas preview's text entry and much of

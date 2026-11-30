@@ -90,7 +90,7 @@ async function measure(lanes: number, perLane: number) {
     nodes,
     publications: scene.published.length - before,
     bytes: scene.published.slice(-1)[0]?.length ?? 0,
-    entries: Object.keys(JSON.parse(scene.published[0] ?? "{}").nodes ?? {}).length,
+    entries: focusEngineStats(input)!.lastEntries,
     firstMs: Math.round(first * 10) / 10,
     commitMs: Math.round(commit * 10) / 10,
     computations: focusEngineStats(input)!.computations,
@@ -109,7 +109,12 @@ it("bounds what it publishes on large screens", async () => {
   ]) {
     const result = await measure(lanes, perLane);
     console.log(JSON.stringify(result));
+    // The table holds the neighbourhood of the focused card, however large the screen.
+    expect(result.entries).toBeGreaterThan(5);
     expect(result.entries).toBeLessThanOrEqual(tableLimit);
+    // A move prepares one table and publishes a small delta of it.
+    expect(result.computationsPerMove).toBeLessThanOrEqual(1);
+    expect(result.bytesPerMove).toBeLessThan(4096);
   }
 }, 120_000);
 

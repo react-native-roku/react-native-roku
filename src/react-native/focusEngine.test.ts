@@ -499,3 +499,65 @@ it("keeps the router out of the way until a table exists, and for keys that are 
     f.close();
   }
 });
+
+it("prepares again when a render changes only a guide's destinations or a control is disabled", async () => {
+  const first = createRef<NativeViewHandle>();
+  const second = createRef<NativeViewHandle>();
+  const screen = (destination: typeof first, off: boolean) => [
+    tile("origin", 20, 20),
+    h(TVFocusGuideView, { key: "guide", destinations: [destination], style: box(100, 0, 60, 360) }),
+    tile("first", 400, 100, { ref: first }),
+    tile("second", 400, 300, { ref: second }),
+    tile("next", 200, 20, { disabled: off }),
+  ];
+  const f = fixture();
+  try {
+    await f.render(screen(first, true));
+    await f.focus("origin");
+    expect(f.table().nodes.get("origin")![3]).toBe("first");
+    // Nothing moves or resizes; only the guide's destination changes.
+    await f.render(screen(second, true));
+    expect(f.table().nodes.get("origin")![3]).toBe("second");
+    // Without the guide's catch, a disabled control is passed over; enabled, it is the target.
+    await f.render([
+      tile("origin", 20, 20),
+      tile("next", 200, 20, { disabled: true }),
+      tile("far", 400, 20),
+    ]);
+    expect(f.table().nodes.get("origin")![3]).toBe("far");
+    await f.render([tile("origin", 20, 20), tile("next", 200, 20), tile("far", 400, 20)]);
+    expect(f.table().nodes.get("origin")![3]).toBe("next");
+  } finally {
+    f.close();
+  }
+});
+
+it("keeps a held key working: each repeat moves one card, and JavaScript hears down, repeat, repeat, up", async () => {
+  const f = fixture();
+  const phases: string[] = [];
+  try {
+    await f.render(grid(1, 6));
+    await f.focus("t00");
+    f.scene.operations.length = 0;
+    const unsubscribe = f.input.subscribe((event) =>
+      phases.push(`${event.eventType}:${event.eventKeyAction}:${event.repeat}`),
+    );
+    for (let press = 0; press < 3; press++) await f.press("right", { deliver: false });
+    f.scene.router.press("right", false);
+    expect(f.scene.router.physical).toBe(f.node("t03"));
+    f.scene.router.flush();
+    await f.settle();
+    unsubscribe();
+    expect(f.input.focusedID).toBe("t03");
+    expect(phases.slice(0, 5)).toEqual([
+      "right:0:false",
+      "right:0:true",
+      "longRight:0:false",
+      "right:0:true",
+      "right:1:false",
+    ]);
+    expect(f.scene.operations.filter((op) => op.field === "gainFocus")).toEqual([]);
+  } finally {
+    f.close();
+  }
+});
