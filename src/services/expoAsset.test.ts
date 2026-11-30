@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { expect, it } from "vitest";
-import { registerPackagedImage } from "../react-native/image";
+import { registerPackagedImage, type ImageSource } from "../react-native/image";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { Text } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -33,6 +33,9 @@ it("resolves imported files to their packaged addresses, already on the device",
   expect((await Asset.loadAsync(cover))[0]!.name).toBe("asset-0123456789abcdef01234567");
   expect(Asset.fromURI("pkg:/fonts/Inter.ttf")).toMatchObject({ name: "Inter", type: "ttf" });
   expect(() => Asset.fromModule(42)).toThrow("C08_IMAGE_ASSET");
+  // An image import is typed as Image's source in a Roku app; it must be accepted.
+  const imported: ImageSource = { uri: cover };
+  expect((await Asset.loadAsync(imported))[0]!.type).toBe("png");
 });
 
 it("useAssets returns the assets at once", async () => {

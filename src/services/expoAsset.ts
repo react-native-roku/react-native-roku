@@ -22,8 +22,8 @@ export type AssetMetadata = AssetDescriptor & {
   readonly fileUris?: readonly string[];
   readonly scales?: readonly number[];
 };
-type ModuleSource =
-  number | string | { readonly uri: string; readonly width?: number; readonly height?: number };
+/** An imported file as an image import gives it, a URI, or anything Image accepts. */
+type ModuleSource = number | string | NonNullable<Parameters<typeof Image.resolveAssetSource>[0]>;
 
 /** The file name without its extension, and the extension, of an address. */
 function nameAndType(uri: string): { name: string; type: string } {
@@ -59,9 +59,7 @@ export class Asset {
   }
   /** The asset of an imported file (`require("./image.png")`). */
   static fromModule(virtualAssetModule: ModuleSource): Asset {
-    const resolved = Image.resolveAssetSource(
-      virtualAssetModule as NonNullable<Parameters<typeof Image.resolveAssetSource>[0]>,
-    );
+    const resolved = Image.resolveAssetSource(virtualAssetModule as Exclude<ModuleSource, number>);
     return new Asset({
       ...nameAndType(resolved.uri),
       uri: resolved.uri,
