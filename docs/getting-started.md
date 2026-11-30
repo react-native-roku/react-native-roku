@@ -414,6 +414,27 @@ already loaded. The
 [results](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-large-app/README.md)
 break the start down.
 
+To see where your app's start goes, build with `RNR_STARTUP_TRACE=1` and
+watch the console:
+
+```sh
+RNR_STARTUP_TRACE=1 npx react-native-roku run --logs
+```
+
+Each phase prints `RNR_T <phase> <milliseconds since 1970>`. Subtract
+`host-create` to read them:
+
+| From → to                                            | What it is                                 |
+| ---------------------------------------------------- | ------------------------------------------ |
+| `yoga-load-start` → `yoga-load-end`                  | Loading the layout engine                  |
+| `app-load-start` → `render-start`                    | Running your modules (the entry's imports) |
+| `render-start` → `render-returned`                   | Rendering the first screen                 |
+| `commit-preparations-ready` → `commit-layout-solved` | Laying out the first screen                |
+| `committed`                                          | The first screen is on the TV              |
+
+Before `host-create`, the Roku parses your JavaScript; that grows with its
+size.
+
 With `bundler: "metro"`, inline requires (on for Roku builds) run a module when
 code first uses it. A navigator that lists every screen still uses them all at
 its first render, so load screens lazily there too: with `React.lazy`, or with
