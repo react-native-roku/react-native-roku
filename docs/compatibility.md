@@ -115,7 +115,7 @@ also ran an unmodified react-native-tvos screen on the Ultra, with
 `react-native-fast-image`, `react-native-linear-gradient`, `Alert`,
 `TVFocusGuideView` and typing through the keyboard dialog; the compare tool's
 video journey plays the HLS and MP4 fixtures on every qualification pass. The
-adapter tour checks twenty library adapters on one screen, among them safe-area
+adapter tour checks 26 library adapters on one screen, among them safe-area
 insets, `expo-secure-store` and `expo-crypto`, and the typing journey types into
 a `TextInput` through the keyboard dialog; both run on every qualification pass.
 The tour also checks an SVG circle's and two gradients' pixels in a screenshot.
@@ -446,7 +446,8 @@ fonts are packaged with it, so every asset is already on the device:
 `Asset.fromModule(require("./image.png"))`, `Asset.loadAsync` and `useAssets`
 resolve imported files to their packaged addresses (`pkg:/images/…`) with
 `downloaded: true`, and `downloadAsync` resolves without fetching. Apps that
-preload assets behind their splash screen run unchanged.
+preload assets behind their splash screen run unchanged. On a Roku Ultra the
+adapter tour's `Asset.loadAsync` of a packaged image passed (unreleased branch).
 
 ## Lists through FlashList
 

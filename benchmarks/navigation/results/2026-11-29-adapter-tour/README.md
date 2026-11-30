@@ -3,9 +3,9 @@
 One screen ([`benchmarks/consumers/Adapters.tsx`](../../../consumers/Adapters.tsx))
 calls library adapters the way an app would and shows each result as a line of
 text. The `adapters` journey in
-[`benchmarks/consumers/replay.mjs`](../../../consumers/replay.mjs) reads the 22
+[`benchmarks/consumers/replay.mjs`](../../../consumers/replay.mjs) reads the 23
 lines from the scene, takes a screenshot to check three drawings by their pixels
-([`tourPixels.mjs`](../../../consumers/tourPixels.mjs)), records the 25 results
+([`tourPixels.mjs`](../../../consumers/tourPixels.mjs)), records the 26 results
 and fails on any `FAIL`. It also requires the Reanimated box to end 200 px wide.
 
 Device: Roku Ultra 4850X, firmware 16.0.4, 1080p UI. Each run sideloaded the
@@ -40,6 +40,7 @@ fixture, waited for the results and restored the lab's idle channel.
 | `expo-keep-awake`      | `expo-keep-awake`                           | `useKeepAwake` renders and `isAvailableAsync` resolves false                                                                          |
 | `expo-web-browser`     | `expo-web-browser`                          | `openBrowserAsync` rejects with `C21_WEB_BROWSER`                                                                                     |
 | `flash-list`           | `@shopify/flash-list`                       | a horizontal FlashList calls `onLoad` and its first tiles are in the scene                                                            |
+| `expo-asset`           | `expo-asset`                                | `Asset.loadAsync` of the packaged cover image resolves to a downloaded `pkg:/images/` asset                                           |
 
 ## Runs
 
@@ -50,10 +51,11 @@ fixture, waited for the results and restored the lab's idle channel.
 | `maturity/next` snapshot at `27ff01a` (unreleased, with `expo-font`)       | 21 of 21                   | not kept                                   |
 | `maturity/next` snapshot at `dea5761` (unreleased, with the Expo adapters) | 24 of 24                   | not kept                                   |
 | `maturity/next` snapshot at `c5f9ba3` (unreleased, with FlashList)         | 25 of 25                   | not kept                                   |
+| `maturity/next` snapshot at `e424358` (unreleased, with expo-asset)        | 26 of 26                   | not kept                                   |
 
 [`rc4-drawings.jpg`](rc4-drawings.jpg) is the part of the rc.4 run's screenshot with the
 gradients, the SVG and the images; the full screenshot is not kept in git. A first version of the tour (the first 12 checks only) ran earlier the
-same evening with the same results for those checks. The last five rows were added later the
+same evening with the same results for those checks. The last six rows were added later the
 same night; rc.4 has none of those adapters, so its runs have 20 checks. The 300 ms Reanimated
 animation reported its finish after about 600 ms on both builds.
 

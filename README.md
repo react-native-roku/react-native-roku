@@ -98,10 +98,10 @@ APIs and platform differences. Device testing so far is on one device, a Roku
 Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage,
 text, and Back and exit, including an hour-long, 14,400-input navigation soak
 with flat memory, HLS and MP4 video, a React Navigation stack, and typing
-through Roku's keyboard dialog. An adapter tour checks 20 library adapters on
+through Roku's keyboard dialog. An adapter tour checks 26 library adapters on
 the device, among them AsyncStorage, secure storage, safe-area insets,
-FastImage, expo-image, a Reanimated animation and SVG and gradient drawing;
-19 modules have a device record for 1.0.0-rc.4. Audio playback, Expo Router and
+FastImage, expo-image, FlashList, expo-font, a Reanimated animation and SVG and
+gradient drawing; 19 modules have a device record for 1.0.0-rc.4. Audio playback, Expo Router and
 most of Reanimated have only host tests. Lower-tier hardware, longer sessions
 and spoken screen-reader output are not yet tested.
 [Device evidence](docs/compatibility.md#device-evidence) lists what ran and what
