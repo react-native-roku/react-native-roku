@@ -62,6 +62,11 @@ renderer files match the tarball. For physical-device workloads, see the
 [navigation benchmarks](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md) and the rules for
 [device campaigns](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/campaigns.md).
 
+## Library scan
+
+`pnpm scan:libraries` builds a tiny app for each of about 140 popular React Native
+libraries and records whether it builds for Roku. See [library scan](library-scan.md).
+
 ## Compatibility register
 
 `compatibility/registry.json` records the adapter aliases, the reviewed upstream

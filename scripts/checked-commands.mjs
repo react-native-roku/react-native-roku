@@ -35,6 +35,7 @@ if (group === "tests") {
       .sort()
       .map((name) => "build/" + name),
     "build/testing/node.test.mjs",
+    "scripts/library-scan.test.mjs",
   ]);
 } else if (group === "fast") {
   for (const script of [
