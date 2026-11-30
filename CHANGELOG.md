@@ -2,7 +2,59 @@
 
 ## Unreleased
 
+### Changed
+
+- Unsupported cosmetic features no longer throw; they do the closest reasonable
+  thing and warn once per kind in development (silent in production). This is
+  Rule 1 of the new [failure policy](docs/failure-policy.md), which lists every
+  error code and whether it still throws. The error codes are unchanged and now
+  appear in the warning. Images draw without `transition`, with a centered
+  `contentPosition`, with `cover` for an unknown fit and without source
+  `headers`. Rounded corners are square, and rounded clips and gradients fall
+  back (a flat average color), on a device without the OS 16 OpenGL Effect.
+  Unsupported or malformed `transform` operations are skipped; letter spacing
+  that cannot be drawn leaves the line whole; justified text aligns left;
+  unknown `ellipsizeMode`, `textTransform`, `numberOfLines`, font weight, font
+  style and `fontVariant` values use their React Native defaults; a
+  `fontFamily` the build did not package, and `expo-font` `loadAsync` and
+  `useFonts`, use the default font. Negative scroll offsets go to the start,
+  `inverted` lists draw in normal order, `initialScrollIndex` without
+  `getItemLayout` starts at the top, `ActivityIndicator` sizes are clamped,
+  nested `Text` `onPress`, `className` without interop, `setNativeProps` styles
+  Roku does not bind and unknown `BackHandler`, `Keyboard` and `Linking` events
+  are ignored, and `fetch` with `credentials: "include"` goes out without
+  cookies. SVG shapes and paint Roku cannot draw are left out or approximated,
+  and `FlashList` `masonry` draws a grid. `Linking.openSettings`,
+  `openAppLanguageSettings`, `BackHandler.exitApp`, accessibility calls Roku
+  cannot perform and picture in picture resolve and do nothing, `Share.share`
+  resolves `dismissedAction`, `openBrowserAsync` resolves `cancel`, and invalid
+  colors draw transparent. `Dimensions.get` before a root mounts gives the last
+  mounted size, or 1920x1080, instead of throwing. Still throwing: invalid
+  arguments React Native also rejects, disposed objects, a missing router
+  provider, corrupt assets, and security, storage and playback cases.
+- Android, iOS and internal APIs no longer throw `C32_PLATFORM_API`. They
+  return what React Native returns on a platform without them, draw their
+  children or nothing, and warn once: `PermissionsAndroid.check` resolves
+  `false` and `request` resolves `"denied"`; `ToastAndroid`, `ActionSheetIOS`,
+  `Settings`, `Clipboard` and `PushNotificationIOS` do nothing or answer empty;
+  `TouchableNativeFeedback` acts as `TouchableOpacity`; `DrawerLayoutAndroid`
+  draws its children; `codegenNativeComponent`, `requireNativeComponent` and
+  `NativeComponentRegistry` give a component that draws its children. The
+  status ledger and registry move these from unsupported to partial or no-op.
+  `Networking.sendRequest`, `usePressability` and two internal virtual-list
+  APIs still throw.
+
 ### Added
+
+- Private React Native imports that popular libraries make
+  (`react-native/Libraries/Utilities/codegenNativeComponent`,
+  `codegenNativeCommands`, `Libraries/ReactNative/requireNativeComponent`,
+  `Libraries/Image/resolveAssetSource`, `Libraries/StyleSheet/processColor` and
+  `flattenStyle`, `Libraries/Utilities/Platform`, `ViewNativeComponent` and
+  `TextNativeComponent`) now resolve to the public adapters in both the esbuild
+  and Metro builds instead of failing the build.
+- `docs/failure-policy.md` (the audit of every error code) and
+  `docs/roadmap.md`.
 
 - A generated inventory of React Native's public surface per minor
   (`compatibility/react-native/<minor>/surface.json`), a status ledger for
