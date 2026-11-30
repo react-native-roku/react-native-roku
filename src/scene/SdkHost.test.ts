@@ -222,8 +222,15 @@ it("holds AppLaunchComplete while the app keeps its splash screen, until it hide
   });
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
+  const tints = () =>
+    sdk.setProperty.mock.calls.filter(
+      ([, field, value]) => field === "color" && value === "0x00000001",
+    );
+  expect(tints()).toHaveLength(0);
   await ExpoRouterSplashScreen.hideAsync();
   expect(beacon.signal.mock.calls).toEqual([["AppLaunchComplete"]]);
+  // Roku completes the beacon on the next render pass; the host makes one happen.
+  expect(tints()).toHaveLength(1);
   ExpoSplashScreen.hide();
   expect(await ExpoSplashScreen.preventAutoHideAsync()).toBe(false);
   expect(beacon.signal).toHaveBeenCalledOnce();

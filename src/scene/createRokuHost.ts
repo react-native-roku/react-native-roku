@@ -59,6 +59,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     throw Error("The Roku viewport must have finite positive dimensions");
   const container = createElement("group"),
     wrapper = createElement("group");
+  // Roku completes AppLaunchComplete on the render pass after its signal. When
+  // an app releases a held beacon over a screen that is already still, the host
+  // tints this transparent pixel for a moment so a render pass follows.
+  const launchFrame = createElement("rectangle");
   const control = createElement(names.AppControl),
     raster = createElement(names.TextRaster),
     facts = createElement(names.DeviceFacts);
@@ -106,7 +110,11 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       void Promise.resolve().then(complete);
     });
   scene.batch(() => {
-    for (const node of [control, raster, facts, container]) tmTransaction.insertNode(wrapper, node);
+    tmTransaction.setProperty(launchFrame, "width", 1);
+    tmTransaction.setProperty(launchFrame, "height", 1);
+    tmTransaction.setProperty(launchFrame, "color", "0x00000000");
+    for (const node of [control, raster, facts, container, launchFrame])
+      tmTransaction.insertNode(wrapper, node);
   });
   const requestExit = () => {
     if (!disposed) scene.batch(() => tmTransaction.setProperty(control, "exitRequested", true));
@@ -201,14 +209,24 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         if (disposed) return;
         // Roku measures launch time to this beacon; the first committed screen is
         // on display, unless the app held its splash screen until it is ready.
-        if (options.launchCompleteBeacon !== false)
+        if (options.launchCompleteBeacon !== false) {
+          let atCommit = true;
           launchCommitted(() => {
             try {
               getSignalBeacon().signal("AppLaunchComplete");
+              if (atCommit || disposed) return;
+              // Released later: make sure a render pass follows the signal.
+              scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000001"));
+              setTimeout(() => {
+                if (!disposed)
+                  scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000000"));
+              }, 100);
             } catch (error) {
               report(error, "startup");
             }
           });
+          atCommit = false;
+        }
         await options.onReady?.({
           device: device
             ? {
