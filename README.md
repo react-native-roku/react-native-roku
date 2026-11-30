@@ -40,9 +40,13 @@ What to expect when you port an app:
   `roku.config.json`.
 - **Native libraries.** The build names any library with Android or iOS code
   that has no Roku version, and the file that imports it.
-- **Metro.** With `"bundler": "metro"`, modules load on first use (Metro's
-  inline requires), which keeps a large app's start short; the build warns if
-  your Metro configuration turns that off, as Expo's default does.
+- **Startup.** The Roku parses all of an app's JavaScript at launch, and
+  every module the entry imports runs before the first screen. Load the
+  screens a viewer does not see first with `React.lazy`
+  ([start fast in a large app](docs/getting-started.md#start-fast-in-a-large-app)).
+  With `"bundler": "metro"`, modules also load on first use (Metro's inline
+  requires); the build warns if your Metro configuration turns that off, as
+  Expo's default does.
 - **Iteration.** The browser preview reloads as you save; the Roku itself needs
   a build and sideload.
 
