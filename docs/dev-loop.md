@@ -10,14 +10,14 @@ Run everything from a checkout of the repository, with the Node version in
 `.node-version` and pnpm 11.23.0 (`pnpm setup:repo` once). Times are from an Apple
 M2 laptop with a warm pnpm store; hosted machines are slower.
 
-| Loop               | Command                                       | What it tells you                                       | Time                                                     |
-| ------------------ | --------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
-| Host tests         | `pnpm test`, or one file (below)              | The renderer does what the specs say, in memory         | 2 s a file; about 20 s for all                           |
-| Fast check         | `pnpm check:fast`                             | Tests plus formats, types, package and API checks       | TIMES_FAST                                               |
-| Browser preview    | `pnpm lab:dev --app=examples/tv-reference`    | How the app looks and moves, with live reload           | TIMES_PREVIEW_START start, TIMES_PREVIEW_RELOAD a reload |
-| Device journeys    | `pnpm lab:device --app=examples/tv-reference` | Focus moves to the right control, and how long it takes | TIMES_DEVICE                                             |
-| Device smoke       | `pnpm test:device-smoke --zip=…`              | A channel installs, starts, takes keys and draws        | 1 to 2 min                                               |
-| Everything, packed | `pnpm check`                                  | The published bytes work in clean consumers             | tens of minutes (use `heavy --all`)                      |
+| Loop               | Command                                       | What it tells you                                       | Time                                                                              |
+| ------------------ | --------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Host tests         | `pnpm test`, or one file (below)              | The renderer does what the specs say, in memory         | 2 s a file; about 20 s for all                                                    |
+| Fast check         | `pnpm check:fast`                             | Tests plus formats, types, package and API checks       | TIMES_FAST                                                                        |
+| Browser preview    | `pnpm lab:dev --app=examples/tv-reference`    | How the app looks and moves, with live reload           | about 2 s to start, 0.6 s from save to reload                                     |
+| Device journeys    | `pnpm lab:device --app=examples/tv-reference` | Focus moves to the right control, and how long it takes | 1.5 to 2 min (build 10 s, sideload and launch 20 s to 1 min, journeys 30 to 45 s) |
+| Device smoke       | `pnpm test:device-smoke --zip=…`              | A channel installs, starts, takes keys and draws        | 1 to 2 min                                                                        |
+| Everything, packed | `pnpm check`                                  | The published bytes work in clean consumers             | tens of minutes (use `heavy --all`)                                               |
 
 Start at the top and go down only as far as the change needs. A device run is the
 only thing that shows firmware behavior, but it is the slowest and the most shared,
@@ -39,7 +39,7 @@ pnpm check:fast                                             # before you hand a 
 The lab's own tests (`build/lab-*.test.mjs`) drive the journey runner, the report and
 the comparison against a fake Roku, so they need no device. `build/tv-reference.test.mjs`
 builds the reference app with the package CLI; it is the slowest test in `build/`
-(TIMES_BUILD).
+(about 10 s once the package declarations exist; the first build also writes them).
 
 Host tests cannot show how a Roku lays out, draws or times anything. Use them to
 pin a bug once you know it.
@@ -53,8 +53,8 @@ pnpm lab:dev --app=examples/tv-reference
 This links the app to this checkout's dependencies and starts the package's
 development server at <http://127.0.0.1:9389> (`ROKU_DEV_PORT` changes the port). The
 page is the Canvas preview of the same React tree the device runs. Saving a file in
-the app **or in `src/`** rebuilds and reloads the page, because the build reads the
-renderer from the checkout; a compile error shows an overlay and keeps the last good
+the app **or in the renderer's `src/`** rebuilds and reloads the page (the server watches the
+app; `lab:dev` also watches `src/` and touches the app's entry file); a compile error shows an overlay and keeps the last good
 app. Use the arrow keys, Enter for Select and Escape for Back.
 
 It shows layout, clipping, scrolling, focus order and the shape of the screens. It is
@@ -62,13 +62,14 @@ not a Roku: focus, text rasterization, image decoding and timing differ, so a pr
 that looks right says nothing about the device.
 
 `lab:dev` creates a gitignored `node_modules` inside the example with links to this
-checkout's install. Nothing outside `.gitignore`d paths changes.
+checkout's install. It changes no tracked file; the only write is the entry file's
+modification time when the renderer changes.
 
 ## 3. Device
 
 ### Run the journeys
 
-Put the Roku in developer mode ([setup](getting-started.md#run-on-a-roku)) and run the
+Put the Roku in developer mode ([setup](getting-started.md#sideload-and-debug-on-a-roku)) and run the
 command through your device lock, so only one job drives the TV at a time:
 
 ```sh
@@ -149,15 +150,22 @@ An app of your own needs `roku.config.json`, a `journeys.json` and an entry unde
 
 ```text
 Lab device report: TvReference (passed)
-  build 3f9a1c0b2d44, commit 8d130eb+changes
-  device Roku Ultra firmware 15.0.4
-  launch to ready 3100 ms
+  build 5004b26a280e, commit 4f0a8902d
+  device Ultra firmware 16.0.4
+  launch to ready 4784 ms
+  memory at start 4% used, 687996 KB available
 
 step                              n   median     p95        max        vs previous
 open-back: passed
-  open                            3   310 ms     335 ms     335 ms     +12 ms (same)
-  back                            3   120 ms     130 ms     130 ms     -3 ms (same)
+  open                            3   998 ms     5736 ms    5736 ms    +102 ms (same)
+  back                            3   1820 ms    2005 ms    2005 ms    -82 ms (same)
+row-move: passed
+  right                           6   90 ms      1469 ms    1469 ms    -3 ms (same)
+  left                            6   476 ms     771 ms     771 ms     +210 ms (slower)
 ```
+
+(A real run on a Roku Ultra, 1080p. These are the reference app's numbers on one
+device, not a benchmark of the renderer.)
 
 A time runs from the moment the key request is sent to the first poll of `app-ui`
 that shows the expected control focused. That is an **upper bound**: ECP polling has
