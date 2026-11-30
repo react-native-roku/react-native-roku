@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main, readPreviousReport, runLabDevice } from "../scripts/lab-device.mjs";
 import { hooks } from "../scripts/lab/traceAdapter.mjs";
+import { minified } from "./lab-sample-bundle.mjs";
 import { md5, PASSWORD, startFakeRoku } from "./lab-fake-roku.mjs";
 
 const graph = {
@@ -69,7 +70,7 @@ function workspace(t, { traced = false, journeys = document } = {}) {
     execFileSync("zip", ["-qr", "-X", zip, "."], { cwd: dir });
     return zip;
   };
-  const channel = make("channel", "Lab Fixture", hooks.map(([, from]) => from).join("\n// x\n"));
+  const channel = make("channel", "Lab Fixture", minified);
   const rollback = make("rollback", "Lab Starter", "// starter\n");
   return {
     root,
@@ -119,6 +120,8 @@ test("the lab sideloads, runs journeys with focus checks and writes a report and
   const { report } = outcome;
   assert.deepEqual(report.failures, []);
   assert.equal(report.status, "passed");
+  assert.match(report.build.zipSha256, /^[0-9a-f]{64}$/);
+  assert.equal(report.build.traced, false);
   assert.deepEqual(
     report.steps.map((step) => [step.name, step.status]),
     [
@@ -207,7 +210,7 @@ test("--trace patches the bundle and the report carries per-key commit windows",
   assert.equal(report.build.traced, true);
   assert.deepEqual(
     report.build.traceHooks.applied,
-    hooks.map(([name]) => name),
+    hooks.map(({ name }) => name),
   );
   assert.deepEqual(
     report.journeys.map((journey) => [journey.name, journey.setup]),

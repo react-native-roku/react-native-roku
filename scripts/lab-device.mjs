@@ -68,16 +68,7 @@ export async function runLabDevice({
   mkdirSync(folder);
   const save = (name, content) => writeFileSync(join(folder, name), content, { flag: "wx" });
 
-  const built = zip
-    ? {
-        zip: resolve(zip),
-        profile: "given",
-        buildMs: null,
-        zipSha256: null,
-        commit: null,
-        dirty: null,
-      }
-    : await build(app, { profile, root, log });
+  const built = zip ? describeBuild(resolve(zip), root) : await build(app, { profile, root, log });
   let sideloadZip = built.zip,
     traceHooks = null;
   if (trace) {
@@ -158,7 +149,13 @@ export async function runLabDevice({
     // The failing step is already in the report; restore the device below.
   } finally {
     const capture = await session.finish();
-    const timed = capture?.timed ?? [];
+    const everything = capture?.timed ?? [];
+    // Lines from before the journeys began (an earlier channel's output, startup) stay in console.json.
+    const timed = everything.filter((line) => line.t >= runStartedMs);
+    const memory = [...everything]
+      .reverse()
+      .map((line) => /RNR_HOST_MEMORY (\{.*)$/.exec(line.text)?.[1])
+      .find(Boolean);
     let traceDocument = null;
     if (trace) {
       traceDocument = traceWindows(parseTraceLines(timed), marks);
@@ -176,6 +173,12 @@ export async function runLabDevice({
       results,
       consoleCapture: capture && {
         lines: timed.map((line) => ({ atMs: line.t - runStartedMs, text: line.text })),
+      },
+      startup: {
+        launchToReadyMs:
+          session.report.steps.find((step) => step.name === "launch channel")?.launchToReadyMs ??
+          null,
+        memory: parseMemory(memory),
       },
       trace: traceDocument,
       startedAt,
@@ -195,6 +198,15 @@ export async function runLabDevice({
     outcome = { report: finalReport, comparison, text, output: folder };
   }
   return outcome;
+}
+
+function parseMemory(text) {
+  try {
+    const { availableKb, usagePercent } = JSON.parse(text);
+    return { availableKb, usagePercent };
+  } catch {
+    return null;
+  }
 }
 
 const usage = `Usage: ROKU_HOST=... ROKU_DEV_PASSWORD=... pnpm lab:device [options]

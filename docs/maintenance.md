@@ -39,7 +39,10 @@ The browser lane deliberately introduces a syntax error and expects a compiler
 error before recovering, so an error in its log is not by itself a failure.
 
 The [test guide](standalone-testing.md) describes every test layer, what it
-proves, and how long it takes.
+proves, and how long it takes. The [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) is the one page to start from
+when changing the renderer: host tests, the browser preview of a realistic TV app
+(`examples/tv-reference`) and the device lab (`pnpm lab:device`), with the commands
+and the time each takes.
 
 ## Continuous integration
 

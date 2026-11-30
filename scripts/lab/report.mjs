@@ -30,6 +30,7 @@ export function buildReport({
   device,
   results,
   consoleCapture,
+  startup,
   trace,
   startedAt,
   finishedAt,
@@ -55,11 +56,12 @@ export function buildReport({
       description: result.description,
       detail: result.steps,
     })),
+    startup: startup ?? null,
     trace: trace ?? null,
     console: consoleCapture
       ? {
-          retainedLines: consoleCapture.lines.length,
-          waves: consoleCapture.lines.filter((line) => line.text.includes("RNR_TV_")).slice(0, 200),
+          // Application and renderer lines (RNR_*) from after the journeys began, at most 400.
+          lines: consoleCapture.lines.slice(0, 400),
         }
       : null,
     failures,
@@ -150,8 +152,12 @@ export function renderText(report, comparison) {
     lines.push(
       `  device ${report.device.modelName ?? report.device.model ?? "?"} firmware ${report.device.firmware ?? "?"}`,
     );
-  const startup = report.steps?.find((step) => step.name === "launch channel");
-  if (startup?.launchToReadyMs) lines.push(`  launch to ready ${startup.launchToReadyMs} ms`);
+  const startup = report.startup ?? {};
+  if (startup.launchToReadyMs) lines.push(`  launch to ready ${startup.launchToReadyMs} ms`);
+  if (startup.memory)
+    lines.push(
+      `  memory at start ${startup.memory.usagePercent}% used, ${startup.memory.availableKb} KB available`,
+    );
   lines.push("");
   const rowsByName = new Map((comparison?.rows ?? []).map((row) => [row.name, row]));
   lines.push(
@@ -193,10 +199,10 @@ export function renderText(report, comparison) {
       );
     for (const note of report.trace.notes ?? []) lines.push(`  note: ${note}`);
   }
-  const waves = report.console?.waves ?? [];
-  if (waves.length) {
+  const kept = report.console?.lines ?? [];
+  if (kept.length) {
     lines.push("");
-    lines.push(`App log lines kept: ${waves.length} (see report.json)`);
+    lines.push(`App log lines kept: ${kept.length} (see report.json)`);
   }
   if (report.failures.length) {
     lines.push("");

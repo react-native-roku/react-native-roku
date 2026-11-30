@@ -14,6 +14,7 @@ import {
   traceWindows,
 } from "../scripts/lab/traceAdapter.mjs";
 import { createLineKeeper, redactConsoleLine } from "../scripts/lab/timedConsole.mjs";
+import { minified, readable } from "./lab-sample-bundle.mjs";
 
 const result = (name, steps, extra = {}) => ({
   name,
@@ -37,6 +38,7 @@ const report = (results, extra = {}) =>
     trace: null,
     startedAt: "2026-11-30T12:00:00.000Z",
     finishedAt: "2026-11-30T12:01:00.000Z",
+    startup: { launchToReadyMs: 3100, memory: { availableKb: 687156, usagePercent: 4 } },
     steps: [{ name: "launch channel", status: "passed", ms: 4000, launchToReadyMs: 3100 }],
     failures: [],
     options: {},
@@ -129,6 +131,7 @@ test("the text report lines up steps, the comparison and the trace", () => {
   assert.match(text, /Lab device report: TvReference \(passed\)/);
   assert.match(text, /device Roku Ultra firmware 15\.0\.4/);
   assert.match(text, /launch to ready 3100 ms/);
+  assert.match(text, /memory at start 4% used, 687156 KB available/);
   assert.match(text, /open\s+2\s+455 ms\s+460 ms\s+460 ms\s+\+155 ms \(slower\)/);
   assert.match(text, /Slower than the previous run .*: j\/open/);
   assert.match(text, /j\/open\s+3 commits \(1 structural\), 2 passes, solve 12 ms, plan 5 ms/);
@@ -136,26 +139,41 @@ test("the text report lines up steps, the comparison and the trace", () => {
   assert.doesNotMatch(renderText(now, null), /vs previous/);
 });
 
-const fakeBundle = hooks.map(([, from]) => from).join("\n// between\n");
-
-test("trace hooks apply once each, and a missing optional hook is reported, not fatal", () => {
-  const patched = patchBundleSource(fakeBundle);
-  assert.deepEqual(
-    patched.applied,
-    hooks.map(([name]) => name),
-  );
-  assert.match(patched.text, /RNR_K " \+ event\.key/);
-  assert.match(patched.text, /RNR_T " \+ "react-commit-end/);
-
+test("trace hooks apply once each, in readable and in minified output, and a missing optional hook is reported, not fatal", () => {
+  for (const [shape, bundle] of [
+    ["minified", minified],
+    ["readable", readable],
+  ]) {
+    const patched = patchBundleSource(bundle);
+    assert.deepEqual(
+      patched.applied,
+      hooks.map(({ name }) => name),
+      shape,
+    );
+    assert.match(patched.text, /console\.log\("RNR_K " \+ (?:oe|event)\.key/, shape);
+    assert.match(
+      patched.text,
+      /"RNR_T " \+ "react-commit-end s=" \+ \(\w+ && \w+\.structural\)/,
+      shape,
+    );
+    assert.match(patched.text, /"prepared-p" \+ globalThis\.__rnrPass/, shape);
+    assert.match(
+      patched.text,
+      /"planned-p" \+ globalThis\.__rnrPass \+ " rasters=" \+ \w+\.rasters\.length/,
+      shape,
+    );
+  }
   const partial = patchBundleSource(
-    fakeBundle.replace(hooks.find(([name]) => name === "plan")[1], "// moved"),
+    minified.replace("var lt=()=>{if(Ue.stableGeometry)", "var lt=()=>{if(Ue.other)"),
   );
   assert.deepEqual(partial.missing, ["plan"]);
   assert.ok(partial.applied.includes("key"));
 
-  const withoutKey = fakeBundle.replace(hooks[0][1], "// renamed");
-  assert.throws(() => patchBundleSource(withoutKey), /trace hook "key" matched 0 places/);
-  assert.throws(() => patchBundleSource(fakeBundle + "\n" + hooks[0][1]), /matched 2 places/);
+  assert.throws(
+    () => patchBundleSource(minified.replace("press===true", "press===1")),
+    /trace hook "key" matched 0 places/,
+  );
+  assert.throws(() => patchBundleSource(minified + "\n" + minified), /matched 2 places/);
 });
 
 test("trace lines become per-key windows of commits and native passes", () => {

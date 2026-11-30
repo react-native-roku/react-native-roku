@@ -16,51 +16,59 @@ import { dirname, join, resolve } from "node:path";
 import { traceSchema } from "./report.mjs";
 
 const stamp = (tag) => `console.log("RNR_T " + ${tag} + " " + Date.now());`;
+const pass = `(globalThis.__rnrPass || 0)`;
 
-/** [name, old text, new text, required]. Each `old` must occur exactly once. */
+/**
+ * Each hook finds one place in the compiled renderer with a regular expression
+ * that tolerates both readable and minified output (identifiers are captured, not
+ * named), and returns the text to put there. `find` must match exactly once.
+ * Hooks that are not `required` may be missing; the report says so.
+ */
 export const hooks = [
-  [
-    "key",
-    "  const onKeyEvent = (event) => {\n    if (disposed)\n      return;",
-    '  const onKeyEvent = (event) => {\n    console.log("RNR_K " + event.key + " " + event.press + " " + Date.now());\n    if (disposed)\n      return;',
-    true,
-  ],
-  [
-    "commit-start",
-    "    prepareForCommit: () => {\n      mutations = {",
-    `    prepareForCommit: () => {\n      ${stamp('"react-commit-start"')}\n      mutations = {`,
-    false,
-  ],
-  [
-    "commit-end",
-    "    resetAfterCommit(root) {\n      var changes = mutations;\n      mutations = void 0;",
-    `    resetAfterCommit(root) {\n      var changes = mutations;\n      mutations = void 0;\n      ${stamp('"react-commit-end s=" + (changes && changes.structural) + " n=" + (changes && changes.nodes ? changes.nodes.size : -1)')}`,
-    true,
-  ],
-  [
-    "pass",
-    "      var traced = traceFirstCommit;\n      traceFirstCommit = false;",
-    `      var traced = false; var passId = globalThis.__rnrPass = (globalThis.__rnrPass || 0) + 1; ${stamp('"pass-" + passId + " changes=" + (changes ? changes.size : "all")')}\n      traceFirstCommit = false;`,
-    false,
-  ],
-  [
-    "solve",
-    "        var solved = layout.solve();\n",
-    `        ${stamp('"prepared-p" + passId')}\n        var solved = layout.solve();\n        ${stamp('"solved-p" + passId')}\n`,
-    false,
-  ],
-  [
-    "plan",
-    "        plans.set(tree, plan);\n        var reuse = () => {",
-    `        ${stamp('"planned-p" + passId + " rasters=" + plan.rasters.length + " local=" + !!plan.local')}\n        plans.set(tree, plan);\n        var reuse = () => {\n          ${stamp('"rasters-done-p" + passId')}`,
-    false,
-  ],
-  [
-    "after-commit",
-    "afterCommit(tree) {\n      focus.cancelPrefetch();",
-    `afterCommit(tree) {\n      ${stamp('"after-commit"')}\n      focus.cancelPrefetch();`,
-    false,
-  ],
+  {
+    name: "key",
+    required: true,
+    // The host's key handler: (event) => { if (disposed) return; keys.handle(String(event.key), event.press === true, ...
+    find: /(=>\s*\{)(\s*if\s*\(\s*\w+\s*\)\s*return;?\s*\w+\.handle\(\s*String\(\s*(\w+)\.key\s*\)\s*,\s*\3\.press\s*===\s*true)/,
+    edit: (m) =>
+      `${m[1]}console.log("RNR_K " + ${m[3]}.key + " " + ${m[3]}.press + " " + Date.now());${m[2]}`,
+  },
+  {
+    name: "commit-start",
+    required: false,
+    find: /prepareForCommit\s*:\s*\(\s*\)\s*=>\s*\{/,
+    edit: (m) => `${m[0]}${stamp('"react-commit-start"')}`,
+  },
+  {
+    name: "commit-end",
+    required: true,
+    // resetAfterCommit(root) { var changes = mutations; mutations = void 0;
+    find: /resetAfterCommit\s*\(\s*\w+\s*\)\s*\{\s*(?:var|let|const)\s+(\w+)\s*=\s*(\w+);\s*\2\s*=\s*void 0;/,
+    edit: (m) =>
+      `${m[0]}${stamp(`"react-commit-end s=" + (${m[1]} && ${m[1]}.structural) + " n=" + (${m[1]} && ${m[1]}.nodes ? ${m[1]}.nodes.size : -1)`)}`,
+  },
+  {
+    name: "solve",
+    required: false,
+    // var solved = layout.solve();  (one native pass: prepared, solved)
+    find: /(?:var|let|const)\s+\w+\s*=\s*\w+\.solve\(\s*\);/,
+    edit: (m) =>
+      `globalThis.__rnrPass = ${pass} + 1; ${stamp('"prepared-p" + globalThis.__rnrPass')}${m[0]}${stamp('"solved-p" + globalThis.__rnrPass')}`,
+  },
+  {
+    name: "plan",
+    required: false,
+    // plans.set(tree, plan); const reuse = () => { if (plan.stableGeometry)
+    find: /(\w+)\.set\(\s*\w+\s*,\s*(\w+)\s*\);\s*(?:var|let|const)\s+\w+\s*=\s*\(\s*\)\s*=>\s*\{\s*if\s*\(\s*\2\.stableGeometry/,
+    edit: (m) =>
+      `${stamp(`"planned-p" + globalThis.__rnrPass + " rasters=" + ${m[2]}.rasters.length`)}${m[0]}`,
+  },
+  {
+    name: "after-commit",
+    required: false,
+    find: /afterCommit\s*\(\s*\w+\s*\)\s*\{(?=\s*\w+\.cancelPrefetch\(\))/,
+    edit: (m) => `${m[0]}${stamp('"after-commit"')}`,
+  },
 ];
 
 /** Patch compiled source text. Returns the new text and which hooks applied or were missing. */
@@ -68,14 +76,15 @@ export function patchBundleSource(source) {
   let text = source;
   const applied = [],
     missing = [];
-  for (const [name, from, to, required] of hooks) {
-    const count = text.split(from).length - 1;
-    if (count === 1) {
-      text = text.replace(from, () => to);
+  for (const { name, find, edit, required } of hooks) {
+    const matches = [...text.matchAll(new RegExp(find.source, "g"))];
+    if (matches.length === 1) {
+      const [match] = matches;
+      text = text.slice(0, match.index) + edit(match) + text.slice(match.index + match[0].length);
       applied.push(name);
     } else if (required)
       throw Error(
-        `The trace hook "${name}" matched ${count} places in the compiled renderer, not one. ` +
+        `The trace hook "${name}" matched ${matches.length} places in the compiled renderer, not one. ` +
           "The bundle changed; update scripts/lab/traceAdapter.mjs or wait for built-in tracing.",
       );
     else missing.push(name);

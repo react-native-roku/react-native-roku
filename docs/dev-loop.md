@@ -1,0 +1,202 @@
+# The development loop
+
+How to try a change to the renderer, from fastest to closest to a TV. Every loop
+runs on the same realistic app, [`examples/tv-reference`](../examples/tv-reference),
+so a result in one loop can be repeated in the next. It uses only the public API
+and has no network: local artwork and fixed timers stand in for a server, so two
+runs differ only by the renderer.
+
+Run everything from a checkout of the repository, with the Node version in
+`.node-version` and pnpm 11.23.0 (`pnpm setup:repo` once). Times are from an Apple
+M2 laptop with a warm pnpm store; hosted machines are slower.
+
+| Loop               | Command                                       | What it tells you                                       | Time                                                     |
+| ------------------ | --------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
+| Host tests         | `pnpm test`, or one file (below)              | The renderer does what the specs say, in memory         | 2 s a file; about 20 s for all                           |
+| Fast check         | `pnpm check:fast`                             | Tests plus formats, types, package and API checks       | TIMES_FAST                                               |
+| Browser preview    | `pnpm lab:dev --app=examples/tv-reference`    | How the app looks and moves, with live reload           | TIMES_PREVIEW_START start, TIMES_PREVIEW_RELOAD a reload |
+| Device journeys    | `pnpm lab:device --app=examples/tv-reference` | Focus moves to the right control, and how long it takes | TIMES_DEVICE                                             |
+| Device smoke       | `pnpm test:device-smoke --zip=…`              | A channel installs, starts, takes keys and draws        | 1 to 2 min                                               |
+| Everything, packed | `pnpm check`                                  | The published bytes work in clean consumers             | tens of minutes (use `heavy --all`)                      |
+
+Start at the top and go down only as far as the change needs. A device run is the
+only thing that shows firmware behavior, but it is the slowest and the most shared,
+so reproduce first in the preview and write the host test that pins the bug.
+
+## 1. Host tests
+
+Vitest runs `src/**/*.test.ts` against an in-memory scene graph; `node --test` runs
+the build, CLI and lab tests in `build/`.
+
+```sh
+pnpm exec vitest run src/react-native/focusEngine.test.ts   # one renderer test file
+pnpm exec vitest                                            # watch mode
+node --test build/lab-journeys.test.mjs                     # one tool test file
+pnpm test                                                   # all of both
+pnpm check:fast                                             # before you hand a change over
+```
+
+The lab's own tests (`build/lab-*.test.mjs`) drive the journey runner, the report and
+the comparison against a fake Roku, so they need no device. `build/tv-reference.test.mjs`
+builds the reference app with the package CLI; it is the slowest test in `build/`
+(TIMES_BUILD).
+
+Host tests cannot show how a Roku lays out, draws or times anything. Use them to
+pin a bug once you know it.
+
+## 2. Browser preview
+
+```sh
+pnpm lab:dev --app=examples/tv-reference
+```
+
+This links the app to this checkout's dependencies and starts the package's
+development server at <http://127.0.0.1:9389> (`ROKU_DEV_PORT` changes the port). The
+page is the Canvas preview of the same React tree the device runs. Saving a file in
+the app **or in `src/`** rebuilds and reloads the page, because the build reads the
+renderer from the checkout; a compile error shows an overlay and keeps the last good
+app. Use the arrow keys, Enter for Select and Escape for Back.
+
+It shows layout, clipping, scrolling, focus order and the shape of the screens. It is
+not a Roku: focus, text rasterization, image decoding and timing differ, so a preview
+that looks right says nothing about the device.
+
+`lab:dev` creates a gitignored `node_modules` inside the example with links to this
+checkout's install. Nothing outside `.gitignore`d paths changes.
+
+## 3. Device
+
+### Run the journeys
+
+Put the Roku in developer mode ([setup](getting-started.md#run-on-a-roku)) and run the
+command through your device lock, so only one job drives the TV at a time:
+
+```sh
+export ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=...   # the developer (rokudev) password
+pnpm lab:device --app=examples/tv-reference                       # every journey
+pnpm lab:device --app=examples/tv-reference --journey=open-back   # one journey (and what it requires)
+pnpm lab:device --app=examples/tv-reference --compare=.local/lab-device/EARLIER   # against an earlier run
+pnpm lab:device --app=examples/tv-reference --trace               # commits and native passes per key
+pnpm lab:device --app=examples/tv-reference --dry-run             # build and check journeys, no device
+```
+
+It builds the app (the package CLI, from a copy of the package files in the example's
+`node_modules`, as a consumer's install would hold them; the first build also writes
+`dist/types`, about a minute), takes the shared device lease, sideloads over the
+installer's digest login, launches the channel and waits for `RNR_HOST_READY`, runs
+the journeys, then puts the device back: with `--rollback=ZIP` it reinstalls that
+channel (it must not use instant resume), otherwise it ends the lab channel and leaves
+the Roku on Home. Output goes to `.local/lab-device/<time>/`: `report.json`,
+`report.txt` and `console.json`. Use `--zip=PATH` to run a ZIP you built yourself.
+The exit status is 1 if a journey or the console shows a failure, and with
+`--fail-on-regression` also when `--compare` finds a slower step.
+
+The runner never presses a key blindly. Before every key it reads the focused control
+from `query/app-ui` and compares it with what the journey expects; if focus is
+anywhere else it stops, records what it found and presses nothing more. It presses
+Select only where the journey names the focused control exactly. It never presses
+Home. It ends a channel it does not control with ECP, not with Back keys. Journeys
+that cannot be checked this way are rejected before any device is touched.
+
+### Journeys are data
+
+`examples/tv-reference/journeys.json`:
+
+```json
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "open-back": {
+      "description": "Open a card's detail screen, let its waves land, go Back",
+      "requires": ["pick-profile"],
+      "start": "card:0:0",
+      "repeat": 3,
+      "steps": [
+        { "key": "Select", "expect": "detail:play", "label": "open" },
+        { "wait": 1500, "expect": "detail:play" },
+        { "key": "Back", "expect": "card:0:0", "label": "back" }
+      ]
+    }
+  }
+}
+```
+
+A control's name is its `nativeID`. `expect` is a name, a list of acceptable names, or
+`{ "pattern": "^nav:" }`. `start` must be on screen when the journey begins; if it is
+not, the journeys in `requires` run first (recorded as setup). `repeat` runs the steps
+again and must end where they began. A `wait` step holds for that many milliseconds and
+then checks that focus did not move. `from` names the control expected before a key
+when the previous `expect` was a pattern; `timeoutMs` and `settleMs` adjust one step.
+Steps with the same `label` are summarized together.
+
+The reference app's journeys:
+
+| Journey        | Does                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `pick-profile` | Moves across the profile cards, picks one, waits for Home's first row to arrive               |
+| `open-back`    | Select on a card, wait for the detail screen's three data waves, Back to the hidden Home (3x) |
+| `row-move`     | Six moves right along a row (the row scrolls), six back                                       |
+| `row-cross`    | Three moves down through the rows (the page scrolls), three back up                           |
+| `detail-modal` | Opens the detail screen and its modal, moves inside it, closes it, goes Back                  |
+
+To add one, edit `journeys.json`, run `--dry-run`, then run it alone with `--journey`.
+An app of your own needs `roku.config.json`, a `journeys.json` and an entry under
+`examples/`; every control a journey names needs a `nativeID`.
+
+### Reading the report
+
+`report.txt` is the summary; `report.json` has every step:
+
+```text
+Lab device report: TvReference (passed)
+  build 3f9a1c0b2d44, commit 8d130eb+changes
+  device Roku Ultra firmware 15.0.4
+  launch to ready 3100 ms
+
+step                              n   median     p95        max        vs previous
+open-back: passed
+  open                            3   310 ms     335 ms     335 ms     +12 ms (same)
+  back                            3   120 ms     130 ms     130 ms     -3 ms (same)
+```
+
+A time runs from the moment the key request is sent to the first poll of `app-ui`
+that shows the expected control focused. That is an **upper bound**: ECP polling has
+a resolution of tens of milliseconds (`report.json` has `lowMs`, the lower bound,
+and `firstChange`, the first different focus seen). A comparison marks a step slower
+only when its median grew by both 25% and 40 ms, so noise does not raise alarms; run
+the same journeys on the same device and firmware, and repeat a surprising result.
+It does not show when a frame was drawn, only when the tree said focus had moved.
+
+`--trace` adds, for each key, how many React commits and native layout passes the
+renderer made before the next key, and how long they took. It does so by patching the
+built bundle (a **temporary adapter**, `scripts/lab/traceAdapter.mjs`) so a traced
+build is not the shipped build: compare traced runs with traced runs. The report reads
+a normalized trace (`react-native-roku-lab-trace/v1`), so built-in tracing can replace
+the adapter without changing the report. If the renderer's compiled code changes, a
+hook may stop matching; the report lists the hooks that applied, and the run fails
+only if the key or commit hook is missing.
+
+### Rules for a shared device
+
+- Run `lab:device` and `test:device-smoke` through the lab's device lock; they also
+  take the per-device lease in `ROKU_LEASE_DIR`, so two jobs never drive one Roku.
+- Leave the Roku the way you found it: pass `--rollback` with the channel that was
+  installed, or restore it yourself afterwards. If the run is interrupted, a kept lease
+  names the problem; check the device before deleting it.
+- Perfetto tracing and instant-resume channels have device quirks; see
+  [standalone testing](standalone-testing.md#device-campaigns).
+- Longer measured campaigns (many launches, A/B against a control, Perfetto) stay in
+  `benchmarks/navigation`; see [campaigns](campaigns.md).
+
+## What each loop is for
+
+| You are...                            | Use                                                  |
+| ------------------------------------- | ---------------------------------------------------- |
+| Fixing a layout or clipping bug       | Preview, then a host test                            |
+| Changing focus, scroll or the engine  | Preview for shape, `lab:device` for timing and focus |
+| Reducing a commit or native pass cost | `lab:device --trace`, compared with an earlier run   |
+| Checking a build before a consumer    | `pnpm check`, then `lab:device` and the device smoke |
+| Sure it works in an app of yours      | Add the screen shape to the reference app first      |
+
+A bug that only an application found is a missing screen in the reference app. Add the
+shape, a journey that shows it and, when it is fixed, a host test.
