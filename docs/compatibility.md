@@ -439,6 +439,15 @@ On a Roku Ultra the adapter tour's `useFonts` check passed for the starter's
 packaged Inter family and a face (on the unreleased branch; rc.4 has no
 adapter).
 
+## Assets through expo-asset
+
+`expo-asset` resolves to `react-native-roku/expo-asset`. A channel's images and
+fonts are packaged with it, so every asset is already on the device:
+`Asset.fromModule(require("./image.png"))`, `Asset.loadAsync` and `useAssets`
+resolve imported files to their packaged addresses (`pkg:/images/…`) with
+`downloaded: true`, and `downloadAsync` resolves without fetching. Apps that
+preload assets behind their splash screen run unchanged.
+
 ## Lists through FlashList
 
 `@shopify/flash-list` resolves to `react-native-roku/flash-list`. FlashList 2

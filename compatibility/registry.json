@@ -436,6 +436,10 @@
     "shopify-flash-list-subset": {
       "tests": ["src/react-native/shopifyFlashList.test.ts"],
       "scope": "FlashList renders through FlatList's window with FlashList's renderItem target and onLoad; ref scrolls, including to unmeasured rows; masonry throws."
+    },
+    "expo-asset-subset": {
+      "tests": ["src/services/expoAsset.test.ts"],
+      "scope": "fromModule, loadAsync and useAssets resolve imported files to their packaged addresses, already downloaded; numeric module IDs fail as Image does."
     }
   },
   "modules": {
@@ -3211,6 +3215,28 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"]
+        }
+      }
+    },
+    "expo-asset": {
+      "adapter": "react-native-roku/expo-asset",
+      "source": "src/services/expoAsset.ts",
+      "version": "57.0.10",
+      "limitations": "A channel's assets are packaged with it: every asset is already downloaded and downloadAsync fetches nothing; numeric Metro asset IDs fail as Image's do.",
+      "contracts": ["expo-asset-subset"],
+      "device": "pending",
+      "exports": {
+        "Asset": {
+          "members": ["fromMetadata", "fromModule", "fromURI", "loadAsync"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAssets": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     },

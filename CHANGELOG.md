@@ -48,6 +48,9 @@
   after the first screen moved `AppLaunchComplete` 2 s later. A beacon
   released over a still screen is followed by a render pass, which Roku needs
   to complete it.
+- An `expo-asset` adapter: assets are packaged with the channel, so
+  `Asset.fromModule`, `loadAsync` and `useAssets` resolve imported files to
+  their packaged addresses, already downloaded.
 - A `@shopify/flash-list` adapter. FlashList 2 refuses to start without React
   Native's new architecture, so apps using it failed on Roku; they now get
   FlashList's API drawn with the windowed FlatList, including `scrollToIndex`

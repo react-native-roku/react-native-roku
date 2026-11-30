@@ -224,6 +224,10 @@
       "types": "./dist/types/react-native/shopifyFlashList.d.ts",
       "default": "./src/react-native/shopifyFlashList.ts"
     },
+    "./expo-asset": {
+      "types": "./dist/types/services/expoAsset.d.ts",
+      "default": "./src/services/expoAsset.ts"
+    },
     "./fonts": {
       "types": "./dist/types/layout/FontResources.d.ts",
       "default": "./src/layout/FontResources.ts"
