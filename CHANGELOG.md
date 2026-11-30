@@ -44,7 +44,10 @@
   rejects: `preventAutoHideAsync` holds Roku's `AppLaunchComplete` beacon
   past the first screen until `hideAsync` or `hide`, so Roku records the
   launch as complete when the app is ready. The console warns if it is still
-  held 15 s after the first screen.
+  held 15 s after the first screen. On a Roku Ultra, releasing the splash 2 s
+  after the first screen moved `AppLaunchComplete` 2 s later. A beacon
+  released over a still screen is followed by a render pass, which Roku needs
+  to complete it.
 - Getting started explains how to start a large app fast: load the screens a
   viewer does not see first with `React.lazy`. In a 1,500-module test app this
   brought `AppLaunchComplete` from 4.56 s down to 4.08 s.
