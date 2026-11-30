@@ -231,10 +231,16 @@ export const defaultScreen: ScreenProps = {
 };
 
 /** A raster provider that records every lease it hands out. */
-export function recordingRasters() {
+export function recordingRasters(deferred = false) {
   let sequence = 0;
+  /** With `deferred`, bitmaps resolve only when the test says so. */
+  const waiting: Array<() => void> = [];
+  const ready = (): Promise<void> =>
+    deferred ? new Promise((resolve) => waiting.push(resolve)) : Promise.resolve();
   const leases = new Map<string, { released: boolean; key: string }>();
   const releases = { count: 0, double: 0 };
+  /** Texts whose bitmap cannot be drawn. */
+  const failing = new Set<string>();
   const lease = (key: string, width: number, height: number, inset = 0): TextRasterLease => {
     const uri = `fixture:/${key}#${++sequence}`;
     const state = { released: false, key };
@@ -250,13 +256,14 @@ export function recordingRasters() {
   };
   const provider: TextRasterProvider = {
     async acquire(request) {
-      await Promise.resolve();
+      await ready();
       const { layout, style, width, height } = request;
+      if (failing.has(layout.text)) throw new Error(`cannot draw ${layout.text}`);
       const key = `text:${JSON.stringify({ text: layout.text, style, width, height })}`;
       return lease(key, width + 4, height + 4, 2);
     },
     async acquireInline(request) {
-      await Promise.resolve();
+      await ready();
       const { runs, width, height } = request;
       return lease(
         `inline:${JSON.stringify({ runs: runs.map((run) => [run.text, run.style]), width, height })}`,
@@ -266,13 +273,21 @@ export function recordingRasters() {
       );
     },
     async acquirePixels(request) {
-      await Promise.resolve();
+      await ready();
       return lease(`mask:${request.key}`, request.width, request.height);
     },
     dispose() {},
   };
   return {
     provider,
+    failing,
+    /** Resolve every bitmap that was asked for and is still waiting. */
+    resolve() {
+      for (const resolve of waiting.splice(0)) resolve();
+    },
+    get pending() {
+      return waiting.length;
+    },
     get acquired() {
       return sequence;
     },
@@ -295,13 +310,20 @@ export function recordingRasters() {
   };
 }
 
-export function screenFixture(options: { stableFont?: boolean; trackRasters?: boolean } = {}) {
+export function screenFixture(
+  options: {
+    stableFont?: boolean;
+    deferRasters?: boolean;
+    onError?: (error: Error) => unknown;
+  } = {},
+) {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput(),
-    rasters = recordingRasters();
+    rasters = recordingRasters(options.deferRasters);
   const root = createNativeRoot(scene, {
     viewport: { width: 1920, height: 1080 },
     input,
+    ...(options.onError ? { onError: options.onError } : {}),
     graphics: { effects: true, composedMasks: true },
     textRaster: rasters.provider,
     text: {
@@ -326,6 +348,10 @@ export function screenFixture(options: { stableFont?: boolean; trackRasters?: bo
     rasters,
     get host() {
       return host!;
+    },
+    /** Render without waiting for the commit. */
+    start(props: ScreenProps) {
+      root.render(h(View, null, h(Probe), h(Screen, props)));
     },
     async render(props: ScreenProps) {
       root.render(h(View, null, h(Probe), h(Screen, props)));
@@ -391,8 +417,11 @@ export function normalizedSnapshot(scene: RecordingSceneGraph): unknown {
   };
   const copy = (node: RecordedSceneNode): unknown => ({
     type: node.type,
+    // A focus request depends on when it was sent, not on what is laid out.
     fields: Object.fromEntries(
-      Object.entries(node.fields).map(([key, item]) => [key, value(item)]),
+      Object.entries(node.fields)
+        .filter(([key]) => key !== "gainFocus")
+        .map(([key, item]) => [key, value(item)]),
     ),
     children: node.children.map(copy),
   });

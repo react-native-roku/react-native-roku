@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { fieldPlanStatistics } from "./root/fieldWalk";
 import {
   defaultScreen,
   screenFixture,
@@ -85,11 +86,19 @@ it("matches a fresh render after each kind of non-structural change", async () =
     let props = base;
     await f.render(props);
     await expectMatchesFresh(f, props, "initial");
+    const sparse = fieldPlanStatistics.sparse;
     for (const [name, change] of steps) {
       props = change(props);
       await f.render(props);
       await expectMatchesFresh(f, props, name);
+      // A full native refresh finds nothing the incremental commit left stale.
+      const incremental = f.snapshot();
+      f.root.refreshNative();
+      await f.root.whenCommitted();
+      expect(f.snapshot(), `${name} after a refresh`).toEqual(incremental);
+      expectLeasesBalanced(f);
     }
+    expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(steps.length / 2);
   } finally {
     f.dispose();
   }
@@ -192,6 +201,7 @@ it.each([1, 2, 3, 4, 5, 6])(
     try {
       let props: ScreenProps = { ...base, lanes: 2, perLane: 5 };
       await f.render(props);
+      const sparse = fieldPlanStatistics.sparse;
       for (let step = 0; step < 14; step++) {
         const names: string[] = [];
         // Occasionally several edits land in one React commit.
@@ -203,6 +213,9 @@ it.each([1, 2, 3, 4, 5, 6])(
         await f.render(props);
         await expectMatchesFresh(f, props, `seed ${seed} step ${step}: ${names.join(", ")}`);
       }
+      // Most commits are non-structural, so the sequence must have exercised
+      // the incremental path and not only the full one.
+      expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(5);
     } finally {
       f.dispose();
     }

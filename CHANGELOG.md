@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Performance
+
+- A small update to a screen with letter-spaced or shadowed text, rounded
+  images or rounded clipping now plans and applies only the nodes that
+  changed. Such a screen never kept its committed walk (every pass was
+  `full`, reason `no-committed-walk`), so each commit planned every node and
+  applied the whole tree, about 0.6 to 0.8 s on a Roku Ultra with a real
+  catalog even when React changed ten nodes. The walk is now kept across text
+  bitmaps (their leases are carried over per node), masks, decorations and
+  mixed-style text. A change to a bitmap's text is measured and drawn again
+  for that node alone, and a directional focus move can be presented early on
+  these screens. Trees with accessibility relations or a modal, structural
+  commits and changes to mixed-style text are still planned in full. A
+  host benchmark of a 300-node and a 1,200-node screen (fake fonts) spends
+  the same 1.3 ms of JavaScript on a focus move at both sizes; a full pass
+  took 2.4 and 6.0 ms.
+
 ### Tooling and process
 
 - Module device records for 1.0.0-rc.5: the adapter tour, built from the
