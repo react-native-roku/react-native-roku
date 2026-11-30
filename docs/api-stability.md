@@ -98,6 +98,19 @@ stable. It still works, logs one warning in a development build and carries
 `@deprecated` in its declaration. It stays for at least one more minor release
 (see the steps above).
 
+## Experimental options of stable exports
+
+These are experimental although the export that carries them is stable. They
+may change in a minor release, and the changelog lists every change.
+
+- `focusEngine` in `roku.config.json` and in the options of `createRokuHost`
+  (`react-native-roku/sdk-host`), the `FocusRouter` native component
+  (`RNRFocusRouter`) and the key route that `NativeRemoteEvent` carries from it:
+  render-thread focus. See [render-thread focus](tv-focus-performance.md#render-thread-focus-experimental).
+- `tvFocusPresentation.presence` and the type `TVFocusPresence` of
+  `react-native-roku/react-native`: Views whose opacity or visibility follows a
+  Pressable's focus. The rest of `tvFocusPresentation` stays stable.
+
 ## Versions and npm tags
 
 Published versions never change. Stable releases (1.0.0 and later without a

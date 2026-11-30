@@ -152,9 +152,11 @@ export type FocusPresentationWrite = {
   readonly node: SceneTreeElement;
   readonly fields: Readonly<
     | { color: string }
+    | { visible: boolean }
     | { text: string; numLines: number; height?: number }
     | {
         opacity?: number;
+        visible?: boolean;
         scale?: readonly number[];
         rotation?: number;
         scaleRotateCenter?: readonly number[];

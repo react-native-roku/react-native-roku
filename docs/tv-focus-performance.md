@@ -168,6 +168,111 @@ A change of `numberOfLines` that is made in the same render as the move cannot
 be known in advance. The early title uses the limit the `Text` has now, and
 the render corrects it.
 
+## Focus rings that follow focus
+
+A focus ring is usually a `View` inside the card that is always laid out and
+whose opacity (or visibility) follows the card's focused state. Name it in
+`tvFocusPresentation.presence` and the package writes its opacity in the same
+transaction as the focus move, with the values you give, instead of after
+React renders. This is experimental; see [API stability](api-stability.md).
+
+```tsx
+<Pressable
+  nativeID={item.id}
+  tvFocusPresentation={{
+    presence: { nativeID: `ring-${item.id}`, opacity: { focused: 1, resting: 0 } },
+  }}
+  style={{ width: 366, height: 188 }}
+>
+  {({ focused }) => (
+    <View
+      nativeID={`ring-${item.id}`}
+      style={{ ...StyleSheet.absoluteFill, borderWidth: 4, opacity: focused ? 1 : 0 }}
+    />
+  )}
+</Pressable>
+```
+
+`presence` takes one entry or an array. `opacity` gives the value in each
+state and `visible` gives the visibility in each state; give at least one.
+The package never chooses a color, size or value: the View renders the same
+numbers from the card's `focused` state, so React's later commit writes what is
+already there. A move is presented only when the View is committed with the
+resting value you named (for example `opacity: 0` when not focused); otherwise
+the move is not early, as for a card's own opacity.
+
+## Render-thread focus (experimental)
+
+The early updates above run in JavaScript, so they still wait for JavaScript to
+be free. When a commit takes half a second or more (a real catalog screen on a
+Roku Ultra), arrow keys queue behind it and focus lags by seconds. The
+SceneGraph render thread is not blocked by JavaScript, and the render-thread
+focus engine moves focus there.
+
+Turn it on in `roku.config.json` (or pass `focusEngine: true` to
+`createRokuHost`, whose `components` must include `FocusRouter`):
+
+```json
+{ "focusEngine": true }
+```
+
+The host then receives the remote through a native component,
+`RNRFocusRouter`, instead of the SDK `KeyHandler`. After each commit, and when
+Roku reports a focus change, JavaScript works out where each arrow key would
+send focus, with the same rules it uses for a key press (spatial search,
+`nextFocus*`, `TVFocusGuideView`, disabled, hidden and modal-covered controls),
+for the focused card and the cards within four presses of it (at most 64), and
+publishes the answers to the component as a small table. On an arrow key the
+component looks the target up, calls `setFocus(true)` on it at once, writes the
+card's early presentation and presence (above) and still sends the key to
+JavaScript, tagged with where focus went. JavaScript updates `onFocus`,
+`onBlur`, `Pressable` state, focus history and `useTVEventHandler` observers
+from that report without resolving the move again.
+
+JavaScript still decides, and the key is sent on as it is without the engine,
+when:
+
+- the focused card or its target is not in the table (a screen that has just
+  changed, a card beyond four presses, a key held past the table);
+- the target depends on state that changes between commits: a guide with
+  `autoFocus` that returns focus to the card that last had it. A move that such
+  a guide does not touch is still prepared;
+- the key has no target (the edge of a screen, `nextFocus*` set to `null`, a
+  trapped direction) or its target is not usable now;
+- JavaScript is still deciding an earlier key. The component counts the arrow
+  presses it leaves to JavaScript and moves again only after JavaScript says it
+  has settled them, so a later key never overtakes an earlier one;
+- the application has asked for focus itself (`requestTVFocus()`,
+  `hasTVPreferredFocus`, focus recovery, a modal closing). The request starts a
+  new table generation, so the component has nothing to follow until JavaScript
+  has the focus it asked for and publishes again. A move the component made on
+  the old generation before the request arrived is reported as stale and does not
+  override the request;
+- Back, Select and every other key: they are always only sent on.
+
+Moves made on the render thread cost JavaScript one report each and a new table
+a turn after the commit that follows. A held key keeps moving as long as the
+table covers it. When JavaScript catches up it renders each reported move in
+turn, so a burst of moves still costs a render per move later; a commit that
+began before JavaScript heard of the newest move would paint an older card, and
+the table JavaScript publishes after that commit tells the component to put the
+focus look of the card that really has focus back on top.
+
+A `useTVEventHandler` observer that returns `true` cannot cancel a move the
+component has already made.
+
+On the host, `FocusRouterModel` in `src/testing/FocusRouterModel.ts` is a model of
+the component used in the repository's tests; it is not device evidence. The
+engine has not been run on a device.
+
+Scrolling is not prepared: a row that scrolls to reveal the new card still
+scrolls when React renders the move. The design for preparing it: the table
+would carry, for each target in a scrolling row, the row's viewport size and the
+card's extent in the row's content, and the component would write the layer's
+translation by the same smallest-move rule `ScrollView` uses, which needs the
+row's current offset to be readable on the render thread (a field the layer
+publishes). That is not built.
+
 ## Hints in a development build
 
 A development build (`__DEV__` true, see the build profiles in

@@ -134,9 +134,12 @@ export class FocusRouterModel {
     this.outbox.push(() => this.scene.emit(node, "focusedChild", value));
   }
 
-  /** Deliver everything the device reported, in the order it happened. */
-  flush(): void {
-    for (let report = this.outbox.shift(); report; report = this.outbox.shift()) report();
+  /** Deliver what the device reported, oldest first: all of it, or the first `count`. */
+  flush(count = Infinity): void {
+    for (let report = this.outbox.shift(); report; report = this.outbox.shift()) {
+      report();
+      if (--count <= 0) return;
+    }
   }
 }
 

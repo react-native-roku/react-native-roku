@@ -1,5 +1,6 @@
 import { createElement as h } from "react";
 import { expect, it } from "vitest";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { Screen, defaultScreen, recordingRasters } from "./incrementalCommit.fixture";
 import { createNativeRoot } from "./createNativeRoot";
@@ -8,9 +9,8 @@ import { focusEngineStats } from "./root/focusEngine";
 import { tableLimit } from "./root/focusTable";
 import { View } from "./primitives";
 
-async function measure(lanes: number, perLane: number) {
-  const scene = new RoutedSceneGraph(() => {});
-  const input = new NativeInput();
+/** A root rendering the Player-like fixture screen on `scene`. */
+function mountScreen(scene: RecordingSceneGraph, input: NativeInput) {
   const rasters = recordingRasters();
   const root = createNativeRoot(scene, {
     viewport: { width: 1920, height: 1080 },
@@ -40,11 +40,18 @@ async function measure(lanes: number, perLane: number) {
         }
     }
   };
+  const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id)!;
+  return { root, settle, node };
+}
+
+async function measure(lanes: number, perLane: number) {
+  const scene = new RoutedSceneGraph(() => {});
+  const input = new NativeInput();
+  const { root, settle, node } = mountScreen(scene, input);
   const props = { ...defaultScreen, lanes, perLane };
   root.render(h(View, null, h(Screen, props)));
   await settle();
   const nodes = scene.nodes.size;
-  const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id)!;
   scene.router.setFocus(node("card-0"));
   scene.router.flush();
   const before = scene.published.length;
@@ -104,4 +111,58 @@ it("bounds what it publishes on large screens", async () => {
     console.log(JSON.stringify(result));
     expect(result.entries).toBeLessThanOrEqual(tableLimit);
   }
+}, 120_000);
+
+it("prepares what a key would do on a Player-like screen, for every node it publishes", async () => {
+  const props = { ...defaultScreen, lanes: 4, perLane: 10 };
+  const routed = new RoutedSceneGraph(() => {});
+  const routedInput = new NativeInput();
+  const a = mountScreen(routed, routedInput);
+  a.root.render(h(View, null, h(Screen, props)));
+  await a.settle();
+  routed.router.setFocus(a.node("card-13"));
+  routed.router.flush();
+  await a.settle();
+  // The merged table the router holds.
+  const table = new Map<string, readonly string[]>();
+  for (const json of routed.published) {
+    const message = JSON.parse(json);
+    if (message.full) table.clear();
+    for (const [id, entry] of Object.entries<{ dirs: string[] }>(message.nodes))
+      table.set(id, entry.dirs);
+    for (const id of message.drop ?? []) table.delete(id);
+  }
+  expect(table.size).toBeGreaterThan(10);
+  const plain = new RecordingSceneGraph();
+  const plainInput = new NativeInput();
+  const b = mountScreen(plain, plainInput);
+  b.root.render(h(View, null, h(Screen, props)));
+  await b.settle();
+  const ask = async (from: string, key: "up" | "down" | "left" | "right") => {
+    plainInput.observeFocus(from, true);
+    await b.settle();
+    plain.operations.length = 0;
+    plainInput.dispatch({ key, phase: "down" });
+    plainInput.dispatch({ key, phase: "up" });
+    await b.settle();
+    const requested = plain.operations
+      .filter((op) => op.field === "gainFocus" && op.value === true)
+      .map((op) => plain.nodes.get(op.node)!.fields.id as string)[0];
+    // The device reports the move, so the next question starts clear.
+    if (requested) plainInput.observeFocus(requested, true);
+    await b.settle();
+    return requested;
+  };
+  let prepared = 0;
+  for (const [id, dirs] of table)
+    for (const [index, key] of (["up", "down", "left", "right"] as const).entries()) {
+      if (!dirs[index]) continue;
+      prepared++;
+      expect(dirs[index], `${id} ${key}`).toBe(await ask(id, key));
+    }
+  expect(prepared).toBeGreaterThan(20);
+  a.root.unmount();
+  b.root.unmount();
+  routedInput.dispose();
+  plainInput.dispose();
 }, 120_000);

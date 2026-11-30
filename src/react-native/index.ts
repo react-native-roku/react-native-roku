@@ -2,7 +2,11 @@ export { AppRegistry } from "../application/AppRegistry";
 export { View, Text, Pressable } from "./primitives";
 export { StyleSheet } from "./styleSheet";
 export type { NativeStyle } from "./styleSheet";
-export type { TVFocusPresentation, TVFocusPresentationLabel } from "./nativeHostContext";
+export type {
+  TVFocusPresence,
+  TVFocusPresentation,
+  TVFocusPresentationLabel,
+} from "./nativeHostContext";
 export type { NativeViewHandle } from "./nativeViewHandle";
 export { findNodeHandle } from "./nativeViewHandle";
 export {

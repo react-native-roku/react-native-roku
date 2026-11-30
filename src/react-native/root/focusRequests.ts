@@ -10,18 +10,20 @@ import {
   type SceneRoot,
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
-import type { SceneFields, SceneGraphPort } from "../../scene/sceneGraph.types";
+import type { SceneFields, SceneGraphPort, SceneNodeRef } from "../../scene/sceneGraph.types";
 import { automaticFocusPresentation } from "../automaticFocusPresentation";
 import { directionalFocusTarget } from "../directionalFocus";
 import type {
   FocusPresentation,
   NativeHostContextValue,
   NativePlacement,
+  TVFocusPresence,
 } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
 import { createFocusEngine } from "./focusEngine";
+import type { PreparedWrite } from "./focusTable";
 import { createLabelPrefetch } from "./labelPrefetch";
 import {
   sameFieldValue,
@@ -353,6 +355,73 @@ export function createFocusRequests(context: FocusContext) {
    * guides, which are a few hundred of a screen's thousand placements. Held
    * between commits for the table, which asks for dozens of searches. */
   let candidates: [string, NativePlacement][] | undefined;
+  /** Nodes given an id for the router's writes: a card's background has none. */
+  const named = new WeakSet<SceneNodeRef>();
+  /** The `id` the router finds `node` by, naming it `fallback` when it has none. */
+  const routerId = (node: SceneTreeElement, fallback: string): string | undefined => {
+    const own = node.props.fields?.id;
+    if (typeof own === "string") return own;
+    const ref = node.handle.nativeRef;
+    if (!ref) return undefined;
+    if (!named.has(ref)) {
+      port.batch(() => port.set(ref, "id", fallback));
+      named.add(ref);
+    }
+    return fallback;
+  };
+  /**
+   * What the router writes as focus moves onto or off a card: the same colors,
+   * opacity, scale and title a directional key presents early, and the Views
+   * its presence names, here absolute values because the router does not know
+   * the state a card is leaving. A card whose move cannot be presented gets no
+   * writes and React's commit paints it. Titles are written only for the cards
+   * a key from the focused one reaches, whose layouts idle prefetching warms.
+   */
+  const tableWrites = (id: string, detail: "full" | "plain") => {
+    const walk = committed.walk;
+    const node = committed.placements.get(id)?.node;
+    if (!node || !walk?.retained || !context.rasters.settled || !context.overrides.empty)
+      return undefined;
+    const presence = presenceOf(node);
+    const presentation = presentationOf(node);
+    if (!presentation && !presence.length) return undefined;
+    const prepared = (writes: readonly FocusPresentationWrite[]) =>
+      writes.flatMap(({ node: target, fields }): PreparedWrite[] => {
+        const name = routerId(target, `${id}#paint`);
+        return name ? [{ node: name, fields: fields as PreparedWrite["fields"] }] : [];
+      });
+    try {
+      const side = (gaining: boolean) => [
+        ...(presentation ? (cardWrites(walk, node, presentation, gaining, false) ?? []) : []),
+        ...(presenceWrites(committed, walk, presence, gaining, false) ?? []),
+      ];
+      const gain = side(true);
+      const label = presentation?.label;
+      const plan =
+        detail === "full" && label ? presentedLabel(context, walk, label.nativeID) : undefined;
+      if (plan && label) {
+        const planned = layoutPresentedLabel(plan, label.text);
+        gain.push({
+          node: plan.node,
+          fields: plan.fixed
+            ? { text: planned.text, numLines: planned.lines.length }
+            : {
+                text: planned.text,
+                numLines: planned.lines.length,
+                height: Math.fround(planned.height),
+              },
+        });
+      }
+      const lose = side(false);
+      return {
+        ...(gain.length ? { gain: prepared(gain) } : {}),
+        ...(lose.length ? { lose: prepared(lose) } : {}),
+      };
+    } catch {
+      // A transform the commit would report is left to the commit.
+      return undefined;
+    }
+  };
   /** Counts the commits that moved, hid, linked or modally covered a control. */
   let placementRevision = 0;
   const engine = options.input
@@ -370,6 +439,7 @@ export function createFocusRequests(context: FocusContext) {
               )),
             ),
           usable,
+          writes: tableWrites,
           refresh: () => {
             candidates = undefined;
           },
@@ -594,32 +664,40 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
   // function. This comes after every cheap check so a move that cannot be
   // presented never calls application code.
   const from = presentationOf(old);
-  if (!from) {
+  const to = from && presentationOf(next);
+  const painted = from !== undefined && to !== undefined;
+  const fromPresence = presenceOf(old);
+  const toPresence = presenceOf(next);
+  if (!painted && !fromPresence.length && !toPresence.length) {
     if (typeof __DEV__ !== "undefined" && __DEV__) {
       // Both cards decide whether the move is early, so a development build asks
       // the card gaining focus as well, to name its reason too.
-      hintStyleNotPresented(old, "losing");
-      presentationOf(next);
+      if (!from) {
+        hintStyleNotPresented(old, "losing");
+        presentationOf(next);
+      }
       hintStyleNotPresented(next, "gaining");
     }
     return false;
   }
-  const to = presentationOf(next);
-  if (!to) {
-    if (typeof __DEV__ !== "undefined" && __DEV__) hintStyleNotPresented(next, "gaining");
-    return false;
-  }
-  let writes: FocusPresentationWrite[] | undefined;
+  const writes: FocusPresentationWrite[] = [];
   try {
-    const losing = cardWrites(walk, old, from, false);
-    const gaining = losing && cardWrites(walk, next, to, true);
-    writes = gaining && [...losing, ...gaining];
+    if (painted) {
+      const losing = cardWrites(walk, old, from, false);
+      const gaining = losing && cardWrites(walk, next, to, true);
+      if (!gaining) return false;
+      writes.push(...losing, ...gaining);
+    }
+    const left = presenceWrites(committed, walk, fromPresence, false, true);
+    const arrived = left && presenceWrites(committed, walk, toPresence, true, true);
+    if (!arrived) return false;
+    writes.push(...left, ...arrived);
   } catch {
     // A transform the commit would report is left to the commit.
     return false;
   }
-  if (!writes) return false;
-  if (to.label) {
+  if (!writes.length && !to?.label) return false;
+  if (to?.label) {
     const plan = presentedLabel(context, walk, to.label.nativeID);
     if (!plan) return false;
     // Idle prefetching asks the paragraph cache for the same layout.
@@ -651,13 +729,15 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
  * undefined when the card cannot be presented: a field the presentation changes
  * is not committed in the state the card is leaving, so the commit would not
  * agree with the write. The values come from the same functions the commit
- * uses to turn a style into native fields.
+ * uses to turn a style into native fields. A write that is not `strict` is
+ * absolute, for a router that does not know the state the card is leaving.
  */
 function cardWrites(
   walk: PlacementWalk,
   node: SceneTreeElement,
   presentation: FocusPresentation,
   gaining: boolean,
+  strict = true,
 ): FocusPresentationWrite[] | undefined {
   const writes: FocusPresentationWrite[] = [];
   const leaving = gaining ? presentation.resting : presentation.focused;
@@ -671,7 +751,7 @@ function cardWrites(
     const committedColor = rokuColor(
       gaining ? presentation.restingColor : presentation.focusedColor,
     );
-    if (paint.props.fields?.color !== committedColor) return undefined;
+    if (strict && paint.props.fields?.color !== committedColor) return undefined;
     writes.push({
       node: paint,
       fields: { color: rokuColor(gaining ? presentation.focusedColor : presentation.restingColor) },
@@ -682,7 +762,7 @@ function cardWrites(
     if (!committed) return undefined;
     const fields: Record<string, number | readonly number[]> = {};
     if (leaving.opacity !== undefined && arriving.opacity !== undefined) {
-      if (!Object.is(committed.opacity, leaving.opacity)) return undefined;
+      if (strict && !Object.is(committed.opacity, leaving.opacity)) return undefined;
       fields.opacity = arriving.opacity;
     }
     if (leaving.transform && arriving.transform) {
@@ -692,13 +772,53 @@ function cardWrites(
       const after = styleTransformFields(arriving, rect);
       if (!before || !after) return undefined;
       for (const field of ["scale", "rotation", "scaleRotateCenter"] as const) {
-        if (!sameFieldValue(committed[field], before[field])) return undefined;
+        if (strict && !sameFieldValue(committed[field], before[field])) return undefined;
         fields[field] = after[field] as number | readonly number[];
       }
     }
     if (Object.keys(fields).length) writes.push({ node, fields });
   }
   return writes;
+}
+
+/**
+ * The writes that give the Views a Pressable's presence names their focused or
+ * resting values. Strictly they are refused (undefined) unless the View is
+ * committed in the state it is leaving, as for a card's own opacity.
+ */
+function presenceWrites(
+  committed: CommittedPlacements,
+  walk: PlacementWalk,
+  presences: readonly TVFocusPresence[],
+  gaining: boolean,
+  strict: boolean,
+): FocusPresentationWrite[] | undefined {
+  const writes: FocusPresentationWrite[] = [];
+  for (const presence of presences) {
+    const node = committed.placements.get(presence.nativeID)?.node;
+    if (!node) {
+      if (strict) return undefined;
+      continue;
+    }
+    const fields: { opacity?: number; visible?: boolean } = {};
+    if (presence.opacity) {
+      const { focused, resting } = presence.opacity;
+      if (strict && !Object.is(walk.fields.get(node)?.opacity, gaining ? resting : focused))
+        return undefined;
+      fields.opacity = gaining ? focused : resting;
+    }
+    if (presence.visible)
+      fields.visible = gaining ? presence.visible.focused : presence.visible.resting;
+    if (Object.keys(fields).length) writes.push({ node, fields });
+  }
+  return writes;
+}
+
+/** The Views whose presence follows this Pressable's focus. */
+function presenceOf(node: SceneTreeElement): readonly TVFocusPresence[] {
+  const given = node.props.layout?.focusPresentation?.presence;
+  if (given === undefined) return [];
+  return Array.isArray(given) ? given : [given as TVFocusPresence];
 }
 
 /** The colors and title a focus move uses for this Pressable. Explicit colors

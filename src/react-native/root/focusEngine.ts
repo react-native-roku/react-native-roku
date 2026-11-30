@@ -82,8 +82,12 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   /** Answers are valid until the screen changes; one publication asks a node's
    * four directions once however many neighbours reach it. */
   let version = 0;
+  /** What a card writes follows its committed props, which a commit can change
+   * without moving anything, so it is asked again after every commit. */
+  let commits = 0;
   const memo = {
     version: -1,
+    commits: -1,
     destinations: new Map<string, ReturnType<FocusTableSource["destination"]>>(),
     writes: new Map<string, ReturnType<NonNullable<FocusTableSource["writes"]>>>(),
   };
@@ -107,11 +111,14 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
       : undefined,
   };
   function reset() {
+    if (memo.commits !== commits) {
+      memo.commits = commits;
+      memo.writes.clear();
+    }
     if (memo.version === version) return;
     memo.version = version;
     context.source.refresh?.();
     memo.destinations.clear();
-    memo.writes.clear();
   }
   const stats = { publications: 0, bytes: 0, lastEntries: 0, milliseconds: 0, computations: 0 };
   statistics.set(input, stats);
@@ -208,6 +215,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
       const next = context.source.stamp?.();
       if (next === undefined || next !== stamp) version++;
       stamp = next;
+      commits++;
       report();
       schedule();
     },

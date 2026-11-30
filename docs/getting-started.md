@@ -378,6 +378,27 @@ new highlight in the first update after a remote key. Pass
 The title is still rendered from state; the prop only lets the screen show it
 earlier. [When it applies and how to check it](tv-focus-performance.md).
 
+An always-laid-out focus ring can follow focus the same way. Name it in
+`tvFocusPresentation.presence` with the opacity (or visibility) it has in each
+state, and render the same values from the card's `focused` state:
+
+```tsx
+<Pressable
+  nativeID={item.id}
+  tvFocusPresentation={{
+    presence: { nativeID: `ring-${item.id}`, opacity: { focused: 1, resting: 0 } },
+  }}
+>
+  {({ focused }) => <View nativeID={`ring-${item.id}`} style={{ opacity: focused ? 1 : 0 }} />}
+</Pressable>
+```
+
+`presence` is experimental. With `"focusEngine": true` in `roku.config.json`
+(experimental) the render thread also moves focus, ring and highlight without
+waiting for JavaScript; see
+[render-thread focus](tv-focus-performance.md#render-thread-focus-experimental).
+The generated app builds already contain the component, which the package ships in `native/components/RNRFocusRouter.xml` and `.brs` and lists in `native/manifest.json`. A custom host registers it like the other native components, passes `components.FocusRouter: "RNRFocusRouter"` and sets `focusEngine: true` in the `createRokuHost` options.
+
 ## Start fast in a large app
 
 A sideloaded channel cannot ship compiled bytecode, so the Roku parses all of

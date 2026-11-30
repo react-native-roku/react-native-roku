@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Added
+
+- Experimental render-thread focus. With `"focusEngine": true` in
+  `roku.config.json` (or `focusEngine: true` and `components.FocusRouter` in
+  `createRokuHost`), the host receives the remote through the new native
+  component `RNRFocusRouter` in place of the SDK `KeyHandler`. JavaScript
+  publishes the directional targets of the focused card and the cards near it,
+  computed with the rules a key press uses, and the component moves focus and
+  writes the early presentation the moment a key arrives, so focus keeps up
+  while JavaScript is busy. Keys it has no target for, and keys JavaScript is
+  still deciding, go to JavaScript as before. Not yet run on a device.
+- Experimental `tvFocusPresentation.presence` (type `TVFocusPresence`): Views
+  that are always laid out and whose opacity or visibility follows a
+  Pressable's focus, written in the same transaction as the focus move with the
+  values the application names.
+
 ### Performance
 
 - A small update to a screen with letter-spaced or shadowed text, rounded

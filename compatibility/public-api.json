@@ -13,7 +13,7 @@
       "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
-      "summary": "The supported React Native subset that applications import as react-native."
+      "summary": "The supported React Native subset that applications import as react-native. tvFocusPresentation.presence is experimental."
     },
     "./scene": {
       "stability": "stable",
@@ -403,7 +403,7 @@
       "stability": "stable",
       "audience": "advanced-host",
       "contract": "docs/compatibility.md",
-      "summary": "createRokuHost, the documented entry for SDK host code."
+      "summary": "createRokuHost, the documented entry for SDK host code. Its focusEngine option is experimental."
     },
     "./tsconfig": {
       "stability": "stable",

@@ -21,6 +21,25 @@ export interface TVFocusPresentationLabel {
 }
 
 /**
+ * A View that is always mounted and laid out whose presence follows a
+ * Pressable's focus: a focus ring, a glow, a marker. The application authors
+ * both values, as it does every other color and size, and renders the same ones
+ * from the Pressable's `focused` state; the renderer, or the render-thread
+ * router, only writes them earlier than React's commit does, in the same
+ * transaction as the focus move. Give at least one of `opacity` and `visible`.
+ * Experimental.
+ */
+export interface TVFocusPresence {
+  /** The `nativeID` of the View. It stays mounted while the Pressable does. */
+  readonly nativeID: string;
+  /** The View's opacity while the Pressable has focus and while it does not. It
+   * must equal the opacity the View renders in each state. */
+  readonly opacity?: { readonly focused: number; readonly resting: number };
+  /** The View's visibility in each state. */
+  readonly visible?: { readonly focused: boolean; readonly resting: boolean };
+}
+
+/**
  * Focus presentation of a Pressable: what the screen shows in the first native
  * update after a directional key, before React renders the move. Pass `label`
  * for the title that follows focus. The two colors are optional; leave them out
@@ -30,11 +49,14 @@ export interface TVFocusPresentationLabel {
 export type TVFocusPresentation =
   | {
       readonly label?: TVFocusPresentationLabel;
+      /** Experimental. Views whose presence follows this Pressable's focus. */
+      readonly presence?: TVFocusPresence | readonly TVFocusPresence[];
       readonly focusedColor?: undefined;
       readonly restingColor?: undefined;
     }
   | {
       readonly label?: TVFocusPresentationLabel;
+      readonly presence?: TVFocusPresence | readonly TVFocusPresence[];
       /** Background color while the Pressable has focus. */
       readonly focusedColor: string | number;
       /** Background color while it does not. */
@@ -64,6 +86,7 @@ export interface FocusPresentation {
   readonly focused?: FocusPaint;
   readonly resting?: FocusPaint;
   readonly label?: TVFocusPresentationLabel;
+  readonly presence?: TVFocusPresence | readonly TVFocusPresence[];
 }
 
 export interface NativePlacement {
