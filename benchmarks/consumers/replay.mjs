@@ -89,7 +89,7 @@ try {
       .filter(([, result]) => result.startsWith("FAIL"))
       .map(([name, result]) => `${name} (${result.slice(5)})`);
     assert.deepEqual(failed, [], "Adapters failed on the device: " + failed.join(", "));
-    assert.match(xml, /text="Adapters: 22\/22 passed"/);
+    assert.match(xml, /text="Adapters: 23\/23 passed"/);
     assert.equal(screenBox(xml, "tour-animated")?.width, 200, "The animated box did not widen");
     assert.ok(text(xml, "Tile 0") && text(xml, "Tile 2"), "FlashList drew no tiles");
   } else if (mode === "stack") {

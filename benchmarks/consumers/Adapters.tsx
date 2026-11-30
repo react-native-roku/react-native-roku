@@ -25,6 +25,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { isAvailableAsync, useKeepAwake } from "expo-keep-awake";
 import { openBrowserAsync } from "expo-web-browser";
 import { FlashList } from "@shopify/flash-list";
+import { Asset } from "expo-asset";
 import cover from "./catalog-cover.png";
 
 // One screen that calls each library adapter the way an app would and shows
@@ -98,6 +99,15 @@ const checks: readonly Check[] = [
   ["expo-application", () => nonEmpty(Application.applicationName, "application name")],
   ["expo-localization", () => nonEmpty(Localization.getLocales()[0]?.languageCode, "language")],
   ["expo-constants", () => nonEmpty(Constants.nativeAppVersion, "app version")],
+  [
+    "expo-asset",
+    async () => {
+      const [asset] = await Asset.loadAsync(cover);
+      if (!asset?.downloaded || !asset.uri.startsWith("pkg:/images/"))
+        throw Error(String(asset?.uri));
+      return asset.type;
+    },
+  ],
   [
     "expo-keep-awake",
     async () => {

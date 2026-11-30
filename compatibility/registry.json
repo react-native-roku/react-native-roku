@@ -3230,7 +3230,8 @@
           "members": ["fromMetadata", "fromModule", "fromURI", "loadAsync"],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "deviceJourneys": ["adapter-tour"]
         },
         "useAssets": {
           "members": [],
@@ -7170,7 +7171,7 @@
       }
     },
     "adapter-tour": {
-      "summary": "One screen calls library adapters as an app would and shows each result: an AsyncStorage and a SecureStore round trip, NetInfo.fetch connected, device info and expo-device brand and model, react-native-localize and expo-localization locales, expo-crypto UUIDs and random bytes, expo-application's name, expo-constants' app version, safe-area insets, onLoad from FastImage, @d11/react-native-fast-image and expo-image, a Reanimated withTiming whose finish callback reports through react-native-worklets' scheduleOnRN while an animated box widens to 200 px, expo's EventEmitter with useEvent,, expo-font's useFonts for the packaged Inter family and face, expo-keep-awake's useKeepAwake and isAvailableAsync (false), expo-web-browser's openBrowserAsync rejecting, a horizontal FlashList's onLoad and first tiles, and expo-splash-screen's preventAutoHideAsync holding the launch beacon until every check has reported. A screenshot checks the SVG circle's pixels and that both gradients run from their first colour to their last.",
+      "summary": "One screen calls library adapters as an app would and shows each result: an AsyncStorage and a SecureStore round trip, NetInfo.fetch connected, device info and expo-device brand and model, react-native-localize and expo-localization locales, expo-crypto UUIDs and random bytes, expo-application's name, expo-constants' app version, safe-area insets, onLoad from FastImage, @d11/react-native-fast-image and expo-image, a Reanimated withTiming whose finish callback reports through react-native-worklets' scheduleOnRN while an animated box widens to 200 px, expo's EventEmitter with useEvent,, expo-font's useFonts for the packaged Inter family and face, expo-keep-awake's useKeepAwake and isAvailableAsync (false), expo-web-browser's openBrowserAsync rejecting, expo-asset resolving the packaged cover image, a horizontal FlashList's onLoad and first tiles, and expo-splash-screen's preventAutoHideAsync holding the launch beacon until every check has reported. A screenshot checks the SVG circle's pixels and that both gradients run from their first colour to their last.",
       "screen": "adapters",
       "checks": {
         "async-storage": "@react-native-async-storage/async-storage",
@@ -7197,7 +7198,8 @@
         "expo-splash-screen": "expo-splash-screen",
         "expo-keep-awake": "expo-keep-awake",
         "expo-web-browser": "expo-web-browser",
-        "flash-list": "@shopify/flash-list"
+        "flash-list": "@shopify/flash-list",
+        "expo-asset": "expo-asset"
       },
       "evidence": [
         "benchmarks/navigation/results/2026-11-29-adapter-tour/README.md",
