@@ -35,6 +35,11 @@
   it. Nineteen modules have a 1.0.0-rc.4 record from the adapter tour,
   among them Reanimated, worklets, expo-image, SVG and both gradient
   libraries (their pixels are checked in a screenshot).
+- An `expo-font` adapter. Roku channels package fonts at build time, so
+  `useFonts` and `loadAsync` report fonts listed in `roku.config.json` as
+  loaded, and fail with the `fonts.assets` change for any other name instead
+  of leaving an app waiting on a font that never arrives. Before, importing
+  `expo-font` failed on its native module.
 - Getting started explains how to start a large app fast: load the screens a
   viewer does not see first with `React.lazy`. In a 1,500-module test app this
   brought `AppLaunchComplete` from 4.56 s down to 4.08 s.

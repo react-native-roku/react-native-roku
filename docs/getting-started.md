@@ -691,7 +691,11 @@ What differs:
 - Text draws only the fonts packaged through `roku.config.json`. `add`
   configures Inter with real bold and italic faces; a weight or style that is
   not declared uses the nearest declared face. Add your own font files under
-  `fonts` to match your design.
+  `fonts` to match your design. `expo-font`'s `useFonts` and `loadAsync` keep
+  working: list the same files in `fonts.assets` under the names your code uses,
+  and they report loaded; a name missing there fails with the change to make.
+  An icon font is a font too: list its file under the family name the icon
+  component asks for (icon libraries have not been tried on a Roku yet).
 - There is no native-module bridge: libraries that need Java, Kotlin,
   Objective-C or Swift code do not run on Roku, while JavaScript-only libraries
   do (the [compatibility registry](../compatibility/registry.json) lists the

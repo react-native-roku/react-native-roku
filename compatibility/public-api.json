@@ -315,6 +315,12 @@
       "contract": "docs/getting-started.md",
       "summary": "Alias target for expo-status-bar: a partial subset of a third-party API."
     },
+    "./expo-font": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-font: packaged fonts report as loaded; others fail with the roku.config.json change."
+    },
     "./fonts": {
       "stability": "experimental",
       "audience": "advanced-host",

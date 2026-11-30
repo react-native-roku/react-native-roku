@@ -204,6 +204,10 @@
       "types": "./dist/types/services/expoStatusBar.d.ts",
       "default": "./src/services/expoStatusBar.ts"
     },
+    "./expo-font": {
+      "types": "./dist/types/services/expoFont.d.ts",
+      "default": "./src/services/expoFont.ts"
+    },
     "./fonts": {
       "types": "./dist/types/layout/FontResources.d.ts",
       "default": "./src/layout/FontResources.ts"

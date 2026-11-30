@@ -420,6 +420,23 @@ startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 `react-native-localize` giving `en-US` and `US/Eastern` and
 `react-native-config` the `.env` values.
 
+## Fonts through expo-font
+
+`expo-font` resolves to `react-native-roku/expo-font`. A Roku channel packages
+its fonts when it is built, from `roku.config.json` `"fonts"`, so nothing loads
+at run time:
+
+| expo-font                                    | On Roku                                                                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `useFonts`, `loadAsync`                      | `[true, null]` and a resolved promise when every name is a packaged face (`fonts.assets`) or family (`fonts.families`). The font files they name are not read.           |
+| A name the build did not package             | `C04_FONT_ASSET` naming the fonts and the `fonts.assets` change. `useFonts` throws during render, so the error screen shows it instead of a blank `if (!loaded)` screen. |
+| `isLoaded`                                   | Whether the name is packaged; `false` before the app's root mounts.                                                                                                      |
+| `isLoading`, `unloadAsync`, `unloadAllAsync` | `false`, and resolved promises: packaged fonts stay with the channel.                                                                                                    |
+| `getLoadedFonts`                             | The packaged names the app asked for.                                                                                                                                    |
+| `renderToImageAsync`                         | Rejects (`C21_FONT_IMAGE`).                                                                                                                                              |
+
+Host tests only; it has not run on a device.
+
 ## Expo device, application and localization
 
 `expo-device`, `expo-application` and `expo-localization` read the same device

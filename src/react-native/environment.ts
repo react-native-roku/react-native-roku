@@ -32,6 +32,7 @@ interface Environment {
   readonly platformVersion?: string | number;
   readonly describeDevice?: () => NativeDeviceDescription;
   readonly requestExit?: () => void;
+  readonly text?: { hasFont?(family: string): boolean };
 }
 const bindings: Environment[] = [],
   listeners = new Set<(event: { window: ScaledSize; screen: ScaledSize }) => void>();
@@ -129,6 +130,14 @@ export function nativeDeviceDescription(): NativeDeviceDescription {
     described = { source, value };
   }
   return described.value;
+}
+
+/**
+ * Whether the channel packaged a font family or face of this name; undefined
+ * before a root mounts or with a text provider that cannot tell.
+ */
+export function nativeFontPackaged(family: string): boolean | undefined {
+  return bindings[bindings.length - 1]?.text?.hasFont?.(family);
 }
 
 /** The device's IANA time zone, or undefined before a root mounts or the device reports it. */

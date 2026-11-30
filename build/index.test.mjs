@@ -10,7 +10,7 @@ import {
   runtimeInputs,
 } from "./index.mjs";
 test("public adapter manifest resolves every supported integration", () => {
-  assert.equal(Object.keys(adapterModules).length, 28);
+  assert.equal(Object.keys(adapterModules).length, 29);
   assert.ok(adapterModules["react-native-video"]);
   for (const name of Object.keys(adapterModules)) assert.ok(resolveAdapter(name));
   assert.equal(resolveAdapter("unsupported-native-module"), null);

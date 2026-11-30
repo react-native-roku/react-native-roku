@@ -31,6 +31,8 @@ export type RetainedFontMetrics = TextMetricProvider & {
 export interface TextMetricProvider {
   prepare(style: LayoutStyle): void | Promise<void>;
   metrics(style: LayoutStyle): TextMetrics;
+  /** Whether the channel packaged a font family or face of this name. */
+  hasFont?(family: string): boolean;
   /**
    * Called with a layout error. Return true when the error means a prepared
    * font was lost and the provider has marked it for replacement, so the

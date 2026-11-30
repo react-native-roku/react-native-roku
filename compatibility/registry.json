@@ -416,6 +416,10 @@
     "expo-video-subset": {
       "tests": ["src/media/expoVideo.test.ts", "src/media/SceneGraphVideo.test.ts"],
       "scope": "VideoPlayer and VideoView over the SceneGraph Video node, with expo's useEvent."
+    },
+    "expo-font-subset": {
+      "tests": ["src/services/expoFont.test.ts"],
+      "scope": "Packaged fonts report as loaded; useFonts and loadAsync fail with the roku.config.json change for a font the build did not package; unload resolves; renderToImageAsync rejects."
     }
   },
   "modules": {
@@ -3121,6 +3125,70 @@
       "device": "pending",
       "exports": {
         "StatusBar": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo-font": {
+      "adapter": "react-native-roku/expo-font",
+      "source": "src/services/expoFont.ts",
+      "version": "57.0.1",
+      "limitations": "Bounded adapter contract: fonts are packaged at build time from roku.config.json \"fonts\"; useFonts and loadAsync check that each family was packaged and do not read the font files; unloading keeps them; renderToImageAsync rejects.",
+      "contracts": ["expo-font-subset"],
+      "device": "pending",
+      "exports": {
+        "FontDisplay": {
+          "members": ["AUTO", "BLOCK", "FALLBACK", "OPTIONAL", "SWAP"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "getLoadedFonts": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isLoaded": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isLoading": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "loadAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "renderToImageAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "unloadAllAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "unloadAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "useFonts": {
           "members": [],
           "props": [],
           "openProps": false,

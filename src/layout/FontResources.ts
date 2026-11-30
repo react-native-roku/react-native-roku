@@ -277,6 +277,10 @@ export class FontResources implements TextMetricProvider {
     // a native ref. Further disposal calls can retry it; prepare stays retired.
     if (failures.length) throw failures[0];
   }
+  /** Whether the channel packaged a font face or a family declared over faces with this name. */
+  hasFont(family: string): boolean {
+    return Object.hasOwn(this.options.assets, family) || Object.hasOwn(this.families, family);
+  }
   private identity(style: LayoutStyle) {
     const baseFamily = fontFaceFamily(
         String(style.fontFamily ?? this.options.defaultFamily),
