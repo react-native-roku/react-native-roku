@@ -10,6 +10,7 @@ import { writeMetroModules } from "./metroModules.mjs";
 import { withRoku } from "./metro.cjs";
 import { createMetroMetadata } from "./metroMetadata.mjs";
 import { createRokuImageAssets } from "./assets.cjs";
+import { projectMetroCache } from "./metroCacheStore.mjs";
 
 const platformRequire = createRequire(import.meta.url);
 
@@ -83,6 +84,11 @@ export async function buildRokuMetroModules({
         { cwd: root, ...(configPath ? { config: resolve(root, configPath) } : {}) },
         getDefaultConfig(root),
       );
+  // Transformed modules are kept in a bounded cache inside the project, so builds find them
+  // again whatever the temporary directory is. A configuration that names its own stores,
+  // or a Metro configuration file, keeps what it chose.
+  const metroCache =
+    configuration && !configuration.cacheStores ? projectMetroCache(root) : undefined;
   const generatedDirectory = resolve(workDirectory, "dependencies");
   const images = imageAssets ? createRokuImageAssets({ ...imageAssets, root, reset: true }) : null;
   const imageConfiguration = images?.metroConfiguration();
@@ -124,6 +130,7 @@ export async function buildRokuMetroModules({
     writeEnvConfigModule(root);
     const effective = withRoku(
       mergeConfig(config, {
+        ...(metroCache ? { cacheStores: metroCache.stores } : {}),
         watchFolders: [
           ...new Set([
             ...(config.watchFolders ?? []),
@@ -201,6 +208,7 @@ export async function buildRokuMetroModules({
     }
     if (attempt === 2) throw Error("The Metro image dependency graph did not settle");
   }
+  metroCache?.prune();
   let refreshMap;
   if (refresh) {
     const path = resolve(workDirectory, "refresh-source-map.json");

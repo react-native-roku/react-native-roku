@@ -277,15 +277,23 @@ test("both build paths write the same manifest entries, including the configured
     splash_min_time: 0,
   };
   assert.deepEqual(await generatedManifest(), expected);
-  const preBuild = async () => {};
+  const prepared = [];
+  const preBuild = async (context) => void prepared.push(context);
   const custom = createRokuSdkConfiguration(root, preBuild);
   assert.deepEqual(custom.app.manifestEntries, expected);
-  assert.equal(custom.pipeline.build.preBuild, preBuild);
-  // Both rk commands emit a classic script rather than one IIFE.
+  // The application's preBuild still runs, with the SDK's context.
+  const context = { config: { rootDir: root }, isRebuild: false };
+  await custom.pipeline.build.preBuild(context);
+  assert.deepEqual(prepared, [context]);
+  // Both rk commands emit a classic script rather than one IIFE, and answer unchanged
+  // files from the compile cache just before the SDK's own compiler.
   for (const stage of [custom.pipeline.build, custom.pipeline.startDev])
     assert.deepEqual(
       stage.plugins.map(({ plugin, position }) => [plugin.name, position]),
-      [["react-native-roku:script-scope", "first"]],
+      [
+        ["react-native-roku:script-scope", "first"],
+        ["react-native-roku:sdk-transform-cache", { before: "solid" }],
+      ],
     );
   assert.equal(custom.app.entryPoint, "src/generated/entry.ts");
   writeConfig({ ...config, instantResume: true });

@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { lowerBlockScoping } from "./blockScoping.mjs";
 import { rokuSdkBuildArguments } from "./project.mjs";
+import { createBuildCache } from "./buildCache.mjs";
 
 const require = createRequire(import.meta.url);
 const babel = require("@babel/core");
@@ -96,4 +97,66 @@ test("development keeps readable output; production minifies before lowering", (
   assert.deepEqual(rokuSdkBuildArguments(), ["build", "--debug", "--minify", "--local"]);
   assert.deepEqual(rokuSdkBuildArguments("production"), rokuSdkBuildArguments());
   assert.throws(() => rokuSdkBuildArguments("release"), /production or development/);
+});
+
+test("a cache gives the same files as lowering, and only a lowering input is a miss", async (t) => {
+  const scratch = mkdtempSync(join(tmpdir(), "rnr-block-scoping-cache-"));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const { build } = await import("esbuild");
+  const app = (text) => {
+    writeFileSync(join(scratch, "app.ts"), text);
+    return build({
+      entryPoints: [join(scratch, "app.ts")],
+      bundle: true,
+      format: "iife",
+      minify: true,
+      sourcemap: true,
+      outfile: join(scratch, "out", "index.js"),
+      logLevel: "silent",
+    });
+  };
+  const read = () =>
+    ["index.js", "index.js.map"].map((name) => readFileSync(join(scratch, "out", name), "utf8"));
+  const cache = createBuildCache({ directory: join(scratch, "cache") });
+  const source = (n) =>
+    `const out = []; for (const v of [${n}]) out.push(() => v); console.log(out.map((g) => g()));`;
+
+  await app(source(1));
+  lowerBlockScoping(join(scratch, "out"), { compact: true });
+  const uncached = read();
+
+  await app(source(1));
+  lowerBlockScoping(join(scratch, "out"), { compact: true, cache });
+  assert.deepEqual([cache.stats.hits, cache.stats.stored], [0, 1], "first use compiles and stores");
+  assert.deepEqual(read(), uncached, "the cache changes nothing about the output");
+
+  await app(source(1));
+  lowerBlockScoping(join(scratch, "out"), { compact: true, cache });
+  assert.deepEqual(
+    [cache.stats.hits, cache.stats.stored],
+    [1, 1],
+    "the same bundle is served from the cache",
+  );
+  assert.deepEqual(read(), uncached, "and is byte-identical, source map included");
+
+  await app(source(2));
+  lowerBlockScoping(join(scratch, "out"), { compact: true, cache });
+  assert.equal(cache.stats.hits, 1, "a changed bundle misses");
+  assert.notDeepEqual(read(), uncached);
+
+  await app(source(1));
+  lowerBlockScoping(join(scratch, "out"), { compact: false, cache });
+  assert.equal(cache.stats.hits, 1, "other options miss");
+  const readable = read();
+  await app(source(1));
+  lowerBlockScoping(join(scratch, "out"), { compact: false, cache });
+  assert.equal(cache.stats.hits, 2);
+  assert.deepEqual(read(), readable);
+
+  // The same bundle at another path is another key: the source map is composed against the path.
+  mkdirSync(join(scratch, "other"));
+  writeFileSync(join(scratch, "other", "index.js"), readFileSync(join(scratch, "out", "index.js")));
+  const before = cache.stats.hits;
+  lowerBlockScoping(join(scratch, "other"), { compact: true, cache });
+  assert.equal(cache.stats.hits, before);
 });
