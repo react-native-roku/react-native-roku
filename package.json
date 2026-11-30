@@ -220,6 +220,10 @@
       "types": "./dist/types/services/expoWebBrowser.d.ts",
       "default": "./src/services/expoWebBrowser.ts"
     },
+    "./flash-list": {
+      "types": "./dist/types/react-native/shopifyFlashList.d.ts",
+      "default": "./src/react-native/shopifyFlashList.ts"
+    },
     "./fonts": {
       "types": "./dist/types/layout/FontResources.d.ts",
       "default": "./src/layout/FontResources.ts"

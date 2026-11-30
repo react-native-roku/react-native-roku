@@ -48,6 +48,10 @@
   after the first screen moved `AppLaunchComplete` 2 s later. A beacon
   released over a still screen is followed by a render pass, which Roku needs
   to complete it.
+- A `@shopify/flash-list` adapter. FlashList 2 refuses to start without React
+  Native's new architecture, so apps using it failed on Roku; they now get
+  FlashList's API drawn with the windowed FlatList, including `scrollToIndex`
+  to rows not yet measured. Masonry layouts throw.
 - `expo-keep-awake` and `expo-web-browser` adapters, so apps that import them
   run. Keep awake succeeds without effect (`isAvailableAsync` is false: Roku
   suspends the screen saver only during video), and opening a web page or an

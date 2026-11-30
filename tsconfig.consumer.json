@@ -28,6 +28,7 @@
       "expo-splash-screen": ["./dist/types/services/expoSplashScreen.d.ts"],
       "expo-keep-awake": ["./dist/types/services/expoKeepAwake.d.ts"],
       "expo-web-browser": ["./dist/types/services/expoWebBrowser.d.ts"],
+      "@shopify/flash-list": ["./dist/types/react-native/shopifyFlashList.d.ts"],
       "expo-secure-store": ["./dist/types/services/secureStore.d.ts"],
       "expo-crypto": ["./dist/types/services/crypto.d.ts"],
       "react-native-video": ["./dist/types/media/reactNativeVideo.d.ts"],

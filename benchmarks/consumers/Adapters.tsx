@@ -24,6 +24,7 @@ import { isLoaded, useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { isAvailableAsync, useKeepAwake } from "expo-keep-awake";
 import { openBrowserAsync } from "expo-web-browser";
+import { FlashList } from "@shopify/flash-list";
 import cover from "./catalog-cover.png";
 
 // One screen that calls each library adapter the way an app would and shows
@@ -204,8 +205,8 @@ export default function Adapters() {
         );
   }, [record]);
   // safe-area, fast-image, reanimated, worklets, expo, expo-image, d11-fast-image,
-  // expo-font, expo-splash-screen.
-  const total = checks.length + 9;
+  // expo-font, expo-splash-screen, flash-list.
+  const total = checks.length + 10;
   const done = Object.keys(results).length;
   const passed = Object.values(results).filter((value) => value.startsWith("PASS")).length;
   useEffect(() => {
@@ -260,6 +261,22 @@ export default function Adapters() {
             onLoad={() => record("d11-fast-image", "PASS loaded")}
             onError={() => record("d11-fast-image", "FAIL error")}
           />
+          <View nativeID="tour-flash-list" style={{ width: 300, height: 120 }}>
+            <FlashList
+              horizontal
+              data={Array.from({ length: 40 }, (_, index) => index)}
+              estimatedItemSize={88}
+              keyExtractor={(item) => String(item)}
+              onLoad={() => record("flash-list", "PASS onLoad")}
+              renderItem={({ item }) => (
+                <View
+                  style={{ width: 80, height: 120, marginRight: 8, backgroundColor: "#303040" }}
+                >
+                  <Text style={{ fontSize: 18, color: "white" }}>{`Tile ${item}`}</Text>
+                </View>
+              )}
+            />
+          </View>
         </View>
         <Animation onResult={record} />
         {[
@@ -273,6 +290,7 @@ export default function Adapters() {
           "d11-fast-image",
           "expo-font",
           "expo-splash-screen",
+          "flash-list",
         ].map((name) => (
           <Text
             key={name}

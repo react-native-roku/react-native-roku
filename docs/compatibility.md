@@ -439,6 +439,23 @@ On a Roku Ultra the adapter tour's `useFonts` check passed for the starter's
 packaged Inter family and a face (on the unreleased branch; rc.4 has no
 adapter).
 
+## Lists through FlashList
+
+`@shopify/flash-list` resolves to `react-native-roku/flash-list`. FlashList 2
+needs React Native's new architecture, which Roku does not have, so this draws
+the list with the windowed [FlatList](#windowed-collections): `data`,
+`renderItem` (with `target: "Cell"`), `keyExtractor`, `numColumns`,
+`horizontal`, headers, footers, separators, `extraData`, viewability,
+`onEndReached`, `onStartReached`, `initialScrollIndex` and `onLoad` work as
+FlatList's. The ref's `scrollToIndex` reaches rows FlatList has not measured
+yet by jumping to their estimated offset and retrying, as FlashList does;
+`scrollToOffset`, `scrollToItem`, `scrollToEnd`, `scrollToTop` and
+`recordInteraction` work. `estimatedItemSize`, `drawDistance`, `getItemType`,
+`overrideItemLayout` and the recycle pool settings are accepted and ignored;
+`masonry` throws (`C03_FLASH_LIST`). `AnimatedFlashList`, `useRecyclingState`,
+`useLayoutState` and `useMappingHelper` are provided; the benchmark helpers
+are not.
+
 ## Keep awake and web browser
 
 `expo-keep-awake` resolves to `react-native-roku/expo-keep-awake`. A Roku
