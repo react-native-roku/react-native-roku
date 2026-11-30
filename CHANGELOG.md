@@ -11,6 +11,23 @@
   reports counts by status; `--strict` will fail on unclassified items. See
   `docs/rn-surface.md`. A draft of RN-matched versioning is in
   `docs/versioning.md`; nothing in the release tooling has changed.
+- Every export of React Native 0.86 now resolves in `react-native-roku/react-native`.
+  New adapters: `unstable_batchedUpdates`, `useAnimatedValueXY`,
+  `useAnimatedColor` with `Animated.Color` (timing and spring), `TVTextScrollView`
+  (D-pad paging, host-tested), `EventEmitter`, `NativeAppEventEmitter`,
+  `UTFSequence`, `ReactNativeVersion`, `RootTagContext`, `DeviceInfo`,
+  `VirtualizedSectionList`. Accepted no-ops: `LayoutAnimation`, `RefreshControl`
+  (and the `refreshControl`, `refreshing` and `onRefresh` props of `ScrollView`,
+  `FlatList` and `SectionList`), `experimental_LayoutConformance`, `DevMenu`,
+  `DevSettings`, `Systrace`. Android, iOS and internal APIs (`PermissionsAndroid`,
+  `ToastAndroid`, `ActionSheetIOS`, `DrawerLayoutAndroid`, `ProgressBarAndroid`,
+  `TouchableNativeFeedback`, `InputAccessoryView`, `PushNotificationIOS`,
+  `Settings`, `Clipboard`, `Networking`, `Touchable`, `usePressability` and the
+  `unstable_` virtual-collection APIs) import without error and throw the new code
+  `C32_PLATFORM_API` when used. `pnpm check:rn-surface` now fails on an
+  unclassified export. The package ships the status ledger of its own React
+  Native line (`compatibility/react-native/0.86/status.json`) and no longer the
+  rest of `compatibility/`.
 - Experimental render-thread focus. With `"focusEngine": true` in
   `roku.config.json` (or `focusEngine: true` and `components.FocusRouter` in
   `createRokuHost`), the host receives the remote through the new native

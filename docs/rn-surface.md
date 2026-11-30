@@ -96,14 +96,22 @@ Every export, and every prop and member of every export, has an entry:
 Every path in `tests` must exist. `pnpm check:rn-surface` fails when the ledger and
 the surface differ (a missing or an unknown item), when a test path is missing,
 when an unsupported item has no error code that `src` raises, and when the ledger
-contradicts the reviewed registry. It prints counts by status. It passes while
-items are unclassified; `--strict` also fails on them, and becomes the gate once
-the ledger is complete.
+contradicts the reviewed registry. It prints counts by status.
 
 The first ledger was seeded from `compatibility/registry.json` (module
 `react-native`): its export statuses, and `partial` for the props and members the
-registry lists. Nothing is `supported` yet; that needs a reviewed record. Test
-paths were attached where a test file is named for the export.
+registry lists. The 48 exports it did not cover were then classified one by one,
+each with the test that shows it (see "The rest of React Native's exports" in
+[compatibility](compatibility.md)). A no-op is a `partial` export in the
+registry, whose limitation says so.
+
+Android, iOS and internal APIs that have no Roku meaning are exported so the
+import resolves, and fail when used with `C32_PLATFORM_API` (the one code of the
+platform-only family; its message names the API and says what to use on Roku).
+Use that code, not `C03_*` (graphics and layout), for another platform's API.
+Native view and module registration fails with the existing
+`C03_NATIVE_COMPONENT` and `C03_NATIVE_MODULE`, and platform colors with
+`C05_PLATFORM_COLOR`.
 
 ## Adopting a new React Native minor
 

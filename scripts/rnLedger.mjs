@@ -233,10 +233,19 @@ export function knownErrorCodes(root) {
 
 /**
  * Check a ledger against its surface. Returns `{ problems, counts }`; the
- * ledger is valid when `problems` is empty. `strict` also rejects unclassified
- * items. `registry` (optional) adds agreement checks with the reviewed module.
+ * ledger is valid when `problems` is empty. `requireExports` rejects an
+ * unclassified export (the gate); `strict` rejects every unclassified item,
+ * props and members included. `registry` (optional) adds agreement checks with the reviewed module.
  */
-export function checkLedger({ surface, ledger, root, errorCodes, registryModule, strict = false }) {
+export function checkLedger({
+  surface,
+  ledger,
+  root,
+  errorCodes,
+  registryModule,
+  strict = false,
+  requireExports = false,
+}) {
   const problems = [];
   const expected = new Set();
   for (const [name, item] of Object.entries(surface.exports)) {
@@ -246,7 +255,7 @@ export function checkLedger({ surface, ledger, root, errorCodes, registryModule,
   }
   const seen = new Set();
   const reviewedDeviceJourneys = registryModule?.deviceJourneys;
-  for (const { id, entry } of ledgerItems(ledger)) {
+  for (const { id, entry, level } of ledgerItems(ledger)) {
     seen.add(id);
     if (!expected.has(id)) {
       problems.push(`Unknown item ${id}: the surface has no such export, prop or member`);
@@ -272,7 +281,8 @@ export function checkLedger({ surface, ledger, root, errorCodes, registryModule,
     for (const journey of entry.deviceJourneys ?? [])
       if (reviewedDeviceJourneys && !reviewedDeviceJourneys[journey])
         problems.push(`${id}: unknown device journey ${journey}`);
-    if (strict && entry.status === "unclassified") problems.push(`${id}: unclassified`);
+    if ((strict || (requireExports && level === "export")) && entry.status === "unclassified")
+      problems.push(`${id}: unclassified`);
   }
   for (const id of expected)
     if (!seen.has(id))

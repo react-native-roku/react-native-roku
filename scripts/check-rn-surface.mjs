@@ -3,9 +3,11 @@
 // Checks each status ledger (compatibility/react-native/<minor>/status.json)
 // against its generated surface.json: no missing or unknown item, every named
 // test exists, every unsupported item names an error code that src raises.
-// The default is a report: it passes and prints counts by status. `--strict`
-// also fails on any unclassified item; that is the gate to turn on once the
-// ledger is complete.
+// An unclassified export fails the check: every export of React Native's
+// surface has a status. Props and members are still a report: it passes and
+// prints counts by status. `--strict` also fails on any unclassified prop or
+// member; that becomes the gate once the ledger is complete, component by
+// component.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
@@ -60,6 +62,7 @@ for (const minor of minors) {
         ? { ...registryModule, deviceJourneys: compatibility.deviceJourneys }
         : undefined,
     strict,
+    requireExports: true,
   });
   for (const problem of result.problems) problems.push(`${minor}: ${problem}`);
   report.push({ minor, reactNative: surface.header.reactNative.version, counts: result.counts });
@@ -73,12 +76,12 @@ if (problems.length) {
   console.error(
     JSON.stringify({
       status: "failed",
-      mode: strict ? "strict" : "report",
+      mode: strict ? "strict" : "exports-gated",
       problems: problems.length,
     }),
   );
   process.exit(1);
 }
 console.log(
-  JSON.stringify({ status: "passed", mode: strict ? "strict" : "report", ledgers: report }),
+  JSON.stringify({ status: "passed", mode: strict ? "strict" : "exports-gated", ledgers: report }),
 );

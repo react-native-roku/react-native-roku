@@ -13,6 +13,7 @@ import {
   type ComponentType,
   type ForwardedRef,
   type ReactElement,
+  type ReactNode,
   type RefAttributes,
 } from "react";
 import { View, type NativeElementProps } from "./primitives";
@@ -55,6 +56,10 @@ export interface FlatListRenderItemInfo<T> {
   readonly separators: FlatListSeparators;
 }
 export interface FlatListProps<T> extends NativeElementProps {
+  /** Accepted and ignored: there is no pull to refresh on a TV. */
+  readonly refreshing?: boolean | null;
+  readonly onRefresh?: (() => void) | null;
+  readonly refreshControl?: ReactNode;
   readonly data: readonly T[];
   readonly keyExtractor?: (item: T, index: number) => string;
   readonly renderItem: (info: FlatListRenderItemInfo<T>) => ReactElement | null;
@@ -864,8 +869,16 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     }),
     [scrollToOffset, recordInteraction],
   );
+  // Pull to refresh has no meaning with a remote: these are accepted and never
+  // reach the ScrollView.
+  const {
+    refreshing: _refreshing,
+    onRefresh: _onRefresh,
+    refreshControl: _refreshControl,
+    ...scrollable
+  } = props;
   const scrollProps: ScrollViewProps & { ref: typeof scroll } = {
-    ...props,
+    ...scrollable,
     ref: scroll,
     style: props.style,
     contentContainerStyle: props.contentContainerStyle,

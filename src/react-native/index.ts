@@ -18,7 +18,63 @@ export {
   Keyboard,
   TurboModuleRegistry,
   Share,
+  EventEmitter,
 } from "./nativeModules";
+export {
+  NativeComponentRegistry,
+  codegenNativeCommands,
+  codegenNativeComponent,
+  registerCallableModule,
+} from "./nativeRegistry";
+export { LayoutAnimation } from "./layoutAnimation";
+export type {
+  LayoutAnimationAnim,
+  LayoutAnimationConfig,
+  LayoutAnimationProperty,
+  LayoutAnimationType,
+} from "./layoutAnimation";
+export { DevMenu, DevSettings, Systrace } from "./devModules";
+export { RefreshControl, experimental_LayoutConformance } from "./refreshControl";
+export type { LayoutConformanceProps, RefreshControlProps } from "./refreshControl";
+export {
+  DeviceInfo,
+  NativeAppEventEmitter,
+  NativeDialogManagerAndroid,
+  ReactNativeVersion,
+  RootTagContext,
+  UTFSequence,
+  VirtualViewMode,
+  unstable_DEFAULT_INITIAL_NUM_TO_RENDER,
+  unstable_batchedUpdates,
+} from "./utilities";
+export { TVTextScrollView } from "./tvTextScrollView";
+export type { TVTextScrollViewProps } from "./tvTextScrollView";
+export {
+  ActionSheetIOS,
+  Clipboard,
+  DrawerLayoutAndroid,
+  DynamicColorIOS,
+  InputAccessoryView,
+  Networking,
+  PermissionsAndroid,
+  ProgressBarAndroid,
+  PushNotificationIOS,
+  Settings,
+  ToastAndroid,
+  Touchable,
+  TouchableNativeFeedback,
+  unstable_NativeText,
+  unstable_NativeView,
+  unstable_TextAncestorContext,
+  unstable_VirtualArray,
+  unstable_VirtualColumn,
+  unstable_VirtualColumnGenerator,
+  unstable_VirtualRow,
+  unstable_VirtualView,
+  unstable_createVirtualCollectionView,
+  unstable_getScrollParent,
+  usePressability,
+} from "./platformOnly";
 export { InteractionManager } from "./interactionManager";
 export { Appearance, AppState, AccessibilityInfo } from "./environment";
 export { SafeAreaView } from "./safeArea";
@@ -34,7 +90,7 @@ export type {
   ViewabilityConfig,
   ViewabilityInfo,
 } from "./flatList";
-export { SectionList } from "./sectionList";
+export { SectionList, SectionList as VirtualizedSectionList } from "./sectionList";
 export type {
   SectionBase,
   SectionListData,
@@ -69,7 +125,7 @@ export { Button } from "./button";
 export type { ButtonProps } from "./button";
 export { Linking } from "./linking";
 export type { LinkingSubscription } from "./linking";
-export { useAnimatedValue } from "./useAnimatedValue";
+export { useAnimatedColor, useAnimatedValue, useAnimatedValueXY } from "./useAnimatedValue";
 export { Alert } from "./alert";
 export { TVFocusGuideView } from "./tvFocusGuide";
 export type { TVFocusGuideViewProps, TVFocusGuideViewHandle } from "./tvFocusGuide";

@@ -39,7 +39,7 @@ export function renderReport({ surface, ledger, registryModule, priorities }) {
   const classified = (level) => counts[level].total - counts[level].unclassified;
   lines.push(
     "",
-    `Nothing is marked \`supported\`: the reviewed registry records every adapted export as \`partial\` (or \`unsupported\` for PlatformColor), and a prop is only marked \`partial\` when the registry lists it for the adapter. ${classified("exports")} of ${counts.exports.total} exports, ${classified("props")} of ${counts.props.total} props and ${classified("members")} of ${counts.members.total} members are classified; the rest are unclassified, not unsupported.`,
+    `${classified("exports")} of ${counts.exports.total} exports, ${classified("props")} of ${counts.props.total} props and ${classified("members")} of ${counts.members.total} members are classified. An unclassified item has not been reviewed, which is different from unsupported. A prop is \`partial\` when the reviewed registry lists it for the adapter, and \`supported\` only where a test shows it.`,
     "",
   );
 
@@ -49,14 +49,16 @@ export function renderReport({ surface, ledger, registryModule, priorities }) {
   lines.push(`## Unclassified exports (${unclassified.length})`, "");
   const missing = unclassified.filter(([name]) => !adapter.has(name)).map(([name]) => name);
   lines.push(
-    missing.length === unclassified.length
-      ? "None of them has an adapter export, so an app that imports one finds nothing in `react-native-roku/react-native`."
-      : `${missing.length} of them have no adapter export; the others are exported but not yet reviewed (${list(
-          unclassified
-            .map(([name]) => name)
-            .filter((name) => adapter.has(name))
-            .sort(compare),
-        )}).`,
+    unclassified.length === 0
+      ? "Every export has a status."
+      : missing.length === unclassified.length
+        ? "None of them has an adapter export, so an app that imports one finds nothing in `react-native-roku/react-native`."
+        : `${missing.length} of them have no adapter export; the others are exported but not yet reviewed (${list(
+            unclassified
+              .map(([name]) => name)
+              .filter((name) => adapter.has(name))
+              .sort(compare),
+          )}).`,
     "",
   );
   const byKind = new Map();
@@ -147,19 +149,20 @@ export function renderReport({ surface, ledger, registryModule, priorities }) {
   }
 
   lines.push(
-    "## Not applicable on Roku: proposed statuses",
+    "## Not applicable on Roku",
     "",
-    "Proposals only; nothing here is applied. `unsupported` fails with an existing error code (a silent success would hide a lost result or message); `no-op` is only for hooks nothing observes.",
+    "APIs of another platform or with no Roku meaning, and how the ledger handles each (the reasons are in `compatibility/react-native/priorities.json`). An `unsupported` API imports and fails with its code when used; a `no-op` is accepted and does nothing.",
     "",
-    "| Export | Kind | Current | Proposed | Error | Why |",
-    "| --- | --- | --- | --- | --- | --- |",
+    "| Export | Kind | Status | Error | Why |",
+    "| --- | --- | --- | --- | --- |",
   );
   for (const item of priorities.notApplicable) {
     const surfaceItem = surface.exports[item.name];
     if (!surfaceItem)
       throw Error(`priorities.json names ${item.name}, which ${minor}'s surface does not export`);
+    const error = ledger.exports[item.name]?.error;
     lines.push(
-      `| \`${item.name}\` | ${surfaceItem.kind} | ${statusOf(item.name)} | ${item.proposed} | ${item.error ? `\`${item.error}\`` : ""} | ${item.reason} |`,
+      `| \`${item.name}\` | ${surfaceItem.kind} | ${statusOf(item.name)} | ${error ? `\`${error}\`` : ""} | ${item.reason} |`,
     );
   }
   lines.push("");

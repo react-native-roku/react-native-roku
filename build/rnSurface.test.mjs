@@ -554,6 +554,18 @@ test("checkLedger finds missing and unknown items, absent tests and unsupported 
   };
   assert.deepEqual(run(), []);
   assert.deepEqual(run(null, { strict: true }).length, 4);
+  // The gate: an unclassified export fails, an unclassified prop or member does not.
+  assert.deepEqual(run(null, { requireExports: true }), ["Alert: unclassified"]);
+  assert.deepEqual(
+    run(
+      (value) =>
+        (value.exports.Alert = { ...value.exports.Alert, status: "no-op", limitations: ["x"] }),
+      {
+        requireExports: true,
+      },
+    ),
+    [],
+  );
   assert.match(
     run((value) => delete value.exports.Alert.members.prompt).join("\n"),
     /Missing item Alert\.members\.prompt/,
@@ -605,19 +617,14 @@ test("renderReport totals the ledger, lists unclassified exports by kind and che
   const ledger = seedLedger({ surface, registryModule, root: packageRoot });
   const priorities = {
     tvLikelyUsed: [{ tier: 1, names: ["View"], why: "Every screen." }],
-    notApplicable: [
-      { name: "Alert", proposed: "unsupported", error: "C03_NATIVE_MODULE", reason: "No dialogs." },
-    ],
+    notApplicable: [{ name: "Alert", reason: "No dialogs." }],
   };
   const report = renderReport({ surface, ledger, registryModule, priorities });
   assert.match(report, /# React Native 0\.2: gap report/);
   assert.match(report, /\| exports \| 3 \| 0 \| 1 \| 0 \| 1 \| 1 \|/);
   assert.match(report, /\*\*object\*\* \(1\): `Alert`/);
   assert.match(report, /\| `View` \| component \| partial \| yes \| 1 of 2 \|/);
-  assert.match(
-    report,
-    /\| `Alert` \| object \| unclassified \| unsupported \| `C03_NATIVE_MODULE` \| No dialogs\. \|/,
-  );
+  assert.match(report, /\| `Alert` \| object \| unclassified \|  \| No dialogs\. \|/);
   assert.throws(
     () =>
       renderReport({

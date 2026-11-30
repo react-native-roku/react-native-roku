@@ -1,6 +1,6 @@
 {
   "schema": "react-native-roku-rn-priorities/v1",
-  "about": "Judgement calls behind compatibility/react-native/<minor>/REPORT.md. Not a status: the ledger (status.json) is the record. tvLikelyUsed ranks what TV apps most likely import; notApplicable proposes a status for APIs that have no meaning on Roku. Proposals are not applied.",
+  "about": "Judgement calls behind compatibility/react-native/<minor>/REPORT.md. Not a status: the ledger (status.json) is the record. tvLikelyUsed ranks what TV apps most likely import; notApplicable names APIs that have no meaning on Roku and why.",
   "tvLikelyUsed": [
     {
       "tier": 1,
@@ -58,7 +58,7 @@
         "useAnimatedColor",
         "TVTextScrollView"
       ],
-      "why": "Not exported by the adapter today: an app or library that imports them finds nothing in the adapter. Libraries call unstable_batchedUpdates and LayoutAnimation; lists accept a RefreshControl; TVTextScrollView is the tvOS fork's long-text scroller."
+      "why": "Libraries call unstable_batchedUpdates and LayoutAnimation, lists accept a RefreshControl, and TVTextScrollView is the tvOS fork's long-text scroller. They were missing from the adapter; the ledger says how each is handled now."
     },
     {
       "tier": 3,
@@ -77,106 +77,74 @@
   "notApplicable": [
     {
       "name": "PermissionsAndroid",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_MODULE",
       "reason": "request() must report a result; there are no runtime permissions on Roku, so a silent success would be wrong."
     },
     {
       "name": "ToastAndroid",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_MODULE",
       "reason": "A message the user is meant to see would be lost silently. Apps use Alert or their own overlay."
     },
     {
       "name": "ActionSheetIOS",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_MODULE",
       "reason": "Waits for a user choice and calls back; a no-op would never call back."
     },
     {
       "name": "DrawerLayoutAndroid",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_COMPONENT",
       "reason": "Android drawer with imperative open/close; TV navigation uses focus, not edge swipes."
     },
     {
       "name": "ProgressBarAndroid",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_COMPONENT",
       "reason": "Android-only; ActivityIndicator covers indeterminate progress."
     },
     {
       "name": "TouchableNativeFeedback",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_COMPONENT",
       "reason": "Android ripple; Pressable and TouchableOpacity cover TV focus."
     },
     {
       "name": "InputAccessoryView",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_COMPONENT",
       "reason": "iOS keyboard accessory; Roku shows its own full-screen keyboard dialog."
     },
     {
       "name": "PushNotificationIOS",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_MODULE",
       "reason": "iOS only."
     },
     {
       "name": "Settings",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_MODULE",
       "reason": "iOS NSUserDefaults wrapper; AsyncStorage is the adapter for persistent settings."
     },
     {
       "name": "Clipboard",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_MODULE",
       "reason": "Deprecated in 0.88 and there is no clipboard on Roku."
     },
     {
       "name": "DynamicColorIOS",
-      "proposed": "unsupported",
-      "error": "C05_PLATFORM_COLOR",
       "reason": "Same contract as PlatformColor, which already fails with this code."
     },
     {
       "name": "NativeDialogManagerAndroid",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_MODULE",
       "reason": "Android native module spec."
     },
     {
       "name": "Networking",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_MODULE",
       "reason": "Internal; apps use fetch and XMLHttpRequest, which the web runtime provides."
     },
     {
       "name": "Touchable",
-      "proposed": "unsupported",
-      "error": "C03_NATIVE_MODULE",
       "reason": "Removed from React Native's public types in 0.88 (its runtime export becomes a throwing stub)."
     },
     {
       "name": "DevMenu",
-      "proposed": "no-op",
       "reason": "Developer tooling; calling it has no effect on a shipped channel and nothing depends on the result."
     },
     {
       "name": "DevSettings",
-      "proposed": "no-op",
       "reason": "Developer tooling; reload and menu helpers have no Roku meaning, and apps guard them with __DEV__."
     },
     {
       "name": "Systrace",
-      "proposed": "no-op",
       "reason": "Profiling hooks; ignoring them changes nothing the app observes."
     },
     {
       "name": "LayoutAnimation",
-      "proposed": "no-op",
       "reason": "configureNext only requests animated layout; applying the layout immediately is a correct, if plainer, result. Worth a real implementation later (listed under TV priorities)."
     }
   ]

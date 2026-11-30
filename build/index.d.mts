@@ -22,3 +22,5 @@ export declare function prepareNativeComponents(generatedDirectory: string): {
   files: RuntimeInput[];
 };
 export declare function runtimeInputs(): RuntimeInput[];
+/** The `MAJOR.MINOR` of the React Native release the registry pins for `react-native`. */
+export declare function packagedReactNativeMinor(): string;
