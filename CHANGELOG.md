@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.0-rc.5] - 2026-11-30
+
 ### Performance
 
 - A small update to a text-heavy screen lays out only what changed. Yoga 2
