@@ -1,0 +1,334 @@
+import { createElement as h, type ReactNode } from "react";
+import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
+import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
+import { createNativeRoot } from "./createNativeRoot";
+import { NativeInput } from "./NativeInput";
+import { Image } from "./image";
+import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
+import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
+
+/**
+ * A Player-like screen for incremental-commit tests: a hero with a raster
+ * title, and lanes of rounded, bordered, scaled Pressable cards holding a
+ * rounded Image, a letter-spaced shadowed title and a plain label.
+ */
+export interface ScreenProps {
+  readonly lanes: number;
+  readonly perLane: number;
+  /** Index of the focused card; its border, scale and title color change. */
+  readonly focused: number;
+  readonly borderWidth?: number;
+  readonly borderColor?: string;
+  readonly titles?: Readonly<Record<number, string>>;
+  readonly labels?: Readonly<Record<number, string>>;
+  readonly sources?: Readonly<Record<number, string>>;
+  readonly dimmed?: Readonly<Record<number, boolean>>;
+  readonly hero: {
+    readonly title: string;
+    readonly label: string;
+    readonly opacity: number;
+    readonly source: string;
+  };
+  readonly glow: boolean;
+  /** Radius of every card's rounded corners. */
+  readonly radius?: number;
+}
+
+const heroId = "hero";
+
+export function Screen(props: ScreenProps): ReactNode {
+  const { hero } = props;
+  const lanes: ReactNode[] = [];
+  for (let lane = 0; lane < props.lanes; lane++) {
+    const cards: ReactNode[] = [];
+    for (let slot = 0; slot < props.perLane; slot++) {
+      const index = lane * props.perLane + slot;
+      cards.push(h(Card, { key: index, index, props }));
+    }
+    lanes.push(
+      h(
+        ScrollViewLayer,
+        {
+          key: lane,
+          nativeID: `lane-${lane}`,
+          scrollTranslation: [0, 0],
+          style: { flexDirection: "row", height: 280, marginBottom: 12 },
+        },
+        ...cards,
+      ),
+    );
+  }
+  return h(
+    View,
+    { nativeID: "screen", style: { width: 1920, height: 1080, backgroundColor: "#101018" } },
+    h(
+      View,
+      { nativeID: heroId, style: { height: 200, flexDirection: "row", opacity: hero.opacity } },
+      h(Image, {
+        nativeID: "hero-image",
+        source: { uri: hero.source },
+        style: { width: 300, height: 180, borderRadius: 12 },
+      }),
+      h(
+        View,
+        { style: { marginLeft: 20 } },
+        h(
+          Text,
+          {
+            nativeID: "hero-title",
+            numberOfLines: 1,
+            style: {
+              width: 600,
+              fontSize: 36,
+              letterSpacing: 2,
+              color: "#ffffff",
+              textShadowColor: "#000000",
+              textShadowRadius: 6,
+              textShadowOffset: { width: 1, height: 2 },
+            },
+          },
+          hero.title,
+        ),
+        h(Text, { nativeID: "hero-label", style: { width: 600, color: "#cccccc" } }, hero.label),
+      ),
+      props.glow
+        ? h(View, {
+            nativeID: "glow",
+            style: {
+              position: "absolute",
+              left: 0,
+              top: 0,
+              width: 40,
+              height: 40,
+              backgroundColor: "#ffffff",
+              opacity: 0.5,
+            },
+          })
+        : null,
+    ),
+    ...lanes,
+  );
+}
+
+function Card({ index, props }: { index: number; props: ScreenProps }) {
+  const focused = props.focused === index;
+  const radius = props.radius ?? 10;
+  const source = props.sources?.[index] ?? `https://images.example/poster-${index}.jpg`;
+  return h(
+    Pressable,
+    {
+      nativeID: `card-${index}`,
+      style: {
+        width: 180,
+        height: 270,
+        marginRight: 16,
+        borderRadius: radius,
+        borderWidth: props.borderWidth ?? 3,
+        borderColor: focused ? (props.borderColor ?? "#ffffff") : "#303040",
+        backgroundColor: focused ? "#334466" : "#222233",
+        overflow: "hidden",
+        opacity: props.dimmed?.[index] ? 0.6 : 1,
+        transform: [{ scale: focused ? 1.08 : 1 }],
+      },
+    },
+    h(Image, {
+      nativeID: `poster-${index}`,
+      source: { uri: source },
+      style: { width: 168, height: 200, borderRadius: 8 },
+    }),
+    h(
+      Text,
+      {
+        nativeID: `title-${index}`,
+        numberOfLines: 1,
+        style: {
+          width: 168,
+          fontSize: 18,
+          letterSpacing: 1,
+          color: focused ? "#ffffff" : "#aaaabb",
+          ...(index % 2 ? { textShadowColor: "#000000", textShadowRadius: 3 } : {}),
+        },
+      },
+      props.titles?.[index] ?? `Title ${index}`,
+    ),
+    h(
+      Text,
+      { nativeID: `label-${index}`, style: { width: 168, color: "#888899" } },
+      props.labels?.[index] ?? `Label ${index}`,
+    ),
+  );
+}
+
+export const defaultScreen: ScreenProps = {
+  lanes: 3,
+  perLane: 8,
+  focused: 0,
+  hero: { title: "The hero title", label: "A hero label", opacity: 1, source: "hero-a.jpg" },
+  glow: false,
+};
+
+/** A raster provider that records every lease it hands out. */
+export function recordingRasters() {
+  let sequence = 0;
+  const leases = new Map<string, { released: boolean; key: string }>();
+  const releases = { count: 0, double: 0 };
+  const lease = (key: string, width: number, height: number, inset = 0): TextRasterLease => {
+    const uri = `fixture:/${key}#${++sequence}`;
+    const state = { released: false, key };
+    leases.set(uri, state);
+    return {
+      image: { uri, width, height, inset },
+      release() {
+        if (state.released) releases.double++;
+        else releases.count++;
+        state.released = true;
+      },
+    };
+  };
+  const provider: TextRasterProvider = {
+    async acquire(request) {
+      await Promise.resolve();
+      const { layout, style, width, height } = request;
+      const key = `text:${JSON.stringify({ text: layout.text, style, width, height })}`;
+      return lease(key, width + 4, height + 4, 2);
+    },
+    async acquirePixels(request) {
+      await Promise.resolve();
+      return lease(`mask:${request.key}`, request.width, request.height);
+    },
+    dispose() {},
+  };
+  return {
+    provider,
+    get acquired() {
+      return sequence;
+    },
+    get released() {
+      return releases.count;
+    },
+    get doubleReleases() {
+      return releases.double;
+    },
+    /** Leases handed out and not yet released. */
+    get live() {
+      return [...leases.values()].filter((state) => !state.released).length;
+    },
+    isReleased(uri: string): boolean {
+      return leases.get(uri)?.released ?? false;
+    },
+    isProvided(uri: unknown): uri is string {
+      return typeof uri === "string" && leases.has(uri);
+    },
+  };
+}
+
+export function screenFixture(options: { stableFont?: boolean; trackRasters?: boolean } = {}) {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput(),
+    rasters = recordingRasters();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 1920, height: 1080 },
+    input,
+    graphics: { effects: true, composedMasks: true },
+    textRaster: rasters.provider,
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+      ...(options.stableFont === false
+        ? {}
+        : { preparedFieldFont: () => scene.root, readRetainedFontLineHeight: () => 20 }),
+    },
+  });
+  let host: NativeHostContextValue | undefined;
+  const observed = new Set<RecordedSceneNode>();
+  const Probe = () => {
+    host = useNativeHost();
+    return null;
+  };
+  return {
+    scene,
+    input,
+    root,
+    rasters,
+    get host() {
+      return host!;
+    },
+    async render(props: ScreenProps) {
+      root.render(h(View, null, h(Probe), h(Screen, props)));
+      await root.whenCommitted();
+      // The device reports each mask bitmap once; the gate above it then opens.
+      let reported = false;
+      for (const node of scene.nodes.values())
+        if (node.type === "maskGroup" && !observed.has(node)) {
+          observed.add(node);
+          reported = true;
+          root.runSync(() => {
+            scene.emit(node, "maskBitmapWidth", 100);
+            scene.emit(node, "maskBitmapHeight", 100);
+          });
+        }
+      if (reported) await root.whenCommitted();
+    },
+    node: (id: string) => [...scene.nodes.values()].find((node) => node.fields.id === id)!,
+    /** Native tree with node references and lease numbers made comparable. */
+    snapshot: () => normalizedSnapshot(scene),
+    /** Placements of every id, without handles and nodes. */
+    placements: (ids: readonly string[]) =>
+      ids.map((id) => {
+        const placement = host?.placement(id);
+        if (!placement) return { id };
+        const { local, global, focusable, accessibilityLabel, visible, parentID } = placement;
+        return {
+          id,
+          local,
+          global,
+          focusable,
+          accessibilityLabel,
+          visible,
+          parentID: parentID?.replace(/^_roku-r_\w+_$/, "auto-id"),
+        };
+      }),
+    dispose() {
+      root.unmount();
+      input.dispose();
+    },
+  };
+}
+
+/** Plain-data copy of a native tree: references become DFS indices and leases lose their number. */
+export function normalizedSnapshot(scene: RecordingSceneGraph): unknown {
+  const order = new Map<RecordedSceneNode, number>();
+  const index = (node: RecordedSceneNode) => {
+    order.set(node, order.size);
+    for (const child of node.children) index(child);
+  };
+  index(scene.root);
+  const value = (field: unknown): unknown => {
+    // React's generated ids and lease numbers differ between roots.
+    if (typeof field === "string")
+      return field.replace(/(fixture:\/.*)#\d+$/, "$1").replace(/^_roku-r_\w+_$/, "auto-id");
+    if (Array.isArray(field)) return field.map(value);
+    if (field && typeof field === "object") {
+      const node = field as RecordedSceneNode;
+      if (order.has(node)) return { node: order.get(node) };
+      return Object.fromEntries(Object.entries(field).map(([key, item]) => [key, value(item)]));
+    }
+    return field;
+  };
+  const copy = (node: RecordedSceneNode): unknown => ({
+    type: node.type,
+    fields: Object.fromEntries(
+      Object.entries(node.fields).map(([key, item]) => [key, value(item)]),
+    ),
+    children: node.children.map(copy),
+  });
+  return copy(scene.root);
+}
+
+export function screenIds(props: ScreenProps): string[] {
+  const ids = ["screen", heroId, "hero-image", "hero-title", "hero-label", "glow"];
+  for (let lane = 0; lane < props.lanes; lane++) ids.push(`lane-${lane}`);
+  for (let index = 0; index < props.lanes * props.perLane; index++)
+    ids.push(`card-${index}`, `poster-${index}`, `title-${index}`, `label-${index}`);
+  return ids;
+}

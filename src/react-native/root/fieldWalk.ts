@@ -38,6 +38,18 @@ export interface FieldContext {
   readonly inlineLines: WeakMap<SceneTreeElement, readonly SceneFields[]>;
 }
 
+/** Counters for tests and host benchmarks. They describe work done, not timing. */
+export const fieldPlanStatistics = {
+  /** Field plans made. */
+  plans: 0,
+  /** Plans that walked only changed nodes and their ancestry. */
+  sparse: 0,
+  /** Nodes whose fields were planned. */
+  visited: 0,
+  /** Plans that kept a walk for the next commit. */
+  retained: 0,
+};
+
 /** Native fields and placements planned for one commit. */
 export interface FieldPlan {
   /** Planned fields; with `fieldBase`, only the changed ones. */
@@ -70,9 +82,11 @@ export function planFields(
   pass: RasterPass,
 ): FieldPlan {
   const { options, committed, overrides, preparedFields, inlineLines } = context;
+  fieldPlanStatistics.plans++;
   const { rectangles, previous, incremental, canRetainWalk, entries, inputs, styleFor } = layout;
   const prepareNode = preparedFields.begin(options.text);
   const sparseWalk = !!incremental;
+  if (sparseWalk) fieldPlanStatistics.sparse++;
   const bases = new Map<SceneTreeElement, SceneFields>();
   const invalidatedBases = incremental?.changedBases;
   const visited = previous ? new Set<SceneTreeElement>() : undefined;
@@ -197,6 +211,7 @@ export function planFields(
       fields.set(entry, lastBackground);
       return;
     }
+    fieldPlanStatistics.visited++;
     const paintPath = [...parentPaintPath, Number(styleFor(entry).zIndex ?? 0), siblingIndex];
     const props = entry.props.layout;
     const id = props?.id;
@@ -481,6 +496,7 @@ export function planFields(
             ),
       };
   }
+  if (retainedWalk) fieldPlanStatistics.retained++;
   return {
     ...plan,
     fieldBase,
