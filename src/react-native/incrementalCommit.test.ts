@@ -43,6 +43,9 @@ async function expectMatchesFresh(f: Fixture, props: ScreenProps, step: string) 
   expectLeasesBalanced(f);
 }
 
+/** The limit of a test only ends a hang: each does a fixed amount of work, whatever the load. */
+const hangLimit = 600_000;
+
 const base = defaultScreen;
 const steps: ReadonlyArray<readonly [string, (props: ScreenProps) => ScreenProps]> = [
   ["focus card 1", (p) => ({ ...p, focused: 1 })],
@@ -84,48 +87,56 @@ const steps: ReadonlyArray<readonly [string, (props: ScreenProps) => ScreenProps
   ["focus card 0 with new text", (p) => ({ ...p, focused: 0, titles: { ...p.titles, 0: "Zero" } })],
 ];
 
-it("matches a fresh render after each kind of non-structural change", async () => {
-  const f = screenFixture();
-  try {
-    let props = base;
-    await f.render(props);
-    await expectMatchesFresh(f, props, "initial");
-    const sparse = fieldPlanStatistics.sparse;
-    for (const [name, change] of steps) {
-      props = change(props);
+it(
+  "matches a fresh render after each kind of non-structural change",
+  async () => {
+    const f = screenFixture();
+    try {
+      let props = base;
       await f.render(props);
-      await expectMatchesFresh(f, props, name);
-      // A full native refresh finds nothing the incremental commit left stale.
-      const incremental = f.snapshot();
-      f.root.refreshNative();
-      await f.root.whenCommitted();
-      expect(f.snapshot(), `${name} after a refresh`).toEqual(incremental);
-      expectLeasesBalanced(f);
+      await expectMatchesFresh(f, props, "initial");
+      const sparse = fieldPlanStatistics.sparse;
+      for (const [name, change] of steps) {
+        props = change(props);
+        await f.render(props);
+        await expectMatchesFresh(f, props, name);
+        // A full native refresh finds nothing the incremental commit left stale.
+        const incremental = f.snapshot();
+        f.root.refreshNative();
+        await f.root.whenCommitted();
+        expect(f.snapshot(), `${name} after a refresh`).toEqual(incremental);
+        expectLeasesBalanced(f);
+      }
+      expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(steps.length / 2);
+    } finally {
+      f.dispose();
     }
-    expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(steps.length / 2);
-  } finally {
-    f.dispose();
-  }
-  expect(f.rasters.live).toBe(0);
-  expect(f.rasters.doubleReleases).toBe(0);
-  expect(f.scene.nodes.size).toBe(1);
-});
+    expect(f.rasters.live).toBe(0);
+    expect(f.rasters.doubleReleases).toBe(0);
+    expect(f.scene.nodes.size).toBe(1);
+  },
+  hangLimit,
+);
 
-it("matches a fresh render when the same changes arrive without stable fonts", async () => {
-  const f = screenFixture({ stableFont: false });
-  try {
-    let props = base;
-    await f.render(props);
-    for (const [name, change] of steps) {
-      props = change(props);
+it(
+  "matches a fresh render when the same changes arrive without stable fonts",
+  async () => {
+    const f = screenFixture({ stableFont: false });
+    try {
+      let props = base;
       await f.render(props);
-      await expectMatchesFresh(f, props, name);
+      for (const [name, change] of steps) {
+        props = change(props);
+        await f.render(props);
+        await expectMatchesFresh(f, props, name);
+      }
+    } finally {
+      f.dispose();
     }
-  } finally {
-    f.dispose();
-  }
-  expect(f.rasters.live).toBe(0);
-});
+    expect(f.rasters.live).toBe(0);
+  },
+  hangLimit,
+);
 
 /** Small deterministic generator, so a failing seed can be replayed. */
 function random(seed: number) {
@@ -226,5 +237,5 @@ it.each([1, 2, 3, 4, 5, 6])(
     expect(f.rasters.live).toBe(0);
     expect(f.rasters.doubleReleases).toBe(0);
   },
-  60_000,
+  hangLimit,
 );

@@ -321,52 +321,72 @@ function sequencesMatchFreshTrees(initials: fc.Arbitrary<readonly Shape[]>, runs
   return flexLayoutScope.boundarySolves - boundarySolves;
 }
 
+/** The limit of a test only ends a hang: these do a fixed amount of work whatever the load. */
+const hangLimit = 600_000;
+
 describe("persistent flex layout", () => {
-  it("matches a fresh Yoga tree across arbitrary sequences of edits", () => {
-    const boundarySolves = sequencesMatchFreshTrees(
-      shape.map((initial) => [initial]),
-      1500,
-    );
-    // Some calculations must start at fixed-size boxes even in plain trees.
-    expect(boundarySolves).toBeGreaterThan(50);
-    // About 2 s alone; generous for parallel full-suite runs.
-  }, 30_000);
+  it(
+    "matches a fresh Yoga tree across arbitrary sequences of edits",
+    () => {
+      const boundarySolves = sequencesMatchFreshTrees(
+        shape.map((initial) => [initial]),
+        1500,
+      );
+      // Some calculations must start at fixed-size boxes even in plain trees.
+      expect(boundarySolves).toBeGreaterThan(50);
+      // About 2 s alone. The limit guards against a hang; what is checked is the work done,
+      // which does not depend on how busy the machine is.
+    },
+    hangLimit,
+  );
 
-  it("matches a fresh Yoga tree for fixed-size boxes among siblings in rows and columns", () => {
-    const boundarySolves = sequencesMatchFreshTrees(containerShapes, 1500);
-    expect(boundarySolves).toBeGreaterThan(300);
-  }, 30_000);
+  it(
+    "matches a fresh Yoga tree for fixed-size boxes among siblings in rows and columns",
+    () => {
+      const boundarySolves = sequencesMatchFreshTrees(containerShapes, 1500);
+      expect(boundarySolves).toBeGreaterThan(300);
+    },
+    hangLimit,
+  );
 
-  it("matches a fresh Yoga tree for text without margins under changing ancestors", () => {
-    // The layout marks only text with a margin dirty in every calculation, so
-    // these trees are mostly text whose cached measurements Yoga keeps.
-    const unmargined = (style: LayoutStyle) =>
-      Object.fromEntries(
-        Object.entries(style).filter(([key]) => !key.startsWith("margin")),
-      ) as LayoutStyle;
-    const leaf: fc.Arbitrary<Shape> = fc.record({
-      style: styles.map(unmargined),
-      text: texts,
-      children: fc.constant<readonly Shape[]>([]),
-    });
-    const textTree = fc.letrec<{ node: Shape }>((tie) => ({
-      node: fc.oneof(
-        { depthSize: "small", withCrossShrink: true },
-        leaf,
-        leaf,
-        fc.record({
-          style: styles,
-          children: fc.array(tie("node"), { minLength: 1, maxLength: 4 }),
-        }),
-      ),
-    })).node;
-    sequencesMatchFreshTrees(fc.array(textTree, { minLength: 1, maxLength: 4 }), 1500);
-  }, 60_000);
+  it(
+    "matches a fresh Yoga tree for text without margins under changing ancestors",
+    () => {
+      // The layout marks only text with a margin dirty in every calculation, so
+      // these trees are mostly text whose cached measurements Yoga keeps.
+      const unmargined = (style: LayoutStyle) =>
+        Object.fromEntries(
+          Object.entries(style).filter(([key]) => !key.startsWith("margin")),
+        ) as LayoutStyle;
+      const leaf: fc.Arbitrary<Shape> = fc.record({
+        style: styles.map(unmargined),
+        text: texts,
+        children: fc.constant<readonly Shape[]>([]),
+      });
+      const textTree = fc.letrec<{ node: Shape }>((tie) => ({
+        node: fc.oneof(
+          { depthSize: "small", withCrossShrink: true },
+          leaf,
+          leaf,
+          fc.record({
+            style: styles,
+            children: fc.array(tie("node"), { minLength: 1, maxLength: 4 }),
+          }),
+        ),
+      })).node;
+      sequencesMatchFreshTrees(fc.array(textTree, { minLength: 1, maxLength: 4 }), 1500);
+    },
+    hangLimit,
+  );
 
-  it("matches a fresh Yoga tree when edits stay inside fixed-size boxes", () => {
-    const boundarySolves = sequencesMatchFreshTrees(boxedShapes, 1500);
-    expect(boundarySolves).toBeGreaterThan(500);
-  }, 30_000);
+  it(
+    "matches a fresh Yoga tree when edits stay inside fixed-size boxes",
+    () => {
+      const boundarySolves = sequencesMatchFreshTrees(boxedShapes, 1500);
+      expect(boundarySolves).toBeGreaterThan(500);
+    },
+    hangLimit,
+  );
 
   describe("keeps the layouts of fresh trees that old Yoga makes depend on history", () => {
     // Wrap words like layoutText: the width is the longest line.
