@@ -99,7 +99,11 @@
 - A renderer test opens every screen of the 1,500-module app on the host and
   checks that unmounting leaves nothing behind.
 - The device client (`build/device.mjs`) accepts Backspace and `Lit_` with one
-  character, for typing into keyboard dialogs.
+  character, for typing into keyboard dialogs, and repeats a query once when
+  the Roku closed its connection (key presses and installs are not repeated).
+- `benchmarks/startup.mjs` stops when an install does not take, instead of
+  timing the channel that was still installed; the device smoke test starts
+  over Home's preview video; `benchmarks/compare.mjs` names gate runs by gate.
 - `benchmarks/startup.mjs` takes `--budget=label:MS`. The comparison
   cold-starts both large apps and fails when either one's median from `Main`
   to host ready exceeds its budget (5.5 s and 4.8 s).
