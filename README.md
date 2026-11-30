@@ -101,7 +101,7 @@ with flat memory, HLS and MP4 video, a React Navigation stack, and typing
 through Roku's keyboard dialog. An adapter tour checks 26 library adapters on
 the device, among them AsyncStorage, secure storage, safe-area insets,
 FastImage, expo-image, FlashList, expo-font, a Reanimated animation and SVG and
-gradient drawing; 19 modules have a device record for 1.0.0-rc.4. Audio playback, Expo Router and
+gradient drawing; 26 modules have a device record for 1.0.0-rc.5. Audio playback, Expo Router and
 most of Reanimated have only host tests. Lower-tier hardware, longer sessions
 and spoken screen-reader output are not yet tested.
 [Device evidence](docs/compatibility.md#device-evidence) lists what ran and what

@@ -52,6 +52,7 @@ fixture, waited for the results and restored the lab's idle channel.
 | `maturity/next` snapshot at `dea5761` (unreleased, with the Expo adapters) | 24 of 24                   | not kept                                   |
 | `maturity/next` snapshot at `c5f9ba3` (unreleased, with FlashList)         | 25 of 25                   | not kept                                   |
 | `maturity/next` snapshot at `e424358` (unreleased, with expo-asset)        | 26 of 26                   | not kept                                   |
+| Released 1.0.0-rc.5 archive `38abc69e…30d6` (commit `7b65efc`), 2026-11-30 | 26 of 26                   | [rc5-summary.json](rc5-summary.json)       |
 
 [`rc4-drawings.jpg`](rc4-drawings.jpg) is the part of the rc.4 run's screenshot with the
 gradients, the SVG and the images; the full screenshot is not kept in git. A first version of the tour (the first 12 checks only) ran earlier the
@@ -72,6 +73,12 @@ released archive and this run. It gives nineteen modules a record and keeps
 NetInfo `"pending"`. The record's `resultSha256` (`1b9e3119…5ae8`) is the hash
 of the run's original one-line `summary.json`; the copy here is formatted for
 reading. The branch run's original hash is `6897c856…5d64`.
+
+The rc.5 run, on the archive that `release.yml` packed from `v1.0.0-rc.5`, is
+the source of
+[`compatibility/device-records/1.0.0-rc.5.json`](../../../../compatibility/device-records/1.0.0-rc.5.json).
+Every check passed, NetInfo included (`PASS ethernet`), so 26 modules have a
+record. Its `resultSha256` is `9f820635…0d11`.
 
 An early attempt failed with `Duplicate native view identity tour-fast-image`:
 the fixture gave the FastImage and its result line the same `nativeID`. That

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Tooling and process
+
+- Module device records for 1.0.0-rc.5: the adapter tour, built from the
+  released rc.5 archive, passed all 26 checks on a Roku Ultra, so 26 modules
+  in `compatibility/registry.json` point at
+  `compatibility/device-records/1.0.0-rc.5.json`, NetInfo among them.
+
 ## [1.0.0-rc.5] - 2026-11-30
 
 ### Performance

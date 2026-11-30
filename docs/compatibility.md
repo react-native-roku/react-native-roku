@@ -71,20 +71,24 @@ ran are listed here and per API in
 [`compatibility/registry.json`](../compatibility/registry.json) under
 `deviceJourneys`.
 
-Nineteen modules have a module device record for 1.0.0-rc.4
-([`compatibility/device-records/1.0.0-rc.4.json`](../compatibility/device-records/1.0.0-rc.4.json)):
-the adapter tour, built from the released rc.4 archive, passed their checks on
-the Ultra. They are AsyncStorage, react-native-device-info,
+Twenty-six modules have a module device record for 1.0.0-rc.5
+([`compatibility/device-records/1.0.0-rc.5.json`](../compatibility/device-records/1.0.0-rc.5.json)):
+the adapter tour, built from the released rc.5 archive, passed all 26 of its
+checks on the Ultra. They are AsyncStorage, NetInfo, react-native-device-info,
 react-native-localize, expo-crypto, expo-secure-store, expo-device,
 expo-application, expo-localization, expo-constants,
 react-native-safe-area-context, react-native-fast-image,
 @d11/react-native-fast-image, expo-image, react-native-reanimated,
-react-native-worklets, expo, react-native-svg, react-native-linear-gradient and
-expo-linear-gradient. The SVG and gradient checks read pixels from a
-screenshot. NetInfo failed there (`fetch` resolved before the device reported
-its network) and stays `"pending"`; the fix is in the next release. Every other
-module is `"pending"`. A record covers what the tour checks, not each module's
-whole API: see the
+react-native-worklets, expo, react-native-svg, react-native-linear-gradient,
+expo-linear-gradient, expo-font, expo-splash-screen, expo-keep-awake,
+expo-web-browser, @shopify/flash-list and expo-asset. The SVG and gradient
+checks read pixels from a screenshot. The earlier
+[rc.4 record](../compatibility/device-records/1.0.0-rc.4.json) covers 19 of
+them; NetInfo failed on rc.4 (`fetch` resolved before the device reported its
+network). The other modules (React Native's core, expo-router, expo-linking,
+expo-status-bar, react-native-video, expo-video, react-native-screens and
+react-native-gesture-handler) are `"pending"`. A record covers what the tour
+checks, not each module's whole API: see the
 [adapter tour](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-adapter-tour/README.md).
 
 The journeys below ran on builds of

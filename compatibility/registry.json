@@ -2199,8 +2199,8 @@
       "limitations": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification.",
       "contracts": ["react-native-svg-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "Circle": {
@@ -2421,8 +2421,8 @@
       "limitations": "JavaScript-host animation subset; no native UI worklet thread.",
       "contracts": ["react-native-reanimated-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "cancelAnimation": {
@@ -2552,8 +2552,8 @@
       "limitations": "Functions execute on the JavaScript host; not upstream UI-thread worklets.",
       "contracts": ["react-native-worklets-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "runOnJS": {
@@ -2590,8 +2590,8 @@
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["react-native-safe-area-context-subset", "core-ui-catalog-adoption"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "initialWindowMetrics": {
@@ -2647,8 +2647,8 @@
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["react-native-async-storage-async-storage-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "default": {
@@ -2796,8 +2796,8 @@
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["expo-image-subset", "image-preparation-lifetimes"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "Image": {
@@ -3005,8 +3005,8 @@
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["expo-linear-gradient-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "LinearGradient": {
@@ -3083,8 +3083,8 @@
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["expo-constants-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "default": {
@@ -3158,7 +3158,10 @@
       "version": "57.0.1",
       "limitations": "Bounded adapter contract: fonts are packaged at build time from roku.config.json \"fonts\"; useFonts and loadAsync check that each family was packaged and do not read the font files; unloading keeps them; renderToImageAsync rejects.",
       "contracts": ["expo-font-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
+      },
       "exports": {
         "FontDisplay": {
           "members": ["AUTO", "BLOCK", "FALLBACK", "OPTIONAL", "SWAP"],
@@ -3224,7 +3227,10 @@
       "version": "57.0.10",
       "limitations": "A channel's assets are packaged with it: every asset is already downloaded and downloadAsync fetches nothing; numeric Metro asset IDs fail as Image's do.",
       "contracts": ["expo-asset-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
+      },
       "exports": {
         "Asset": {
           "members": ["fromMetadata", "fromModule", "fromURI", "loadAsync"],
@@ -3247,7 +3253,10 @@
       "version": "57.0.6",
       "limitations": "Bounded adapter contract: Roku shows its own splash until the first frame; holding the splash holds the AppLaunchComplete beacon, and nothing is drawn over the app.",
       "contracts": ["expo-splash-screen-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
+      },
       "exports": {
         "hide": {
           "members": [],
@@ -3283,7 +3292,10 @@
       "version": "57.0.1",
       "limitations": "A Roku channel cannot keep the screen saver away outside video playback: calls succeed and do nothing, and isAvailableAsync resolves false.",
       "contracts": ["expo-keep-awake-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
+      },
       "exports": {
         "activateKeepAwake": {
           "members": [],
@@ -3393,7 +3405,10 @@
       "version": "57.0.3",
       "limitations": "A Roku has no web browser: openBrowserAsync and openAuthSessionAsync reject with C21_WEB_BROWSER; use a device code flow to sign in.",
       "contracts": ["expo-web-browser-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
+      },
       "exports": {
         "coolDownAsync": {
           "members": [],
@@ -3479,8 +3494,8 @@
       "limitations": "Registry-backed adapter; hardware storage protection is not certified.",
       "contracts": ["expo-secure-store-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "deleteItemAsync": {
@@ -3569,8 +3584,8 @@
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
       "contracts": ["expo-crypto-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "getRandomBytes": {
@@ -3732,7 +3747,10 @@
       "version": "12.0.1",
       "limitations": "Bounded adapter contract: Roku reports link, Wi-Fi or Ethernet and its own internet check; addresses, network names and signal strength are null and reachability settings are not used.",
       "contracts": ["react-native-community-netinfo-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
+      },
       "exports": {
         "addEventListener": {
           "members": [],
@@ -3815,8 +3833,8 @@
       "limitations": "Bounded adapter contract: the expo-linear-gradient adapter's native gradient (2 to 8 colors, OS 16 Effect) with useAngle, angle and angleCenter.",
       "contracts": ["react-native-linear-gradient-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "default": {
@@ -3835,8 +3853,8 @@
       "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.",
       "contracts": ["react-native-fast-image-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "default": {
@@ -3861,7 +3879,10 @@
       "version": "2.3.2",
       "limitations": "FlashList 2 needs React Native's new architecture; this draws it with the windowed FlatList. Recycling hints (drawDistance, getItemType, overrideItemLayout, recycle pools) are ignored, masonry throws, and the benchmark helpers and some ref methods are not provided.",
       "contracts": ["shopify-flash-list-subset"],
-      "device": "pending",
+      "device": {
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
+      },
       "exports": {
         "AnimatedFlashList": {
           "members": [],
@@ -4111,8 +4132,8 @@
       "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.",
       "contracts": ["react-native-fast-image-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "default": {
@@ -5634,8 +5655,8 @@
       "limitations": "Bounded adapter contract: model, Roku OS version, the channel's ID, title and version and Roku's per-channel device ID are real; memory, disk, battery, network addresses and install times answer unknown or -1.",
       "contracts": ["react-native-device-info-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "default": {
@@ -6558,8 +6579,8 @@
       "limitations": "Bounded adapter contract: Roku has one locale; number, clock, unit and currency conventions come from a small table, and an unknown country gives no currency.",
       "contracts": ["react-native-localize-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "default": {
@@ -6671,8 +6692,8 @@
       "limitations": "Bounded adapter contract: model, Roku OS version and device type TV are real; memory, year class and CPU facts are null and uptime rejects.",
       "contracts": ["expo-device-modules-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "brand": {
@@ -6844,8 +6865,8 @@
       "limitations": "Bounded adapter contract: the channel's title, ID and manifest version are real; install times and referrer reject.",
       "contracts": ["expo-device-modules-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "applicationId": {
@@ -6924,8 +6945,8 @@
       "limitations": "Bounded adapter contract: one locale and one Gregorian calendar from the device's locale, country and time zone, with conventions from a small table.",
       "contracts": ["expo-device-modules-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "CalendarIdentifier": {
@@ -6974,8 +6995,8 @@
       "limitations": "Bounded adapter contract: registerRootComponent, useEvent, useEventListener and a JavaScript EventEmitter; Expo native modules do not exist and requireNativeModule throws.",
       "contracts": ["expo-video-subset"],
       "device": {
-        "release": "1.0.0-rc.4",
-        "record": "compatibility/device-records/1.0.0-rc.4.json"
+        "release": "1.0.0-rc.5",
+        "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "EventEmitter": {
@@ -7221,7 +7242,7 @@
       }
     },
     "stack-focus": {
-      "summary": "Three screens of 4 \u00d7 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
+      "summary": "Three screens of 4 × 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
       "evidence": ["benchmarks/navigation/results/2026-11-29-stack-focus/README.md"],
       "device": {
         "model": "Roku Ultra 4850X",
