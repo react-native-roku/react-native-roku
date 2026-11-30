@@ -827,6 +827,13 @@ first call paid for the whole program's top-level bindings (about 5 ms per
 module in a large app). A `roku-config.ts` that builds its own configuration
 should set `pipeline: rokuSdkPipeline(preBuild)`. The build then refuses an
 entry that exports values or uses `import.meta` or top-level `await`.
+Load modules on first use. With Metro's inline requires a module runs when its
+import is first used, not before the first render; Hermes on a Roku runs the
+channel from source, so a large app started about 5 s sooner with them. The
+`bundler: "metro"` build turns them on when the app's Metro configuration leaves
+`transform.inlineRequires` unset, and warns when it sets `false` (as Expo's
+default does). A pipeline that runs Metro itself should set
+`transform.inlineRequires: true` in `getTransformOptions` for the Roku build.
 After the SDK build, call `lowerBlockScoping` from `/build/project` on
 `dist/sdk/bundle/source/compiled` (as `react-native-roku build` does): Roku's
 JavaScript engine gives `let` and `const` function scope, so closures made in a

@@ -446,6 +446,7 @@ export async function prepareRokuProject(
   const images = createRokuImageAssets({ root, generatedDirectory: imageDirectory, reset: true });
   let imageMetafile;
   let refreshGraph;
+  const frontendWarnings = [];
   // In registry mode the entry module calls AppRegistry itself.
   const registerEntry =
     config.entryMode === "registry"
@@ -490,6 +491,7 @@ export async function prepareRokuProject(
       });
       imageMetafile = result.metafile;
       refreshGraph = result.refreshGraph;
+      if (!result.inlineRequires) frontendWarnings.push(inlineRequiresWarning);
       write(resolve(generated, "frontend.metro.json"), JSON.stringify(result, null, 2));
     } else {
       const result = await buildRokuReactModules({
@@ -599,10 +601,20 @@ export async function prepareRokuProject(
     fonts: preparedFonts,
     imageAssets: Object.fromEntries(imageAssets),
     imageDirectory,
-    warnings: findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
+    warnings: [
+      ...frontendWarnings,
+      ...findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
+    ],
     ...(refreshGraph ? { refreshGraph } : {}),
   };
 }
+/** Reported when the app's Metro configuration turns inline requires off. */
+export const inlineRequiresWarning =
+  "Metro inline requires are off (transform.inlineRequires is false in getTransformOptions; Expo's default). " +
+  "On a Roku every module then runs before the first render, and each costs time there: " +
+  "a large app started about 5 s sooner with them on. Set transform.inlineRequires to true for the Roku build " +
+  "unless a module depends on running early.";
+
 /** Where `buildRokuProject` writes the channel ZIP for a profile. */
 export function rokuZipPath(root, profile) {
   return resolve(

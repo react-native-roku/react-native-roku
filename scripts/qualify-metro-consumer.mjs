@@ -682,6 +682,9 @@ try {
         .every((file) => file.bytes <= 2 * 1024 * 1024),
     );
     assert.equal(metadata.profile, profile);
+    // Modules load on first use, as with React Native's own Metro defaults.
+    assert.equal(metadata.inlineRequires, true);
+    assert.ok(!built.warnings.some((warning) => warning.includes("inline requires")));
     assert.ok(metadata.sources.some((path) => path.endsWith("qrcode-generator/dist/qrcode.mjs")));
     assert.equal(
       JSON.parse(readFileSync(resolve(built.bundle, "build-profile.json"))).profile,

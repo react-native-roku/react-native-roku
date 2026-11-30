@@ -15,6 +15,25 @@ const platformRequire = createRequire(import.meta.url);
 
 /** Finite optional frontend; applications retain their Metro/Babel configuration
  * and export ordinary mount functions. SDK/Solid compilation remains separate. */
+/**
+ * Metro transform options for a Roku build. Hermes on Roku runs the channel from
+ * source, so each module costs time when it first runs; with inline requires
+ * (React Native's default) a module runs when its import is first used rather
+ * than before the first render. Player's TV app evaluated 1,612 modules before
+ * its first render without them and 208 with them, and started about 5 s sooner.
+ * An app that leaves `inlineRequires` unset gets it; `observe` receives the value
+ * the build used, so an explicit `false` (Expo's default) can be reported.
+ */
+export function rokuTransformOptions(getTransformOptions, observe = () => {}) {
+  return async (...args) => {
+    const options = (await getTransformOptions?.(...args)) ?? {};
+    const transform = { ...options.transform };
+    if (transform.inlineRequires === undefined) transform.inlineRequires = true;
+    observe(transform.inlineRequires);
+    return { ...options, transform };
+  };
+}
+
 export async function buildRokuMetroModules({
   root = process.cwd(),
   entry,
@@ -87,6 +106,7 @@ export async function buildRokuMetroModules({
   let bundle,
     metadata,
     raw,
+    inlineRequires,
     imagePreparationPasses = 0;
   for (let attempt = 0; attempt < (images ? 3 : 1); attempt++) {
     const phase = images ? resolve(workDirectory, `image-pass-${attempt}`) : workDirectory;
@@ -122,6 +142,10 @@ export async function buildRokuMetroModules({
         },
         transformer: {
           babelTransformerPath: transformer,
+          getTransformOptions: rokuTransformOptions(
+            config.transformer.getTransformOptions,
+            (value) => (inlineRequires = value),
+          ),
           ...(imageConfiguration
             ? {
                 assetRegistryPath: imageConfiguration.assetRegistryPath,
@@ -212,6 +236,7 @@ export async function buildRokuMetroModules({
     bundler: "metro",
     bundle: raw,
     bundleSha256: createHash("sha256").update(bundle.code).digest("hex"),
+    inlineRequires: inlineRequires !== false,
     intl,
     sourceMap: raw + ".map",
     sources: JSON.parse(bundle.map).sources,

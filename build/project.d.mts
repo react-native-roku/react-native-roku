@@ -120,7 +120,9 @@ export declare function buildRokuProject(
     /** "stderr" sends the Roku SDK build's own output to stderr (for JSON callers). */
     sdkOutput?: "inherit" | "stderr";
   },
-): Promise<{ bundle: string; zip: string; profile: RokuBuildProfile }>;
+): Promise<{ bundle: string; zip: string; profile: RokuBuildProfile; warnings: string[] }>;
+/** The build warning for a Metro configuration that turns inline requires off. */
+export declare const inlineRequiresWarning: string;
 export declare function doctorRokuProject(root?: string): {
   status: string;
   checks: Array<{ name: string; status: string; message?: string }>;
