@@ -67,6 +67,7 @@ test("device evidence parses native observations without retaining stream URLs o
 });
 test("device transport authenticates installer screenshots, refuses redirects and validates the sideloaded app", async () => {
   let authorized = 0;
+  const keys = [];
   let running = true;
   const server = createServer(async (request, response) => {
     if (request.url === "/exit-app/dev/true") {
@@ -83,6 +84,7 @@ test("device transport authenticates installer screenshots, refuses redirects an
       return;
     }
     if (request.url.startsWith("/keypress/")) {
+      keys.push(request.url.slice(10));
       response.end();
       return;
     }
@@ -119,6 +121,13 @@ test("device transport authenticates installer screenshots, refuses redirects an
     assert.equal(await client.appInstalled("Fixture"), true);
     assert.equal(await client.appInstalled("Other"), false);
     await client.keypress("Right");
+    // Typing into a keyboard dialog: Backspace and one literal character at a time.
+    await client.keypress("Backspace");
+    for (const key of ["Lit_A", "Lit_ ", "Lit_é", "Lit_/"]) await client.keypress(key);
+    assert.deepEqual(keys, ["Right", "Backspace", "Lit_A", "Lit_%20", "Lit_%C3%A9", "Lit_%2F"]);
+    for (const key of ["Lit_ab", "Lit_", "Lit_\n", "PowerOff"])
+      await assert.rejects(client.keypress(key), /Unsupported qualification key/);
+    assert.equal(keys.length, 6);
     assert.equal(await client.terminate(), "terminated");
     assert.equal(await client.terminate(), "not-running");
     assert.equal((await client.screenshot("fixture-password")).format, "png");

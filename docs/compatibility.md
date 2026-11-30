@@ -64,7 +64,7 @@ last word matters.
 ## Device evidence
 
 Device testing covers focus and navigation, images, settings storage, text
-display and the Back and exit behavior (typing was not tested), on one device: a Roku Ultra 4850X, firmware
+display, typing through the keyboard dialog and the Back and exit behavior, on one device: a Roku Ultra 4850X, firmware
 16.0.4, Roku OS 16.0.4, 1080p UI, SDK 2.19.1. It does not cover media
 playback, SVG, the router and the other surfaces named below. The journeys that
 ran are listed here and per API in
@@ -111,11 +111,14 @@ also ran an unmodified react-native-tvos screen on the Ultra, with
 `react-native-fast-image`, `react-native-linear-gradient`, `Alert`,
 `TVFocusGuideView` and typing through the keyboard dialog; the compare tool's
 video journey plays the HLS and MP4 fixtures on every qualification pass. The
-following have never run on a device: audio playback, SVG, Reanimated and
+adapter tour calls twelve library adapters on one screen, among them safe-area
+insets, `expo-secure-store` and `expo-crypto`, and the typing journey types into
+a `TextInput` through the keyboard dialog; both run on every qualification pass.
+The tour also draws an SVG and two gradients, without checking their pixels.
+The following have never run on a device: audio playback, Reanimated and
 worklets, the router and Expo Router (navigation history; the catalog's Back
 restoration above does not use them), React Navigation's JavaScript stack and
-tabs, safe-area insets, `expo-secure-store`, `expo-crypto`, spoken accessibility
-output and lower-tier hardware. An hour-long navigation soak (600 rounds,
+tabs, spoken accessibility output and lower-tier hardware. An hour-long navigation soak (600 rounds,
 14,400 inputs) held React's mounted tree constant, SceneGraph nodes were
 reclaimed throughout, and the channel's resident memory stayed near 252 MiB
 ([commit path](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-commit-path/README.md#hour-long-soak-of-the-final-build));

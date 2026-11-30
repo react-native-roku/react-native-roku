@@ -1094,7 +1094,7 @@
           "openProps": false,
           "status": "partial",
           "limitations": "Viewport portal with none, fade and slide transitions using the JavaScript animation executor; opening/closing cancellation and Back ownership are host-tested. Native presentation and animation timing remain device-pending.",
-          "deviceJourneys": ["settings-modal", "catalog-long-route"]
+          "deviceJourneys": ["settings-modal", "catalog-long-route", "settings-typing"]
         },
         "NativeEventEmitter": {
           "members": [],
@@ -1251,7 +1251,8 @@
             "image-gallery",
             "settings-modal",
             "catalog-long-route",
-            "shelf-focus"
+            "shelf-focus",
+            "settings-typing"
           ]
         },
         "processColor": {
@@ -1663,7 +1664,7 @@
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["settings-modal"]
+          "deviceJourneys": ["settings-modal", "settings-typing"]
         },
         "TouchableHighlight": {
           "members": [],
@@ -6493,7 +6494,7 @@
       }
     },
     "settings-modal": {
-      "summary": "A modal with an editable field opens twice and closes with Back and with Select; focus returns to the field. Typing was not exercised.",
+      "summary": "A modal with an editable field opens twice and closes with Back and with Select; focus returns to the field. Typing is the settings-typing journey.",
       "evidence": [
         "benchmarks/navigation/results/2026-11-25-standalone/README.md",
         "benchmarks/navigation/results/2026-11-27-solid-parity-climb/LEDGER.md"
@@ -6561,6 +6562,15 @@
         "benchmarks/navigation/results/2026-11-29-adapter-tour/README.md",
         "compatibility/device-records/1.0.0-rc.4.json"
       ],
+      "device": {
+        "model": "Roku Ultra 4850X",
+        "firmware": "16.0.4",
+        "sdk": "2.19.1"
+      }
+    },
+    "settings-typing": {
+      "summary": "In the settings modal, Select on the TextInput opens Roku's keyboard dialog; Backspace removes \"Guest\", literal keys type \"Ana\", OK enters it, onChangeText updates the screen, and focus returns to the field and then to the control that opened the modal.",
+      "evidence": ["benchmarks/navigation/results/2026-11-29-typing/README.md"],
       "device": {
         "model": "Roku Ultra 4850X",
         "firmware": "16.0.4",

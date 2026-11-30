@@ -69,6 +69,12 @@ export function createRokuDeviceClient({
     return (await request("/query/" + name)).text();
   };
   const keypress = async (key) => {
+    // Typing into a keyboard dialog: one printable character per literal key.
+    const literal = /^Lit_(.)$/su.exec(key)?.[1];
+    if (literal !== undefined && !/\p{C}/u.test(literal)) {
+      await request("/keypress/Lit_" + encodeURIComponent(literal), { method: "POST" });
+      return;
+    }
     if (
       ![
         "Up",
@@ -82,6 +88,7 @@ export function createRokuDeviceClient({
         "Rev",
         "Fwd",
         "Info",
+        "Backspace",
       ].includes(key)
     )
       throw Error("Unsupported qualification key");

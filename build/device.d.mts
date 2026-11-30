@@ -20,6 +20,7 @@ export declare function createRokuDeviceClient(options: {
   timeoutMs?: number;
 }): {
   query(name: string): Promise<string>;
+  /** A remote key (Up, Down, Left, Right, Select, Back, Home, Play, Rev, Fwd, Info, Backspace), or `Lit_` and one character to type into a keyboard dialog. */
   keypress(key: string): Promise<void>;
   launch(): Promise<void>;
   terminate(): Promise<"terminated" | "not-running">;

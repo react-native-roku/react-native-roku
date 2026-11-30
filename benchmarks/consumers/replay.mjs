@@ -7,7 +7,17 @@ import { fixture } from "../navigation/device-fixture.mjs";
 import { verifySavedLayout } from "./settings-storage.mjs";
 
 const [mode, zip, receipt, output] = process.argv.slice(2);
-assert.ok(["images", "settings", "settings-storage", "dense", "adapters", "large"].includes(mode));
+assert.ok(
+  [
+    "images",
+    "settings",
+    "settings-storage",
+    "settings-typing",
+    "dense",
+    "adapters",
+    "large",
+  ].includes(mode),
+);
 mkdirSync(output, { mode: 0o700 });
 const { client, sha256 } = await fixture(zip, receipt, process.env.ROKU_BENCHMARK_HOST);
 const steps = [];
@@ -124,6 +134,45 @@ try {
           ms <= (step === "chosen" ? 2500 : 1000),
           `${step} took ${ms} ms, over its budget`,
         );
+  } else if (mode === "settings-typing") {
+    // Typing through Roku's keyboard dialog: open the profile modal, select the
+    // name field, replace "Guest" with "Ana" using ECP's literal keys, choose
+    // OK, close the modal, and read the new name on the screen.
+    await expect("initial", (xml) => focus(xml, "settings-edit") && text(xml, "Guest"));
+    await client.keypress("Select");
+    await expect("opened", (xml) => text(xml, "Profile name") && focus(xml, "settings-done"));
+    await client.keypress("Up");
+    await expect("field", (xml) => focus(xml, "settings-name"));
+    await client.keypress("Select");
+    const dialog = (xml) => /name="rnr-text-entry-\d+"/.test(xml);
+    await expect("keyboard", dialog);
+    for (let index = 0; index < "Guest".length; index++) await client.keypress("Backspace");
+    for (const letter of "Ana") await client.keypress("Lit_" + letter);
+    await expect("typed", (xml) => dialog(xml) && text(xml, "Ana"));
+    // Down moves from the keys to the dialog's buttons; OK is the first.
+    const okFocused = (xml) =>
+      /<StdDlgButton[^<>]*focused="true"[^<>]*>(?:(?!<\/StdDlgButton>)[\s\S])*?text="OK"/.test(xml);
+    let found = false;
+    for (let index = 0; index < 8 && !found; index++) {
+      await client.keypress("Down");
+      await wait(400);
+      const xml = await client.query("app-ui");
+      writeFileSync(join(output, `down-${index}.xml`), xml, { flag: "wx" });
+      found = okFocused(xml);
+    }
+    assert.ok(found, "The keyboard dialog's OK button never took focus");
+    await client.keypress("Select");
+    await expect(
+      "entered",
+      (xml) => !dialog(xml) && text(xml, "Ana") && focus(xml, "settings-name"),
+    );
+    await client.keypress("Down");
+    await expect("done-focused", (xml) => focus(xml, "settings-done"));
+    await client.keypress("Select");
+    await expect(
+      "closed",
+      (xml) => !text(xml, "Profile name") && text(xml, "Ana") && focus(xml, "settings-edit"),
+    );
   } else if (mode === "settings-storage") {
     await verifySavedLayout(client, expect, (name, value) =>
       writeFileSync(join(output, name + ".json"), value, { flag: "wx" }),
