@@ -61,7 +61,12 @@
 - New device journeys, run by `benchmarks/compare.mjs`:
   - a text-dense settings screen held to time budgets;
   - an adapter tour that calls twelve library adapters;
+  - typing into a `TextInput` through Roku's keyboard dialog;
   - a generated 1,500-module app, eager and with `React.lazy` screens.
+- A renderer test opens every screen of the 1,500-module app on the host and
+  checks that unmounting leaves nothing behind.
+- The device client (`build/device.mjs`) accepts Backspace and `Lit_` with one
+  character, for typing into keyboard dialogs.
 - `benchmarks/startup.mjs` takes `--budget=label:MS`. The comparison
   cold-starts both large apps and fails when either one's median from `Main`
   to host ready exceeds its budget (5.5 s and 4.8 s).
