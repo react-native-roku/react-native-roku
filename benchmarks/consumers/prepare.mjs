@@ -7,8 +7,10 @@ import { pinRuntimeArchive } from "../shelf/runtimeLock.mjs";
 
 const [archive, directory, screen = "catalog"] = process.argv.slice(2);
 assert.ok(
-  archive && directory && ["catalog", "images", "settings", "clipping", "video"].includes(screen),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video]",
+  archive &&
+    directory &&
+    ["catalog", "images", "settings", "clipping", "video", "dense"].includes(screen),
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|dense]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -35,6 +37,7 @@ const entry = {
   settings: "Settings.tsx",
   clipping: "Clipping.tsx",
   video: "Video.tsx",
+  dense: "Dense.tsx",
 }[screen];
 if (screen === "clipping") {
   for (const file of [entry, "coreUiFixture.tsx"])

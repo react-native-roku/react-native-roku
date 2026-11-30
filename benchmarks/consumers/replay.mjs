@@ -7,10 +7,13 @@ import { fixture } from "../navigation/device-fixture.mjs";
 import { verifySavedLayout } from "./settings-storage.mjs";
 
 const [mode, zip, receipt, output] = process.argv.slice(2);
-assert.ok(["images", "settings", "settings-storage"].includes(mode));
+assert.ok(["images", "settings", "settings-storage", "dense"].includes(mode));
 mkdirSync(output, { mode: 0o700 });
 const { client, sha256 } = await fixture(zip, receipt, process.env.ROKU_BENCHMARK_HOST);
 const steps = [];
+// Milliseconds from the key (or the launch) to each state, by step name.
+const timings = {};
+let since = Date.now();
 async function expect(name, predicate) {
   const deadline = Date.now() + 12000;
   let xml = "";
@@ -27,6 +30,7 @@ async function expect(name, predicate) {
     if (predicate(xml)) {
       writeFileSync(join(output, name + ".xml"), xml, { flag: "wx" });
       steps.push(name);
+      timings[name] = Date.now() - since;
       return xml;
     }
     await wait(100);
@@ -51,6 +55,30 @@ try {
     ]) {
       await client.keypress("Select");
       await expect(name, image(label, status));
+    }
+  } else if (mode === "dense") {
+    // A text-dense settings screen (about 300 layout nodes): the first frame,
+    // focus moves along a row and down the rows, and a choice that changes a
+    // row's layout in the middle of the screen.
+    const press = async (key) => {
+      since = Date.now();
+      await client.keypress(key);
+    };
+    await expect("initial", (xml) => text(xml, "Dense settings") && focus(xml, "dense-0-0-0"));
+    await press("Right");
+    await expect("right-1", (xml) => focus(xml, "dense-0-0-1"));
+    await press("Right");
+    await expect("right-2", (xml) => focus(xml, "dense-0-0-2"));
+    await press("Select");
+    await expect(
+      "chosen",
+      (xml) => text(xml, "Chosen: Large") && !xml.includes('name="dense-0-0-2"'),
+    );
+    for (let row = 1; row <= 4; row++) {
+      await press("Down");
+      await expect("down-" + row, (xml) =>
+        [0, 1, 2].some((index) => focus(xml, `dense-0-${row}-${index}`)),
+      );
     }
   } else if (mode === "settings-storage") {
     await verifySavedLayout(client, expect, (name, value) =>
@@ -85,9 +113,13 @@ try {
       await expect("restored-" + key, closed);
     }
   }
-  writeFileSync(join(output, "summary.json"), JSON.stringify({ sha256, steps, passed: true }), {
-    flag: "wx",
-  });
+  writeFileSync(
+    join(output, "summary.json"),
+    JSON.stringify({ sha256, steps, timings, passed: true }),
+    {
+      flag: "wx",
+    },
+  );
 } catch (error) {
   writeFileSync(
     join(output, "summary.json"),
