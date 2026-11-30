@@ -1,0 +1,5 @@
+node_modules/
+.roku/
+dist/
+package.json
+pnpm-lock.yaml

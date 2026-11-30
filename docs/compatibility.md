@@ -1121,7 +1121,9 @@ Physical focus restoration, masking and firmware behavior remain device-pending.
 
 ## Navigation history
 
-The Expo Router adapter owns a JavaScript location history. `dismissTo` returns
+The Expo Router adapter owns a JavaScript location history when an app builds its
+own shell with `RouterStore` and `RokuRouterProvider` (file-based routes are in
+[Expo Router](#expo-router) below). `dismissTo` returns
 to the most recent identical normalized href, preserving that entry's identity;
 when absent it replaces the current entry. Query ordering is normalized, and
 query values cannot override consumer-resolved canonical path parameters.
@@ -1132,8 +1134,8 @@ are copied into immutable snapshots.
 that store remains the same. The module-level imperative router selects the most
 recently registered live provider; retiring providers out of order cannot
 resurrect an unmounted registration. Store disposal remains the consumer's
-responsibility. Native navigators, transition options, relative hrefs and the
-complete Expo Router API remain outside this subset. The history and provider
+responsibility. Relative hrefs and the complete Expo Router API remain outside
+this subset. The history and provider
 contracts run through the React recording renderer; physical navigation and
 focus presentation still require device evidence.
 
@@ -1160,6 +1162,82 @@ check same-ID route replacement, with the successor's fresh observation
 reported separately. These are host callback lifetimes, not physical focus
 arrival or native event-order guarantees.
 
+## Expo Router
+
+An app with an `app` (or `src/app`) folder keeps its route files and its
+layouts: `_layout` files with `Stack`, `Tabs` or `Slot`, `index`, `[id]`,
+`[...rest]`, `(group)` folders, `+not-found`, `Redirect`, `Link`, `useRouter`,
+`useLocalSearchParams`, `useFocusEffect` and the other hooks the registry
+lists. The adapter implements these on its own navigation state. It does not run
+Expo Router or React Navigation underneath, so an app still depends on neither
+at run time; see the registry for each export's status and limits.
+
+How the build finds the routes. Expo Router's entry gets its routes from
+`require.context`, which neither the esbuild nor the Metro build provides on a
+Roku. The build instead lists the files of the routes folder (`app`, then
+`src/app`, or `"routes"` in `roku.config.json`) and generates the root component
+(`ExpoRoot` with a context of the same shape). A route file loads when its screen
+first renders. With no `src/App.tsx` and no `"entry"`, an app that has an `app`
+folder is built this way; `"entry": "expo-router/entry"` asks for it when
+`src/App.tsx` also exists. A file named `home.roku.tsx` (or `.tv.tsx`, then
+`.native.tsx`) stands in for `home.tsx`; files for web, iOS or Android only
+(`.web`, `.ios`, `.android`), `+api` and `+html` files are not routes. The
+routes are listed when a build or a `dev` session starts: restart `dev` after
+adding or removing a route file. An app that builds its own root with
+`ExpoRoot context={require.context(...)}` gets a context from its bundler;
+`ExpoRoot` accepts any function of that shape.
+
+What works:
+
+- `Stack` has native-stack semantics. A push keeps the screens it covers
+  mounted and hidden (`display: "none"`), which costs nothing on a Roku: a
+  covered screen that did not change is revealed with no write below its root.
+  Back reveals the screen below and gives focus to the control that had it.
+  `replace`, `dismiss`, `dismissTo`, `dismissAll`, `setParams`, `navigate`
+  and `push` act on the nearest stack along the focused path.
+- `Tabs` keeps every tab that was shown, with its state (the stack inside a
+  tab too), and hides the others. The tab bar is a row of focusable
+  `Pressable`s, at the bottom, top, left or right; `tabBar` replaces it.
+  Back from a tab follows `backBehavior` (the first tab by default), and on
+  the first tab, out of the app.
+- Back on the remote goes back in the router whenever it can, through
+  `BackHandler`, after any `Modal` or screen that asked first.
+- `useFocusEffect` runs when its screen comes to the front and cleans up when
+  it is covered or unmounted, and does not render the screen again; the
+  callback must be memoized, as in React Navigation. `useIsFocused` is true
+  only for the screen in front inside navigators that are in front. A covered
+  screen keeps its own `useLocalSearchParams`.
+- `Stack.Protected` and `Tabs.Protected` guard screens: while the guard is
+  false the screens are unreachable, and one that was open is dropped. A route
+  file's `ErrorBoundary` export catches what the route throws, and `ErrorBoundary`
+  from `expo-router` is the default fallback.
+- Deep links: `ExpoRoot location="/detail/7"` opens a nested route, with the
+  layout's `unstable_settings.initialRouteName` (or `anchor`) screen below it,
+  as Expo Router does. A path that no route matches opens `+not-found`.
+
+What does not, or differs:
+
+- No header is drawn. `headerShown`, `title` and the other header options are
+  accepted; a `header` function in `screenOptions` or `options` draws what it
+  returns above the screen. Transitions, gestures, `animation`, native tabs,
+  prefetching, typed routes, API routes, relative hrefs, `Drawer` and custom
+  navigators are not available.
+- `presentation: "transparentModal"` and `"containedTransparentModal"` keep
+  the screen below shown; other presentations draw like a push.
+- `@react-navigation/native` hooks (`useIsFocused`, `useNavigation`) imported
+  inside route files are not connected to this router; import them from
+  `expo-router` (`useIsFocused` is an addition there). An app that mixes a React
+  Navigation container with Expo Router is not supported.
+- A control that is pressed to navigate re-renders in the same commit that
+  covers its screen, so that screen is planned in full once, as before; it is
+  cheap when it is revealed again. Navigation that does not start from a press
+  (a deep link, `Redirect`, a timer) covers an unchanged screen at no cost.
+  Screens are kept from re-rendering by the adapter; give a screen's own
+  expensive children `memo` if its parent re-renders for other reasons.
+- Device behavior is not claimed: the tests are host tests on a recording
+  SceneGraph, and the example builds with esbuild only. A Metro build of an
+  Expo Router app has not been run.
+
 ## React Navigation
 
 `@react-navigation/native` 7.5.2 with `@react-navigation/native-stack` 7.21.1
@@ -1179,6 +1257,14 @@ opener (also after the user had visited the tab bar), the remote switched tabs
 and Back returned to the first tab. React Navigation draws a placeholder glyph
 for a tab without `tabBarIcon`, and its tab buttons have no focused style of
 their own; give them one through `tabBarButton`.
+
+Host tests also drive the bottom tabs through the `react-native-screens` adapter
+(`react-native-screens` is resolved by a `require` inside the library, which the
+build substitutes) and a stack inside a tab: background tabs stay mounted, hidden
+and out of remote focus with their state, Back goes from a tab to the first tab
+and then pops the stack. React Navigation renders its own wrappers around a
+screen again on every change of state, so a revealed tab is planned in full; no
+node is made or dropped.
 
 What works:
 
@@ -1221,7 +1307,8 @@ What does not, or differs:
   in React Native.
 - Transparent presentations (`transparentModal`, `containedTransparentModal`,
   `formSheet`) still hide the screen below, so the new screen draws over the
-  app's background. For an overlay, use React Native's `Modal`, which keeps
+  app's background (React Navigation's own stack view does this; Expo Router's
+  `Stack` keeps the screen below shown for the first two). For an overlay, use React Native's `Modal`, which keeps
   the screen below visible and out of remote focus.
 - No `linking` deep links: a channel is launched with routes by the host, so
   `Linking.getInitialURL()` is `null` and `url` events never fire. The browser

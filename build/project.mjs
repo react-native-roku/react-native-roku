@@ -26,6 +26,7 @@ import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
 import { readAppModules } from "./appModules.mjs";
+import { findRoutesDirectory, routerAppSource, routerEntry } from "./expoRoutes.mjs";
 import { fontRequestWarnings } from "./fontRequests.mjs";
 import { isRokuDeviceHost } from "./device.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
@@ -63,6 +64,7 @@ export const rokuConfigKeys = Object.freeze([
   "dev",
   "device",
   "modules",
+  "routes",
 ]);
 /** Keys `roku.config.json` understands inside `device`. */
 const rokuDeviceKeys = Object.freeze(["host"]);
@@ -268,8 +270,29 @@ export function readRokuConfig(root = process.cwd()) {
         `${path}: "${field}" must be a nonempty single-line string; got ${show(value[field])}.`,
       );
   readAppModules(root, value.modules, path);
-  const entry = value.entry ?? "src/App.tsx";
-  if (typeof entry !== "string" || !existsSync(resolve(root, entry)))
+  if (value.routes !== undefined && (typeof value.routes !== "string" || !value.routes.trim()))
+    throw new RokuUserError(
+      `${path}: "routes" must be the folder of your Expo Router routes, for example "src/app"; got ${show(value.routes)}.`,
+    );
+  // An Expo Router app has no root component file: its routes folder is the app. That
+  // is the case when "entry" is "expo-router/entry", and when no "entry" is given, there
+  // is no src/App.tsx and an `app` or `src/app` folder exists.
+  const routesDirectory = findRoutesDirectory(root, value.routes);
+  const routed =
+    value.entry === routerEntry ||
+    (value.entry === undefined &&
+      (value.routes !== undefined ||
+        (!existsSync(resolve(root, "src/App.tsx")) && routesDirectory !== null)));
+  if (routed && !routesDirectory)
+    throw new RokuUserError(
+      `${path}: the Expo Router entry needs a routes folder, but ${
+        value.routes === undefined
+          ? `neither ${resolve(root, "app")} nor ${resolve(root, "src/app")} exists`
+          : `${resolve(root, value.routes)} is missing`
+      }. Create the folder or set "routes" to it.`,
+    );
+  const entry = routed ? routerEntry : (value.entry ?? "src/App.tsx");
+  if (!routed && (typeof entry !== "string" || !existsSync(resolve(root, entry))))
     throw new RokuUserError(
       `${path}: "entry" points to ${show(entry)}, but ${
         typeof entry === "string" ? resolve(root, entry) : "that value"
@@ -328,6 +351,7 @@ export function readRokuConfig(root = process.cwd()) {
     ...value,
     name,
     entry,
+    routes: routed ? routesDirectory : undefined,
     fonts,
     viewport,
     background,
@@ -448,8 +472,15 @@ export async function prepareRokuProject(
     fontImports.join("\n") +
       `\nexport const fontAssets={${assets.map(([family], index) => `${JSON.stringify(family)}:font${index}`).join(",")}};\n`,
   );
-  const key = JSON.stringify(config.name),
-    entry = JSON.stringify(resolve(root, config.entry));
+  const key = JSON.stringify(config.name);
+  let entryFile = resolve(root, config.entry);
+  if (config.entry === routerEntry) {
+    // The app's routes become a context that Expo Router's own entry would have got from
+    // require.context, which neither bundler provides on a Roku.
+    entryFile = resolve(generated, "expo-router-app.js");
+    write(entryFile, routerAppSource(config.routes));
+  }
+  const entry = JSON.stringify(entryFile);
   if (refresh && (config.bundler !== "metro" || !compilation.development))
     throw Error("Fast Refresh requires the development Metro frontend");
   const imageDirectory = refresh ? resolve(refresh.session.directory, "images") : generated;

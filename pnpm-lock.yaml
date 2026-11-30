@@ -81,6 +81,9 @@ importers:
       '@expo-google-fonts/inter':
         specifier: 0.4.2
         version: 0.4.2
+      '@react-navigation/bottom-tabs':
+        specifier: 7.22.0
+        version: 7.22.0(@react-navigation/native@7.5.2(react@19.2.8))(react@19.2.8)
       '@react-navigation/native':
         specifier: 7.5.2
         version: 7.5.2(react@19.2.8)
@@ -1382,6 +1385,15 @@ packages:
 
   '@react-native/normalize-colors@0.86.2':
     resolution: {integrity: sha512-EzPFc9Y6lzYOWeso2almwXI7f8+qReHxWvT+algsOczb2UhWXIWXDoSvkdwoSfiwwmGt/ijJgKJoeHlzPkLwRg==}
+
+  '@react-navigation/bottom-tabs@7.22.0':
+    resolution: {integrity: sha512-k11ZTih3f3ZP2cGglnVlohdpGkd63NMaj9IYHrKnfSVD1raU1aR9FrIKvZk7XrF2cTAVoMd+O55gaeQfpffUxw==}
+    peerDependencies:
+      '@react-navigation/native': ^7.5.2
+      react: '>= 18.2.0'
+      react-native: '*'
+      react-native-safe-area-context: '>= 4.0.0'
+      react-native-screens: '>= 4.0.0'
 
   '@react-navigation/core@7.25.0':
     resolution: {integrity: sha512-LL3ivnErFci5TDWOQzxmORo5++RXfVt0fmkaDCIUuB2MjlXBkCIbJ8olB/C9FC6wn2bZHvou772YGYf+XilCmw==}
@@ -5577,6 +5589,16 @@ snapshots:
   '@pkgr/core@0.3.6': {}
 
   '@react-native/normalize-colors@0.86.2': {}
+
+  '@react-navigation/bottom-tabs@7.22.0(@react-navigation/native@7.5.2(react@19.2.8))(react@19.2.8)':
+    dependencies:
+      '@react-navigation/elements': 2.9.46(@react-navigation/native@7.5.2(react@19.2.8))(react@19.2.8)
+      '@react-navigation/native': 7.5.2(react@19.2.8)
+      color: 4.2.3
+      react: 19.2.8
+      sf-symbols-typescript: 2.2.0
+    transitivePeerDependencies:
+      - '@react-native-masked-view/masked-view'
 
   '@react-navigation/core@7.25.0(react@19.2.8)':
     dependencies:

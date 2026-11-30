@@ -4,6 +4,24 @@
 
 ### Added
 
+- Expo Router file-based routes. An app with an `app` (or `src/app`, or the
+  `"routes"` folder in `roku.config.json`) and no `src/App.tsx` builds with its
+  route files and layouts unchanged: `Stack`, `Tabs`, `Slot`, `Stack.Screen`,
+  `Tabs.Screen`, `Link`, `Redirect`, `ExpoRoot`, `useFocusEffect`,
+  `useIsFocused`, `useNavigation` and the hooks that were already there now
+  work in place of throwing `C09_ROUTER_SURFACE`. The build lists the route
+  files (preferring `.roku`, `.tv` and `.native` variants) and generates the
+  root in place of Expo Router's `require.context` entry. A stack keeps the
+  screens a push covers mounted and hidden, and Back on the remote pops it
+  and returns focus to the control that had it; tabs keep every tab that was
+  shown, with a focusable tab bar. `"entry": "expo-router/entry"` selects the
+  routes explicitly. `examples/router-stack` is a complete app. Host and esbuild
+  tests only; not run on a device or built with Metro. See
+  [Expo Router](docs/compatibility.md#expo-router).
+- Host tests for `@react-navigation/bottom-tabs` (and a stack inside a tab) on
+  the `react-native-screens` adapter, which now also accepts the `shouldFreeze`
+  and `hasTwoStates` props the library passes.
+
 - Experimental render-thread focus. With `"focusEngine": true` in
   `roku.config.json` (or `focusEngine: true` and `components.FocusRouter` in
   `createRokuHost`), the host receives the remote through the new native

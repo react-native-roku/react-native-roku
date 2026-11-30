@@ -101,6 +101,8 @@ Optional `version` (for example `"1.2.3"`) becomes the manifest's
 `major_version`, `minor_version` and `build_version`; without it the numeric
 part of the app's `package.json` version is used, or `0.1.0` if there is none.
 Application names must be identifiers containing letters, digits or underscores.
+Optional `routes` names the folder of an [Expo Router](#expo-router) app (`app` or
+`src/app` when absent); `"entry": "expo-router/entry"` selects it explicitly.
 
 The browser Canvas host watches source and config and serializes/coalesces builds.
 The default esbuild frontend reloads after a completed successful build. An error overlay retains the
@@ -230,13 +232,59 @@ How this works:
   a scroll offset, in a ref or state held by a parent that stays mounted, as
   `Catalog.tsx` does.
 
-### Expo Router (experimental)
+### Expo Router
 
-`react-native-roku/expo-router` (the `expo-router` import in apps that use this
-package's TypeScript configuration) is an experimental, partial adapter. It
-provides a JavaScript location history with the hooks and functions listed
-below. It does not provide file-based routing, native navigators or Back
-handling: you create the history, mount a provider and connect Back yourself.
+An Expo Router app keeps its route files. Put them in `app` (or `src/app`), with
+`_layout` files that render `Stack`, `Tabs` or `Slot`, as for a phone:
+
+```tsx
+// app/_layout.tsx
+import { Stack } from "expo-router";
+export default function RootLayout() {
+  return <Stack screenOptions={{ headerShown: false }} />;
+}
+
+// app/index.tsx
+import { Link, useRouter } from "expo-router";
+import { Pressable, Text } from "react-native";
+export default function Home() {
+  const router = useRouter();
+  return (
+    <>
+      <Pressable hasTVPreferredFocus onPress={() => router.push("/detail/2")}>
+        <Text>Open item 2</Text>
+      </Pressable>
+      <Link href="/feed">Open the tabs</Link>
+    </>
+  );
+}
+```
+
+There is no root component to write. With no `src/App.tsx` and no `"entry"` in
+`roku.config.json`, the build treats the `app` folder as the app and generates the
+root from it (set `"entry": "expo-router/entry"` to ask for this when
+`src/App.tsx` exists, or `"routes": "src/screens"` for another folder).
+[`examples/router-stack`](https://github.com/react-native-roku/react-native-roku/tree/HEAD/examples/router-stack)
+is a complete app: a stack with a parameter route and a tab group.
+
+On a TV:
+
+- A push covers the screen below, which stays mounted and hidden. Back on the
+  remote goes back in the router, reveals that screen as it was and gives focus
+  to the control that had it. Give the first control of each screen
+  `hasTVPreferredFocus`; use `useFocusEffect` (with a `useCallback`) to choose
+  another when a screen is revealed.
+- `Tabs` draws a bar of focusable buttons (move down from a screen to reach it)
+  and keeps every tab that was shown with its state. Back leaves a tab for the
+  first one, then closes the app.
+- No header is drawn, and there are no transitions. See
+  [Expo Router in the compatibility notes](compatibility.md#expo-router) for what
+  is supported and what is not.
+
+An app that draws its own shell can still use the location history without
+routes: create a `RouterStore` (from `react-native-roku/router`), mount
+`RokuRouterProvider` and connect Back yourself. The hooks, `router` and
+`Redirect` work on it; `Stack`, `Tabs` and `Slot` need file-based routes.
 
 ```tsx
 import { useEffect } from "react";
@@ -287,7 +335,7 @@ function Screen() {
 }
 ```
 
-Supported:
+Supported on a hand-built store:
 
 - `RouterStore` (from `react-native-roku/router`) holds the history, and
   `RokuRouterProvider` binds it to your tree.
@@ -299,13 +347,9 @@ Supported:
   not supported.
 
 `SplashScreen` holds Roku's launch beacon (see [Launch beacon](#launch-beacon)).
-Not supported: `Stack`, `Tabs`, `Slot` and their `Screen` children throw when
-rendered, and there is no `app/` directory routing,
-layout files, transitions or deep links. You choose which screen to render from
-the pathname yourself, as `Screen` does above. Wire Back to the store as shown;
-the store does not listen to the remote. These limits are listed in the
-[compatibility notes](compatibility.md#navigation-history), and device
-behavior for this adapter is still unqualified.
+On a hand-built store, `Stack`, `Tabs` and `Slot` throw `C09_ROUTER_SURFACE`
+when rendered, and the store does not listen to the remote: wire Back to it as
+shown. Device behavior for this adapter is still unqualified.
 
 ### React Navigation
 
@@ -698,9 +742,8 @@ These Expo modules keep their imports and work on Roku, within the limits the
 `expo-secure-store`, `expo-linking`, `expo-status-bar`, `expo-image`,
 `expo-linear-gradient`, `expo-video`, `expo-font`, `expo-asset`,
 `expo-splash-screen`, `expo-keep-awake`, `expo-web-browser` and the core of
-`expo` (`registerRootComponent`, `useEvent`, `EventEmitter`). Expo Router works
-as a location history without file-based routes (see
-[Expo Router](#expo-router-experimental)). Three things change on a TV:
+`expo` (`registerRootComponent`, `useEvent`, `EventEmitter`). Expo Router works with
+file-based routes (see [Expo Router](#expo-router)). Three things change on a TV:
 
 - **Fonts are packaged when the channel is built.** List each font file your
   `useFonts` or `loadAsync` call names under `fonts.assets` in

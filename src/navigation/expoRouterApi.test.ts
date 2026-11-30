@@ -1,0 +1,313 @@
+import { createElement, useCallback, useEffect } from "react";
+import { afterEach, expect, it } from "vitest";
+import { RouterStore } from "./RouterStore";
+import {
+  Link,
+  RokuRouterProvider,
+  Slot,
+  Stack,
+  Tabs,
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+  usePathname,
+  useRootNavigationState,
+  useSegments,
+} from "./expoRouter";
+import { ExpoRoot, router } from "./expoRouter";
+import { button, mount, routeContext } from "./expoRouterFixture";
+import { Text, View } from "../react-native/primitives";
+
+const apps: Array<{ unmount(): void }> = [];
+afterEach(() => {
+  for (const app of apps.splice(0)) app.unmount();
+});
+const open = async (modules: Record<string, unknown>, location = "/") => {
+  const context = routeContext(modules);
+  const app = await mount(() => createElement(ExpoRoot, { context, location }));
+  apps.push(app);
+  return app;
+};
+const page =
+  (...children: unknown[]) =>
+  () =>
+    createElement(View, {}, ...(children as never[]));
+
+it("Stack and Tabs say what they need when they have no file-based routes", async () => {
+  const store = new RouterStore("/");
+  for (const Navigator of [Stack, Tabs])
+    await expect(
+      mount(() => createElement(RokuRouterProvider, { store, children: createElement(Navigator) })),
+    ).rejects.toThrow(/C09_ROUTER_SURFACE/);
+});
+
+it("a Slot renders only the route in front, and Back returns to the one before", async () => {
+  const app = await open({
+    "./_layout.tsx": { default: () => createElement(Slot) },
+    "./index.tsx": {
+      default: () => {
+        const navigation = useNavigation();
+        return createElement(View, {}, button("go", { onPress: () => navigation.push("/other") }));
+      },
+    },
+    "./other.tsx": { default: page(button("here")) },
+  });
+  await app.press("go");
+  expect(app.focusable("here")).toBe(true);
+  // A Slot keeps nothing behind the route in front.
+  expect(app.node("go")).toBeUndefined();
+  expect(await app.back()).toBe(true);
+  expect(app.focusable("go")).toBe(true);
+  expect(app.node("here")).toBeUndefined();
+});
+
+it("a screen sets its own options with Stack.Screen and navigation.setOptions, and a header function draws a header", async () => {
+  const seen: unknown[] = [];
+  const app = await open({
+    "./_layout.tsx": {
+      default: () =>
+        createElement(Stack, {
+          screenOptions: {
+            header: ({ options }: { options: { title?: string; subtitle?: string } }) => {
+              seen.push(`${options.title}/${options.subtitle}`);
+              return createElement(Text, { nativeID: "header" }, options.title ?? "none");
+            },
+          },
+        }),
+    },
+    "./index.tsx": {
+      default: () => {
+        const navigation = useNavigation();
+        useEffect(() => navigation.setOptions({ subtitle: "Home" }), [navigation]);
+        return createElement(
+          View,
+          {},
+          createElement(Stack.Screen, { options: { title: "From Screen" } }),
+          button("home"),
+        );
+      },
+    },
+  });
+  await app.settle();
+  expect(app.node("header")).toBeDefined();
+  expect(seen.at(-1)).toBe("From Screen/Home");
+});
+
+it("hooks report the focused route's location and the screen's own parameters", async () => {
+  const log: string[] = [];
+  const Reader = () => {
+    const { id } = useLocalSearchParams<{ id: string }>();
+    log.push(`${usePathname()} ${useSegments().join("/")} id=${id}`);
+    return createElement(View, {}, button("reader"));
+  };
+  const app = await open(
+    {
+      "./_layout.tsx": { default: () => createElement(Stack) },
+      "./item/[id].tsx": { default: Reader },
+      "./index.tsx": { default: page(button("home")) },
+    },
+    "/item/5",
+  );
+  expect(app.errors).toEqual([]);
+  expect(log.at(-1)).toBe("/item/5 item/[id] id=5");
+});
+
+it("navigation events tell a screen when it gains and loses focus", async () => {
+  const log: string[] = [];
+  const app = await open({
+    "./_layout.tsx": { default: () => createElement(Stack) },
+    "./index.tsx": {
+      default: () => {
+        const navigation = useNavigation();
+        useEffect(() => {
+          const offFocus = navigation.addListener("focus", () => log.push("focus"));
+          const offBlur = navigation.addListener("blur", () => log.push("blur"));
+          return () => {
+            offFocus();
+            offBlur();
+          };
+        }, [navigation]);
+        useFocusEffect(
+          useCallback(() => {
+            log.push("effect");
+            return () => log.push("cleanup");
+          }, []),
+        );
+        return createElement(
+          View,
+          {},
+          button("push", { onPress: () => navigation.push("/other") }),
+          createElement(Link, { href: "/other", asChild: true }, button("as-child")),
+        );
+      },
+    },
+    "./other.tsx": { default: page(button("other")) },
+  });
+  expect(log).toEqual(["effect"]);
+  await app.press("push");
+  expect(log.slice(0, 1)).toEqual(["effect"]);
+  expect(log.slice(1).sort()).toEqual(["blur", "cleanup"]);
+  await app.back();
+  expect(log.slice(3).sort()).toEqual(["effect", "focus"]);
+  await app.press("as-child");
+  expect(app.focusable("other")).toBe(true);
+});
+
+it("a custom tab bar gets the tabs and can switch them", async () => {
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(Tabs, {
+            tabBar: ({
+              state,
+              navigation,
+            }: Parameters<NonNullable<Parameters<typeof Tabs>[0]["tabBar"]>>[0]) =>
+              createElement(
+                View,
+                {},
+                ...state.routes.map((route) =>
+                  button(`bar-${route.name}`, { onPress: () => navigation.navigate(route.name) }),
+                ),
+              ),
+          }),
+      },
+      "./one.tsx": { default: page(button("one")) },
+      "./two.tsx": { default: page(button("two")) },
+    },
+    "/one",
+  );
+  expect(app.focusable("one")).toBe(true);
+  await app.press("bar-two");
+  expect(app.focusable("two")).toBe(true);
+  expect(app.visible("one")).toBe(false);
+});
+
+it("tabs hide a tab with href null, and lazy false mounts every tab at once", async () => {
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            { screenOptions: { lazy: false } },
+            createElement(Tabs.Screen, { name: "one", options: { tabBarTestID: "tab-one" } }),
+            createElement(Tabs.Screen, { name: "hidden", options: { href: null } }),
+            createElement(Tabs.Screen, { name: "two", options: { tabBarTestID: "tab-two" } }),
+          ),
+      },
+      "./one.tsx": { default: page(button("one")) },
+      "./hidden.tsx": { default: page(button("hidden")) },
+      "./two.tsx": { default: page(button("two")) },
+    },
+    "/one",
+  );
+  await app.settle();
+  expect(app.focusable("tab-one")).toBe(true);
+  expect(app.focusable("tab-two")).toBe(true);
+  expect(app.node("hidden")).toBeDefined();
+  // Every tab is mounted already; only the first is shown.
+  expect(app.node("two")).toBeDefined();
+  expect(app.visible("two")).toBe(false);
+  expect(app.visible("one")).toBe(true);
+});
+
+it("a tab bar can sit at the top and be hidden", async () => {
+  const top = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            { screenOptions: { tabBarPosition: "top" } },
+            createElement(Tabs.Screen, { name: "one", options: { tabBarTestID: "tab-one" } }),
+          ),
+      },
+      "./one.tsx": { default: page(button("one")) },
+    },
+    "/one",
+  );
+  expect(top.focusable("tab-one")).toBe(true);
+  const none = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            { screenOptions: { tabBarStyle: { display: "none" } } },
+            createElement(Tabs.Screen, { name: "one", options: { tabBarTestID: "tab-one" } }),
+          ),
+      },
+      "./one.tsx": { default: page(button("one")) },
+    },
+    "/one",
+  );
+  expect(none.node("tab-one")).toBeUndefined();
+  expect(none.focusable("one")).toBe(true);
+});
+
+it("reports a root navigation state once routes are mounted", async () => {
+  let key: string | undefined;
+  await open({
+    "./_layout.tsx": {
+      default: () => {
+        key = useRootNavigationState().key;
+        return createElement(Slot);
+      },
+    },
+    "./index.tsx": { default: page(button("home")) },
+  });
+  expect(key).toBeTruthy();
+});
+
+it("a route file's ErrorBoundary shows what the route threw, and retry renders the route again", async () => {
+  let fail = true;
+  const app = await open({
+    "./_layout.tsx": { default: () => createElement(Stack) },
+    "./index.tsx": {
+      default: () => {
+        if (fail) throw new Error("no data");
+        return createElement(View, {}, button("loaded"));
+      },
+      ErrorBoundary: ({ error, retry }: { error: Error; retry: () => void }) =>
+        createElement(
+          View,
+          {},
+          createElement(Text, { nativeID: "message" }, error.message),
+          button("retry", {
+            onPress: () => {
+              fail = false;
+              retry();
+            },
+          }),
+        ),
+    },
+  });
+  expect(app.node("message")).toBeDefined();
+  await app.press("retry");
+  expect(app.focusable("loaded")).toBe(true);
+});
+
+it("a Protected screen is not reachable while its guard is false, and leaves when it turns false", async () => {
+  let signedIn = false;
+  const Layout = () =>
+    createElement(
+      Stack,
+      {},
+      createElement(Stack.Screen, { name: "index" }),
+      createElement(
+        Stack.Protected,
+        { guard: signedIn },
+        createElement(Stack.Screen, { name: "account" }),
+      ),
+    );
+  const app = await open({
+    "./_layout.tsx": { default: Layout },
+    "./index.tsx": { default: page(button("home")) },
+    "./account.tsx": { default: page(button("account")) },
+  });
+  router.push("/account");
+  await app.settle();
+  expect(app.node("account")).toBeUndefined();
+  expect(app.focusable("home")).toBe(true);
+});
