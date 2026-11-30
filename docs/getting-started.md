@@ -298,8 +298,9 @@ Supported:
 - Absolute hrefs (`"/detail?id=2"` or `{ pathname, params }`). Relative hrefs are
   not supported.
 
+`SplashScreen` holds Roku's launch beacon (see [Launch beacon](#launch-beacon)).
 Not supported: `Stack`, `Tabs`, `Slot` and their `Screen` children throw when
-rendered, `SplashScreen` rejects, and there is no `app/` directory routing,
+rendered, and there is no `app/` directory routing,
 layout files, transitions or deep links. You choose which screen to render from
 the pathname yourself, as `Screen` does above. Wire Back to the store as shown;
 the store does not listen to the remote. These limits are listed in the
@@ -521,9 +522,22 @@ behavior, where a render error during startup throws.
 
 Roku measures an app's launch time up to its `AppLaunchComplete` beacon. The
 host signals it once your first React commit is on screen. If your first
-screen is a placeholder (a splash or a loading view while data arrives), set
-`"launchCompleteBeacon": false` in `roku.config.json` and signal the beacon
-from a custom host once the home screen is ready
+screen is a placeholder (a splash or a loading view while data arrives), hold
+it the way an Expo app holds its splash screen:
+
+```tsx
+import * as SplashScreen from "expo-splash-screen";
+
+SplashScreen.preventAutoHideAsync();
+// ...once the home screen is ready:
+SplashScreen.hideAsync();
+```
+
+`expo-splash-screen` and Expo Router's `SplashScreen` hold the beacon from
+`preventAutoHideAsync` until `hideAsync` or `hide`; nothing is drawn over the
+app. If the beacon is still held 15 s after the first screen, the console says
+so. A custom host can instead set `"launchCompleteBeacon": false` in
+`roku.config.json` and signal it itself
 (`getSignalBeacon().signal("AppLaunchComplete")` from
 `@roku-sdk/runtime/signal-beacon`).
 

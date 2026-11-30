@@ -420,6 +420,10 @@
     "expo-font-subset": {
       "tests": ["src/services/expoFont.test.ts"],
       "scope": "Packaged fonts report as loaded; useFonts and loadAsync fail with the roku.config.json change for a font the build did not package; unload resolves; renderToImageAsync rejects."
+    },
+    "expo-splash-screen-subset": {
+      "tests": ["src/application/launchComplete.test.ts", "src/scene/SdkHost.test.ts"],
+      "scope": "preventAutoHideAsync holds the AppLaunchComplete beacon past the first commit; hideAsync or hide releases it once; setOptions is accepted."
     }
   },
   "modules": {
@@ -2681,7 +2685,7 @@
       "source": "src/navigation/expoRouter.ts",
       "version": "57.0.12",
       "limitations": "JavaScript location-history subset. dismissTo matches the complete normalized href and replaces the current location when absent. Hooks bind to their nearest provider; the imperative router selects the most recently registered live provider. Native stacks, transitions and the full Expo Router API remain unsupported.",
-      "contracts": ["expo-router-subset"],
+      "contracts": ["expo-router-subset", "expo-splash-screen-subset"],
       "device": "pending",
       "exports": {
         "Redirect": {
@@ -2720,7 +2724,7 @@
           "status": "partial"
         },
         "SplashScreen": {
-          "members": ["hideAsync", "preventAutoHideAsync"],
+          "members": ["hide", "hideAsync", "preventAutoHideAsync", "setOptions"],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -3195,6 +3199,40 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"]
+        }
+      }
+    },
+    "expo-splash-screen": {
+      "adapter": "react-native-roku/expo-splash-screen",
+      "source": "src/services/expoSplashScreen.ts",
+      "version": "57.0.6",
+      "limitations": "Bounded adapter contract: Roku shows its own splash until the first frame; holding the splash holds the AppLaunchComplete beacon, and nothing is drawn over the app.",
+      "contracts": ["expo-splash-screen-subset"],
+      "device": "pending",
+      "exports": {
+        "hide": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "hideAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "preventAutoHideAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "setOptions": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     },

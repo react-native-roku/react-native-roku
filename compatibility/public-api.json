@@ -321,6 +321,12 @@
       "contract": "docs/compatibility.md",
       "summary": "Alias target for expo-font: packaged fonts report as loaded; others fail with the roku.config.json change."
     },
+    "./expo-splash-screen": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-splash-screen: holding the splash holds Roku's AppLaunchComplete beacon until it is hidden."
+    },
     "./fonts": {
       "stability": "experimental",
       "audience": "advanced-host",

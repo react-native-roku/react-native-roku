@@ -208,6 +208,10 @@
       "types": "./dist/types/services/expoFont.d.ts",
       "default": "./src/services/expoFont.ts"
     },
+    "./expo-splash-screen": {
+      "types": "./dist/types/services/expoSplashScreen.d.ts",
+      "default": "./src/services/expoSplashScreen.ts"
+    },
     "./fonts": {
       "types": "./dist/types/layout/FontResources.d.ts",
       "default": "./src/layout/FontResources.ts"

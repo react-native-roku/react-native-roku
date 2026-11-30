@@ -1,3 +1,4 @@
+import { holdLaunchComplete, releaseLaunchComplete } from "../application/launchComplete";
 import {
   createContext,
   createElement,
@@ -105,11 +106,10 @@ export const Tabs = Object.assign(unsupported("Tabs"), {
   Screen: unsupported("Tabs.Screen"),
 });
 export const Slot = unsupported("Slot");
+/** expo-splash-screen's API: holds and releases Roku's AppLaunchComplete beacon. */
 export const SplashScreen = Object.freeze({
-  preventAutoHideAsync: async (): Promise<never> => {
-    throw new RokuHostError("C09_SPLASH", "The native splash controller has not been connected");
-  },
-  hideAsync: async (): Promise<never> => {
-    throw new RokuHostError("C09_SPLASH", "The native splash controller has not been connected");
-  },
+  preventAutoHideAsync: async (): Promise<boolean> => holdLaunchComplete(),
+  hideAsync: async (): Promise<void> => releaseLaunchComplete(),
+  hide: (): void => releaseLaunchComplete(),
+  setOptions: (_options: { readonly duration?: number; readonly fade?: boolean }): void => {},
 });

@@ -25,6 +25,7 @@
       "expo-linking": ["./dist/types/services/expoLinking.d.ts"],
       "expo-status-bar": ["./dist/types/services/expoStatusBar.d.ts"],
       "expo-font": ["./dist/types/services/expoFont.d.ts"],
+      "expo-splash-screen": ["./dist/types/services/expoSplashScreen.d.ts"],
       "expo-secure-store": ["./dist/types/services/secureStore.d.ts"],
       "expo-crypto": ["./dist/types/services/crypto.d.ts"],
       "react-native-video": ["./dist/types/media/reactNativeVideo.d.ts"],

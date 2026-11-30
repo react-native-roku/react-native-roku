@@ -98,6 +98,8 @@ vi.mock("../graphics/TextRasterCache", () => ({
   },
 }));
 import { createRokuHost } from "./createRokuHost";
+import * as ExpoSplashScreen from "../services/expoSplashScreen";
+import { SplashScreen as ExpoRouterSplashScreen } from "../navigation/expoRouter";
 
 afterEach(async () => {
   for (const cleanup of sdk.cleanups) cleanup();
@@ -122,6 +124,7 @@ function boot(
     remote?: MountedRokuApplication["remote"];
     components?: Partial<Record<"SecureTextSocketTask" | "Audio", string>>;
     launchCompleteBeacon?: boolean;
+    onMount?: () => void;
   } = {},
 ) {
   const fetch = vi.fn(),
@@ -138,6 +141,7 @@ function boot(
     publishSystem = vi.fn(behavior.publishSystem ?? (() => {}));
   const mount = vi.fn((_context: RokuHostContext): MountedRokuApplication => {
     if (behavior.mountError) throw behavior.mountError;
+    behavior.onMount?.();
     return { whenCommitted: () => whenCommitted, remote, publishSystem, dispose };
   });
   createRokuHost({
@@ -209,6 +213,20 @@ it("signals AppLaunchComplete once the first commit is done, unless the app opts
   const manual = boot(Promise.resolve(), { launchCompleteBeacon: false });
   await vi.waitFor(() => expect(manual.ready).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
+});
+it("holds AppLaunchComplete while the app keeps its splash screen, until it hides it", async () => {
+  // An Expo app calls preventAutoHideAsync while its modules load, then
+  // hideAsync once its fonts or data are ready.
+  const state = boot(Promise.resolve(), {
+    onMount: () => void ExpoSplashScreen.preventAutoHideAsync(),
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(beacon.signal).not.toHaveBeenCalled();
+  await ExpoRouterSplashScreen.hideAsync();
+  expect(beacon.signal.mock.calls).toEqual([["AppLaunchComplete"]]);
+  ExpoSplashScreen.hide();
+  expect(await ExpoSplashScreen.preventAutoHideAsync()).toBe(false);
+  expect(beacon.signal).toHaveBeenCalledOnce();
 });
 it("retires the native tasks before waiting for open sockets to close", async () => {
   let socketsClosed!: () => void;

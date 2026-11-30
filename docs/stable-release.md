@@ -148,10 +148,10 @@ Roku OS 16.0.4 with SDK 2.19.1. Details and raw numbers: the
   strength. `react-native-device-info` answers its Android build getters
   `"unknown"`. `react-native-localize` takes number, clock and currency
   conventions from a small table. `react-native-config` values are built into
-  the channel and are not secret. The expo-router adapter's `SplashScreen`
-  rejects, and `expo-font` has no adapter: fonts are declared in
-  `roku.config.json`, and system names such as `sans-serif` draw in the
-  default family.
+  the channel and are not secret. `SplashScreen` (expo-splash-screen and
+  Expo Router) holds the AppLaunchComplete beacon rather than a drawn splash,
+  and `expo-font` reports the fonts declared in `roku.config.json`; system
+  names such as `sans-serif` draw in the default family.
 - A Metro build that fails on a native-only library does not name the library
   as the esbuild build does; the build warnings for bundled native-only
   libraries work with both bundlers.

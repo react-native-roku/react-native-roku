@@ -40,6 +40,11 @@
   loaded, and fail with the `fonts.assets` change for any other name instead
   of leaving an app waiting on a font that never arrives. Before, importing
   `expo-font` failed on its native module.
+- An `expo-splash-screen` adapter, and Expo Router's `SplashScreen` no longer
+  rejects: `preventAutoHideAsync` holds Roku's `AppLaunchComplete` beacon
+  past the first screen until `hideAsync` or `hide`, so Roku records the
+  launch as complete when the app is ready. The console warns if it is still
+  held 15 s after the first screen.
 - Getting started explains how to start a large app fast: load the screens a
   viewer does not see first with `React.lazy`. In a 1,500-module test app this
   brought `AppLaunchComplete` from 4.56 s down to 4.08 s.

@@ -13,6 +13,7 @@ import { getDeviceInfo } from "@roku-sdk/runtime/device-info";
 import { getAppInfo } from "@roku-sdk/runtime/app-info";
 import { getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
 import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
+import { beginLaunch, launchCommitted } from "../application/launchComplete";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
@@ -39,6 +40,7 @@ import type { RokuHostOptions, MountedRokuApplication, RokuHostPhase } from "../
  * anchor/Scene names, application composition and packaged asset configuration. */
 export function createRokuHost(options: RokuHostOptions): JSX.Element {
   startupMark("host-create");
+  beginLaunch();
   const names = options.components;
   if (
     names.TextRasterTask !== "RNRTextRasterTask" ||
@@ -197,14 +199,16 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         await application.whenCommitted();
         startupMark("committed");
         if (disposed) return;
-        // Roku measures launch time to this beacon; the first committed screen is on display.
-        if (options.launchCompleteBeacon !== false) {
-          try {
-            getSignalBeacon().signal("AppLaunchComplete");
-          } catch (error) {
-            report(error, "startup");
-          }
-        }
+        // Roku measures launch time to this beacon; the first committed screen is
+        // on display, unless the app held its splash screen until it is ready.
+        if (options.launchCompleteBeacon !== false)
+          launchCommitted(() => {
+            try {
+              getSignalBeacon().signal("AppLaunchComplete");
+            } catch (error) {
+              report(error, "startup");
+            }
+          });
         await options.onReady?.({
           device: device
             ? {
