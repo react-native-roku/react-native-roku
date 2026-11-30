@@ -20,6 +20,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { EventEmitter, useEvent } from "expo";
 import { Image as ExpoImage } from "expo-image";
 import D11FastImage from "@d11/react-native-fast-image";
+import { isLoaded, useFonts } from "expo-font";
 import cover from "./catalog-cover.png";
 
 // One screen that calls each library adapter the way an app would and shows
@@ -132,6 +133,21 @@ function Events({ onResult }: { onResult: Report }) {
   return null;
 }
 
+// expo-font: the starter packages the Inter family and its faces, so useFonts
+// reports them loaded; a name the build did not package is not loaded.
+function Fonts({ onResult }: { onResult: Report }) {
+  const [loaded, error] = useFonts({ Inter: 1, InterBold: 1 });
+  useEffect(() => {
+    onResult(
+      "expo-font",
+      loaded && !error && !isLoaded("NotPackaged")
+        ? "PASS useFonts"
+        : `FAIL ${loaded} ${String(error)} ${isLoaded("NotPackaged")}`,
+    );
+  }, [loaded, error, onResult]);
+  return null;
+}
+
 function Insets({ onResult }: { onResult: Report }) {
   const insets = useSafeAreaInsets();
   useEffect(() => {
@@ -160,8 +176,8 @@ export default function Adapters() {
             record(name, `FAIL ${error instanceof Error ? error.message : String(error)}`),
         );
   }, [record]);
-  // safe-area, fast-image, reanimated, worklets, expo, expo-image, d11-fast-image.
-  const total = checks.length + 7;
+  // safe-area, fast-image, reanimated, worklets, expo, expo-image, d11-fast-image, expo-font.
+  const total = checks.length + 8;
   const done = Object.keys(results).length;
   const passed = Object.values(results).filter((value) => value.startsWith("PASS")).length;
   return (
@@ -172,6 +188,7 @@ export default function Adapters() {
         </Text>
         <Insets onResult={record} />
         <Events onResult={record} />
+        <Fonts onResult={record} />
         <View style={{ flexDirection: "row", gap: 24, marginVertical: 24 }}>
           <LinearGradient
             nativeID="tour-gradient"
@@ -218,6 +235,7 @@ export default function Adapters() {
           "expo",
           "expo-image",
           "d11-fast-image",
+          "expo-font",
         ].map((name) => (
           <Text
             key={name}
