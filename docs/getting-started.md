@@ -548,6 +548,46 @@ can set `"bundler": "metro"` (see [Metro](#existing-build-pipelines-and-metro)).
 The registration key must be a Roku app name: letters, digits or underscores,
 starting with a letter. React Native's own templates already use such names.
 
+### Libraries with Android or iOS code
+
+Libraries written only in JavaScript work unchanged. A library with native
+code is different: its JavaScript calls Java or Kotlin on Android and
+Objective-C or Swift on iOS, and a Roku runs none of those, only BrightScript
+and its own JavaScript engine, with no way to load third-party native code. So
+such a library works on Roku only through an adapter, a Roku version of its
+JavaScript API built on Roku's own nodes. This package has adapters for React
+Navigation (with `react-native-screens` and `react-native-gesture-handler`),
+`react-native-video`, AsyncStorage, NetInfo, `react-native-linear-gradient`,
+`react-native-fast-image`, `react-native-safe-area-context`,
+`react-native-svg`, Reanimated, `react-native-device-info`,
+`react-native-localize`, `react-native-config` and several Expo modules
+([registry](../compatibility/registry.json)); the build substitutes them, so
+imports stay the same. Some capabilities cannot be adapted because Roku does
+not have them: a camera, Bluetooth, biometrics, push notifications, a web view
+or GPU drawing such as Skia.
+
+For a library without an adapter, the build warns and names the file that
+imports it, and code that calls it throws `C03_NATIVE_MODULE` or
+`C03_NATIVE_COMPONENT` on the device. Give Roku its own version in one of two
+ways:
+
+- a `.roku.tsx` (or `.roku.ts`) file next to the importing file, when only a
+  few files use the library;
+- a `modules` entry in `roku.config.json`, which points every import of a
+  package at a file of yours in both the esbuild and Metro builds:
+
+```json
+{
+  "name": "MyApp",
+  "modules": { "react-native-haptic-feedback": "./src/roku/haptics.ts" }
+}
+```
+
+The file exports what your code imports, built from Roku-capable pieces or as
+a no-op. Each key is one import path (`"some-package"` or
+`"some-package/sub"`); `react`, `react-native` and this package cannot be
+replaced.
+
 ## Porting a react-native-tvos app
 
 Most TV screens run unchanged. Checked on a Roku Ultra with an unmodified

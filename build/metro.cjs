@@ -5,10 +5,12 @@ const { resolveRokuRelative } = require("./resolution.mjs");
 const { nativewindLeaf } = require("./nativewind.mjs");
 const { reactNavigationLeaf } = require("./reactNavigation.mjs");
 const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
+const { appModules } = require("./appModules.mjs");
 exports.withRokuBabelTransformer = require("./metroTransformer.cjs").withRokuBabelTransformer;
 /** Target-scoped Metro resolver integration. SDK packaging/HMR is a separate stage. */
 exports.withRoku = function withRoku(config, { root = config.projectRoot ?? process.cwd() } = {}) {
   const nativeRequire = createRequire(resolve(root, "package.json"));
+  const ownModules = appModules(root);
   const previous = config.resolver?.resolveRequest;
   return {
     ...config,
@@ -17,6 +19,9 @@ exports.withRoku = function withRoku(config, { root = config.projectRoot ?? proc
       platforms: [...new Set([...(config.resolver?.platforms ?? []), "roku"])],
       resolveRequest(context, name, platform) {
         if (platform === "roku") {
+          // The app's own Roku version of a package (roku.config.json "modules").
+          const own = ownModules.get(name);
+          if (own) return { type: "sourceFile", filePath: own };
           const adapter = resolveAdapter(name);
           if (adapter) return { type: "sourceFile", filePath: adapter };
           if (name === envConfigSpecifier)

@@ -25,6 +25,7 @@ import { prepareNativeComponents } from "./index.mjs";
 import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
+import { readAppModules } from "./appModules.mjs";
 import { isRokuDeviceHost } from "./device.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
 import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
@@ -59,6 +60,7 @@ export const rokuConfigKeys = Object.freeze([
   "version",
   "dev",
   "device",
+  "modules",
 ]);
 /** Keys `roku.config.json` understands inside `device`. */
 const rokuDeviceKeys = Object.freeze(["host"]);
@@ -259,6 +261,7 @@ export function readRokuConfig(root = process.cwd()) {
       throw new RokuUserError(
         `${path}: "${field}" must be a nonempty single-line string; got ${show(value[field])}.`,
       );
+  readAppModules(root, value.modules, path);
   const entry = value.entry ?? "src/App.tsx";
   if (typeof entry !== "string" || !existsSync(resolve(root, entry)))
     throw new RokuUserError(

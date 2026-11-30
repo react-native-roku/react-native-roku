@@ -76,7 +76,10 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
     nativeLibraryWarning(found[1]),
     /^react-native-mmkv \(imported by src\/App\.tsx\) contains Android or iOS code, which Roku cannot load\. .*C03_NATIVE_COMPONENT.* On Roku use @react-native-async-storage\/async-storage, which Roku stores in the registry, for example in a \.roku\.tsx file/,
   );
-  assert.match(nativeLibraryWarning(found[0]), /Give Roku its own version in a \.roku\.tsx file/);
+  assert.match(
+    nativeLibraryWarning(found[0]),
+    /Give Roku its own version: map ".*" to a file in roku\.config\.json "modules"/,
+  );
   assert.equal(hasNativeCode(resolve(root, "node_modules/pods")), true);
   assert.equal(hasNativeCode(resolve(root, "node_modules/plain")), false);
   assert.equal(hasNativeCode(resolve(root, "node_modules/missing")), false);

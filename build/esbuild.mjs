@@ -1,3 +1,4 @@
+import { appModules } from "./appModules.mjs";
 import { resolveRokuRelative } from "./resolution.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -21,6 +22,7 @@ import { reactNavigationLeaf } from "./reactNavigation.mjs";
 /** Frontend-only platform resolution. Keep SDK anchor code in its own SDK stage. */
 export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
   const require = createRequire(resolve(root, "package.json"));
+  const ownModules = appModules(root);
   return {
     name: "react-native-roku",
     setup(builder) {
@@ -84,6 +86,9 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
       }));
       builder.onResolve({ filter: /.*/ }, async (args) => {
         if (args.pluginData === builtinResolution) return;
+        // The app's own Roku version of a package (roku.config.json "modules").
+        const own = ownModules.get(args.path);
+        if (own) return { path: own };
         const adapter = resolveAdapter(args.path);
         if (adapter) return { path: adapter };
         if (args.path === "react" || args.path.startsWith("react/"))

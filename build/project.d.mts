@@ -41,6 +41,9 @@ export interface RokuProjectConfig {
   dev?: { port: number };
   /** Where `react-native-roku run` sideloads by default; `--device` and `ROKU_HOST` win. */
   device?: { host?: string };
+  /** The app's own Roku version of a package with Android or iOS code: an import
+   * path such as "some-package" mapped to a file in the app ("./src/roku/x.ts"). */
+  modules?: Record<string, string>;
 }
 /** Where `buildRokuProject` writes the channel ZIP for a profile. */
 export declare function rokuZipPath(root: string, profile: string): string;
