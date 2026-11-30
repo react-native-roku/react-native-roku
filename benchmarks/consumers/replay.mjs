@@ -7,7 +7,7 @@ import { fixture } from "../navigation/device-fixture.mjs";
 import { verifySavedLayout } from "./settings-storage.mjs";
 
 const [mode, zip, receipt, output] = process.argv.slice(2);
-assert.ok(["images", "settings", "settings-storage", "dense"].includes(mode));
+assert.ok(["images", "settings", "settings-storage", "dense", "adapters"].includes(mode));
 mkdirSync(output, { mode: 0o700 });
 const { client, sha256 } = await fixture(zip, receipt, process.env.ROKU_BENCHMARK_HOST);
 const steps = [];
@@ -56,6 +56,16 @@ try {
       await client.keypress("Select");
       await expect(name, image(label, status));
     }
+  } else if (mode === "adapters") {
+    // Each library adapter called as an app would; the screen lists results.
+    const xml = await expect("results", (xml) => /text="Adapters: \d+\/\d+ passed"/.test(xml));
+    const failed = [...xml.matchAll(/text="([a-z-]+): FAIL ([^"]*)"/g)].map(
+      ([, name, why]) => `${name} (${why})`,
+    );
+    assert.deepEqual(failed, [], "Adapters failed on the device: " + failed.join(", "));
+    assert.match(xml, /text="Adapters: 12\/12 passed"/);
+    for (const name of ["tour-gradient", "tour-expo-gradient", "tour-svg", "tour-fast-image"])
+      assert.ok(xml.includes(`name="${name}"`), `${name} is not in the scene`);
   } else if (mode === "dense") {
     // A text-dense settings screen (about 300 layout nodes): the first frame,
     // focus moves along a row and down the rows, and a choice that changes a

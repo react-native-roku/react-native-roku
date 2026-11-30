@@ -68,6 +68,9 @@ export const fixtures = {
   dense: {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "dense"]],
   },
+  adapters: {
+    command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "adapters"]],
+  },
   video: {
     command: (tgz, dir) => [
       "node",
