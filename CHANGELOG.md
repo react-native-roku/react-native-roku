@@ -95,6 +95,8 @@
   - an adapter tour that checks 20 library adapters, three of them by
     screenshot pixels;
   - typing into a `TextInput` through Roku's keyboard dialog;
+  - browsing a stack of screens and going back (focus returns to each opener),
+    and a soak that pushes and pops 1,200 screens with flat memory;
   - a generated 1,500-module app, eager and with `React.lazy` screens.
 - A renderer test opens every screen of the 1,500-module app on the host and
   checks that unmounting leaves nothing behind.

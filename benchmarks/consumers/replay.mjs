@@ -19,6 +19,7 @@ assert.ok(
     "adapters",
     "large",
     "stack",
+    "stack-soak",
   ].includes(mode),
 );
 mkdirSync(output, { mode: 0o700 });
@@ -92,6 +93,63 @@ try {
     assert.match(xml, /text="Adapters: 23\/23 passed"/);
     assert.equal(screenBox(xml, "tour-animated")?.width, 200, "The animated box did not widen");
     assert.ok(text(xml, "Tile 0") && text(xml, "Tile 2"), "FlashList drew no tiles");
+  } else if (mode === "stack-soak") {
+    // Repeated pushes and pops: open two screens of 12 cards and go back twice,
+    // ROKU_SOAK_ROUNDS times (default 100). Every 10 rounds record the
+    // channel's memory and SceneGraph node count; after the first 10 rounds the
+    // node count must return to the same value and memory must not keep growing.
+    const rounds = Number(process.env.ROKU_SOAK_ROUNDS ?? 100);
+    let step = 0;
+    const at = async (key, level, card) => {
+      await client.keypress(key);
+      await expect(`${++step}-s${level}-c${card}`, (xml) => focus(xml, `s${level}-c${card}`));
+    };
+    const count = (xml) => (xml.match(/<[A-Za-z][^<>]*>/g) ?? []).length;
+    const sample = async (round) => {
+      const perf = await client.query("chanperf");
+      const number = (tag) => Number(new RegExp(`<${tag}>(\\d+)</${tag}>`).exec(perf)?.[1]);
+      // app-ui is the rendered tree; sgnodes/all also lists detached nodes that
+      // SceneGraph has not collected yet, so it is recorded but not compared.
+      const all = await client.query("sgnodes/all");
+      return {
+        round,
+        anon: number("anon"),
+        used: number("used"),
+        tree: count(await client.query("app-ui")),
+        allNodes: count(all),
+        all,
+      };
+    };
+    const samples = [];
+    await expect("start", (xml) => focus(xml, "s1-c0"));
+    for (let round = 1; round <= rounds; round++) {
+      await at("Select", 2, 0);
+      await at("Select", 3, 0);
+      await at("Back", 2, 0);
+      await at("Back", 1, 0);
+      if (round % 10 === 0) samples.push(await sample(round));
+    }
+    writeFileSync(join(output, "sgnodes-last.xml"), samples.at(-1)?.all ?? "", { flag: "wx" });
+    writeFileSync(
+      join(output, "soak.json"),
+      JSON.stringify(
+        samples.map(({ all: _all, ...entry }) => entry),
+        null,
+        2,
+      ),
+    );
+    assert.ok(samples.length >= 2, "Too few memory samples");
+    // Back on the first screen the rendered tree is the same every round.
+    for (const entry of samples)
+      assert.equal(entry.tree, samples[0].tree, `The tree changed by round ${entry.round}`);
+    // Memory grows while caches warm up; over the second half it must stay flat.
+    const middle = samples[Math.floor(samples.length / 2) - 1],
+      last = samples.at(-1);
+    const growth = (last.anon || last.used) - (middle.anon || middle.used);
+    assert.ok(
+      growth < 2 * 1024 * 1024,
+      `Memory grew ${Math.round(growth / 1024)} KiB from round ${middle.round} to ${last.round}`,
+    );
   } else if (mode === "stack") {
     // Three screens of 4 × 3 cards: browse each, open the next from a card, then
     // Back twice. Focus must return to each opener, though the viewer focused
