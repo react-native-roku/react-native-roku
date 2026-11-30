@@ -760,3 +760,57 @@ it("moves the cards of a kept screen with a scroll, and plans none of them again
     f.dispose();
   }
 });
+
+it("keeps a screen that changed in the commit that hid it, from the next commit on", async () => {
+  const costs = [];
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows, focus: 1 });
+      // A card changes (its focus ring) in the commit that covers the screen.
+      await f.render({ hidden: true, rows, focus: 8, title: true });
+      // What changes elsewhere while it is covered does not plan it again.
+      const added = await f.cost({ hidden: true, rows, focus: 8, title: true, badge: true });
+      const removed = await f.cost({ hidden: true, rows, focus: 8, title: true });
+      costs.push({ added, removed });
+      for (const cost of [added, removed]) {
+        expect(cost.visited, `${rows} rows`).toBeLessThanOrEqual(12);
+        expect(cost.measures).toBe(0);
+        expect(cost.acquired).toBe(0);
+      }
+      // Shown again, it is what a fresh render gives.
+      await f.render({ hidden: false, rows, focus: 8 });
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 8 }));
+    } finally {
+      f.dispose();
+    }
+  }
+  // What it costs does not grow with the screen.
+  expect(costs[1].added.visited).toBe(costs[0].added.visited);
+  expect(costs[1].removed.visited).toBe(costs[0].removed.visited);
+});
+
+it("shows what a hidden plan was made for as a fresh render does, whatever changed meanwhile", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 4, focus: 1 });
+    await f.render({ hidden: true, rows: 4, focus: 8, title: true });
+    await f.render({ hidden: true, rows: 4, focus: 8, title: true, badge: true });
+    // The text, the structure and the size of the area change while it is covered.
+    await f.render({ hidden: true, rows: 4, focus: 8, title: true, badge: true, label: "Later" });
+    await f.render({ hidden: true, rows: 5, focus: 8, title: true, badge: true, label: "Later" });
+    await f.render({ hidden: false, rows: 5, focus: 9, badge: true, label: "Later" });
+    expect(visibleTree(f.scene)).toEqual(
+      await fresh({ hidden: false, rows: 5, focus: 9, badge: true, label: "Later" }),
+    );
+    // Hidden once more without any change, and shown at no cost.
+    await f.render({ hidden: true, rows: 5, focus: 9, badge: true, label: "Later", title: true });
+    const back = await f.cost({ hidden: false, rows: 5, focus: 9, badge: true, label: "Later" });
+    expect(back.measures).toBe(0);
+    expect(visibleTree(f.scene)).toEqual(
+      await fresh({ hidden: false, rows: 5, focus: 9, badge: true, label: "Later" }),
+    );
+  } finally {
+    f.dispose();
+  }
+});

@@ -282,6 +282,8 @@ export function planFields(
       next.set(id, placement);
     if (!hidden) for (const delivery of kept.callbacks) callbacks.push(delivery);
     preservedNext.set(root, kept.hidden === hidden ? kept : { ...kept, hidden });
+    // What a hidden plan holds of the screen as it was shown stays kept below it.
+    if (kept.inner) for (const [inner, plan] of kept.inner) preservedNext.set(inner, plan);
     if (hidden) fieldPlanStatistics.preserved++;
     else fieldPlanStatistics.revived++;
   };

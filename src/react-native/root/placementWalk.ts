@@ -72,6 +72,13 @@ export interface PreservedSubtree {
   readonly plannedAt: number;
   /** The root is hidden in the walk that carries this: its descendants are not laid out. */
   readonly hidden: boolean;
+  /**
+   * The plan was made while the root was hidden, so it has zero geometry: it stays
+   * as long as the root does, and is no plan to show. What was kept visible below
+   * it is in `inner`, for when the root is shown.
+   */
+  readonly plannedHidden?: boolean;
+  readonly inner?: ReadonlyMap<SceneTreeElement, PreservedSubtree>;
   /** A mask group below the root places its mask from the outer mask's origin. */
   readonly hasMask: boolean;
 }

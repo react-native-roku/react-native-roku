@@ -417,6 +417,8 @@ export class LayoutPass {
     const walk = committed.walk;
     const hidden = style.display === "none";
     const existing = walk?.preserved?.get(entry);
+    // A plan made while the root was hidden is not one to show.
+    if (existing?.plannedHidden && !hidden) return false;
     if (
       !walk?.retained ||
       walk.plannedAt === undefined ||
@@ -440,12 +442,16 @@ export class LayoutPass {
       !existing && !hidden,
     );
     if (size < 0 || (!existing && !hidden && size < minimumKeptSubtree)) return false;
-    // A subtree last planned hidden has the zero geometry of a hidden one.
-    if (hidden && !existing && walk.snapshots.get(entry)?.style?.values.display === "none")
-      return false;
+    // A subtree last planned hidden has the zero geometry of a hidden one: kept as that, for as
+    // long as it stays hidden and nothing in it changes.
+    const plannedHidden =
+      hidden && !existing && walk.snapshots.get(entry)?.style?.values.display === "none";
+    if (plannedHidden && within) return false;
     const kept =
       existing ??
-      (within ? preserveWithin(committed, within, entry) : preserveSubtree(committed, entry));
+      (within
+        ? preserveWithin(committed, within, entry)
+        : preserveSubtree(committed, entry, plannedHidden));
     if (!kept || !sameFonts(committed, kept) || (!hidden && !sameGeometryStyle(style, kept)))
       return false;
     this.kept.set(entry, kept);
@@ -473,7 +479,8 @@ export class LayoutPass {
     const shifted = this.shiftsDescendants(entry);
     if (shifted) this.shifted++;
     // What is planned for this root, hidden or shown, serves the clean parts below it.
-    const source = this.context.committed.walk?.preserved?.get(entry);
+    const preserved = this.context.committed.walk?.preserved?.get(entry);
+    const source = preserved?.plannedHidden ? undefined : preserved;
     if (source) this.sources.push(source);
     try {
       return this.buildChildren(entry, baselineAlignment);
