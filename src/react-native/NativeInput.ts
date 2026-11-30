@@ -88,6 +88,8 @@ export class NativeInput {
     directions: { key: NativeDirection; repeat: boolean }[];
   } | null = null;
   private queuedSelect: object | null = null;
+  /** Directional moves waiting for the renderer to send them (see holdDirections). */
+  private directionHolds = 0;
   private selectDown = false;
   private blockedSelect = false;
   private renderer: ((work: () => void) => void) | undefined;
@@ -562,6 +564,25 @@ export class NativeInput {
       }
     });
   }
+  /**
+   * Hold directions behind a directional move the renderer has not sent yet
+   * (it waits for the commit in progress, such as text rasters). Until the
+   * returned release runs, directions queue exactly as behind a sent request,
+   * so each press moves on from the card the previous press reaches instead of
+   * resolving again from the card that still has native focus.
+   */
+  holdDirections(): () => void {
+    this.directionHolds++;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      this.directionHolds--;
+      // A held move that was never sent leaves focus where it is: resume from it.
+      if (this.directionHolds === 0 && this.requestedFocus === null && !this.retired)
+        this.replayQueuedDirections();
+    };
+  }
   private navigate(key: NativeDirection, repeat: boolean): boolean {
     // A direction waits for a pending directional move, and for any pending
     // request when no usable control has focus to move from (a screen that has
@@ -569,10 +590,11 @@ export class NativeInput {
     // device reports the requested focus, instead of being dropped.
     const origin = this.navigationFocusID;
     const waits =
-      this.requestedFocus !== null &&
-      (this.requestedFocus.origin === "directional" ||
-        origin === null ||
-        !this.isTargetEnabled(origin));
+      this.directionHolds > 0 ||
+      (this.requestedFocus !== null &&
+        (this.requestedFocus.origin === "directional" ||
+          origin === null ||
+          !this.isTargetEnabled(origin)));
     if (!waits) return this.navigation?.(key) ?? false;
     if (
       this.queuedDirections.filter((entry) => entry.key !== "select").length <
@@ -588,7 +610,12 @@ export class NativeInput {
   private replayQueuedDirections(): void {
     // Resolve each step from the observed native card. Several accepted key
     // downs can arrive before gainFocus produces its committed observation.
-    while (this.active && !this.retired && this.requestedFocus === null) {
+    while (
+      this.active &&
+      !this.retired &&
+      this.requestedFocus === null &&
+      this.directionHolds === 0
+    ) {
       const next = this.queuedDirections.shift();
       if (!next) return;
       if (next.key === "select") {

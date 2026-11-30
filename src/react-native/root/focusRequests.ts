@@ -318,6 +318,15 @@ export function createFocusRequests(context: FocusContext) {
         ? placement?.handle.nativeRef
         : undefined;
     };
+    // A directional move that must wait for the commit in progress holds later
+    // directions; they would otherwise resolve from the same stale focus and
+    // collapse into this move. Released once, when it is sent or dropped.
+    let releaseDirections: (() => void) | undefined;
+    const unholdDirections = () => {
+      const release = releaseDirections;
+      releaseDirections = undefined;
+      release?.();
+    };
     const submit = () => {
       const ref = eligible();
       if (!ref) return;
@@ -339,6 +348,8 @@ export function createFocusRequests(context: FocusContext) {
             confirm(observedID);
         });
       });
+      // The sent request fences input from here on.
+      unholdDirections();
       // Input cancellation callbacks may retire this root or request focus again.
       if (generation !== admitted || eligible() !== ref) return;
       if (typeof __DEV__ !== "undefined" && __DEV__)
@@ -355,13 +366,17 @@ export function createFocusRequests(context: FocusContext) {
     else {
       // Layout effects can still see the previous native eligibility. Recheck
       // after attachment, modal dismissal and asynchronous text preparation.
+      if (origin === "directional") releaseDirections = options.input?.holdDirections();
       deferred.add(submit);
       void context.whenCommitted().then(
         () => {
           if (deferred.delete(submit)) submit();
+          // Sent above, or dropped: either way later directions may proceed.
+          unholdDirections();
         },
         () => {
           deferred.delete(submit);
+          unholdDirections();
         },
       );
     }

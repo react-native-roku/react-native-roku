@@ -2,7 +2,7 @@ import { createElement, createRef, type ReactNode } from "react";
 import { expect, it } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
-import { Pressable, View } from "./primitives";
+import { Pressable, Text, View } from "./primitives";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
@@ -257,5 +257,92 @@ it("activates the observed destination once after a queued reversal and Select",
     expect(activations).toEqual(["third"]);
   } finally {
     f.close();
+  }
+});
+
+it("moves one control per press while a commit waits for text rasters", async () => {
+  // A real screen often has letter-spaced or shadowed text, so a commit can
+  // wait for rasters for a second or more. Directions pressed meanwhile must
+  // each move on from where the previous one lands, not collapse into one move.
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const pending: (() => void)[] = [];
+  const root = createNativeRoot(scene, {
+    input,
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
+    viewport: { width: 640, height: 360 },
+    textRaster: {
+      acquire: (request) =>
+        new Promise((resolve) =>
+          pending.push(() =>
+            resolve({
+              image: { uri: "fixture:/" + request.layout.text, width: 100, height: 20, inset: 0 },
+              release() {},
+            }),
+          ),
+        ),
+      dispose() {},
+    },
+  });
+  const labels = ["first", "second", "third", "fourth"];
+  const screen = (title: string) =>
+    createElement(
+      View,
+      { style: { width: 640, height: 360 } },
+      createElement(
+        Text,
+        {
+          key: "title",
+          style: {
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: 100,
+            height: 20,
+            letterSpacing: 1,
+          },
+        },
+        title,
+      ),
+      ...labels.map((label, index) => tile(label, 20 + index * 100, 100)),
+    );
+  const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const settle = async () => {
+    for (let turn = 0; turn < 10; turn++) {
+      await nextTask();
+      while (pending.length) pending.shift()!();
+    }
+    await root.whenCommitted();
+  };
+  const requests = () =>
+    scene.operations
+      .filter((op) => op.field === "gainFocus")
+      .map((op) => scene.nodes.get(op.node)!.fields.id);
+  try {
+    root.render(screen("Home"));
+    await settle();
+    scene.operations.length = 0;
+    input.observeFocus("first", true);
+    // A new title needs a raster, so this commit waits for it.
+    root.render(screen("First"));
+    await nextTask();
+    expect(pending.length).toBeGreaterThan(0);
+    for (let press = 0; press < 3; press++) {
+      expect(input.dispatch({ key: "right", phase: "down" })).toBe(true);
+      input.dispatch({ key: "right", phase: "up" });
+    }
+    expect(requests()).toEqual([]);
+    await settle();
+    expect(requests()).toEqual(["second"]);
+    for (const label of ["second", "third"]) {
+      input.observeFocus(label, true);
+      await settle();
+    }
+    expect(requests()).toEqual(["second", "third", "fourth"]);
+    input.observeFocus("fourth", true);
+    expect(input.focusedID).toBe("fourth");
+  } finally {
+    root.unmount();
+    input.dispose();
   }
 });
