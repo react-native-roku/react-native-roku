@@ -91,7 +91,7 @@ export function Screen(props: ScreenProps): ReactNode {
       }),
       h(
         View,
-        { style: { marginLeft: 20 } },
+        { style: { marginLeft: 20, width: 620, height: 190 } },
         h(
           Text,
           {

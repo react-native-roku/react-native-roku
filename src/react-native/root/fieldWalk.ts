@@ -340,7 +340,12 @@ export function planFields(
         pass,
         entry,
         styleFor(entry),
-        sparseWalk ? labelText(entry) : (inputs.get(entry)?.text ?? ""),
+        // Mixed text is drawn from its runs, not from one string.
+        entry.props.layout?.inlineRaster
+          ? ""
+          : sparseWalk
+            ? labelText(entry)
+            : (inputs.get(entry)?.text ?? ""),
         rect,
         native,
       );

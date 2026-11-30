@@ -62,6 +62,10 @@ const steps: ReadonlyArray<readonly [string, (props: ScreenProps) => ScreenProps
     (p) => ({ ...p, labels: { ...p.labels, 2: "A much longer label that wraps over lines" } }),
   ],
   ["hero title", (p) => ({ ...p, hero: { ...p.hero, title: "A new hero title" } })],
+  [
+    "hero label wraps and moves the mixed lines below it",
+    (p) => ({ ...p, hero: { ...p.hero, label: "A very long hero label ".repeat(10) } }),
+  ],
   ["hero label", (p) => ({ ...p, hero: { ...p.hero, label: "Shorter" } })],
   ["hero mixed text", (p) => ({ ...p, hero: { ...p.hero, accent: "a longer accent" } })],
   ["hero opacity", (p) => ({ ...p, hero: { ...p.hero, opacity: 0.5 } })],
