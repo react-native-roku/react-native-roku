@@ -435,7 +435,9 @@ at run time:
 | `getLoadedFonts`                             | The packaged names the app asked for.                                                                                                                                    |
 | `renderToImageAsync`                         | Rejects (`C21_FONT_IMAGE`).                                                                                                                                              |
 
-Host tests only; it has not run on a device.
+On a Roku Ultra the adapter tour's `useFonts` check passed for the starter's
+packaged Inter family and a face (on the unreleased branch; rc.4 has no
+adapter).
 
 ## Expo device, application and localization
 
