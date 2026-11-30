@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { packageRoot } from "./index.mjs";
-import { discoverRouteFiles, findRoutesDirectory, routerAppSource } from "./expoRoutes.mjs";
+import {
+  discoverRouteFiles,
+  findRoutesDirectory,
+  isRouterNavigationImport,
+  routerAppSource,
+  routerNavigationSource,
+} from "./expoRoutes.mjs";
 import { prepareRokuProject, readRokuConfig } from "./project.mjs";
 
 // The project lives under the package's ignored .local directory so that React and the
@@ -126,4 +133,84 @@ test("the example app builds with the package's esbuild path", async (t) => {
   assert.ok(
     !Object.keys(metafile.inputs).some((path) => path.includes("node_modules/expo-router")),
   );
+});
+
+const importsOf = (metafile, suffix) => {
+  const key = Object.keys(metafile.inputs).find((path) => path.endsWith(suffix));
+  assert.ok(key, suffix);
+  return metafile.inputs[key].imports.map((item) => item.path);
+};
+const navigationImport = [
+  'import { ThemeProvider, DefaultTheme, useIsFocused, useNavigation } from "@react-navigation/native";',
+  'import { createElement } from "react";',
+  "export const Probe = () => { useIsFocused(); useNavigation(); return null; };",
+  "export default function Screen() { return createElement(ThemeProvider, { value: DefaultTheme }, createElement(Probe)); }",
+  "",
+].join("\n");
+
+test("in an Expo Router app, React Navigation hooks imported by route files answer from the router", async (t) => {
+  const root = project(t, { "app/index.tsx": navigationImport });
+  const result = await prepareRokuProject(root);
+  const metafile = JSON.parse(readFileSync(resolve(result.generated, "frontend.metafile.json")));
+  const facade = readFileSync(resolve(result.generated, "react-navigation-router.js"), "utf8");
+  // The real package still supplies everything but the hooks that read a screen's route.
+  assert.match(facade, /export \* from "@react-navigation\/native"/);
+  assert.match(facade, /reactNavigationFacade\.ts/);
+  const imports = importsOf(metafile, "app/index.tsx");
+  assert.ok(
+    imports.some((path) => path.endsWith("react-navigation-router.js")),
+    imports.join(),
+  );
+  assert.ok(!imports.some((path) => path.includes("node_modules/@react-navigation")));
+  // The facade's own `export *` reaches the real library, which is bundled.
+  assert.ok(
+    importsOf(metafile, "react-navigation-router.js").some((path) =>
+      path.includes("node_modules/@react-navigation/native/"),
+    ),
+  );
+  assert.ok(Object.keys(metafile.inputs).some((path) => path.endsWith("reactNavigationFacade.ts")));
+});
+
+test("a router app without React Navigation installed gets the hooks alone", () => {
+  const empty = mkdtempSync(resolve(tmpdir(), "rnr-no-navigation-"));
+  try {
+    writeFileSync(resolve(empty, "package.json"), "{}");
+    const source = routerNavigationSource(empty);
+    assert.doesNotMatch(source, /export \*/);
+    assert.match(source, /useNavigationState, useRoute/);
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+});
+
+test("a plain React Navigation app keeps the real library", async (t) => {
+  const root = project(
+    t,
+    { "src/App.tsx": navigationImport },
+    { name: "PlainApp", entry: "src/App.tsx" },
+  );
+  const result = await prepareRokuProject(root);
+  assert.equal(result.config.entry, "src/App.tsx");
+  const metafile = JSON.parse(readFileSync(resolve(result.generated, "frontend.metafile.json")));
+  const imports = importsOf(metafile, "src/App.tsx");
+  assert.ok(imports.some((path) => path.includes("node_modules/@react-navigation/native/")));
+  assert.ok(
+    !Object.keys(metafile.inputs).some((path) => path.endsWith("reactNavigationFacade.ts")),
+  );
+  assert.ok(
+    !Object.keys(metafile.inputs).some((path) => path.endsWith("react-navigation-router.js")),
+  );
+});
+
+test("only an app's own files get the router's hooks", () => {
+  const facade = "/app/.roku/generated/react-navigation-router.js";
+  const take = (specifier, importer) => isRouterNavigationImport(specifier, importer, facade);
+  assert.equal(take("@react-navigation/native", "/app/app/index.tsx"), true);
+  assert.equal(take("@react-navigation/native", facade), false);
+  assert.equal(
+    take("@react-navigation/native", "/app/node_modules/@react-navigation/elements/x.js"),
+    false,
+  );
+  assert.equal(take("@react-navigation/native-stack", "/app/app/index.tsx"), false);
+  assert.equal(take("@react-navigation/native", undefined), false);
 });

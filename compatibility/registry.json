@@ -452,9 +452,10 @@
         "src/navigation/expoRouter.test.ts",
         "src/navigation/expoRouterApi.test.ts",
         "src/navigation/routerExample.test.ts",
+        "src/navigation/reactNavigationFacade.test.ts",
         "build/expoRoutes.test.mjs"
       ],
-      "scope": "A sample app of layouts, an [id] route, a (tabs) group, +not-found and Redirect, and the examples/router-stack app, run on recording scenes: push, back, replace, dismiss, tab switching with retained state, Back through BackHandler, deep links into nested routes with the layout's initialRouteName below them, covered screens mounted and hidden and revealed without writes when they did not change, focus returned to the control that had it, focus effects and useIsFocused. The build discovers the app folder, with Roku platform file variants, and bundles it with esbuild. Host and build tests; no device run, and no Metro build of an Expo Router app."
+      "scope": "A sample app of layouts, an [id] route, a (tabs) group, +not-found and Redirect, and the examples/router-stack app, run on recording scenes: push, back, replace, dismiss, tab switching with retained state, Back through BackHandler, deep links into nested routes with the layout's initialRouteName below them, covered screens mounted and hidden and revealed without writes when they did not change, focus returned to the control that had it, focus effects and useIsFocused. The build discovers the app folder, with Roku platform file variants, and bundles it with esbuild. Host and build tests; no device run, and no Metro build of an Expo Router app. The app's @react-navigation/native hook imports answer from the router in an Expo Router build (build and host tests), and a plain React Navigation app keeps the real library."
     }
   },
   "modules": {
@@ -2719,7 +2720,7 @@
       "adapter": "react-native-roku/expo-router",
       "source": "src/navigation/expoRouter.ts",
       "version": "57.0.12",
-      "limitations": "File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. No native header, transitions, gestures, prefetch, typed routes, API routes, web output, relative hrefs, Drawer or custom navigators. Imports of @react-navigation/native hooks inside file routes are not connected to this router; use the hooks from expo-router. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.",
+      "limitations": "File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. No native header, transitions, gestures, prefetch, typed routes, API routes, web output, relative hrefs, Drawer or custom navigators. In an Expo Router build the app's own @react-navigation/native imports of useIsFocused, useNavigation, useFocusEffect, useRoute and useNavigationState answer from this router; everything else from that package is the real library. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.",
       "contracts": ["expo-router-subset", "expo-router-file-routes", "expo-splash-screen-subset"],
       "device": "pending",
       "exports": {
@@ -2832,7 +2833,7 @@
           "props": [],
           "openProps": false,
           "status": "supported",
-          "limitations": "True only for the screen in front of its navigator, inside navigators that are themselves in front. Not exported by Expo Router itself; the hook of the same name from @react-navigation/native is not connected to this router."
+          "limitations": "True only for the screen in front of its navigator, inside navigators that are themselves in front. Not exported by Expo Router itself; in an Expo Router build the hook imported from @react-navigation/native by the app's own files is this one."
         },
         "useLocalSearchParams": {
           "members": [],

@@ -18,9 +18,10 @@ import {
   prepareNativewindInputState,
 } from "./nativewind.mjs";
 import { reactNavigationLeaf } from "./reactNavigation.mjs";
+import { isRouterNavigationImport } from "./expoRoutes.mjs";
 
 /** Frontend-only platform resolution. Keep SDK anchor code in its own SDK stage. */
-export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
+export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNavigation } = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   return {
@@ -91,6 +92,12 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
         if (own) return { path: own };
         const adapter = resolveAdapter(args.path);
         if (adapter) return { path: adapter };
+        // An Expo Router app's own files get the router's navigation hooks.
+        if (
+          routerNavigation &&
+          isRouterNavigationImport(args.path, args.importer, routerNavigation)
+        )
+          return { path: routerNavigation };
         if (args.path === "react" || args.path.startsWith("react/"))
           return { path: require.resolve(args.path) };
         const leaf =

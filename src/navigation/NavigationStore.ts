@@ -186,7 +186,14 @@ export class NavigationStore implements RouterLike {
       previous.blocked?.join("\0") === config.blocked?.join("\0")
     )
       return;
+    const before = this.navigatorType(layout);
     this.navigators.set(layout, config);
+    // A screen that asked what kind of navigator holds it before the navigator
+    // mounted gets the answer now.
+    if (before !== config.type) {
+      this.version++;
+      this.publish();
+    }
   }
   /** Drops the routes of a navigator whose guard became false, as Expo Router does when
    * a `Protected` screen's guard turns off. The navigator falls back to the screens that

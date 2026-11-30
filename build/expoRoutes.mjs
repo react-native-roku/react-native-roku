@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { relative, resolve, sep } from "node:path";
+import { packageRoot } from "./index.mjs";
 
 /** The value of `entry` in roku.config.json that means "the app's Expo Router routes". */
 export const routerEntry = "expo-router/entry";
@@ -93,6 +95,45 @@ export function routerAppSource(directory) {
     "export default function App() {",
     "  return createElement(ExpoRoot, { context });",
     "}",
+    "",
+  ].join("\n");
+}
+
+/** The package that the router's navigation hooks stand in for. */
+const navigationPackage = "@react-navigation/native";
+const nodeModules = /[\\/]node_modules[\\/]/;
+
+/**
+ * Whether an import is one of an Expo Router app's own files asking for React
+ * Navigation. Libraries (which need the real contexts) and the facade itself (which
+ * re-exports the real package) keep the library.
+ */
+export function isRouterNavigationImport(specifier, importer, facade) {
+  return (
+    specifier === navigationPackage &&
+    !!importer &&
+    importer !== facade &&
+    !nodeModules.test(importer)
+  );
+}
+
+/**
+ * The module an Expo Router app's `@react-navigation/native` imports resolve to: the
+ * real package's exports (themes, the actions, `NavigationContainer`), with the hooks
+ * that read a screen's own navigation answered by the router. Without the package
+ * installed, only the hooks exist.
+ */
+export function routerNavigationSource(root) {
+  let installed = true;
+  try {
+    createRequire(resolve(root, "package.json")).resolve(`${navigationPackage}/package.json`);
+  } catch {
+    installed = false;
+  }
+  const hooks = JSON.stringify(resolve(packageRoot, "src/navigation/reactNavigationFacade.ts"));
+  return [
+    ...(installed ? [`export * from ${JSON.stringify(navigationPackage)};`] : []),
+    `export { useFocusEffect, useIsFocused, useNavigation, useNavigationState, useRoute } from ${hooks};`,
     "",
   ].join("\n");
 }

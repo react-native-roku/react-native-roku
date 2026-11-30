@@ -26,7 +26,12 @@ import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
 import { readAppModules } from "./appModules.mjs";
-import { findRoutesDirectory, routerAppSource, routerEntry } from "./expoRoutes.mjs";
+import {
+  findRoutesDirectory,
+  routerAppSource,
+  routerEntry,
+  routerNavigationSource,
+} from "./expoRoutes.mjs";
 import { fontRequestWarnings } from "./fontRequests.mjs";
 import { isRokuDeviceHost } from "./device.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
@@ -473,12 +478,17 @@ export async function prepareRokuProject(
       `\nexport const fontAssets={${assets.map(([family], index) => `${JSON.stringify(family)}:font${index}`).join(",")}};\n`,
   );
   const key = JSON.stringify(config.name);
-  let entryFile = resolve(root, config.entry);
+  let entryFile = resolve(root, config.entry),
+    routerNavigation;
   if (config.entry === routerEntry) {
     // The app's routes become a context that Expo Router's own entry would have got from
     // require.context, which neither bundler provides on a Roku.
     entryFile = resolve(generated, "expo-router-app.js");
     write(entryFile, routerAppSource(config.routes));
+    // Route files import useIsFocused, useNavigation and the other hooks from React
+    // Navigation; in a router app those answer from the router.
+    routerNavigation = resolve(generated, "react-navigation-router.js");
+    write(routerNavigation, routerNavigationSource(root));
   }
   const entry = JSON.stringify(entryFile);
   if (refresh && (config.bundler !== "metro" || !compilation.development))
@@ -529,6 +539,7 @@ export async function prepareRokuProject(
           : resolve(outputDirectory, "metro"),
         imageAssets: { generatedDirectory: imageDirectory },
         refresh,
+        routerNavigation,
       });
       imageMetafile = result.metafile;
       refreshGraph = result.refreshGraph;
@@ -550,7 +561,7 @@ export async function prepareRokuProject(
         define: compilation.defines,
         plugins: [
           images.esbuildPlugin(),
-          rokuPlugin({ root, generatedDirectory: generated }),
+          rokuPlugin({ root, generatedDirectory: generated, routerNavigation }),
           ...(config.reactCompiler
             ? [appReactCompiler(root, generated, profile === "production")]
             : []),

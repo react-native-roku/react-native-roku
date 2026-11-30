@@ -1224,10 +1224,19 @@ What does not, or differs:
   navigators are not available.
 - `presentation: "transparentModal"` and `"containedTransparentModal"` keep
   the screen below shown; other presentations draw like a push.
-- `@react-navigation/native` hooks (`useIsFocused`, `useNavigation`) imported
-  inside route files are not connected to this router; import them from
-  `expo-router` (`useIsFocused` is an addition there). An app that mixes a React
-  Navigation container with Expo Router is not supported.
+- In an Expo Router build, `useIsFocused`, `useNavigation`, `useFocusEffect`,
+  `useRoute` and `useNavigationState` imported from `@react-navigation/native` by
+  the app's own files answer from this router, so route files that import them
+  from React Navigation work unchanged. The build points those imports at a
+  generated module that re-exports the real package (themes such as
+  `ThemeProvider` and `DarkTheme`, `CommonActions`, `NavigationContainer`) and
+  overrides only those hooks. Libraries under `node_modules` keep the real
+  package, and an app without Expo Router keeps it everywhere. `useNavigation`
+  is the router's: `navigate`, `push`, `replace`, `goBack` and the others listed
+  in the registry take hrefs, and `dispatch` handles only `GO_BACK`, `POP` and
+  `POP_TO_TOP`. `useNavigationState` reports the containing navigator's `index`,
+  `routes` (key, name, params), `routeNames` and `type`. An app that mixes a
+  React Navigation container with Expo Router is not supported.
 - A control that is pressed to navigate re-renders in the same commit that
   covers its screen, so that screen is planned in full once, as before; it is
   cheap when it is revealed again. Navigation that does not start from a press

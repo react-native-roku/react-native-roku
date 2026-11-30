@@ -18,6 +18,10 @@
   routes explicitly. `examples/router-stack` is a complete app. Host and esbuild
   tests only; not run on a device or built with Metro. See
   [Expo Router](docs/compatibility.md#expo-router).
+- In an Expo Router build, `useIsFocused`, `useNavigation`, `useFocusEffect`,
+  `useRoute` and `useNavigationState` that the app's own files import from
+  `@react-navigation/native` answer from the router, and the rest of the package
+  stays the real library; plain React Navigation apps are unchanged.
 - Host tests for `@react-navigation/bottom-tabs` (and a stack inside a tab) on
   the `react-native-screens` adapter, which now also accepts the `shouldFreeze`
   and `hasTwoStates` props the library passes.
