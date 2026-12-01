@@ -25,6 +25,8 @@ import {
   prepareNativewindInputState,
 } from "./nativewind.mjs";
 import { reactNavigationLeaf } from "./reactNavigation.mjs";
+import { prepareMixedModule } from "./mixedModules.mjs";
+import { firebaseNativeModuleWeb, prepareFirebaseNativeModules } from "./firebase.mjs";
 import { isRouterNavigationImport } from "./expoRoutes.mjs";
 import {
   browserRemap,
@@ -82,6 +84,12 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           };
         }
       });
+      // A library file with ES module syntax beside `module.exports = ...` runs as it does
+      // under Metro's Babel (build/mixedModules.mjs).
+      builder.onLoad(
+        { filter: /[\\/]node_modules[\\/].*\.[cm]?[jt]sx?$/, namespace: "file" },
+        (args) => prepareMixedModule(args.path, readFileSync(args.path, "utf8")),
+      );
       // Font files: the module is a small description, and the build packages the fonts
       // that icon libraries load (build/iconFonts.mjs).
       builder.onLoad({ filter: /\.(?:ttf|otf)$/i, namespace: "file" }, (args) => ({
@@ -144,6 +152,12 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           contents: prepareNativewindPreferences(readFileSync(args.path, "utf8")),
         }),
       );
+      // React Native Firebase's web fallback gets an empty [DEFAULT] app and a Crashlytics
+      // that records nothing (build/firebase.mjs).
+      builder.onLoad({ filter: firebaseNativeModuleWeb }, (args) => ({
+        loader: "js",
+        contents: prepareFirebaseNativeModules(readFileSync(args.path, "utf8")),
+      }));
       // react-native-config reads the app's env file at build time.
       builder.onResolve({ filter: /^react-native-config$/ }, () => ({
         path: envConfigSpecifier,
