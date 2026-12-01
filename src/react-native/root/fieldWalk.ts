@@ -16,7 +16,12 @@ import {
   plainBackgroundLayout,
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
-import { RokuHostError, type SceneFields, type SceneValue } from "../../scene/sceneGraph.types";
+import {
+  RokuHostError,
+  type SceneFields,
+  type SceneNodeRef,
+  type SceneValue,
+} from "../../scene/sceneGraph.types";
 import type { NativePlacement } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import {
@@ -31,6 +36,7 @@ import type { PlannedLayout } from "./layoutPass";
 import type { NativeOverrides } from "./nativeOverrides";
 import {
   indexPlacementParents,
+  placementAncestor,
   retainPlacementInputs,
   sameFieldValue,
   snapshotOf,
@@ -68,6 +74,10 @@ export const fieldPlanStatistics = {
   revived: 0,
   /** Passes made again because a kept subtree came out in a different place. */
   mismatched: 0,
+  /** Plans of a commit that only added or removed paint (an image, a border) below elements that stayed. */
+  paintEdits: 0,
+  /** Plans of a commit that added or removed laid-out elements below elements that stayed. */
+  structuralEdits: 0,
 };
 
 const sameWorld = (a: Affine | undefined, b: Affine | undefined) =>
@@ -109,6 +119,8 @@ export interface FieldPlan {
   readonly walk?: PlacementWalk;
   /** The commit keeps the committed native tree's structure and order. */
   readonly stableGeometry: boolean;
+  /** Identities of placed elements that left the tree in this commit, with `local`. */
+  readonly removedIds: ReadonlySet<string>;
   /** The elements below each kept root, which this commit applies as they were. */
   readonly kept: ReadonlyMap<SceneTreeElement, readonly SceneTreeElement[]>;
 }
@@ -144,6 +156,8 @@ export function planFields(
   const invalidatedBases = incremental?.changedBases;
   const visited = previous ? new Set<SceneTreeElement>() : undefined;
   const placementChanges = new Map<string, NativePlacement>();
+  /** Identities of elements that left in this commit: new ones may take them. */
+  const removedIds = new Set<string>();
   if (previous && visited && changes) {
     // A changed child's content can supply an ancestor's accessible
     // name. Include the ancestry of every changed field and host prop.
@@ -151,7 +165,8 @@ export function planFields(
       let current: SceneTreeElement | undefined = node;
       while (current && !visited.has(current)) {
         visited.add(current);
-        current = previous.parents.get(current)?.parent;
+        // Elements added in this commit are not in the committed walk yet.
+        current = previous.parents.get(current)?.parent ?? current.parent;
       }
     };
     if (incremental) {
@@ -159,7 +174,27 @@ export function planFields(
       // Only content and paint changes need the placement walk.
       for (const node of incremental.changedBases) includeAncestry(node);
       for (const node of incremental.scrollChanges.keys()) includeAncestry(node);
+      // Paint that came or went: its parent plans it again, and what is new plans in full.
+      if (incremental.edit) {
+        if (incremental.edit.paintOnly) fieldPlanStatistics.paintEdits++;
+        else fieldPlanStatistics.structuralEdits++;
+        for (const parent of incremental.edit.parents) includeAncestry(parent);
+        for (const node of incremental.edit.inserted) visited.add(node);
+        // What left frees its identity and its bitmaps.
+        for (const node of incremental.edit.removed) {
+          pass.plan(node);
+          const id = node.props.layout?.id;
+          if (typeof id === "string") removedIds.add(id);
+        }
+      }
+      const came = new Set([
+        ...(incremental.edit?.inserted ?? []),
+        ...(incremental.edit?.removed ?? []),
+        ...(incremental.edit?.detached ?? []),
+      ]);
       for (const node of changes) {
+        // What came is planned whole below, changed or not; what went is not planned.
+        if (came.has(node)) continue;
         const props = node.props.layout;
         const id = props?.id;
         if (!props || id === undefined) {
@@ -282,6 +317,8 @@ export function planFields(
       next.set(id, placement);
     if (!hidden) for (const delivery of kept.callbacks) callbacks.push(delivery);
     preservedNext.set(root, kept.hidden === hidden ? kept : { ...kept, hidden });
+    // What a hidden plan holds of the screen as it was shown stays kept below it.
+    if (kept.inner) for (const [inner, plan] of kept.inner) preservedNext.set(inner, plan);
     if (hidden) fieldPlanStatistics.preserved++;
     else fieldPlanStatistics.revived++;
   };
@@ -585,7 +622,7 @@ export function planFields(
     if (typeof id === "string") {
       const global = affineBounds(world, rect.width, rect.height);
       const existing = next.get(id) ?? originalPlacements?.get(id);
-      if (existing && (!previous || existing.handle !== entry.handle))
+      if (existing && !removedIds.has(id) && (!previous || existing.handle !== entry.handle))
         throw new RokuHostError(
           "C03_VIEW_ID",
           `Duplicate native view identity ${id}: two mounted views have nativeID "${id}". Give each view its own nativeID; it becomes the SceneGraph node's id.`,
@@ -669,6 +706,7 @@ export function planFields(
   const local = !!originalPlacements && !modal && references.length === 0;
   if (originalPlacements && !local) {
     const complete = new Map(originalPlacements);
+    for (const id of removedIds) complete.delete(id);
     for (const [id, placement] of next) complete.set(id, placement);
     next = complete;
   }
@@ -683,14 +721,29 @@ export function planFields(
   if (modal) blockFocusOutsideModal(fields, next, modal);
   const plan = { fields, placements: next, local, callbacks, rasters };
   let retainedWalk: PlacementWalk | undefined;
-  if (canRetainWalk) {
+  // The fonts of text that came are among those a later commit checks.
+  let addedFonts: ReadonlyMap<SceneNodeRef, number> | undefined;
+  let fontsReady = true;
+  if (incremental?.edit && !incremental.edit.paintOnly) {
+    const added = retainPlacementInputs(
+      incremental.edit.inserted
+        .filter((element) => inputs.has(element))
+        .map((element) => [element, styleFor(element)] as const),
+      bases,
+      preparedFields,
+      options.text,
+    );
+    addedFonts = added?.fonts;
+    fontsReady = !!added;
+  }
+  if (canRetainWalk && fontsReady) {
     const parents =
       previous?.parents ?? indexPlacementParents(fields, !!options.text.preparedFieldFont);
     if (parents)
       retainedWalk = {
         plannedAt: layout.plannedAt,
         preserved: sparseWalk
-          ? previous!.preserved
+          ? mergePreserved(previous!.preserved, preservedNext, incremental?.edit?.removed)
           : preservedNext.size
             ? preservedNext
             : undefined,
@@ -711,12 +764,17 @@ export function planFields(
               visited: visited!,
               scrollChanges: incremental.scrollChanges,
               snapshots: new Map(
-                [...incremental.restyled].map((element) => [element, snapshotOf(element)]),
+                [
+                  ...incremental.restyled,
+                  // What was laid out among what came.
+                  ...(incremental.edit?.inserted.filter((element) => inputs.has(element)) ?? []),
+                ].map((element) => [element, snapshotOf(element)]),
               ),
+              edit: incremental.edit,
             }
           : undefined,
         retained: sparseWalk
-          ? previous?.retained
+          ? withKeptFonts(withAddedFonts(previous?.retained, addedFonts), preservedNext)
           : withKeptFonts(
               retainPlacementInputs(
                 entries.map(([element, input]) => [element, input.style] as const),
@@ -731,6 +789,7 @@ export function planFields(
   if (retainedWalk) fieldPlanStatistics.retained++;
   return {
     ...plan,
+    removedIds,
     fieldBase,
     walk: retainedWalk,
     stableGeometry: !!previous && !!changes,
@@ -739,6 +798,28 @@ export function planFields(
       modal ? [] : [...preservedNext].map(([root, subtree]) => [root, subtree.elements] as const),
     ),
   };
+}
+
+/** What a sparse walk kept or showed, among what the committed walk kept; what went is no longer kept. */
+function mergePreserved(
+  previous: ReadonlyMap<SceneTreeElement, PreservedSubtree> | undefined,
+  next: ReadonlyMap<SceneTreeElement, PreservedSubtree>,
+  removed: readonly SceneTreeElement[] | undefined,
+): ReadonlyMap<SceneTreeElement, PreservedSubtree> | undefined {
+  if (!next.size && !removed?.length) return previous;
+  const merged = new Map(previous);
+  for (const node of removed ?? []) merged.delete(node);
+  for (const [root, plan] of next) merged.set(root, plan);
+  return merged.size ? merged : undefined;
+}
+
+/** The fonts of text that came stay among those a later commit checks. */
+function withAddedFonts(
+  retained: RetainedPlacement | undefined,
+  added: ReadonlyMap<SceneNodeRef, number> | undefined,
+): RetainedPlacement | undefined {
+  if (!retained || !added?.size) return retained;
+  return { ...retained, fonts: new Map([...retained.fonts, ...added]) };
 }
 
 /** The fonts of kept subtrees stay among those a later commit checks. */
@@ -774,7 +855,20 @@ function snapshotsOf(
 /** Merge a sparse walk's changes into the committed walk it extended. */
 export function applyRetainedWalk(walk: PlacementWalk): void {
   if (!walk.local) return;
-  const { bases, labels, visited, scrollChanges, snapshots } = walk.local;
+  const { bases, labels, visited, scrollChanges, snapshots, edit } = walk.local;
+  if (edit) {
+    for (const node of edit.removed) {
+      walk.bases.delete(node);
+      walk.contentLabels.delete(node);
+      walk.parents.delete(node);
+      walk.snapshots.delete(node);
+    }
+    // The parents of what was added are known, so the next commit can plan from them.
+    for (const node of edit.inserted) {
+      const parent = node.parent;
+      walk.parents.set(node, placementAncestor(node, parent));
+    }
+  }
   for (const [node, snapshot] of snapshots) walk.snapshots.set(node, snapshot);
   if (scrollChanges)
     for (const [node, scroll] of scrollChanges) Object.assign(walk.parents.get(node)!, scroll);

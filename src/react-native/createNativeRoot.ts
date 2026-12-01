@@ -9,6 +9,7 @@ import {
   reuseSceneGeometry,
   tryUpdateCommittedOpacity,
   type SceneRoot,
+  type SceneStructure,
   type SceneTreeElement,
 } from "../renderer/SceneRoot";
 import { RokuHostError, type SceneFields, type SceneGraphPort } from "../scene/sceneGraph.types";
@@ -221,7 +222,15 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   const root = createPreparedSceneRoot(port, options.onError, {
     strictMode: options.strictMode,
     inlineTextLines: (node) => inlineLines.get(node) ?? [],
-    prepareFields: (tree, reactCommit, changes) => prepareFields(tree, reactCommit, changes),
+    prepareFields: (tree, reactCommit, changes, unapplied, structure) =>
+      prepareFields(tree, reactCommit, changes, unapplied, structure),
+    afterIdleCommit() {
+      // Components read their latest props when the router asks, so a render that changed
+      // no node can still change what the focus table answers.
+      void Promise.resolve().then(() => {
+        if (!lifetime.retired) focus.renderSettled();
+      });
+    },
     afterCommit(tree) {
       // The idle layouts below were planned from the previous commit.
       focus.cancelPrefetch();
@@ -250,6 +259,10 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     tree: readonly SceneTreeElement[],
     reactCommit: boolean | undefined,
     changes: ReadonlySet<SceneTreeElement> | undefined,
+    /** The commit before this one never applied: `changes` includes what it changed. */
+    unapplied = false,
+    /** Elements that gained or lost children since the last applied commit. */
+    structure?: SceneStructure,
     mayRecoverFont = true,
     /** Kept subtrees that did not apply: this preparation lays them out in full. */
     unkeep: ReadonlySet<SceneTreeElement> = new Set(),
@@ -267,7 +280,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       } catch {
         // The retry below replaces this failure.
       }
-      return prepareFields(tree, reactCommit, changes, false, unkeep);
+      return prepareFields(tree, reactCommit, changes, unapplied, structure, false, unkeep);
     };
     /** Prepare the tree again without the kept subtrees that did not apply. */
     const without = (roots: readonly SceneTreeElement[]) => {
@@ -280,6 +293,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         tree,
         reactCommit,
         changes,
+        unapplied,
+        structure,
         mayRecoverFont,
         new Set([...unkeep, ...roots]),
       );
@@ -291,6 +306,15 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       if (traced) startupMark("commit-preparations-ready");
       const solved = layout.solve();
       if (traced) startupMark("commit-layout-solved");
+      if (solved.retry) {
+        // What came and went cannot be planned from the committed walk: plan it in full.
+        try {
+          pass.fail(new Error("A commit was planned in full"));
+        } catch {
+          // The preparation below replaces this one.
+        }
+        return prepareFields(tree, reactCommit, undefined, unapplied, undefined, mayRecoverFont);
+      }
       if (solved.unkept.size) return without([...solved.unkept]);
       let plan: ReturnType<typeof planFields>;
       try {
@@ -312,7 +336,15 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     let layout: LayoutPass;
     try {
       if (traced) startupMark("commit-prepare-start");
-      layout = new LayoutPass(layoutContext, tree, reactCommit, changes, unkeep);
+      layout = new LayoutPass(
+        layoutContext,
+        tree,
+        reactCommit,
+        changes,
+        unkeep,
+        unapplied,
+        structure,
+      );
       const { preparations } = layout;
       if (traced) startupMark(`commit-preparations-${preparations.length}`);
       const prepared = preparations.length ? Promise.all(preparations).then(finish) : finish();
@@ -328,6 +360,11 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     let rebuildTags = true;
     if (plan?.local) {
       rebuildTags = false;
+      for (const id of plan.removedIds)
+        if (placements.delete(id)) {
+          rebuildTags = true;
+          focus.placementsChanged();
+        }
       for (const [id, placement] of plan.placements) {
         const previous = placements.get(id);
         if (previous?.nativeTag !== placement.nativeTag) rebuildTags = true;

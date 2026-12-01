@@ -72,6 +72,13 @@ export interface PreservedSubtree {
   readonly plannedAt: number;
   /** The root is hidden in the walk that carries this: its descendants are not laid out. */
   readonly hidden: boolean;
+  /**
+   * The plan was made while the root was hidden, so it has zero geometry: it stays
+   * as long as the root does, and is no plan to show. What was kept visible below
+   * it is in `inner`, for when the root is shown.
+   */
+  readonly plannedHidden?: boolean;
+  readonly inner?: ReadonlyMap<SceneTreeElement, PreservedSubtree>;
   /** A mask group below the root places its mask from the outer mask's origin. */
   readonly hasMask: boolean;
 }
@@ -96,8 +103,23 @@ export interface PlacementWalk {
     visited: ReadonlySet<SceneTreeElement>;
     scrollChanges?: ReadonlyMap<SceneTreeElement, PlacementScroll>;
     snapshots: ReadonlyMap<SceneTreeElement, CommittedProps>;
+    /** Elements added to and removed from the tree, with the parents of what was added. */
+    edit?: StructureEdit;
   };
   retained?: RetainedPlacement;
+}
+
+/** What a commit added to the tree and took from it, below elements that stayed. */
+export interface StructureEdit {
+  /** Parents that gained or lost children, still in the tree. */
+  readonly parents: readonly SceneTreeElement[];
+  /** Every element that was added, and every one the committed walk knew that was removed. */
+  readonly inserted: readonly SceneTreeElement[];
+  readonly removed: readonly SceneTreeElement[];
+  /** Elements that changed and are not in the tree: they came and went in commits still in flight. */
+  readonly detached: readonly SceneTreeElement[];
+  /** All of it is paint that follows its parent: nothing is laid out or placed. */
+  readonly paintOnly: boolean;
 }
 
 export interface CommittedProps {
@@ -323,7 +345,7 @@ export function retainPlacementInputs(
 
 /** Accessibility that reads or blocks other nodes, so any node's change can
  * change another node's placement. */
-function hasCrossReferences(node: SceneTreeElement): boolean {
+export function hasCrossReferences(node: SceneTreeElement): boolean {
   const semantics = node.props.layout?.accessibility;
   return (
     !!semantics &&
@@ -388,6 +410,22 @@ export function hasLocalPlacement(node: SceneTreeElement): boolean {
   return !hasCrossReferences(node);
 }
 
+/** A node's parent and the inherited state it sees. */
+export function placementAncestor(
+  node: SceneTreeElement,
+  parent?: SceneTreeElement,
+): PlacementAncestor {
+  return {
+    parent,
+    pointerEvents: node.props.layout?.pointerEvents,
+    importance: node.props.layout?.importantForAccessibility,
+    accessibilityElementsHidden: node.props.layout?.accessibilityElementsHidden,
+    accessible: node.props.layout?.accessible,
+    scrollX: node.props.layout?.scrollTranslation?.[0],
+    scrollY: node.props.layout?.scrollTranslation?.[1],
+  };
+}
+
 /**
  * Records every node's parent and the inherited state it sees. Returns
  * nothing when any node's placement can depend on another node (accessibility
@@ -399,15 +437,7 @@ export function indexPlacementParents(
   readyFonts: boolean,
 ): PlacementParents | undefined {
   const parents = new Map<SceneTreeElement, PlacementAncestor>();
-  const record = (node: SceneTreeElement, parent?: SceneTreeElement): PlacementAncestor => ({
-    parent,
-    pointerEvents: node.props.layout?.pointerEvents,
-    importance: node.props.layout?.importantForAccessibility,
-    accessibilityElementsHidden: node.props.layout?.accessibilityElementsHidden,
-    accessible: node.props.layout?.accessible,
-    scrollX: node.props.layout?.scrollTranslation?.[0],
-    scrollY: node.props.layout?.scrollTranslation?.[1],
-  });
+  const record = placementAncestor;
   for (const node of fields.keys()) {
     if (hasCrossReferences(node) || (node.type === "label" && !readyFonts)) return undefined;
     if (!parents.has(node)) parents.set(node, record(node));

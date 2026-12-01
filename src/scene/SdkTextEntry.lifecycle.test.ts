@@ -301,12 +301,12 @@ it("fences a pending background focus request when an editor opens before font c
       metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
     },
   });
-  const render = () =>
+  const render = (label = "Background") =>
     root.render(
       h(
         Fragment,
         null,
-        h(Pressable, { nativeID: "background", ref: target }, h(Text, null, "Background")),
+        h(Pressable, { nativeID: "background", ref: target }, h(Text, null, label)),
         h(TextInput, { ref: editor }),
       ),
     );
@@ -316,7 +316,9 @@ it("fences a pending background focus request when an editor opens before font c
     pending = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    render();
+    // A new label has text whose font is still being prepared; a render that changed nothing
+    // would be no commit to wait for.
+    render("Background again");
     target.current!.requestTVFocus();
     editor.current!.focus();
     expect(editor.current!.isFocused()).toBe(true);

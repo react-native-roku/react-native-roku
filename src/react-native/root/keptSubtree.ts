@@ -61,13 +61,15 @@ const hiddenVersion = (placement: NativePlacement): NativePlacement => ({
 export function preserveSubtree(
   committed: CommittedPlacements,
   root: SceneTreeElement,
+  /** The root was planned hidden: keep that plan, which is no plan to show. */
+  hiddenPlan = false,
 ): PreservedSubtree | undefined {
   const walked = committed.walk;
   if (!walked) return undefined;
   const rootId = root.props.layout?.id;
   const rootPlacement = typeof rootId === "string" ? committed.placements.get(rootId) : undefined;
   // What was planned below a hidden ancestor is the plan of a hidden screen.
-  if (rootPlacement?.visible === false) return undefined;
+  if (!hiddenPlan && rootPlacement?.visible === false) return undefined;
   return readSubtree(
     committed,
     root,
@@ -85,6 +87,7 @@ export function preserveSubtree(
     },
     walked.plannedAt,
     walked.retained?.fonts,
+    hiddenPlan,
   );
 }
 
@@ -98,7 +101,8 @@ export function preserveWithin(
   kept: PreservedSubtree,
   root: SceneTreeElement,
 ): PreservedSubtree | undefined {
-  if (!kept.fields.has(root)) return undefined;
+  // A hidden plan holds no visible plan of what is below it.
+  if (kept.plannedHidden || !kept.fields.has(root)) return undefined;
   return readSubtree(
     committed,
     root,
@@ -122,6 +126,7 @@ function readSubtree(
   from: PlanSource,
   plannedAt: number | undefined,
   fonts: ReadonlyMap<SceneNodeRef, number> | undefined,
+  plannedHidden = false,
 ): PreservedSubtree | undefined {
   const walked = committed.walk;
   const rootId = root.props.layout?.id;
@@ -199,7 +204,20 @@ function readSubtree(
     plannedAt,
     hidden: false,
     hasMask: elements.some((element) => element.type === "maskGroup"),
+    ...(plannedHidden ? { plannedHidden, inner: preservedBelow(walked?.preserved, elements) } : {}),
   };
+}
+
+/** The kept plans of roots among `elements`: they still hold what a hidden screen was shown as. */
+function preservedBelow(
+  preserved: ReadonlyMap<SceneTreeElement, PreservedSubtree> | undefined,
+  elements: readonly SceneTreeElement[],
+): ReadonlyMap<SceneTreeElement, PreservedSubtree> | undefined {
+  if (!preserved?.size) return undefined;
+  const below = new Set(elements);
+  const found = new Map<SceneTreeElement, PreservedSubtree>();
+  for (const [root, plan] of preserved) if (below.has(root)) found.set(root, plan);
+  return found.size ? found : undefined;
 }
 
 /** Whether the font metrics the kept plan was made with are the current ones. */

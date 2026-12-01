@@ -40,7 +40,9 @@ export function dispatchNativeFocus(
     seen = new Set<NativePlacement>();
   let node: NativePlacement | undefined = target;
   while (node && !seen.has(node)) {
-    const binding = node.focusEvents;
+    // A parent that rendered again with the same props gave the node new handlers
+    // without a change to plan, so the node has the current ones.
+    const binding = node.node ? node.node.props.layout?.focusEvents : node.focusEvents;
     // Snapshot the committed handlers before capture starts. A reentrant commit
     // must not replace a callback on the currently dispatching ancestry.
     path.push({ placement: node, handlers: typeof binding === "function" ? binding() : binding });

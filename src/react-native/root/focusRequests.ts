@@ -640,6 +640,10 @@ export function createFocusRequests(context: FocusContext) {
     placementsChanged() {
       placementRevision++;
     },
+    /** A render changed no node, but what the table answers can still be different (a guide's destinations). */
+    renderSettled() {
+      engine?.commit();
+    },
     /** A guide's destinations or a node's focus links changed outside a commit. */
     topologyChanged() {
       engine?.topologyChanged();

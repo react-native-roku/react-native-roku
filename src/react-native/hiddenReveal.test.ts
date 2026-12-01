@@ -247,6 +247,7 @@ function mount() {
       sparse: fieldPlanStatistics.sparse - plans.sparse,
       revived: fieldPlanStatistics.revived - plans.revived,
       mismatched: fieldPlanStatistics.mismatched - plans.mismatched,
+      structuralEdits: fieldPlanStatistics.structuralEdits - plans.structuralEdits,
       writes: scene.operations.slice(writes).filter((op) => op.operation === "set").length,
       acquired: rasters.acquired - acquired,
     };
@@ -624,7 +625,8 @@ it("plans a kept screen in full when what was kept is the wrong size on screen",
     await f.render({ hidden: false, rows: 4 });
     await f.render({ hidden: true, rows: 4, title: true });
     const back = await f.cost({ hidden: false, rows: 4, zoom: 0.5 });
-    expect(back.mismatched).toBeGreaterThanOrEqual(1);
+    // Seen before it is tried: nothing of what was kept is applied.
+    expect(back.revived).toBe(0);
     expect(back.plans).toBeLessThanOrEqual(3);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, zoom: 0.5 }));
     // Kept again from the new plan: the next reveal costs nothing.
@@ -692,8 +694,9 @@ it("reveals a kept screen while one card changes, planning that card and not the
       costs.push(back);
       // The two cards that changed measure their two texts each; no other card does.
       expect(back.measures).toBeLessThanOrEqual(4);
-      // Every other card, however many, is applied as it was.
-      expect(back.revived).toBe(rows * 6 - 2);
+      // Every other card, however many, is applied as it was: each row that did not change
+      // as a whole, and the parts of the two cards that rendered again but changed nothing.
+      expect(back.revived).toBeGreaterThanOrEqual(rows - 1);
       expect(back.acquired).toBeLessThanOrEqual(2);
       expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 8 }));
     } finally {
@@ -736,7 +739,10 @@ it("moves the cards of a kept screen with a scroll, and plans none of them again
     // A structural change next to the rows, in the commit that scrolls them.
     const scrolled = await f.cost({ hidden: false, rows: 6, scroll: 240, badge: true });
     expect(scrolled.mismatched).toBe(0);
-    expect(scrolled.revived).toBeGreaterThanOrEqual(30);
+    // The badge that came is planned among the rows that moved with the scroll, as a commit that
+    // added something: the rows, which render again but are made of the same values, are not.
+    expect(scrolled.structuralEdits).toBe(1);
+    expect(scrolled.visited).toBeLessThanOrEqual(12);
     expect(scrolled.measures).toBe(0);
     expect(scrolled.acquired).toBe(0);
     const ids = ["h-card-0-0", "h-title-2-3", "h-card-5-5", "h-rows", "badge"];
@@ -756,3 +762,153 @@ it("moves the cards of a kept screen with a scroll, and plans none of them again
     f.dispose();
   }
 });
+
+it("keeps a screen that changed in the commit that hid it, from the next commit on", async () => {
+  const costs = [];
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows, focus: 1 });
+      // A card changes (its focus ring) in the commit that covers the screen.
+      await f.render({ hidden: true, rows, focus: 8, title: true });
+      // What changes elsewhere while it is covered does not plan it again.
+      const added = await f.cost({ hidden: true, rows, focus: 8, title: true, badge: true });
+      const removed = await f.cost({ hidden: true, rows, focus: 8, title: true });
+      costs.push({ added, removed });
+      for (const cost of [added, removed]) {
+        expect(cost.visited, `${rows} rows`).toBeLessThanOrEqual(12);
+        expect(cost.measures).toBe(0);
+        expect(cost.acquired).toBe(0);
+      }
+      // Shown again, it is what a fresh render gives.
+      await f.render({ hidden: false, rows, focus: 8 });
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 8 }));
+    } finally {
+      f.dispose();
+    }
+  }
+  // What it costs does not grow with the screen.
+  expect(costs[1].added.visited).toBe(costs[0].added.visited);
+  expect(costs[1].removed.visited).toBe(costs[0].removed.visited);
+});
+
+it("shows what a hidden plan was made for as a fresh render does, whatever changed meanwhile", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 4, focus: 1 });
+    await f.render({ hidden: true, rows: 4, focus: 8, title: true });
+    await f.render({ hidden: true, rows: 4, focus: 8, title: true, badge: true });
+    // The text, the structure and the size of the area change while it is covered.
+    await f.render({ hidden: true, rows: 4, focus: 8, title: true, badge: true, label: "Later" });
+    await f.render({ hidden: true, rows: 5, focus: 8, title: true, badge: true, label: "Later" });
+    await f.render({ hidden: false, rows: 5, focus: 9, badge: true, label: "Later" });
+    expect(visibleTree(f.scene)).toEqual(
+      await fresh({ hidden: false, rows: 5, focus: 9, badge: true, label: "Later" }),
+    );
+    // Hidden once more without any change, and shown at no cost.
+    await f.render({ hidden: true, rows: 5, focus: 9, badge: true, label: "Later", title: true });
+    const back = await f.cost({ hidden: false, rows: 5, focus: 9, badge: true, label: "Later" });
+    expect(back.measures).toBe(0);
+    expect(visibleTree(f.scene)).toEqual(
+      await fresh({ hidden: false, rows: 5, focus: 9, badge: true, label: "Later" }),
+    );
+  } finally {
+    f.dispose();
+  }
+});
+
+it("covers a screen with a page that comes and uncovers it as the page goes, planning neither screen in full", async () => {
+  const costs = [];
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows });
+      const nodes = f.scene.nodes.size;
+      // The page comes and the screen is hidden in one commit.
+      const covered = await f.cost({ hidden: true, rows, title: true });
+      expect(covered.structuralEdits).toBe(1);
+      expect(covered.mismatched).toBe(0);
+      expect(covered.measures).toBeLessThanOrEqual(rows * 6 * 3);
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: true, rows, title: true }));
+      // The page goes and the screen is shown again, unchanged.
+      const back = await f.cost({ hidden: false, rows });
+      expect(back.structuralEdits).toBe(1);
+      expect(back.revived).toBeGreaterThanOrEqual(1);
+      expect(back.measures).toBe(0);
+      expect(back.nodes).toBe(0);
+      expect(back.acquired).toBe(0);
+      expect(back.visited).toBeLessThan(nodes / 4);
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows }));
+      costs.push(back);
+    } finally {
+      f.dispose();
+    }
+  }
+  // Showing it costs the same whatever the size of the screen.
+  expect(costs[1].visited).toBe(costs[0].visited);
+});
+
+/** A small deterministic generator, so a failing seed can be replayed. */
+function seeded(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 12) }, (_, index) => index + 1))(
+  "equals a fresh render when a screen is hidden and shown among pages, rows and text that change (seed %i)",
+  async (seed) => {
+    const next = seeded(seed);
+    const f = mount();
+    try {
+      let props: AppProps = { hidden: false, rows: 3 };
+      await f.render(props);
+      for (let step = 0; step < 14; step++) {
+        const names: string[] = [];
+        for (let edit = next() < 0.3 ? 2 : 1; edit > 0; edit--) {
+          const pick = Math.floor(next() * 9);
+          if (pick === 0 || pick === 1) {
+            props = { ...props, hidden: !props.hidden };
+            names.push("hidden");
+          } else if (pick === 2) {
+            props = { ...props, title: !props.title };
+            names.push("title page");
+          } else if (pick === 3) {
+            props = { ...props, badge: !props.badge };
+            names.push("badge");
+          } else if (pick === 4) {
+            props = { ...props, rows: 3 + Math.floor(next() * 3) };
+            names.push("rows");
+          } else if (pick === 5) {
+            props = {
+              ...props,
+              label: ["Label", "Other", "A longer label"][Math.floor(next() * 3)],
+            };
+            names.push("label");
+          } else if (pick === 6) {
+            props = { ...props, focus: Math.floor(next() * 15) };
+            names.push("focus");
+          } else if (pick === 7) {
+            props = { ...props, scroll: [0, 120, 240][Math.floor(next() * 3)] };
+            names.push("scroll");
+          } else {
+            props = { ...props, width: [1920, 1500][Math.floor(next() * 2)] };
+            names.push("width");
+          }
+        }
+        await f.render(props);
+        expect(visibleTree(f.scene), `seed ${seed} step ${step}: ${names.join(", ")}`).toEqual(
+          await fresh(props),
+        );
+      }
+    } finally {
+      f.dispose();
+    }
+  },
+  60_000,
+);

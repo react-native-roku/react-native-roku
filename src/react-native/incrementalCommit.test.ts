@@ -43,6 +43,9 @@ async function expectMatchesFresh(f: Fixture, props: ScreenProps, step: string) 
   expectLeasesBalanced(f);
 }
 
+/** The limit of a test only ends a hang: each does a fixed amount of work, whatever the load. */
+const hangLimit = 600_000;
+
 const base = defaultScreen;
 const steps: ReadonlyArray<readonly [string, (props: ScreenProps) => ScreenProps]> = [
   ["focus card 1", (p) => ({ ...p, focused: 1 })],
@@ -84,48 +87,56 @@ const steps: ReadonlyArray<readonly [string, (props: ScreenProps) => ScreenProps
   ["focus card 0 with new text", (p) => ({ ...p, focused: 0, titles: { ...p.titles, 0: "Zero" } })],
 ];
 
-it("matches a fresh render after each kind of non-structural change", async () => {
-  const f = screenFixture();
-  try {
-    let props = base;
-    await f.render(props);
-    await expectMatchesFresh(f, props, "initial");
-    const sparse = fieldPlanStatistics.sparse;
-    for (const [name, change] of steps) {
-      props = change(props);
+it(
+  "matches a fresh render after each kind of non-structural change",
+  async () => {
+    const f = screenFixture();
+    try {
+      let props = base;
       await f.render(props);
-      await expectMatchesFresh(f, props, name);
-      // A full native refresh finds nothing the incremental commit left stale.
-      const incremental = f.snapshot();
-      f.root.refreshNative();
-      await f.root.whenCommitted();
-      expect(f.snapshot(), `${name} after a refresh`).toEqual(incremental);
-      expectLeasesBalanced(f);
+      await expectMatchesFresh(f, props, "initial");
+      const sparse = fieldPlanStatistics.sparse;
+      for (const [name, change] of steps) {
+        props = change(props);
+        await f.render(props);
+        await expectMatchesFresh(f, props, name);
+        // A full native refresh finds nothing the incremental commit left stale.
+        const incremental = f.snapshot();
+        f.root.refreshNative();
+        await f.root.whenCommitted();
+        expect(f.snapshot(), `${name} after a refresh`).toEqual(incremental);
+        expectLeasesBalanced(f);
+      }
+      expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(steps.length / 2);
+    } finally {
+      f.dispose();
     }
-    expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(steps.length / 2);
-  } finally {
-    f.dispose();
-  }
-  expect(f.rasters.live).toBe(0);
-  expect(f.rasters.doubleReleases).toBe(0);
-  expect(f.scene.nodes.size).toBe(1);
-});
+    expect(f.rasters.live).toBe(0);
+    expect(f.rasters.doubleReleases).toBe(0);
+    expect(f.scene.nodes.size).toBe(1);
+  },
+  hangLimit,
+);
 
-it("matches a fresh render when the same changes arrive without stable fonts", async () => {
-  const f = screenFixture({ stableFont: false });
-  try {
-    let props = base;
-    await f.render(props);
-    for (const [name, change] of steps) {
-      props = change(props);
+it(
+  "matches a fresh render when the same changes arrive without stable fonts",
+  async () => {
+    const f = screenFixture({ stableFont: false });
+    try {
+      let props = base;
       await f.render(props);
-      await expectMatchesFresh(f, props, name);
+      for (const [name, change] of steps) {
+        props = change(props);
+        await f.render(props);
+        await expectMatchesFresh(f, props, name);
+      }
+    } finally {
+      f.dispose();
     }
-  } finally {
-    f.dispose();
-  }
-  expect(f.rasters.live).toBe(0);
-});
+    expect(f.rasters.live).toBe(0);
+  },
+  hangLimit,
+);
 
 /** Small deterministic generator, so a failing seed can be replayed. */
 function random(seed: number) {
@@ -153,7 +164,9 @@ function mutate(props: ScreenProps, next: () => number): [string, ScreenProps] {
   const cards = props.lanes * props.perLane;
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)];
   const card = Math.floor(next() * cards);
-  switch (Math.floor(next() * 12)) {
+  // RNR_FUZZ_STRUCTURAL=0.6 makes most changes structural, for a longer search of them.
+  const structural = next() < Number(process.env.RNR_FUZZ_STRUCTURAL ?? 0);
+  switch (structural ? 10 : Math.floor(next() * 12)) {
     case 0:
       return [`focus ${card}`, { ...props, focused: card }];
     case 1:
@@ -186,18 +199,49 @@ function mutate(props: ScreenProps, next: () => number): [string, ScreenProps] {
         : next() < 0.3
           ? ["hero accent", { ...props, hero: { ...props.hero, accent: pick(words) } }]
           : ["radius", { ...props, radius: pick([6, 10, 14]) }];
-    default:
+    default: {
       // Structural changes keep the incremental path honest about falling back.
-      return next() < 0.5
-        ? ["glow", { ...props, glow: !props.glow }]
-        : [
-            `source ${card}`,
-            { ...props, sources: { ...props.sources, [card]: `s-${Math.floor(next() * 5)}.jpg` } },
+      const which = next();
+      if (which < 0.3) return ["glow", { ...props, glow: !props.glow }];
+      if (which < 0.6) {
+        // A lane that comes, moves, changes its tiles or its text, and goes.
+        const promo = props.promo;
+        const kind = Math.floor(next() * 4);
+        if (!promo || kind === 3)
+          return promo
+            ? ["promo gone", { ...props, promo: undefined }]
+            : [
+                "promo",
+                {
+                  ...props,
+                  promo: {
+                    at: Math.floor(next() * (props.lanes + 1)),
+                    tiles: 2 + Math.floor(next() * 5),
+                    title: pick(words),
+                  },
+                },
+              ];
+        if (kind === 0)
+          return [
+            "promo moves",
+            { ...props, promo: { ...promo, at: Math.floor(next() * (props.lanes + 1)) } },
           ];
+        if (kind === 1)
+          return [
+            "promo tiles",
+            { ...props, promo: { ...promo, tiles: 1 + Math.floor(next() * 6) } },
+          ];
+        return ["promo text", { ...props, promo: { ...promo, title: pick(words) } }];
+      }
+      return [
+        `source ${card}`,
+        { ...props, sources: { ...props.sources, [card]: `s-${Math.floor(next() * 5)}.jpg` } },
+      ];
+    }
   }
 }
 
-it.each([1, 2, 3, 4, 5, 6])(
+it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 12) }, (_, index) => index + 1))(
   "matches a fresh render across a random sequence of changes (seed %i)",
   async (seed) => {
     const next = random(seed);
@@ -226,5 +270,5 @@ it.each([1, 2, 3, 4, 5, 6])(
     expect(f.rasters.live).toBe(0);
     expect(f.rasters.doubleReleases).toBe(0);
   },
-  60_000,
+  hangLimit,
 );

@@ -15,6 +15,7 @@ import {
   type SceneValue,
 } from "../scene/sceneGraph.types";
 import type { NativeLayout } from "../react-native/nativeLayout";
+import { captureStyleOf, sameHostProps, type StyleCapture } from "./hostPropsEquality";
 
 export interface SceneElementProps {
   readonly children?: ReactNode;
@@ -30,6 +31,8 @@ export interface SceneTreeElement {
   readonly type: string;
   readonly props: SceneElementProps;
   readonly handle: SceneHandle;
+  /** The element it is a child of, if that is an element. */
+  readonly parent?: SceneTreeElement;
   readonly children: readonly (
     SceneTreeElement | { readonly kind: "text"; readonly text: string; readonly hidden: boolean }
   )[];
@@ -47,6 +50,8 @@ export interface SceneRootOptions {
   /** Layout owns line fields; the reconciler owns their native lifetime. */
   inlineTextLines?(node: SceneTreeElement): readonly SceneFields[];
   afterCommit?(tree: readonly SceneTreeElement[]): void;
+  /** A React commit changed nothing in the tree, so there was nothing to write. */
+  afterIdleCommit?(): void;
 }
 
 type PreparedFields = ReadonlyMap<SceneTreeElement, SceneFields>;
@@ -56,8 +61,22 @@ interface PreparedSceneRootOptions extends SceneRootOptions {
     tree: readonly SceneTreeElement[],
     reactCommit?: boolean,
     changes?: SceneChanges,
+    /** The commit before this one was never applied: `changes` include what it changed. */
+    unapplied?: boolean,
+    /** Elements that gained or lost children, and what was removed, since the last applied commit. */
+    structure?: SceneStructure,
   ): PreparedFields | Promise<PreparedFields>;
 }
+
+/** Counters for tests and host benchmarks: how the commits that were applied wrote the native tree. */
+export const sceneCommitStatistics = {
+  /** Commits that visited the whole native tree. */
+  full: 0,
+  /** Commits that wrote only the fields of the nodes they changed. */
+  stable: 0,
+  /** Commits that created and removed nodes and wrote only the fields of what changed. */
+  edited: 0,
+};
 
 const stableGeometry = new WeakMap<PreparedFields, Map<SceneTreeElement, SceneFields> | null>();
 const generatedFields = new WeakSet<SceneFields>();
@@ -107,6 +126,9 @@ interface ElementNode {
   readonly kind: "element";
   readonly type: string;
   props: SceneElementProps;
+  /** Copies of the styles as last accepted, to tell a new props object that changes nothing. */
+  styleCapture: StyleCapture;
+  radiusCapture: StyleCapture;
   readonly children: HostChild[];
   background?: ElementNode;
   readonly handle: SceneHandle;
@@ -115,6 +137,10 @@ interface ElementNode {
   /** Mutation stamp of the node's own props, and of its list of children. */
   touched: number;
   reshaped: number;
+  /** The latest stamp of any element below it, and how many elements are below it. */
+  below: number;
+  size: number;
+  parent?: ElementNode;
   appliedFields: SceneFields;
   appliedAuthoredFields?: SceneFields;
   appliedEvents?: SceneElementProps["events"];
@@ -130,7 +156,11 @@ interface RootState extends Parent {
   realized: Map<ElementNode, SceneNodeRef>;
   parents: Map<ElementNode, SceneNodeRef>;
   orders: Map<SceneNodeRef, SceneNodeRef[]>;
-  commit(reactCommit?: boolean, changes?: SceneChanges): void;
+  commit(reactCommit?: boolean, changes?: SceneChanges, structure?: SceneStructure): void;
+  /** Whether no native error is waiting to be cleared by the next commit. */
+  settled(): boolean;
+  /** A commit that changed nothing: there is nothing to lay out or write. */
+  idle(): void;
   error: Error | null;
   errorGeneration: number;
   errorKind: "native" | "react" | null;
@@ -342,18 +372,64 @@ function sameScalarFieldInputs(fields: SceneFields, applied: SceneFields): boole
 
 const textParents = new WeakMap<TextNode, ElementNode | RootState>();
 // React performs the mutation phase synchronously between these two commit hooks.
-let mutations: { structural: boolean; nodes: Set<SceneTreeElement> } | undefined;
+let mutations:
+  | {
+      structural: boolean;
+      nodes: Set<SceneTreeElement>;
+      /** Elements that gained or lost children, when that is all that changed in structure. */
+      edited: Set<ElementNode>;
+      /** Elements that were removed from their parent. */
+      removed: Set<ElementNode>;
+    }
+  | undefined;
 
 function noteStructureChange(): void {
   if (mutations) mutations.structural = true;
 }
 
+/**
+ * What a commit changed in structure that a native root can plan and write from
+ * what changed: an element got a new child, or lost one. A parent that was moved,
+ * hidden, or is not an element is no such change.
+ */
+export interface SceneStructure {
+  readonly edited: ReadonlySet<SceneTreeElement>;
+  readonly removed: ReadonlySet<SceneTreeElement>;
+}
+
 // Every change to a host element's props or children takes the next stamp, so a
 // planner can tell that a subtree is as it was when it last planned it.
 let mutationStamp = 0;
+
+/** Note a mutation of `node` on every element above it, so a subtree's state is read in one step. */
+function stampAbove(node: ElementNode, stamp: number): void {
+  for (let above = node.parent; above; above = above.parent) above.below = stamp;
+}
+function touch(node: ElementNode): void {
+  node.touched = ++mutationStamp;
+  stampAbove(node, mutationStamp);
+}
 function reshape(parent: unknown): void {
   const node = parent as Partial<ElementNode>;
-  if (node.kind === "element") node.reshaped = ++mutationStamp;
+  if (node.kind !== "element") return;
+  node.reshaped = ++mutationStamp;
+  stampAbove(node as ElementNode, mutationStamp);
+}
+/** Count `delta` more elements below `node` and everything above it. */
+function resize(node: ElementNode | undefined, delta: number): void {
+  for (let at = node; at; at = at.parent) at.size += delta;
+}
+function adopt(parent: ElementNode | RootState, child: HostChild): void {
+  if (child.kind !== "element" || child.parent === parent) return;
+  if (child.parent) resize(child.parent, -(1 + child.size));
+  const owner = "kind" in parent ? (parent as ElementNode) : undefined;
+  child.parent = owner;
+  resize(owner, 1 + child.size);
+}
+function release(parent: ElementNode | RootState, child: HostChild): void {
+  if (child.kind !== "element" || child.parent !== parent) return;
+  resize(child.parent, -(1 + child.size));
+  child.parent = undefined;
 }
 
 /** The stamp of the latest mutation of any host element. */
@@ -376,17 +452,10 @@ export function subtreeUnchangedSince(root: SceneTreeElement, stamp: number, sel
  * mutated since `stamp` (see {@link subtreeUnchangedSince}), otherwise -1.
  */
 export function unchangedSubtreeSize(root: SceneTreeElement, stamp: number, self = true): number {
-  let count = 0;
-  const walk = (node: ElementNode, own: boolean): boolean => {
-    if ((own && node.touched > stamp) || node.reshaped > stamp) return false;
-    for (const child of node.children)
-      if (child.kind === "element") {
-        count++;
-        if (!walk(child, true)) return false;
-      }
-    return true;
-  };
-  return walk(root as unknown as ElementNode, self) ? count : -1;
+  const node = root as unknown as ElementNode;
+  return (self && node.touched > stamp) || node.reshaped > stamp || node.below > stamp
+    ? -1
+    : node.size;
 }
 
 function insert(parent: ElementNode | RootState, child: HostChild, before?: HostChild): void {
@@ -398,15 +467,27 @@ function insert(parent: ElementNode | RootState, child: HostChild, before?: Host
     throw new RokuHostError("TREE_ANCHOR", "React requested an absent insertion anchor");
   parent.children.splice(index, 0, child);
   if (child.kind === "text") textParents.set(child, parent);
+  adopt(parent, child);
   reshape(parent);
 }
+
+const isElement = (parent: Parent | RootState): parent is ElementNode =>
+  (parent as Partial<ElementNode>).kind === "element";
 
 function insertCommitted(
   parent: ElementNode | RootState,
   child: HostChild,
   before?: HostChild,
 ): void {
-  noteStructureChange();
+  if (
+    mutations &&
+    child.kind === "element" &&
+    isElement(parent) &&
+    child.parent === undefined &&
+    child.ref === null
+  )
+    mutations.edited.add(parent);
+  else noteStructureChange();
   insert(parent, child, before);
 }
 
@@ -416,8 +497,12 @@ function remove(parent: Parent, child: HostChild): void {
     throw new RokuHostError("TREE_PARENT", "React requested removal from an unrelated parent");
   parent.children.splice(index, 1);
   if (child.kind === "text" && textParents.get(child) === parent) textParents.delete(child);
+  release(parent as ElementNode | RootState, child);
   reshape(parent);
-  noteStructureChange();
+  if (mutations && child.kind === "element" && isElement(parent)) {
+    mutations.edited.add(parent);
+    mutations.removed.add(child);
+  } else noteStructureChange();
 }
 
 /** The early-written fields a commit must leave alone while the preview holds. */
@@ -534,18 +619,55 @@ export function hasGeneratedSceneFields(node: SceneTreeElement): boolean {
   );
 }
 
+/**
+ * Whether the element and everything below it is paint that follows its
+ * parent's rectangle (a background, a border side, a surface, a resource): it
+ * takes no part in layout and has no placement of its own, so adding or
+ * removing it changes only its own fields.
+ */
+export function isPaintSubtree(node: SceneTreeElement): boolean {
+  const layout = node.props.layout;
+  if (
+    !layout ||
+    layout.id !== undefined ||
+    layout.accessibility ||
+    layout.focusable !== undefined ||
+    layout.paintWrapper ||
+    !(layout.decoration || layout.resource)
+  )
+    return false;
+  return node.children.every((child) => child.kind === "element" && isPaintSubtree(child));
+}
+
+/** The elements of the subtrees, parents first. */
+export function subtreeElements(roots: Iterable<SceneTreeElement>): SceneTreeElement[] {
+  const found: SceneTreeElement[] = [];
+  const seen = new Set<SceneTreeElement>();
+  const collect = (node: SceneTreeElement) => {
+    if (seen.has(node)) return;
+    seen.add(node);
+    found.push(node);
+    for (const child of node.children) if (child.kind === "element") collect(child);
+  };
+  for (const root of roots) collect(root);
+  return found;
+}
+
 function commitStableFields(
   root: RootState,
   previous: PreparedFields,
   prepared: PreparedFields,
   changes: SceneChanges,
   sparse: boolean,
+  /** Elements this commit made, written with their whole tree, and how many it added net. */
+  made?: { readonly nodes: ReadonlySet<ElementNode>; readonly delta: number },
 ): boolean {
-  if ((sparse ? previous : prepared).size !== root.realized.size) return false;
+  if ((sparse ? previous : prepared).size + (made?.delta ?? 0) !== root.realized.size) return false;
   const affected: ElementNode[] = [];
   // Full commits retain nodes in native sibling order. Keep that write order
   // without allocating nodes, sorting siblings or rebuilding the ownership maps.
   for (const node of root.realized.keys()) {
+    if (made?.nodes.has(node)) continue;
     const previewed = root.focusPresentation?.nodes.has(node);
     const changed = prepared.get(node);
     if (sparse && !changed && !previewed && !changes.has(node)) continue;
@@ -610,6 +732,185 @@ function commitStableFields(
       }
     });
   return true;
+}
+
+/** Put a parent's native children in `order`, moving as few as it takes. */
+function reorderNative(
+  port: SceneGraphPort,
+  parentRef: SceneNodeRef,
+  order: readonly SceneNodeRef[],
+  previous: readonly SceneNodeRef[] | undefined,
+): void {
+  if (
+    previous &&
+    previous.length === order.length &&
+    !previous.some((ref, index) => ref !== order[index])
+  )
+    return;
+  const desired = new Set(order),
+    working = previous?.filter((ref) => desired.has(ref)) ?? [];
+  let before: SceneNodeRef | undefined;
+  for (let index = order.length - 1; index >= 0; index--) {
+    const ref = order[index],
+      current = working.indexOf(ref);
+    if (current < 0 || working[current + 1] !== before) {
+      port.insert(parentRef, ref, before);
+      if (current >= 0) working.splice(current, 1);
+      const position = before ? working.indexOf(before) : working.length;
+      working.splice(position, 0, ref);
+    }
+    before = ref;
+  }
+}
+
+/** The element children of a parent in native order: by zIndex, then as authored. */
+function nativeChildren(parent: Parent): ElementNode[] {
+  return parent.children
+    .filter((child): child is ElementNode => child.kind === "element")
+    .map((node, index) => ({ node, index, z: Number(node.props.layout?.style?.zIndex ?? 0) }))
+    .sort((a, b) => a.z - b.z || a.index - b.index)
+    .map((entry) => entry.node);
+}
+
+/** Whether the element is part of the mounted tree. */
+function attached(root: RootState, node: ElementNode): boolean {
+  let top = node;
+  while (top.parent) top = top.parent;
+  return root.children.includes(top);
+}
+
+/** Text draws its own runs: what is below it has no native nodes of its own. */
+const drawsItsOwnText = (node: ElementNode) =>
+  node.type === "label" ||
+  node.type === "multiStyleLabel" ||
+  node.type === "inlineText" ||
+  !!node.props.layout?.textRaster;
+
+/** The elements of a subtree that have a native node, parents first. */
+function nativeSubtree(node: ElementNode): ElementNode[] {
+  const found = [node];
+  if (!drawsItsOwnText(node))
+    for (const child of node.children)
+      if (child.kind === "element") found.push(...nativeSubtree(child));
+  return found;
+}
+
+/**
+ * Write a commit that only added and removed paint (a background, a border, an
+ * image) below elements that stay: create and place what is new, remove what
+ * left, and leave every other node alone. Returns the elements that left, or
+ * undefined, having written nothing, when the commit is more than that.
+ */
+function commitEdits(
+  root: RootState,
+  prepared: ReadonlyMap<SceneTreeElement, SceneFields>,
+  structure: SceneStructure,
+  inlineTextLines: SceneRootOptions["inlineTextLines"],
+): { gone: ElementNode[]; made: Set<ElementNode> } | undefined {
+  const { port } = root;
+  const edited = [...structure.edited].filter((node) =>
+    attached(root, node as ElementNode),
+  ) as ElementNode[];
+  const made = new Set<ElementNode>();
+  const inserted: ElementNode[] = [];
+  const editedSet = new Set(edited);
+  for (const parent of edited) {
+    if (!root.realized.has(parent)) {
+      // It came in a commit still in flight, below something that is created with it.
+      let top = parent;
+      while (top.parent && !root.realized.has(top.parent)) top = top.parent;
+      if (top.parent && editedSet.has(top.parent)) continue;
+      return undefined;
+    }
+    for (const child of parent.children) {
+      if (child.kind !== "element" || root.realized.has(child)) continue;
+      inserted.push(child);
+      for (const node of nativeSubtree(child)) {
+        if (!prepared.has(node)) return undefined;
+        made.add(node);
+      }
+    }
+  }
+  const gone: ElementNode[] = [];
+  for (const removed of structure.removed as ReadonlySet<ElementNode>) {
+    if (removed.parent !== undefined) return undefined;
+    if (!root.realized.has(removed)) continue;
+    for (const node of nativeSubtree(removed)) if (root.realized.has(node)) gone.push(node);
+  }
+  const roots = new Set(structure.removed as ReadonlySet<ElementNode>);
+  port.batch(() => {
+    for (const node of gone) {
+      const ref = root.realized.get(node);
+      if (ref && (node.type === "video" || node.type === "audio")) port.set(ref, "control", "stop");
+    }
+    for (const node of gone) {
+      for (const unsubscribe of node.subscriptions.values()) unsubscribe();
+      node.subscriptions.clear();
+    }
+    for (const node of gone) {
+      const ref = root.realized.get(node)!;
+      if (roots.has(node)) {
+        const parentRef = root.parents.get(node)!;
+        port.remove(parentRef, ref);
+      }
+      root.realized.delete(node);
+      root.parents.delete(node);
+      root.orders.delete(ref);
+      node.ref = null;
+      node.inlineLines = [];
+    }
+    // Fields can refer to nodes below, so all of them exist before any is written.
+    const create = (node: ElementNode) => {
+      node.ref ??= port.create(node.type === "inlineText" ? "group" : node.type);
+      if (!drawsItsOwnText(node))
+        for (const child of node.children) if (child.kind === "element") create(child);
+    };
+    const attach = (node: ElementNode, parentRef: SceneNodeRef) => {
+      const ref = node.ref!;
+      root.realized.set(node, ref);
+      root.parents.set(node, parentRef);
+      const fields = updateFields(root, node, ref, prepared.get(node));
+      if (node.type === "inlineText") {
+        // The lines of a paragraph are nodes of their own, made from its layout.
+        const lines = inlineTextLines?.(node);
+        if (!lines)
+          throw new RokuHostError(
+            "C04_INLINE_LAYOUT",
+            "Inline paragraphs require measured native lines",
+          );
+        node.inlineLines = lines.map((lineFields) => {
+          const line = { ref: port.create("multiStyleLabel"), fields: lineFields };
+          for (const [name, value] of Object.entries(lineFields)) port.set(line.ref, name, value);
+          port.insert(ref, line.ref);
+          return line;
+        });
+        root.orders.set(
+          ref,
+          node.inlineLines.map((line) => line.ref),
+        );
+      } else {
+        const children = drawsItsOwnText(node) ? [] : nativeChildren(node);
+        for (const child of children) attach(child, ref);
+        const order = children.map((child) => child.ref!);
+        root.orders.set(ref, order);
+        reorderNative(port, ref, order, undefined);
+      }
+      applyActivationFields(port, node, ref, fields);
+    };
+    for (const parent of edited) {
+      // Created with what it is below.
+      if (!root.realized.has(parent)) continue;
+      const parentRef = root.realized.get(parent)!;
+      const children = nativeChildren(parent);
+      for (const child of children) if (!root.realized.has(child)) create(child);
+      for (const child of children) if (!root.realized.has(child)) attach(child, parentRef);
+      const order = children.map((child) => child.ref!);
+      const previous = root.orders.get(parentRef);
+      root.orders.set(parentRef, order);
+      reorderNative(port, parentRef, order, previous);
+    }
+  });
+  return { gone, made };
 }
 
 function commitTree(
@@ -711,27 +1012,7 @@ function commitTree(
       // Reparent/reorder live nodes before removing obsolete ancestors.
       const order = children.map((child) => child.ref!);
       orders.set(parentRef, order);
-      const previous = root.orders.get(parentRef);
-      if (
-        !previous ||
-        previous.length !== order.length ||
-        previous.some((ref, index) => ref !== order[index])
-      ) {
-        const desired = new Set(order),
-          working = previous?.filter((ref) => desired.has(ref)) ?? [];
-        let before: SceneNodeRef | undefined;
-        for (let index = order.length - 1; index >= 0; index--) {
-          const ref = order[index],
-            current = working.indexOf(ref);
-          if (current < 0 || working[current + 1] !== before) {
-            port.insert(parentRef, ref, before);
-            if (current >= 0) working.splice(current, 1);
-            const position = before ? working.indexOf(before) : working.length;
-            working.splice(position, 0, ref);
-          }
-          before = ref;
-        }
-      }
+      reorderNative(port, parentRef, order, root.orders.get(parentRef));
     };
     visit(root, port.root);
     const liveRefs = new Set(realized.values());
@@ -785,11 +1066,15 @@ function sceneNode(type: string, props: SceneElementProps): ElementNode {
     kind: "element",
     type,
     props,
+    styleCapture: captureStyleOf(props.layout?.style),
+    radiusCapture: captureStyleOf(props.layout?.radiusStyle),
     children: [],
     ref: null,
     hidden: false,
     touched: ++mutationStamp,
     reshaped: mutationStamp,
+    below: 0,
+    size: 0,
     appliedFields: {},
     inlineLines: [],
     subscriptions: new Map(),
@@ -808,7 +1093,7 @@ function updateBackground(node: ElementNode, fields: SceneFields | undefined): v
   if (fields && background) {
     if (background.props.fields !== fields) {
       background.props = { fields, layout: plainBackgroundLayout };
-      background.touched = ++mutationStamp;
+      touch(background);
       mutations?.nodes.add(background);
     }
     return;
@@ -817,8 +1102,9 @@ function updateBackground(node: ElementNode, fields: SceneFields | undefined): v
     const background = sceneNode("rectangle", { fields, layout: plainBackgroundLayout });
     node.background = background;
     node.children.unshift(background);
+    adopt(node, background);
     reshape(node);
-    noteStructureChange();
+    if (mutations) mutations.edited.add(node);
   } else if (background) {
     node.background = undefined;
     remove(node, background);
@@ -848,13 +1134,31 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   getPublicInstance: (instance) =>
     instance.kind === "element" ? instance.handle : { nativeRef: null },
   prepareForCommit: () => {
-    mutations = { structural: false, nodes: new Set() };
+    mutations = { structural: false, nodes: new Set(), edited: new Set(), removed: new Set() };
     return null;
   },
   resetAfterCommit(root) {
     const changes = mutations;
     mutations = undefined;
-    root.commit(true, changes?.structural === false ? changes.nodes : undefined);
+    // A commit that changed nothing (every update had the values its node had) has
+    // nothing to lay out or write. The one before it, still in flight or failed, is left as it is.
+    if (
+      changes &&
+      !changes.structural &&
+      changes.nodes.size === 0 &&
+      changes.edited.size === 0 &&
+      root.settled()
+    ) {
+      root.idle();
+      return;
+    }
+    root.commit(
+      true,
+      changes?.structural === false ? changes.nodes : undefined,
+      changes?.structural === false && changes.edited.size
+        ? { edited: changes.edited, removed: changes.removed }
+        : undefined,
+    );
   },
   preparePortalMount: () => undefined,
   scheduleTimeout: setTimeout,
@@ -883,6 +1187,7 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   removeChildFromContainer: remove,
   resetTextContent: (node) => {
     noteStructureChange();
+    for (const child of [...node.children]) release(node, child);
     reshape(node);
     node.children.length = 0;
   },
@@ -897,14 +1202,27 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
     node.text = text;
   },
   commitUpdate: (node, _type, _previous, props) => {
+    // A parent that rendered again built these props from the same values (a new
+    // style object, a new inline callback). The node keeps the new handlers, and
+    // nothing is laid out, planned or written for it.
+    if (
+      sameHostProps(node.props, props, node.styleCapture, node.radiusCapture, (fields) =>
+        generatedFields.has(fields),
+      )
+    ) {
+      node.props = props;
+      return;
+    }
+    node.styleCapture = captureStyleOf(props.layout?.style);
+    node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
     mutations?.nodes.add(node);
-    node.touched = ++mutationStamp;
+    touch(node);
     if (node.background || props.backgroundFields) updateBackground(node, props.backgroundFields);
     node.props = props;
   },
   hideInstance: (node) => {
     noteStructureChange();
-    node.touched = ++mutationStamp;
+    touch(node);
     node.hidden = true;
   },
   hideTextInstance: (node) => {
@@ -914,7 +1232,7 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   },
   unhideInstance: (node) => {
     noteStructureChange();
-    node.touched = ++mutationStamp;
+    touch(node);
     node.hidden = false;
   },
   unhideTextInstance: (node) => {
@@ -1003,6 +1321,16 @@ export function createPreparedSceneRoot(
   let syncDepth = 0;
   let committedGeneration = -1;
   let committedFields: PreparedFields | undefined;
+  // What every React commit since the last applied one changed. A commit that
+  // arrives while the one before it is still in flight replaces it, so it has
+  // to bring what that one changed along; undefined when that is not known.
+  let sinceApplied:
+    | {
+        nodes: Set<SceneTreeElement>;
+        edited: Set<SceneTreeElement>;
+        removed: Set<SceneTreeElement>;
+      }
+    | undefined;
   const state: RootState = {
     port,
     children: [],
@@ -1014,21 +1342,60 @@ export function createPreparedSceneRoot(
     errorKind: null,
     generation: 0,
     pending: Promise.resolve(),
-    commit(reactCommit = false, changes) {
+    settled: () => !state.error && state.errorKind === null,
+    idle: () => options.afterIdleCommit?.(),
+    commit(reactCommit = false, changes, structure) {
       const generation = ++state.generation;
+      const followsApplied = committedGeneration === generation - 1;
+      if (!changes || state.error || (!followsApplied && !sinceApplied)) sinceApplied = undefined;
+      else {
+        const before = followsApplied ? undefined : sinceApplied;
+        sinceApplied = {
+          nodes: new Set([...(before?.nodes ?? []), ...changes]),
+          edited: new Set([...(before?.edited ?? []), ...(structure?.edited ?? [])]),
+          removed: new Set([...(before?.removed ?? []), ...(structure?.removed ?? [])]),
+        };
+      }
+      const settledChanges = sinceApplied?.nodes;
+      const settledStructure = sinceApplied?.edited.size ? sinceApplied : undefined;
       const tree = state.children.filter((child): child is ElementNode => child.kind === "element");
       const apply = (fields: ReadonlyMap<SceneTreeElement, SceneFields>) => {
         if (generation !== state.generation) return;
         const preview = state.focusPresentation;
         const base = stableGeometry.get(fields);
+        // What left the tree has no fields to keep.
+        const gone = settledStructure ? subtreeElements(settledStructure.removed) : [];
+        if (base) for (const node of gone) base.delete(node);
+        let written = false;
         if (
-          !changes ||
-          !committedFields ||
-          committedGeneration !== generation - 1 ||
-          !stableGeometry.has(fields) ||
-          (base != null && base !== committedFields) ||
-          !commitStableFields(state, committedFields, fields, changes, base != null)
+          settledChanges &&
+          committedFields &&
+          stableGeometry.has(fields) &&
+          (base == null || base === committedFields)
         ) {
+          if (settledStructure) {
+            const edits = base
+              ? commitEdits(state, fields, settledStructure, options.inlineTextLines)
+              : undefined;
+            written =
+              !!edits &&
+              commitStableFields(state, committedFields, fields, settledChanges, true, {
+                nodes: edits.made,
+                // What went is no longer among the committed fields.
+                delta: edits.made.size,
+              });
+          } else
+            written = commitStableFields(
+              state,
+              committedFields,
+              fields,
+              settledChanges,
+              base != null,
+            );
+        }
+        if (written) sceneCommitStatistics[settledStructure ? "edited" : "stable"]++;
+        else {
+          sceneCommitStatistics.full++;
           const complete = base ? new Map(base) : undefined;
           if (complete) for (const [node, next] of fields) complete.set(node, next);
           commitTree(state, complete ?? fields, options.inlineTextLines, keptSubtrees.get(fields));
@@ -1047,6 +1414,7 @@ export function createPreparedSceneRoot(
         }
         options.afterCommit?.(tree);
         committedGeneration = generation;
+        sinceApplied = undefined;
         committedFields = base ?? fields;
         if (
           !retiring &&
@@ -1069,9 +1437,14 @@ export function createPreparedSceneRoot(
         throw failure;
       };
       try {
-        const settledChanges =
-          committedGeneration === generation - 1 && !state.error ? changes : undefined;
-        const prepared = options.prepareFields?.(tree, reactCommit, settledChanges) ?? new Map();
+        const prepared =
+          options.prepareFields?.(
+            tree,
+            reactCommit,
+            settledChanges,
+            !followsApplied,
+            settledStructure,
+          ) ?? new Map();
         if (prepared instanceof Promise) state.pending = prepared.then(apply).catch(fail);
         else {
           apply(prepared);

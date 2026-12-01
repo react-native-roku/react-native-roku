@@ -38,6 +38,16 @@ export interface ScreenProps {
   readonly glow: boolean;
   /** Radius of every card's rounded corners. */
   readonly radius?: number;
+  /** Told each lane's rectangle, as the lanes report their layout. */
+  readonly onLaneLayout?: (lane: number, layout: { x: number; y: number }) => void;
+  /** A lane of plain tiles that comes among the others, before the lane at `at`. */
+  readonly promo?: {
+    readonly at: number;
+    readonly tiles: number;
+    readonly title: string;
+    /** A new number mounts the lane again, with the same identities. */
+    readonly remount?: number;
+  };
 }
 
 const heroId = "hero";
@@ -72,9 +82,79 @@ export function Screen(props: ScreenProps): ReactNode {
           key: lane,
           nativeID: `lane-${lane}`,
           scrollTranslation: [props.scroll?.[lane] ?? 0, 0],
+          ...(props.onLaneLayout
+            ? {
+                onLayout: (event: unknown) =>
+                  props.onLaneLayout!(
+                    lane,
+                    (event as { nativeEvent: { layout: { x: number; y: number } } }).nativeEvent
+                      .layout,
+                  ),
+              }
+            : {}),
           style: { flexDirection: "row", height: 280, marginBottom: 12 },
         },
         ...cards,
+      ),
+    );
+  }
+  if (props.promo) {
+    const { at, tiles, title, remount = 0 } = props.promo;
+    lanes.splice(
+      Math.min(at, lanes.length),
+      0,
+      h(
+        View,
+        {
+          key: `promo-${remount}`,
+          nativeID: "promo-lane",
+          style: {
+            flexDirection: "row",
+            height: 120,
+            marginBottom: 12,
+            backgroundColor: "#202030",
+          },
+        },
+        ...Array.from({ length: tiles }, (_, tile) =>
+          h(
+            View,
+            {
+              key: tile,
+              nativeID: `promo-${tile}`,
+              style: {
+                width: 160,
+                height: 100,
+                marginRight: 8,
+                borderRadius: 6,
+                backgroundColor: "#334455",
+              },
+            },
+            h(Image, {
+              nativeID: `promo-image-${tile}`,
+              source: { uri: `https://images.example/promo-${tile}.jpg` },
+              style: { width: 120, height: 50, borderRadius: 6 },
+            }),
+            h(
+              Text,
+              {
+                nativeID: `promo-title-${tile}`,
+                numberOfLines: 1,
+                style: { width: 140, color: "#ffffff", letterSpacing: tile % 2 ? 1 : 0 },
+              },
+              `${title} ${tile}`,
+            ),
+            // A paragraph of runs in different styles, which is written as lines of its own.
+            tile === 0
+              ? h(
+                  Text,
+                  { nativeID: "promo-paragraph", style: { width: 140 } },
+                  "About ",
+                  h(Text, { style: { fontStyle: "italic" } }, title),
+                  " the show",
+                )
+              : null,
+          ),
+        ),
       ),
     );
   }
@@ -241,7 +321,9 @@ export function recordingRasters(deferred = false) {
   const releases = { count: 0, double: 0 };
   /** Texts whose bitmap cannot be drawn. */
   const failing = new Set<string>();
+  const requested: string[] = [];
   const lease = (key: string, width: number, height: number, inset = 0): TextRasterLease => {
+    requested.push(key);
     const uri = `fixture:/${key}#${++sequence}`;
     const state = { released: false, key };
     leases.set(uri, state);
@@ -290,6 +372,10 @@ export function recordingRasters(deferred = false) {
     },
     get acquired() {
       return sequence;
+    },
+    /** What each lease was for, in the order they were asked for. */
+    get requested(): readonly string[] {
+      return requested;
     },
     get released() {
       return releases.count;
@@ -378,10 +464,15 @@ export function screenFixture(
         const placement = host?.placement(id);
         if (!placement) return { id };
         const { local, global, focusable, accessibilityLabel, visible, parentID } = placement;
+        // Bounds moved from where they were differ from those made afresh by rounding errors.
+        const rounded = (rect: typeof local) =>
+          Object.fromEntries(
+            Object.entries(rect).map(([key, value]) => [key, Math.round(value * 1e5) / 1e5]),
+          ) as unknown as typeof local;
         return {
           id,
-          local,
-          global,
+          local: rounded(local),
+          global: rounded(global),
           focusable,
           accessibilityLabel,
           visible,
@@ -441,6 +532,11 @@ export function screenIds(props: ScreenProps): string[] {
     "glow",
   ];
   for (let lane = 0; lane < props.lanes; lane++) ids.push(`lane-${lane}`);
+  if (props.promo) {
+    ids.push("promo-lane", "promo-paragraph");
+    for (let tile = 0; tile < props.promo.tiles; tile++)
+      ids.push(`promo-${tile}`, `promo-image-${tile}`, `promo-title-${tile}`);
+  }
   for (let index = 0; index < props.lanes * props.perLane; index++)
     ids.push(`card-${index}`, `poster-${index}`, `title-${index}`, `label-${index}`);
   return ids;

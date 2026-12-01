@@ -193,8 +193,11 @@ function deliverLayouts(
   root.runSync(() => {
     for (const { id, rect, callback } of due) {
       if (!current()) return;
-      deliveredLayouts.set(id, committed.placements.get(id)!);
-      callback({
+      const placement = committed.placements.get(id)!;
+      deliveredLayouts.set(id, placement);
+      // The node's callback is the current one, though the plan may be older.
+      const latest = placement.node?.props.layout?.onLayout;
+      (typeof latest === "function" ? (latest as (event: unknown) => void) : callback)({
         nativeEvent: {
           layout: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
         },
