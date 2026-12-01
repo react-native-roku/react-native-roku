@@ -89,7 +89,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-Totals: 125 KEEP, 59 DEGRADE and 18 MIXED, 202 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+Totals: 123 KEEP, 61 DEGRADE and 18 MIXED, 202 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -111,7 +111,7 @@ Totals: 125 KEEP, 59 DEGRADE and 18 MIXED, 202 codes. Counts include a few codes
 | ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C03_LAYOUT_TREE`      | KEEP     | A disposed or duplicated layout node is a programmer error.                                                                                                                                   |
 | `C03_LAYOUT_VALUE`     | KEEP     | Layout values Yoga rejects (`auto` where it is not allowed, non-finite sizes, unimplemented values). `src/layout/flexLayout.ts` is being changed by another agent; revisit after that merges. |
-| `C03_GAP`              | KEEP     | Negative gap; in `flexLayout.ts` (deferred with C03_LAYOUT_VALUE). Yoga treats it as 0, so this is a candidate to degrade.                                                                    |
+| `C03_GAP`              | DEGRADE  | A negative `gap`, `rowGap` or `columnGap` is treated as 0, as Yoga does.                                                                                                                      |
 | `C03_TEXT_CHILDREN`    | KEEP     | Measured text that also owns layout children has two owners for its size; a programmer error in the renderer's own tree.                                                                      |
 | `C03_SAFE_AREA`        | KEEP     | Negative or non-numeric insets are invalid arguments.                                                                                                                                         |
 | `C03_TRANSFORM`        | DEGRADE  | An operation Roku cannot draw (`rotateX`, `skew`, `matrix`, `perspective`, non-finite numbers), a malformed entry or a string transform is skipped; the other operations still apply.         |
@@ -200,7 +200,7 @@ Totals: 125 KEEP, 59 DEGRADE and 18 MIXED, 202 codes. Counts include a few codes
 | `C04_RASTER_PATH`      | KEEP     | Internal: invalid temporary raster path.                                                        |
 | `C04_RASTER_PIXELS`    | KEEP     | Corrupt or mismatched native bitmap data.                                                       |
 | `C04_RASTER_PROTOCOL`  | KEEP     | Native components built for another package version; rebuild.                                   |
-| `C04_RASTER_SIZE`      | KEEP     | A text raster over 2048 px; owner may want a scaled fallback.                                   |
+| `C04_RASTER_SIZE`      | DEGRADE  | A text raster over 2048 px is drawn from a smaller bitmap (softer text) instead of throwing.    |
 | `C04_RASTER_TIMEOUT`   | KEEP     | The native raster operation timed out: a device failure.                                        |
 
 ### Lists and scrolling
