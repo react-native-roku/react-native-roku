@@ -7,6 +7,7 @@ const { appPlatformFileOrder, resolveRokuRelative } = require("./resolution.mjs"
 const { nativewindLeaf } = require("./nativewind.mjs");
 const { reactNavigationLeaf } = require("./reactNavigation.mjs");
 const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
+const { reactResolver } = require("./rendererReact.mjs");
 const { appModules } = require("./appModules.mjs");
 const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
@@ -26,6 +27,7 @@ exports.withRoku = function withRoku(
 ) {
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  const resolveReact = reactResolver(root);
   const fileOrder = appPlatformFileOrder(root);
   const spatialLab = hasSpatialLab(root);
   const previous = config.resolver?.resolveRequest;
@@ -72,7 +74,7 @@ exports.withRoku = function withRoku(
           if (name === "react" || name.startsWith("react/"))
             return {
               type: "sourceFile",
-              filePath: nativeRequire.resolve(name),
+              filePath: resolveReact(name),
             };
           const privateAdapter = name.startsWith("react-native/") && resolvePrivateImport(name);
           if (privateAdapter) return { type: "sourceFile", filePath: privateAdapter };

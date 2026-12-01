@@ -83,6 +83,9 @@ importers:
       react-reconciler:
         specifier: 0.33.0
         version: 0.33.0(react@19.2.8)
+      rnr-renderer-react:
+        specifier: npm:react@19.2.8
+        version: react@19.2.8
       scheduler:
         specifier: 0.27.0
         version: 0.27.0

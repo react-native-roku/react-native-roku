@@ -3,6 +3,7 @@
   "displayName": "Tic Tac Toe",
   "entry": "expo-router/entry",
   "labFocus": "native",
+  "rendererReact": true,
   "fonts": {
     "defaultFamily": "Inter",
     "assets": {

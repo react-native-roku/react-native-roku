@@ -25,6 +25,8 @@ export interface RokuProjectConfig {
    * Defaults to true; set false to opt out. Metro apps use their Babel config.
    */
   reactCompiler?: boolean;
+  /** Use the renderer’s pinned React for all Roku frontend imports, including JSX runtimes. Defaults to false. */
+  rendererReact?: boolean;
   /**
    * Signal Roku's AppLaunchComplete beacon once the first React commit is on screen.
    * Defaults to true; set false when the first screen is a placeholder.
