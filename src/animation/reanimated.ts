@@ -10,6 +10,7 @@ import {
 } from "react";
 import { View, Text } from "../react-native/primitives";
 import { Image } from "../react-native/image";
+import { FlatList } from "../react-native/flatList";
 import { ScrollView } from "../react-native/scrollView";
 import { styleComponent } from "../react-native/styleInterop";
 import { createDerivedMapper } from "./derivedValue";
@@ -754,4 +755,5 @@ export default Object.freeze({
   Text: createAnimatedComponent(Text),
   Image: createAnimatedComponent(Image),
   ScrollView: createAnimatedComponent(ScrollView),
+  FlatList: createAnimatedComponent(FlatList as never) as unknown as typeof FlatList,
 });

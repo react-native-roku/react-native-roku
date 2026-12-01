@@ -638,8 +638,10 @@
         "Animated": {
           "members": [
             "Color",
+            "FlatList",
             "Image",
             "ScrollView",
+            "SectionList",
             "Text",
             "Value",
             "ValueXY",
@@ -3450,6 +3452,7 @@
         },
         "default": {
           "members": [
+            "FlatList",
             "Image",
             "ScrollView",
             "Text",
