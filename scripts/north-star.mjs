@@ -387,7 +387,8 @@ export async function main(argv = process.argv.slice(2)) {
               : undefined;
           if (journeys && hostStorage?.journeys) {
             for (const [id, definition] of Object.entries(hostStorage.journeys)) {
-              if (Object.hasOwn(journeys.journeys, id)) throw Error(`Duplicate host fixture journey: ${id}`);
+              if (Object.hasOwn(journeys.journeys, id))
+                throw Error(`Duplicate host fixture journey: ${id}`);
               journeys.journeys[id] = definition;
             }
           }

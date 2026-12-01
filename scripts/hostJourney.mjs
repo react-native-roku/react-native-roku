@@ -71,7 +71,7 @@ export function createNorthStarScenario(config, document) {
     scene,
     storage: hostStorage(config.hostStorage),
     options: {
-      ...(responses ? {webTransport:responses} : {}),
+      ...(responses ? { webTransport: responses } : {}),
       labFocus: config.labFocus,
       viewport: config.viewport,
       requestExit() {
