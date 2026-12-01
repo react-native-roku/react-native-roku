@@ -7,6 +7,7 @@
 // with scripts disabled, builds it for Roku with the packed react-native-roku and
 // classifies the outcome. Downloaded code is data: it is bundled and parsed,
 // never run, and no lifecycle script ever runs. See docs/library-scan.md.
+import { renderApplication } from "./hostRender.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -14,7 +15,6 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  realpathSync,
   rmSync,
   statfsSync,
   writeFileSync,
@@ -30,7 +30,6 @@ import {
   libraryWeight,
   mergeMetro,
   parseBuildErrors,
-  parseRenderOutput,
   renderReport,
   sanitize,
   suggestFix,
@@ -459,7 +458,7 @@ function ensureBaseline() {
   runBuild(keeper, buildOut, [`--harness=${harness}`], "development");
   const build = existsSync(buildOut) ? JSON.parse(readFileSync(buildOut, "utf8")) : null;
   if (!build?.ok) return;
-  const baseline = renderApplication(keeper, build, [keeper, work]);
+  const baseline = renderApplication(keeper, build, [keeper, work], renderTimeoutMs);
   for (const item of baseline.warnings ?? []) baselineWarnings.add(`${item.code}\n${item.message}`);
 }
 function pruneStore() {
@@ -526,72 +525,6 @@ function runBuild(directory, buildOut, extraArgs = [], profile = "production") {
       env: { ...process.env, CI: "1", ROKU_JSON: "1" },
     },
   );
-}
-
-/**
- * Load the frontend build's output (`application.mjs`) on the host test runtime in a restricted
- * Node process: no file writes, no child processes or native addons (Node's permission model), and
- * an environment with nothing but PATH. It runs the library's JavaScript; it never ran an install
- * script. The harness bundle (library-scan-harness.mjs, built with the scanned runtime's own
- * RecordingSceneGraph) prints one result line.
- */
-function renderApplication(directory, build, roots) {
-  if (!build.harness || !existsSync(build.harness))
-    return {
-      status: "skipped",
-      reason: `no host runtime in this react-native-roku${build.harnessError ? `: ${sanitize(build.harnessError, roots).slice(0, 200)}` : ""}`,
-    };
-  // Node's permission model checks real paths: a work directory behind a symbolic link
-  // (macOS /var) would be refused while Node resolves it.
-  const readable = [...new Set([directory, realpathSync(directory)])];
-  const started = Date.now();
-  const real = (path) => realpathSync(path);
-  const child = run(
-    process.execPath,
-    [
-      "--permission",
-      ...readable.map((path) => `--allow-fs-read=${path}`),
-      real(build.harness),
-      `--application=${real(build.application)}`,
-    ],
-    {
-      cwd: directory,
-      timeout: renderTimeoutMs,
-      killSignal: "SIGKILL",
-      env: { PATH: process.env.PATH, CI: "1" },
-    },
-  );
-  const parsed = parseRenderOutput(child.stdout);
-  const timedOut = child.error?.code === "ETIMEDOUT" || child.signal === "SIGKILL";
-  const result = parsed ?? {
-    status: timedOut ? "timeout" : "throws",
-    error: timedOut
-      ? null
-      : { message: tail(child.stderr || String(child.error ?? "the render process crashed"), 300) },
-    nodes: 0,
-  };
-  const sanitized = (value) => sanitize(value ?? "", roots).slice(0, 300);
-  return {
-    status: result.status,
-    ...(result.status === "throws" || result.status === "timeout"
-      ? {
-          message: sanitized(
-            result.error?.message ??
-              (result.status === "timeout" ? "the app did not finish its first commit" : ""),
-          ),
-          frame: result.error?.frame ? sanitized(result.error.frame) : null,
-        }
-      : {}),
-    nodes: result.nodes ?? 0,
-    appText: result.appText ?? false,
-    ms: result.ms ?? Date.now() - started,
-    ...(result.rejections ? { rejections: result.rejections } : {}),
-    warningCount: result.warningCount ?? 0,
-    warnings: (result.warnings ?? []).map((item) => ({
-      code: item.code,
-      message: sanitized(item.message),
-    })),
-  };
 }
 
 function scanLibrary(library) {
@@ -684,14 +617,19 @@ function scanLibrary(library) {
     if (renderOn && build.ok) {
       started = Date.now();
       // What goes to the device: the production frontend output.
-      render = renderApplication(directory, build, roots);
+      render = renderApplication(directory, build, roots, renderTimeoutMs);
       if (devWarningsOn && build.harness) {
         // Only a development build prints degradation warnings; count them from its run.
         const devOut = resolve(directory, "scan-build-dev.json");
         runBuild(directory, devOut, [], "development");
         const dev = existsSync(devOut) ? JSON.parse(readFileSync(devOut, "utf8")) : null;
         if (dev?.ok) {
-          const run = renderApplication(directory, { ...dev, harness: build.harness }, roots);
+          const run = renderApplication(
+            directory,
+            { ...dev, harness: build.harness },
+            roots,
+            renderTimeoutMs,
+          );
           const own = (run.warnings ?? []).filter(
             (item) => !baselineWarnings?.has(`${item.code}\n${item.message}`),
           );

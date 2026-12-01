@@ -2,10 +2,10 @@
 // consumer with the react-native-roku installed in it, and writes what happened
 // to a JSON file. The scan's own code reads that file; this script never loads
 // anything from the library under test except through the bundler.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
-import { createRequire } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve, sep } from "node:path";
+import { buildRenderHarness } from "./hostRender.mjs";
+import { pathToFileURL } from "node:url";
 
 const option = (name) =>
   process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -94,31 +94,7 @@ try {
     }
     if (harnessFile) {
       try {
-        const { build } = createRequire(resolve(consumer, "package.json"))("esbuild");
-        mkdirSync(dirname(harnessFile), { recursive: true });
-        await build({
-          stdin: {
-            contents: readFileSync(
-              resolve(dirname(fileURLToPath(import.meta.url)), "library-scan-harness.mjs"),
-              "utf8",
-            ),
-            resolveDir: consumer,
-            sourcefile: "library-scan-harness.mjs",
-          },
-          absWorkingDir: consumer,
-          outfile: harnessFile,
-          bundle: true,
-          format: "esm",
-          platform: "node",
-          target: "node24",
-          jsx: "automatic",
-          logLevel: "silent",
-          define: { global: "globalThis", __DEV__: "false" },
-          // A bundled CommonJS dependency may call require; give the ES module one.
-          banner: {
-            js: 'import { createRequire as __createRequire } from "node:module";const require = __createRequire(import.meta.url);',
-          },
-        });
+        await buildRenderHarness(consumer, harnessFile);
         record.harness = harnessFile;
       } catch (error) {
         record.harnessError = serializable(error).message;
