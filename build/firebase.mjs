@@ -80,14 +80,24 @@ const nativeModuleRegistry = {
   NativeRNFBTurboCrashlytics: rokuCrashlyticsModule
 };`;
 
-/** The pinned web native module registry with the Roku correction. */
-export function prepareFirebaseNativeModules(source) {
+let warnedDrift = false;
+/**
+ * The pinned web native module registry with the Roku correction. Another
+ * version of the file is left as the library ships it, with one build warning:
+ * the app still builds, and Firebase keeps its own web fallback (no default app).
+ */
+export function prepareFirebaseNativeModules(source, warn = console.warn) {
   if (
     source.split(registry).length !== 2 ||
     !source.includes("export function setReactNativeModule")
-  )
-    throw Error(
-      "Review the pinned React Native Firebase web native module registry before updating the Roku adapter",
-    );
+  ) {
+    if (!warnedDrift) {
+      warnedDrift = true;
+      warn(
+        "react-native-roku: this @react-native-firebase/app version is not the one its Roku correction was reviewed against; it builds unchanged, without a default Firebase app on Roku. Review the pinned React Native Firebase web native module registry before updating the Roku adapter.",
+      );
+    }
+    return source;
+  }
   return source.replace(registry, () => rokuRegistry);
 }

@@ -67,13 +67,19 @@ test("only the pinned web native module registry is corrected", () => {
   assert.ok(firebaseNativeModuleWeb.test(path.replaceAll("/", "\\")));
   assert.ok(!firebaseNativeModuleWeb.test(path.replace("nativeModuleWeb", "nativeModule")));
   assert.ok(!firebaseNativeModuleWeb.test(path.replace("app/dist", "auth/dist")));
-  assert.throws(
-    () => prepareFirebaseNativeModules(upstream.replace("RNFBAppModule: RNFBAppModule,", "")),
-    /Review the pinned React Native Firebase/,
+  const warnings = [];
+  const drifted = upstream.replace("RNFBAppModule: RNFBAppModule,", "");
+  assert.equal(
+    prepareFirebaseNativeModules(drifted, (message) => warnings.push(message)),
+    drifted,
   );
-  assert.throws(() =>
-    prepareFirebaseNativeModules(upstream.replace("setReactNativeModule", "other")),
+  const renamed = upstream.replace("setReactNativeModule", "other");
+  assert.equal(
+    prepareFirebaseNativeModules(renamed, (message) => warnings.push(message)),
+    renamed,
   );
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /Review the pinned React Native Firebase/);
 });
 
 test("getApp finds an empty default app, warns once in development, and crashlytics records nothing", async () => {
