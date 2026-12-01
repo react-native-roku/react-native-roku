@@ -17,7 +17,7 @@ export const classDescriptions = Object.freeze({
   "builds-adapted": "rnr has an adapter for the library; the app builds against it",
   "builds-pure-js": "builds from the library's own JavaScript, which needs no native code",
   "builds-degraded":
-    "builds with platform-specific code, with bounded Roku support or runtime fallbacks",
+    "builds, but the library has Android or iOS code that cannot load on Roku; those calls fail or are stubbed",
   "fails-resolution":
     "does not build, or would throw on import: missing platform files, a Node built-in, or a native module or view at import",
   "fails-other":
@@ -26,7 +26,6 @@ export const classDescriptions = Object.freeze({
 
 export const fixes = Object.freeze({
   none: "none needed",
-  "bounded-adapter": "bounded Roku adapter",
   "adapter-needed": "adapter needed",
   "covered-by-fallbacks": "covered by the platform-fallbacks branch",
   "graceful-stub": "a graceful stub is enough",
@@ -607,18 +606,6 @@ export function classify(observation) {
     };
   }
   const nativeLibraries = build.nativeLibraries ?? [];
-  const partial = observation.nativeLibrarySupport;
-  if (
-    partial &&
-    (stubbed.length || nativeLibraries.length || importTime.some((item) => !item.guarded))
-  ) {
-    return {
-      class: "builds-degraded",
-      reasonCode: "native-partially-adapted",
-      reason: partial.supported,
-      limitations: partial.limitations,
-    };
-  }
   if (stubbed.length) {
     const first = stubbed[0];
     return {
@@ -662,8 +649,6 @@ const firstLine = (value) =>
  */
 export function suggestFix(result, outlook) {
   const state = result.class;
-  if (result.reasonCode === "native-partially-adapted")
-    return { fix: "bounded-adapter", note: result.limitations };
   if (state === "builds-adapted" || state === "builds-pure-js") return { fix: "none", note: "" };
   const alternative = outlook?.alternative ? ` ${outlook.alternative}` : "";
   if (outlook?.roku === "none")

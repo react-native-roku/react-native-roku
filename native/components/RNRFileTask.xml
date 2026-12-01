@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8" ?>
-<component name="RNRFileTask" extends="Task">
-  <interface>
-    <field id="request" type="string" />
-    <field id="reply" type="string" alwaysNotify="true" />
-  </interface>
-  <script type="text/brightscript" uri="RNRFileTask.brs" />
-</component>

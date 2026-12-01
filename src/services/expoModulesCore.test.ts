@@ -213,7 +213,7 @@ describe("expo-modules-core and expo on Roku", () => {
     // expo-av.
     expect(await need("ExponentAV").getPermissionsAsync()).toEqual(denied);
     await expect(need("ExponentAV").loadForSound({}, {})).rejects.toMatchObject({
-      code: "C31_AUDIO_URI",
+      code: "ERR_UNAVAILABLE",
     });
     root.unmount();
   });
@@ -250,7 +250,7 @@ describe("expo-modules-core and expo on Roku", () => {
     class File extends (system.FileSystemFile as new (...parts: unknown[]) => any) {}
     class Directory extends (system.FileSystemDirectory as new (...parts: unknown[]) => any) {}
     const file = new File(new Directory(system.cacheDirectory), "a", "b.txt");
-    expect(file.uri).toBe("cachefs:/a/b.txt");
+    expect(file.uri).toBe("cachefs://a/b.txt");
     expect(file.exists).toBe(false);
     expect(file.info()).toEqual({ exists: false, uri: file.uri });
     expect(() => file.write("data")).toThrow(/not available/);

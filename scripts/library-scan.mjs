@@ -532,12 +532,7 @@ function scanLibrary(library) {
   rmSync(directory, { recursive: true, force: true });
   createConsumer(directory, library);
   const roots = [directory, `/private${directory}`, work];
-  const observation = {
-    name: library.name,
-    adapter: adapted.has(library.name),
-    nativeLibrarySupport: registry.nativeLibrarySupport?.[library.name],
-    fallbacks,
-  };
+  const observation = { name: library.name, adapter: adapted.has(library.name), fallbacks };
   const timings = {};
   let started = Date.now();
   const install = () => {

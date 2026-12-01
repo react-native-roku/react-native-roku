@@ -1,6 +1,5 @@
 declare const __RNR_PERF_TRACE__: boolean;
 import { createElement, type ReactNode } from "react";
-import { AudioResources, AudioResourceView } from "../media/imperativeAudio";
 import { startupMark } from "../scene/startupTrace";
 import { FlexLayoutTree } from "../layout/flexLayout";
 import { PreparedFieldCache } from "../layout/preparedFields";
@@ -225,15 +224,6 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     videoCommand(id, fields) {
       mediaCommand("video", id, fields);
     },
-    soundEffectCommand(id, field) {
-      const ref = committed.placements.get(id)?.handle.nativeRef;
-      if (lifetime.retired || !ref || ref.type !== "soundEffect")
-        throw new RokuHostError("C31_AUDIO_RETIRED", "The SoundEffect surface is not mounted");
-      port.batch(() => {
-        if ("control" in field) port.set(ref, "control", field.control);
-        else port.set(ref, "volume", field.volume);
-      });
-    },
     audioCommand(id, fields) {
       mediaCommand("audio", id, fields);
     },
@@ -436,9 +426,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   }
 
   const cleanup = new RetryableCleanup();
-  const audioResources = new AudioResources();
-  const audioView = createElement(AudioResourceView, { host: audioResources });
-  const releaseEnvironment = bindNativeEnvironment({ ...options, audioResources });
+  const releaseEnvironment = bindNativeEnvironment(options);
   let releaseInput: (() => void) | undefined;
   let releaseNavigation: (() => void) | undefined;
   let releaseKeys: (() => void) | undefined;
@@ -478,7 +466,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   });
   return {
     render(element: ReactNode) {
-      root.render(createElement(NativeHostContext.Provider, { value: host }, element, audioView));
+      root.render(createElement(NativeHostContext.Provider, { value: host }, element));
     },
     runSync: root.runSync,
     flush: root.flush,
@@ -502,7 +490,6 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         cleanup.add(releaseNavigation);
         cleanup.add(releaseKeys);
         cleanup.add(releaseActivity);
-        cleanup.add(() => audioResources.dispose());
         cleanup.add(releaseEnvironment);
         cleanup.add(releaseImageProbe);
         committed.placements.clear();

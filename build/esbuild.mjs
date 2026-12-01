@@ -1,4 +1,3 @@
-import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
 import { appModules } from "./appModules.mjs";
 import { appPlatformFileOrder, resolveRokuRelative } from "./resolution.mjs";
 import {
@@ -231,8 +230,6 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           (args.path === "react-native-video" || args.path === "react-native-video-roku")
         )
           return { path: videoEntry };
-        const sdk = storeAndCrashEntry(args.path, args.importer, root);
-        if (sdk) return { path: sdk };
         const adapter = resolveAdapter(args.path);
         if (adapter) return { path: adapter };
         // An Expo Router app's own files get the router's navigation hooks.
