@@ -22,7 +22,7 @@ it("registers components, sections and JavaScript runnables and exposes defensiv
     AppRegistry.runApplication("two", { fixture: 1 }, 2);
     expect(run).toHaveBeenCalledExactlyOnceWith({ fixture: 1 }, 2);
     expect(() => AppRegistry.registerConfig([{ appKey: "bad" }])).toThrow("R01_APP_REGISTRY");
-    expect(() => AppRegistry.runApplication("one", {})).toThrow("R01_APP_REGISTRY");
+    expect(() => AppRegistry.runApplication("one", {})).toThrow("C01_APP_REGISTRY");
   } finally {
     for (const k of ["one", "two", "three"]) AppRegistry.unregisterComponent(k);
   }
@@ -52,12 +52,12 @@ it("uses a provider hook and wrapper during application creation, and rejects un
     AppRegistry.registerHeadlessTask("bg", task);
     AppRegistry.registerCancellableHeadlessTask("cancel", task, task);
     AppRegistry.cancelHeadlessTask(1, "cancel");
-    expect(() => AppRegistry.startHeadlessTask(1, "bg", {})).toThrow("R01_APP_REGISTRY");
+    expect(() => AppRegistry.startHeadlessTask(1, "bg", {})).toThrow("C01_APP_REGISTRY");
     expect(task).not.toHaveBeenCalled();
     expect(() => AppRegistry.setSurfaceProps("wrapped", { name: "different" })).toThrow(
-      "R01_APP_REGISTRY",
+      "C01_APP_REGISTRY",
     );
-    expect(() => AppRegistry.unmountApplicationComponentAtRootTag(1)).toThrow("R01_APP_REGISTRY");
+    expect(() => AppRegistry.unmountApplicationComponentAtRootTag(1)).toThrow("C01_APP_REGISTRY");
   } finally {
     AppRegistry.setComponentProviderInstrumentationHook((fn) => fn());
     AppRegistry.setWrapperComponentProvider(() => null);

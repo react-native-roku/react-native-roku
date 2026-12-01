@@ -11,7 +11,7 @@ let instrument: (provider: Provider) => ComponentType<Props> = (provider) => pro
 let wrapper: ((parameters: Props) => ComponentType<Props> | null) | undefined;
 const invalidRoot = (): never => {
   throw new RokuHostError(
-    "R01_APP_REGISTRY",
+    "C01_APP_REGISTRY",
     "Use the mounted Roku host to create, change or retire a registered component root.",
   );
 };
@@ -82,7 +82,7 @@ export const AppRegistry = Object.freeze({
     background(),
   cancelHeadlessTask: (_id: number, _key: string) => background(),
   startHeadlessTask(_id: number, _key: string, _data: unknown): never {
-    throw new RokuHostError("R01_APP_REGISTRY", "The host cannot start an Android headless task.");
+    throw new RokuHostError("C01_APP_REGISTRY", "The host cannot start an Android headless task.");
   },
   setSurfaceProps: (_key: string, _params: Props, _mode?: number) => invalidRoot(),
   unmountApplicationComponentAtRootTag: (_tag: number) => invalidRoot(),
