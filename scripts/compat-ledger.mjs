@@ -27,7 +27,7 @@ const readLedger = (name) =>
 const previous = readLedger(minor) ?? (from ? readLedger(from) : null);
 if (from && !previous) throw Error(`No ledger for ${from}`);
 const module = compatibility.modules["react-native"];
-const registryModule = minorOf(module.version) === minor ? module : undefined;
+const registryModule = minorOf(module.reactNativeVersion) === minor ? module : undefined;
 const ledger = seedLedger({ surface, registryModule, previous, root: packageRoot });
 writeFileSync(statusPath(packageRoot, minor), await formatJson(ledger));
 console.log(JSON.stringify({ minor, counts: countLedger(ledger) }));

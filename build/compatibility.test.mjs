@@ -1,15 +1,40 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import {
   auditCompatibility,
+  compatibility,
   discoverAdapterSurface,
   stableSymbolName,
   stableSymbolNames,
 } from "./compatibility.mjs";
 import { createBuildCache } from "./buildCache.mjs";
+import { installedPackage } from "./environment.mjs";
+import { packagedReactNativeMinor } from "./index.mjs";
+
+test("the reviewed React Native package pin matches an installed TV alias", () => {
+  const core = compatibility.modules["react-native"];
+  const line = packagedReactNativeMinor();
+  const { header } = JSON.parse(
+    readFileSync(new URL(`../compatibility/react-native/${line}/surface.json`, import.meta.url)),
+  );
+  const root = mkdtempSync(resolve(tmpdir(), "roku-reviewed-tv-alias-"));
+  try {
+    const directory = resolve(root, "node_modules/react-native");
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      resolve(directory, "package.json"),
+      JSON.stringify({ name: "react-native-tvos", version: header.reactNativeTvos.version }),
+    );
+    assert.equal(core.version, installedPackage(root, "react-native").version);
+    assert.equal(core.reactNativeVersion, header.reactNative.version);
+    assert.equal(core.reactNativeTvosVersion, header.reactNativeTvos.version);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 test("compatibility audit rejects unreviewed imports, unsupported APIs, members and explicit JSX props", () => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-import-contract-"));
   try {

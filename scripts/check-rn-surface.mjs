@@ -19,7 +19,7 @@ const strict = process.argv.includes("--strict");
 const base = resolve(packageRoot, "compatibility/react-native");
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 const registryModule = compatibility.modules["react-native"];
-const supportedMinor = minorOf(registryModule.version);
+const supportedMinor = minorOf(registryModule.reactNativeVersion);
 const errorCodes = knownErrorCodes(packageRoot);
 const problems = [];
 const report = [];
@@ -32,7 +32,7 @@ const minors = existsSync(base)
 // The registry pins one React Native version; its minor needs a ledger.
 if (!minors.includes(supportedMinor) || !existsSync(statusPath(packageRoot, supportedMinor)))
   problems.push(
-    `compatibility/registry.json pins react-native ${registryModule.version} but compatibility/react-native/${supportedMinor}/status.json is missing`,
+    `compatibility/registry.json pins react-native ${registryModule.reactNativeVersion} but compatibility/react-native/${supportedMinor}/status.json is missing`,
   );
 for (const minor of minors) {
   if (!existsSync(surfacePath(packageRoot, minor))) {
@@ -44,7 +44,11 @@ for (const minor of minors) {
   const surface = read(surfacePath(packageRoot, minor));
   const ledger = read(statusPath(packageRoot, minor));
   if (minor === supportedMinor) {
-    if (registryModule.version !== surface.header.reactNative.version)
+    if (registryModule.version !== registryModule.reactNativeTvosVersion)
+      problems.push(
+        `${minor}: the registry package version must match the installed react-native-tvos alias`,
+      );
+    if (registryModule.reactNativeVersion !== surface.header.reactNative.version)
       problems.push(
         `${minor}: the registry React Native version must match the reviewed upstream surface`,
       );

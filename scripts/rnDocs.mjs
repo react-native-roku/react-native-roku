@@ -27,7 +27,8 @@ const WIDTH = 20;
 export function loadDocsData(root, { minor } = {}) {
   const read = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
   const registry = read("compatibility/registry.json");
-  const version = registry.modules["react-native"].version;
+  const core = registry.modules["react-native"];
+  const version = core.reactNativeVersion ?? core.version;
   const line = minor ?? /^(\d+\.\d+)\./.exec(version)[1];
   const records = new Map();
   for (const module of Object.values(registry.modules))

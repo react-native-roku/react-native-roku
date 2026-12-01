@@ -79,7 +79,7 @@ export function packagedReactNativeMinor() {
   const registry = JSON.parse(
     readFileSync(new URL("../compatibility/registry.json", import.meta.url), "utf8"),
   );
-  return /^(\d+\.\d+)\./.exec(registry.modules["react-native"].version)[1];
+  return /^(\d+\.\d+)\./.exec(registry.modules["react-native"].reactNativeVersion)[1];
 }
 
 /** Installed source content, including native/build files, is a build input. */

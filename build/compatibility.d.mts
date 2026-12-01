@@ -10,15 +10,22 @@ export interface CompatibilityApi {
 export interface CompatibilityModule {
   adapter: string;
   source: string;
+  /** Version of the package installed under this import name. */
   version: string;
   limitations: string;
   contracts: string[];
   device: string;
   exports: Record<string, CompatibilityApi>;
 }
+export interface ReactNativeCompatibilityModule extends CompatibilityModule {
+  /** Reviewed upstream React Native release. */
+  reactNativeVersion: string;
+  /** Reviewed react-native-tvos release installed under the react-native import name. */
+  reactNativeTvosVersion: string;
+}
 export declare const compatibility: {
   schema: string;
-  modules: Record<string, CompatibilityModule>;
+  modules: Record<string, CompatibilityModule> & { "react-native": ReactNativeCompatibilityModule };
   contracts: Record<string, { tests: string[]; scope: string }>;
   deviceJourneys?: Record<
     string,
