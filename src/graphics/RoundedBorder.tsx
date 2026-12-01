@@ -2,6 +2,7 @@ import { degraded } from "../host/degrade";
 import { createElement, useId, useState } from "react";
 import { BitmapLayer } from "./BitmapLayer";
 import { surfaceRadii } from "./surfaces";
+import type { SceneElementProps } from "../renderer/SceneRoot";
 import type { LayoutStyle } from "../layout/flexLayout";
 import type { Point } from "../vector/svgPath";
 import { svgPixels } from "../vector/svgPixels";
@@ -171,7 +172,7 @@ function BorderBitmap({
     style: Object.fromEntries(Object.entries(style).filter(([key]) => key.startsWith("border"))),
     size,
   });
-  return createElement(
+  return createElement<SceneElementProps>(
     "group",
     {
       layout: {
