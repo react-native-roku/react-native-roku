@@ -130,6 +130,8 @@ export function withNativeModuleStubs<T extends object>(known: T): T {
     get(target, property, receiver) {
       if (typeof property !== "string" || Reflect.has(target, property))
         return Reflect.get(target, property, receiver);
+      // Sentry selects the real JavaScript fetch transport when native capture is absent.
+      if (property === "RNSentry") return null;
       if (probes.has(property) || property.startsWith("_")) return undefined;
       return nativeModuleStub(property);
     },

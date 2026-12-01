@@ -89,9 +89,6 @@ export const NativeModules = withNativeModuleStubs({
   get RNPurchases() {
     return purchasesModule;
   },
-  get RNSentry() {
-    return null;
-  },
   get TrackPlayerModule() {
     return trackPlayerModule;
   },
