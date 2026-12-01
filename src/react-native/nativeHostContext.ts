@@ -142,6 +142,7 @@ export interface NativeHostContextValue {
   readonly textEntry?: TextEntryPort;
   portal(element: ReactNode, key: string): ReactNode;
   placement(id: string): NativePlacement | undefined;
+  placementId?(tag: number): string | undefined;
   whenCommitted(): Promise<void>;
   runSync(work: () => void): void;
   /** Write the native translation of scrolled layers for the offsets the next
