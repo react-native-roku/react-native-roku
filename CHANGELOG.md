@@ -151,6 +151,18 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of
   follows the move, so its state and committed layout end up where the render
   thread put it.
 
+### Changed
+
+- Rebuilds skip work whose inputs did not change. The Roku SDK's per-file
+  Babel compilation, Metro's transformed modules and `lowerBlockScoping` read
+  and write content-addressed caches in the project's
+  `node_modules/.cache/react-native-roku` (limited to 768 MB each; turn off
+  with `RNR_BUILD_CACHE=off`). The Roku Metro transformer's cache key follows
+  the transformer's own code and data instead of every file in the package, so
+  an edit to the package no longer discards every cached module.
+  `auditCompatibility` accepts an optional `cache` for per-file findings. A
+  build with caches produces the same files as one without.
+
 ### Fixed
 
 - A `display: "none"` subtree is hidden like a covered native screen: it stays

@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve, relative } from "node:path";
 import ts from "typescript";
 import { createHash } from "node:crypto";
+import { cacheKey, stableJson } from "./buildCache.mjs";
 
 export const compatibility = JSON.parse(
   readFileSync(new URL("../compatibility/registry.json", import.meta.url)),
@@ -58,7 +59,15 @@ export function discoverAdapterSurface(root, modules = compatibility.modules) {
   }
   return result;
 }
-/** Inventory the actual bundled source graph. Spreads/dynamic access remain explicit review evidence. */
+const auditorSource = readFileSync(new URL(import.meta.url));
+/**
+ * Inventory the actual bundled source graph. Spreads/dynamic access remain explicit review evidence.
+ *
+ * Each file is audited on its own (no state crosses from one file to the next), so with a
+ * `cache` (see buildCache.mjs) a file whose bytes, path and audit inputs were audited before
+ * contributes its stored findings instead of being parsed again. The result is the same
+ * arrays, in the same order.
+ */
 export function auditCompatibility({
   root,
   files,
@@ -69,7 +78,19 @@ export function auditCompatibility({
   onUse,
   /** `(specifier, fromFile) => Map(exportName -> { specifier, name }) | null`: what a local file re-exports from registered modules. */
   resolveLocal,
+  /** Stores each file's findings; ignored when `onUse` or `resolveLocal` is given, because those see every use and read other files. */
+  cache,
 }) {
+  const environment =
+    cache?.enabled && !onUse && !resolveLocal
+      ? [
+          createHash("sha256").update(auditorSource).digest("hex"),
+          ts.version,
+          stableJson(compatibility.modules),
+          stableJson(libraries),
+          stableJson(workspacePrefixes),
+        ]
+      : undefined;
   const violations = [],
     imports = [],
     dynamic = [],
@@ -94,12 +115,19 @@ export function auditCompatibility({
       (sourceOnly && file.split(/[\\/]/).includes("node_modules"))
     )
       continue;
-    const source = ts.createSourceFile(
-      file,
-      readFileSync(file, "utf8"),
-      ts.ScriptTarget.Latest,
-      true,
-    );
+    const text = readFileSync(file, "utf8");
+    const counts = [violations.length, imports.length, dynamic.length];
+    const key =
+      environment && cacheKey("compatibility-audit", ...environment, relative(root, file), text);
+    const stored = key && cache.get(key);
+    if (stored) {
+      const findings = JSON.parse(stored.toString("utf8"));
+      violations.push(...findings.violations);
+      imports.push(...findings.imports);
+      dynamic.push(...findings.dynamic);
+      continue;
+    }
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const bindings = new Map();
     namespaces.clear();
     const record = (specifier, names, line) => {
@@ -342,6 +370,15 @@ export function auditCompatibility({
       ts.forEachChild(node, visit);
     };
     visit(source);
+    if (key)
+      cache.put(
+        key,
+        JSON.stringify({
+          violations: violations.slice(counts[0]),
+          imports: imports.slice(counts[1]),
+          dynamic: dynamic.slice(counts[2]),
+        }),
+      );
   }
   return {
     schema: "react-native-roku-import-audit/v1",

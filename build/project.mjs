@@ -25,6 +25,8 @@ import { prepareNativeComponents } from "./index.mjs";
 import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
+import { createSdkTransformCache } from "./sdkTransformCache.mjs";
+import { openBuildCache } from "./buildCache.mjs";
 import { readAppModules } from "./appModules.mjs";
 import { readPlatformFallback } from "./platformFallback.mjs";
 import {
@@ -714,9 +716,12 @@ export async function buildRokuProject(
   const bundle = resolve(result.directory, "dist/sdk/bundle"),
     zip = rokuZipPath(root, profile);
   // Roku's Hermes gives let and const function scope; lower them before packaging.
+  const blockScopingCache = openBuildCache(root, "block-scoping");
   const lowered = lowerBlockScoping(resolve(bundle, "source/compiled"), {
     compact: profile !== "development",
+    cache: blockScopingCache,
   });
+  blockScopingCache.prune();
   if (!lowered.length)
     throw Error(`The Roku SDK build left no JavaScript in ${resolve(bundle, "source/compiled")}`);
   copyFileSync(
@@ -1003,10 +1008,23 @@ function rokuMainSource(scene) {
 /** The Roku SDK pipeline a react-native-roku channel builds with: `rk build` and
  * `rk dev` emit the channel's JavaScript as a classic script (see `scriptScopePlugin`). */
 export function rokuSdkPipeline(preBuild) {
-  const plugins = () => [{ plugin: scriptScopePlugin(), position: "first" }];
+  // The SDK compiles every source file with Babel; unchanged files are answered from a
+  // content-addressed cache (see sdkTransformCache.mjs) instead of being compiled again.
+  const compilation = createSdkTransformCache();
+  const plugins = () => [
+    { plugin: scriptScopePlugin(), position: "first" },
+    { plugin: { ...compilation.plugin }, position: { before: "solid" } },
+  ];
+  const observe = (context) => compilation.observe(context.config);
   return {
-    build: { ...(preBuild ? { preBuild } : {}), plugins: plugins() },
-    startDev: { plugins: plugins() },
+    build: {
+      preBuild: async (context) => {
+        observe(context);
+        await preBuild?.(context);
+      },
+      plugins: plugins(),
+    },
+    startDev: { preBuild: observe, plugins: plugins() },
   };
 }
 export function createRokuSdkConfiguration(root, preBuild) {

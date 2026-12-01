@@ -2,7 +2,8 @@ const { createHash } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
 const { resolve } = require("node:path");
-const { runtimeInputs, resolveRuntime } = require("./index.mjs");
+const { resolveRuntime } = require("./index.mjs");
+const { transformerInputs } = require("./transformerInputs.mjs");
 const { prepareIntlDataModules } = require("./intl.mjs");
 const {
   prepareNativewindInterop,
@@ -93,7 +94,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
     getCacheKey(...args) {
       const hash = createHash("sha256");
       hash.update(upstream.getCacheKey?.apply(upstream, args) ?? "");
-      hash.update(JSON.stringify(runtimeInputs()));
+      hash.update(JSON.stringify(transformerInputs()));
       hash.update(process.versions.node);
       if (preparedBytes) {
         if (!readFileSync(preparedSourcesPath).equals(preparedBytes))

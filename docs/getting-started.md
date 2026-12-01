@@ -1005,7 +1005,8 @@ Set `transformer.babelTransformerPath` in your Metro config to
 plugins and upstream transformer. The wrapper only prepares Roku dependency
 source; it preserves the upstream arguments, results, errors and additional
 exports. Other platforms pass through unchanged. Its cache key includes the
-upstream key and installed platform implementation.
+upstream key and the transformer code and data it loads (not the package's other
+sources, which Metro keys by their own bytes).
 A custom upstream's `getCacheKey` must cover its own configuration/dependencies.
 No Metro or Babel dependency is required by the ordinary CLI/esbuild workflow.
 

@@ -145,6 +145,31 @@ builds, development reload and Fast Refresh in Chromium. They run as part of
 the Hermes step is reported as not run). Browser results do not prove native
 SDK reload behavior.
 
+## Build caches
+
+Rebuilds skip work whose inputs have not changed. Each cache is content-addressed:
+its key is the exact bytes and options a step read plus the versions of the tools
+that ran it, so a changed input, option or tool looks in a different place and
+misses. Caches are plain directories under the built project's
+`node_modules/.cache/react-native-roku`, which is never committed:
+
+| Directory       | Step                                                                        | Key                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sdk-transform` | The Roku SDK's per-file Babel compilation inside `rk build`                 | File bytes, file path, SDK build configuration, `@roku-sdk/tooling` version and source, installed dependency versions, Babel configuration |
+| `metro`         | Metro's transformed modules (applications that pass a configuration object) | Metro's own key; the Roku transformer's part follows the transformer code, configuration and package manifest, not the rest of the package |
+| `block-scoping` | `lowerBlockScoping` over the SDK output of `react-native-roku build`        | Output code and source map, path, `compact`, installed Babel versions                                                                      |
+
+`auditCompatibility` and `buildSvgAtlas`-style steps in an application's own tooling can use the
+same idea: pass `cache` (an object with `enabled`, `get(key)` and `put(key, data)`, such as
+`createBuildCache` from `build/buildCache.mjs`) to `auditCompatibility` and each file's findings are
+stored under its bytes, path, the audit's own source and the reviewed registry.
+
+Each directory is limited to 768 MB and pruned least recently used first at the end of
+a build. `RNR_BUILD_CACHE=off` disables every cache, `RNR_BUILD_CACHE=<directory>` moves
+them, and `RNR_BUILD_CACHE_MAX_MB` changes the limit. A build with caches produces the
+same files as one without; `build/*Cache*.test.mjs` and `build/transformerInputs.test.mjs`
+cover the keys.
+
 ## Development server
 
 The watch server builds one change at a time, coalesces rapid edits, and keeps
