@@ -50,6 +50,12 @@ export interface SceneRootOptions {
   /** Layout owns line fields; the reconciler owns their native lifetime. */
   inlineTextLines?(node: SceneTreeElement): readonly SceneFields[];
   afterCommit?(tree: readonly SceneTreeElement[]): void;
+  /**
+   * Called inside the native batch of a commit, once everything it creates and writes is in
+   * place and before what it removes is: the place to give focus to a control that is
+   * replacing one that is about to go, so that focus is never between the two.
+   */
+  handover?(tree: readonly SceneTreeElement[]): void;
   /** A React commit changed nothing in the tree, so there was nothing to write. */
   afterIdleCommit?(): void;
 }
@@ -161,6 +167,8 @@ interface RootState extends Parent {
   settled(): boolean;
   /** A commit that changed nothing: there is nothing to lay out or write. */
   idle(): void;
+  /** Set while a commit is written: it hands focus over once its fields are written. */
+  handover?: () => void;
   error: Error | null;
   errorGeneration: number;
   errorKind: "native" | "react" | null;
@@ -730,6 +738,8 @@ function commitStableFields(
           ),
         );
       }
+      // Whatever a control needs to take focus is written: it can be given it in this batch.
+      root.handover?.();
     });
   return true;
 }
@@ -806,7 +816,7 @@ function commitEdits(
   prepared: ReadonlyMap<SceneTreeElement, SceneFields>,
   structure: SceneStructure,
   inlineTextLines: SceneRootOptions["inlineTextLines"],
-): { gone: ElementNode[]; made: Set<ElementNode> } | undefined {
+): { gone: ElementNode[]; made: Set<ElementNode>; removeNative(): void } | undefined {
   const { port } = root;
   const edited = [...structure.edited].filter((node) =>
     attached(root, node as ElementNode),
@@ -838,10 +848,13 @@ function commitEdits(
     for (const node of nativeSubtree(removed)) if (root.realized.has(node)) gone.push(node);
   }
   const roots = new Set(structure.removed as ReadonlySet<ElementNode>);
+  /** The native removals, which the caller writes after the fields, once focus has moved on. */
+  const removals: Array<() => void> = [];
   port.batch(() => {
     for (const node of gone) {
       const ref = root.realized.get(node);
-      if (ref && (node.type === "video" || node.type === "audio")) port.set(ref, "control", "stop");
+      if (ref && (node.type === "video" || node.type === "audio"))
+        removals.push(() => port.set(ref, "control", "stop"));
     }
     for (const node of gone) {
       for (const unsubscribe of node.subscriptions.values()) unsubscribe();
@@ -851,7 +864,7 @@ function commitEdits(
       const ref = root.realized.get(node)!;
       if (roots.has(node)) {
         const parentRef = root.parents.get(node)!;
-        port.remove(parentRef, ref);
+        removals.push(() => port.remove(parentRef, ref));
       }
       root.realized.delete(node);
       root.parents.delete(node);
@@ -910,7 +923,13 @@ function commitEdits(
       reorderNative(port, parentRef, order, previous);
     }
   });
-  return { gone, made };
+  return {
+    gone,
+    made,
+    removeNative() {
+      for (const remove of removals) remove();
+    },
+  };
 }
 
 function commitTree(
@@ -1015,6 +1034,7 @@ function commitTree(
       reorderNative(port, parentRef, order, root.orders.get(parentRef));
     };
     visit(root, port.root);
+    root.handover?.();
     const liveRefs = new Set(realized.values());
     // Stop decoders before removing any ancestor (ports may retire descendants
     // immediately). A write requests release; it is not a stop acknowledgement.
@@ -1375,38 +1395,60 @@ export function createPreparedSceneRoot(
         const gone = settledStructure ? subtreeElements(settledStructure.removed) : [];
         if (base) for (const node of gone) base.delete(node);
         let written = false;
-        if (
-          settledChanges &&
-          committedFields &&
-          stableGeometry.has(fields) &&
-          (base == null || base === committedFields)
-        ) {
-          if (settledStructure) {
-            const edits = base
-              ? commitEdits(state, fields, settledStructure, options.inlineTextLines)
-              : undefined;
-            written =
-              !!edits &&
-              commitStableFields(state, committedFields, fields, settledChanges, true, {
-                nodes: edits.made,
-                // What went is no longer among the committed fields.
-                delta: edits.made.size,
+        // Focus moves to the control that replaces the one with it once what that control needs
+        // is written, and before the old one is removed: at most once, in the commit's batch.
+        let handed = false;
+        state.handover = () => {
+          if (handed) return;
+          handed = true;
+          options.handover?.(tree);
+        };
+        try {
+          if (
+            settledChanges &&
+            committedFields &&
+            stableGeometry.has(fields) &&
+            (base == null || base === committedFields)
+          ) {
+            if (settledStructure) {
+              // One native batch: what is added and written, then focus, then what is removed.
+              port.batch(() => {
+                const edits = base
+                  ? commitEdits(state, fields, settledStructure, options.inlineTextLines)
+                  : undefined;
+                written =
+                  !!edits &&
+                  commitStableFields(state, committedFields!, fields, settledChanges, true, {
+                    nodes: edits.made,
+                    // What went is no longer among the committed fields.
+                    delta: edits.made.size,
+                  });
+                if (written) state.handover?.();
+                edits?.removeNative();
               });
-          } else
-            written = commitStableFields(
+            } else
+              written = commitStableFields(
+                state,
+                committedFields,
+                fields,
+                settledChanges,
+                base != null,
+              );
+          }
+          if (written) sceneCommitStatistics[settledStructure ? "edited" : "stable"]++;
+          else {
+            sceneCommitStatistics.full++;
+            const complete = base ? new Map(base) : undefined;
+            if (complete) for (const [node, next] of fields) complete.set(node, next);
+            commitTree(
               state,
-              committedFields,
-              fields,
-              settledChanges,
-              base != null,
+              complete ?? fields,
+              options.inlineTextLines,
+              keptSubtrees.get(fields),
             );
-        }
-        if (written) sceneCommitStatistics[settledStructure ? "edited" : "stable"]++;
-        else {
-          sceneCommitStatistics.full++;
-          const complete = base ? new Map(base) : undefined;
-          if (complete) for (const [node, next] of fields) complete.set(node, next);
-          commitTree(state, complete ?? fields, options.inlineTextLines, keptSubtrees.get(fields));
+          }
+        } finally {
+          state.handover = undefined;
         }
         if (base) {
           if (generation !== state.generation) return;

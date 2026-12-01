@@ -23,6 +23,7 @@ import type { NativeRootOptions } from "../nativeRoot.types";
 import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
 import { createFocusEngine } from "./focusEngine";
+import type { FieldPlan } from "./fieldWalk";
 import { nestedMaskShifts, scrollAlignments } from "./scrollPlans";
 import type { PreparedWrite } from "./focusTable";
 import { createLabelPrefetch } from "./labelPrefetch";
@@ -90,6 +91,8 @@ export function createFocusRequests(context: FocusContext) {
    * to present, until a commit shows whether a Text changed with it. */
   let titleWatch: string | undefined;
   const deferred = new Set<() => void>();
+  /** Set while a commit hands focus over: the placements it is about to publish. */
+  let handingOver: ((id: string) => NativePlacement | undefined) | undefined;
   const guides = new Map<string, FocusGuide>();
   const enabled = (id: string) => options.input?.isTargetEnabled(id) === true;
   /** Placements that recently had focus, newest last, for focus recovery. */
@@ -526,10 +529,10 @@ export function createFocusRequests(context: FocusContext) {
     if (origin !== "directional" && id !== options.input?.focusedID) engine?.invalidate();
     const generation = ++request;
     const eligible = () => {
-      const placement = committed.placements.get(id);
+      const placement = (handingOver ? handingOver(id) : undefined) ?? committed.placements.get(id);
       return !lifetime.retired &&
         generation >= admitted &&
-        (fromCommitted || context.rasters.settled) &&
+        (fromCommitted || handingOver || context.rasters.settled) &&
         allowed() &&
         isCurrent?.() !== false &&
         (!view || placement?.view === view) &&
@@ -655,6 +658,24 @@ export function createFocusRequests(context: FocusContext) {
       cancelRecovery();
       admitted = ++request;
       deferred.clear();
+    },
+    /**
+     * A commit is being written, and its placements are not published yet: send the requests
+     * that wait for a control it places now, in its native batch and before it removes the
+     * control that has focus, so focus is never between the two. The same request goes out
+     * as would after the publication; only its turn is earlier.
+     */
+    handover(plan: FieldPlan) {
+      if (!deferred.size || lifetime.retired) return;
+      handingOver = (id) =>
+        plan.removedIds.has(id)
+          ? undefined
+          : (plan.placements.get(id) ?? (plan.local ? committed.placements.get(id) : undefined));
+      try {
+        for (const submit of [...deferred]) submit();
+      } finally {
+        handingOver = undefined;
+      }
     },
     /** Retry waiting requests after a commit was published. A modal can lose
      * native focus as soon as its tree detaches, so the return target must not
