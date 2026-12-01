@@ -330,3 +330,64 @@ test("roku.config.json accepts and validates platformFallback", async () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test(
+  "each bundler applies app and dependency source preferences independently",
+  withRoot(
+    {
+      "src/keys.js": 'export default "web-app";',
+      "src/keys.android.js": 'export default "remote-app";',
+      "node_modules/plain-and-android/Foo.native.js": 'export default "native-dependency";',
+    },
+    async (root) => {
+      const { createRequire } = await import("node:module");
+      const { withRoku } = createRequire(import.meta.url)("./metro.cjs");
+      const prefer = ["roku", "tv", "native", "android", "default"];
+      for (const [order, app, pkg] of [
+        [{}, "web-app", "plain-foo"],
+        [{ app: prefer }, "remote-app", "plain-foo"],
+        [{ dependencies: prefer }, "web-app", "native-dependency"],
+        [{ app: prefer, dependencies: prefer }, "remote-app", "native-dependency"],
+      ]) {
+        writeFileSync(
+          resolve(root, "roku.config.json"),
+          JSON.stringify({ platformFileOrder: order }),
+        );
+        const { text } = await bundle(
+          root,
+          'import k from "./src/keys"; import {Foo} from "plain-and-android"; console.log(k,Foo);',
+        );
+        assert.ok(text.includes(app) && text.includes(pkg));
+        const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
+        for (const [originModulePath, specifier, file] of [
+          [
+            resolve(root, "entry.js"),
+            "./src/keys",
+            app === "web-app" ? "keys.js" : "keys.android.js",
+          ],
+          [
+            resolve(root, "node_modules/plain-and-android/index.js"),
+            "./Foo",
+            pkg === "plain-foo" ? "Foo.js" : "Foo.native.js",
+          ],
+        ])
+          assert.ok(metro({ originModulePath }, specifier, "roku").filePath.endsWith("/" + file));
+      }
+    },
+  ),
+);
+
+test("platformFileOrder rejects malformed scopes, unknown or duplicate variants, and loss of Roku precedence", async () => {
+  const { readPlatformFileOrder } = await import("./resolution.mjs");
+  for (const bad of [
+    null,
+    [],
+    true,
+    { apps: [] },
+    { app: ["android", "default"] },
+    { app: ["roku", "tv", "native"] },
+    { app: ["roku", "tv", "default", "window"] },
+    { dependencies: ["roku", "tv", "native", "native", "default"] },
+  ])
+    assert.throws(() => readPlatformFileOrder(bad), /platformFileOrder/);
+});
