@@ -64,6 +64,13 @@ unless a line says so.
 - `DeviceStorage.sync`: synchronous reads and writes of the device registry for
   libraries with a synchronous API.
 
+- North-star measurement: `pnpm north-star` clones three open-source TV apps at pinned
+  commits, installs them with scripts off, builds them with this package and records the
+  gaps in `compatibility/north-star/REPORT.md`; `pnpm north-star:player` counts the
+  Roku-only code Player still carries. The device lab accepts an app outside `examples/`.
+- The esbuild build finds a monorepo workspace package's imports in the app's
+  `node_modules`, as Metro's `nodeModulesPaths` does.
+- A render or startup error on the device now logs its first stack frames.
 - Failure policy (Rule 1). A React Native app that uses something a Roku cannot
   do now gets the closest reasonable behavior and one development warning per
   kind instead of an exception; production builds are silent. See

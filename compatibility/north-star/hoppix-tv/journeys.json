@@ -1,0 +1,17 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "explore": {
+      "description": "Move around the first screen with arrow keys only and record the control that has focus after each key (no Select, no Back)",
+      "start": { "pattern": "^(?!roku-error)." },
+      "steps": [
+        { "key": "Right", "expect": { "pattern": "^(?!roku-error)." }, "label": "right" },
+        { "key": "Right", "expect": { "pattern": "^(?!roku-error)." }, "label": "right" },
+        { "key": "Down", "expect": { "pattern": "^(?!roku-error)." }, "label": "down" },
+        { "key": "Down", "expect": { "pattern": "^(?!roku-error)." }, "label": "down" },
+        { "key": "Left", "expect": { "pattern": "^(?!roku-error)." }, "label": "left" },
+        { "key": "Up", "expect": { "pattern": "^(?!roku-error)." }, "label": "up" }
+      ]
+    }
+  }
+}

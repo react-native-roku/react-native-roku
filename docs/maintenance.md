@@ -70,6 +70,12 @@ renderer files match the tarball. For physical-device workloads, see the
 `pnpm scan:libraries` builds a tiny app for each of about 140 popular React Native
 libraries and records whether it builds for Roku and whether the app loads and draws on the host runtime, with a weighted TV score. See [library scan](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/library-scan.md).
 
+## North-star apps
+
+`pnpm north-star` builds unmodified open-source TV apps with this checkout and
+`pnpm north-star:player -- --player=DIR` counts the Roku-only code in a Player checkout.
+See [`compatibility/north-star/README.md`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md).
+
 ## Compatibility register
 
 `compatibility/registry.json` records the adapter aliases, the reviewed upstream

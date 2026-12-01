@@ -1,0 +1,6 @@
+{
+  "name": "TomoTv",
+  "displayName": "TomoTV",
+  "entry": "expo-router/entry",
+  "background": "#101014"
+}

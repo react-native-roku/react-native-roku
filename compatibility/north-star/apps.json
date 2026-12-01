@@ -1,0 +1,50 @@
+{
+  "schema": "react-native-roku-north-star/v1",
+  "description": "Unmodified open-source React Native and Expo TV apps that rnr builds for Roku. The only file added to each app is roku.config.json, kept beside this file in <id>/roku.config.json. Reproduce with `pnpm north-star`.",
+  "apps": [
+    {
+      "id": "tomotv",
+      "name": "TomoTV",
+      "url": "https://github.com/keiver/tomotv",
+      "commit": "7a0af7b7260760f3c0ed045c66febcdff0b49fad",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "install": { "tool": "npm", "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund"] },
+      "stack": "Expo SDK, Expo Router (file routes in app/), react-native-tvos, Reanimated, expo-image, expo-video",
+      "why": "A real, large, maintained Jellyfin client for Apple TV. It is the Expo Router case, with route groups, tabs, many screens, contexts and native-heavy dependencies; it shows what a production Expo TV app asks of the Roku build."
+    },
+    {
+      "id": "multi-tv",
+      "name": "react-native-multi-tv-app-sample",
+      "url": "https://github.com/AmazonAppDev/react-native-multi-tv-app-sample",
+      "commit": "fdc5a7d08fe63beb74704363a952511c211a0314",
+      "license": "MIT-0",
+      "licenseFile": "LICENSE",
+      "appDir": "apps/expo-multi-tv",
+      "install": {
+        "tool": "yarn",
+        "version": "4.5.0",
+        "args": ["install", "--immutable", "--mode=skip-build"]
+      },
+      "stack": "Expo SDK 54, React Navigation 7 (drawer + native stack), react-native-tvos 0.81, react-tv-space-navigation, react-native-video, Reanimated",
+      "why": "Amazon's multi-platform TV sample (Android TV, Fire TV, tvOS): a shared UI package with a media browsing app, drawer and stack navigation, and spatial navigation. It is the React Navigation case."
+    },
+    {
+      "id": "hoppix-tv",
+      "name": "HoppixTV (react-tv-space-navigation example)",
+      "url": "https://github.com/bamlab/react-tv-space-navigation",
+      "commit": "7e31e426b09d7c23d458adb963ef4bc9fe8eff60",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": "packages/example",
+      "install": {
+        "tool": "yarn",
+        "version": "3.5.1",
+        "args": ["install", "--mode=skip-build"]
+      },
+      "stack": "Expo SDK 53, React Navigation 6 (bottom tabs + native stack), react-native-tvos 0.79, emotion, lucide icons, virtualized spatial grids",
+      "why": "The example app of the most used spatial-navigation library for TV: virtualized grids, carousels with variable sizes, asynchronous content and a side menu. It is the list- and focus-heavy case (a library demo, not a product, and it carries no commercial branding)."
+    }
+  ]
+}
