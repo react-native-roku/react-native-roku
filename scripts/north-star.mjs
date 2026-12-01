@@ -385,6 +385,12 @@ export async function main(argv = process.argv.slice(2)) {
             name === "journey"
               ? JSON.parse(readFileSync(join(dataDirectory, app.id, "journeys.json"), "utf8"))
               : undefined;
+          if (journeys && hostStorage?.journeys) {
+            for (const [id, definition] of Object.entries(hostStorage.journeys)) {
+              if (Object.hasOwn(journeys.journeys, id)) throw Error(`Duplicate host fixture journey: ${id}`);
+              journeys.journeys[id] = definition;
+            }
+          }
           let result;
           try {
             await buildRenderHarness(appDirectory, harness, {

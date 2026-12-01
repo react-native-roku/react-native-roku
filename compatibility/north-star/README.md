@@ -58,3 +58,5 @@ Use `--journey=<name>` with a single app to replay a named journey. Repeat the
 option to select several. For TomoTV's first launch, run
 `pnpm north-star journey --app=tomotv --journey=welcome-add-account`.
 Its Home journeys require a separately authenticated demo profile.
+
+The recording host can serve a fixture's `http.origin` and `http.routes` as JSON responses to GET requests. Other routes, origins and methods fail locally. A fixture can also define journeys specific to its initial state. Run TomoTV's library navigation with three local catalog folders using `pnpm north-star journey --app=tomotv --host-fixture=library-cards --journey=catalog-folder`. The production app runs unchanged, uses its normal Jellyfin requests, opens the first folder and returns to the same library card.

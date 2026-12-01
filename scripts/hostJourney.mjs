@@ -1,5 +1,6 @@
 // Injected only into the north-star harness. A scan of an older runtime keeps
 // using its own RecordingSceneGraph without depending on the focus model.
+import { hostResponses } from "./hostResponses.mjs";
 import { hostStorage } from "./hostStorage.mjs";
 import { RoutedSceneGraph } from "../src/testing/FocusRouterModel.ts";
 import { RokuKeySession } from "../src/services/RokuKeySession.ts";
@@ -65,10 +66,12 @@ export function createNorthStarScenario(config, document) {
       }
     },
   };
+  const responses = hostResponses(config.hostStorage?.http);
   return {
     scene,
     storage: hostStorage(config.hostStorage),
     options: {
+      ...(responses ? {webTransport:responses} : {}),
       labFocus: config.labFocus,
       viewport: config.viewport,
       requestExit() {
