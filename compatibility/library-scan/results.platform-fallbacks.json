@@ -1,0 +1,5065 @@
+{
+  "schema": "react-native-roku-library-scan-results/v1",
+  "meta": {
+    "scannedAt": "2026-12-01",
+    "node": "24.18.1",
+    "stage": "frontend",
+    "bundler": "esbuild",
+    "rnr": {
+      "version": "1.0.0-rc.5",
+      "commit": "a0a31970c1578181e0c30bb9317df018b4a3d531",
+      "branch": "HEAD",
+      "source": "checkout",
+      "archiveSha256": "f0abfd8ad7eb64c4be5c11f766481bebbf7561f8668b228827efe47ecfba8830"
+    },
+    "librarySource": {
+      "name": "npm registry downloads API (last-month point query)",
+      "url": "https://api.npmjs.org/downloads/point/last-month/<package>",
+      "date": "2026-11-30",
+      "period": "2026-10-31 to 2026-11-29",
+      "selection": "About 130 widely used React Native libraries chosen from a 200-name candidate pool; weighted toward TV and media apps (tv: 2 = used by most TV/media apps, 1 = common in them, 0 = general)."
+    },
+    "libraryCount": 139,
+    "complete": true,
+    "durationSeconds": 1518,
+    "disk": {
+      "storeMiB": 421,
+      "peakStoreMiB": 421,
+      "largestConsumerMiB": 1182
+    }
+  },
+  "summary": {
+    "total": 139,
+    "counts": {
+      "builds-adapted": 32,
+      "builds-pure-js": 29,
+      "builds-degraded": 13,
+      "fails-resolution": 35,
+      "fails-other": 30
+    },
+    "downloads": {
+      "builds-adapted": 1220570907,
+      "builds-pure-js": 5365532810,
+      "builds-degraded": 1691224098,
+      "fails-resolution": 954587391,
+      "fails-other": 504061507
+    },
+    "tvWeighted": {
+      "builds-adapted": 76,
+      "builds-pure-js": 55,
+      "builds-degraded": 26,
+      "fails-resolution": 71,
+      "fails-other": 51
+    },
+    "reasons": {
+      "pure-js": 29,
+      "adapter-export-missing": 20,
+      "adapter": 32,
+      "private-react-native": 15,
+      "adapter-subpath": 3,
+      "package-entry": 1,
+      "syntax": 8,
+      "node-builtin": 3,
+      "unresolved-module": 7,
+      "native-at-import": 6,
+      "native-code-bundled": 13,
+      "build-error": 1,
+      "missing-export": 1
+    },
+    "fixes": {
+      "none": 61,
+      "adapter-needed": 26,
+      "no-roku-equivalent": 25,
+      "build-support": 12,
+      "graceful-stub": 7,
+      "covered-by-fallbacks": 2,
+      "investigate": 6
+    },
+    "buildRate": 0.5323741007194245,
+    "cleanRate": 0.43884892086330934
+  },
+  "results": [
+    {
+      "name": "@react-navigation/native",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 30838021,
+      "version": "7.5.2",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 6,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3622456,
+        "packages": 10,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 6
+      }
+    },
+    {
+      "name": "@react-navigation/native-stack",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 23328191,
+      "version": "7.21.1",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle; relies on rnr adapters for react-native-safe-area-context",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-safe-area-context"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4309263,
+        "packages": 20,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-navigation/stack",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 4226538,
+      "version": "7.12.2",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle; relies on rnr adapters for react-native-safe-area-context, react-native-screens",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-safe-area-context", "react-native-screens"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 6,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4521500,
+        "packages": 20,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-navigation/bottom-tabs",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 22888444,
+      "version": "7.22.0",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle; relies on rnr adapters for react-native-safe-area-context, react-native-screens",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-safe-area-context", "react-native-screens"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4404655,
+        "packages": 20,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-navigation/drawer",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 3110544,
+      "version": "7.14.5",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle; relies on rnr adapters for react-native-safe-area-context, react-native-screens",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-safe-area-context", "react-native-screens"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4381230,
+        "packages": 21,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-navigation/material-top-tabs",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 1938747,
+      "version": "7.8.2",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle; relies on rnr adapters for react-native-safe-area-context",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-safe-area-context"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4321273,
+        "packages": 21,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-router",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 49625703,
+      "version": "58.0.33",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export Link",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export Link; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/navigation/expoRouter.ts\" for import \"Link\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 51,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": true,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "react-native-screens",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 63473042,
+      "version": "4.30.1",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-screens"],
+        "nativeModules": [],
+        "nativeComponents": [
+          "RNSFormSheetContentWrapper",
+          "RNSFormSheetHost",
+          "RNSFullWindowOverlay",
+          "RNSModalScreen",
+          "RNSSafeAreaView",
+          "RNSScreen",
+          "RNSScreenContainer",
+          "RNSScreenContentWrapper",
+          "RNSScreenFooter",
+          "RNSScreenNavigationContainer",
+          "RNSScreenStack",
+          "RNSScreenStackHeaderConfig"
+        ]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 84,
+        "platformOnlyFiles": [
+          "lib/commonjs/components/gamma/stack/header/StackHeaderConfig.android.js",
+          "lib/commonjs/components/gamma/stack/header/StackHeaderConfig.ios.js",
+          "lib/commonjs/components/gamma/stack/header/StackHeaderConfig.web.js",
+          "lib/module/components/gamma/stack/header/StackHeaderConfig.android.js",
+          "lib/module/components/gamma/stack/header/StackHeaderConfig.ios.js"
+        ],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3621162,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-safe-area-context",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 68865640,
+      "version": "5.11.1",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-safe-area-context"],
+        "nativeModules": [],
+        "nativeComponents": ["RNCSafeAreaProvider", "RNCSafeAreaView"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 9,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3412656,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-gesture-handler",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 58881795,
+      "version": "3.5.0",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-gesture-handler"],
+        "nativeModules": ["RNGestureHandlerModule"],
+        "nativeComponents": [
+          "RNGestureHandlerButton",
+          "RNGestureHandlerDetector",
+          "RNGestureHandlerRootView"
+        ]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 46,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3419780,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-pager-view",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 7353221,
+      "version": "10.0.3",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export codegenNativeCommands",
+      "fix": "adapter-needed",
+      "fixNote": "A paged horizontal list with TV focus.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/react-native/index.ts\" for import \"codegenNativeCommands\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": ["RNCViewPager"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-tv-space-navigation",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 12848,
+      "version": "6.0.0-beta1",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4451012,
+        "packages": 4,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-reanimated",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 59849067,
+      "version": "4.8.0",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-reanimated"],
+        "nativeModules": [],
+        "nativeComponents": ["REASharedTransitionBoundary"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 86,
+        "platformOnlyFiles": [
+          "lib/module/PropsRegistryGarbageCollector.native.js",
+          "lib/module/frameCallback/FrameCallbackRegistryUI.native.js",
+          "lib/module/layoutReanimation/animationsManager.native.js",
+          "src/PropsRegistryGarbageCollector.native.ts",
+          "src/frameCallback/FrameCallbackRegistryUI.native.ts"
+        ],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3536027,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "react-native-worklets",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 57290170,
+      "version": "0.14.0",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export createWorkletRuntime",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export createWorkletRuntime; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/animation/worklets.ts\" for import \"createWorkletRuntime\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 50,
+        "platformOnlyFiles": [
+          "lib/module/bundleMode/lazyBundles.native.js",
+          "lib/module/bundleMode/metroOverrides.native.js",
+          "lib/module/debug/errors.native.js",
+          "lib/module/guardImplementation.native.js",
+          "lib/module/memory/bundleUnpacker.native.js"
+        ],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "peersInstalled": ["@react-native/metro-config"],
+      "timings": {
+        "total": 154
+      }
+    },
+    {
+      "name": "lottie-react-native",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 8248449,
+      "version": "7.5.1",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/Utilities/codegenNativeComponent)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no Lottie player; pre-render the animation to frames or SVG.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/Utilities/codegenNativeComponent (from <consumer>/node_modules/lottie-react-native/lib/module/specs/LottieAnimationViewNativeComponent.js)",
+      "neededModules": {
+        "unresolved": [
+          "react-native/Libraries/Utilities/codegenNativeComponent",
+          "react-native/Libraries/Utilities/codegenNativeCommands"
+        ],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": ["LottieAnimationView"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 3,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "moti",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 1465700,
+      "version": "0.30.0",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export withDecay",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export withDecay; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/animation/reanimated.ts\" for import \"withDecay\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "@shopify/react-native-skia",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 9852895,
+      "version": "2.14.0",
+      "class": "fails-resolution",
+      "reasonCode": "adapter-subpath",
+      "reason": "react-native-reanimated/package.json is not covered by the react-native-reanimated adapter",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no Skia; use the SVG, gradient and image adapters.",
+      "error": "react-native-reanimated/package.json (from <consumer>/node_modules/@shopify/react-native-skia/lib/module/external/reanimated/renderHelpers.js) is part of react-native-reanimated, which the Roku build replaces with its adapter, and the adapter covers only \"react-native-reanimated\" itself. Import from \"react-native-reanimated\", or give Roku its own version in a .roku.tsx file.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["RNSkiaModule"],
+        "nativeComponents": ["SkiaPictureView"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 30,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 6
+      }
+    },
+    {
+      "name": "react-native-reanimated-carousel",
+      "category": "Animation and graphics",
+      "tv": 2,
+      "downloads": 3178145,
+      "version": "5.2.2",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export useAnimatedReaction",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export useAnimatedReaction; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/animation/reanimated.ts\" for import \"useAnimatedReaction\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "react-native-svg",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 55131681,
+      "version": "15.16.2",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-svg"],
+        "nativeModules": ["RNSVGRenderableModule", "RNSVGSoundModule", "RNSVGSvgViewModule"],
+        "nativeComponents": [
+          "RNSVGCircle",
+          "RNSVGClipPath",
+          "RNSVGDefs",
+          "RNSVGEllipse",
+          "RNSVGFeBlend",
+          "RNSVGFeColorMatrix",
+          "RNSVGFeComposite",
+          "RNSVGFeFlood",
+          "RNSVGFeGaussianBlur",
+          "RNSVGFeMerge",
+          "RNSVGFeOffset",
+          "RNSVGFilter"
+        ]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 12,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3470098,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-linear-gradient",
+      "category": "Animation and graphics",
+      "tv": 2,
+      "downloads": 3853587,
+      "version": "2.8.3",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-linear-gradient"],
+        "nativeModules": [],
+        "nativeComponents": ["BVLinearGradient"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3418524,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-linear-gradient",
+      "category": "Animation and graphics",
+      "tv": 2,
+      "downloads": 23176002,
+      "version": "58.0.4",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-linear-gradient", "react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 6,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3414312,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-spring/native",
+      "category": "Animation and graphics",
+      "tv": 0,
+      "downloads": 3545911,
+      "version": "10.1.2",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4279263,
+        "packages": 9,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@shopify/flash-list",
+      "category": "Lists and carousels",
+      "tv": 2,
+      "downloads": 13965104,
+      "version": "2.3.3",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["@shopify/flash-list", "react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 8,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3644979,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "recyclerlistview",
+      "category": "Lists and carousels",
+      "tv": 1,
+      "downloads": 3633561,
+      "version": "4.2.3",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 6,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4299758,
+        "packages": 7,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@legendapp/list",
+      "category": "Lists and carousels",
+      "tv": 1,
+      "downloads": 7220369,
+      "version": "3.9.2",
+      "class": "fails-resolution",
+      "reasonCode": "package-entry",
+      "reason": "@legendapp/list has no entry the Roku build takes (it publishes a react-native or browser entry only)",
+      "fix": "build-support",
+      "fixNote": "Resolve the react-native or browser condition, or add a Roku module map.",
+      "error": "Could not resolve \"@legendapp/list\"",
+      "neededModules": {
+        "unresolved": ["@legendapp/list"],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": true,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-super-grid",
+      "category": "Lists and carousels",
+      "tv": 2,
+      "downloads": 209548,
+      "version": "6.0.2",
+      "class": "fails-other",
+      "reasonCode": "syntax",
+      "reason": "The JSX syntax extension is not currently enabled",
+      "fix": "build-support",
+      "fixNote": "The package ships source the bundler cannot read (Flow or JSX in .js); it needs a transform.",
+      "error": "The JSX syntax extension is not currently enabled",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-snap-carousel",
+      "category": "Lists and carousels",
+      "tv": 2,
+      "downloads": 519711,
+      "version": "3.9.1",
+      "class": "fails-other",
+      "reasonCode": "syntax",
+      "reason": "The JSX syntax extension is not currently enabled",
+      "fix": "build-support",
+      "fixNote": "The package ships source the bundler cannot read (Flow or JSX in .js); it needs a transform.",
+      "error": "The JSX syntax extension is not currently enabled",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-fast-image",
+      "category": "Images",
+      "tv": 2,
+      "downloads": 604664,
+      "version": "10.11.0",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-fast-image"],
+        "nativeModules": ["FastImageModule"],
+        "nativeComponents": ["FastImageAutoView", "FastImageView"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 3,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": true,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3447209,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@d11/react-native-fast-image",
+      "category": "Images",
+      "tv": 2,
+      "downloads": 748451,
+      "version": "8.13.0",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["@d11/react-native-fast-image", "react-native"],
+        "nativeModules": ["FastImageViewModule"],
+        "nativeComponents": ["FastImageView"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3447092,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-image",
+      "category": "Images",
+      "tv": 2,
+      "downloads": 31318976,
+      "version": "58.0.19",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-image", "react-native"],
+        "nativeModules": ["ExpoAppMetrics", "ExpoImage", "ExpoObserve"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 10,
+        "platformOnlyFiles": [
+          "build/utils/AssetSourceResolver.web.js",
+          "src/utils/AssetSourceResolver.web.ts"
+        ],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3439856,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-blur",
+      "category": "Images",
+      "tv": 1,
+      "downloads": 21277537,
+      "version": "58.0.6",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export requireNativeView",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export requireNativeView; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"requireNativeView\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 6,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-qrcode-svg",
+      "category": "Images",
+      "tv": 1,
+      "downloads": 6783296,
+      "version": "6.3.56",
+      "class": "fails-resolution",
+      "reasonCode": "node-builtin",
+      "reason": "bundled a Node entry that needs util, stream, zlib, assert",
+      "fix": "build-support",
+      "fixNote": "Take the react-native or browser entry, or stub the Node built-in.",
+      "error": "Could not resolve \"util\"",
+      "neededModules": {
+        "unresolved": ["util", "stream", "zlib", "assert", "buffer", "fs"],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 1,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-image-picker",
+      "category": "Images",
+      "tv": 0,
+      "downloads": 36097063,
+      "version": "58.0.10",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export CodedError",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no photo library or camera.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"CodedError\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["ExponentImagePicker"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-video",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 2650196,
+      "version": "6.20.0",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-video"],
+        "nativeModules": ["VideoDecoderInfoModule", "VideoManager"],
+        "nativeComponents": ["RCTVideo"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3539932,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-video",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 16581619,
+      "version": "58.0.14",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-video", "react-native"],
+        "nativeModules": ["ExpoVideo"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 10,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3498677,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-av",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 2102552,
+      "version": "16.0.8",
+      "class": "fails-resolution",
+      "reasonCode": "unresolved-module",
+      "reason": "cannot resolve expo-modules-core (and 5 more)",
+      "fix": "adapter-needed",
+      "fixNote": "Roku's Video and Audio nodes cover playback; recording does not exist.",
+      "error": "Could not resolve \"expo-modules-core\"",
+      "neededModules": {
+        "unresolved": ["expo-modules-core"],
+        "adapters": [],
+        "nativeModules": ["ExpoVideoView", "ExponentAV"],
+        "nativeComponents": ["ExpoVideoView"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 8,
+        "platformOnlyFiles": ["build/FullscreenUtils.web.js", "src/FullscreenUtils.web.ts"],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-audio",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 21302176,
+      "version": "58.0.12",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export useReleasingSharedObject",
+      "fix": "adapter-needed",
+      "fixNote": "Roku's Audio node covers playback.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"useReleasingSharedObject\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["ExpoAudio"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 16,
+        "platformOnlyFiles": [
+          "build/AudioPlayer.web.js",
+          "build/AudioPlaylist.web.js",
+          "build/AudioRecorder.web.js",
+          "build/AudioUtils.web.js",
+          "build/MediaSessionController.web.js"
+        ],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-track-player",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 318005,
+      "version": "4.1.2",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/Image/resolveAssetSource)",
+      "fix": "adapter-needed",
+      "fixNote": "Roku's Audio node can play queued tracks.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/Image/resolveAssetSource (from <consumer>/node_modules/react-native-track-player/lib/src/resolveAssetSource.js)",
+      "neededModules": {
+        "unresolved": ["react-native/Libraries/Image/resolveAssetSource"],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-sound",
+      "category": "Video and audio",
+      "tv": 1,
+      "downloads": 695690,
+      "version": "0.13.0",
+      "class": "fails-resolution",
+      "reasonCode": "native-at-import",
+      "reason": "getEnforcing(\"RNSound\") runs when the module loads (react-native-sound/src/NativeSoundAndroid.ts)",
+      "fix": "adapter-needed",
+      "fixNote": "Roku's Audio node covers short sounds.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["RNSound"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": [
+          {
+            "kind": "getEnforcing",
+            "name": "RNSound",
+            "file": "react-native-sound/src/NativeSoundAndroid.ts",
+            "line": 36,
+            "guarded": false
+          },
+          {
+            "kind": "getEnforcing",
+            "name": "RNSound",
+            "file": "react-native-sound/src/NativeSoundIOS.ts",
+            "line": 44,
+            "guarded": false
+          }
+        ]
+      },
+      "warnings": [
+        "react-native-sound (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-sound\" to a file in roku.config.json \"modules\""
+      ],
+      "bundle": {
+        "outputBytes": 3442740,
+        "packages": 4,
+        "nativeLibraries": ["react-native-sound"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-youtube-iframe",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 947674,
+      "version": "2.4.1",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-webview); calls into it fail on Roku",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Needs a web view; play the stream with react-native-video.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 4,
+        "platformOnlyFiles": [
+          "lib/commonjs/WebView.native.js",
+          "lib/commonjs/WebView.web.js",
+          "src/WebView.native.js",
+          "src/WebView.web.js"
+        ],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-webview contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use nothing: Roku has no web view, for example in a .roku.tsx file next to the importing file."
+      ],
+      "bundle": {
+        "outputBytes": 4020239,
+        "packages": 7,
+        "nativeLibraries": ["react-native-webview"]
+      },
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "@react-native-community/slider",
+      "category": "Video and audio",
+      "tv": 1,
+      "downloads": 7889385,
+      "version": "5.2.2",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/NativeComponent/NativeComponentRegistry)",
+      "fix": "adapter-needed",
+      "fixNote": "A focusable slider drawn from Views.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/NativeComponent/NativeComponentRegistry (from <consumer>/node_modules/@react-native-community/slider/dist/RNCSliderNativeComponent.js)",
+      "neededModules": {
+        "unresolved": [
+          "react-native/Libraries/NativeComponent/NativeComponentRegistry",
+          "react-native/Libraries/NativeComponent/ViewConfigIgnore",
+          "react-native/Libraries/Image/resolveAssetSource",
+          "react-native/Libraries/StyleSheet/processColor"
+        ],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": ["RNCSlider"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-google-cast",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 354787,
+      "version": "4.9.1",
+      "class": "fails-resolution",
+      "reasonCode": "native-at-import",
+      "reason": "requireNativeComponent(\"RNGoogleCastButton\") runs when the module loads (react-native-google-cast/lib/module/components/CastButton.js)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "A Roku is a cast target, not a sender; use Roku's own ECP/DIAL instead.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": ["RNGoogleCastButton"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": [
+          {
+            "kind": "requireNativeComponent",
+            "name": "RNGoogleCastButton",
+            "file": "react-native-google-cast/lib/module/components/CastButton.js",
+            "line": 24,
+            "guarded": false
+          }
+        ]
+      },
+      "warnings": [
+        "react-native-google-cast (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-google-cast\" to a file in roku.config.js"
+      ],
+      "bundle": {
+        "outputBytes": 3530239,
+        "packages": 4,
+        "nativeLibraries": ["react-native-google-cast"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-keep-awake",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 67911183,
+      "version": "58.0.4",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-keep-awake", "react-native"],
+        "nativeModules": ["ExpoKeepAwake"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3407385,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-screen-orientation",
+      "category": "Video and audio",
+      "tv": 1,
+      "downloads": 6795863,
+      "version": "58.0.4",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export Platform",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export Platform; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"Platform\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["ExpoScreenOrientation"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-orientation-locker",
+      "category": "Video and audio",
+      "tv": 1,
+      "downloads": 629828,
+      "version": "1.7.0",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-orientation-locker); calls into it fail on Roku",
+      "fix": "graceful-stub",
+      "fixNote": "A TV does not rotate; no-op.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["Orientation", "OrientationLocker"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-orientation-locker (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use nothing: a TV does not rotate, for example in a .roku.tsx file nex"
+      ],
+      "bundle": {
+        "outputBytes": 3417435,
+        "packages": 4,
+        "nativeLibraries": ["react-native-orientation-locker"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-native-async-storage/async-storage",
+      "category": "Storage",
+      "tv": 2,
+      "downloads": 44946437,
+      "version": "3.1.1",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["@react-native-async-storage/async-storage", "react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3408759,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-mmkv",
+      "category": "Storage",
+      "tv": 2,
+      "downloads": 9992121,
+      "version": "4.3.2",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/NativeComponent/NativeComponentRegistry)",
+      "fix": "adapter-needed",
+      "fixNote": "Back it with the registry like AsyncStorage.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/NativeComponent/NativeComponentRegistry (from <consumer>/node_modules/react-native-nitro-modules/lib/module/views/getHostComponent.js)",
+      "neededModules": {
+        "unresolved": ["react-native/Libraries/NativeComponent/NativeComponentRegistry"],
+        "adapters": [],
+        "nativeModules": ["MMKVFactory", "MMKVPlatformContext"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 10,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "peersInstalled": ["react-native-nitro-modules"],
+      "timings": {
+        "total": 153
+      }
+    },
+    {
+      "name": "expo-secure-store",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 48717522,
+      "version": "58.0.3",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-secure-store", "react-native"],
+        "nativeModules": ["ExpoSecureStore"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3407891,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-keychain",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 2765090,
+      "version": "11.0.0",
+      "class": "fails-resolution",
+      "reasonCode": "native-at-import",
+      "reason": "getEnforcing(\"RNKeychainManager\") runs when the module loads (react-native-keychain/lib/module/NativeKeychainManager.js)",
+      "fix": "adapter-needed",
+      "fixNote": "Back it with expo-secure-store's Roku adapter.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["RNKeychainManager"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": [
+          {
+            "kind": "getEnforcing",
+            "name": "RNKeychainManager",
+            "file": "react-native-keychain/lib/module/NativeKeychainManager.js",
+            "line": 4,
+            "guarded": false
+          }
+        ]
+      },
+      "warnings": [
+        "react-native-keychain (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use expo-secure-store, for example in a .roku.tsx file next to the importing fil"
+      ],
+      "bundle": {
+        "outputBytes": 3416146,
+        "packages": 4,
+        "nativeLibraries": ["react-native-keychain"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-encrypted-storage",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 267412,
+      "version": "4.0.3",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-encrypted-storage); calls into it fail on Roku",
+      "fix": "adapter-needed",
+      "fixNote": "Back it with expo-secure-store's Roku adapter.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-encrypted-storage (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use expo-secure-store, for example in a .roku.tsx file next to the impo"
+      ],
+      "bundle": {
+        "outputBytes": 3413098,
+        "packages": 4,
+        "nativeLibraries": ["react-native-encrypted-storage"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-file-system",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 70235279,
+      "version": "58.0.15",
+      "class": "fails-resolution",
+      "reasonCode": "unresolved-module",
+      "reason": "cannot resolve expo-modules-core (and 1 more)",
+      "fix": "adapter-needed",
+      "fixNote": "Roku has pkg:/, tmp:/, cachefs:/ and common:/ volumes.",
+      "error": "Could not resolve \"expo-modules-core\"",
+      "neededModules": {
+        "unresolved": ["expo-modules-core"],
+        "adapters": [],
+        "nativeModules": ["ExponentFileSystem", "FileSystem"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 6,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-fs",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 2595865,
+      "version": "2.20.0",
+      "class": "fails-other",
+      "reasonCode": "syntax",
+      "reason": "Expected \")\" but found \":\"",
+      "fix": "adapter-needed",
+      "fixNote": "Roku has pkg:/, tmp:/, cachefs:/ and common:/ volumes.",
+      "error": "Expected \")\" but found \":\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["RNFSManager"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-sqlite",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 12706711,
+      "version": "58.0.18",
+      "class": "fails-resolution",
+      "reasonCode": "adapter-subpath",
+      "reason": "expo/devtools is not covered by the expo adapter",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no SQLite; use AsyncStorage (registry) or a JavaScript store.",
+      "error": "expo/devtools (from <consumer>/node_modules/expo-sqlite/build/SQLiteDevToolsClient.js) is part of expo, which the Roku build replaces with its adapter, and the adapter covers only \"expo\" itself. Import from \"expo\", or give Roku its own version in a .roku.tsx file.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["ExpoSQLite"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@nozbe/watermelondb",
+      "category": "Storage",
+      "tv": 0,
+      "downloads": 533821,
+      "version": "0.28.0",
+      "class": "fails-resolution",
+      "reasonCode": "unresolved-module",
+      "reason": "cannot resolve fs (and 1 more)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no SQLite; WatermelonDB's LokiJS adapter is JavaScript.",
+      "error": "Could not resolve \"fs\"",
+      "neededModules": {
+        "unresolved": ["fs", "better-sqlite3"],
+        "adapters": [],
+        "nativeModules": ["WMDatabaseBridge"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 8,
+        "platformOnlyFiles": [
+          "src/utils/common/randomId/randomId_v2.native.js",
+          "utils/common/randomId/randomId_v2.native.js"
+        ],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 5
+      }
+    },
+    {
+      "name": "@tanstack/react-query",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 2,
+      "downloads": 360402909,
+      "version": "5.108.4",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3871020,
+        "packages": 5,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "axios",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 2,
+      "downloads": 594700232,
+      "version": "1.21.1",
+      "class": "fails-resolution",
+      "reasonCode": "node-builtin",
+      "reason": "bundled a Node entry that needs events, http, https, http2 (the package has a react-native or browser entry the bundle does not take)",
+      "fix": "build-support",
+      "fixNote": "Take the react-native or browser entry, or stub the Node built-in.",
+      "error": "Could not resolve \"events\"",
+      "neededModules": {
+        "unresolved": [
+          "events",
+          "http",
+          "https",
+          "http2",
+          "util",
+          "path",
+          "zlib",
+          "stream",
+          "url",
+          "crypto"
+        ],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": true,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "swr",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 110935979,
+      "version": "2.5.1",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3548954,
+        "packages": 6,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@apollo/client",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 34360082,
+      "version": "4.3.8",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 5635473,
+        "packages": 13,
+        "nativeLibraries": []
+      },
+      "peersInstalled": ["rxjs"],
+      "timings": {
+        "total": 156
+      }
+    },
+    {
+      "name": "socket.io-client",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 89513929,
+      "version": "4.8.4",
+      "class": "fails-resolution",
+      "reasonCode": "node-builtin",
+      "reason": "bundled a Node entry that needs zlib, stream, crypto, util",
+      "fix": "build-support",
+      "fixNote": "Take the react-native or browser entry, or stub the Node built-in.",
+      "error": "Could not resolve \"zlib\"",
+      "neededModules": {
+        "unresolved": [
+          "zlib",
+          "stream",
+          "crypto",
+          "util",
+          "buffer",
+          "events",
+          "http",
+          "https",
+          "net",
+          "tls"
+        ],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-url-polyfill",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 26589159,
+      "version": "4.0.0",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3419574,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-get-random-values",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 13762120,
+      "version": "2.1.0",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-get-random-values); calls into it fail on Roku",
+      "fix": "graceful-stub",
+      "fixNote": "Its warning names the native part; a stub keeps the app running.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["RNGetRandomValues"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 1,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-get-random-values (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-get-random-values\" to a file in ro"
+      ],
+      "bundle": {
+        "outputBytes": 3948861,
+        "packages": 5,
+        "nativeLibraries": ["react-native-get-random-values"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "zod",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 1905804077,
+      "version": "4.6.7",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 5808806,
+        "packages": 4,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "dayjs",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 459495403,
+      "version": "1.11.23",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3437524,
+        "packages": 4,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "lodash",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 843615470,
+      "version": "4.18.1",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4364130,
+        "packages": 4,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "uuid",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 1622487817,
+      "version": "14.0.3",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-get-random-values); calls into it fail on Roku",
+      "fix": "graceful-stub",
+      "fixNote": "Its warning names the native part; a stub keeps the app running.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-get-random-values (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-get-random-values\" to a file in ro"
+      ],
+      "bundle": {
+        "outputBytes": 3955550,
+        "packages": 6,
+        "nativeLibraries": ["react-native-get-random-values"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-hook-form",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 264753951,
+      "version": "7.92.0",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3784566,
+        "packages": 4,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@reduxjs/toolkit",
+      "category": "State",
+      "tv": 1,
+      "downloads": 206094750,
+      "version": "2.16.0",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": true,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3884117,
+        "packages": 7,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-redux",
+      "category": "State",
+      "tv": 1,
+      "downloads": 248206594,
+      "version": "9.3.1",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3580736,
+        "packages": 6,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "zustand",
+      "category": "State",
+      "tv": 1,
+      "downloads": 385757445,
+      "version": "5.1.0",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3408783,
+        "packages": 4,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "jotai",
+      "category": "State",
+      "tv": 0,
+      "downloads": 41678735,
+      "version": "3.0.2",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3509095,
+        "packages": 4,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "mobx-react-lite",
+      "category": "State",
+      "tv": 0,
+      "downloads": 16257849,
+      "version": "5.1.4",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3932458,
+        "packages": 5,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "valtio",
+      "category": "State",
+      "tv": 0,
+      "downloads": 12947172,
+      "version": "2.3.2",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3464178,
+        "packages": 5,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "xstate",
+      "category": "State",
+      "tv": 0,
+      "downloads": 35105017,
+      "version": "5.33.4",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3850944,
+        "packages": 7,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "i18next",
+      "category": "Internationalization",
+      "tv": 1,
+      "downloads": 147506691,
+      "version": "27.2.10",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3682625,
+        "packages": 4,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "react-i18next",
+      "category": "Internationalization",
+      "tv": 1,
+      "downloads": 109565293,
+      "version": "18.0.3",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3721565,
+        "packages": 5,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-localize",
+      "category": "Internationalization",
+      "tv": 1,
+      "downloads": 3234583,
+      "version": "3.8.0",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-localize"],
+        "nativeModules": ["RNLocalize"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 3,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3418612,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-localization",
+      "category": "Internationalization",
+      "tv": 1,
+      "downloads": 22764256,
+      "version": "58.0.5",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-localization", "react-native"],
+        "nativeModules": ["ExpoLocalization"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3425211,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-device-info",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 7196581,
+      "version": "15.0.2",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-device-info"],
+        "nativeModules": ["RNDeviceInfo"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3436354,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-device",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 30397241,
+      "version": "58.0.5",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-device", "react-native"],
+        "nativeModules": ["ExpoDevice"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3409219,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-application",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 46874839,
+      "version": "58.1.2",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-application", "react-native"],
+        "nativeModules": ["ExpoApplication"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3408728,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-constants",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 75867343,
+      "version": "58.0.16",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-constants", "react-native"],
+        "nativeModules": ["EXDevLauncher", "ExpoUpdates", "ExponentConstants"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3406515,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-native-community/netinfo",
+      "category": "Device and system",
+      "tv": 2,
+      "downloads": 18840799,
+      "version": "12.0.1",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["@react-native-community/netinfo", "react-native"],
+        "nativeModules": ["RNCNetInfo"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 9,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3421115,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-permissions",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 4013644,
+      "version": "5.7.0",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-permissions); calls into it fail on Roku",
+      "fix": "graceful-stub",
+      "fixNote": "Roku has no runtime permissions; report granted.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["RNPermissions"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 12,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-permissions (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-permissions\" to a file in roku.config.js"
+      ],
+      "bundle": {
+        "outputBytes": 3413694,
+        "packages": 4,
+        "nativeLibraries": ["react-native-permissions"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-haptics",
+      "category": "Device and system",
+      "tv": 0,
+      "downloads": 34032211,
+      "version": "58.0.8",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export Platform",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export Platform; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"Platform\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["ExpoHaptics"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-bootsplash",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 1216198,
+      "version": "7.4.0",
+      "class": "fails-resolution",
+      "reasonCode": "native-at-import",
+      "reason": "getEnforcing(\"RNBootSplash\") runs when the module loads (react-native-bootsplash/dist/module/specs/NativeRNBootSplash.js)",
+      "fix": "covered-by-fallbacks",
+      "fixNote": "A native module at import is what the fallbacks branch targets; re-scan after it merges. Roku shows the manifest splash; no-op.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["RNBootSplash"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 3,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": [
+          {
+            "kind": "getEnforcing",
+            "name": "RNBootSplash",
+            "file": "react-native-bootsplash/dist/module/specs/NativeRNBootSplash.js",
+            "line": 4,
+            "guarded": false
+          }
+        ]
+      },
+      "warnings": [
+        "react-native-bootsplash (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use nothing: Roku shows roku.config.json's background color while it starts, f"
+      ],
+      "bundle": {
+        "outputBytes": 3423804,
+        "packages": 5,
+        "nativeLibraries": ["react-native-bootsplash"]
+      },
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "expo-splash-screen",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 46315624,
+      "version": "58.0.15",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-splash-screen", "react-native"],
+        "nativeModules": ["ExpoSplashScreen"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3412239,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "react-native-splash-screen",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 308842,
+      "version": "3.3.0",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-splash-screen); calls into it fail on Roku",
+      "fix": "graceful-stub",
+      "fixNote": "Roku shows the manifest splash; no-op.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["SplashScreen"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-splash-screen (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use nothing: Roku shows roku.config.json's background color while it starts"
+      ],
+      "bundle": {
+        "outputBytes": 3406066,
+        "packages": 4,
+        "nativeLibraries": ["react-native-splash-screen"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-updates",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 32771249,
+      "version": "58.0.23",
+      "class": "fails-resolution",
+      "reasonCode": "unresolved-module",
+      "reason": "cannot resolve expo-modules-core (and 2 more)",
+      "fix": "investigate",
+      "fixNote": "A module or file the library needs does not resolve: a native library without Roku code (the fallbacks branch may cover it) or a dependency the app must provide. Channels update through the store; report no update.",
+      "error": "Could not resolve \"expo-modules-core\"",
+      "neededModules": {
+        "unresolved": ["expo-modules-core"],
+        "adapters": [],
+        "nativeModules": ["ExpoUpdates"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-share",
+      "category": "Device and system",
+      "tv": 0,
+      "downloads": 4169827,
+      "version": "12.3.1",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export PermissionsAndroid",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no share sheet.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/react-native/index.ts\" for import \"PermissionsAndroid\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["RNShare"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-native-clipboard/clipboard",
+      "category": "Device and system",
+      "tv": 0,
+      "downloads": 3802455,
+      "version": "1.17.1",
+      "class": "fails-resolution",
+      "reasonCode": "native-at-import",
+      "reason": "getEnforcing(\"RNCClipboard\") runs when the module loads (@react-native-clipboard/clipboard/dist/NativeClipboardModule.js)",
+      "fix": "covered-by-fallbacks",
+      "fixNote": "A native module at import is what the fallbacks branch targets; re-scan after it merges. Roku has no clipboard; keep the value in memory.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["RNCClipboard"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": [
+          {
+            "kind": "getEnforcing",
+            "name": "RNCClipboard",
+            "file": "@react-native-clipboard/clipboard/dist/NativeClipboardModule.js",
+            "line": 5,
+            "guarded": false
+          }
+        ]
+      },
+      "warnings": [
+        "@react-native-clipboard/clipboard (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-clipboard/clipboard\" to a file"
+      ],
+      "bundle": {
+        "outputBytes": 3966018,
+        "packages": 4,
+        "nativeLibraries": ["@react-native-clipboard/clipboard"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-config",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 1708412,
+      "version": "1.7.2",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3405882,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-quick-crypto",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 2164556,
+      "version": "1.1.10",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/NativeComponent/NativeComponentRegistry)",
+      "fix": "adapter-needed",
+      "fixNote": "Back it with expo-crypto's Roku adapter (roEVPDigest and friends).",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/NativeComponent/NativeComponentRegistry (from <consumer>/node_modules/react-native-nitro-modules/lib/module/views/getHostComponent.js)",
+      "neededModules": {
+        "unresolved": ["stream", "react-native/Libraries/NativeComponent/NativeComponentRegistry"],
+        "adapters": [],
+        "nativeModules": [
+          "Argon2",
+          "Blake3",
+          "Certificate",
+          "Cipher",
+          "CipherFactory",
+          "DhKeyPair",
+          "DiffieHellman",
+          "DsaKeyPair",
+          "ECDH",
+          "EcKeyPair",
+          "EdKeyPair",
+          "Hash"
+        ],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "peersInstalled": ["react-native-nitro-modules"],
+      "timings": {
+        "total": 154
+      }
+    },
+    {
+      "name": "expo",
+      "category": "Expo modules",
+      "tv": 2,
+      "downloads": 71132030,
+      "version": "58.1.0",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo", "react-native"],
+        "nativeModules": ["DevLoadingView", "EXDevLauncher", "ExpoFetchModule", "ExpoGo"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 46,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3409165,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 7
+      }
+    },
+    {
+      "name": "expo-status-bar",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 56408298,
+      "version": "58.0.5",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-status-bar", "react-native"],
+        "nativeModules": ["ExpoStatusBar"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3405798,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-linking",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 57604473,
+      "version": "58.0.17",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-linking", "react-native"],
+        "nativeModules": ["ExpoLinking"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 8,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3406107,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-web-browser",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 43170663,
+      "version": "58.1.0",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-web-browser", "react-native"],
+        "nativeModules": ["ExpoWebBrowser"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3410602,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-asset",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 70617446,
+      "version": "58.0.21",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-asset", "react-native"],
+        "nativeModules": ["ExpoAsset", "ExpoGo", "ExpoUpdates", "ExponentKernel"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 10,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3446971,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-font",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 69432299,
+      "version": "58.0.12",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-font", "react-native"],
+        "nativeModules": ["ExpoFontLoader", "ExpoFontUtils"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 8,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "src/App.tsx asks expo-font for \"Custom\", which roku.config.json \"fonts\" does not package, so it fails on the device. Add it: {\"fonts\": {\"assets\": {\"Custom\": \"./assets/fonts/Custom.ttf\"}}}."
+      ],
+      "bundle": {
+        "outputBytes": 3412131,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-crypto",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 38331054,
+      "version": "58.0.9",
+      "class": "builds-adapted",
+      "reasonCode": "adapter",
+      "reason": "rnr adapter",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["expo-crypto", "react-native"],
+        "nativeModules": ["ExpoCrypto", "ExpoCryptoAES"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 3406614,
+        "packages": 3,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-camera",
+      "category": "Expo modules",
+      "tv": 0,
+      "downloads": 19380891,
+      "version": "58.0.14",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export NativeModule",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no camera.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"NativeModule\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["ExpoCamera"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-webview",
+      "category": "WebView, maps and location",
+      "tv": 1,
+      "downloads": 35057721,
+      "version": "14.0.1",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-webview); calls into it fail on Roku",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no web view; render the content natively or link out of the app.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["RCTWebView", "RCTWebView2", "RNCWebViewModule"],
+        "nativeComponents": ["RCTWebView", "RCTWebView2", "RNCWebView"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-webview (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use nothing: Roku has no web view, for example in a .roku.tsx file next to the im"
+      ],
+      "bundle": {
+        "outputBytes": 3943317,
+        "packages": 5,
+        "nativeLibraries": ["react-native-webview"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-maps",
+      "category": "WebView, maps and location",
+      "tv": 0,
+      "downloads": 7364540,
+      "version": "1.29.11",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export codegenNativeCommands",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no map view; draw a static map image or SVG.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/react-native/index.ts\" for import \"codegenNativeCommands\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["RNMapsAirModule"],
+        "nativeComponents": [
+          "AIRMap",
+          "RNMapsCallout",
+          "RNMapsCircle",
+          "RNMapsGoogleMapView",
+          "RNMapsGoogleMarker",
+          "RNMapsGooglePolygon",
+          "RNMapsMapView",
+          "RNMapsMarker",
+          "RNMapsOverlay",
+          "RNMapsPolygon",
+          "RNMapsPolyline",
+          "RNMapsUrlTile"
+        ]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 1,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-location",
+      "category": "WebView, maps and location",
+      "tv": 0,
+      "downloads": 17202726,
+      "version": "58.0.23",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export Platform",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no GPS; use the server's IP geolocation.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"Platform\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["ExpoLocation", "LocationModuleNext"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-paper",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 2553728,
+      "version": "5.15.5",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle; relies on rnr adapters for react-native-safe-area-context",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native", "react-native-safe-area-context"],
+        "nativeModules": ["PlatformConstants"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 6,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4014585,
+        "packages": 15,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@rneui/themed",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 255887,
+      "version": "5.0.0",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export LayoutAnimation",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export LayoutAnimation; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/react-native/index.ts\" for import \"LayoutAnimation\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "peersInstalled": ["@testing-library/jest-native", "@testing-library/react-native"],
+      "timings": {
+        "total": 154
+      }
+    },
+    {
+      "name": "@gluestack-ui/themed",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 173391,
+      "version": "1.1.73",
+      "class": "fails-resolution",
+      "reasonCode": "unresolved-module",
+      "reason": "cannot resolve react-dom",
+      "fix": "investigate",
+      "fixNote": "A module or file the library needs does not resolve: a native library without Roku code (the fallbacks branch may cover it) or a dependency the app must provide.",
+      "error": "Could not resolve \"react-dom\"",
+      "neededModules": {
+        "unresolved": ["react-dom"],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "peersInstalled": ["@types/react-native"],
+      "timings": {
+        "total": 19
+      }
+    },
+    {
+      "name": "tamagui",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 1224034,
+      "version": "3.3.3",
+      "class": "fails-resolution",
+      "reasonCode": "unresolved-module",
+      "reason": "cannot resolve react-dom (and 8 more)",
+      "fix": "investigate",
+      "fixNote": "A module or file the library needs does not resolve: a native library without Roku code (the fallbacks branch may cover it) or a dependency the app must provide.",
+      "error": "Could not resolve \"react-dom\"",
+      "neededModules": {
+        "unresolved": ["react-dom", "@tamagui/config/v4"],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 310,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": true,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 7
+      }
+    },
+    {
+      "name": "nativewind",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 11080751,
+      "version": "4.2.7",
+      "class": "fails-other",
+      "reasonCode": "syntax",
+      "reason": "The JSX syntax extension is not currently enabled",
+      "fix": "build-support",
+      "fixNote": "The package ships source the bundler cannot read (Flow or JSX in .js); it needs a transform.",
+      "error": "The JSX syntax extension is not currently enabled",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@shopify/restyle",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 920600,
+      "version": "2.4.5",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4032987,
+        "packages": 4,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "styled-components",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 59459101,
+      "version": "6.7.0",
+      "class": "builds-pure-js",
+      "reasonCode": "pure-js",
+      "reason": "no native code in the bundle",
+      "fix": "none",
+      "fixNote": "",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": {
+        "outputBytes": 4166143,
+        "packages": 8,
+        "nativeLibraries": []
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-vector-icons",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 2913552,
+      "version": "10.3.0",
+      "class": "fails-other",
+      "reasonCode": "syntax",
+      "reason": "Expected \"from\" but found \"{\"",
+      "fix": "adapter-needed",
+      "fixNote": "Needs the icon font files packaged as Roku fonts.",
+      "error": "Expected \"from\" but found \"{\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@expo/vector-icons",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 32807670,
+      "version": "15.1.1",
+      "class": "fails-other",
+      "reasonCode": "build-error",
+      "reason": "No loader is configured for \".ttf\" files: node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/AntDesign.ttf",
+      "fix": "investigate",
+      "fixNote": "Read the error.",
+      "error": "No loader is configured for \".ttf\" files: node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/AntDesign.ttf",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["RNVectorIconsManager", "RNVectorIconsModule"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@gorhom/bottom-sheet",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 15840860,
+      "version": "5.2.14",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export Extrapolation",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export Extrapolation; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/animation/reanimated.ts\" for import \"Extrapolation\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 31,
+        "platformOnlyFiles": [
+          "lib/commonjs/utilities/getRefNativeTag.web.js",
+          "lib/module/utilities/getRefNativeTag.web.js",
+          "src/utilities/getRefNativeTag.web.ts"
+        ],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "react-native-toast-message",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 3736389,
+      "version": "2.5.2",
+      "class": "fails-other",
+      "reasonCode": "syntax",
+      "reason": "The JSX syntax extension is not currently enabled",
+      "fix": "build-support",
+      "fixNote": "The package ships source the bundler cannot read (Flow or JSX in .js); it needs a transform.",
+      "error": "The JSX syntax extension is not currently enabled",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-native-picker/picker",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 4603272,
+      "version": "2.13.1",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (@react-native-picker/picker); calls into it fail on Roku",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Use a focusable list or modal.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": ["RNCAndroidDialogPicker", "RNCAndroidDropdownPicker", "RNCPicker"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 24,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "@react-native-picker/picker (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-picker/picker\" to a file in roku.con"
+      ],
+      "bundle": {
+        "outputBytes": 3415432,
+        "packages": 4,
+        "nativeLibraries": ["@react-native-picker/picker"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-native-community/datetimepicker",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 17508981,
+      "version": "9.3.0",
+      "class": "fails-other",
+      "reasonCode": "syntax",
+      "reason": "Expected \"from\" but found \"{\"",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Use a focusable list or modal.",
+      "error": "Expected \"from\" but found \"{\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [
+          "RNCDatePicker",
+          "RNCMaterialDatePicker",
+          "RNCMaterialTimePicker",
+          "RNCTimePicker"
+        ],
+        "nativeComponents": ["RNDateTimePicker", "RNDateTimePickerWindows", "RNTimePickerWindows"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 9,
+        "platformOnlyFiles": [
+          "src/datepicker.android.js",
+          "src/picker.android.js",
+          "src/picker.ios.js",
+          "src/timepicker.android.js"
+        ],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-native-masked-view/masked-view",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 40994710,
+      "version": "0.3.2",
+      "class": "fails-other",
+      "reasonCode": "syntax",
+      "reason": "Expected \"from\" but found \"{\"",
+      "fix": "adapter-needed",
+      "fixNote": "Map to rnr's mask clipping.",
+      "error": "Expected \"from\" but found \"{\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": ["RNCMaskedView"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 1,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-keyboard-controller",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 19803609,
+      "version": "1.24.0",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export runOnUI",
+      "fix": "adapter-needed",
+      "fixNote": "an rnr adapter does not export runOnUI; add it to the adapter.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/animation/reanimated.ts\" for import \"runOnUI\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": [
+          "ClippingScrollViewDecoratorView",
+          "KeyboardBackgroundView",
+          "KeyboardControllerView",
+          "KeyboardExtender",
+          "KeyboardGestureArea",
+          "KeyboardToolbarGroupView",
+          "OverKeyboardView"
+        ]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 18,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-notifications",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 0,
+      "downloads": 40340192,
+      "version": "58.1.10",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export Platform",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no push notifications; poll or use in-app messages.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"Platform\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": [
+          "ExpoBackgroundNotificationTasksModule",
+          "ExpoBadgeModule",
+          "ExpoNotificationCategoriesModule",
+          "ExpoNotificationChannelGroupManager",
+          "ExpoNotificationChannelManager",
+          "ExpoNotificationPermissionsModule",
+          "ExpoNotificationPresenter",
+          "ExpoNotificationScheduler",
+          "ExpoNotificationsEmitter",
+          "ExpoNotificationsHandlerModule",
+          "ExpoPushTokenManager",
+          "ExpoTopicSubscriptionModule"
+        ],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 48,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@notifee/react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 0,
+      "downloads": 2124355,
+      "version": "9.1.8",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/vendor/emitter/EventEmitter)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no notification center.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/vendor/emitter/EventEmitter (from <consumer>/node_modules/@notifee/react-native/dist/NotifeeJSEventEmitter.js)",
+      "neededModules": {
+        "unresolved": ["react-native/Libraries/vendor/emitter/EventEmitter"],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-native-firebase/app",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 9945039,
+      "version": "27.2.0",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/Utilities/binaryToBase64)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Use the Firebase JavaScript SDK or its REST API on Roku.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/Utilities/binaryToBase64 (from <consumer>/node_modules/@react-native-firebase/app/dist/module/common/Base64.js)",
+      "neededModules": {
+        "unresolved": [
+          "react-native/Libraries/Utilities/binaryToBase64",
+          "react-native/Libraries/vendor/emitter/EventEmitter"
+        ],
+        "adapters": [],
+        "nativeModules": ["NativeRNFBTurboApp", "NativeRNFBTurboUtils", "js"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 8
+      }
+    },
+    {
+      "name": "@react-native-firebase/messaging",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 0,
+      "downloads": 5590416,
+      "version": "27.2.0",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/Utilities/binaryToBase64)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no push notifications.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/Utilities/binaryToBase64 (from <consumer>/node_modules/@react-native-firebase/app/dist/module/common/Base64.js)",
+      "neededModules": {
+        "unresolved": [
+          "react-native/Libraries/Utilities/binaryToBase64",
+          "react-native/Libraries/vendor/emitter/EventEmitter"
+        ],
+        "adapters": [],
+        "nativeModules": ["NativeRNFBTurboMessaging"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 7
+      }
+    },
+    {
+      "name": "@react-native-firebase/analytics",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 5332988,
+      "version": "27.2.0",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/Utilities/binaryToBase64)",
+      "fix": "build-support",
+      "fixNote": "Add an adapter for the React Native internal it imports.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/Utilities/binaryToBase64 (from <consumer>/node_modules/@react-native-firebase/app/dist/module/common/Base64.js)",
+      "neededModules": {
+        "unresolved": [
+          "react-native/Libraries/Utilities/binaryToBase64",
+          "react-native/Libraries/vendor/emitter/EventEmitter"
+        ],
+        "adapters": [],
+        "nativeModules": ["NativeRNFBTurboAnalytics"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 8
+      }
+    },
+    {
+      "name": "@react-native-firebase/crashlytics",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 3136805,
+      "version": "27.2.0",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/Utilities/binaryToBase64)",
+      "fix": "build-support",
+      "fixNote": "Add an adapter for the React Native internal it imports.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/Utilities/binaryToBase64 (from <consumer>/node_modules/@react-native-firebase/app/dist/module/common/Base64.js)",
+      "neededModules": {
+        "unresolved": [
+          "promise/setimmediate/rejection-tracking",
+          "react-native/Libraries/Utilities/binaryToBase64",
+          "react-native/Libraries/vendor/emitter/EventEmitter"
+        ],
+        "adapters": [],
+        "nativeModules": ["NativeRNFBTurboCrashlytics"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 7
+      }
+    },
+    {
+      "name": "@sentry/react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 2,
+      "downloads": 23024706,
+      "version": "8.37.0",
+      "class": "fails-resolution",
+      "reasonCode": "adapter-subpath",
+      "reason": "expo-router/build/global-state/getRouteInfoFromState is not covered by the expo-router adapter",
+      "fix": "build-support",
+      "fixNote": "Extend the adapter to the subpath.",
+      "error": "Could not resolve \"promise/setimmediate/done\"",
+      "neededModules": {
+        "unresolved": [
+          "promise/setimmediate/done",
+          "promise/setimmediate/finally",
+          "promise/setimmediate/es6-extensions",
+          "promise/setimmediate/rejection-tracking",
+          "react-native/Libraries/NativeComponent/NativeComponentRegistry",
+          "react-native/Libraries/Core/Devtools/parseErrorStack",
+          "react-native/Libraries/Core/Devtools/symbolicateStackTrace",
+          "react-native/Libraries/Core/Devtools/getDevServer",
+          "react-native/Libraries/Core/ExceptionsManager",
+          "react-native/Libraries/Promise"
+        ],
+        "adapters": [],
+        "nativeModules": ["RNSentry", "js"],
+        "nativeComponents": ["RNSentryReplayMask", "RNSentryReplayUnmask"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 6
+      }
+    },
+    {
+      "name": "@segment/analytics-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 1384348,
+      "version": "2.24.2",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (@segment/analytics-react-native, @segment/sovran-react-native, react-native-get-random-values); calls into it fail on Roku",
+      "fix": "graceful-stub",
+      "fixNote": "Its JavaScript core can run with a storage adapter; the native pieces can be stubbed.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["@react-native-async-storage/async-storage", "react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "@segment/analytics-react-native (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@segment/analytics-react-native\" to a file in ",
+        "@segment/sovran-react-native contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@segment/sovran-react-native\" to a file in roku.config.json \"modules\", use ",
+        "react-native-get-random-values contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-get-random-values\" to a file in roku.config.json \"modules\", "
+      ],
+      "bundle": {
+        "outputBytes": 4188340,
+        "packages": 9,
+        "nativeLibraries": [
+          "@segment/analytics-react-native",
+          "@segment/sovran-react-native",
+          "react-native-get-random-values"
+        ]
+      },
+      "timings": {
+        "total": 5
+      }
+    },
+    {
+      "name": "@amplitude/analytics-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 1388517,
+      "version": "1.14.1",
+      "class": "fails-other",
+      "reasonCode": "missing-export",
+      "reason": "No matching export in \"node_modules/@amplitude/analytics-core/lib/esm/index.js\" for import \"AmplitudeReturn\"",
+      "fix": "investigate",
+      "fixNote": "Read the error.",
+      "error": "No matching export in \"node_modules/@amplitude/analytics-core/lib/esm/index.js\" for import \"AmplitudeReturn\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["AmplitudeReactNative", "AmplitudeReactNativeConnectivity"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "mixpanel-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 1454566,
+      "version": "4.1.0",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (mixpanel-react-native); calls into it fail on Roku",
+      "fix": "graceful-stub",
+      "fixNote": "Use the HTTP API or no-op.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["@react-native-async-storage/async-storage", "react-native"],
+        "nativeModules": ["MixpanelReactNative"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "mixpanel-react-native (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"mixpanel-react-native\" to a file in roku.config.json \"mo"
+      ],
+      "bundle": {
+        "outputBytes": 3880697,
+        "packages": 6,
+        "nativeLibraries": ["mixpanel-react-native"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@datadog/mobile-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 3778864,
+      "version": "3.13.0",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/package.json)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "No Roku SDK; use the Datadog browser logs API over HTTP.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/package.json (from <consumer>/node_modules/@datadog/mobile-react-native/lib/module/DdSdkReactNative.js)",
+      "neededModules": {
+        "unresolved": [
+          "react-native/package.json",
+          "react-native/Libraries/BatchedBridge/BatchedBridge"
+        ],
+        "adapters": [],
+        "nativeModules": ["DdSdk"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "posthog-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 10936176,
+      "version": "4.88.1",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/Core/ExceptionsManager)",
+      "fix": "build-support",
+      "fixNote": "Add an adapter for the React Native internal it imports.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/Core/ExceptionsManager (from <consumer>/node_modules/posthog-react-native/dist/optional/OptionalReactNativeExceptionsManager.js)",
+      "neededModules": {
+        "unresolved": ["react-native/Libraries/Core/ExceptionsManager"],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 1,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-onesignal",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 0,
+      "downloads": 1090758,
+      "version": "5.6.0",
+      "class": "fails-resolution",
+      "reasonCode": "native-at-import",
+      "reason": "getEnforcing(\"OneSignal\") runs when the module loads (react-native-onesignal/dist/index.js)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no push notifications.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["OneSignal"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": [
+          {
+            "kind": "getEnforcing",
+            "name": "OneSignal",
+            "file": "react-native-onesignal/dist/index.js",
+            "line": 16,
+            "guarded": false
+          }
+        ]
+      },
+      "warnings": [
+        "react-native-onesignal (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-onesignal\" to a file in roku.config.json \""
+      ],
+      "bundle": {
+        "outputBytes": 3512967,
+        "packages": 5,
+        "nativeLibraries": ["react-native-onesignal"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-iap",
+      "category": "In-app purchases",
+      "tv": 2,
+      "downloads": 725619,
+      "version": "17.6.1",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/NativeComponent/NativeComponentRegistry)",
+      "fix": "adapter-needed",
+      "fixNote": "Roku Pay is the store API on Roku.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/NativeComponent/NativeComponentRegistry (from <consumer>/node_modules/react-native-nitro-modules/lib/module/views/getHostComponent.js)",
+      "neededModules": {
+        "unresolved": ["react-native/Libraries/NativeComponent/NativeComponentRegistry"],
+        "adapters": [],
+        "nativeModules": ["RnIap", "RnIapProtocol"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "peersInstalled": ["react-native-nitro-modules"],
+      "timings": {
+        "total": 153
+      }
+    },
+    {
+      "name": "react-native-purchases",
+      "category": "In-app purchases",
+      "tv": 2,
+      "downloads": 5341265,
+      "version": "12.0.0",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-purchases); calls into it fail on Roku",
+      "fix": "adapter-needed",
+      "fixNote": "Roku Pay is the store API on Roku.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": ["RNPurchases", "RorkSandbox"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": true,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-purchases (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-purchases\" to a file in roku.config.json \""
+      ],
+      "bundle": {
+        "outputBytes": 8394293,
+        "packages": 6,
+        "nativeLibraries": ["react-native-purchases"]
+      },
+      "timings": {
+        "total": 4
+      }
+    },
+    {
+      "name": "expo-auth-session",
+      "category": "Authentication",
+      "tv": 1,
+      "downloads": 13889877,
+      "version": "58.0.20",
+      "class": "fails-resolution",
+      "reasonCode": "unresolved-module",
+      "reason": "cannot resolve expo-modules-core (and 2 more)",
+      "fix": "investigate",
+      "fixNote": "A module or file the library needs does not resolve: a native library without Roku code (the fallbacks branch may cover it) or a dependency the app must provide. Browser redirects do not exist on Roku; use a device-code flow.",
+      "error": "Could not resolve \"expo-modules-core\"",
+      "neededModules": {
+        "unresolved": ["expo-modules-core"],
+        "adapters": [],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": false,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "react-native-app-auth",
+      "category": "Authentication",
+      "tv": 1,
+      "downloads": 965589,
+      "version": "9.1.0",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (react-native-app-auth); calls into it fail on Roku",
+      "fix": "no-roku-equivalent",
+      "fixNote": "No browser on Roku; use a device-code flow.",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": ["react-native"],
+        "nativeModules": [],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [
+        "react-native-app-auth (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-app-auth\" to a file in roku.config.json \"mo"
+      ],
+      "bundle": {
+        "outputBytes": 3435189,
+        "packages": 6,
+        "nativeLibraries": ["react-native-app-auth"]
+      },
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-native-google-signin/google-signin",
+      "category": "Authentication",
+      "tv": 0,
+      "downloads": 7541509,
+      "version": "17.0.0",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/Utilities/codegenNativeComponent)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Use a device-code sign-in flow on the TV.",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/Utilities/codegenNativeComponent (from <consumer>/node_modules/@react-native-google-signin/google-signin/lib/module/spec/SignInButtonNativeComponent.ts)",
+      "neededModules": {
+        "unresolved": ["react-native/Libraries/Utilities/codegenNativeComponent"],
+        "adapters": [],
+        "nativeModules": ["RNGoogleSignin"],
+        "nativeComponents": ["RNGoogleSigninButton"]
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 6,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-apple-authentication",
+      "category": "Authentication",
+      "tv": 0,
+      "downloads": 14955566,
+      "version": "58.0.3",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export CodedError",
+      "fix": "no-roku-equivalent",
+      "fixNote": "No Apple sign-in on Roku; use a device-code flow.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"CodedError\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["ExpoAppleAuthentication"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 0,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "expo-local-authentication",
+      "category": "Authentication",
+      "tv": 0,
+      "downloads": 12573926,
+      "version": "58.0.3",
+      "class": "fails-other",
+      "reasonCode": "adapter-export-missing",
+      "reason": "an rnr adapter does not export UnavailabilityError",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Roku has no biometrics.",
+      "error": "No matching export in \"node_modules/react-native-roku/src/services/expoCore.ts\" for import \"UnavailabilityError\"",
+      "neededModules": {
+        "unresolved": [],
+        "adapters": [],
+        "nativeModules": ["ExpoLocalAuthentication"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 2,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": false,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 3
+      }
+    },
+    {
+      "name": "@react-native-firebase/auth",
+      "category": "Authentication",
+      "tv": 1,
+      "downloads": 2205785,
+      "version": "27.2.0",
+      "class": "fails-resolution",
+      "reasonCode": "private-react-native",
+      "reason": "imports React Native internals (react-native/Libraries/Utilities/binaryToBase64)",
+      "fix": "no-roku-equivalent",
+      "fixNote": "Use the Firebase JS SDK; browser sign-in does not exist on Roku (use a device-code flow).",
+      "error": "Private React Native import needs an explicit Roku adapter: react-native/Libraries/Utilities/binaryToBase64 (from <consumer>/node_modules/@react-native-firebase/app/dist/module/common/Base64.js)",
+      "neededModules": {
+        "unresolved": [
+          "react-native/Libraries/Utilities/binaryToBase64",
+          "react-native/Libraries/vendor/emitter/EventEmitter"
+        ],
+        "adapters": [],
+        "nativeModules": ["NativeRNFBTurboAuth"],
+        "nativeComponents": []
+      },
+      "static": {
+        "hasNativeCode": true,
+        "platformFiles": 4,
+        "platformOnlyFiles": [],
+        "reactNativeEntry": true,
+        "browserEntry": false,
+        "importTimeNative": []
+      },
+      "warnings": [],
+      "bundle": null,
+      "timings": {
+        "total": 8
+      }
+    }
+  ]
+}
