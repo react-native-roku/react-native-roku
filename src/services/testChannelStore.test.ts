@@ -116,3 +116,19 @@ it("keeps a shared entitlement active when another SKU expires and deduplicates 
   expect(result.customerInfo.nonSubscriptionTransactions).toHaveLength(2);
   expect(result.customerInfo.allPurchaseDates.pro).toBe(receipt.purchaseDate);
 });
+
+it("restores only observed nonexpired test subscriptions, including SKU filtering and renewals", async () => {
+  const subs = { ...receipt, fixture: { ...product.fixture, type: "subs" } };
+  mount({
+    request: async () => [
+      { ...subs, expirationDate: "2050-01-01" },
+      { ...subs, purchaseId: "renewed", expirationDate: "2051-01-01" },
+      { ...subs, code: "expired", expirationDate: "1999-01-01" },
+      { ...subs, code: "bad", expirationDate: "bad" },
+    ],
+  });
+  await expect(iap.getActiveSubscriptions()).resolves.toMatchObject([
+    { productId: "pro", transactionId: "renewed", isActive: true },
+  ]);
+  await expect(iap.hasActiveSubscriptions(["expired"])).resolves.toBe(false);
+});
