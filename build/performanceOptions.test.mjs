@@ -30,3 +30,22 @@ test("switches are validated, sorted, deduplicated and compiled into the SDK pro
     assert.equal(output.outputFiles[0].text.includes("second-test"), enabled);
   }
 });
+
+test("ordinary SDK builds erase raster trace markers and their clocks without minifying", async () => {
+  for (const perfTrace of [false, true]) {
+    const result = await build({
+      stdin: {
+        contents:
+          'import {TextRasterCache} from "./src/graphics/TextRasterCache";globalThis.Cache=TextRasterCache;',
+        resolveDir: process.cwd(),
+      },
+      bundle: true,
+      write: false,
+      format: "iife",
+      plugins: [scriptScopePlugin(performanceDefines({ perfTrace }))],
+    });
+    const program = result.outputFiles[0].text;
+    assert.equal(program.includes("RNR_COST raster"), perfTrace);
+    assert.equal(program.includes("Date.now()"), perfTrace);
+  }
+});

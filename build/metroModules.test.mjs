@@ -167,3 +167,23 @@ test("Metro writer refuses changed serialization, illegal exports and unbounded 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("tracing measures nested Metro factory execution once and preserves shared exports", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-factory-timing-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const perfTrace of [false, true]) {
+    const outfile = resolve(root, "application.mjs");
+    writeMetroModules({ code: fixture(), outfile, exports: ["value"], perfTrace });
+    const output = execFileSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import {value} from ${JSON.stringify(pathToFileURL(outfile).href)}; console.log(value(),value())`,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.match(output, /1 2/);
+    assert.equal((output.match(/RNR_COST jsFactory/g) ?? []).length, perfTrace ? 1 : 0);
+  }
+});

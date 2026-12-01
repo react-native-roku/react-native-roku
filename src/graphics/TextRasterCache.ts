@@ -1,3 +1,4 @@
+declare const __RNR_PERF_TRACE__: boolean;
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type {
   TextRasterProvider,
@@ -142,8 +143,13 @@ export class TextRasterCache implements TextRasterProvider {
       entry = { key, size, pending, references: 1 };
       this.entries.set(key, entry);
       const owned = entry;
+      let started!: number;
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        started = Date.now();
       void pending.then(
         (image) => {
+          RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+            console.log("RNR_COST raster " + started + " " + Date.now());
           owned.image = image;
         },
         () => {

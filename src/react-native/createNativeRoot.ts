@@ -1,3 +1,4 @@
+declare const __RNR_PERF_TRACE__: boolean;
 import { createElement, type ReactNode } from "react";
 import { startupMark } from "../scene/startupTrace";
 import { FlexLayoutTree } from "../layout/flexLayout";
@@ -236,6 +237,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       if (plan) focus.handover(plan);
     },
     afterCommit(tree) {
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        console.log("RNR_T after-commit " + Date.now());
       // The idle layouts below were planned from the previous commit.
       focus.cancelPrefetch();
       const plan = plans.get(tree);
@@ -259,6 +262,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   type PreparedFields = ReadonlyMap<SceneTreeElement, SceneFields>;
   // RNR_STARTUP_TRACE builds mark the stages of the first commit only.
   let traceFirstCommit = true;
+  let perfPass!: number;
+  RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) perfPass = 0;
   function prepareFields(
     tree: readonly SceneTreeElement[],
     reactCommit: boolean | undefined,
@@ -303,12 +308,19 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         new Set([...unkeep, ...roots]),
       );
     };
+    let passId!: number;
+    RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      passId = ++perfPass;
     const traced = traceFirstCommit;
     traceFirstCommit = false;
     const finish = () => {
       if (!pass.current) return new Map<SceneTreeElement, SceneFields>();
       if (traced) startupMark("commit-preparations-ready");
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        console.log("RNR_T prepared-p" + passId + " " + Date.now());
       const solved = layout.solve();
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        console.log("RNR_T solved-p" + passId + " " + Date.now());
       if (traced) startupMark("commit-layout-solved");
       if (solved.retry) {
         // What came and went cannot be planned from the committed walk: plan it in full.
@@ -328,6 +340,10 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         throw error;
       }
       if (traced) startupMark(`commit-fields-planned-${plan.rasters.length}-rasters`);
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        console.log(
+          "RNR_T planned-p" + passId + " rasters=" + plan.rasters.length + " " + Date.now(),
+        );
       plans.set(tree, plan);
       const reuse = () => {
         if (plan.stableGeometry) reuseSceneGeometry(plan.fields, plan.fieldBase);

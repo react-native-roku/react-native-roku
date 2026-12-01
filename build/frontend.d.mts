@@ -8,6 +8,7 @@ export type {
   RokuMetroRefreshContext,
 } from "./metroRefresh.mjs";
 export declare function buildRokuMetroModules(options: {
+  perfTrace?: boolean;
   root?: string;
   entry: string;
   outfile: string;

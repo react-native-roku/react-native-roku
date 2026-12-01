@@ -29,6 +29,10 @@ export function scriptScopePlugin(defines = {}) {
       // Leave CommonJS (the SDK's component library format) and ESM builds alone.
       if ((options.format ?? "iife") !== "iife" || options.globalName) return;
       options.format = "esm";
+      // Remove trace code, including clock reads and log arguments, even in an
+      // unminified SDK build. The label belongs only to runtime instrumentation.
+      if (defines.__RNR_PERF_TRACE__ === "false")
+        options.dropLabels = [...(options.dropLabels ?? []), "RNR_PERF"];
       options.define = { "import.meta": "{}", ...options.define, ...defines };
       build.onEnd((result) => {
         if (result.errors.length) return;

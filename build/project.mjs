@@ -577,6 +577,7 @@ export async function prepareRokuProject(
       const result = await buildRokuMetroModules({
         root,
         entry: entryPath,
+        perfTrace: config.perfTrace,
         outfile: resolve(generated, "application.mjs"),
         profile,
         workDirectory: refresh
