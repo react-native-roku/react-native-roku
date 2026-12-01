@@ -8,6 +8,7 @@ import {
 } from "./platformFallback.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { dirname, relative, resolve, sep } from "node:path";
 import {
   adaptedPackageOf,
@@ -43,6 +44,10 @@ import {
 import { interopModuleSource, isNodeEsmFile, needsDefaultInterop } from "./defaultInterop.mjs";
 import { hasFlowPragma, stripFlowCached } from "./flowStrip.mjs";
 import { openBuildCache } from "./buildCache.mjs";
+
+const compilerRuntime = fileURLToPath(
+  new URL("../src/react-native/compilerRuntime.ts", import.meta.url),
+);
 
 /** Frontend-only platform resolution. Keep SDK anchor code in its own SDK stage. */
 export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNavigation } = {}) {
@@ -211,6 +216,8 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           isRouterNavigationImport(args.path, args.importer, routerNavigation)
         )
           return { path: routerNavigation };
+        // Compiled code that calls a hook-shaped function as a plain function must not crash.
+        if (args.path === "react/compiler-runtime") return { path: compilerRuntime };
         if (args.path === "react" || args.path.startsWith("react/"))
           return { path: require.resolve(args.path) };
         const leaf =
