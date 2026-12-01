@@ -75,7 +75,7 @@ it("rejects attempts outside test mode and calls the native crash warning once",
     /test mode/,
   );
   await expect(rc.purchaseProduct("pro")).rejects.toThrow(/test mode/);
-  expect(NativeModules.RNSentry).toBeNull();
+  expect((NativeModules as Record<string, unknown>).RNSentry).toBeNull();
   nativeCrash();
   nativeCrash();
   expect(warn.mock.calls.map((args) => args[0])).toEqual([
