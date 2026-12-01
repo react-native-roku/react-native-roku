@@ -1343,7 +1343,15 @@ export function createPreparedSceneRoot(
     generation: 0,
     pending: Promise.resolve(),
     settled: () => !state.error && state.errorKind === null,
-    idle: () => options.afterIdleCommit?.(),
+    idle() {
+      // The render changed nothing to write, but its effects ran, and a
+      // component may have asked for the commit in order to follow it up.
+      // Give a caller already waiting another turn to see that follow-up. A
+      // commit still in flight or failed is passed on as it is.
+      state.pending = state.pending.then(() => undefined);
+      void state.pending.catch(() => undefined);
+      options.afterIdleCommit?.();
+    },
     commit(reactCommit = false, changes, structure) {
       const generation = ++state.generation;
       const followsApplied = committedGeneration === generation - 1;
