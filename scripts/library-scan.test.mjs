@@ -397,8 +397,8 @@ test("suggested fixes follow the outlook, then the failure", () => {
 
 test("sanitize removes machine-specific paths and colors", () => {
   const text = sanitize(
-    "\x1b[31mfail\x1b[0m in /Users/someone/repos/x/.local/library-scan/consumers/a/node_modules/lib/i.js and /Users/someone/other",
-    ["/Users/someone/repos/x/.local/library-scan/consumers/a"],
+    "\x1b[31mfail\x1b[0m in /Users/someone/work/x/.local/library-scan/consumers/a/node_modules/lib/i.js and /Users/someone/other",
+    ["/Users/someone/work/x/.local/library-scan/consumers/a"],
   );
   assert.equal(text, "fail in <consumer>/node_modules/lib/i.js and <home>/other");
 });
