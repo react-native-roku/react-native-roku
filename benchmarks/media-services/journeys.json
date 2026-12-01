@@ -1,0 +1,60 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "media-services": {
+      "description": "Observe file contents, three decoder positions, test-store receipts, an entitlement and a local JS SDK envelope. Back returns to the start.",
+      "start": "tour-files",
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "tour-audio",
+          "label": "files",
+          "from": "tour-files",
+          "timeoutMs": 25000
+        },
+        {
+          "key": "Select",
+          "expect": "tour-av",
+          "label": "audio",
+          "from": "tour-audio",
+          "timeoutMs": 25000
+        },
+        {
+          "key": "Select",
+          "expect": "tour-track",
+          "label": "av",
+          "from": "tour-av",
+          "timeoutMs": 25000
+        },
+        {
+          "key": "Select",
+          "expect": "tour-store",
+          "label": "track",
+          "from": "tour-track",
+          "timeoutMs": 25000
+        },
+        {
+          "key": "Select",
+          "expect": "tour-services",
+          "label": "store",
+          "from": "tour-store",
+          "timeoutMs": 25000
+        },
+        {
+          "key": "Select",
+          "expect": "tour-complete",
+          "label": "services",
+          "from": "tour-services",
+          "timeoutMs": 25000
+        },
+        {
+          "key": "Back",
+          "expect": "tour-files",
+          "label": "return",
+          "from": "tour-complete",
+          "timeoutMs": 25000
+        }
+      ]
+    }
+  }
+}

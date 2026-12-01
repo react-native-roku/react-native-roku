@@ -1,0 +1,21 @@
+<result xmlns="http://api.roku.com/order">
+  <status xmlns="">Success</status>
+  <order>
+    <id xmlns="">fixture-order-01</id>
+    <items xmlns="">
+      <orderItem>
+        <code>TS1</code>
+        <name>Fixture month</name>
+        <description>Local test subscription</description>
+        <amount>$1.99</amount>
+        <total>$1.99</total>
+        <qty>1</qty>
+        <purchaseId>fixture-receipt-01</purchaseId>
+      </orderItem>
+    </items>
+    <shipping xmlns="">$0.00</shipping>
+    <subtotal xmlns="">$1.99</subtotal>
+    <tax xmlns="">$0.00</tax>
+    <total xmlns="">$1.99</total>
+  </order>
+</result>

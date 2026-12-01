@@ -1,3 +1,4 @@
+import { expoAvPlaybackFile, prepareExpoAvPlayback } from "./expoAvPlayback.mjs";
 import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
 import { appModules } from "./appModules.mjs";
 import { hasSpatialLab, spatialLabEntry } from "./labSpatialNavigation.mjs";
@@ -95,6 +96,10 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           };
         }
       });
+      builder.onLoad({ filter: expoAvPlaybackFile }, ({ path }) => ({
+        loader: "jsx",
+        contents: prepareExpoAvPlayback(readFileSync(path, "utf8"), path),
+      }));
       // A library file with ES module syntax beside `module.exports = ...` runs as it does
       // under Metro's Babel (build/mixedModules.mjs).
       builder.onLoad(
