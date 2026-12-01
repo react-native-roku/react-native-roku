@@ -14,8 +14,9 @@ const leaves = new Set(["useBackButton", "useDocumentTitle", "useLinking"]);
 const drawerLeaves = new Set(["addCancelListener"]);
 
 const sourceExtensions = [".js", ".tsx", ".ts"];
-const navigationNative = /[\\/]node_modules[\\/]@react-navigation[\\/]native[\\/]lib[\\/]/;
-const navigationDrawer = /[\\/]node_modules[\\/]@react-navigation[\\/]drawer[\\/]lib[\\/]/;
+// React Navigation 6 points its "react-native" entry at `src`, version 7 at `lib`.
+const navigationNative = /[\\/]node_modules[\\/]@react-navigation[\\/]native[\\/](?:lib|src)[\\/]/;
+const navigationDrawer = /[\\/]node_modules[\\/]@react-navigation[\\/]drawer[\\/](?:lib|src)[\\/]/;
 /** `react-native-drawer-layout` ships a web `Drawer` (it calls `addEventListener` on a
  * view) beside `Drawer.native`, and a `GestureHandler` that does nothing beside
  * `GestureHandler.android` and `.ios`, which use `react-native-gesture-handler`. Every
