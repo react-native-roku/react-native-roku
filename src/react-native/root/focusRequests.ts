@@ -529,6 +529,7 @@ export function createFocusRequests(context: FocusContext) {
     if (origin !== "directional" && id !== options.input?.focusedID) engine?.invalidate();
     const generation = ++request;
     const eligible = () => {
+      if (view) id = view.nativeID;
       const placement = (handingOver ? handingOver(id) : undefined) ?? committed.placements.get(id);
       return !lifetime.retired &&
         generation >= admitted &&

@@ -166,7 +166,47 @@ export async function qualifyFocusObservationLifetimes() {
     scene.nodes.size === 1 && scene.listenerCount === 0 && input.targetCount === 0,
     "all route/input ownership must retire",
   );
+  const duplicateInput = new NativeInput();
+  const duplicateScene = new RecordingSceneGraph();
+  const duplicateRoot = createNativeRoot(duplicateScene, {
+    input: duplicateInput,
+    viewport: { width: 300, height: 100 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
+  });
+  const activated: string[] = [];
+  try {
+    duplicateRoot.render(
+      createElement(
+        View,
+        {},
+        ...["first", "second"].map((name) =>
+          createElement(Pressable, {
+            key: name,
+            nativeID: "same",
+            onPress: () => activated.push(name),
+          }),
+        ),
+      ),
+    );
+    await duplicateRoot.whenCommitted();
+    for (const id of ["same~2", "same"]) {
+      const node = [...duplicateScene.nodes.values()].find((entry) => entry.fields.id === id);
+      if (!node) throw Error("Packed duplicate Pressable is missing: " + id);
+      duplicateScene.emit(node, "focusedChild", id);
+      duplicateInput.dispatch({ key: "select", phase: "down" });
+      duplicateInput.dispatch({ key: "select", phase: "up" });
+      await duplicateRoot.whenCommitted();
+    }
+    demand(
+      activated.join(",") === "second,first",
+      "each duplicate control must activate its own handler",
+    );
+  } finally {
+    duplicateRoot.unmount();
+    duplicateInput.dispose();
+  }
   return {
+    activated,
     transitions,
     gestureControls,
     route: "/successor",

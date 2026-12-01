@@ -75,7 +75,7 @@ export function requestNativeAccessibilityFocus(tag: number): void {
   const target = nativeViewFocusRequest(tag, host);
   if (!target) return;
   host.requestFocus(target.id, target.view, () => {
-    const placement = host.placement(target.id);
+    const placement = host.placement(target.view.nativeID);
     return (
       target.isCurrent() && (placement?.view !== target.view || !placement.accessibilityHidden)
     );
@@ -121,13 +121,13 @@ export function createNativeViewHandle(id: string, host: NativeHostContextValue)
   const read = (callback: (placement: NativePlacement) => void, failure?: () => void) => {
     const generation = lifetime.generation;
     if (!active(generation)) return;
-    const placement = host.placement(id);
+    const placement = host.placement(handle.nativeID);
     if (placement?.view === handle) callback(placement);
     else
       void host.whenCommitted().then(
         () => {
           if (!active(generation)) return;
-          const next = host.placement(id);
+          const next = host.placement(handle.nativeID);
           if (next?.view === handle) callback(next);
           else failure?.();
         },
@@ -137,7 +137,9 @@ export function createNativeViewHandle(id: string, host: NativeHostContextValue)
       );
   };
   const handle: NativeViewHandle = {
-    nativeID: id,
+    get nativeID() {
+      return host.placementId?.(lifetime.tag) ?? id;
+    },
     measure(callback) {
       read(({ local, global }) =>
         callback(local.x, local.y, global.width, global.height, global.x, global.y),
@@ -174,16 +176,16 @@ export function createNativeViewHandle(id: string, host: NativeHostContextValue)
     },
     requestTVFocus() {
       const generation = lifetime.generation;
-      if (active(generation)) host.requestFocus(id, handle, () => active(generation));
+      if (active(generation)) host.requestFocus(handle.nativeID, handle, () => active(generation));
     },
     focus() {
       const generation = lifetime.generation;
-      if (active(generation)) host.requestFocus(id, handle, () => active(generation));
+      if (active(generation)) host.requestFocus(handle.nativeID, handle, () => active(generation));
     },
     setNativeProps(props) {
       if (!active())
         throw new RokuHostError("RETIRED_VIEW", "A retired view cannot receive native props");
-      host.setNativeProps(id, props);
+      host.setNativeProps(handle.nativeID, props);
     },
   };
   tags.set(handle, lifetime);

@@ -28,6 +28,8 @@ type QueuedSelect = { key: "select"; phase: "down" | "up"; gesture: object };
 export interface DeferredRenderer {
   run(work: () => void, after: () => void): void;
   settle(): void;
+  placementId?(tag: number): string | undefined;
+  placementTag?(id: string): number | undefined;
 }
 
 /**
@@ -84,7 +86,8 @@ export interface NativeInputTarget {
 
 /** Focus is observed from the host. A gainFocus request never changes this owner. */
 export class NativeInput {
-  private readonly targets = new Map<string, NativeInputTarget>();
+  private readonly targets = new Map<string | symbol, NativeInputTarget>();
+  private readonly tagged = new Map<number, NativeInputTarget>();
   private readonly observers = new Set<(event: TVEvent) => unknown>();
   private readonly backHandlers = new Map<() => boolean, object>();
   private focused: string | null = null;
@@ -146,8 +149,18 @@ export class NativeInput {
    */
   private echoes = new Map<string, { focus: number; blur: number; until: number }>();
   private navigation: ((direction: NativeDirection) => boolean) | undefined;
+  private targetAt(id: string): NativeInputTarget | undefined {
+    const renderer = this.deferredRenderer;
+    const tag = renderer?.placementTag?.(id);
+    if (tag != null && this.tagged.has(tag)) return this.tagged.get(tag);
+    // Layout effects may register a new control during native handover.
+    const provisional = this.targets.get(id);
+    if (provisional?.tag == null) return provisional;
+    const placed = renderer?.placementId?.(provisional.tag);
+    return placed === undefined || placed === id ? provisional : undefined;
+  }
   isTargetEnabled(id: string): boolean {
-    return this.targets.get(id)?.enabled() === true;
+    return this.targetAt(id)?.enabled() === true;
   }
   /** A refused/retired native request must not leave remote input fenced. */
   cancelFocusRequest(id: string): void {
@@ -174,7 +187,7 @@ export class NativeInput {
   ): void {
     if (
       this.retired ||
-      !this.targets.has(id) ||
+      !this.targetAt(id) ||
       (id === this.focused && this.requestedFocus === null && this.recovery === null)
     )
       return;
@@ -250,7 +263,12 @@ export class NativeInput {
    */
   enabledTargetsKey(): string {
     let key = "";
-    for (const [id, target] of this.targets) if (target.enabled()) key += id + "\n";
+    for (const [registration, target] of this.targets) {
+      if (!target.enabled()) continue;
+      const id = target.tag != null ? this.deferredRenderer?.placementId?.(target.tag) : undefined;
+      if (id !== undefined || typeof registration === "string")
+        key += (id ?? String(registration)) + "\n";
+    }
     return key;
   }
   /** Whether any focusable target is registered. @internal */
@@ -377,7 +395,7 @@ export class NativeInput {
   private followRouter(focus: NonNullable<NativeKeyRoute["focus"]>): void {
     if (focus.sequence <= this.physicalSequence) return;
     this.physicalSequence = focus.sequence;
-    if (this.focused === focus.id || !this.targets.has(focus.id)) return;
+    if (this.focused === focus.id || !this.targetAt(focus.id)) return;
     // The device reports this move too; those observations repeat what is
     // applied here.
     this.expectEcho(focus.id, "focus");
@@ -413,21 +431,34 @@ export class NativeInput {
   }
   register(id: string, target: NativeInputTarget): () => void {
     this.assertActive();
-    if (this.targets.has(id))
+    // The placement walk assigns the public SceneGraph suffix. Child layout
+    // effects can register before their parents, so registration order cannot.
+    const duplicate = this.targets.has(id);
+    if (
+      (duplicate && (!this.deferredRenderer?.placementTag || target.tag == null)) ||
+      (target.tag != null && this.tagged.has(target.tag))
+    )
       throw new RokuHostError("C07_INPUT_ID", `Duplicate input identity ${id}`);
+    const registration = duplicate ? Symbol(id) : id;
     if (
       target.longPressDelay != null &&
       (!(target.longPressDelay >= 0) || !Number.isFinite(target.longPressDelay))
     )
       throw new RokuHostError("C07_INPUT_DELAY", "Long-press delay must be nonnegative and finite");
-    this.targets.set(id, target);
+    this.targets.set(registration, target);
+    if (target.tag != null) this.tagged.set(target.tag, target);
     return () => {
-      if (this.targets.get(id) !== target) return;
-      if (this.held?.id === id) this.cancelHeld(false);
-      this.targets.delete(id);
-      if (this.requestedFocus?.id === id) this.retireFocusRequest();
-      if (this.focused === id) this.focused = null;
-      if (this.recovery?.from === id) this.recovery.from = null;
+      if (this.targets.get(registration) !== target) return;
+      const placed =
+        target.tag == null ? id : (this.deferredRenderer?.placementId?.(target.tag) ?? id);
+      const ownsFocusId = this.targetAt(placed) === target;
+      if (this.held?.target === target) this.cancelHeld(false);
+      this.targets.delete(registration);
+      if (target.tag != null) this.tagged.delete(target.tag);
+      if (!ownsFocusId) return;
+      if (this.requestedFocus?.id === placed) this.retireFocusRequest();
+      if (this.focused === placed) this.focused = null;
+      if (this.recovery?.from === placed) this.recovery.from = null;
     };
   }
   observeFocus(id: string, focused: boolean, followed = false): void {
@@ -436,10 +467,10 @@ export class NativeInput {
     const observedRevision = this.focusRevision;
     let acknowledgedRevision: number | undefined;
     const work = () => {
-      const target = this.targets.get(id);
+      const target = this.targetAt(id);
       if (!target) return;
       const current = (revision: number) =>
-        !this.retired && this.focusRevision === revision && this.targets.get(id) === target;
+        !this.retired && this.focusRevision === revision && this.targetAt(id) === target;
       if (focused) {
         const expired = this.expired;
         this.expired = null;
@@ -459,12 +490,12 @@ export class NativeInput {
         if (this.focused === id) return;
         const revision = ++this.focusRevision;
         const oldID = this.focused,
-          old = oldID && this.targets.get(oldID);
+          old = oldID && this.targetAt(oldID);
         this.cancelHeld(true);
         if (!current(revision)) return;
         this.focused = id;
         this.lastFocused = id;
-        if (old && this.targets.get(oldID!) === old) old.focus(false);
+        if (old && this.targetAt(oldID!) === old) old.focus(false);
         // Cancellation and blur can synchronously replace a route/target or
         // publish a newer observation. Their retired continuation owns neither.
         if (!current(revision) || this.focused !== id) return;
@@ -558,7 +589,7 @@ export class NativeInput {
   private notifyObservers(event: NativeRemoteEvent, revision: number): boolean {
     if (event.phase !== "repeat") this.longPresses.delete(event.key);
     if (!this.observers.size) return false;
-    const tag = this.focused ? this.targets.get(this.focused)?.tag : undefined;
+    const tag = this.focused ? this.targetAt(this.focused)?.tag : undefined;
     const events: TVEvent[] = [
       {
         tag,
@@ -649,7 +680,7 @@ export class NativeInput {
         if (!held) return;
         this.held = null;
         clearTimeout(held.timer);
-        if (this.targets.get(held.id) !== held.target) return;
+        if (this.targetAt(held.id) !== held.target) return;
         const focusRevision = this.focusRevision;
         held.target.pressed(false);
         if (
@@ -658,7 +689,7 @@ export class NativeInput {
           revision === this.gestureRevision &&
           focusRevision === this.focusRevision &&
           !this.requestedFocus &&
-          this.targets.get(held.id) === held.target &&
+          this.targetAt(held.id) === held.target &&
           held.id === this.focused &&
           held.target.enabled() &&
           !held.long
@@ -667,7 +698,7 @@ export class NativeInput {
         handled = true;
       } else if (event.phase === "down" && !this.held && this.focused) {
         const id = this.focused,
-          target = this.targets.get(id);
+          target = this.targetAt(id);
         if (!target?.enabled()) return;
         const held = (this.held = { id, target, long: false } as NonNullable<NativeInput["held"]>);
         target.pressed(true);
@@ -692,6 +723,7 @@ export class NativeInput {
     this.cancelHeld(false);
     this.retired = true;
     this.targets.clear();
+    this.tagged.clear();
     this.observers.clear();
     this.backHandlers.clear();
     this.activityListeners.clear();
@@ -794,7 +826,7 @@ export class NativeInput {
   private abandonFocusRequest(): void {
     if (this.requestedFocus) {
       const from = this.requestedFocus.from;
-      this.recovery = { from: from && this.targets.has(from) ? from : null };
+      this.recovery = { from: from && this.targetAt(from) ? from : null };
     }
     this.retireFocusRequest();
   }
@@ -831,7 +863,7 @@ export class NativeInput {
     this.held = null;
     if (held) {
       clearTimeout(held.timer);
-      if (notify && this.targets.get(held.id) === held.target) held.target.pressed(false);
+      if (notify && this.targetAt(held.id) === held.target) held.target.pressed(false);
     }
   }
 }

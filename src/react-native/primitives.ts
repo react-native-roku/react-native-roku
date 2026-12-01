@@ -577,10 +577,13 @@ function PressableTextLeaf({ type, id, nativeTag, text, layout, children }: Pres
     () => ({
       fields: generatedSceneFields({ id, focusable }),
       events: Object.freeze({
-        focusedChild: (value: unknown) => input.observeFocus(id, value === id),
+        focusedChild: (value: unknown) => {
+          const placed = nativeTag == null ? id : (host.placementId?.(nativeTag) ?? id);
+          input.observeFocus(placed, value === placed);
+        },
       }),
     }),
-    [id, focusable, input],
+    [id, focusable, input, host, nativeTag],
   );
   // React Native gives enabled pressable text the link role unless one is set.
   const semantics =
@@ -698,10 +701,11 @@ function registerPressTarget(
       timestamp: Date.now(),
     },
   });
+  const placedId = () => (nativeTag == null ? id : (host.placementId?.(nativeTag) ?? id));
   return input.register(id, {
     tag: nativeTag ?? undefined,
     enabled: () => {
-      const placement = host.placement(id);
+      const placement = host.placement(placedId());
       return (
         host.active &&
         !!placement &&
@@ -713,8 +717,9 @@ function registerPressTarget(
     },
     focus(focused) {
       setState?.((value) => (value.focused === focused ? value : { ...value, focused }));
-      if (focused) host.announceFocus(id);
-      host.dispatchFocus(id, focused);
+      const placed = placedId();
+      if (focused) host.announceFocus(placed);
+      host.dispatchFocus(placed, focused);
     },
     pressed(pressed) {
       setState?.((value) => (value.pressed === pressed ? value : { ...value, pressed }));
@@ -801,7 +806,7 @@ function createPressableInstance(
       let canceled = false;
       // The host holds the request until this control is placed, which commits
       // still preparing their bitmaps would delay.
-      host.requestFocus(id, undefined, () => !canceled);
+      host.requestFocus(identity.handle.nativeID, identity.handle, () => !canceled);
       return () => {
         canceled = true;
       };
@@ -817,7 +822,10 @@ function pressableNativeProps(instance: PressableInstance, focusable: boolean) {
   const created: PressableNativeProps = {
     fields: generatedSceneFields({ id, focusable }),
     events: Object.freeze({
-      focusedChild: (value: unknown) => input.observeFocus(id, value === id),
+      focusedChild: (value: unknown) => {
+        const placed = instance.handle.nativeID;
+        input.observeFocus(placed, value === placed);
+      },
     }),
   };
   if (focusable) instance.nativeProps = created;

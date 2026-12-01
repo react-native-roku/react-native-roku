@@ -152,6 +152,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     portal: (element, key) => root.portal(element, key),
     viewport: options.viewport,
     placement: (id) => committed.placements.get(id),
+    placementId: (tag) => committed.placedTags.get(tag),
     whenCommitted: whenNativeCommitted,
     runSync: (work) => root.runSync(work),
     presentScroll: (layers) =>
@@ -401,6 +402,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     releaseInput = options.input?.bindRenderer(root.runSync, {
       run: root.runDeferred,
       settle: root.settleDeferred,
+      placementId: host.placementId,
+      placementTag: (id) => committed.placements.get(id)?.nativeTag,
     });
     releaseNavigation = options.input?.bindNavigation(focus.navigate);
     releaseKeys = options.input?.subscribeActivity((kind) => {

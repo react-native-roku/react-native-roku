@@ -4,7 +4,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
-import { Pressable, Text } from "./primitives";
+import { Pressable, Text, View } from "./primitives";
 
 const metrics = () => ({ lineHeight: 20, width: (value: string) => value.length * 7 });
 function fixture(strictMode: boolean) {
@@ -149,6 +149,67 @@ it.each([false, true])(
       expect(handles.filter(Boolean).at(-1)).toBe(first);
       expect(f.input.focusedID).toBe(first.nativeID);
       expect(f.input.targetCount).toBe(1);
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it.each([false, true])(
+  "routes duplicate Pressables by placement through focus, press and retirement (StrictMode %s)",
+  async (strictMode) => {
+    const f = fixture(strictMode);
+    const handles = new Map<string, NativeViewHandle>();
+    const hits: string[] = [];
+    const card = (name: string, children?: ReturnType<typeof h>) =>
+      h(
+        Pressable,
+        {
+          key: name,
+          nativeID: "card",
+          ref: (handle: NativeViewHandle | null) => {
+            if (handle) handles.set(name, handle);
+          },
+          onPress: () => hits.push(name),
+          style: { width: 90, height: 30 },
+        },
+        children,
+      );
+    const render = (nested: boolean) =>
+      f.root.render(h(View, {}, card("outer", nested ? card("inner") : undefined), card("last")));
+    const observe = (name: string) => {
+      const handle = handles.get(name)!;
+      const node = [...f.scene.nodes.values()].find((node) => node.fields.id === handle.nativeID)!;
+      handle.requestTVFocus();
+      expect(node.fields.gainFocus).toBe(true);
+      f.scene.emit(node, "focusedChild", handle.nativeID);
+      expect(f.input.focusedID).toBe(handle.nativeID);
+    };
+    try {
+      render(true);
+      await f.root.whenCommitted();
+      expect(["outer", "inner", "last"].map((name) => handles.get(name)?.nativeID)).toEqual([
+        "card",
+        "card~2",
+        "card~3",
+      ]);
+      for (const name of ["inner", "outer", "last", "inner"]) {
+        observe(name);
+        f.input.dispatch({ key: "select", phase: "down" });
+        f.input.dispatch({ key: "select", phase: "up" });
+        await f.root.whenCommitted();
+      }
+      expect(hits).toEqual(["inner", "outer", "last", "inner"]);
+      f.input.dispatch({ key: "select", phase: "down" });
+      render(false);
+      await f.root.whenCommitted();
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(hits).toHaveLength(4);
+      expect(findNodeHandle(handles.get("inner"))).toBeNull();
+      observe("last");
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(hits.at(-1)).toBe("last");
     } finally {
       f.dispose();
     }
