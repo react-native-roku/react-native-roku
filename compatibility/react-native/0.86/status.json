@@ -6138,8 +6138,20 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "imageRef": { "status": "unclassified", "tests": [] },
-        "imageStyle": { "status": "unclassified", "tests": [] },
+        "imageRef": {
+          "status": "partial",
+          "tests": ["src/react-native/imageBackgroundProps.test.ts"],
+          "limitations": [
+            "The image receives its own mounted ref and style, with a separate wrapper ref; both refs clear on unmount."
+          ]
+        },
+        "imageStyle": {
+          "status": "partial",
+          "tests": ["src/react-native/imageBackgroundProps.test.ts"],
+          "limitations": [
+            "The image receives its own mounted ref and style, with a separate wrapper ref; both refs clear on unmount."
+          ]
+        },
         "importantForAccessibility": {
           "status": "partial",
           "tests": [],
@@ -8201,7 +8213,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "animated": { "status": "unclassified", "tests": [] },
+        "animated": {
+          "status": "no-op",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "RN 0.86 uses animationType. The deprecated boolean triggers no transition."
+          ]
+        },
         "animationType": {
           "status": "partial",
           "tests": [],
@@ -8322,7 +8340,10 @@
           ],
           "seed": "registry"
         },
-        "backdropColor": { "status": "unclassified", "tests": [] },
+        "backdropColor": {
+          "status": "supported",
+          "tests": ["src/react-native/modalPropReview.test.ts"]
+        },
         "children": {
           "status": "partial",
           "tests": [],
@@ -8352,7 +8373,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "focusable": { "status": "unclassified", "tests": [] },
+        "focusable": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Controls the focusable field on the Roku group used as the remote target or portal."
+          ]
+        },
         "hardwareAccelerated": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8360,7 +8387,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "hasTVPreferredFocus": { "status": "unclassified", "tests": [] },
+        "hasTVPreferredFocus": {
+          "status": "no-op",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Focus is requested by controls inside the modal rather than by the portal container."
+          ]
+        },
         "hitSlop": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8404,7 +8437,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "nativeID": { "status": "unclassified", "tests": [] },
+        "nativeID": {
+          "status": "no-op",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "The portal keeps its internal presentation identity for Back routing and restoration; testID is exposed independently."
+          ]
+        },
         "navigationBarTranslucent": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8419,7 +8458,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "nextFocusDown": { "status": "unclassified", "tests": [] },
+        "nextFocusDown": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
         "nextFocusForward": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8427,9 +8472,27 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "nextFocusLeft": { "status": "unclassified", "tests": [] },
-        "nextFocusRight": { "status": "unclassified", "tests": [] },
-        "nextFocusUp": { "status": "unclassified", "tests": [] },
+        "nextFocusLeft": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
+        "nextFocusRight": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
+        "nextFocusUp": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
         "onAccessibilityAction": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8451,8 +8514,20 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onBlur": { "status": "unclassified", "tests": [] },
-        "onBlurCapture": { "status": "unclassified", "tests": [] },
+        "onBlur": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
+        "onBlurCapture": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
         "onClick": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8475,8 +8550,20 @@
           ],
           "seed": "registry"
         },
-        "onFocus": { "status": "unclassified", "tests": [] },
-        "onFocusCapture": { "status": "unclassified", "tests": [] },
+        "onFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
+        "onFocusCapture": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
         "onGotPointerCapture": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8519,7 +8606,13 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onLayout": { "status": "unclassified", "tests": [] },
+        "onLayout": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Receives the committed Yoga rectangle. Coordinates and timing follow the Roku layout pass."
+          ]
+        },
         "onLostPointerCapture": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8688,8 +8781,16 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onPressIn": { "status": "unclassified", "tests": [] },
-        "onPressOut": { "status": "unclassified", "tests": [] },
+        "onPressIn": {
+          "status": "no-op",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": ["The modal container does not handle a Select gesture on a child."]
+        },
+        "onPressOut": {
+          "status": "no-op",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": ["The modal container does not handle a Select gesture on a child."]
+        },
         "onRequestClose": {
           "status": "partial",
           "tests": [],
@@ -8832,7 +8933,13 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "pointerEvents": { "status": "unclassified", "tests": [] },
+        "pointerEvents": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Controls pointer targeting in the committed Roku tree. The remote continues through its focus/input path."
+          ]
+        },
         "presentationStyle": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8840,7 +8947,11 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "removeClippedSubviews": { "status": "unclassified", "tests": [] },
+        "removeClippedSubviews": {
+          "status": "no-op",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": ["The modal content stays mounted for the lifetime of the presentation."]
+        },
         "renderToHardwareTextureAndroid": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8891,7 +9002,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "style": { "status": "unclassified", "tests": [] },
+        "style": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Applies container styles. The portal retains its stack order, active animation and transparent/backdrop precedence."
+          ]
+        },
         "supportedOrientations": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -8906,7 +9023,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "testID": { "status": "unclassified", "tests": [] },
+        "testID": {
+          "status": "partial",
+          "tests": ["src/react-native/modalPropReview.test.ts"],
+          "limitations": [
+            "Retains the test identifier on the committed native placement for host and lab queries."
+          ]
+        },
         "transparent": {
           "status": "partial",
           "tests": [],
@@ -12390,8 +12513,20 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityElementsHidden": { "status": "unclassified", "tests": [] },
-        "accessibilityHint": { "status": "unclassified", "tests": [] },
+        "accessibilityElementsHidden": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
+        "accessibilityHint": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
         "accessibilityIgnoresInvertColors": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12399,8 +12534,20 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityLabel": { "status": "unclassified", "tests": [] },
-        "accessibilityLabelledBy": { "status": "unclassified", "tests": [] },
+        "accessibilityLabel": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
+        "accessibilityLabelledBy": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
         "accessibilityLanguage": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12415,7 +12562,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityLiveRegion": { "status": "unclassified", "tests": [] },
+        "accessibilityLiveRegion": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Supports the polite and assertive modes through the Roku announcement adapter."
+          ]
+        },
         "accessibilityRespondsToUserInteraction": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12423,7 +12576,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityRole": { "status": "unclassified", "tests": [] },
+        "accessibilityRole": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the declared role for Roku announcements; ARIA role has precedence."
+          ]
+        },
         "accessibilityShowsLargeContentViewer": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12431,24 +12590,128 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityState": { "status": "unclassified", "tests": [] },
-        "accessibilityValue": { "status": "unclassified", "tests": [] },
-        "accessibilityViewIsModal": { "status": "unclassified", "tests": [] },
-        "accessible": { "status": "unclassified", "tests": [] },
-        "aria-busy": { "status": "unclassified", "tests": [] },
-        "aria-checked": { "status": "unclassified", "tests": [] },
-        "aria-disabled": { "status": "unclassified", "tests": [] },
-        "aria-expanded": { "status": "unclassified", "tests": [] },
-        "aria-hidden": { "status": "unclassified", "tests": [] },
-        "aria-label": { "status": "unclassified", "tests": [] },
-        "aria-labelledby": { "status": "unclassified", "tests": [] },
-        "aria-live": { "status": "unclassified", "tests": [] },
-        "aria-modal": { "status": "unclassified", "tests": [] },
-        "aria-selected": { "status": "unclassified", "tests": [] },
-        "aria-valuemax": { "status": "unclassified", "tests": [] },
-        "aria-valuemin": { "status": "unclassified", "tests": [] },
-        "aria-valuenow": { "status": "unclassified", "tests": [] },
-        "aria-valuetext": { "status": "unclassified", "tests": [] },
+        "accessibilityState": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "accessibilityValue": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "accessibilityViewIsModal": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Scopes accessibility to this subtree and excludes sibling placements."]
+        },
+        "accessible": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
+        "aria-busy": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-checked": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-disabled": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-expanded": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-hidden": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
+        "aria-label": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
+        "aria-labelledby": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
+        "aria-live": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Supports the polite and assertive modes through the Roku announcement adapter."
+          ]
+        },
+        "aria-modal": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Scopes accessibility to this subtree and excludes sibling placements."]
+        },
+        "aria-selected": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-valuemax": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "aria-valuemin": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "aria-valuenow": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "aria-valuetext": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
         "children": {
           "status": "partial",
           "tests": [],
@@ -12478,7 +12741,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "focusable": { "status": "unclassified", "tests": [] },
+        "focusable": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Enables or disables the underlying Roku focusable field. A plain view does not gain Pressable activation."
+          ]
+        },
         "hasTVPreferredFocus": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12500,7 +12769,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "importantForAccessibility": { "status": "unclassified", "tests": [] },
+        "importantForAccessibility": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
         "nativeBackgroundAndroid": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12515,7 +12790,10 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "nativeID": { "status": "unclassified", "tests": [] },
+        "nativeID": {
+          "status": "supported",
+          "tests": ["src/react-native/controlPropReview.test.ts"]
+        },
         "needsOffscreenAlphaCompositing": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12523,7 +12801,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "nextFocusDown": { "status": "unclassified", "tests": [] },
+        "nextFocusDown": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
         "nextFocusForward": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12531,9 +12815,27 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "nextFocusLeft": { "status": "unclassified", "tests": [] },
-        "nextFocusRight": { "status": "unclassified", "tests": [] },
-        "nextFocusUp": { "status": "unclassified", "tests": [] },
+        "nextFocusLeft": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
+        "nextFocusRight": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
+        "nextFocusUp": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
         "onAccessibilityAction": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12555,8 +12857,20 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onBlur": { "status": "unclassified", "tests": [] },
-        "onBlurCapture": { "status": "unclassified", "tests": [] },
+        "onBlur": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
+        "onBlurCapture": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
         "onClick": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12571,8 +12885,20 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onFocus": { "status": "unclassified", "tests": [] },
-        "onFocusCapture": { "status": "unclassified", "tests": [] },
+        "onFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
+        "onFocusCapture": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
         "onGotPointerCapture": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12615,7 +12941,13 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onLayout": { "status": "unclassified", "tests": [] },
+        "onLayout": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the committed Yoga rectangle. Coordinates and timing follow the Roku layout pass."
+          ]
+        },
         "onLostPointerCapture": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12917,7 +13249,13 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "pointerEvents": { "status": "unclassified", "tests": [] },
+        "pointerEvents": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Controls pointer targeting in the committed Roku tree. The remote continues through its focus/input path."
+          ]
+        },
         "removeClippedSubviews": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12932,7 +13270,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "role": { "status": "unclassified", "tests": [] },
+        "role": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the declared role for Roku announcements; ARIA role has precedence."
+          ]
+        },
         "screenReaderFocusable": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -12976,7 +13320,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "testID": { "status": "unclassified", "tests": [] },
+        "testID": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Retains the test identifier on the committed native placement for host and lab queries."
+          ]
+        },
         "tvFocusable": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -14944,7 +15294,13 @@
           ],
           "seed": "registry"
         },
-        "initialScrollIndex": { "status": "unclassified", "tests": [] },
+        "initialScrollIndex": {
+          "status": "partial",
+          "tests": ["src/react-native/sectionList.test.ts"],
+          "limitations": [
+            "With getItemLayout the initial window reports visible items at the requested physical row. Section headers and footers occupy row slots."
+          ]
+        },
         "innerViewRef": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -15687,7 +16043,11 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "refreshControl": { "status": "unclassified", "tests": [] },
+        "refreshControl": {
+          "status": "no-op",
+          "tests": ["src/react-native/sectionList.test.ts"],
+          "limitations": ["The supplied pull-to-refresh element has no native node on Roku."]
+        },
         "refreshing": {
           "status": "no-op",
           "tests": ["src/react-native/refreshControl.test.ts"],
@@ -15762,7 +16122,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "scrollEnabled": { "status": "unclassified", "tests": [] },
+        "scrollEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/scrollView.focusReveal.test.ts"],
+          "limitations": [
+            "A focused row reveals itself only when scrolling is enabled, as measured by the actual reported content offset."
+          ]
+        },
         "scrollEventThrottle": {
           "status": "partial",
           "tests": [],
@@ -15982,7 +16348,13 @@
           ],
           "seed": "registry"
         },
-        "viewabilityConfigCallbackPairs": { "status": "unclassified", "tests": [] },
+        "viewabilityConfigCallbackPairs": {
+          "status": "partial",
+          "tests": ["src/react-native/sectionList.test.ts"],
+          "limitations": [
+            "The first configured viewability pair receives the original item identity. Additional pairs do not receive callbacks."
+          ]
+        },
         "windowSize": {
           "status": "partial",
           "tests": [],
@@ -16279,7 +16651,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityElementsHidden": { "status": "unclassified", "tests": [] },
+        "accessibilityElementsHidden": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
         "accessibilityHint": {
           "status": "partial",
           "tests": [],
@@ -16303,7 +16681,13 @@
           ],
           "seed": "registry"
         },
-        "accessibilityLabelledBy": { "status": "unclassified", "tests": [] },
+        "accessibilityLabelledBy": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
         "accessibilityLanguage": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16318,7 +16702,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityLiveRegion": { "status": "unclassified", "tests": [] },
+        "accessibilityLiveRegion": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Supports the polite and assertive modes through the Roku announcement adapter."
+          ]
+        },
         "accessibilityRespondsToUserInteraction": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16326,7 +16716,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityRole": { "status": "unclassified", "tests": [] },
+        "accessibilityRole": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the declared role for Roku announcements; ARIA role has precedence."
+          ]
+        },
         "accessibilityShowsLargeContentViewer": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16342,8 +16738,18 @@
           ],
           "seed": "registry"
         },
-        "accessibilityValue": { "status": "unclassified", "tests": [] },
-        "accessibilityViewIsModal": { "status": "unclassified", "tests": [] },
+        "accessibilityValue": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "accessibilityViewIsModal": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Scopes accessibility to this subtree and excludes sibling placements."]
+        },
         "accessible": {
           "status": "partial",
           "tests": [],
@@ -16352,8 +16758,20 @@
           ],
           "seed": "registry"
         },
-        "aria-busy": { "status": "unclassified", "tests": [] },
-        "aria-checked": { "status": "unclassified", "tests": [] },
+        "aria-busy": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-checked": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
         "aria-disabled": {
           "status": "partial",
           "tests": [],
@@ -16362,8 +16780,20 @@
           ],
           "seed": "registry"
         },
-        "aria-expanded": { "status": "unclassified", "tests": [] },
-        "aria-hidden": { "status": "unclassified", "tests": [] },
+        "aria-expanded": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-hidden": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
         "aria-label": {
           "status": "partial",
           "tests": [],
@@ -16372,15 +16802,67 @@
           ],
           "seed": "registry"
         },
-        "aria-labelledby": { "status": "unclassified", "tests": [] },
-        "aria-live": { "status": "unclassified", "tests": [] },
-        "aria-modal": { "status": "unclassified", "tests": [] },
-        "aria-selected": { "status": "unclassified", "tests": [] },
-        "aria-valuemax": { "status": "unclassified", "tests": [] },
-        "aria-valuemin": { "status": "unclassified", "tests": [] },
-        "aria-valuenow": { "status": "unclassified", "tests": [] },
-        "aria-valuetext": { "status": "unclassified", "tests": [] },
-        "children": { "status": "unclassified", "tests": [] },
+        "aria-labelledby": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
+        "aria-live": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Supports the polite and assertive modes through the Roku announcement adapter."
+          ]
+        },
+        "aria-modal": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Scopes accessibility to this subtree and excludes sibling placements."]
+        },
+        "aria-selected": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-valuemax": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "aria-valuemin": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "aria-valuenow": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "aria-valuetext": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "children": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Switch renders its native track and thumb and discards authored child content."
+          ]
+        },
         "collapsable": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16410,7 +16892,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "focusable": { "status": "unclassified", "tests": [] },
+        "focusable": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Enables or disables the underlying Roku focusable field. A plain view does not gain Pressable activation."
+          ]
+        },
         "hasTVPreferredFocus": {
           "status": "partial",
           "tests": [],
@@ -16538,8 +17026,20 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onBlur": { "status": "unclassified", "tests": [] },
-        "onBlurCapture": { "status": "unclassified", "tests": [] },
+        "onBlur": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
+        "onBlurCapture": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
         "onChange": {
           "status": "partial",
           "tests": [],
@@ -16562,8 +17062,20 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onFocus": { "status": "unclassified", "tests": [] },
-        "onFocusCapture": { "status": "unclassified", "tests": [] },
+        "onFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
+        "onFocusCapture": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
         "onGotPointerCapture": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16606,7 +17118,13 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onLayout": { "status": "unclassified", "tests": [] },
+        "onLayout": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the committed Yoga rectangle. Coordinates and timing follow the Roku layout pass."
+          ]
+        },
         "onLostPointerCapture": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16768,8 +17286,16 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onPressIn": { "status": "unclassified", "tests": [] },
-        "onPressOut": { "status": "unclassified", "tests": [] },
+        "onPressIn": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Fires once for the corresponding phase of a remote Select gesture."]
+        },
+        "onPressOut": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Fires once for the corresponding phase of a remote Select gesture."]
+        },
         "onResponderEnd": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16840,7 +17366,13 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onTintColor": { "status": "unclassified", "tests": [] },
+        "onTintColor": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "RN 0.86 derives native track and thumb colors from trackColor and thumbColor. The deprecated color prop leaves both switch surfaces unchanged."
+          ]
+        },
         "onTouchCancel": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16905,8 +17437,18 @@
           ],
           "seed": "registry"
         },
-        "pointerEvents": { "status": "unclassified", "tests": [] },
-        "removeClippedSubviews": { "status": "unclassified", "tests": [] },
+        "pointerEvents": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Controls pointer targeting in the committed Roku tree. The remote continues through its focus/input path."
+          ]
+        },
+        "removeClippedSubviews": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["The Switch has a fixed track and thumb and does not detach child views."]
+        },
         "renderToHardwareTextureAndroid": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16914,7 +17456,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "role": { "status": "unclassified", "tests": [] },
+        "role": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the declared role for Roku announcements; ARIA role has precedence."
+          ]
+        },
         "screenReaderFocusable": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -16974,8 +17522,20 @@
           ],
           "seed": "registry"
         },
-        "thumbTintColor": { "status": "unclassified", "tests": [] },
-        "tintColor": { "status": "unclassified", "tests": [] },
+        "thumbTintColor": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "RN 0.86 derives native track and thumb colors from trackColor and thumbColor. The deprecated color prop leaves both switch surfaces unchanged."
+          ]
+        },
+        "tintColor": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "RN 0.86 derives native track and thumb colors from trackColor and thumbColor. The deprecated color prop leaves both switch surfaces unchanged."
+          ]
+        },
         "trackColor": {
           "status": "partial",
           "tests": [],
@@ -17407,7 +17967,13 @@
           ],
           "seed": "registry"
         },
-        "enabled": { "status": "unclassified", "tests": [] },
+        "enabled": {
+          "status": "partial",
+          "tests": ["src/react-native/tvFocusGuide.test.ts"],
+          "limitations": [
+            "A disabled guide and its content are removed from directional routing; re-enabling restores the configured destination."
+          ]
+        },
         "focusable": {
           "status": "partial",
           "tests": [],
@@ -17416,7 +17982,13 @@
           ],
           "seed": "registry"
         },
-        "hasTVPreferredFocus": { "status": "unclassified", "tests": [] },
+        "hasTVPreferredFocus": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "The guide routes focus to children. These wrapper hints change no recorded field or callback on child selection."
+          ]
+        },
         "hitSlop": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -17439,7 +18011,13 @@
           ],
           "seed": "registry"
         },
-        "isTVSelectable": { "status": "unclassified", "tests": [] },
+        "isTVSelectable": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "The guide routes focus to children. These wrapper hints change no recorded field or callback on child selection."
+          ]
+        },
         "nativeID": {
           "status": "partial",
           "tests": [],
@@ -17660,8 +18238,20 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onPressIn": { "status": "unclassified", "tests": [] },
-        "onPressOut": { "status": "unclassified", "tests": [] },
+        "onPressIn": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "The guide routes focus to children. These wrapper hints change no recorded field or callback on child selection."
+          ]
+        },
+        "onPressOut": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "The guide routes focus to children. These wrapper hints change no recorded field or callback on child selection."
+          ]
+        },
         "onResponderEnd": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -17775,7 +18365,13 @@
           ],
           "seed": "registry"
         },
-        "removeClippedSubviews": { "status": "unclassified", "tests": [] },
+        "removeClippedSubviews": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "The guide routes focus to children. These wrapper hints change no recorded field or callback on child selection."
+          ]
+        },
         "renderToHardwareTextureAndroid": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -17919,8 +18515,20 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityElementsHidden": { "status": "unclassified", "tests": [] },
-        "accessibilityHint": { "status": "unclassified", "tests": [] },
+        "accessibilityElementsHidden": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
+        "accessibilityHint": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
         "accessibilityIgnoresInvertColors": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -17928,8 +18536,20 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityLabel": { "status": "unclassified", "tests": [] },
-        "accessibilityLabelledBy": { "status": "unclassified", "tests": [] },
+        "accessibilityLabel": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
+        "accessibilityLabelledBy": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
         "accessibilityLanguage": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -17944,7 +18564,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityLiveRegion": { "status": "unclassified", "tests": [] },
+        "accessibilityLiveRegion": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Supports the polite and assertive modes through the Roku announcement adapter."
+          ]
+        },
         "accessibilityRespondsToUserInteraction": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -17952,7 +18578,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityRole": { "status": "unclassified", "tests": [] },
+        "accessibilityRole": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the declared role for Roku announcements; ARIA role has precedence."
+          ]
+        },
         "accessibilityShowsLargeContentViewer": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -17960,10 +18592,32 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "accessibilityState": { "status": "unclassified", "tests": [] },
-        "accessibilityValue": { "status": "unclassified", "tests": [] },
-        "accessibilityViewIsModal": { "status": "unclassified", "tests": [] },
-        "accessible": { "status": "unclassified", "tests": [] },
+        "accessibilityState": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "accessibilityValue": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "accessibilityViewIsModal": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Scopes accessibility to this subtree and excludes sibling placements."]
+        },
+        "accessible": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
         "alwaysBounceHorizontal": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -17978,20 +18632,102 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "aria-busy": { "status": "unclassified", "tests": [] },
-        "aria-checked": { "status": "unclassified", "tests": [] },
-        "aria-disabled": { "status": "unclassified", "tests": [] },
-        "aria-expanded": { "status": "unclassified", "tests": [] },
-        "aria-hidden": { "status": "unclassified", "tests": [] },
-        "aria-label": { "status": "unclassified", "tests": [] },
-        "aria-labelledby": { "status": "unclassified", "tests": [] },
-        "aria-live": { "status": "unclassified", "tests": [] },
-        "aria-modal": { "status": "unclassified", "tests": [] },
-        "aria-selected": { "status": "unclassified", "tests": [] },
-        "aria-valuemax": { "status": "unclassified", "tests": [] },
-        "aria-valuemin": { "status": "unclassified", "tests": [] },
-        "aria-valuenow": { "status": "unclassified", "tests": [] },
-        "aria-valuetext": { "status": "unclassified", "tests": [] },
+        "aria-busy": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-checked": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-disabled": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-expanded": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-hidden": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
+        "aria-label": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
+        "aria-labelledby": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes a semantic name or hint and resolves referenced labels from the mounted tree."
+          ]
+        },
+        "aria-live": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Supports the polite and assertive modes through the Roku announcement adapter."
+          ]
+        },
+        "aria-modal": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Scopes accessibility to this subtree and excludes sibling placements."]
+        },
+        "aria-selected": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the corresponding state for remote focus accessibility; ARIA values take precedence over corresponding state fields."
+          ]
+        },
+        "aria-valuemax": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "aria-valuemin": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "aria-valuenow": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
+        "aria-valuetext": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes current, minimum, maximum or text values in the Roku accessibility model."
+          ]
+        },
         "automaticallyAdjustContentInsets": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18041,7 +18777,10 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "children": { "status": "unclassified", "tests": [] },
+        "children": {
+          "status": "supported",
+          "tests": ["src/react-native/controlPropReview.test.ts"]
+        },
         "collapsable": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18056,7 +18795,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "contentContainerStyle": { "status": "unclassified", "tests": [] },
+        "contentContainerStyle": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Styles the inner scroll content on both axes using the available Roku View styles."
+          ]
+        },
         "contentInset": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18120,8 +18865,18 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "focusable": { "status": "unclassified", "tests": [] },
-        "hasTVPreferredFocus": { "status": "unclassified", "tests": [] },
+        "focusable": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Controls the focusable field on the Roku group used as the remote target or portal."
+          ]
+        },
+        "hasTVPreferredFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Requests initial focus after layout on the outer Roku remote target."]
+        },
         "hitSlop": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18129,7 +18884,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "horizontal": { "status": "unclassified", "tests": [] },
+        "horizontal": {
+          "status": "partial",
+          "tests": ["src/react-native/tvTextScrollView.test.ts"],
+          "limitations": [
+            "Routes left/right page scrolling along the horizontal axis and leaves perpendicular directions to focus navigation."
+          ]
+        },
         "id": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18137,7 +18898,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "importantForAccessibility": { "status": "unclassified", "tests": [] },
+        "importantForAccessibility": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Sets exposure of the committed control or its descendants in the Roku accessibility tree."
+          ]
+        },
         "indicatorStyle": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18159,7 +18926,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "isTVSelectable": { "status": "unclassified", "tests": [] },
+        "isTVSelectable": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "The tvOS component forces selectability on and exposes focusable for disabling the remote target."
+          ]
+        },
         "keyboardDismissMode": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18174,7 +18947,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "maintainVisibleContentPosition": { "status": "unclassified", "tests": [] },
+        "maintainVisibleContentPosition": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Prepending content preserves the scroll offset rather than anchoring the former first visible child."
+          ]
+        },
         "maximumZoomScale": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18189,7 +18968,10 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "nativeID": { "status": "unclassified", "tests": [] },
+        "nativeID": {
+          "status": "supported",
+          "tests": ["src/react-native/controlPropReview.test.ts"]
+        },
         "needsOffscreenAlphaCompositing": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18204,7 +18986,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "nextFocusDown": { "status": "unclassified", "tests": [] },
+        "nextFocusDown": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
         "nextFocusForward": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18212,9 +19000,27 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "nextFocusLeft": { "status": "unclassified", "tests": [] },
-        "nextFocusRight": { "status": "unclassified", "tests": [] },
-        "nextFocusUp": { "status": "unclassified", "tests": [] },
+        "nextFocusLeft": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
+        "nextFocusRight": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
+        "nextFocusUp": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Forwards the explicit directional native tag to the Roku focus topology for a visible focusable control."
+          ]
+        },
         "onAccessibilityAction": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18241,15 +19047,39 @@
           "tests": ["src/react-native/tvTextScrollView.test.ts"],
           "limitations": ["Implemented by TVTextScrollView; see the export."]
         },
-        "onBlurCapture": { "status": "unclassified", "tests": [] },
-        "onContentSizeChange": { "status": "unclassified", "tests": [] },
+        "onBlurCapture": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
+        "onContentSizeChange": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Reports measured content dimensions when Roku layout publishes the inner scroll extent."
+          ]
+        },
         "onFocus": {
           "status": "partial",
           "tests": ["src/react-native/tvTextScrollView.test.ts"],
           "limitations": ["Implemented by TVTextScrollView; see the export."]
         },
-        "onFocusCapture": { "status": "unclassified", "tests": [] },
-        "onLayout": { "status": "unclassified", "tests": [] },
+        "onFocusCapture": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the remote focus transition with capture before bubble in the mounted tree."
+          ]
+        },
+        "onLayout": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Receives the committed Yoga rectangle. Coordinates and timing follow the Roku layout pass."
+          ]
+        },
         "onMagicTap": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18369,8 +19199,16 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onPressIn": { "status": "unclassified", "tests": [] },
-        "onPressOut": { "status": "unclassified", "tests": [] },
+        "onPressIn": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Fires once for the corresponding phase of a remote Select gesture."]
+        },
+        "onPressOut": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": ["Fires once for the corresponding phase of a remote Select gesture."]
+        },
         "onResponderEnd": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18427,8 +19265,20 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onScroll": { "status": "unclassified", "tests": [] },
-        "onScrollAnimationEnd": { "status": "unclassified", "tests": [] },
+        "onScroll": {
+          "status": "partial",
+          "tests": ["src/react-native/tvTextScrollView.test.ts"],
+          "limitations": [
+            "Reports committed contentOffset, contentSize and layoutMeasurement through the inner scroll port."
+          ]
+        },
+        "onScrollAnimationEnd": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Completing a remote or imperative scroll updates the offset without sending native animation-completion callbacks."
+          ]
+        },
         "onScrollBeginDrag": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18532,9 +19382,27 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "pointerEvents": { "status": "unclassified", "tests": [] },
-        "refreshControl": { "status": "unclassified", "tests": [] },
-        "removeClippedSubviews": { "status": "unclassified", "tests": [] },
+        "pointerEvents": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Controls pointer targeting in the committed Roku tree. The remote continues through its focus/input path."
+          ]
+        },
+        "refreshControl": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "The TV scroll port has no pull-to-refresh gesture or refresh-control child."
+          ]
+        },
+        "removeClippedSubviews": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Out-of-viewport child nodes remain mounted, matching the tvOS component’s forced setting."
+          ]
+        },
         "renderToHardwareTextureAndroid": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18542,7 +19410,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "role": { "status": "unclassified", "tests": [] },
+        "role": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Publishes the declared role for Roku announcements; ARIA role has precedence."
+          ]
+        },
         "screenReaderFocusable": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18562,8 +19436,20 @@
           "tests": ["src/react-native/tvTextScrollView.test.ts"],
           "limitations": ["Accepted and not used; see the export."]
         },
-        "scrollEnabled": { "status": "unclassified", "tests": [] },
-        "scrollEventThrottle": { "status": "unclassified", "tests": [] },
+        "scrollEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/tvTextScrollView.test.ts"],
+          "limitations": [
+            "Disabling scrolling leaves remote directions to the focus engine without changing the offset."
+          ]
+        },
+        "scrollEventThrottle": {
+          "status": "no-op",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "The port reports committed offset changes irrespective of the supplied millisecond throttle."
+          ]
+        },
         "scrollIndicatorInsets": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18627,7 +19513,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "showsHorizontalScrollIndicator": { "status": "unclassified", "tests": [] },
+        "showsHorizontalScrollIndicator": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Shows or suppresses the overlay thumb for overflow on the corresponding axis."
+          ]
+        },
         "showsScrollIndex": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18635,7 +19527,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "showsVerticalScrollIndicator": { "status": "unclassified", "tests": [] },
+        "showsVerticalScrollIndicator": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Shows or suppresses the overlay thumb for overflow on the corresponding axis."
+          ]
+        },
         "snapToAlignment": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18688,7 +19586,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "style": { "status": "unclassified", "tests": [] },
+        "style": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Applies style to the focusable outer viewport while scroll content uses contentContainerStyle."
+          ]
+        },
         "tabIndex": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -18696,7 +19600,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "testID": { "status": "unclassified", "tests": [] },
+        "testID": {
+          "status": "partial",
+          "tests": ["src/react-native/controlPropReview.test.ts"],
+          "limitations": [
+            "Retains the test identifier on the committed native placement for host and lab queries."
+          ]
+        },
         "tvFocusable": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -19566,7 +20476,13 @@
           ],
           "seed": "registry"
         },
-        "blurOnSubmit": { "status": "unclassified", "tests": [] },
+        "blurOnSubmit": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "caretHidden": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -19668,7 +20584,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "enterKeyHint": { "status": "unclassified", "tests": [] },
+        "enterKeyHint": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "experimental_acceptDragAndDropTypes": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -19684,8 +20606,20 @@
           ],
           "seed": "registry"
         },
-        "forwardedRef": { "status": "unclassified", "tests": [] },
-        "hasTVPreferredFocus": { "status": "unclassified", "tests": [] },
+        "forwardedRef": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
+        "hasTVPreferredFocus": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "hitSlop": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -19743,7 +20677,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "inputMode": { "status": "unclassified", "tests": [] },
+        "inputMode": {
+          "status": "partial",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Gates the Roku dialog and maps supported input modes to generic, email or numeric keyboard domains. The readOnly property takes precedence over editable."
+          ]
+        },
         "keyboardAppearance": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -19864,7 +20804,13 @@
           ],
           "seed": "registry"
         },
-        "numberOfLines": { "status": "unclassified", "tests": [] },
+        "numberOfLines": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "onAccessibilityAction": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -19932,8 +20878,20 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onContentSizeChange": { "status": "unclassified", "tests": [] },
-        "onEndEditing": { "status": "unclassified", "tests": [] },
+        "onContentSizeChange": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
+        "onEndEditing": {
+          "status": "partial",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "A completed or explicitly blurred keyboard session delivers its last observed text once. A retired session produces no subsequent event."
+          ]
+        },
         "onFocus": {
           "status": "partial",
           "tests": [],
@@ -19978,7 +20936,13 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onKeyPress": { "status": "unclassified", "tests": [] },
+        "onKeyPress": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "onKeyUp": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -20162,9 +21126,27 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onPress": { "status": "unclassified", "tests": [] },
-        "onPressIn": { "status": "unclassified", "tests": [] },
-        "onPressOut": { "status": "unclassified", "tests": [] },
+        "onPress": {
+          "status": "partial",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "A focused editable input emits the observed down, up and activation sequence for the Select key and opens its Roku dialog."
+          ]
+        },
+        "onPressIn": {
+          "status": "partial",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "A focused editable input emits the observed down, up and activation sequence for the Select key and opens its Roku dialog."
+          ]
+        },
+        "onPressOut": {
+          "status": "partial",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "A focused editable input emits the observed down, up and activation sequence for the Select key and opens its Roku dialog."
+          ]
+        },
         "onResponderEnd": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -20221,7 +21203,13 @@
             "The Roku remote has no matching native event. Focus and Select do not dispatch this callback."
           ]
         },
-        "onScroll": { "status": "unclassified", "tests": [] },
+        "onScroll": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "onSelectionChange": {
           "status": "partial",
           "tests": [],
@@ -20339,9 +21327,27 @@
           ],
           "seed": "registry"
         },
-        "readOnly": { "status": "unclassified", "tests": [] },
-        "rejectResponderTermination": { "status": "unclassified", "tests": [] },
-        "removeClippedSubviews": { "status": "unclassified", "tests": [] },
+        "readOnly": {
+          "status": "partial",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Gates the Roku dialog and maps supported input modes to generic, email or numeric keyboard domains. The readOnly property takes precedence over editable."
+          ]
+        },
+        "rejectResponderTermination": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
+        "removeClippedSubviews": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "renderToHardwareTextureAndroid": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -20356,7 +21362,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "returnKeyType": { "status": "unclassified", "tests": [] },
+        "returnKeyType": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "role": {
           "status": "partial",
           "tests": [],
@@ -20365,7 +21377,13 @@
           ],
           "seed": "registry"
         },
-        "rows": { "status": "unclassified", "tests": [] },
+        "rows": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "screenReaderFocusable": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -20373,7 +21391,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "scrollEnabled": { "status": "unclassified", "tests": [] },
+        "scrollEnabled": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "scrollSnapAlign": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -20403,7 +21427,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "selection": { "status": "unclassified", "tests": [] },
+        "selection": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "selectionColor": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -20425,7 +21455,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "showSoftInputOnFocus": { "status": "unclassified", "tests": [] },
+        "showSoftInputOnFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Gates the Roku dialog and maps supported input modes to generic, email or numeric keyboard domains. The readOnly property takes precedence over editable."
+          ]
+        },
         "smartInsertDelete": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -20448,7 +21484,13 @@
           ],
           "seed": "registry"
         },
-        "submitBehavior": { "status": "unclassified", "tests": [] },
+        "submitBehavior": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "tabIndex": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -20464,7 +21506,13 @@
           ],
           "seed": "registry"
         },
-        "textAlign": { "status": "unclassified", "tests": [] },
+        "textAlign": {
+          "status": "no-op",
+          "tests": ["src/react-native/textInput.test.ts"],
+          "limitations": [
+            "Compared individually during a full multiline dialog open and submit. The remote event sequence, request and recorded text fields match the default; the dialog closes on completion."
+          ]
+        },
         "textBreakStrategy": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -20845,8 +21893,20 @@
           ],
           "seed": "registry"
         },
-        "delayPressIn": { "status": "unclassified", "tests": [] },
-        "delayPressOut": { "status": "unclassified", "tests": [] },
+        "delayPressIn": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
+        "delayPressOut": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
         "disabled": {
           "status": "partial",
           "tests": [],
@@ -21026,7 +22086,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "rejectResponderTermination": { "status": "unclassified", "tests": [] },
+        "rejectResponderTermination": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
         "role": {
           "status": "partial",
           "tests": [],
@@ -21058,8 +22124,20 @@
           ],
           "seed": "registry"
         },
-        "testOnly_pressed": { "status": "unclassified", "tests": [] },
-        "touchSoundDisabled": { "status": "unclassified", "tests": [] },
+        "testOnly_pressed": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "The test-only pressed override does not alter the recorded underlay or remote activation."
+          ]
+        },
+        "touchSoundDisabled": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
         "tvParallaxProperties": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -21867,8 +22945,20 @@
           ],
           "seed": "registry"
         },
-        "delayPressIn": { "status": "unclassified", "tests": [] },
-        "delayPressOut": { "status": "unclassified", "tests": [] },
+        "delayPressIn": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
+        "delayPressOut": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
         "disabled": {
           "status": "partial",
           "tests": [],
@@ -21900,7 +22990,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "hostRef": { "status": "unclassified", "tests": [] },
+        "hostRef": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "The hostRef callback is never assigned. The public ref is the supported route to the control."
+          ]
+        },
         "id": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -22033,7 +23129,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "rejectResponderTermination": { "status": "unclassified", "tests": [] },
+        "rejectResponderTermination": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
         "role": {
           "status": "partial",
           "tests": [],
@@ -22065,7 +23167,13 @@
           ],
           "seed": "registry"
         },
-        "touchSoundDisabled": { "status": "unclassified", "tests": [] },
+        "touchSoundDisabled": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
         "tvParallaxProperties": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -22333,8 +23441,20 @@
           ],
           "seed": "registry"
         },
-        "delayPressIn": { "status": "unclassified", "tests": [] },
-        "delayPressOut": { "status": "unclassified", "tests": [] },
+        "delayPressIn": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
+        "delayPressOut": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
         "disabled": {
           "status": "partial",
           "tests": [],
@@ -22459,7 +23579,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "rejectResponderTermination": { "status": "unclassified", "tests": [] },
+        "rejectResponderTermination": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
         "role": {
           "status": "partial",
           "tests": [],
@@ -22475,7 +23601,13 @@
             "The Roku host accepts this platform setting without changing the SceneGraph layout, fields or remote behavior."
           ]
         },
-        "style": { "status": "unclassified", "tests": [] },
+        "style": {
+          "status": "no-op",
+          "tests": ["src/react-native/touchables.test.ts"],
+          "limitations": [
+            "The child View owns its layout. Supplying a different wrapper size preserves the child dimensions."
+          ]
+        },
         "testID": {
           "status": "partial",
           "tests": [],
@@ -22484,7 +23616,13 @@
           ],
           "seed": "registry"
         },
-        "touchSoundDisabled": { "status": "unclassified", "tests": [] },
+        "touchSoundDisabled": {
+          "status": "no-op",
+          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "limitations": [
+            "Remote Select activates the control. These touch timing, cancellation and audio hints change no recorded field or activation in that interaction."
+          ]
+        },
         "tvParallaxProperties": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -24642,7 +25780,16 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "onRefresh": { "status": "unclassified", "tests": [] },
+        "onRefresh": {
+          "status": "no-op",
+          "tests": [
+            "src/react-native/virtualizedList.test.ts",
+            "src/react-native/remotePropReview.test.ts"
+          ],
+          "limitations": [
+            "The remote list renders and selects rows with refresh enabled and never dispatches a mobile pull gesture."
+          ]
+        },
         "onResponderEnd": {
           "status": "no-op",
           "tests": ["src/react-native/remotePropReview.test.ts"],
@@ -24873,8 +26020,21 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "refreshControl": { "status": "unclassified", "tests": [] },
-        "refreshing": { "status": "unclassified", "tests": [] },
+        "refreshControl": {
+          "status": "no-op",
+          "tests": ["src/react-native/virtualizedList.test.ts"],
+          "limitations": ["The supplied pull-to-refresh element has no native node on Roku."]
+        },
+        "refreshing": {
+          "status": "no-op",
+          "tests": [
+            "src/react-native/virtualizedList.test.ts",
+            "src/react-native/remotePropReview.test.ts"
+          ],
+          "limitations": [
+            "The remote list renders and selects rows with refresh enabled and never dispatches a mobile pull gesture."
+          ]
+        },
         "removeClippedSubviews": {
           "status": "partial",
           "tests": [],
@@ -24928,7 +26088,13 @@
             "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
           ]
         },
-        "scrollEnabled": { "status": "unclassified", "tests": [] },
+        "scrollEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/scrollView.focusReveal.test.ts"],
+          "limitations": [
+            "A focused row reveals itself only when scrolling is enabled, as measured by the actual reported content offset."
+          ]
+        },
         "scrollEventThrottle": {
           "status": "partial",
           "tests": [],
@@ -25132,7 +26298,13 @@
           ],
           "seed": "registry"
         },
-        "viewabilityConfigCallbackPairs": { "status": "unclassified", "tests": [] },
+        "viewabilityConfigCallbackPairs": {
+          "status": "partial",
+          "tests": ["src/react-native/virtualizedList.test.ts"],
+          "limitations": [
+            "The first configured viewability pair receives the original item identity. Additional pairs do not receive callbacks."
+          ]
+        },
         "windowSize": {
           "status": "partial",
           "tests": [],
