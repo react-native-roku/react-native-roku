@@ -2706,6 +2706,13 @@ export const sceneGraphSchema = {
         "reply"
       ]
     },
+    "RNRFileTask": {
+      "extends": "Task",
+      "fields": [
+        "reply",
+        "request"
+      ]
+    },
     "RNRFocusRouter": {
       "extends": "Group",
       "fields": [
