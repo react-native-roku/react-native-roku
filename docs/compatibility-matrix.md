@@ -59,8 +59,8 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Status: **partial: works with limits** (namespace)
 - No limit specific to this API is recorded; the general limits above apply.
 - Tests: [interpolation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/interpolation.test.ts), [legacyAnimated.composition.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/legacyAnimated.composition.test.ts), [legacyAnimated.physics.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/legacyAnimated.physics.test.ts), [legacyAnimated.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/legacyAnimated.test.ts)
-- Members supported or partial (21): `Color`, `Image`, `ScrollView`, `Text`, `Value`, `ValueXY`, `View`, `add`, `createAnimatedComponent`, `decay`, `delay`, `divide`, `event`, `loop`, `multiply`, `parallel`, `sequence`, `spring`, `stagger`, `subtract`, `timing`
-- Members not classified yet (10): `Event`, `FlatList`, `Interpolation`, `Node`, `SectionList`, `attachNativeEvent`, `diffClamp`, `forkEvent`, `modulo`, `unforkEvent`
+- Members supported or partial (22): `Color`, `Image`, `ScrollView`, `Text`, `Value`, `ValueXY`, `View`, `add`, `attachNativeEvent`, `createAnimatedComponent`, `decay`, `delay`, `divide`, `event`, `loop`, `multiply`, `parallel`, `sequence`, `spring`, `stagger`, `subtract`, `timing`
+- Members not classified yet (9): `Event`, `FlatList`, `Interpolation`, `Node`, `SectionList`, `diffClamp`, `forkEvent`, `modulo`, `unforkEvent`
 
 ### `AppRegistry`
 

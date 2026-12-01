@@ -667,6 +667,7 @@
             "ValueXY",
             "View",
             "add",
+            "attachNativeEvent",
             "createAnimatedComponent",
             "decay",
             "delay",
