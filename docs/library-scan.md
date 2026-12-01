@@ -167,7 +167,8 @@ maintainer's judgment of what Roku can offer, not a measurement.
 npm's public download counts, weighted toward what TV and media apps use (`tv` 2, 1, 0) and marked
 `phoneOnly` where a TV has no use for them.
 `node scripts/library-scan.mjs --refresh-data` updates downloads and pins each package to
-the current version; review the diff, then re-scan. An entry's `imports`, `body` and `jsx`
+the current version (except a package in the entry's `hold` list, such as nativewind 4's
+Tailwind CSS 3); review the diff, then re-scan. An entry's `imports`, `body` and `jsx`
 are spliced into the generated `App.tsx`; they must use what they import, or the bundler
 drops the library and the result says `not-bundled`.
 
