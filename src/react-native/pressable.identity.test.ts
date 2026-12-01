@@ -215,3 +215,40 @@ it.each([false, true])(
     }
   },
 );
+
+it("keeps a held press with its native control when a sibling frees its authored ID", async () => {
+  const f = fixture(false);
+  const activated: string[] = [];
+  const handles = new Map<string, NativeViewHandle>();
+  const render = (names: string[]) =>
+    f.root.render(
+      h(
+        View,
+        {},
+        ...names.map((name) =>
+          h(Pressable, {
+            key: name,
+            nativeID: "shared",
+            ref: (view: NativeViewHandle | null) => {
+              if (view) handles.set(name, view);
+            },
+            onPress: () => activated.push(name),
+          }),
+        ),
+      ),
+    );
+  try {
+    render(["a", "b", "c"]);
+    await f.root.whenCommitted();
+    f.input.observeFocus(handles.get("b")!.nativeID, true);
+    f.input.dispatch({ key: "select", phase: "down" });
+    render(["b", "c"]);
+    await f.root.whenCommitted();
+    expect(handles.get("b")!.nativeID).toBe("shared");
+    expect(f.input.focusedID).toBe("shared");
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(activated).toEqual(["b"]);
+  } finally {
+    f.dispose();
+  }
+});

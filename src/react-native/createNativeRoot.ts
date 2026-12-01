@@ -384,12 +384,19 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     for (const [id, previous] of committed.deliveredLayouts)
       if (committed.placements.get(id)?.handle !== previous.handle)
         committed.deliveredLayouts.delete(id);
-    if (rebuildTags)
-      committed.placedTags = new Map(
-        [...committed.placements].flatMap(([id, placement]) =>
-          placement.nativeTag == null ? [] : [[placement.nativeTag, id] as const],
-        ),
-      );
+    if (rebuildTags) {
+      const previous = committed.placedTags;
+      const next = new Map<number, string>();
+      let renamed: Map<string, string> | undefined;
+      for (const [id, placement] of committed.placements) {
+        if (placement.nativeTag == null) continue;
+        next.set(placement.nativeTag, id);
+        const old = previous.get(placement.nativeTag);
+        if (old !== undefined && old !== id) (renamed ??= new Map()).set(old, id);
+      }
+      committed.placedTags = next;
+      if (renamed) options.input?.placementsRenamed(renamed);
+    }
     overrides.retainOnly(committed.placements);
   }
 

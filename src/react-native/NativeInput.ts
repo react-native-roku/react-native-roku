@@ -159,6 +159,22 @@ export class NativeInput {
     const placed = renderer?.placementId?.(provisional.tag);
     return placed === undefined || placed === id ? provisional : undefined;
   }
+  /** A surviving native node can regain its authored ID when its first sibling
+   * leaves. Keep its observed focus and held gesture with that physical node. */
+  placementsRenamed(ids: ReadonlyMap<string, string>): void {
+    if (this.focused) this.focused = ids.get(this.focused) ?? this.focused;
+    if (this.lastFocused) this.lastFocused = ids.get(this.lastFocused) ?? this.lastFocused;
+    if (this.held) this.held.id = ids.get(this.held.id) ?? this.held.id;
+    if (this.recovery?.from) this.recovery.from = ids.get(this.recovery.from) ?? this.recovery.from;
+    if (
+      this.requestedFocus &&
+      (ids.has(this.requestedFocus.id) ||
+        (this.requestedFocus.from && ids.has(this.requestedFocus.from)))
+    )
+      this.retireFocusRequest();
+    if (this.expired && ids.has(this.expired.id)) this.expired = null;
+    this.echoes.clear();
+  }
   isTargetEnabled(id: string): boolean {
     return this.targetAt(id)?.enabled() === true;
   }
@@ -707,7 +723,7 @@ export class NativeInput {
           held.timer = setTimeout(
             () =>
               this.batch(() => {
-                if (this.held !== held || !target.enabled() || this.focused !== id) return;
+                if (this.held !== held || !target.enabled() || this.focused !== held.id) return;
                 held.long = true;
                 target.longPress?.();
               }),
