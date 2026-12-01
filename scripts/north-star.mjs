@@ -6,10 +6,11 @@
 //   pnpm north-star install [--app=ID]   install its dependencies with scripts off
 //   pnpm north-star overlay [--app=ID]   put this checkout's packed react-native-roku in its node_modules
 //   pnpm north-star build   [--app=ID]   build the Roku channel and record the result
-//   pnpm north-star all     [--app=ID]   all four steps
+//   pnpm north-star render  [--app=ID]   mount the production bundle on RecordingSceneGraph
+//   pnpm north-star all     [--app=ID]   fetch, install, overlay, build and render
 //
-// Downloaded code is untrusted: nothing from an app runs except the Roku build's
-// bundler reading its files. Dependencies install with lifecycle scripts off, and
+// Downloaded code is untrusted. Run builds and renders under OS network isolation.
+// The render loads the app in a separate Node permission sandbox. Install scripts are off and
 // the only file added to an app is its roku.config.json (kept in this repository).
 // Options: --probe=ttf-empty,js-jsx (overlay: apply known workarounds to the overlay's copy,
 // see `probes`), --root=DIR (default: .local/north-star-apps of the main checkout), --min-free-gib=N (default 29).
@@ -172,7 +173,7 @@ export function packRnr(rnr, root, log = console.log) {
  * node_modules/react-native-roku and the package's own dependencies (esbuild,
  * the Roku SDK, React 19.2.x) beside them. Nothing in the app's package.json or
  * lockfile changes. The package's dependencies are the owner's chosen toolchain, so
- * their install scripts run (esbuild, the SDK); the app's never do.
+ * both installs disable lifecycle scripts.
  */
 export function overlayRnr(app, root, archive, log = console.log) {
   const { appDirectory } = paths(app, root);
@@ -240,26 +241,6 @@ export function overlayRnr(app, root, archive, log = console.log) {
  */
 export const probes = {
   "ttf-empty": { loader: ['".ttf": "empty"'], gap: "A: no esbuild loader for .ttf files" },
-  "native-first": {
-    edit: [
-      {
-        file: "build/resolution.mjs",
-        from: "return resolveSourceVariants(base, rokuSourceVariants);",
-        to: 'return resolveSourceVariants(base, /react-native-drawer-layout/.test(base) ? [".roku", ".tv", ".native", ""] : rokuSourceVariants);',
-      },
-    ],
-    gap: "A: a .native file loses to the plain (web) file; the probe applies .native-first to react-native-drawer-layout only",
-  },
-  "android-first-app": {
-    edit: [
-      {
-        file: "build/resolution.mjs",
-        from: "return resolveSourceVariants(base, rokuSourceVariants);",
-        to: 'return resolveSourceVariants(base, base.includes("node_modules") ? rokuSourceVariants : [".roku", ".tv", ".native", ".android", ""]);',
-      },
-    ],
-    gap: "A: app files X.ts (web) beside X.android.ts: Roku picks the web file",
-  },
   "require-condition": {
     edit: [
       {
@@ -334,7 +315,8 @@ export async function main(argv = process.argv.slice(2)) {
     install: ["install"],
     overlay: ["overlay"],
     build: ["build"],
-    all: ["fetch", "install", "overlay", "build"],
+    render: ["render"],
+    all: ["fetch", "install", "overlay", "build", "render"],
   };
   if (!steps[step]) {
     console.log(
@@ -362,6 +344,21 @@ export async function main(argv = process.argv.slice(2)) {
           overlayRnr(app, root, (archive ??= packRnr(repositoryRoot, root)));
           applyProbes(app, root, (option("probe", argv) ?? "").split(",").filter(Boolean));
         }
+        if (name === "render") {
+          const { buildRenderHarness, renderApplication } = await import("./hostRender.mjs");
+          const { appDirectory } = paths(app, root);
+          const application = join(appDirectory, ".roku/src/generated/application.mjs");
+          if (!existsSync(application))
+            throw Error("No production bundle to render; build the app first");
+          const harness = join(appDirectory, ".roku/north-star-host.mjs");
+          await buildRenderHarness(appDirectory, harness);
+          const result = renderApplication(appDirectory, { application, harness }, [
+            appDirectory,
+            root,
+          ]);
+          console.log(JSON.stringify({ app: app.id, commit: app.commit, render: result }));
+          if (result.status !== "ok" || result.rejections > 0) failed++;
+        }
         if (name === "build") {
           const result = buildApp(app, root);
           console.log(
@@ -370,6 +367,7 @@ export async function main(argv = process.argv.slice(2)) {
           if (!result.ok) {
             console.log(result.output);
             failed++;
+            break;
           }
         }
       } catch (error) {

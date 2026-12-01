@@ -28,6 +28,7 @@ import { createSdkTransformCache } from "./sdkTransformCache.mjs";
 import { openBuildCache } from "./buildCache.mjs";
 import { iconFontAssets, iconSetNamesImported } from "./iconFonts.mjs";
 import { readAppModules } from "./appModules.mjs";
+import { readPlatformFileOrder } from "./resolution.mjs";
 import { readPlatformFallback } from "./platformFallback.mjs";
 import {
   findRoutesDirectory,
@@ -63,6 +64,7 @@ export const rokuConfigKeys = Object.freeze([
   "reactCompiler",
   "launchCompleteBeacon",
   "focusEngine",
+  "labFocus",
   "instantResume",
   "storageNamespace",
   "mountOptions",
@@ -74,6 +76,7 @@ export const rokuConfigKeys = Object.freeze([
   "device",
   "modules",
   "platformFallback",
+  "platformFileOrder",
   "routes",
 ]);
 /** Keys `roku.config.json` understands inside `device`. */
@@ -263,6 +266,8 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "launchCompleteBeacon" must be a boolean (true or false); got ${show(value.launchCompleteBeacon)}.`,
     );
+  if (value.labFocus !== undefined && !["native", "selected-button"].includes(value.labFocus))
+    throw Error(`${path}: "labFocus" must be "native" or "selected-button".`);
   if (value.focusEngine !== undefined && typeof value.focusEngine !== "boolean")
     throw new RokuUserError(
       `${path}: "focusEngine" must be a boolean (true or false); got ${show(value.focusEngine)}.`,
@@ -281,6 +286,7 @@ export function readRokuConfig(root = process.cwd()) {
       );
   readAppModules(root, value.modules, path);
   readPlatformFallback(value.platformFallback, path);
+  readPlatformFileOrder(value.platformFileOrder, path);
   if (value.routes !== undefined && (typeof value.routes !== "string" || !value.routes.trim()))
     throw new RokuUserError(
       `${path}: "routes" must be the folder of your Expo Router routes, for example "src/app"; got ${show(value.routes)}.`,
@@ -655,6 +661,7 @@ export async function prepareRokuProject(
     storageNamespace: config.storageNamespace ?? config.name,
     launchCompleteBeacon: config.launchCompleteBeacon !== false,
     focusEngine: config.focusEngine === true,
+    mountOptions: config.labFocus ? { labFocus: config.labFocus } : {},
     staticAssetsModule: "./imageAssets",
     ...(frontend ? { cornerMasksModule: "./surfaceAssets" } : {}),
   });

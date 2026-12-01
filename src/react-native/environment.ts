@@ -194,6 +194,9 @@ export function useColorScheme(): ColorSchemeName {
   );
 }
 export const AppState = Object.freeze({
+  get isAvailable() {
+    return bindings.length > 0;
+  },
   get currentState(): AppStateStatus | null {
     return system().getSnapshot().appState;
   },
@@ -212,7 +215,33 @@ export const AppState = Object.freeze({
     };
   },
 });
+function unavailableAppearancePreference(name: string): Promise<boolean> {
+  degraded(
+    "C25_PREFERENCE_PENDING",
+    `Roku exposes no ${name} setting to the channel; the platform-specific preference resolves false.`,
+    name,
+  );
+  return Promise.resolve(false);
+}
 export const AccessibilityInfo = Object.freeze({
+  announceForAccessibilityWithOptions(
+    message: string,
+    options: { queue?: boolean; priority?: "default" | "low" | "high" },
+  ) {
+    if (options.priority && options.priority !== "default")
+      degraded("C25_ANNOUNCE", "Roku uses the Audio Guide's default announcement priority.");
+    system().announceForAccessibility(message, { queue: options.queue });
+  },
+  getRecommendedTimeoutMillis: async (originalTimeout: number) => originalTimeout,
+  isAccessibilityServiceEnabled: () => system().isScreenReaderEnabled(),
+  isBoldTextEnabled: () => unavailableAppearancePreference("isBoldTextEnabled"),
+  isDarkerSystemColorsEnabled: () => unavailableAppearancePreference("isDarkerSystemColorsEnabled"),
+  isGrayscaleEnabled: () => unavailableAppearancePreference("isGrayscaleEnabled"),
+  isHighTextContrastEnabled: () => unavailableAppearancePreference("isHighTextContrastEnabled"),
+  isInvertColorsEnabled: () => unavailableAppearancePreference("isInvertColorsEnabled"),
+  isReduceTransparencyEnabled: () => unavailableAppearancePreference("isReduceTransparencyEnabled"),
+  prefersCrossFadeTransitions: () => unavailableAppearancePreference("prefersCrossFadeTransitions"),
+
   setAccessibilityFocus(tag: number): void {
     // React Native does nothing for a tag that is not a mounted view.
     if (!Number.isSafeInteger(tag) || tag <= 0) {
@@ -283,6 +312,7 @@ export const Platform = Object.freeze({
   isTVOS: false,
   isVision: false,
   isTesting: false,
+  isDisableAnimations: false,
   isPad: false,
   get constants(): PlatformConstants {
     const version = platformVersion();
@@ -320,6 +350,12 @@ export const Platform = Object.freeze({
 });
 
 export const Dimensions = Object.freeze({
+  set(_dimensions: object) {
+    degraded(
+      "C03_VIEWPORT",
+      "The Roku root owns the logical viewport; Dimensions.set leaves it at the mounted size.",
+    );
+  },
   get(name: "window" | "screen"): ScaledSize {
     if (name !== "window" && name !== "screen")
       throw new RokuHostError("C03_VIEWPORT", `Unknown dimension source ${String(name)}`);
@@ -363,6 +399,7 @@ export function useWindowDimensions(): ScaledSize {
   );
 }
 export const PixelRatio = Object.freeze({
+  startDetecting() {},
   get: () => Dimensions.get("window").scale,
   getFontScale: () => Dimensions.get("window").fontScale,
   getPixelSizeForLayoutSize: (size: number) => Math.round(size * Dimensions.get("window").scale),

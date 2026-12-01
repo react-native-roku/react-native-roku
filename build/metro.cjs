@@ -2,14 +2,18 @@ const { createRequire } = require("node:module");
 const { dirname, resolve } = require("node:path");
 const { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } = require("./index.mjs");
 const { resolvePrivateImport } = require("./privateImports.mjs");
-const { resolveRokuRelative } = require("./resolution.mjs");
+const { appPlatformFileOrder, resolveRokuRelative } = require("./resolution.mjs");
 const { nativewindLeaf } = require("./nativewind.mjs");
 const { reactNavigationLeaf } = require("./reactNavigation.mjs");
 const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
 const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
-const { preferredEntryFile, preferredConditions } = require("./packageResolution.mjs");
+const {
+  installedVideoEntry,
+  preferredEntryFile,
+  preferredConditions,
+} = require("./packageResolution.mjs");
 const {
   isPromisePolyfill,
   nodeBuiltinName,
@@ -25,6 +29,8 @@ exports.withRoku = function withRoku(
 ) {
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  const fileOrder = appPlatformFileOrder(root);
+  const videoEntry = installedVideoEntry(root);
   const previous = config.resolver?.resolveRequest;
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
@@ -51,6 +57,8 @@ exports.withRoku = function withRoku(
           // The app's own Roku version of a package (roku.config.json "modules").
           const own = ownModules.get(name);
           if (own) return { type: "sourceFile", filePath: own };
+          if (videoEntry && (name === "react-native-video" || name === "react-native-video-roku"))
+            return { type: "sourceFile", filePath: videoEntry };
           const adapter = resolveAdapter(name);
           if (adapter) return { type: "sourceFile", filePath: adapter };
           if (
@@ -75,7 +83,7 @@ exports.withRoku = function withRoku(
             nativewindLeaf(name, context.originModulePath, nativeRequire) ??
             reactNavigationLeaf(name, context.originModulePath);
           if (leaf) return { type: "sourceFile", filePath: leaf };
-          const selected = resolveRokuRelative(context.originModulePath, name);
+          const selected = resolveRokuRelative(context.originModulePath, name, fileOrder);
           if (selected) return { type: "sourceFile", filePath: selected };
           if (!/^(?:\.|\/|#|[A-Za-z]:[\\/])/.test(name)) {
             // react-dom needs a DOM: a small stand-in replaces it, installed or not.

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 /**
  * How a Roku build chooses a package's entry file. It follows React Native and
@@ -212,4 +212,20 @@ export function browserRemap(specifier, importerDirectory) {
     return { path: value.startsWith(".") ? resolve(owner.directory, value) : value };
   }
   return undefined;
+}
+
+/** An installed Roku v6 video package opts an app into the same component for both import names. */
+export function installedVideoEntry(root) {
+  const found = findPackage("react-native-video-roku", root);
+  if (found?.manifest.name !== "react-native-video-roku") return undefined;
+  const entry = found.manifest.roku;
+  if (typeof entry !== "string" || !entry || isAbsolute(entry)) return undefined;
+  const path = resolve(found.directory, entry);
+  const inside = relative(found.directory, path);
+  if (!inside || inside.startsWith("..") || isAbsolute(inside)) return undefined;
+  try {
+    return statSync(path).isFile() ? path : undefined;
+  } catch {
+    return undefined;
+  }
 }

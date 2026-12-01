@@ -18,3 +18,14 @@ Gaps are the entries (and summed `allowedOccurrences`) of
 `apps/roku-react/compatibility-gaps.json`. Lines are newline counts; binary files count
 as files without lines. The script only reads the checkout and does not add a record
 when the commit and counts equal the last one.
+
+The `render` step mounts the built production application on RecordingSceneGraph
+and reports its first commit, node count, elapsed host time, and errors. Set up
+an OS profile that denies external network for builds and renders. Keep
+dependency downloads separate from execution and disable lifecycle scripts.
+
+A source-defined journey can use semantic test IDs, accessible labels, or text
+with `labFocus` enabled in its Roku config. When the card data is dynamic,
+`{"relative":"changed"}` after a direction requires a different focused control.
+`{"relative":"start"}` requires returning to the control observed at the start
+of this iteration. A Select precondition always requires an explicit name.

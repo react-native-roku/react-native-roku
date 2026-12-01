@@ -37,4 +37,12 @@ function alert(
   useAlertDialog(AlertDialog);
   publish([...pendingAlerts(), request]);
 }
-export const Alert = Object.freeze({ alert });
+export const Alert = Object.freeze({
+  alert,
+  prompt(_title?: string | null, ..._options: unknown[]) {
+    degraded(
+      "C03_ALERT",
+      "Roku does not present an iOS text-entry alert; use TextInput to collect a response.",
+    );
+  },
+});

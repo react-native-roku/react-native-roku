@@ -1,0 +1,24 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "top-navigation": {
+      "start": {
+        "pattern": "^(?!roku-error)."
+      },
+      "steps": [
+        {
+          "key": "Right",
+          "expect": {
+            "relative": "changed"
+          }
+        },
+        {
+          "key": "Left",
+          "expect": {
+            "relative": "start"
+          }
+        }
+      ]
+    }
+  }
+}

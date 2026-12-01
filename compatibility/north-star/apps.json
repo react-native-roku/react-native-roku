@@ -10,7 +10,10 @@
       "license": "MIT",
       "licenseFile": "LICENSE",
       "appDir": ".",
-      "install": { "tool": "npm", "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund"] },
+      "install": {
+        "tool": "npm",
+        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]
+      },
       "stack": "Expo SDK, Expo Router (file routes in app/), react-native-tvos, Reanimated, expo-image, expo-video",
       "why": "A real, large, maintained Jellyfin client for Apple TV. It is the Expo Router case, with route groups, tabs, many screens, contexts and native-heavy dependencies; it shows what a production Expo TV app asks of the Roku build."
     },
@@ -45,6 +48,97 @@
       },
       "stack": "Expo SDK 53, React Navigation 6 (bottom tabs + native stack), react-native-tvos 0.79, emotion, lucide icons, virtualized spatial grids",
       "why": "The example app of the most used spatial-navigation library for TV: virtualized grids, carousels with variable sizes, asynchronous content and a side menu. It is the list- and focus-heavy case (a library demo, not a product, and it carries no commercial branding)."
+    },
+    {
+      "id": "marquee",
+      "name": "Marquee",
+      "url": "https://github.com/vibeview/marquee",
+      "commit": "ac9fa3659c72a21172056ff0ee330e2d457f69ca",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "install": {
+        "tool": "npm",
+        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps"]
+      },
+      "stack": "Expo TV and React Navigation native stack, with local poster art and a simulated player.",
+      "why": "Its static catalog exercises returning to the exact poster after opening a detail page."
+    },
+    {
+      "id": "tic-tac-toe",
+      "name": "Tic Tac Toe",
+      "url": "https://github.com/markshenouda/tic-tac-toe-game",
+      "commit": "0d20ddd5335652ad6c400039440a41378a1d462a",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "install": {
+        "tool": "npm",
+        "args": [
+          "install",
+          "--ignore-scripts",
+          "--no-audit",
+          "--no-fund",
+          "--legacy-peer-deps",
+          "--no-save",
+          "--no-package-lock"
+        ]
+      },
+      "stack": "Expo Router and react-native-tvos, with vector icons and an offline game board.",
+      "why": "Its opponent menu and accessible board exercise directional focus without a network service."
+    },
+    {
+      "id": "tvos-search",
+      "name": "Expo tvOS Search Demo",
+      "url": "https://github.com/keiver/expo-tvos-search-demo",
+      "commit": "a4a64c82d36adbb6655c739b366451d14b170ae0",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "install": {
+        "tool": "npm",
+        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps"]
+      },
+      "stack": "Expo Router with a tvOS search component, gradients and icon fonts.",
+      "why": "Tests a folder of native search demos and accessible names assembled from nested text."
+    },
+    {
+      "id": "weather-tv",
+      "name": "WeatherTVApp",
+      "url": "https://github.com/Allenkardic/WeatherTVApp",
+      "commit": "eab13d8d84efe9c2841a788d20d95d6a4182b316",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "install": {
+        "tool": "npm",
+        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps"]
+      },
+      "stack": "React Native TV with React Navigation and a fixed movie catalog.",
+      "why": "Its initial movie card and detail screen have deterministic labels even when posters are offline."
+    },
+    {
+      "id": "open-tarteel-tv",
+      "name": "Open Tarteel TV",
+      "url": "https://github.com/adelpro/open-tarteel-tv",
+      "commit": "98e659d79754134377f7b019551243486ef3a087",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "install": {
+        "tool": "npm",
+        "args": [
+          "install",
+          "--ignore-scripts",
+          "--no-audit",
+          "--no-fund",
+          "--legacy-peer-deps",
+          "--no-save",
+          "--no-package-lock"
+        ]
+      },
+      "stack": "Expo TV with react-tv-space-navigation, bilingual reciter cards and audio.",
+      "why": "Exercises application-managed remote focus, RTL navigation and an offline startup."
     }
   ]
 }

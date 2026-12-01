@@ -1,3 +1,12 @@
+import { RokuHostError } from "../scene/sceneGraph.types";
+import {
+  viewForNativeTag,
+  parentOfNativeTag,
+  nativeTagDescendsFrom,
+  requestNativeAccessibilityFocus,
+  type NativeViewHandle,
+} from "./nativeViewHandle";
+import { LayoutAnimation } from "./layoutAnimation";
 import { degraded } from "../host/degrade";
 import { unknownNativeComponent } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
@@ -65,7 +74,94 @@ export class NativeEventEmitter {
     if (count) this.native?.removeListeners?.(count);
   }
 }
+function unsupportedTreeMutation(): never {
+  throw new RokuHostError(
+    "C03_NATIVE_MANAGER",
+    "The React renderer owns the SceneGraph tree. A Fabric tree mutation cannot be applied on Roku.",
+  );
+}
+function noTouchResponder(): void {
+  degraded(
+    "C03_NATIVE_MANAGER",
+    "Roku has no native touch responder to assign or clear.",
+    "UIManager.responder",
+  );
+}
 export const UIManager = Object.freeze({
+  getConstants: () => ({}),
+  getConstantsForViewManager: (_name: string) => undefined,
+  hasViewManagerConfig: (_name: string) => false,
+  lazilyLoadView: (_name: string) => null,
+  getDefaultEventTypes: () => [] as string[],
+  focus: (tag: number) => viewForNativeTag(tag)?.focus(),
+  blur: (_tag: number) => {
+    degraded(
+      "C03_NATIVE_MANAGER",
+      "Roku requires a focus destination; UIManager.blur leaves focus in place.",
+    );
+  },
+  setChildren: (..._args: unknown[]) => unsupportedTreeMutation(),
+  manageChildren: (..._args: unknown[]) => unsupportedTreeMutation(),
+  createView: (..._args: unknown[]) => unsupportedTreeMutation(),
+  updateView: (tag: number, _name: string, props: Readonly<Record<string, unknown>>) =>
+    viewForNativeTag(tag)?.setNativeProps(props),
+  findSubviewIn(_tag: number, _point: number[], _callback: (...values: number[]) => void): never {
+    throw new RokuHostError(
+      "C03_NATIVE_MANAGER",
+      "The Roku remote has no touch hit-test result for findSubviewIn.",
+    );
+  },
+  setJSResponder: (_tag: number, _blockNativeResponder: boolean) => noTouchResponder(),
+  clearJSResponder: noTouchResponder,
+  configureNextLayoutAnimation: LayoutAnimation.configureNext,
+  setLayoutAnimationEnabledExperimental(_enabled: boolean) {
+    degraded(
+      "C32_PLATFORM_API",
+      "Roku applies layout immediately; enabling Android layout animation has no effect.",
+    );
+  },
+  measure: (tag: number, callback: Parameters<NativeViewHandle["measure"]>[0]) =>
+    viewForNativeTag(tag)?.measure(callback),
+  measureInWindow: (tag: number, callback: Parameters<NativeViewHandle["measureInWindow"]>[0]) =>
+    viewForNativeTag(tag)?.measureInWindow(callback),
+  measureLayout(
+    tag: number,
+    ancestor: number,
+    failure: (reason: Error) => void,
+    success: Parameters<NativeViewHandle["measureLayout"]>[1],
+  ) {
+    const view = viewForNativeTag(tag),
+      base = viewForNativeTag(ancestor);
+    const failed = () =>
+      failure(new RokuHostError("C03_VIEW_HANDLE", "No relative layout for these mounted tags"));
+    if (view && base) view.measureLayout(base, success, failed);
+    else failed();
+  },
+  measureLayoutRelativeToParent(
+    tag: number,
+    failure: (reason: Error) => void,
+    success: Parameters<NativeViewHandle["measureLayout"]>[1],
+  ) {
+    const view = viewForNativeTag(tag),
+      parent = parentOfNativeTag(tag);
+    const failed = () =>
+      failure(
+        new RokuHostError("C03_VIEW_HANDLE", "No relative layout for this mounted tag and parent"),
+      );
+    if (view && parent) view.measureLayout(parent, success, failed);
+    else failed();
+  },
+  viewIsDescendantOf: (tag: number, ancestor: number, callback: (result: boolean[]) => void) =>
+    callback([nativeTagDescendsFrom(tag, ancestor)]),
+  sendAccessibilityEvent(tag: number, type: number) {
+    // Android TYPE_VIEW_FOCUSED and TYPE_VIEW_ACCESSIBILITY_FOCUSED.
+    if (type === 8 || type === 32768) requestNativeAccessibilityFocus(tag);
+    else
+      degraded(
+        "C25_ACCESSIBILITY_EVENT",
+        "Only focus events are forwarded to the Roku accessibility host.",
+      );
+  },
   // This host has no Fabric view-manager registry. Renderer capabilities are separate ports.
   getViewManagerConfig: (_name: string): null => null,
   // There is no native view to receive the command, so it is dropped.

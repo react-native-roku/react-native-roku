@@ -112,6 +112,7 @@ export interface SectionListProps<ItemT, SectionT = DefaultSectionT> extends Omi
 }
 
 export interface SectionListHandle {
+  readonly props: Readonly<{ sections: readonly unknown[] }>;
   /** Scrolls to a section's header (`itemIndex` 0), one of its items
    * (`itemIndex` 1 is the first item, as upstream) or its footer. */
   scrollToLocation(params: {
@@ -122,6 +123,10 @@ export interface SectionListHandle {
     viewPosition?: number;
   }): void;
   recordInteraction(): void;
+  getScrollResponder(): ScrollViewHandle | null;
+  getScrollableNode(): number | null;
+  flashScrollIndicators(): void;
+  setNativeProps(props: Readonly<Record<string, unknown>>): void;
   getNativeScrollRef(): ScrollViewHandle | null;
 }
 
@@ -242,6 +247,8 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
   props: SectionListProps<ItemT, SectionT>,
   forwardedRef: ForwardedRef<SectionListHandle>,
 ) {
+  const latest = useRef(props);
+  latest.current = props;
   const {
     sections,
     renderItem,
@@ -377,6 +384,9 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
   useImperativeHandle(
     forwardedRef,
     () => ({
+      get props() {
+        return latest.current;
+      },
       scrollToLocation({ sectionIndex, itemIndex, ...options }) {
         const section = sections[sectionIndex];
         if (
@@ -397,6 +407,10 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
       },
       recordInteraction: () => list.current?.recordInteraction(),
       getNativeScrollRef: () => list.current?.getNativeScrollRef() ?? null,
+      getScrollResponder: () => list.current?.getScrollResponder() ?? null,
+      getScrollableNode: () => list.current?.getScrollableNode() ?? null,
+      flashScrollIndicators: () => list.current?.flashScrollIndicators(),
+      setNativeProps: (values) => list.current?.setNativeProps(values),
     }),
     [sections, rows, firstRow, hasHeader],
   );
