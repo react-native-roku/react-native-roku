@@ -741,6 +741,13 @@ never changes an app that already has Roku or native files.
   nothing). `@react-navigation/drawer` takes its `.native` `addCancelListener`,
   so Back closes the drawer. The general order above is unchanged; whether
   `.native` should outrank the plain file everywhere is still the owner's decision.
+- To prefer native siblings for relative imports in app and workspace source, set
+  `"platformFileOrder": {"app": ["roku", "tv", "native", "android", "default"]}` in
+  `roku.config.json`. A separate `dependencies` list applies to files under
+  `node_modules`. Each list starts with `roku` and `tv` and includes `default` for
+  the unsuffixed file. Omitted scopes retain the usual resolver. Bundler package
+  entries, explicit module adapters, and the fallback for missing files keep their
+  existing rules.
 - To opt out or override: add the Roku file yourself (`Foo.roku.js` next to it);
   map the import in `roku.config.json` `"modules"`; or set `"platformFallback"`
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
