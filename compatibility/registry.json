@@ -1531,8 +1531,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C03_NATIVE_COMPONENT today: the Roku host has no native view managers. The dev/graceful-degradation branch may change this behaviour; the ledger and registry follow whichever lands. Importing it works; calling it fails."
+          "status": "partial",
+          "limitations": "Returns a component that draws only its children and style, because the Roku host has no native view managers; it warns once per component name with C03_NATIVE_COMPONENT. Native props, events and commands do nothing."
         },
         "RootTagContext": {
           "members": ["Consumer", "Provider"],
