@@ -433,6 +433,23 @@ function ensureKeeper() {
   );
   if (installed.status !== 0) throw Error(`The base install failed:\n${tail(installed.stderr)}`);
 }
+/**
+ * Warnings that every scan app prints, whatever the library (the runtime itself asks for a native
+ * module while it starts). They come from building the development profile of the keeper app once
+ * and running it, and are left out of each library's count so the count is the library's own.
+ */
+let baselineWarnings;
+function ensureBaseline() {
+  if (baselineWarnings || !devWarningsOn) return;
+  baselineWarnings = new Set();
+  const buildOut = resolve(keeper, "baseline-build.json");
+  const harness = resolve(keeper, ".scan", "harness.mjs");
+  runBuild(keeper, buildOut, [`--harness=${harness}`], "development");
+  const build = existsSync(buildOut) ? JSON.parse(readFileSync(buildOut, "utf8")) : null;
+  if (!build?.ok) return;
+  const baseline = renderApplication(keeper, build, [keeper, work]);
+  for (const item of baseline.warnings ?? []) baselineWarnings.add(`${item.code}\n${item.message}`);
+}
 function pruneStore() {
   run("pnpm", ["store", "prune", `--store-dir=${store}`], { cwd: keeper, timeout: 120_000 });
   const bytes = directorySize(store);
@@ -662,11 +679,10 @@ function scanLibrary(library) {
         const dev = existsSync(devOut) ? JSON.parse(readFileSync(devOut, "utf8")) : null;
         if (dev?.ok) {
           const run = renderApplication(directory, { ...dev, harness: build.harness }, roots);
-          devWarnings = {
-            count: run.warningCount ?? 0,
-            warnings: run.warnings ?? [],
-            status: run.status,
-          };
+          const own = (run.warnings ?? []).filter(
+            (item) => !baselineWarnings?.has(`${item.code}\n${item.message}`),
+          );
+          devWarnings = { count: own.length, warnings: own, status: run.status };
         } else devWarnings = { count: null, warnings: [], status: "build-failed" };
       }
       timings.renderMs = Date.now() - started;
@@ -747,6 +763,7 @@ function scanLibrary(library) {
           devWarnings: {
             count: devWarnings.count,
             codes: [...new Set(devWarnings.warnings.map((item) => item.code))],
+            examples: devWarnings.warnings.slice(0, 3).map((item) => item.message.slice(0, 160)),
             ...(devWarnings.status !== "ok" ? { status: devWarnings.status } : {}),
           },
         }
@@ -812,6 +829,7 @@ for (const [index, library] of selected.entries()) {
   let record;
   try {
     ensureKeeper();
+    ensureBaseline();
     record = scanLibrary(library);
   } catch (error) {
     record = {
@@ -870,6 +888,7 @@ const meta = {
     enabled: renderOn,
     evaluates: `the ${bundler} frontend build output (application.mjs, the production profile) mounted on the host test runtime (RecordingSceneGraph) in a Node process with file writes, child processes and native addons denied`,
     devWarnings: devWarningsOn,
+    baselineWarnings: baselineWarnings?.size ?? null,
   },
   ...(top ? { top } : {}),
   librarySource: libraryList.source,

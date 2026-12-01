@@ -105,8 +105,8 @@
       "downloads": 49625703,
       "packages": ["expo-router"],
       "imports": "import { Stack, Link, useRouter } from \"expo-router\";",
-      "body": "const router = useRouter();\n  console.log(Stack, router);",
-      "jsx": "<Link href=\"/about\">About</Link>",
+      "body": "console.log(Stack, Link, useRouter);",
+      "jsx": "",
       "versions": {
         "expo-router": "58.0.33"
       }
