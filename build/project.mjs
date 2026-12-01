@@ -3,7 +3,6 @@ import { lowerBlockScoping } from "./blockScoping.mjs";
 export { lowerBlockScoping };
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, rmSync } from "node:fs";
 import { resolve, dirname, relative } from "node:path";
-import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { build } from "esbuild";
@@ -43,6 +42,7 @@ import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
 import { fontFaceFamily, prepareFontFamilies } from "../src/layout/fontFaces.mjs";
 import { createRokuImageAssets } from "./assets.cjs";
 import { buildSurfaceAssets } from "./surfaces.mjs";
+import sdkToolchain from "./toolchain.cjs";
 import { createHash } from "node:crypto";
 import { runtimeInputs } from "./index.mjs";
 import { createRokuMetroRefreshSession, writeRokuRefreshBootstrap } from "./metroRefresh.mjs";
@@ -375,10 +375,10 @@ export function readRokuConfig(root = process.cwd()) {
   };
 }
 export function resolveProjectFont(root, specifier) {
-  const require = createRequire(resolve(root, "package.json"));
   if (specifier.startsWith(".") || specifier.startsWith("/")) return resolve(root, specifier);
   try {
-    return require.resolve(specifier);
+    // The application's copy, else the one react-native-roku installed (the default Inter).
+    return sdkToolchain.resolveToolchainFile(root, specifier);
   } catch (error) {
     if (error?.code !== "MODULE_NOT_FOUND") throw error;
     throw new RokuUserError(
@@ -483,6 +483,9 @@ export async function prepareRokuProject(
       "A custom mount entry uses generateSdkEntry and createRokuSdkConfiguration in its existing build pipeline",
     );
   mkdirSync(generated, { recursive: true });
+  // The SDK stage resolves @roku-sdk/* from the generated host: give it react-native-roku's
+  // own copies of what the application does not have.
+  sdkToolchain.linkToolchain(root, outputDirectory);
   prepareNativeComponents(generated);
   let preparedFonts = prepareRokuFontAssets({
     assets: Object.fromEntries(
@@ -754,7 +757,10 @@ export async function buildRokuProject(
       type: "module",
     }),
   );
-  const command = resolve(root, "node_modules/@roku-sdk/tooling/bin/rk.mjs");
+  const command = resolve(
+    sdkToolchain.toolchainDirectory(root, "@roku-sdk/tooling") ?? root,
+    "bin/rk.mjs",
+  );
   // With sdkOutput "stderr" the SDK's progress goes to stderr, so a caller printing JSON
   // keeps stdout to that one object.
   const built = spawnSync(process.execPath, [command, ...rokuSdkBuildArguments(profile)], {

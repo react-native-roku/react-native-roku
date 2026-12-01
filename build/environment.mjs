@@ -2,6 +2,7 @@ import { readFileSync, existsSync, accessSync, constants } from "node:fs";
 import { resolve, dirname, delimiter } from "node:path";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
+import toolchainPackages from "./toolchain.cjs";
 
 export const toolchain = Object.freeze(
   JSON.parse(readFileSync(new URL("../config/toolchain.json", import.meta.url))),
@@ -95,6 +96,19 @@ export function findChromium() {
   );
 }
 export function installedPackage(root, name) {
+  try {
+    return installedPackageAt(root, name);
+  } catch (error) {
+    // The SDK packages and the default font come with react-native-roku itself when the
+    // application does not list them.
+    const own = /^@(?:roku-sdk|expo-google-fonts)\//.test(name)
+      ? toolchainPackages.toolchainManifest(root, name)
+      : null;
+    if (!own) throw error;
+    return JSON.parse(readFileSync(own));
+  }
+}
+function installedPackageAt(root, name) {
   const require = createRequire(resolve(root, "package.json"));
   let path;
   try {

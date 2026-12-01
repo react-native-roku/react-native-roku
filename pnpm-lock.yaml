@@ -20,6 +20,9 @@ importers:
       '@babel/plugin-transform-block-scoping':
         specifier: 7.29.13
         version: 7.29.13(@babel/core@7.29.13(supports-color@8.1.1))
+      '@expo-google-fonts/inter':
+        specifier: 0.4.2
+        version: 0.4.2
       '@formatjs/intl-collator':
         specifier: 0.3.1
         version: 0.3.1
@@ -53,7 +56,13 @@ importers:
       '@roku-sdk/components':
         specifier: 2.19.1
         version: 2.19.1
+      '@roku-sdk/dev-tools':
+        specifier: 2.19.1
+        version: 2.19.1(@types/node@24.19.1)(jiti@1.21.7)(solid-js@1.9.18)(supports-color@8.1.1)
       '@roku-sdk/interfaces':
+        specifier: 2.19.1
+        version: 2.19.1
+      '@roku-sdk/rsg-ts':
         specifier: 2.19.1
         version: 2.19.1
       '@roku-sdk/runtime':
@@ -62,6 +71,9 @@ importers:
       '@roku-sdk/solid':
         specifier: 2.19.1
         version: 2.19.1
+      '@roku-sdk/tooling':
+        specifier: 2.19.1
+        version: 2.19.1(@roku-sdk/runtime@2.19.1)(jiti@1.21.7)(solid-js@1.9.18)(supports-color@8.1.1)
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
@@ -78,9 +90,6 @@ importers:
         specifier: npm:@typescript/typescript6@6.0.2
         version: '@typescript/typescript6@6.0.2'
     devDependencies:
-      '@expo-google-fonts/inter':
-        specifier: 0.4.2
-        version: 0.4.2
       '@react-navigation/bottom-tabs':
         specifier: 7.22.0
         version: 7.22.0(@react-navigation/native@7.5.2(react@19.2.8))(react@19.2.8)
@@ -90,15 +99,6 @@ importers:
       '@react-navigation/native-stack':
         specifier: 7.21.1
         version: 7.21.1(@react-navigation/native@7.5.2(react@19.2.8))(react@19.2.8)
-      '@roku-sdk/dev-tools':
-        specifier: 2.19.1
-        version: 2.19.1(@types/node@24.19.1)(jiti@1.21.7)(solid-js@1.9.18)(supports-color@8.1.1)
-      '@roku-sdk/rsg-ts':
-        specifier: 2.19.1
-        version: 2.19.1
-      '@roku-sdk/tooling':
-        specifier: 2.19.1
-        version: 2.19.1(@roku-sdk/runtime@2.19.1)(jiti@1.21.7)(solid-js@1.9.18)(supports-color@8.1.1)
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1

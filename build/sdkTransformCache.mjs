@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { cacheKey, openBuildCache, stableJson } from "./buildCache.mjs";
 import { dependencyClosure, readJson, sha256, sourceDigest } from "./toolFingerprint.mjs";
 
@@ -41,10 +41,17 @@ const BABEL_CONFIG_FILES = [
  * project owns the cache directory; `tooling` is the installed package.
  */
 export function locateSdk(root) {
+  let linked;
   for (let directory = resolve(root); ; directory = dirname(directory)) {
     const tooling = join(directory, "node_modules/@roku-sdk/tooling");
-    if (existsSync(join(tooling, "package.json"))) return { project: directory, tooling };
-    if (dirname(directory) === directory) return undefined;
+    if (existsSync(join(tooling, "package.json"))) {
+      // The generated host links the SDK packages the application lacks into its own
+      // node_modules (inside `.roku`); the project that owns the cache is the application.
+      const generated = directory.split(sep).lastIndexOf(".roku");
+      if (generated < 0) return { project: directory, tooling };
+      linked ??= { project: directory.split(sep).slice(0, generated).join(sep) || sep, tooling };
+    }
+    if (dirname(directory) === directory) return linked;
   }
 }
 
