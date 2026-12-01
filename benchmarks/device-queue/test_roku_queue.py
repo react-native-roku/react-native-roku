@@ -72,7 +72,10 @@ class QueueTests(unittest.TestCase):
             entry.update(baseline="baseline", switches=[name], threshold={
                 "focusRate": 1, "minFirstOpenGainSeconds": 1, "maxWarmRegressionSeconds": 0.15})
         if journey:
-            entry.update(type="journey", rnr=str(self.root), app=str(self.root), journeysFile=str(self.plan),
+            script = self.root / (name + ".journeys.json")
+            script.write_text(json.dumps({"schema": "react-native-roku-journeys/v1",
+                                         "journeys": {"browse": {"start": "home", "steps": [{"key": "Right", "expect": "tile"}]}}}))
+            entry.update(type="journey", rnr=str(self.root), app=str(self.root), journeysFile=str(script),
                          names=["browse"], threshold={"passRate": 1})
         return entry
 
@@ -125,6 +128,65 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.device.calls, ["baseline", "restore"])
         self.assertEqual(self.run_chunk(), 0)
         self.assertEqual(self.device.calls[2::2], ["journey"] * 4)
+
+    def test_journey_pin_and_named_definition_checked_in_offline_preflight(self):
+        item = self.entry("tour", journey=True)
+        self.doc["entries"] = [item]
+        path = Path(item["journeysFile"])
+        item["journeysFile"] = path.name
+        item["journeysSha256"] = q.digest(path)
+        with patch.object(sys, "argv", ["roku_queue.py", str(self.plan), "--check"]):
+            self.read()
+            self.assertEqual(q.cli(), 0)
+            path.write_text(path.read_text() + " ")
+            with self.assertRaisesRegex(q.QueueError, "journey file digest changed"):
+                q.cli()
+            item.pop("journeysSha256")
+            item["names"] = ["missing"]
+            self.read()
+            with self.assertRaisesRegex(q.QueueError, "missing journey"):
+                q.cli()
+        item["journeysSha256"] = "bad"
+        with self.assertRaisesRegex(q.QueueError, "lowercase SHA-256"):
+            self.read()
+        self.assertEqual(self.device.calls, [])
+
+    def test_pinned_journey_changed_after_preflight_never_launches(self):
+        item = self.entry("tour", journey=True)
+        self.doc["entries"] = [item]
+        path = Path(item["journeysFile"])
+        item["journeysSha256"] = q.digest(path)
+        data, entries = self.read()
+        q.verify_launch_files(item)
+        path.write_text(path.read_text() + " ")
+        with self.assertRaisesRegex(q.QueueError, "journey file digest changed"):
+            q.chunk(data, entries, self.run_dir, self.device, now=lambda: self.device.clock)
+        self.assertEqual(self.device.calls, [])
+        self.assertFalse((self.run_dir / "in-flight.json").exists())
+        item.pop("journeysSha256")
+        path.write_text(json.dumps({"schema": "react-native-roku-journeys/v1", "journeys": {"another": {}}}))
+        data, entries = self.read()
+        with self.assertRaisesRegex(q.QueueError, "missing journey"):
+            q.chunk(data, entries, self.run_dir, self.device, now=lambda: self.device.clock)
+        self.assertEqual(self.device.calls, [])
+
+    def test_legacy_unpinned_journey_runs_the_verified_bytes_and_retains_its_plan(self):
+        item = self.entry("tour", journey=True)
+        self.doc["entries"] = [item]
+        source = Path(item["journeysFile"])
+        contents = source.read_bytes()
+        original = q.token(item, {item["id"]: item})
+        def run(launch, deadline):
+            source.write_text("{}")
+            snapshot = Path(launch["journeysFile"])
+            self.assertNotEqual(snapshot, source)
+            self.assertEqual(snapshot.read_bytes(), contents)
+            return {"receipt": "synthetic"}
+        with patch.object(self.device, "run", run):
+            self.assertEqual(self.run_chunk(), 0)
+        row = self.rows()[0]
+        self.assertEqual(row["plan"], original)
+        self.assertEqual(row["journeysSha256"], q.digest(row["journeysFile"]))
 
     def test_explicit_selection_does_not_build_or_run_others(self):
         self.doc["entries"].append(self.entry("fast", perf=True))
