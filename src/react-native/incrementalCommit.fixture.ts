@@ -143,6 +143,16 @@ export function Screen(props: ScreenProps): ReactNode {
               },
               `${title} ${tile}`,
             ),
+            // A paragraph of runs in different styles, which is written as lines of its own.
+            tile === 0
+              ? h(
+                  Text,
+                  { nativeID: "promo-paragraph", style: { width: 140 } },
+                  "About ",
+                  h(Text, { style: { fontStyle: "italic" } }, title),
+                  " the show",
+                )
+              : null,
           ),
         ),
       ),
@@ -523,7 +533,7 @@ export function screenIds(props: ScreenProps): string[] {
   ];
   for (let lane = 0; lane < props.lanes; lane++) ids.push(`lane-${lane}`);
   if (props.promo) {
-    ids.push("promo-lane");
+    ids.push("promo-lane", "promo-paragraph");
     for (let tile = 0; tile < props.promo.tiles; tile++)
       ids.push(`promo-${tile}`, `promo-image-${tile}`, `promo-title-${tile}`);
   }

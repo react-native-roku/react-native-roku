@@ -779,6 +779,22 @@ function attached(root: RootState, node: ElementNode): boolean {
   return root.children.includes(top);
 }
 
+/** Text draws its own runs: what is below it has no native nodes of its own. */
+const drawsItsOwnText = (node: ElementNode) =>
+  node.type === "label" ||
+  node.type === "multiStyleLabel" ||
+  node.type === "inlineText" ||
+  !!node.props.layout?.textRaster;
+
+/** The elements of a subtree that have a native node, parents first. */
+function nativeSubtree(node: ElementNode): ElementNode[] {
+  const found = [node];
+  if (!drawsItsOwnText(node))
+    for (const child of node.children)
+      if (child.kind === "element") found.push(...nativeSubtree(child));
+  return found;
+}
+
 /**
  * Write a commit that only added and removed paint (a background, a border, an
  * image) below elements that stay: create and place what is new, remove what
@@ -789,6 +805,7 @@ function commitEdits(
   root: RootState,
   prepared: ReadonlyMap<SceneTreeElement, SceneFields>,
   structure: SceneStructure,
+  inlineTextLines: SceneRootOptions["inlineTextLines"],
 ): { gone: ElementNode[]; made: Set<ElementNode> } | undefined {
   const { port } = root;
   const edited = [...structure.edited].filter((node) =>
@@ -808,10 +825,9 @@ function commitEdits(
     for (const child of parent.children) {
       if (child.kind !== "element" || root.realized.has(child)) continue;
       inserted.push(child);
-      for (const node of subtreeElements([child])) {
-        // Written like the rest of the tree, which a paragraph's lines need more of.
-        if (!prepared.has(node) || node.type === "inlineText") return undefined;
-        made.add(node as ElementNode);
+      for (const node of nativeSubtree(child)) {
+        if (!prepared.has(node)) return undefined;
+        made.add(node);
       }
     }
   }
@@ -819,7 +835,7 @@ function commitEdits(
   for (const removed of structure.removed as ReadonlySet<ElementNode>) {
     if (removed.parent !== undefined) return undefined;
     if (!root.realized.has(removed)) continue;
-    for (const node of subtreeElements([removed])) gone.push(node as ElementNode);
+    for (const node of nativeSubtree(removed)) if (root.realized.has(node)) gone.push(node);
   }
   const roots = new Set(structure.removed as ReadonlySet<ElementNode>);
   port.batch(() => {
@@ -845,19 +861,40 @@ function commitEdits(
     }
     // Fields can refer to nodes below, so all of them exist before any is written.
     const create = (node: ElementNode) => {
-      node.ref ??= port.create(node.type);
-      for (const child of node.children) if (child.kind === "element") create(child);
+      node.ref ??= port.create(node.type === "inlineText" ? "group" : node.type);
+      if (!drawsItsOwnText(node))
+        for (const child of node.children) if (child.kind === "element") create(child);
     };
     const attach = (node: ElementNode, parentRef: SceneNodeRef) => {
       const ref = node.ref!;
       root.realized.set(node, ref);
       root.parents.set(node, parentRef);
       const fields = updateFields(root, node, ref, prepared.get(node));
-      const children = nativeChildren(node);
-      for (const child of children) attach(child, ref);
-      const order = children.map((child) => child.ref!);
-      root.orders.set(ref, order);
-      reorderNative(port, ref, order, undefined);
+      if (node.type === "inlineText") {
+        // The lines of a paragraph are nodes of their own, made from its layout.
+        const lines = inlineTextLines?.(node);
+        if (!lines)
+          throw new RokuHostError(
+            "C04_INLINE_LAYOUT",
+            "Inline paragraphs require measured native lines",
+          );
+        node.inlineLines = lines.map((lineFields) => {
+          const line = { ref: port.create("multiStyleLabel"), fields: lineFields };
+          for (const [name, value] of Object.entries(lineFields)) port.set(line.ref, name, value);
+          port.insert(ref, line.ref);
+          return line;
+        });
+        root.orders.set(
+          ref,
+          node.inlineLines.map((line) => line.ref),
+        );
+      } else {
+        const children = drawsItsOwnText(node) ? [] : nativeChildren(node);
+        for (const child of children) attach(child, ref);
+        const order = children.map((child) => child.ref!);
+        root.orders.set(ref, order);
+        reorderNative(port, ref, order, undefined);
+      }
       applyActivationFields(port, node, ref, fields);
     };
     for (const parent of edited) {
@@ -1337,7 +1374,9 @@ export function createPreparedSceneRoot(
           (base == null || base === committedFields)
         ) {
           if (settledStructure) {
-            const edits = base ? commitEdits(state, fields, settledStructure) : undefined;
+            const edits = base
+              ? commitEdits(state, fields, settledStructure, options.inlineTextLines)
+              : undefined;
             written =
               !!edits &&
               commitStableFields(state, committedFields, fields, settledChanges, true, {
