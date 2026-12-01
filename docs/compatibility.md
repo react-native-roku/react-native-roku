@@ -882,6 +882,37 @@ commands that do nothing). `react-native-keyboard-controller` builds without an
 adapter and its views draw their children, but the keyboard events never fire:
 the Roku keyboard is a dialog the system owns.
 
+## React Native Firebase
+
+A Roku has no Firebase native services. `@react-native-firebase/app` takes its
+web fallback, which expects the app to call `initializeApp` with real options;
+an app written for a phone only calls `getApp()`, `getCrashlytics()` or `log()`,
+and failed with "No Firebase App '[DEFAULT]' has been created". The build
+corrects that one file of the pinned 27.2.0 package (`build/firebase.mjs`,
+for the esbuild and Metro frontends; another shape of the file fails the build
+with a request to review it):
+
+- `getApp()` and `getApps()` find a `[DEFAULT]` app with empty options, and the
+  first use says once in development (`RNR_FIREBASE_UNAVAILABLE`) that Firebase
+  native services are not available on Roku. An app that calls
+  `initializeApp` for `[DEFAULT]` itself first keeps the library's own behavior.
+- `@react-native-firebase/crashlytics` has a native module that records
+  nothing: `log`, `recordError`, `setAttribute` and the rest do nothing, no
+  report is waiting, and `crash()` does not crash. Crash reporting that does
+  nothing is an accepted loss on a TV.
+- Nothing an app would act on is made up. Auth and the other services that
+  answer from a backend get no stand-in: a sign-in rejects with the library's
+  error, because the empty app has no project to sign in to. Use the Firebase
+  JavaScript SDK or its REST API, or a device-code flow, on Roku.
+
+## Library files that mix `export` and `module.exports`
+
+A library file with ES module `export` statements and `module.exports = ...`
+(`react-native-quick-crypto`'s `src/index.ts`) works under Metro, where Babel
+makes it CommonJS, and threw `module is not defined` under esbuild. The esbuild
+frontend gives such a file under `node_modules` its own `module` and `exports`
+(`build/mixedModules.mjs`); its `export` statements stay what importers read.
+
 ## Network state through NetInfo
 
 `@react-native-community/netinfo` resolves to `react-native-roku/netinfo`. The

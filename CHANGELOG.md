@@ -59,6 +59,16 @@ unless a line says so.
   development warning (`C03_VIEW_ID`) instead of an error. The first view keeps
   the id, so `aria-labelledby`, `accessibilityLabelledBy` and `findNodeHandle`
   resolve to it; later ones get the SceneGraph id `id~2`, `id~3`.
+- `@react-native-firebase/app`'s web fallback finds an empty `[DEFAULT]` app
+  (with one development warning, `RNR_FIREBASE_UNAVAILABLE`), and
+  `@react-native-firebase/crashlytics` has a native module that records
+  nothing, so `getApp()`, `getCrashlytics()` and `log()` work as no-ops. Auth
+  and other backend services get no stand-in: a sign-in rejects. The scan's
+  `@react-native-firebase/auth` entry uses the modular API (`getAuth`,
+  `signInAnonymously`) that version 27 exports.
+- A library file with `export` statements and `module.exports = ...`
+  (`react-native-quick-crypto`) loads in the esbuild frontend as it does in
+  Metro, instead of throwing `module is not defined`.
 
 ### Added
 
