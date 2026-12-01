@@ -742,6 +742,13 @@
           "status": "partial",
           "limitations": "Gives a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it."
         },
+        "ColorPropType": {
+          "members": ["isRequired"],
+          "props": [],
+          "openProps": true,
+          "status": "partial",
+          "limitations": "Removed from React Native in 0.68 (deprecated-react-native-prop-types keeps them). Exported so libraries such as react-native-snap-carousel import; the validators accept every value, with one C32_PLATFORM_API warning."
+        },
         "DeviceEventEmitter": {
           "members": ["addListener", "emit", "listenerCount", "listeners", "removeAllListeners"],
           "props": [],
@@ -812,6 +819,13 @@
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "EdgeInsetsPropType": {
+          "members": ["isRequired"],
+          "props": [],
+          "openProps": true,
+          "status": "partial",
+          "limitations": "Removed from React Native in 0.68 (deprecated-react-native-prop-types keeps them). Exported so libraries such as react-native-snap-carousel import; the validators accept every value, with one C32_PLATFORM_API warning."
         },
         "EventEmitter": {
           "members": [],
@@ -1135,6 +1149,13 @@
           "openProps": false,
           "status": "partial"
         },
+        "ImagePropTypes": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Removed from React Native in 0.68 (deprecated-react-native-prop-types keeps them). Exported so libraries such as react-native-snap-carousel import; the validators accept every value, with one C32_PLATFORM_API warning."
+        },
         "InputAccessoryView": {
           "members": [],
           "props": ["children", "nativeID"],
@@ -1435,6 +1456,13 @@
           "openProps": false,
           "status": "partial",
           "limitations": "Draws as transparent with one C05_PLATFORM_COLOR warning; processColor gives undefined for it."
+        },
+        "PointPropType": {
+          "members": ["isRequired"],
+          "props": [],
+          "openProps": true,
+          "status": "partial",
+          "limitations": "Removed from React Native in 0.68 (deprecated-react-native-prop-types keeps them). Exported so libraries such as react-native-snap-carousel import; the validators accept every value, with one C32_PLATFORM_API warning."
         },
         "Pressable": {
           "members": [],
@@ -2012,6 +2040,13 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["settings-modal", "settings-typing"]
+        },
+        "TextPropTypes": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Removed from React Native in 0.68 (deprecated-react-native-prop-types keeps them). Exported so libraries such as react-native-snap-carousel import; the validators accept every value, with one C32_PLATFORM_API warning."
         },
         "ToastAndroid": {
           "members": [
@@ -2656,6 +2691,13 @@
             "shelf-focus",
             "stack-focus"
           ]
+        },
+        "ViewPropTypes": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Removed from React Native in 0.68 (deprecated-react-native-prop-types keeps them). Exported so libraries such as react-native-snap-carousel import; the validators accept every value, with one C32_PLATFORM_API warning."
         },
         "VirtualizedList": {
           "members": [],
@@ -12971,7 +13013,7 @@
       }
     },
     "stack-focus": {
-      "summary": "Three screens of 4 × 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
+      "summary": "Three screens of 4 \u00d7 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
       "evidence": ["benchmarks/navigation/results/2026-11-29-stack-focus/README.md"],
       "device": {
         "model": "Roku Ultra 4850X",
