@@ -179,24 +179,36 @@ export function createFocusRequests(context: FocusContext) {
     clearTimeout(recovery?.timer);
     recovery = undefined;
   };
+  /** How long the application's effects have, after the commit that lost focus,
+   * to ask for focus themselves before the engine does: a frame. The commits
+   * that follow can take seconds to prepare their bitmaps; they do not extend it. */
+  const recoveryGraceMs = 20;
   /** After a commit, once the application's effects had their turn to ask for focus. */
   const scheduleRecovery = () => {
     if (recovery || !focusLost()) return;
     const attempt: { timer?: ReturnType<typeof setTimeout> } = {};
     recovery = attempt;
+    const recover = () => {
+      if (recovery !== attempt) return;
+      clearTimeout(attempt.timer);
+      recovery = undefined;
+      if (!focusLost()) return;
+      const target = recoveryTarget();
+      if (target) requestNow(target, undefined, undefined, "imperative", true);
+    };
+    attempt.timer = setTimeout(recover, recoveryGraceMs);
+    // When every commit has settled the effects have certainly run: no need to wait out the rest.
     void context.whenCommitted().then(
       () => {
         if (recovery !== attempt) return;
-        attempt.timer = setTimeout(() => {
-          if (recovery !== attempt) return;
-          recovery = undefined;
-          if (!focusLost()) return;
-          const target = recoveryTarget();
-          if (target) requestFocus(target, undefined, undefined, "imperative");
-        }, 0);
+        clearTimeout(attempt.timer);
+        attempt.timer = setTimeout(recover, 0);
       },
       () => {
-        if (recovery === attempt) recovery = undefined;
+        if (recovery === attempt) {
+          clearTimeout(attempt.timer);
+          recovery = undefined;
+        }
       },
     );
   };
@@ -492,7 +504,19 @@ export function createFocusRequests(context: FocusContext) {
       })
     : undefined;
 
-  const requestFocus: NativeHostContextValue["requestFocus"] = (id, view, isCurrent, origin) => {
+  /**
+   * `fromCommitted` marks a request the engine makes from the committed layout
+   * (recovery of lost focus), which a commit still being prepared cannot change
+   * the eligibility of: it need not wait for that commit. An application's
+   * request is made from a render, which may be that commit's.
+   */
+  const requestNow = (
+    id: string,
+    view: Parameters<NativeHostContextValue["requestFocus"]>[1],
+    isCurrent: Parameters<NativeHostContextValue["requestFocus"]>[2],
+    origin: Parameters<NativeHostContextValue["requestFocus"]>[3],
+    fromCommitted = false,
+  ) => {
     if (lifetime.retired || !allowed()) return;
     prefetch.cancel();
     // JavaScript's own request wins over anything the render thread would move
@@ -505,7 +529,7 @@ export function createFocusRequests(context: FocusContext) {
       const placement = committed.placements.get(id);
       return !lifetime.retired &&
         generation >= admitted &&
-        context.rasters.settled &&
+        (fromCommitted || context.rasters.settled) &&
         allowed() &&
         isCurrent?.() !== false &&
         (!view || placement?.view === view) &&
@@ -519,6 +543,9 @@ export function createFocusRequests(context: FocusContext) {
     // directions; they would otherwise resolve from the same stale focus and
     // collapse into this move. Released once, when it is sent or dropped.
     let releaseDirections: (() => void) | undefined;
+    // The directions queued before this request waited belong to the screen it
+    // leaves; those queued while it waited are for the one it lands on.
+    let queuedBefore = 0;
     const unholdDirections = () => {
       const release = releaseDirections;
       releaseDirections = undefined;
@@ -531,20 +558,28 @@ export function createFocusRequests(context: FocusContext) {
       // Refused attempts cannot cancel a held press or supersede an admitted
       // request. Fence input only when a native command can actually be sent.
       admitted = generation;
-      options.input?.requestFocus(id, origin, (from, confirm) => {
-        const previous = from ? committed.placements.get(from)?.handle.nativeRef : undefined;
-        if (eligible() !== ref) return;
-        port.sampleFocus?.(previous && previous !== ref ? [ref, previous] : [ref], (observed) => {
+      const keepQueued = releaseDirections
+        ? Math.max(0, (options.input?.queuedDirectionCount ?? 0) - queuedBefore)
+        : 0;
+      options.input?.requestFocus(
+        id,
+        origin,
+        (from, confirm) => {
+          const previous = from ? committed.placements.get(from)?.handle.nativeRef : undefined;
           if (eligible() !== ref) return;
-          const observedID = observed === ref ? id : from;
-          if (
-            observedID &&
-            committed.placements.get(observedID)?.handle.nativeRef === observed &&
-            options.input?.isTargetEnabled(observedID)
-          )
-            confirm(observedID);
-        });
-      });
+          port.sampleFocus?.(previous && previous !== ref ? [ref, previous] : [ref], (observed) => {
+            if (eligible() !== ref) return;
+            const observedID = observed === ref ? id : from;
+            if (
+              observedID &&
+              committed.placements.get(observedID)?.handle.nativeRef === observed &&
+              options.input?.isTargetEnabled(observedID)
+            )
+              confirm(observedID);
+          });
+        },
+        keepQueued,
+      );
       // The sent request fences input from here on.
       unholdDirections();
       // Input cancellation callbacks may retire this root or request focus again.
@@ -563,7 +598,9 @@ export function createFocusRequests(context: FocusContext) {
     else {
       // Layout effects can still see the previous native eligibility. Recheck
       // after attachment, modal dismissal and asynchronous text preparation.
-      if (origin === "directional") releaseDirections = options.input?.holdDirections();
+      // Directions pressed meanwhile wait for the request too, as for a sent one.
+      releaseDirections = options.input?.holdDirections();
+      queuedBefore = options.input?.queuedDirectionCount ?? 0;
       deferred.add(submit);
       void context.whenCommitted().then(
         () => {
@@ -578,6 +615,9 @@ export function createFocusRequests(context: FocusContext) {
       );
     }
   };
+
+  const requestFocus: NativeHostContextValue["requestFocus"] = (id, view, isCurrent, origin) =>
+    requestNow(id, view, isCurrent, origin);
 
   return {
     requestFocus,
@@ -672,7 +712,7 @@ export function createFocusRequests(context: FocusContext) {
         // tvOS and Android TV.
         const target = recoveryTarget();
         if (!target) return false;
-        requestFocus(target, undefined, undefined, "imperative");
+        requestNow(target, undefined, undefined, "imperative", true);
         return true;
       }
       remember(id);

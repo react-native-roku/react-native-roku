@@ -169,6 +169,8 @@ export class NativeInput {
     id: string,
     origin: NativeFocusRequestOrigin = "imperative",
     sample?: (from: string | null, confirm: (observedID: string) => void) => void,
+    /** The newest queued directions to keep: the keys pressed while this request waited to be sent. */
+    keepQueued = 0,
   ): void {
     if (
       this.retired ||
@@ -176,7 +178,7 @@ export class NativeInput {
       (id === this.focused && this.requestedFocus === null && this.recovery === null)
     )
       return;
-    if (origin === "imperative") this.clearQueuedInput();
+    if (origin === "imperative") this.clearQueuedInput(keepQueued);
     this.echoes.clear();
     this.expired = null;
     this.clearFocusRequest();
@@ -327,6 +329,10 @@ export class NativeInput {
         this.queuedSelect === null &&
         this.directionHolds === 0,
     };
+  }
+  /** How many directions are queued behind a request or hold. @internal */
+  get queuedDirectionCount(): number {
+    return this.queuedDirections.length;
   }
   /** Names this input's session with the router. @internal */
   beginRouteSession(session: string): void {
@@ -802,8 +808,11 @@ export class NativeInput {
     this.clearQueuedInput();
     this.notifySettled();
   }
-  private clearQueuedInput(): void {
-    this.queuedDirections.length = 0;
+  private clearQueuedInput(keepNewest = 0): void {
+    // Keys pressed while a request waited to be sent were meant for the screen it
+    // lands on: they stay queued and replay from the control it focuses.
+    const kept = Math.min(keepNewest, this.queuedDirections.length);
+    this.queuedDirections.splice(0, this.queuedDirections.length - kept);
     this.expired = null;
     this.blockedSelect ||= this.queuedSelect !== null;
     this.queuedSelect = null;

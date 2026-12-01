@@ -799,12 +799,9 @@ function createPressableInstance(
       const { hasTVPreferredFocus, disabled, focusable } = latest.props;
       if (!hasTVPreferredFocus || disabled || focusable === false) return;
       let canceled = false;
-      void host.whenCommitted().then(
-        () => {
-          if (!canceled) host.requestFocus(id);
-        },
-        () => undefined,
-      );
+      // The host holds the request until this control is placed, which commits
+      // still preparing their bitmaps would delay.
+      host.requestFocus(id, undefined, () => !canceled);
       return () => {
         canceled = true;
       };

@@ -165,6 +165,17 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of
 
 ### Fixed
 
+- Focus is found again at once when a screen replaces the one that had it, and
+  keys pressed meanwhile are kept. Recovery of lost focus no longer waits for
+  every commit that is still preparing text bitmaps (it waited a frame at most
+  after the commit that lost focus, and did not wait at all once nothing else
+  was pending), and an application's focus request that waits for its commit
+  holds directional keys behind it, as a sent request does, instead of letting
+  them move focus on the screen that is leaving. Those keys replay from the
+  control the request focuses. A control with `hasTVPreferredFocus` asks for
+  focus when it mounts and is focused when its commit is applied, not after
+  every later commit as well.
+
 - A `display: "none"` subtree is hidden like a covered native screen: it stays
   mounted and costs nothing. Hiding it writes only its root's `visible`; its
   descendants keep their native nodes, fields and text bitmaps, and are not
