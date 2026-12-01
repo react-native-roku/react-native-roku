@@ -26,6 +26,7 @@ import { RetryableCleanup } from "./root/disposal";
 import { applyRetainedWalk, planFields, type FieldPlan } from "./root/fieldWalk";
 import { KeptSubtreeMismatch } from "./root/keptSubtree";
 import { createFocusRequests } from "./root/focusRequests";
+import { labFocusReporter } from "./root/labFocus";
 import { LayoutPass } from "./root/layoutPass";
 import { NativeOverrides } from "./root/nativeOverrides";
 import type { CommittedPlacements, RootLifetime } from "./root/placementWalk";
@@ -72,6 +73,13 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     placedTags: new Map(),
     deliveredLayouts: new Map(),
   };
+  const reportLabFocus = options.labFocus
+    ? labFocusReporter(
+        options.labFocus,
+        () => committed.placements,
+        () => options.input?.focusedID ?? null,
+      )
+    : undefined;
   const preparedFields = new PreparedFieldCache();
   // One persistent Yoga node per host element; Yoga reuses its own cached
   // results for everything a commit leaves unchanged.
@@ -247,6 +255,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       if (committed.walk) applyRetainedWalk(committed.walk);
       rasters.commit(tree);
       publishPlacements(plan);
+      reportLabFocus?.();
       const generation = ++lifetime.publication;
       publications.publish(
         root,
@@ -416,7 +425,10 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     releaseKeys = options.input?.subscribeActivity((kind) => {
       if (kind === "key") focus.cancelPrefetch();
       else if (kind === "settled") focus.inputSettled();
-      else focus.focusObserved();
+      else {
+        focus.focusObserved();
+        reportLabFocus?.();
+      }
     });
   } catch (error) {
     releaseInput?.();

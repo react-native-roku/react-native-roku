@@ -28,6 +28,8 @@ export interface NativeDeviceDescription {
 }
 export interface NativeRootOptions {
   readonly strictMode?: boolean;
+  /** Report semantic focus observations in a lab build. */
+  readonly labFocus?: import("./root/labFocus").LabFocusMode;
   readonly textRaster?: TextRasterProvider;
   readonly services?: DeviceServices;
   readonly textEntry?: TextEntryPort;

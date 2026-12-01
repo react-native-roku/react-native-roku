@@ -51,8 +51,11 @@ const isExact = (expectation) =>
     expectation.every((name) => typeof name === "string"));
 
 /** True when `focus` satisfies the expectation. */
-export function matchesExpectation(expectation, focus) {
+export function matchesExpectation(expectation, focus, { before, start } = {}) {
   if (focus === null || focus === undefined) return false;
+  if (expectation?.relative === "changed")
+    return !!before && !focus.startsWith("roku-error") && focus !== before;
+  if (expectation?.relative === "start") return !!start && focus === start;
   if (typeof expectation === "string") return focus === expectation;
   if (Array.isArray(expectation)) return expectation.includes(focus);
   if (expectation && typeof expectation.pattern === "string")
@@ -65,7 +68,7 @@ export const describeExpectation = (expectation) =>
     ? expectation
     : Array.isArray(expectation)
       ? expectation.join(" | ")
-      : `/${expectation?.pattern}/`;
+      : (expectation?.relative ?? `/${expectation?.pattern}/`);
 
 function validateExpectation(expectation, where) {
   if (isExact(expectation)) return;
@@ -116,7 +119,8 @@ export function validateJourneys(document) {
         throw Error(
           `${at}: key "${step.key}" is not allowed (use ${[...KEYS].join(", ")}; never Home)`,
         );
-      validateExpectation(step.expect, at);
+      if (!["changed", "start"].includes(step.expect?.relative))
+        validateExpectation(step.expect, at);
       if (step.from !== undefined) {
         validateExpectation(step.from, `${at} from`);
         known = step.from;
@@ -219,6 +223,7 @@ export async function runJourney(
   for (let iteration = 1; iteration <= iterations; iteration++) {
     let known = journey.start;
     let seen = await driver.focus();
+    const start = seen;
     if (!matchesExpectation(known, seen)) {
       const step = { iteration, index: 0, label: "start", status: "failed", observed: seen };
       result.steps.push(step);
@@ -290,7 +295,7 @@ export async function runJourney(
         seen = await driver.focus();
         const receivedAt = driver.now();
         polls++;
-        if (matchesExpectation(definition.expect, seen)) {
+        if (matchesExpectation(definition.expect, seen, { before: step.before, start })) {
           matched = { requestedAt, receivedAt };
           break;
         }
@@ -316,7 +321,7 @@ export async function runJourney(
       step.ms = Math.round(matched.receivedAt - sentAt);
       step.lowMs = Math.max(0, Math.round(previousPollAt - sentAt));
       step.status = "passed";
-      known = definition.expect;
+      known = definition.expect?.relative ? seen : definition.expect;
       if (definition.settleMs) await driver.sleep(definition.settleMs);
     }
   }

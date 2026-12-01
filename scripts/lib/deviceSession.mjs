@@ -183,6 +183,9 @@ export function createDeviceSession({
     foreground,
     activeApp,
     /** The console capture, once `connectConsole` has run. */
+    get launchStartedAt() {
+      return startedAt;
+    },
     get console() {
       return diagnostics;
     },

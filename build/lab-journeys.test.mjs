@@ -285,3 +285,64 @@ test("step summaries give count, min, median, p95 and max per label", () => {
     move: { n: 5, min: 10, median: 30, p95: 100, max: 100 },
   });
 });
+
+test("lab selectors require the current channel, launch and focus source", async () => {
+  const { createFocusReader } = await import("../scripts/lab/ecp.mjs");
+  let xml = '<app-ui><plugin id="dev"/><Node name=":r3:" focused="true"/></app-ui>';
+  const client = { query: async () => xml };
+  let stamp = 50,
+    source = "native",
+    id = ":r3:",
+    selector = "Home";
+  const read = (mode) =>
+    createFocusReader(client, {
+      mode,
+      launched: () => 50,
+      observation: () => [
+        {
+          t: stamp,
+          text: "RNR_LAB_FOCUS " + JSON.stringify({ mode: source, focus: { id, selector } }),
+        },
+      ],
+    })();
+  assert.equal(await read("native"), "Home");
+  stamp = 49;
+  assert.equal(await read("native"), null);
+  stamp = 51;
+  id = "other";
+  assert.equal(await read("native"), null);
+  source = "selected-button";
+  assert.equal(await read("selected-button"), "Home");
+  assert.equal(await read("native"), null);
+  xml = '<app-ui><plugin id="dev"/><Node name="roku-error-reload" focused="true"/></app-ui>';
+  assert.equal(await read("selected-button"), null);
+  xml = '<app-ui><plugin id="home"/></app-ui>';
+  assert.equal(await read("selected-button"), null);
+});
+
+test("a spatial journey must actually change controls and return to the same start", async () => {
+  const d = document({
+    browse: {
+      start: { pattern: "^card" },
+      steps: [
+        { key: "Right", expect: { relative: "changed" } },
+        { key: "Left", expect: { relative: "start" } },
+      ],
+    },
+  });
+  validateJourneys(d);
+  const run = async (right, left) => {
+    const device = simulatedDevice({
+      start: "card0",
+      moves: { "card0/Right": [right, 10], "card1/Left": [left, 10] },
+    });
+    return (await runJourneys(d, ["browse"], device, { defaultTimeoutMs: 40 }))[0];
+  };
+  assert.equal((await run("card1", "card0")).status, "passed");
+  assert.equal((await run("card0", "card0")).status, "failed");
+  assert.equal((await run("card1", "card2")).status, "failed");
+  assert.equal((await run("roku-error-reload", "card0")).status, "failed");
+  const unsafe = structuredClone(d);
+  unsafe.journeys.browse.steps[1].key = "Select";
+  assert.throws(() => validateJourneys(unsafe), /Select needs/);
+});

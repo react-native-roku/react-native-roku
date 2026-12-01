@@ -1,0 +1,18 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "poster-open-back": {
+      "start": "poster.harbor-lights",
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "detail.watch"
+        },
+        {
+          "key": "Back",
+          "expect": "poster.harbor-lights"
+        }
+      ]
+    }
+  }
+}

@@ -107,7 +107,11 @@ export async function runLabDevice({
     captureConsole: captureTimedConsole,
     ...sessionOptions,
   });
-  const focus = createFocusReader(session.client);
+  const focus = createFocusReader(session.client, {
+    mode: app.config.labFocus,
+    observation: () => session.console.snapshot().timed,
+    launched: () => session.launchStartedAt,
+  });
   const marks = [];
   let results = [],
     outcome,
