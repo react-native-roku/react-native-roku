@@ -1,4 +1,7 @@
+import { RokuHostError } from "../scene/sceneGraph.types";
+
 declare const __DEV__: boolean;
+declare const __RNR_STRICT_FALLBACK_CODES__: false | readonly string[];
 
 /**
  * Rule 1 (docs/failure-policy.md): a feature that only changes appearance, or
@@ -14,6 +17,12 @@ declare const __DEV__: boolean;
  * fallbacks that share a code (for example one per unsupported value).
  */
 export function degraded(code: string, did: string, kind: string = code): void {
+  if (
+    typeof __RNR_STRICT_FALLBACK_CODES__ !== "undefined" &&
+    __RNR_STRICT_FALLBACK_CODES__ &&
+    __RNR_STRICT_FALLBACK_CODES__.includes(code)
+  )
+    throw new RokuHostError(code, "This channel requires strict handling for this compatibility fallback.");
   warnOnce(kind, code, did);
 }
 

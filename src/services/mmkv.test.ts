@@ -231,6 +231,23 @@ describe("react-native-mmkv on the Roku registry", () => {
     plain.root.unmount();
   });
 
+  it("rejects encryption before registry access when the channel requires it", async () => {
+    vi.stubGlobal("__RNR_STRICT_FALLBACK_CODES__", ["C21_MMKV_ENCRYPTION"]);
+    const { root, mmkv, registry } = await mount();
+    try {
+      expect(() => mmkv.createMMKV({ encryptionKey: "private" })).toThrow(/C21_MMKV_ENCRYPTION/);
+      const storage = new mmkv.MMKV();
+      expect(() => storage.encrypt("private")).toThrow(/C21_MMKV_ENCRYPTION/);
+      expect(() => storage.recrypt("private")).toThrow(/C21_MMKV_ENCRYPTION/);
+      expect(registry.buffered.size).toBe(0);
+      storage.set("plain", "permitted");
+      expect(storage.getString("plain")).toBe("permitted");
+    } finally {
+      root.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("accepts an encryption key, says once that values are plain text, and reports not encrypted", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     (globalThis as { __DEV__?: boolean }).__DEV__ = true;

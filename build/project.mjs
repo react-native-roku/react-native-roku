@@ -53,6 +53,34 @@ import {
   performanceOptions,
   performanceDefines,
 } from "./performanceOptions.mjs";
+const optionalStrictFallbacks = new Set([
+  "C03_VIEW_ID",
+  "C03_GAP",
+  "C04_RASTER_SIZE",
+  "C05_LIST_VIEWABILITY_PAIRS",
+  "C21_MMKV_ENCRYPTION",
+]);
+
+function runtimeBuildOptions(config) {
+  const codes = config.strictFallbackCodes === undefined ? [] : config.strictFallbackCodes;
+  if (!Array.isArray(codes) || codes.some((code) => !optionalStrictFallbacks.has(code)))
+    throw new RokuUserError(
+      `"strictFallbackCodes" must be an array drawn from ${[...optionalStrictFallbacks].join(", ")}.`,
+    );
+  return {
+    ...performanceOptions(config),
+    ...(codes.length ? { strictFallbackCodes: [...new Set(codes)].sort() } : {}),
+  };
+}
+
+function runtimeDefines(config) {
+  const { strictFallbackCodes } = runtimeBuildOptions(config);
+  return {
+    ...performanceDefines(config),
+    __RNR_STRICT_FALLBACK_CODES__: JSON.stringify(strictFallbackCodes ?? false),
+  };
+}
+
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 /** A short, quoted rendering of a configured value for error messages. */
 const show = (value) => {
@@ -72,6 +100,7 @@ export const rokuConfigKeys = Object.freeze([
   "labFocus",
   "experiments",
   "perfTrace",
+  "strictFallbackCodes",
   "instantResume",
   "storageNamespace",
   "mountOptions",
@@ -240,7 +269,7 @@ export function readRokuConfig(root = process.cwd()) {
   }
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new RokuUserError(`${path} must contain a JSON object.`);
-  const performance = performanceOptions({
+  const options = runtimeBuildOptions({
     ...environmentPerformanceOptions(),
     ...value,
     ...(process.env.RNR_PERF_TRACE === "1" ? { perfTrace: true } : {}),
@@ -378,7 +407,7 @@ export function readRokuConfig(root = process.cwd()) {
   }
   return {
     ...value,
-    ...performance,
+    ...options,
     name,
     entry,
     routes: routed ? routesDirectory : undefined,
@@ -618,7 +647,7 @@ export async function prepareRokuProject(
         tsconfig: existsSync(resolve(root, "tsconfig.react.json"))
           ? resolve(root, "tsconfig.react.json")
           : undefined,
-        define: { ...compilation.defines, ...performanceDefines(config) },
+        define: { ...compilation.defines, ...runtimeDefines(config) },
         plugins: [
           images.esbuildPlugin(),
           rokuPlugin({ root, generatedDirectory: generated, routerNavigation }),
@@ -687,7 +716,7 @@ export async function prepareRokuProject(
       'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
       'import { rokuSdkPipeline } from "react-native-roku/build/project";',
       "",
-      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(performanceOptions(config))}) } satisfies RokuConfig;`,
+      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(runtimeBuildOptions(config))}) } satisfies RokuConfig;`,
       "",
     ].join("\n"),
   );
@@ -719,7 +748,7 @@ export async function prepareRokuProject(
       {
         schema: "react-native-roku-profile/v1",
         profile: compilation.name,
-        ...performanceOptions(config),
+        ...runtimeBuildOptions(config),
       },
       null,
       2,
@@ -942,7 +971,7 @@ export async function buildRokuPreview(
     platform: "browser",
     target: "es2022",
     sourcemap: true,
-    define: { ...rokuBuildProfile(profile).defines, ...performanceDefines(readRokuConfig(root)) },
+    define: { ...rokuBuildProfile(profile).defines, ...runtimeDefines(readRokuConfig(root)) },
   });
   write(
     resolve(outputDirectory, "index.html"),
@@ -1090,7 +1119,7 @@ export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOp
   // content-addressed cache (see sdkTransformCache.mjs) instead of being compiled again.
   const compilation = createSdkTransformCache();
   const plugins = () => [
-    { plugin: scriptScopePlugin(performanceDefines(performance)), position: "first" },
+    { plugin: scriptScopePlugin(runtimeDefines(performance)), position: "first" },
     { plugin: { ...compilation.plugin }, position: { before: "solid" } },
   ];
   const observe = (context) => compilation.observe(context.config);

@@ -42,6 +42,14 @@ export interface RokuProjectConfig {
   experiments?: readonly string[];
   /** Emit renderer category timings to the console. */
   perfTrace?: boolean;
+  /** Fail at the chosen compatibility fallbacks in both development and production. */
+  strictFallbackCodes?: readonly (
+    | "C03_VIEW_ID"
+    | "C03_GAP"
+    | "C04_RASTER_SIZE"
+    | "C05_LIST_VIEWABILITY_PAIRS"
+    | "C21_MMKV_ENCRYPTION"
+  )[];
   /**
    * Set sdk_instant_resume=1 so Home suspends the channel and a later launch resumes it.
    * Defaults to false: on Roku OS 16, Home pressed while the channel is still loading
@@ -189,7 +197,7 @@ export { prepareRokuFontAssets } from "./fontVariants.mjs";
  * Hermes on Roku compiles several times faster. `createRokuSdkConfiguration` includes it. */
 export declare function rokuSdkPipeline(
   preBuild?: () => Promise<void>,
-  performance?: Pick<RokuProjectConfig, "experiments" | "perfTrace">,
+  performance?: Pick<RokuProjectConfig, "experiments" | "perfTrace" | "strictFallbackCodes">,
 ): NonNullable<import("@roku-sdk/rsg-ts/roku-config").RokuConfig["pipeline"]>;
 export declare function createRokuSdkConfiguration(
   root: string,

@@ -5,6 +5,14 @@ rule react-native-roku follows when a React Native feature cannot be drawn or
 done exactly on a Roku, and the audit that applies it to every error code in
 `src`.
 
+An app can opt into a stricter answer with `strictFallbackCodes` in
+`roku.config.json`. An omitted or empty list uses the decisions below.
+For example, `{"strictFallbackCodes":["C21_MMKV_ENCRYPTION"]}` rejects an MMKV
+encryption request before the fallback can open a plaintext store. Ordinary
+unencrypted MMKV instances still work. The same option accepts `C03_VIEW_ID`,
+`C03_GAP`, `C04_RASTER_SIZE` and `C05_LIST_VIEWABILITY_PAIRS` independently.
+A selected condition throws a `RokuHostError` in development and production.
+
 ## Rule 1
 
 Never crash on something React Native apps normally do.
