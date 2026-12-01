@@ -34,7 +34,12 @@
         {
           "api": "Image resizeMode=cover inside View overflow=hidden and borderRadius",
           "expected": "The cover image keeps its red and blue interior, drops both edge bands and masks all four corners. A separately styled focus outline remains visible.",
-          "requires": ["packed-canvas", "web-reference", "native-reference", "physical-roku-opengl"]
+          "requires": [
+            "packed-canvas",
+            "web-reference",
+            "native-reference",
+            "physical-roku-opengl"
+          ]
         },
         {
           "api": "View.style zIndex and leaf opacity",
@@ -112,7 +117,10 @@
       "scope": "React Native host subset, including committed RN/ARIA role/state/value/label semantics and English Audio Guide requests. TextInput publishes observed dialog edits, reconciles controlled formatting/rejection and fences reentrant or retired subscriptions; programmatic writes do not fabricate input changes. Observed editor selections reach onSelectionChange in UTF-16 offsets; SDK carets are collapsed and Canvas can observe ranges. Missing or retired observations do not infer a cursor; native ranges and programmatic selection remain unsupported. Keyboard.dismiss cancels the focused modal editor; keyboardDidHide requires an observed closure and follows accepted-text delivery. Missing/unshown/disposed closures do not fabricate hide, geometry or will/show events. Native accessibility traversal, speech completion/queue retirement, keyboard/focus/metrics/services require device qualification. AppRegistry registration only. Keyed vertical collections prioritize visible rows and batch offscreen additions with cancellable interaction-aware JS work; initialScrollIndex requires declared geometry and visible-position preservation respects its minimum index. Native scroll/performance remain device-pending. Authored ARIA current/invalid/popup state and explicit level/orientation/role descriptions reach committed host semantics and English focus/live requests. Native structural traversal and action delivery are not admitted by this metadata or speech profile."
     },
     "react-native-svg-subset": {
-      "tests": ["src/vector/svg.test.ts", "src/vector/svgPath.test.ts"],
+      "tests": [
+        "src/vector/svg.test.ts",
+        "src/vector/svgPath.test.ts"
+      ],
       "scope": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification."
     },
     "react-native-reanimated-subset": {
@@ -124,47 +132,72 @@
       "scope": "JavaScript-host animation subset; no native UI worklet thread. withSpring, withDecay (clamp stops at the bound; no rubber band), useAnimatedReaction, useAnimatedProps, useAnimatedScrollHandler, interpolateColor and Extrapolation cover what moti, the carousel, bottom sheet and keyboard controller import."
     },
     "react-native-worklets-subset": {
-      "tests": ["src/animation/animation.test.ts", "src/animation/reanimatedLibraries.test.ts"],
+      "tests": [
+        "src/animation/animation.test.ts",
+        "src/animation/reanimatedLibraries.test.ts"
+      ],
       "scope": "Functions execute on the JavaScript host; not upstream UI-thread worklets. runOnUI, scheduleOnUI and worklet runtimes run their work one turn later on the one runtime."
     },
     "react-native-safe-area-context-subset": {
-      "tests": ["src/react-native/systemAndInsets.test.ts"],
+      "tests": [
+        "src/react-native/systemAndInsets.test.ts"
+      ],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "react-native-async-storage-async-storage-subset": {
-      "tests": ["src/services/RegistryStorage.test.ts"],
+      "tests": [
+        "src/services/RegistryStorage.test.ts"
+      ],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "expo-router-subset": {
-      "tests": ["src/navigation/RouterStore.test.ts"],
+      "tests": [
+        "src/navigation/RouterStore.test.ts"
+      ],
       "scope": "Normalized href history, dismissTo identity/fallback, provider-bound hooks, out-of-order retirement, and canonical path/query isolation for a hand-built RouterStore. Host tests; no device run."
     },
     "expo-image-subset": {
-      "tests": ["src/react-native/image.test.ts"],
+      "tests": [
+        "src/react-native/image.test.ts"
+      ],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "expo-linear-gradient-subset": {
-      "tests": ["src/graphics/gradient.test.ts"],
+      "tests": [
+        "src/graphics/gradient.test.ts"
+      ],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "expo-constants-subset": {
-      "tests": ["src/services/webRuntime.test.ts"],
+      "tests": [
+        "src/services/webRuntime.test.ts"
+      ],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "expo-linking-subset": {
-      "tests": ["src/services/webRuntime.test.ts", "src/services/expoLinking.test.ts"],
+      "tests": [
+        "src/services/webRuntime.test.ts",
+        "src/services/expoLinking.test.ts"
+      ],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "expo-status-bar-subset": {
-      "tests": ["src/react-native/environment.test.ts"],
+      "tests": [
+        "src/react-native/environment.test.ts"
+      ],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "expo-secure-store-subset": {
-      "tests": ["src/services/RegistryStorage.test.ts"],
+      "tests": [
+        "src/services/RegistryStorage.test.ts"
+      ],
       "scope": "Registry-backed adapter; hardware storage protection is not certified."
     },
     "expo-crypto-subset": {
-      "tests": ["src/services/webRuntime.test.ts", "src/services/cryptoDigest.test.ts"],
+      "tests": [
+        "src/services/webRuntime.test.ts",
+        "src/services/cryptoDigest.test.ts"
+      ],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "accessibility-label-relationships": {
@@ -279,7 +312,9 @@
       "scope": "Four fixed seeds replay 64 bounded geometry/data/input actions each across one/two/three vertical columns and a horizontal lane, with minimized independent packed cases. Declared getItemLayout length controls index alignment independently of separator stride; removed headers retire their geometry; repeated End preserves actual footer/trailing extent without requiring a changed scroll event. Initial indices await committed arriving data/header content and yield to explicit commands or retirement. Complete visible rows, bounded windows, retired held input and cleanup are host contracts only, not device scroll/focus/performance qualification. Repeated clamped index/offset commands preserve every actually visible row and correct viewability without requiring another native event; large prepends retain the visible keyed anchor while the new native extent commits."
     },
     "flat-list-edge-reached": {
-      "tests": ["src/react-native/flatList.edgeReached.test.ts"],
+      "tests": [
+        "src/react-native/flatList.edgeReached.test.ts"
+      ],
       "scope": "onEndReached/onStartReached with their thresholds, as in React Native's VirtualizedList: the distance is checked against the threshold (default 2 viewport lengths) after layout, scroll, focus-driven scroll, content-size change and data change; each edge reports once per content length and again after the data grows or the list is scrolled back past the threshold. Horizontal lists and numColumns (rows) are covered, as are lists shorter than the viewport. An edge is reported only once the row at that edge has a declared or measured length. Host evidence only; native scrolling and device timing are not qualified."
     },
     "flat-list-viewability": {
@@ -360,30 +395,50 @@
         {
           "api": "FlatList data/keyExtractor/renderItem and Pressable accessibilityState",
           "expected": "Row identity survives closing details and focus returns to the last selection on a directional platform.",
-          "requires": ["packed-canvas", "native-reference", "physical-roku"]
+          "requires": [
+            "packed-canvas",
+            "native-reference",
+            "physical-roku"
+          ]
         },
         {
           "api": "TextInput value/onChangeText and Modal visible/onRequestClose",
           "expected": "Closing the editor discards the unsaved note, saving updates only the selected detail, and modal input retires with the overlay.",
-          "requires": ["packed-canvas", "native-reference", "physical-roku"]
+          "requires": [
+            "packed-canvas",
+            "native-reference",
+            "physical-roku"
+          ]
         },
         {
           "api": "SafeAreaProvider initialMetrics and useSafeAreaInsets",
           "expected": "The shell uses provider insets. The reference may replace initial metrics with an actual layout observation after mount.",
-          "requires": ["packed-canvas", "native-reference", "physical-roku"]
+          "requires": [
+            "packed-canvas",
+            "native-reference",
+            "physical-roku"
+          ]
         }
       ]
     },
     "react-native-video-subset": {
-      "tests": ["src/media/reactNativeVideo.test.ts", "src/media/SceneGraphVideo.test.ts"],
+      "tests": [
+        "src/media/reactNativeVideo.test.ts",
+        "src/media/SceneGraphVideo.test.ts"
+      ],
       "scope": "Implemented adapter subset over the SceneGraph Video node; device playback through the adapter is recorded separately."
     },
     "react-native-community-netinfo-subset": {
-      "tests": ["src/services/netInfo.test.ts"],
+      "tests": [
+        "src/services/netInfo.test.ts"
+      ],
       "scope": "Adapter over the link, connection type and internet check the device-facts task publishes; device runs are recorded separately."
     },
     "react-native-linear-gradient-subset": {
-      "tests": ["src/react-native/nativeLibraryAliases.test.ts", "src/graphics/gradient.test.ts"],
+      "tests": [
+        "src/react-native/nativeLibraryAliases.test.ts",
+        "src/graphics/gradient.test.ts"
+      ],
       "scope": "The native gradient of the expo-linear-gradient adapter with this library's default export and angle props."
     },
     "react-native-fast-image-subset": {
@@ -394,11 +449,16 @@
       "scope": "FastImage over the Image Poster: source, resizeMode, onLoad size, onError, preload."
     },
     "react-native-screens-subset": {
-      "tests": ["src/react-native/screens.test.ts", "src/navigation/reactNavigation.test.ts"],
+      "tests": [
+        "src/react-native/screens.test.ts",
+        "src/navigation/reactNavigation.test.ts"
+      ],
       "scope": "Screens render as plain Views and an inactive screen is hidden and leaves remote focus. Native headers, transitions, gestures and the search bar do not exist on a Roku. Host tests with a recording SceneGraph; no device run."
     },
     "react-native-gesture-handler-subset": {
-      "tests": ["src/react-native/gestureHandler.test.ts"],
+      "tests": [
+        "src/react-native/gestureHandler.test.ts"
+      ],
       "scope": "Touch gesture handlers render their child and never fire, the root view is a plain View and buttons are Pressables. Only the listed exports exist. Host tests; no device run."
     },
     "react-navigation-roku-build": {
@@ -410,43 +470,65 @@
       "scope": "A real React Navigation container with the native stack and bottom tabs run on the adapters (bottom tabs through the react-native-screens adapter, as the build resolves its require): navigate, Back through BackHandler (a tab goes back to the first tab, a stack pops), covered screens and background tabs stay mounted, hidden and out of remote focus, tab state is kept, useIsFocused and useFocusEffect follow focus, and Back returns focus to the control that opened a screen. The build takes the React Native variants of useBackButton, useDocumentTitle and useLinking. Host tests; no device run."
     },
     "react-native-device-info-subset": {
-      "tests": ["src/services/deviceInfo.test.ts"],
+      "tests": [
+        "src/services/deviceInfo.test.ts"
+      ],
       "scope": "Device and channel facts read once from the SDK host; other facts answer as the library does where they are missing."
     },
     "react-native-localize-subset": {
-      "tests": ["src/services/localize.test.ts"],
+      "tests": [
+        "src/services/localize.test.ts"
+      ],
       "scope": "One locale from the device's currentLocale and country, the system time zone, and conventions from a small country and language table."
     },
     "expo-device-modules-subset": {
-      "tests": ["src/services/expoModules.test.ts"],
+      "tests": [
+        "src/services/expoModules.test.ts"
+      ],
       "scope": "Device, channel and locale facts read from the SDK host when the module loads."
     },
     "expo-video-subset": {
-      "tests": ["src/media/expoVideo.test.ts", "src/media/SceneGraphVideo.test.ts"],
+      "tests": [
+        "src/media/expoVideo.test.ts",
+        "src/media/SceneGraphVideo.test.ts"
+      ],
       "scope": "VideoPlayer and VideoView over the SceneGraph Video node, with expo's useEvent."
     },
     "expo-font-subset": {
-      "tests": ["src/services/expoFont.test.ts"],
+      "tests": [
+        "src/services/expoFont.test.ts"
+      ],
       "scope": "Packaged fonts report as loaded; useFonts and loadAsync fail with the roku.config.json change for a font the build did not package; unload resolves; renderToImageAsync rejects."
     },
     "expo-splash-screen-subset": {
-      "tests": ["src/application/launchComplete.test.ts", "src/scene/SdkHost.test.ts"],
+      "tests": [
+        "src/application/launchComplete.test.ts",
+        "src/scene/SdkHost.test.ts"
+      ],
       "scope": "preventAutoHideAsync holds the AppLaunchComplete beacon past the first commit; hideAsync or hide releases it once; setOptions is accepted."
     },
     "expo-keep-awake-subset": {
-      "tests": ["src/services/expoKeepAwake.test.ts"],
+      "tests": [
+        "src/services/expoKeepAwake.test.ts"
+      ],
       "scope": "Calls succeed and do nothing; isAvailableAsync resolves false; useKeepAwake renders."
     },
     "expo-web-browser-subset": {
-      "tests": ["src/services/expoKeepAwake.test.ts"],
+      "tests": [
+        "src/services/expoKeepAwake.test.ts"
+      ],
       "scope": "openBrowserAsync and openAuthSessionAsync reject with C21_WEB_BROWSER; preparation helpers resolve empty; maybeCompleteAuthSession fails as on Android and iOS."
     },
     "shopify-flash-list-subset": {
-      "tests": ["src/react-native/shopifyFlashList.test.ts"],
+      "tests": [
+        "src/react-native/shopifyFlashList.test.ts"
+      ],
       "scope": "FlashList renders through FlatList's window with FlashList's renderItem target and onLoad; ref scrolls, including to unmeasured rows; masonry throws."
     },
     "expo-asset-subset": {
-      "tests": ["src/services/expoAsset.test.ts"],
+      "tests": [
+        "src/services/expoAsset.test.ts"
+      ],
       "scope": "fromModule, loadAsync and useAssets resolve imported files to their packaged addresses, already downloaded; numeric module IDs fail as Image does."
     },
     "platform-only-and-no-op-apis": {
@@ -473,63 +555,94 @@
       "scope": "A sample app of layouts, an [id] route, a (tabs) group, +not-found and Redirect, and the examples/router-stack app, run on recording scenes: push, back, replace, dismiss, tab switching with retained state, Back through BackHandler, deep links into nested routes with the layout's initialRouteName below them, covered screens mounted and hidden and revealed without writes when they did not change, focus returned to the control that had it, focus effects and useIsFocused. The build discovers the app folder, with Roku platform file variants, and bundles it with esbuild. Host and build tests; no device run. A Metro build of the example was made once by hand in a packed consumer and is not in the test suite. The app's @react-navigation/native hook imports answer from the router in an Expo Router build (build and host tests), and a plain React Navigation app keeps the real library."
     },
     "react-native-webview-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "tests": [
+        "src/interop/noRokuEquivalent.test.ts"
+      ],
       "scope": "Draws an empty view with the given style; nothing loads, so no load, message or navigation callback fires; ref methods do nothing; one warning."
     },
     "react-native-maps-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "tests": [
+        "src/interop/noRokuEquivalent.test.ts"
+      ],
       "scope": "MapView draws an empty view and its children; markers and overlays draw nothing; camera commands do nothing and answers that need a map reject; AnimatedRegion animates its numbers."
     },
     "react-native-google-cast-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "tests": [
+        "src/interop/noRokuEquivalent.test.ts"
+      ],
       "scope": "Cast state is noDevicesAvailable, no devices, no session, client or media status; dialogs report not shown; actions on a session reject; CastButton draws an empty view."
     },
     "react-native-youtube-iframe-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "tests": [
+        "src/interop/noRokuEquivalent.test.ts"
+      ],
       "scope": "Draws an empty view of the given size; never ready, so onReady, onChangeState and onError do not fire; getters answer 0, false and empty; getYoutubeMeta asks the oEmbed endpoint."
     },
     "shopify-react-native-skia-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "tests": [
+        "src/interop/noRokuEquivalent.test.ts"
+      ],
       "scope": "Canvas draws an empty view; drawing components draw nothing; loading hooks answer null; Skia factory answers with inert objects; geometry helpers are real."
     },
     "react-native-share-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "tests": [
+        "src/interop/noRokuEquivalent.test.ts"
+      ],
       "scope": "open rejects with User did not share (or resolves dismissed with failOnCancel false); shareSingle and isPackageInstalled answer not shared and not installed; sheet components draw nothing."
     },
     "react-native-pager-view-subset": {
-      "tests": ["src/react-native/pagerView.test.ts"],
+      "tests": [
+        "src/react-native/pagerView.test.ts"
+      ],
       "scope": "Draws the current page only; initialPage, setPage and setPageWithoutAnimation change it at once and report onPageSelected; no touch paging, scroll offsets or overdrag."
     },
     "expo-modules-core-subset": {
-      "tests": ["src/services/expoModulesCore.test.ts"],
+      "tests": [
+        "src/services/expoModulesCore.test.ts"
+      ],
       "scope": "Errors, Platform, uuid v4 and v5, events, shared objects and their release, permission hooks, requireNativeModule answers for each supported Expo module, requireNativeView drawing children, web module registration, dev tools client, lazy globals and route naming."
     },
     "react-native-get-random-values-subset": {
-      "tests": ["src/services/getRandomValues.test.ts"],
+      "tests": [
+        "src/services/getRandomValues.test.ts"
+      ],
       "scope": "crypto.getRandomValues fills integer arrays from the device's secure random bytes, rejects other arrays and over 65536 bytes, keeps a host's own function, and throws without a host."
     },
     "react-native-mmkv-subset": {
-      "tests": ["src/services/mmkv.test.ts", "src/services/RegistryStorage.test.ts"],
+      "tests": [
+        "src/services/mmkv.test.ts",
+        "src/services/RegistryStorage.test.ts"
+      ],
       "scope": "Typed get/set/remove/clearAll/getAllKeys, persistence across restart, instance isolation, listeners and hooks, refused and failed writes throw, read-only instances, encryptionKey accepted as plain text."
     },
     "expo-router-subpaths-subset": {
-      "tests": ["src/navigation/expoRouterSubpaths.test.ts"],
+      "tests": [
+        "src/navigation/expoRouterSubpaths.test.ts"
+      ],
       "scope": "Route files read their route, theme, path and links through expo-router/react-navigation, dispatch back, pop, jump-to and path actions, and NativeTabs draws one tab per trigger with its label, image or VectorIcon, badge and hidden state, warning once for platform-only options. Host tests with a recording SceneGraph; no device run."
     },
     "react-native-keyevent-subset": {
-      "tests": ["src/react-native/keyEvent.test.ts"],
+      "tests": [
+        "src/react-native/keyEvent.test.ts"
+      ],
       "scope": "Key down, key up and repeat events made from the Roku remote's key events with Android key codes; one listener per kind, replaced and removed as the library does; keys are never consumed. Host tests; no device run."
     },
     "react-native-gesture-handler-swipeable-subset": {
-      "tests": ["src/react-native/gestureHandlerSwipeable.test.ts"],
+      "tests": [
+        "src/react-native/gestureHandlerSwipeable.test.ts"
+      ],
       "scope": "A swipeable row draws its children and no action panels, warns once, and its methods do nothing. Host tests; no device run."
     },
     "react-native-nitro-modules-subset": {
-      "tests": ["src/interop/nitroModules.test.ts"],
+      "tests": [
+        "src/interop/nitroModules.test.ts"
+      ],
       "scope": "createHybridObject gives a stand-in for a native Nitro object, with one development warning; a method called on it does nothing, except on objects that do cryptography or hold secrets, which throw C32_NITRO_UNAVAILABLE; getHostComponent draws its children."
     },
     "react-native-svg-css-subset": {
-      "tests": ["src/vector/svgCss.test.ts"],
+      "tests": [
+        "src/vector/svgCss.test.ts"
+      ],
       "scope": "SvgXml, SvgUri, SvgCss, SvgCssUri, LocalSvg and WithLocalSvg draw an empty view of the given size with one development warning each; an SVG document that arrives as text or a file at run time is not rasterized."
     }
   },
@@ -661,7 +774,10 @@
           "status": "partial"
         },
         "Alert": {
-          "members": ["alert", "prompt"],
+          "members": [
+            "alert",
+            "prompt"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -705,7 +821,11 @@
           "status": "partial"
         },
         "Appearance": {
-          "members": ["addChangeListener", "getColorScheme", "setColorScheme"],
+          "members": [
+            "addChangeListener",
+            "getColorScheme",
+            "setColorScheme"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -738,17 +858,28 @@
           "status": "partial"
         },
         "AppState": {
-          "members": ["addEventListener", "currentState", "isAvailable"],
+          "members": [
+            "addEventListener",
+            "currentState",
+            "isAvailable"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "BackHandler": {
-          "members": ["addEventListener", "exitApp"],
+          "members": [
+            "addEventListener",
+            "exitApp"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["catalog-long-route", "shelf-focus", "stack-focus"]
+          "deviceJourneys": [
+            "catalog-long-route",
+            "shelf-focus",
+            "stack-focus"
+          ]
         },
         "Button": {
           "members": [],
@@ -782,7 +913,10 @@
           "status": "partial"
         },
         "Clipboard": {
-          "members": ["getString", "setString"],
+          "members": [
+            "getString",
+            "setString"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
@@ -803,48 +937,71 @@
           "limitations": "Gives a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it."
         },
         "ColorPropType": {
-          "members": ["isRequired"],
+          "members": [
+            "isRequired"
+          ],
           "props": [],
           "openProps": true,
           "status": "partial",
           "limitations": "Removed from React Native in 0.68 (deprecated-react-native-prop-types keeps them). Exported so libraries such as react-native-snap-carousel import; the validators accept every value, with one C32_PLATFORM_API warning."
         },
         "DeviceEventEmitter": {
-          "members": ["addListener", "emit", "listenerCount", "listeners", "removeAllListeners"],
+          "members": [
+            "addListener",
+            "emit",
+            "listenerCount",
+            "listeners",
+            "removeAllListeners"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "DeviceInfo": {
-          "members": ["getConstants"],
+          "members": [
+            "getConstants"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
           "limitations": "getConstants reports Dimensions only (window and screen, which are the same on a TV)."
         },
         "DevMenu": {
-          "members": ["show"],
+          "members": [
+            "show"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
           "limitations": "No-op. No developer menu on a Roku; show does nothing."
         },
         "DevSettings": {
-          "members": ["addMenuItem", "onFastRefresh", "reload"],
+          "members": [
+            "addMenuItem",
+            "onFastRefresh",
+            "reload"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
           "limitations": "No-op. No developer menu on a Roku; addMenuItem, onFastRefresh and reload do nothing and no menu handler runs."
         },
         "Dimensions": {
-          "members": ["addEventListener", "get", "set"],
+          "members": [
+            "addEventListener",
+            "get",
+            "set"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "DrawerLayoutAndroid": {
           "members": [],
-          "props": ["children", "style"],
+          "props": [
+            "children",
+            "style"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
@@ -881,7 +1038,9 @@
           "status": "partial"
         },
         "EdgeInsetsPropType": {
-          "members": ["isRequired"],
+          "members": [
+            "isRequired"
+          ],
           "props": [],
           "openProps": true,
           "status": "partial",
@@ -996,6 +1155,7 @@
             "renderItem",
             "renderScrollComponent",
             "role",
+            "scrollEnabled",
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
@@ -1008,7 +1168,9 @@
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["catalog-long-route"]
+          "deviceJourneys": [
+            "catalog-long-route"
+          ]
         },
         "I18nManager": {
           "members": [
@@ -1122,7 +1284,10 @@
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["image-gallery", "catalog-long-route"]
+          "deviceJourneys": [
+            "image-gallery",
+            "catalog-long-route"
+          ]
         },
         "ImageBackground": {
           "members": [],
@@ -1171,6 +1336,8 @@
             "fadeDuration",
             "focusable",
             "height",
+            "imageRef",
+            "imageStyle",
             "importantForAccessibility",
             "key",
             "loadingIndicatorSource",
@@ -1223,7 +1390,10 @@
         },
         "InputAccessoryView": {
           "members": [],
-          "props": ["children", "nativeID"],
+          "props": [
+            "children",
+            "nativeID"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "No-op. Draws nothing and warns once with C32_PLATFORM_API; Roku shows its own keyboard dialog for TextInput."
@@ -1382,6 +1552,7 @@
             "accessibilityValue",
             "accessibilityViewIsModal",
             "accessible",
+            "animated",
             "animationType",
             "aria-busy",
             "aria-checked",
@@ -1405,22 +1576,52 @@
             "aria-valuemin",
             "aria-valuenow",
             "aria-valuetext",
+            "backdropColor",
             "children",
+            "className",
+            "focusable",
+            "hasTVPreferredFocus",
             "importantForAccessibility",
+            "nativeID",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
             "onDismiss",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "onPressIn",
+            "onPressOut",
             "onRequestClose",
             "onShow",
+            "pointerEvents",
+            "removeClippedSubviews",
             "role",
+            "style",
+            "testID",
             "transparent",
             "visible"
           ],
           "openProps": false,
           "status": "partial",
           "limitations": "Viewport portal with none, fade and slide transitions using the JavaScript animation executor; opening/closing cancellation and Back ownership are host-tested. Native presentation and animation timing remain device-pending.",
-          "deviceJourneys": ["settings-modal", "catalog-long-route", "settings-typing"]
+          "deviceJourneys": [
+            "settings-modal",
+            "catalog-long-route",
+            "settings-typing"
+          ]
         },
         "NativeAppEventEmitter": {
-          "members": ["addListener", "emit", "listenerCount", "listeners", "removeAllListeners"],
+          "members": [
+            "addListener",
+            "emit",
+            "listenerCount",
+            "listeners",
+            "removeAllListeners"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
@@ -1452,20 +1653,29 @@
           "status": "partial"
         },
         "NativeModules": {
-          "members": ["RokuCapabilities"],
+          "members": [
+            "RokuCapabilities"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Networking": {
-          "members": ["abortRequest", "addListener", "clearCookies", "sendRequest"],
+          "members": [
+            "abortRequest",
+            "addListener",
+            "clearCookies",
+            "sendRequest"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
           "limitations": "abortRequest, addListener and clearCookies are inert and warn once with C32_PLATFORM_API; sendRequest still throws C32_PLATFORM_API, because a request through it would never answer. Use fetch."
         },
         "PanResponder": {
-          "members": ["create"],
+          "members": [
+            "create"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -1558,7 +1768,9 @@
           "limitations": "Draws as transparent with one C05_PLATFORM_COLOR warning; processColor gives undefined for it."
         },
         "PointPropType": {
-          "members": ["isRequired"],
+          "members": [
+            "isRequired"
+          ],
           "props": [],
           "openProps": true,
           "status": "partial",
@@ -1649,7 +1861,11 @@
         },
         "ProgressBarAndroid": {
           "members": [],
-          "props": ["color", "indeterminate", "style"],
+          "props": [
+            "color",
+            "indeterminate",
+            "style"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
@@ -1681,7 +1897,13 @@
           "limitations": "No-op. Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications."
         },
         "ReactNativeVersion": {
-          "members": ["getVersionString", "major", "minor", "patch", "prerelease"],
+          "members": [
+            "getVersionString",
+            "major",
+            "minor",
+            "patch",
+            "prerelease"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
@@ -1689,7 +1911,10 @@
         },
         "RefreshControl": {
           "members": [],
-          "props": ["onRefresh", "refreshing"],
+          "props": [
+            "onRefresh",
+            "refreshing"
+          ],
           "openProps": true,
           "status": "partial",
           "limitations": "No-op. Renders nothing and never calls onRefresh: there is no pull to refresh with a remote."
@@ -1709,20 +1934,83 @@
           "limitations": "Returns a component that draws only its children and style, because the Roku host has no native view managers; it warns once per component name with C03_NATIVE_COMPONENT. Native props, events and commands do nothing."
         },
         "RootTagContext": {
-          "members": ["Consumer", "Provider"],
-          "props": ["children", "value"],
+          "members": [
+            "Consumer",
+            "Provider"
+          ],
+          "props": [
+            "children",
+            "value"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Always 0: a Roku host has no root tags."
         },
         "SafeAreaView": {
           "members": [],
-          "props": ["children", "edges", "key", "ref", "style"],
+          "props": [
+            "accessibilityElementsHidden",
+            "accessibilityHint",
+            "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
+            "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
+            "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
+            "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
+            "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "children",
+            "className",
+            "collapsable",
+            "edges",
+            "focusable",
+            "importantForAccessibility",
+            "key",
+            "nativeID",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "pointerEvents",
+            "ref",
+            "role",
+            "style",
+            "testID"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "ScrollView": {
-          "members": ["Context"],
+          "members": [
+            "Context"
+          ],
           "props": [
             "accessibilityElementsHidden",
             "accessibilityHint",
@@ -1789,7 +2077,9 @@
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["shelf-focus"]
+          "deviceJourneys": [
+            "shelf-focus"
+          ]
         },
         "SectionList": {
           "members": [],
@@ -1842,6 +2132,7 @@
             "horizontal",
             "importantForAccessibility",
             "initialNumToRender",
+            "initialScrollIndex",
             "inverted",
             "key",
             "keyExtractor",
@@ -1880,6 +2171,7 @@
             "renderSectionFooter",
             "renderSectionHeader",
             "role",
+            "scrollEnabled",
             "scrollEventThrottle",
             "sections",
             "showsHorizontalScrollIndicator",
@@ -1890,6 +2182,7 @@
             "tvFocusScrollPlan",
             "updateCellsBatchingPeriod",
             "viewabilityConfig",
+            "viewabilityConfigCallbackPairs",
             "windowSize"
           ],
           "openProps": false,
@@ -1897,14 +2190,23 @@
           "limitations": "Built on FlatList: sections are flattened into header, item and footer rows. Section and item separators, section-level renderItem/keyExtractor/ItemSeparatorComponent, getItemLayout (with a header and footer slot per section) and scrollToLocation are supported. Sticky section headers (stickySectionHeadersEnabled is accepted and ignored), inverted, pull to refresh, numColumns and initialScrollIndex are not supported. Unverified on a device."
         },
         "Settings": {
-          "members": ["clearWatch", "get", "set", "watchKeys"],
+          "members": [
+            "clearWatch",
+            "get",
+            "set",
+            "watchKeys"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
           "limitations": "No-op. get gives null, set and clearWatch do nothing and watchKeys gives -1, as React Native's Settings does on Android, with one C32_PLATFORM_API warning. Use AsyncStorage."
         },
         "Share": {
-          "members": ["dismissedAction", "share", "sharedAction"],
+          "members": [
+            "dismissedAction",
+            "share",
+            "sharedAction"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -1951,13 +2253,42 @@
         "Switch": {
           "members": [],
           "props": [
+            "accessibilityElementsHidden",
             "accessibilityHint",
             "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
             "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
             "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
             "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
             "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "children",
+            "className",
             "disabled",
+            "focusable",
             "hasTVPreferredFocus",
             "importantForAccessibility",
             "ios_backgroundColor",
@@ -1967,13 +2298,28 @@
             "nextFocusLeft",
             "nextFocusRight",
             "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
             "onChange",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "onPressIn",
+            "onPressOut",
+            "onTintColor",
             "onValueChange",
+            "pointerEvents",
             "ref",
+            "removeClippedSubviews",
+            "role",
             "style",
             "testID",
             "thumbColor",
+            "thumbTintColor",
+            "tintColor",
             "trackColor",
+            "tvFocusPresentation",
+            "unstable_tvFocusPresentation",
             "value"
           ],
           "openProps": false,
@@ -2072,7 +2418,9 @@
           ]
         },
         "TextInput": {
-          "members": ["State"],
+          "members": [
+            "State"
+          ],
           "props": [
             "accessibilityElementsHidden",
             "accessibilityHint",
@@ -2111,9 +2459,13 @@
             "children",
             "className",
             "defaultValue",
+            "delayLongPress",
+            "disabled",
             "editable",
+            "ellipsizeMode",
             "focusable",
             "importantForAccessibility",
+            "inputMode",
             "key",
             "keyboardType",
             "maxLength",
@@ -2123,28 +2475,39 @@
             "nextFocusLeft",
             "nextFocusRight",
             "nextFocusUp",
+            "numberOfLines",
             "onBlur",
             "onBlurCapture",
             "onChange",
             "onChangeText",
+            "onEndEditing",
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onLongPress",
+            "onPress",
+            "onPressIn",
+            "onPressOut",
             "onSelectionChange",
             "onSubmitEditing",
             "placeholder",
             "placeholderTextColor",
             "pointerEvents",
+            "readOnly",
             "ref",
             "role",
             "secureTextEntry",
+            "showSoftInputOnFocus",
             "style",
             "testID",
             "value"
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["settings-modal", "settings-typing"]
+          "deviceJourneys": [
+            "settings-modal",
+            "settings-typing"
+          ]
         },
         "TextPropTypes": {
           "members": [],
@@ -2170,7 +2533,10 @@
           "limitations": "No-op. show, showWithGravity and showWithGravityAndOffset show nothing and warn once with C32_PLATFORM_API, as on iOS. A toast overlay is a follow-up. The constants are React Native's."
         },
         "Touchable": {
-          "members": ["Mixin", "renderDebugView"],
+          "members": [
+            "Mixin",
+            "renderDebugView"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
@@ -2389,7 +2755,10 @@
           "limitations": "A View child becomes the Pressable itself; any other child is wrapped in an unstyled Pressable that sizes to its content. Focusable only with onPress and when enabled, as in React Native. Its own style prop is not accepted."
         },
         "TurboModuleRegistry": {
-          "members": ["get", "getEnforcing"],
+          "members": [
+            "get",
+            "getEnforcing"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -2408,7 +2777,9 @@
           "status": "partial"
         },
         "TVEventHandler": {
-          "members": ["addListener"],
+          "members": [
+            "addListener"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -2452,6 +2823,7 @@
             "children",
             "className",
             "destinations",
+            "enabled",
             "focusable",
             "importantForAccessibility",
             "key",
@@ -2481,7 +2853,10 @@
           "limitations": "Directional focus on Roku is computed in JavaScript: destinations, autoFocus and trapFocus* apply to spatial moves; explicit nextFocus* links are unchanged. safePadding is accepted and ignored."
         },
         "TVMenuControl": {
-          "members": ["disableTVMenuKey", "enableTVMenuKey"],
+          "members": [
+            "disableTVMenuKey",
+            "enableTVMenuKey"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -2528,7 +2903,9 @@
             "hasTVPreferredFocus",
             "horizontal",
             "importantForAccessibility",
+            "isTVSelectable",
             "key",
+            "maintainVisibleContentPosition",
             "nativeID",
             "nextFocusDown",
             "nextFocusLeft",
@@ -2540,11 +2917,15 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "onScroll",
+            "onScrollAnimationEnd",
             "pageSize",
             "pointerEvents",
             "ref",
             "refreshControl",
+            "removeClippedSubviews",
             "role",
             "scrollDuration",
             "scrollEnabled",
@@ -2640,7 +3021,10 @@
           "limitations": "The View Roku draws, as an alias."
         },
         "unstable_TextAncestorContext": {
-          "members": ["Consumer", "Provider"],
+          "members": [
+            "Consumer",
+            "Provider"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
@@ -2661,7 +3045,10 @@
           "limitations": "Draws its children in a View, with one C32_PLATFORM_API warning. Use FlatList for long content."
         },
         "unstable_VirtualColumnGenerator": {
-          "members": ["initial", "next"],
+          "members": [
+            "initial",
+            "next"
+          ],
           "props": [],
           "openProps": false,
           "status": "unsupported",
@@ -2749,7 +3136,10 @@
           "status": "supported"
         },
         "Vibration": {
-          "members": ["cancel", "vibrate"],
+          "members": [
+            "cancel",
+            "vibrate"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -2830,7 +3220,10 @@
           "limitations": "Removed from React Native in 0.68 (deprecated-react-native-prop-types keeps them). Exported so libraries such as react-native-snap-carousel import; the validators accept every value, with one C32_PLATFORM_API warning."
         },
         "VirtualizedList": {
-          "members": ["contextType", "getDerivedStateFromProps"],
+          "members": [
+            "contextType",
+            "getDerivedStateFromProps"
+          ],
           "props": [
             "ItemSeparatorComponent",
             "ListEmptyComponent",
@@ -2919,6 +3312,7 @@
             "renderItem",
             "renderScrollComponent",
             "role",
+            "scrollEnabled",
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
@@ -2984,6 +3378,7 @@
             "horizontal",
             "importantForAccessibility",
             "initialNumToRender",
+            "initialScrollIndex",
             "inverted",
             "key",
             "keyExtractor",
@@ -3022,6 +3417,7 @@
             "renderSectionFooter",
             "renderSectionHeader",
             "role",
+            "scrollEnabled",
             "scrollEventThrottle",
             "sections",
             "showsHorizontalScrollIndicator",
@@ -3032,6 +3428,7 @@
             "tvFocusScrollPlan",
             "updateCellsBatchingPeriod",
             "viewabilityConfig",
+            "viewabilityConfigCallbackPairs",
             "windowSize"
           ],
           "openProps": false,
@@ -3039,7 +3436,15 @@
           "limitations": "The same component as SectionList. The getItem and getItemCount props that only VirtualizedSectionList takes are ignored; pass sections."
         },
         "VirtualViewMode": {
-          "members": ["Hidden", "Prerender", "Visible", "cast", "getName", "isValid", "members"],
+          "members": [
+            "Hidden",
+            "Prerender",
+            "Visible",
+            "cast",
+            "getName",
+            "isValid",
+            "members"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -3051,22 +3456,34 @@
       "source": "src/vector/svg.ts",
       "version": "15.15.5",
       "limitations": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification.",
-      "contracts": ["react-native-svg-subset"],
+      "contracts": [
+        "react-native-svg-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "Circle": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "ClipPath": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
@@ -3075,83 +3492,137 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "Defs": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Ellipse": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "G": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Image": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Line": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "LinearGradient": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Mask": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Path": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Pattern": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Polygon": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Polyline": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "RadialGradient": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Rect": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
@@ -3168,8 +3639,12 @@
           "status": "partial"
         },
         "Stop": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
@@ -3244,49 +3719,81 @@
         },
         "SvgCss": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "SvgCssUri": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "SvgUri": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "SvgXml": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Symbol": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Text": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "TSpan": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Use": {
-          "members": ["svgTag"],
-          "props": ["children"],
+          "members": [
+            "svgTag"
+          ],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "partial"
         }
@@ -3297,7 +3804,9 @@
       "source": "src/animation/reanimated.ts",
       "version": "4.5.3",
       "limitations": "JavaScript-host animation subset; no native UI worklet thread.",
-      "contracts": ["react-native-reanimated-subset"],
+      "contracts": [
+        "react-native-reanimated-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -3668,7 +4177,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "dispatchCommand": {
           "members": [],
@@ -3740,13 +4251,21 @@
           "status": "partial"
         },
         "Extrapolate": {
-          "members": ["CLAMP", "EXTEND", "IDENTITY"],
+          "members": [
+            "CLAMP",
+            "EXTEND",
+            "IDENTITY"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Extrapolation": {
-          "members": ["CLAMP", "EXTEND", "IDENTITY"],
+          "members": [
+            "CLAMP",
+            "EXTEND",
+            "IDENTITY"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -4373,13 +4892,20 @@
           "status": "partial"
         },
         "GentleSpringConfig": {
-          "members": ["damping", "mass", "stiffness"],
+          "members": [
+            "damping",
+            "mass",
+            "stiffness"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "GentleSpringConfigWithDuration": {
-          "members": ["dampingRatio", "duration"],
+          "members": [
+            "dampingRatio",
+            "duration"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -4448,7 +4974,13 @@
           "status": "partial"
         },
         "KeyboardState": {
-          "members": ["CLOSED", "CLOSING", "OPEN", "OPENING", "UNKNOWN"],
+          "members": [
+            "CLOSED",
+            "CLOSING",
+            "OPEN",
+            "OPENING",
+            "UNKNOWN"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -4488,7 +5020,9 @@
         },
         "LayoutAnimationConfig": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": false,
           "status": "partial"
         },
@@ -4700,13 +5234,20 @@
           "status": "partial"
         },
         "Reanimated3DefaultSpringConfig": {
-          "members": ["damping", "mass", "stiffness"],
+          "members": [
+            "damping",
+            "mass",
+            "stiffness"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "ReanimatedLogLevel": {
-          "members": ["error", "warn"],
+          "members": [
+            "error",
+            "warn"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -4769,12 +5310,18 @@
         },
         "ReducedMotionConfig": {
           "members": [],
-          "props": ["mode"],
+          "props": [
+            "mode"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "ReduceMotion": {
-          "members": ["Always", "Never", "System"],
+          "members": [
+            "Always",
+            "Never",
+            "System"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -5155,7 +5702,9 @@
           "status": "partial"
         },
         "SharedTransition": {
-          "members": ["custom"],
+          "members": [
+            "custom"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -5377,7 +5926,12 @@
           "status": "partial"
         },
         "SnappySpringConfig": {
-          "members": ["damping", "mass", "overshootClamping", "stiffness"],
+          "members": [
+            "damping",
+            "mass",
+            "overshootClamping",
+            "stiffness"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -5525,7 +6079,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "useDerivedValue": {
           "members": [],
@@ -5562,10 +6118,16 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "WigglySpringConfig": {
-          "members": ["damping", "mass", "stiffness"],
+          "members": [
+            "damping",
+            "mass",
+            "stiffness"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -5605,7 +6167,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "ZoomIn": {
           "members": [
@@ -6046,7 +6610,9 @@
       "source": "src/animation/worklets.ts",
       "version": "0.11.3",
       "limitations": "Functions execute on the JavaScript host; not upstream UI-thread worklets.",
-      "contracts": ["react-native-worklets-subset"],
+      "contracts": [
+        "react-native-worklets-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -6245,7 +6811,11 @@
           "status": "partial"
         },
         "RuntimeKind": {
-          "members": ["ReactNative", "UI", "Worker"],
+          "members": [
+            "ReactNative",
+            "UI",
+            "Worker"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -6255,7 +6825,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "scheduleOnRuntime": {
           "members": [],
@@ -6301,7 +6873,10 @@
       "source": "src/react-native/safeArea.ts",
       "version": "5.8.1",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["react-native-safe-area-context-subset", "core-ui-catalog-adoption"],
+      "contracts": [
+        "react-native-safe-area-context-subset",
+        "core-ui-catalog-adoption"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -6314,33 +6889,113 @@
           "status": "partial"
         },
         "SafeAreaFrameContext": {
-          "members": ["Consumer", "Provider"],
-          "props": ["children", "value"],
+          "members": [
+            "Consumer",
+            "Provider"
+          ],
+          "props": [
+            "children",
+            "value"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "SafeAreaInsetsContext": {
-          "members": ["Consumer", "Provider"],
-          "props": ["children", "value"],
+          "members": [
+            "Consumer",
+            "Provider"
+          ],
+          "props": [
+            "children",
+            "value"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "SafeAreaListener": {
           "members": [],
-          "props": ["children", "key", "nativeID", "onChange", "ref", "style", "testID"],
+          "props": [
+            "children",
+            "key",
+            "nativeID",
+            "onChange",
+            "ref",
+            "style",
+            "testID"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "SafeAreaProvider": {
           "members": [],
-          "props": ["children", "initialMetrics"],
+          "props": [
+            "children",
+            "initialMetrics"
+          ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "SafeAreaView": {
           "members": [],
-          "props": ["children", "edges", "key", "ref", "style"],
+          "props": [
+            "accessibilityElementsHidden",
+            "accessibilityHint",
+            "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
+            "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
+            "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
+            "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
+            "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "children",
+            "className",
+            "collapsable",
+            "edges",
+            "focusable",
+            "importantForAccessibility",
+            "key",
+            "nativeID",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "pointerEvents",
+            "ref",
+            "role",
+            "style",
+            "testID"
+          ],
           "openProps": false,
           "status": "partial"
         },
@@ -6355,7 +7010,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         }
       }
     },
@@ -6364,18 +7021,30 @@
       "source": "src/services/asyncStorage.ts",
       "version": "2.2.0",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["react-native-async-storage-async-storage-subset"],
+      "contracts": [
+        "react-native-async-storage-async-storage-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "default": {
-          "members": ["getItem", "multiGet", "multiRemove", "multiSet", "removeItem", "setItem"],
+          "members": [
+            "getItem",
+            "multiGet",
+            "multiRemove",
+            "multiSet",
+            "removeItem",
+            "setItem"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["settings-storage", "adapter-tour"]
+          "deviceJourneys": [
+            "settings-storage",
+            "adapter-tour"
+          ]
         },
         "getItem": {
           "members": [],
@@ -6420,50 +7089,84 @@
       "source": "src/navigation/expoRouter.ts",
       "version": "57.0.12",
       "limitations": "File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. No native header, transitions, gestures, prefetch, typed routes, API routes, web output, relative hrefs, Drawer or custom navigators. In an Expo Router build the app's own @react-navigation/native imports of useIsFocused, useNavigation, useFocusEffect, useRoute and useNavigationState answer from this router; everything else from that package is the real library. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.",
-      "contracts": ["expo-router-subset", "expo-router-file-routes", "expo-splash-screen-subset"],
+      "contracts": [
+        "expo-router-subset",
+        "expo-router-file-routes",
+        "expo-splash-screen-subset"
+      ],
       "device": "pending",
       "exports": {
         "Badge": {
           "members": [],
-          "props": ["children", "hidden", "selectedBackgroundColor"],
+          "props": [
+            "children",
+            "hidden",
+            "selectedBackgroundColor"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "DarkTheme": {
-          "members": ["colors", "dark", "fonts"],
+          "members": [
+            "colors",
+            "dark",
+            "fonts"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "DefaultTheme": {
-          "members": ["colors", "dark", "fonts"],
+          "members": [
+            "colors",
+            "dark",
+            "fonts"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "ErrorBoundary": {
           "members": [],
-          "props": ["error", "retry"],
+          "props": [
+            "error",
+            "retry"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "The default fallback shows the error message and a retry control. A route file's own ErrorBoundary export catches what that route throws."
         },
         "ExpoRoot": {
           "members": [],
-          "props": ["context", "location", "store"],
+          "props": [
+            "context",
+            "location",
+            "store"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Takes a require.context-shaped context (the build makes one from the app folder); `location` opens the first route. Launch URLs from Linking open a route when the host supplies them."
         },
         "Icon": {
           "members": [],
-          "props": ["drawable", "md", "selectedColor", "sf", "src", "xcasset"],
+          "props": [
+            "drawable",
+            "md",
+            "selectedColor",
+            "sf",
+            "src",
+            "xcasset"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "Label": {
           "members": [],
-          "props": ["children", "hidden", "selectedStyle"],
+          "props": [
+            "children",
+            "hidden",
+            "selectedStyle"
+          ],
           "openProps": false,
           "status": "partial"
         },
@@ -6489,13 +7192,18 @@
         },
         "Redirect": {
           "members": [],
-          "props": ["href"],
+          "props": [
+            "href"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "RokuRouterProvider": {
           "members": [],
-          "props": ["children", "store"],
+          "props": [
+            "children",
+            "store"
+          ],
           "openProps": false,
           "status": "partial"
         },
@@ -6525,28 +7233,51 @@
           "limitations": "Renders only the route in front; routes behind it are unmounted, as Expo Router's Slot does."
         },
         "SplashScreen": {
-          "members": ["hide", "hideAsync", "preventAutoHideAsync", "setOptions"],
+          "members": [
+            "hide",
+            "hideAsync",
+            "preventAutoHideAsync",
+            "setOptions"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Stack": {
-          "members": ["Protected", "Screen"],
-          "props": ["children", "initialRouteName", "screenOptions"],
+          "members": [
+            "Protected",
+            "Screen"
+          ],
+          "props": [
+            "children",
+            "initialRouteName",
+            "screenOptions"
+          ],
           "openProps": true,
           "status": "partial",
           "limitations": "Native-stack semantics: push keeps covered screens mounted and hidden, back reveals them and returns focus to the control that had it. Options accepted and ignored: headerShown and every other header option except a `header` function, animation, gestureEnabled, orientation, statusBarStyle. presentation transparentModal and containedTransparentModal keep the screen below shown; other presentations draw like push. Screen initialParams, listeners and getId are not applied. Stack.Protected: a guard that is false makes its screens unreachable and drops them from the stack."
         },
         "Tabs": {
-          "members": ["Protected", "Screen"],
-          "props": ["backBehavior", "children", "screenOptions", "tabBar"],
+          "members": [
+            "Protected",
+            "Screen"
+          ],
+          "props": [
+            "backBehavior",
+            "children",
+            "screenOptions",
+            "tabBar"
+          ],
           "openProps": true,
           "status": "partial",
           "limitations": "Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams, listeners and getId. Tabs.Protected works the same way and hides the tabs."
         },
         "ThemeProvider": {
           "members": [],
-          "props": ["children", "value"],
+          "props": [
+            "children",
+            "value"
+          ],
           "openProps": false,
           "status": "partial"
         },
@@ -6648,7 +7379,12 @@
         },
         "VectorIcon": {
           "members": [],
-          "props": ["color", "family", "name", "size"],
+          "props": [
+            "color",
+            "family",
+            "name",
+            "size"
+          ],
           "openProps": false,
           "status": "partial"
         }
@@ -6659,7 +7395,10 @@
       "source": "src/react-native/image.ts",
       "version": "57.0.2",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["expo-image-subset", "image-preparation-lifetimes"],
+      "contracts": [
+        "expo-image-subset",
+        "image-preparation-lifetimes"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -6764,7 +7503,9 @@
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "ImageBackground": {
           "members": [],
@@ -6813,6 +7554,8 @@
             "fadeDuration",
             "focusable",
             "height",
+            "imageRef",
+            "imageStyle",
             "importantForAccessibility",
             "key",
             "loadingIndicatorSource",
@@ -6869,7 +7612,9 @@
       "source": "src/react-native/linearGradient.ts",
       "version": "57.0.1",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["expo-linear-gradient-subset"],
+      "contracts": [
+        "expo-linear-gradient-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -6938,7 +7683,9 @@
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         }
       }
     },
@@ -6947,14 +7694,18 @@
       "source": "src/services/expoConstants.ts",
       "version": "57.0.20",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["expo-constants-subset"],
+      "contracts": [
+        "expo-constants-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "AppOwnership": {
-          "members": ["Expo"],
+          "members": [
+            "Expo"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -6970,10 +7721,16 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "ExecutionEnvironment": {
-          "members": ["Bare", "Standalone", "StoreClient"],
+          "members": [
+            "Bare",
+            "Standalone",
+            "StoreClient"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -6985,7 +7742,9 @@
       "source": "src/services/expoLinking.ts",
       "version": "57.0.5",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["expo-linking-subset"],
+      "contracts": [
+        "expo-linking-subset"
+      ],
       "device": "pending",
       "exports": {
         "addEventListener": {
@@ -7103,7 +7862,9 @@
       "source": "src/services/expoStatusBar.ts",
       "version": "57.0.1",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["expo-status-bar-subset"],
+      "contracts": [
+        "expo-status-bar-subset"
+      ],
       "device": "pending",
       "exports": {
         "StatusBar": {
@@ -7119,14 +7880,22 @@
       "source": "src/services/expoFont.ts",
       "version": "57.0.1",
       "limitations": "Bounded adapter contract: fonts are packaged at build time from roku.config.json \"fonts\"; useFonts and loadAsync say once in development when a family was not packaged, still succeed, and do not read the font files; unloading keeps them; renderToImageAsync rejects.",
-      "contracts": ["expo-font-subset"],
+      "contracts": [
+        "expo-font-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "FontDisplay": {
-          "members": ["AUTO", "BLOCK", "FALLBACK", "OPTIONAL", "SWAP"],
+          "members": [
+            "AUTO",
+            "BLOCK",
+            "FALLBACK",
+            "OPTIONAL",
+            "SWAP"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -7142,7 +7911,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "isLoading": {
           "members": [],
@@ -7179,7 +7950,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         }
       }
     },
@@ -7188,18 +7961,27 @@
       "source": "src/services/expoAsset.ts",
       "version": "57.0.10",
       "limitations": "A channel's assets are packaged with it: every asset is already downloaded and downloadAsync fetches nothing; numeric Metro asset IDs draw nothing in Image and make fromModule throw.",
-      "contracts": ["expo-asset-subset"],
+      "contracts": [
+        "expo-asset-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "Asset": {
-          "members": ["fromMetadata", "fromModule", "fromURI", "loadAsync"],
+          "members": [
+            "fromMetadata",
+            "fromModule",
+            "fromURI",
+            "loadAsync"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "useAssets": {
           "members": [],
@@ -7214,7 +7996,9 @@
       "source": "src/services/expoSplashScreen.ts",
       "version": "57.0.6",
       "limitations": "Bounded adapter contract: Roku shows its own splash until the first frame; holding the splash holds the AppLaunchComplete beacon, and nothing is drawn over the app.",
-      "contracts": ["expo-splash-screen-subset"],
+      "contracts": [
+        "expo-splash-screen-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7231,14 +8015,18 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "preventAutoHideAsync": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "setOptions": {
           "members": [],
@@ -7253,7 +8041,9 @@
       "source": "src/services/expoKeepAwake.ts",
       "version": "57.0.1",
       "limitations": "A Roku channel cannot keep the screen saver away outside video playback: calls succeed and do nothing, and isAvailableAsync resolves false.",
-      "contracts": ["expo-keep-awake-subset"],
+      "contracts": [
+        "expo-keep-awake-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7344,10 +8134,14 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "KeepAwakeEventState": {
-          "members": ["RELEASE"],
+          "members": [
+            "RELEASE"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -7357,7 +8151,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         }
       }
     },
@@ -7366,7 +8162,9 @@
       "source": "src/services/expoWebBrowser.ts",
       "version": "57.0.3",
       "limitations": "A Roku has no web browser: openBrowserAsync resolves cancel with one development warning and openAuthSessionAsync rejects with C21_WEB_BROWSER; use a device code flow to sign in.",
-      "contracts": ["expo-web-browser-subset"],
+      "contracts": [
+        "expo-web-browser-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7442,7 +8240,12 @@
           "status": "supported"
         },
         "WebBrowserResultType": {
-          "members": ["CANCEL", "DISMISS", "LOCKED", "OPENED"],
+          "members": [
+            "CANCEL",
+            "DISMISS",
+            "LOCKED",
+            "OPENED"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -7454,7 +8257,9 @@
       "source": "src/services/secureStore.ts",
       "version": "57.0.4",
       "limitations": "Registry-backed adapter; hardware storage protection is not certified.",
-      "contracts": ["expo-secure-store-subset"],
+      "contracts": [
+        "expo-secure-store-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7465,21 +8270,27 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "getItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "setItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "WHEN_UNLOCKED_THIS_DEVICE_ONLY": {
           "members": [
@@ -7544,20 +8355,33 @@
       "source": "src/services/crypto.ts",
       "version": "57.0.3",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["expo-crypto-subset"],
+      "contracts": [
+        "expo-crypto-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "CryptoDigestAlgorithm": {
-          "members": ["MD2", "MD4", "MD5", "SHA1", "SHA256", "SHA384", "SHA512"],
+          "members": [
+            "MD2",
+            "MD4",
+            "MD5",
+            "SHA1",
+            "SHA256",
+            "SHA384",
+            "SHA512"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "CryptoEncoding": {
-          "members": ["BASE64", "HEX"],
+          "members": [
+            "BASE64",
+            "HEX"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -7579,7 +8403,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "getRandomBytesAsync": {
           "members": [],
@@ -7598,7 +8424,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         }
       }
     },
@@ -7607,7 +8435,9 @@
       "source": "src/media/reactNativeVideo.ts",
       "version": "6.20.0",
       "limitations": "Bounded adapter contract: Roku letterboxes video, plays at normal speed, and this adapter shows no built-in controls, subtitles or DRM.",
-      "contracts": ["react-native-video-subset"],
+      "contracts": [
+        "react-native-video-subset"
+      ],
       "device": "pending",
       "exports": {
         "default": {
@@ -7617,31 +8447,56 @@
           "status": "partial"
         },
         "DRMType": {
-          "members": ["CLEARKEY", "FAIRPLAY", "PLAYREADY", "WIDEVINE"],
+          "members": [
+            "CLEARKEY",
+            "FAIRPLAY",
+            "PLAYREADY",
+            "WIDEVINE"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "ResizeMode": {
-          "members": ["CONTAIN", "COVER", "NONE", "STRETCH"],
+          "members": [
+            "CONTAIN",
+            "COVER",
+            "NONE",
+            "STRETCH"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "SelectedTrackType": {
-          "members": ["DISABLED", "INDEX", "LANGUAGE", "SYSTEM", "TITLE"],
+          "members": [
+            "DISABLED",
+            "INDEX",
+            "LANGUAGE",
+            "SYSTEM",
+            "TITLE"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "SelectedVideoTrackType": {
-          "members": ["AUTO", "DISABLED", "INDEX", "RESOLUTION"],
+          "members": [
+            "AUTO",
+            "DISABLED",
+            "INDEX",
+            "RESOLUTION"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "TextTrackType": {
-          "members": ["SUBRIP", "TTML", "VTT"],
+          "members": [
+            "SUBRIP",
+            "TTML",
+            "VTT"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -7726,7 +8581,11 @@
           "status": "partial"
         },
         "ViewType": {
-          "members": ["SURFACE", "SURFACE_SECURE", "TEXTURE"],
+          "members": [
+            "SURFACE",
+            "SURFACE_SECURE",
+            "TEXTURE"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -7738,7 +8597,9 @@
       "source": "src/services/netInfo.ts",
       "version": "12.0.1",
       "limitations": "Bounded adapter contract: Roku reports link, Wi-Fi or Ethernet and its own internet check; addresses, network names and signal strength are null and reachability settings are not used.",
-      "contracts": ["react-native-community-netinfo-subset"],
+      "contracts": [
+        "react-native-community-netinfo-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7768,7 +8629,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "fetch": {
           "members": [],
@@ -7777,7 +8640,12 @@
           "status": "partial"
         },
         "NetInfoCellularGeneration": {
-          "members": ["2g", "3g", "4g", "5g"],
+          "members": [
+            "2g",
+            "3g",
+            "4g",
+            "5g"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -7823,7 +8691,9 @@
       "source": "src/react-native/reactNativeLinearGradient.ts",
       "version": "2.8.3",
       "limitations": "Bounded adapter contract: the expo-linear-gradient adapter's native gradient (2 to 8 colors, OS 16 Effect) with useAngle, angle and angleCenter.",
-      "contracts": ["react-native-linear-gradient-subset"],
+      "contracts": [
+        "react-native-linear-gradient-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7834,7 +8704,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         }
       }
     },
@@ -7843,7 +8715,9 @@
       "source": "src/react-native/fastImage.ts",
       "version": "10.11.0",
       "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers are dropped like Image's, and the caches belong to Roku.",
-      "contracts": ["react-native-fast-image-subset"],
+      "contracts": [
+        "react-native-fast-image-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7861,7 +8735,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         }
       }
     },
@@ -7870,7 +8746,9 @@
       "source": "src/react-native/shopifyFlashList.ts",
       "version": "2.3.2",
       "limitations": "FlashList 2 needs React Native's new architecture; this draws it with the windowed FlatList. Recycling hints (drawDistance, getItemType, overrideItemLayout, recycle pools) are ignored, masonry draws a grid with one development warning, and the benchmark helpers and some ref methods are not provided.",
-      "contracts": ["shopify-flash-list-subset"],
+      "contracts": [
+        "shopify-flash-list-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7976,6 +8854,7 @@
             "renderItem",
             "renderScrollComponent",
             "role",
+            "scrollEnabled",
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
@@ -8089,6 +8968,7 @@
             "renderItem",
             "renderScrollComponent",
             "role",
+            "scrollEnabled",
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
@@ -8101,10 +8981,16 @@
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "RenderTargetOptions": {
-          "members": ["Cell", "Measurement", "StickyHeader"],
+          "members": [
+            "Cell",
+            "Measurement",
+            "StickyHeader"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -8134,7 +9020,9 @@
       "source": "src/react-native/fastImage.ts",
       "version": "8.13.0",
       "limitations": "Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers are dropped like Image's, and the caches belong to Roku.",
-      "contracts": ["react-native-fast-image-subset"],
+      "contracts": [
+        "react-native-fast-image-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -8152,7 +9040,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         }
       }
     },
@@ -8161,11 +9051,17 @@
       "source": "src/react-native/screens.ts",
       "version": "4.30.1",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["react-native-screens-subset", "react-navigation-roku-build"],
+      "contracts": [
+        "react-native-screens-subset",
+        "react-navigation-roku-build"
+      ],
       "device": "pending",
       "exports": {
         "compatibilityFlags": {
-          "members": ["isNewBackTitleImplementation", "usesHeaderFlexboxImplementation"],
+          "members": [
+            "isNewBackTitleImplementation",
+            "usesHeaderFlexboxImplementation"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -8191,7 +9087,9 @@
           "limitations": "Leaves the app through BackHandler.exitApp."
         },
         "featureFlags": {
-          "members": ["experiment"],
+          "members": [
+            "experiment"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -8336,7 +9234,9 @@
           "status": "partial"
         },
         "isSearchBarAvailableForCurrentPlatform": {
-          "members": ["valueOf"],
+          "members": [
+            "valueOf"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -8537,8 +9437,14 @@
           "status": "partial"
         },
         "ScreenContext": {
-          "members": ["Consumer", "Provider"],
-          "props": ["children", "value"],
+          "members": [
+            "Consumer",
+            "Provider"
+          ],
+          "props": [
+            "children",
+            "value"
+          ],
           "openProps": false,
           "status": "partial"
         },
@@ -8669,44 +9575,60 @@
         },
         "ScreenStackHeaderBackButtonImage": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "ScreenStackHeaderCenterView": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "ScreenStackHeaderConfig": {
           "members": [],
-          "props": ["children", "hidden", "title"],
+          "props": [
+            "children",
+            "hidden",
+            "title"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders nothing; a Roku has no native header. Use a navigator JavaScript header."
         },
         "ScreenStackHeaderLeftView": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "ScreenStackHeaderRightView": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "ScreenStackHeaderSearchBarView": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "ScreenStackHeaderSubview": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": false,
           "status": "partial"
         },
@@ -8805,7 +9727,9 @@
       "source": "src/react-native/gestureHandler.ts",
       "version": "3.5.0",
       "limitations": "Bounded adapter contract; upstream API completeness and native execution are not claimed.",
-      "contracts": ["react-native-gesture-handler-subset"],
+      "contracts": [
+        "react-native-gesture-handler-subset"
+      ],
       "device": "pending",
       "exports": {
         "BaseButton": {
@@ -8939,14 +9863,22 @@
           "status": "partial"
         },
         "Directions": {
-          "members": ["DOWN", "LEFT", "RIGHT", "UP"],
+          "members": [
+            "DOWN",
+            "LEFT",
+            "RIGHT",
+            "UP"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "DrawerLayout": {
           "members": [],
-          "props": ["key", "ref"],
+          "props": [
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "partial"
         },
@@ -9039,6 +9971,7 @@
             "renderItem",
             "renderScrollComponent",
             "role",
+            "scrollEnabled",
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
@@ -9054,14 +9987,20 @@
         },
         "FlingGestureHandler": {
           "members": [],
-          "props": ["children", "enabled"],
+          "props": [
+            "children",
+            "enabled"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
         },
         "ForceTouchGestureHandler": {
           "members": [],
-          "props": ["children", "enabled"],
+          "props": [
+            "children",
+            "enabled"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
@@ -9089,7 +10028,10 @@
         },
         "GestureDetector": {
           "members": [],
-          "props": ["children", "gesture"],
+          "props": [
+            "children",
+            "gesture"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; the gesture never fires."
@@ -9161,46 +10103,73 @@
         },
         "HoverGestureHandler": {
           "members": [],
-          "props": ["children", "enabled"],
+          "props": [
+            "children",
+            "enabled"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "LongPressGestureHandler": {
           "members": [],
-          "props": ["children", "enabled"],
+          "props": [
+            "children",
+            "enabled"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
         },
         "MouseButton": {
-          "members": ["BUTTON_4", "BUTTON_5", "LEFT", "MIDDLE", "RIGHT"],
+          "members": [
+            "BUTTON_4",
+            "BUTTON_5",
+            "LEFT",
+            "MIDDLE",
+            "RIGHT"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "NativeViewGestureHandler": {
           "members": [],
-          "props": ["children", "enabled"],
+          "props": [
+            "children",
+            "enabled"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
         },
         "PanGestureHandler": {
           "members": [],
-          "props": ["children", "enabled"],
+          "props": [
+            "children",
+            "enabled"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
         },
         "PinchGestureHandler": {
           "members": [],
-          "props": ["children", "enabled"],
+          "props": [
+            "children",
+            "enabled"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
         },
         "PointerType": {
-          "members": ["KEY", "MOUSE", "OTHER", "STYLUS", "TOUCH"],
+          "members": [
+            "KEY",
+            "MOUSE",
+            "OTHER",
+            "STYLUS",
+            "TOUCH"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -9269,13 +10238,18 @@
         },
         "RotationGestureHandler": {
           "members": [],
-          "props": ["children", "enabled"],
+          "props": [
+            "children",
+            "enabled"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
         },
         "ScrollView": {
-          "members": ["Context"],
+          "members": [
+            "Context"
+          ],
           "props": [
             "accessibilityElementsHidden",
             "accessibilityHint",
@@ -9344,27 +10318,66 @@
           "status": "partial"
         },
         "State": {
-          "members": ["ACTIVE", "BEGAN", "CANCELLED", "END", "FAILED", "UNDETERMINED"],
+          "members": [
+            "ACTIVE",
+            "BEGAN",
+            "CANCELLED",
+            "END",
+            "FAILED",
+            "UNDETERMINED"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Swipeable": {
           "members": [],
-          "props": ["key", "ref"],
+          "props": [
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Switch": {
           "members": [],
           "props": [
+            "accessibilityElementsHidden",
             "accessibilityHint",
             "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
             "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
             "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
             "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
             "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "children",
+            "className",
             "disabled",
+            "focusable",
             "hasTVPreferredFocus",
             "importantForAccessibility",
             "ios_backgroundColor",
@@ -9374,13 +10387,28 @@
             "nextFocusLeft",
             "nextFocusRight",
             "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
             "onChange",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "onPressIn",
+            "onPressOut",
+            "onTintColor",
             "onValueChange",
+            "pointerEvents",
             "ref",
+            "removeClippedSubviews",
+            "role",
             "style",
             "testID",
             "thumbColor",
+            "thumbTintColor",
+            "tintColor",
             "trackColor",
+            "tvFocusPresentation",
+            "unstable_tvFocusPresentation",
             "value"
           ],
           "openProps": false,
@@ -9388,13 +10416,18 @@
         },
         "TapGestureHandler": {
           "members": [],
-          "props": ["children", "enabled"],
+          "props": [
+            "children",
+            "enabled"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
         },
         "TextInput": {
-          "members": ["State"],
+          "members": [
+            "State"
+          ],
           "props": [
             "accessibilityElementsHidden",
             "accessibilityHint",
@@ -9433,9 +10466,13 @@
             "children",
             "className",
             "defaultValue",
+            "delayLongPress",
+            "disabled",
             "editable",
+            "ellipsizeMode",
             "focusable",
             "importantForAccessibility",
+            "inputMode",
             "key",
             "keyboardType",
             "maxLength",
@@ -9445,21 +10482,29 @@
             "nextFocusLeft",
             "nextFocusRight",
             "nextFocusUp",
+            "numberOfLines",
             "onBlur",
             "onBlurCapture",
             "onChange",
             "onChangeText",
+            "onEndEditing",
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onLongPress",
+            "onPress",
+            "onPressIn",
+            "onPressOut",
             "onSelectionChange",
             "onSubmitEditing",
             "placeholder",
             "placeholderTextColor",
             "pointerEvents",
+            "readOnly",
             "ref",
             "role",
             "secureTextEntry",
+            "showSoftInputOnFocus",
             "style",
             "testID",
             "value"
@@ -9671,7 +10716,9 @@
       "source": "src/services/deviceInfo.ts",
       "version": "15.0.2",
       "limitations": "Bounded adapter contract: model, Roku OS version, the channel's ID, title and version and Roku's per-channel device ID are real; memory, disk, battery, network addresses and install times answer unknown or -1.",
-      "contracts": ["react-native-device-info-subset"],
+      "contracts": [
+        "react-native-device-info-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -9812,7 +10859,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "getAndroidId": {
           "members": [],
@@ -10595,7 +11644,9 @@
       "source": "src/services/localize.ts",
       "version": "3.8.0",
       "limitations": "Bounded adapter contract: Roku has one locale; number, clock, unit and currency conventions come from a small table, and an unknown country gives no currency.",
-      "contracts": ["react-native-localize-subset"],
+      "contracts": [
+        "react-native-localize-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -10650,7 +11701,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "getNumberFormatSettings": {
           "members": [],
@@ -10669,7 +11722,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "openAppLanguageSettings": {
           "members": [],
@@ -10708,7 +11763,9 @@
       "source": "src/services/expoDevice.ts",
       "version": "58.0.5",
       "limitations": "Bounded adapter contract: model, Roku OS version and device type TV are real; memory, year class and CPU facts are null and uptime rejects.",
-      "contracts": ["expo-device-modules-subset"],
+      "contracts": [
+        "expo-device-modules-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -10719,7 +11776,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "designName": {
           "members": [],
@@ -10738,14 +11797,24 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "DeviceType": {
-          "members": ["DESKTOP", "PHONE", "TABLET", "TV", "UNKNOWN"],
+          "members": [
+            "DESKTOP",
+            "PHONE",
+            "TABLET",
+            "TV",
+            "UNKNOWN"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "deviceYearClass": {
           "members": [],
@@ -10784,7 +11853,9 @@
           "status": "partial"
         },
         "isDevice": {
-          "members": ["valueOf"],
+          "members": [
+            "valueOf"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -10818,7 +11889,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "osBuildFingerprint": {
           "members": [],
@@ -10881,7 +11954,9 @@
       "source": "src/services/expoApplication.ts",
       "version": "58.1.2",
       "limitations": "Bounded adapter contract: the channel's title, ID and manifest version are real; install times reject and the Android-only referrer and ID are empty strings.",
-      "contracts": ["expo-device-modules-subset"],
+      "contracts": [
+        "expo-device-modules-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -10898,10 +11973,19 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "ApplicationReleaseType": {
-          "members": ["AD_HOC", "APP_STORE", "DEVELOPMENT", "ENTERPRISE", "SIMULATOR", "UNKNOWN"],
+          "members": [
+            "AD_HOC",
+            "APP_STORE",
+            "DEVELOPMENT",
+            "ENTERPRISE",
+            "SIMULATOR",
+            "UNKNOWN"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -10961,14 +12045,18 @@
       "source": "src/services/expoLocalization.ts",
       "version": "58.0.5",
       "limitations": "Bounded adapter contract: one locale and one Gregorian calendar from the device's locale, country and time zone, with conventions from a small table.",
-      "contracts": ["expo-device-modules-subset"],
+      "contracts": [
+        "expo-device-modules-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
         "CalendarIdentifier": {
-          "members": ["GREGORIAN"],
+          "members": [
+            "GREGORIAN"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -10984,7 +12072,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "useCalendars": {
           "members": [],
@@ -10999,7 +12089,15 @@
           "status": "partial"
         },
         "Weekday": {
-          "members": ["FRIDAY", "MONDAY", "SATURDAY", "SUNDAY", "THURSDAY", "TUESDAY", "WEDNESDAY"],
+          "members": [
+            "FRIDAY",
+            "MONDAY",
+            "SATURDAY",
+            "SUNDAY",
+            "THURSDAY",
+            "TUESDAY",
+            "WEDNESDAY"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -11011,7 +12109,10 @@
       "source": "src/services/expoCore.ts",
       "version": "58.1.0",
       "limitations": "Bounded adapter contract: registerRootComponent, useEvent, useEventListener, EventEmitter and everything expo-modules-core exports. Expo native modules do not exist on Roku: requireNativeModule gives the module's answer for a platform without the feature (see expo-modules-core), requireNativeView draws its children.",
-      "contracts": ["expo-video-subset", "expo-modules-core-subset"],
+      "contracts": [
+        "expo-video-subset",
+        "expo-modules-core-subset"
+      ],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -11046,7 +12147,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "getExpoGoProjectConfig": {
           "members": [],
@@ -11085,7 +12188,11 @@
           "status": "partial"
         },
         "PermissionStatus": {
-          "members": ["DENIED", "GRANTED", "UNDETERMINED"],
+          "members": [
+            "DENIED",
+            "GRANTED",
+            "UNDETERMINED"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -11169,7 +12276,9 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": [
+            "adapter-tour"
+          ]
         },
         "useEventListener": {
           "members": [],
@@ -11190,7 +12299,11 @@
           "status": "partial"
         },
         "uuid": {
-          "members": ["namespace", "v4", "v5"],
+          "members": [
+            "namespace",
+            "v4",
+            "v5"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -11202,7 +12315,9 @@
       "source": "src/media/expoVideo.ts",
       "version": "58.0.14",
       "limitations": "Bounded adapter contract: Roku letterboxes video, plays at normal speed, and this adapter draws no native controls, subtitles, DRM or picture in picture.",
-      "contracts": ["expo-video-subset"],
+      "contracts": [
+        "expo-video-subset"
+      ],
       "device": "pending",
       "exports": {
         "clearVideoCacheAsync": {
@@ -11274,7 +12389,9 @@
       "source": "src/interop/webView.ts",
       "version": "14.0.1",
       "limitations": "Roku has no web view: nothing loads and the methods do nothing.",
-      "contracts": ["react-native-webview-subset"],
+      "contracts": [
+        "react-native-webview-subset"
+      ],
       "device": "pending",
       "exports": {
         "default": {
@@ -11313,7 +12430,9 @@
       "source": "src/interop/maps.ts",
       "version": "1.29.11",
       "limitations": "Roku has no map view: nothing is drawn or located.",
-      "contracts": ["react-native-maps-subset"],
+      "contracts": [
+        "react-native-maps-subset"
+      ],
       "device": "pending",
       "exports": {
         "Animated": {
@@ -11347,19 +12466,31 @@
         },
         "Callout": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "CalloutSubview": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Circle": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -11371,19 +12502,31 @@
         },
         "Geojson": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Heatmap": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "LocalTile": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -11404,103 +12547,179 @@
         },
         "MapCallout": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapCalloutSubview": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapCircle": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapHeatmap": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapLocalTile": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapMarker": {
-          "members": ["Animated"],
-          "props": ["children", "key", "ref"],
+          "members": [
+            "Animated"
+          ],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapOverlay": {
-          "members": ["Animated"],
-          "props": ["children", "key", "ref"],
+          "members": [
+            "Animated"
+          ],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapPolygon": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapPolyline": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapUrlTile": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MapWMSTile": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Marker": {
-          "members": ["Animated"],
-          "props": ["children", "key", "ref"],
+          "members": [
+            "Animated"
+          ],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "MarkerAnimated": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Overlay": {
-          "members": ["Animated"],
-          "props": ["children", "key", "ref"],
+          "members": [
+            "Animated"
+          ],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "OverlayAnimated": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Polygon": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Polyline": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -11568,13 +12787,21 @@
         },
         "UrlTile": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "WMSTile": {
           "members": [],
-          "props": ["children", "key", "ref"],
+          "props": [
+            "children",
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "unsupported"
         }
@@ -11585,11 +12812,17 @@
       "source": "src/interop/googleCast.ts",
       "version": "4.9.1",
       "limitations": "Roku is a cast receiver, not a sender: there are no devices or sessions.",
-      "contracts": ["react-native-google-cast-subset"],
+      "contracts": [
+        "react-native-google-cast-subset"
+      ],
       "device": "pending",
       "exports": {
         "ActiveInputState": {
-          "members": ["ACTIVE", "INACTIVE", "UNKNOWN"],
+          "members": [
+            "ACTIVE",
+            "INACTIVE",
+            "UNKNOWN"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -11611,7 +12844,9 @@
           "status": "unsupported"
         },
         "CastChannel": {
-          "members": ["add"],
+          "members": [
+            "add"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -11641,7 +12876,12 @@
           "status": "partial"
         },
         "CastState": {
-          "members": ["CONNECTED", "CONNECTING", "NOT_CONNECTED", "NO_DEVICES_AVAILABLE"],
+          "members": [
+            "CONNECTED",
+            "CONNECTING",
+            "NOT_CONNECTED",
+            "NO_DEVICES_AVAILABLE"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -11671,25 +12911,47 @@
           "status": "partial"
         },
         "MediaHlsSegmentFormat": {
-          "members": ["AAC", "AC3", "E_AC3", "FMP4", "MP3", "TS", "TS_AAC"],
+          "members": [
+            "AAC",
+            "AC3",
+            "E_AC3",
+            "FMP4",
+            "MP3",
+            "TS",
+            "TS_AAC"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "MediaHlsVideoSegmentFormat": {
-          "members": ["FMP4", "MPEG2_TS"],
+          "members": [
+            "FMP4",
+            "MPEG2_TS"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "MediaPlayerIdleReason": {
-          "members": ["CANCELLED", "ERROR", "FINISHED", "INTERRUPTED"],
+          "members": [
+            "CANCELLED",
+            "ERROR",
+            "FINISHED",
+            "INTERRUPTED"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "MediaPlayerState": {
-          "members": ["BUFFERING", "IDLE", "LOADING", "PAUSED", "PLAYING"],
+          "members": [
+            "BUFFERING",
+            "IDLE",
+            "LOADING",
+            "PAUSED",
+            "PLAYING"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -11711,19 +12973,35 @@
           "status": "supported"
         },
         "MediaRepeatMode": {
-          "members": ["ALL", "ALL_AND_SHUFFLE", "OFF", "SINGLE"],
+          "members": [
+            "ALL",
+            "ALL_AND_SHUFFLE",
+            "OFF",
+            "SINGLE"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "MediaStreamType": {
-          "members": ["BUFFERED", "LIVE", "OTHER"],
+          "members": [
+            "BUFFERED",
+            "LIVE",
+            "OTHER"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "PlayServicesState": {
-          "members": ["DISABLED", "INVALID", "MISSING", "SUCCESS", "UPDATE_REQUIRED", "UPDATING"],
+          "members": [
+            "DISABLED",
+            "INVALID",
+            "MISSING",
+            "SUCCESS",
+            "UPDATE_REQUIRED",
+            "UPDATING"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -11741,7 +13019,11 @@
           "status": "partial"
         },
         "StandbyState": {
-          "members": ["ACTIVE", "INACTIVE", "UNKNOWN"],
+          "members": [
+            "ACTIVE",
+            "INACTIVE",
+            "UNKNOWN"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -11801,7 +13083,9 @@
       "source": "src/interop/youtubeIframe.ts",
       "version": "2.4.1",
       "limitations": "Roku has no web view for YouTube's player: it never becomes ready.",
-      "contracts": ["react-native-youtube-iframe-subset"],
+      "contracts": [
+        "react-native-youtube-iframe-subset"
+      ],
       "device": "pending",
       "exports": {
         "default": {
@@ -11817,13 +13101,25 @@
           "status": "supported"
         },
         "PLAYER_ERRORS": {
-          "members": ["EMBED_NOT_ALLOWED", "HTML5_ERROR", "INVALID_PARAMETER", "VIDEO_NOT_FOUND"],
+          "members": [
+            "EMBED_NOT_ALLOWED",
+            "HTML5_ERROR",
+            "INVALID_PARAMETER",
+            "VIDEO_NOT_FOUND"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
         "PLAYER_STATES": {
-          "members": ["BUFFERING", "ENDED", "PAUSED", "PLAYING", "UNSTARTED", "VIDEO_CUED"],
+          "members": [
+            "BUFFERING",
+            "ENDED",
+            "PAUSED",
+            "PLAYING",
+            "UNSTARTED",
+            "VIDEO_CUED"
+          ],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -11835,7 +13131,9 @@
       "source": "src/interop/skia.ts",
       "version": "2.14.0",
       "limitations": "Roku has no Skia canvas: nothing is drawn.",
-      "contracts": ["shopify-react-native-skia-subset"],
+      "contracts": [
+        "shopify-react-native-skia-subset"
+      ],
       "device": "pending",
       "exports": {
         "add": {
@@ -11846,31 +13144,41 @@
         },
         "Atlas": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "BackdropBlur": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "BackdropFilter": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Blend": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "BlendColor": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -11912,18 +13220,27 @@
         },
         "Blur": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "BlurMask": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "BlurStyle": {
-          "members": ["Inner", "Normal", "Outer", "Solid"],
+          "members": [
+            "Inner",
+            "Normal",
+            "Outer",
+            "Solid"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -11942,13 +13259,17 @@
         },
         "Box": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "BoxShadow": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -11977,7 +13298,9 @@
         },
         "Circle": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -11988,50 +13311,67 @@
           "status": "supported"
         },
         "ClipOp": {
-          "members": ["Difference", "Intersect"],
+          "members": [
+            "Difference",
+            "Intersect"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "ColorMatrix": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "ColorShader": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "CornerPathEffect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "DashPathEffect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "DiffRect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "DiscretePathEffect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "DisplacementMap": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12043,91 +13383,129 @@
         },
         "Fill": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "FillType": {
-          "members": ["EvenOdd", "InverseEvenOdd", "InverseWinding", "Winding"],
+          "members": [
+            "EvenOdd",
+            "InverseEvenOdd",
+            "InverseWinding",
+            "Winding"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "FilterMode": {
-          "members": ["Linear", "Nearest"],
+          "members": [
+            "Linear",
+            "Nearest"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "FitBox": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "FontSlant": {
-          "members": ["Italic", "Oblique", "Upright"],
+          "members": [
+            "Italic",
+            "Oblique",
+            "Upright"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "FractalNoise": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Glyphs": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Group": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "HAS_REANIMATED_3": {
-          "members": ["valueOf"],
+          "members": [
+            "valueOf"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "HAS_REANIMATED_4": {
-          "members": ["valueOf"],
+          "members": [
+            "valueOf"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Image": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "ImageFilter": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "ImageFormat": {
-          "members": ["JPEG", "PNG", "WEBP"],
+          "members": [
+            "JPEG",
+            "PNG",
+            "WEBP"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "ImageShader": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "ImageSVG": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12139,31 +13517,41 @@
         },
         "Lerp": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Line": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Line2DPathEffect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "LinearGradient": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "LinearToSRGBGamma": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12175,7 +13563,9 @@
         },
         "LumaColorFilter": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12187,7 +13577,9 @@
         },
         "Mask": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12198,7 +13590,11 @@
           "status": "unsupported"
         },
         "MipmapMode": {
-          "members": ["Linear", "Nearest", "None"],
+          "members": [
+            "Linear",
+            "Nearest",
+            "None"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -12211,7 +13607,9 @@
         },
         "Morphology": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12223,73 +13621,102 @@
         },
         "Offset": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "OpacityMatrix": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Oval": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Paint": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "PaintStyle": {
-          "members": ["Fill", "Stroke"],
+          "members": [
+            "Fill",
+            "Stroke"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Paragraph": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Patch": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Path": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Path1DPathEffect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Path2DPathEffect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "PathOp": {
-          "members": ["Difference", "Intersect", "ReverseDifference", "Union", "XOR"],
+          "members": [
+            "Difference",
+            "Intersect",
+            "ReverseDifference",
+            "Union",
+            "XOR"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Picture": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12300,20 +13727,28 @@
           "status": "supported"
         },
         "PointMode": {
-          "members": ["Lines", "Points", "Polygon"],
+          "members": [
+            "Lines",
+            "Points",
+            "Polygon"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Points": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "RadialGradient": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12338,13 +13773,17 @@
         },
         "Rect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "RoundedRect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12356,7 +13795,9 @@
         },
         "RuntimeShader": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12368,7 +13809,9 @@
         },
         "Shader": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12380,7 +13823,9 @@
         },
         "Shadow": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12434,24 +13879,36 @@
         },
         "Skottie": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "SRGBToLinearGamma": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "StrokeCap": {
-          "members": ["Butt", "Round", "Square"],
+          "members": [
+            "Butt",
+            "Round",
+            "Square"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "StrokeJoin": {
-          "members": ["Bevel", "Miter", "Round"],
+          "members": [
+            "Bevel",
+            "Miter",
+            "Round"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -12464,48 +13921,73 @@
         },
         "SumPathEffect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "SweepGradient": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Text": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "TextAlign": {
-          "members": ["Center", "End", "Justify", "Left", "Right", "Start"],
+          "members": [
+            "Center",
+            "End",
+            "Justify",
+            "Left",
+            "Right",
+            "Start"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "TextBlob": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "TextDirection": {
-          "members": ["LTR", "RTL"],
+          "members": [
+            "LTR",
+            "RTL"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "TextPath": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "TileMode": {
-          "members": ["Clamp", "Decal", "Mirror", "Repeat"],
+          "members": [
+            "Clamp",
+            "Decal",
+            "Mirror",
+            "Repeat"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -12530,13 +14012,17 @@
         },
         "Turbulence": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "TwoPointConicalGradient": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12619,14 +14105,20 @@
           "status": "supported"
         },
         "VertexMode": {
-          "members": ["TriangleFan", "TriangleStrip", "Triangles"],
+          "members": [
+            "TriangleFan",
+            "TriangleStrip",
+            "Triangles"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Vertices": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         }
@@ -12637,12 +14129,16 @@
       "source": "src/interop/share.ts",
       "version": "12.3.1",
       "limitations": "Roku has no share sheet: nothing is shared.",
-      "contracts": ["react-native-share-subset"],
+      "contracts": [
+        "react-native-share-subset"
+      ],
       "device": "pending",
       "exports": {
         "Button": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12663,7 +14159,9 @@
         },
         "Overlay": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12680,13 +14178,17 @@
         },
         "ShareSheet": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
         "Sheet": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": true,
           "status": "unsupported"
         },
@@ -12722,7 +14224,9 @@
       "source": "src/react-native/pagerView.ts",
       "version": "10.0.3",
       "limitations": "Draws only the current page; no touch swiping, scroll offsets or overdrag; other pages are not mounted.",
-      "contracts": ["react-native-pager-view-subset"],
+      "contracts": [
+        "react-native-pager-view-subset"
+      ],
       "device": "pending",
       "exports": {
         "default": {
@@ -12744,7 +14248,9 @@
       "source": "src/services/expoModulesCore.ts",
       "version": "58.2.0",
       "limitations": "Bounded adapter contract: the JavaScript half of Expo's native module system. requireNativeModule gives the module's answer for a platform without the feature (see docs/compatibility.md), requireNativeView draws its children, and requireOptionalNativeModule is null except for modules react-native-roku answers.",
-      "contracts": ["expo-modules-core-subset"],
+      "contracts": [
+        "expo-modules-core-subset"
+      ],
       "device": "pending",
       "exports": {
         "CodedError": {
@@ -12808,7 +14314,11 @@
           "status": "partial"
         },
         "PermissionStatus": {
-          "members": ["DENIED", "GRANTED", "UNDETERMINED"],
+          "members": [
+            "DENIED",
+            "GRANTED",
+            "UNDETERMINED"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -12894,7 +14404,11 @@
           "status": "partial"
         },
         "uuid": {
-          "members": ["namespace", "v4", "v5"],
+          "members": [
+            "namespace",
+            "v4",
+            "v5"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -12906,7 +14420,9 @@
       "source": "src/services/expoDevtools.ts",
       "version": "58.1.0",
       "limitations": "The dev tools plugin client is never connected: messages are dropped and listeners never called.",
-      "contracts": ["expo-modules-core-subset"],
+      "contracts": [
+        "expo-modules-core-subset"
+      ],
       "device": "pending",
       "exports": {
         "cleanupDevToolsPluginInstances": {
@@ -12958,7 +14474,9 @@
       "source": "src/services/expoInstallGlobal.ts",
       "version": "58.1.0",
       "limitations": "Defines a lazy global; nothing else.",
-      "contracts": ["expo-modules-core-subset"],
+      "contracts": [
+        "expo-modules-core-subset"
+      ],
       "device": "pending",
       "exports": {
         "installGlobal": {
@@ -12974,7 +14492,9 @@
       "source": "src/navigation/expoRouterGlobalState.ts",
       "version": "57.0.12",
       "limitations": "Names the route from a React Navigation state; only @sentry/react-native reads it, and it reads it only after finding useNavigationContainerRef, which this router does not export.",
-      "contracts": ["expo-modules-core-subset"],
+      "contracts": [
+        "expo-modules-core-subset"
+      ],
       "device": "pending",
       "exports": {
         "getRouteInfoFromState": {
@@ -13005,7 +14525,9 @@
       "source": "src/navigation/expoRouterGlobalState.ts",
       "version": "57.0.12",
       "limitations": "An event bus that never emits: this router dispatches no actions through Expo Router's bus.",
-      "contracts": ["expo-modules-core-subset"],
+      "contracts": [
+        "expo-modules-core-subset"
+      ],
       "device": "pending",
       "exports": {
         "getRouteInfoFromState": {
@@ -13036,7 +14558,9 @@
       "source": "src/services/getRandomValues.ts",
       "version": "2.1.0",
       "limitations": "Importing installs crypto.getRandomValues and crypto.randomUUID from the device's secure random bytes (OpenSSL RAND_bytes on the device) and never falls back to Math.random.",
-      "contracts": ["react-native-get-random-values-subset"],
+      "contracts": [
+        "react-native-get-random-values-subset"
+      ],
       "device": "pending",
       "exports": {
         "getRandomValues": {
@@ -13058,7 +14582,9 @@
       "source": "src/services/mmkv.ts",
       "version": "4.3.2",
       "limitations": "Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and encryptionKey is accepted but values are plain text. Version 3's MMKV class and version 4's createMMKV both work.",
-      "contracts": ["react-native-mmkv-subset"],
+      "contracts": [
+        "react-native-mmkv-subset"
+      ],
       "device": "pending",
       "exports": {
         "createMMKV": {
@@ -13146,7 +14672,9 @@
       "source": "src/navigation/expoRouterReactNavigation.ts",
       "version": "57.0.12",
       "limitations": "The hooks (useNavigation, useRoute, useNavigationState, useIsFocused, useFocusEffect), themes, link helpers, action creators and a few elements answer from this package's router. There is no React Navigation behind it: createNavigatorFactory, BaseNavigationContainer, createStaticNavigation and the navigators' own helpers are not provided, NavigationContainer and NavigationIndependentTree draw their children, and navigation.dispatch carries out back, pop, pop to top, jump to and path-based actions only. useScrollToTop does nothing.",
-      "contracts": ["expo-router-subpaths-subset"],
+      "contracts": [
+        "expo-router-subpaths-subset"
+      ],
       "device": "pending",
       "exports": {
         "Background": {
@@ -13156,7 +14684,12 @@
           "status": "partial"
         },
         "CommonActions": {
-          "members": ["goBack", "navigate", "reset", "setParams"],
+          "members": [
+            "goBack",
+            "navigate",
+            "reset",
+            "setParams"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -13168,32 +14701,49 @@
           "status": "partial"
         },
         "DarkTheme": {
-          "members": ["colors", "dark", "fonts"],
+          "members": [
+            "colors",
+            "dark",
+            "fonts"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "DefaultTheme": {
-          "members": ["colors", "dark", "fonts"],
+          "members": [
+            "colors",
+            "dark",
+            "fonts"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "Link": {
           "members": [],
-          "props": ["children", "href", "params", "screen"],
+          "props": [
+            "children",
+            "href",
+            "params",
+            "screen"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "NavigationContainer": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "NavigationIndependentTree": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children"
+          ],
           "openProps": false,
           "status": "partial"
         },
@@ -13266,13 +14816,21 @@
           "status": "partial"
         },
         "StackActions": {
-          "members": ["pop", "popTo", "popToTop", "push", "replace"],
+          "members": [
+            "pop",
+            "popTo",
+            "popToTop",
+            "push",
+            "replace"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "TabActions": {
-          "members": ["jumpTo"],
+          "members": [
+            "jumpTo"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -13285,7 +14843,10 @@
         },
         "ThemeProvider": {
           "members": [],
-          "props": ["children", "value"],
+          "props": [
+            "children",
+            "value"
+          ],
           "openProps": false,
           "status": "partial"
         },
@@ -13392,29 +14953,49 @@
       "source": "src/navigation/expoRouterNativeTabs.ts",
       "version": "57.0.12",
       "limitations": "NativeTabs draws this package's Tabs: a trigger gives its route, Label text, an Icon given as src (an image source or a VectorIcon) and a Badge. Icons given only as sf, xcasset, drawable or md draw nothing, and options that change the platform's own tab bar (blurEffect, minimizeBehavior, indicatorColor and others) are ignored; each kind warns once in development. Routes with no trigger still get a tab, and BottomAccessory draws nothing.",
-      "contracts": ["expo-router-subpaths-subset"],
+      "contracts": [
+        "expo-router-subpaths-subset"
+      ],
       "device": "pending",
       "exports": {
         "Badge": {
           "members": [],
-          "props": ["children", "hidden", "selectedBackgroundColor"],
+          "props": [
+            "children",
+            "hidden",
+            "selectedBackgroundColor"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "Icon": {
           "members": [],
-          "props": ["drawable", "md", "selectedColor", "sf", "src", "xcasset"],
+          "props": [
+            "drawable",
+            "md",
+            "selectedColor",
+            "sf",
+            "src",
+            "xcasset"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "Label": {
           "members": [],
-          "props": ["children", "hidden", "selectedStyle"],
+          "props": [
+            "children",
+            "hidden",
+            "selectedStyle"
+          ],
           "openProps": false,
           "status": "partial"
         },
         "NativeTabs": {
-          "members": ["BottomAccessory", "Trigger"],
+          "members": [
+            "BottomAccessory",
+            "Trigger"
+          ],
           "props": [
             "backBehavior",
             "backgroundColor",
@@ -13427,14 +15008,28 @@
           "status": "partial"
         },
         "NativeTabTrigger": {
-          "members": ["Badge", "Icon", "Label", "VectorIcon"],
-          "props": ["children", "hidden", "name"],
+          "members": [
+            "Badge",
+            "Icon",
+            "Label",
+            "VectorIcon"
+          ],
+          "props": [
+            "children",
+            "hidden",
+            "name"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "VectorIcon": {
           "members": [],
-          "props": ["color", "family", "name", "size"],
+          "props": [
+            "color",
+            "family",
+            "name",
+            "size"
+          ],
           "openProps": false,
           "status": "partial"
         }
@@ -13445,7 +15040,9 @@
       "source": "src/react-native/keyEvent.ts",
       "version": "0.3.2",
       "limitations": "Key events are made from the Roku remote: up, down, left, right, Select, Back, play/pause, rewind, fast forward and Options (as Menu) with Android key codes. A first press goes to onKeyDown and each repeat to onKeyMultiple; the remote has no character keys, so pressedKey is Android's empty character. One listener per kind; a listener never consumes a key.",
-      "contracts": ["react-native-keyevent-subset"],
+      "contracts": [
+        "react-native-keyevent-subset"
+      ],
       "device": "pending",
       "exports": {
         "default": {
@@ -13521,7 +15118,9 @@
       "source": "src/react-native/gestureHandlerSwipeable.ts",
       "version": "3.5.0",
       "limitations": "A remote cannot swipe: the row draws its children and no action panels, and close, openLeft, openRight and reset do nothing. One development warning.",
-      "contracts": ["react-native-gesture-handler-swipeable-subset"],
+      "contracts": [
+        "react-native-gesture-handler-swipeable-subset"
+      ],
       "device": "pending",
       "exports": {
         "default": {
@@ -13532,18 +15131,27 @@
         },
         "ReanimatedSwipeable": {
           "members": [],
-          "props": ["key", "ref"],
+          "props": [
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Swipeable": {
           "members": [],
-          "props": ["key", "ref"],
+          "props": [
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "SwipeDirection": {
-          "members": ["LEFT", "RIGHT"],
+          "members": [
+            "LEFT",
+            "RIGHT"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -13555,7 +15163,9 @@
       "source": "src/react-native/gestureHandlerSwipeable.ts",
       "version": "3.5.0",
       "limitations": "The older Swipeable of react-native-gesture-handler: the same row as ReanimatedSwipeable, with no swipe.",
-      "contracts": ["react-native-gesture-handler-swipeable-subset"],
+      "contracts": [
+        "react-native-gesture-handler-swipeable-subset"
+      ],
       "device": "pending",
       "exports": {
         "default": {
@@ -13566,18 +15176,27 @@
         },
         "ReanimatedSwipeable": {
           "members": [],
-          "props": ["key", "ref"],
+          "props": [
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "Swipeable": {
           "members": [],
-          "props": ["key", "ref"],
+          "props": [
+            "key",
+            "ref"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "SwipeDirection": {
-          "members": ["LEFT", "RIGHT"],
+          "members": [
+            "LEFT",
+            "RIGHT"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -13589,7 +15208,9 @@
       "source": "src/interop/nitroModules.ts",
       "version": "0.37.2",
       "limitations": "No Nitro runtime exists on Roku: hybrid objects are stand-ins whose methods do nothing, and those that do cryptography or hold secrets throw when called.",
-      "contracts": ["react-native-nitro-modules-subset"],
+      "contracts": [
+        "react-native-nitro-modules-subset"
+      ],
       "device": "pending",
       "exports": {
         "callback": {
@@ -13631,42 +15252,68 @@
       "source": "src/vector/svgCss.ts",
       "version": "15.16.2",
       "limitations": "Roku draws vector shapes from rasters made at build time, so an SVG document given as text or by address is not drawn: an empty view of the given size, with one warning.",
-      "contracts": ["react-native-svg-css-subset"],
+      "contracts": [
+        "react-native-svg-css-subset"
+      ],
       "device": "pending",
       "exports": {
         "LocalSvg": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "SvgCss": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "SvgCssUri": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "SvgUri": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "SvgXml": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         },
         "WithLocalSvg": {
           "members": [],
-          "props": ["height", "style", "width"],
+          "props": [
+            "height",
+            "style",
+            "width"
+          ],
           "openProps": true,
           "status": "partial"
         }
@@ -13789,7 +15436,9 @@
     },
     "settings-typing": {
       "summary": "In the settings modal, Select on the TextInput opens Roku's keyboard dialog; Backspace removes \"Guest\", literal keys type \"Ana\", OK enters it, onChangeText updates the screen, and focus returns to the field and then to the control that opened the modal.",
-      "evidence": ["benchmarks/navigation/results/2026-11-29-typing/README.md"],
+      "evidence": [
+        "benchmarks/navigation/results/2026-11-29-typing/README.md"
+      ],
       "device": {
         "model": "Roku Ultra 4850X",
         "firmware": "16.0.4",
@@ -13798,7 +15447,9 @@
     },
     "stack-focus": {
       "summary": "Three screens of 4 × 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
-      "evidence": ["benchmarks/navigation/results/2026-11-29-stack-focus/README.md"],
+      "evidence": [
+        "benchmarks/navigation/results/2026-11-29-stack-focus/README.md"
+      ],
       "device": {
         "model": "Roku Ultra 4850X",
         "firmware": "16.0.4",

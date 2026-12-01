@@ -39,14 +39,62 @@
           ],
           "seed": "registry"
         },
-        "announceForAccessibilityWithOptions": { "status": "unclassified", "tests": [] },
-        "getRecommendedTimeoutMillis": { "status": "unclassified", "tests": [] },
-        "isAccessibilityServiceEnabled": { "status": "unclassified", "tests": [] },
-        "isBoldTextEnabled": { "status": "unclassified", "tests": [] },
-        "isDarkerSystemColorsEnabled": { "status": "unclassified", "tests": [] },
-        "isGrayscaleEnabled": { "status": "unclassified", "tests": [] },
-        "isHighTextContrastEnabled": { "status": "unclassified", "tests": [] },
-        "isInvertColorsEnabled": { "status": "unclassified", "tests": [] },
+        "announceForAccessibilityWithOptions": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "Forwards queue to the mounted Audio Guide. Announcement priority is the native default."
+          ]
+        },
+        "getRecommendedTimeoutMillis": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "The channel has no accessibility timeout multiplier and preserves the input milliseconds."
+          ]
+        },
+        "isAccessibilityServiceEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "Reports the supplied screen-reader setting. Roku has no Android service registry."
+          ]
+        },
+        "isBoldTextEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "The platform-specific preference is unavailable to channels. Resolves false with a development diagnostic."
+          ]
+        },
+        "isDarkerSystemColorsEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "The platform-specific preference is unavailable to channels. Resolves false with a development diagnostic."
+          ]
+        },
+        "isGrayscaleEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "The platform-specific preference is unavailable to channels. Resolves false with a development diagnostic."
+          ]
+        },
+        "isHighTextContrastEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "The platform-specific preference is unavailable to channels. Resolves false with a development diagnostic."
+          ]
+        },
+        "isInvertColorsEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "The platform-specific preference is unavailable to channels. Resolves false with a development diagnostic."
+          ]
+        },
         "isReduceMotionEnabled": {
           "status": "partial",
           "tests": [],
@@ -55,7 +103,13 @@
           ],
           "seed": "registry"
         },
-        "isReduceTransparencyEnabled": { "status": "unclassified", "tests": [] },
+        "isReduceTransparencyEnabled": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "The platform-specific preference is unavailable to channels. Resolves false with a development diagnostic."
+          ]
+        },
         "isScreenReaderEnabled": {
           "status": "partial",
           "tests": [],
@@ -64,7 +118,13 @@
           ],
           "seed": "registry"
         },
-        "prefersCrossFadeTransitions": { "status": "unclassified", "tests": [] },
+        "prefersCrossFadeTransitions": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "The platform-specific preference is unavailable to channels. Resolves false with a development diagnostic."
+          ]
+        },
         "sendAccessibilityEvent": {
           "status": "partial",
           "tests": [],
@@ -1035,7 +1095,15 @@
           ]
         }
       },
-      "instanceMembers": { "requestTVFocus": { "status": "unclassified", "tests": [] } }
+      "instanceMembers": {
+        "requestTVFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Submits a request for the mounted native view. Native focus eligibility and acknowledgment remain host-owned."
+          ]
+        }
+      }
     },
     "Alert": {
       "status": "partial",
@@ -1053,7 +1121,13 @@
           ],
           "seed": "registry"
         },
-        "prompt": { "status": "unclassified", "tests": [] }
+        "prompt": {
+          "status": "no-op",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "The iOS text prompt has no Roku presentation. The response callback stays pending and is never invoked."
+          ]
+        }
       }
     },
     "Animated": {
@@ -1076,8 +1150,20 @@
             "Four-channel color with setValue, listeners, stopAnimation, resetAnimation, timing and spring. setOffset, flattenOffset, extractOffset and decay are not supported."
           ]
         },
-        "Event": { "status": "unclassified", "tests": [] },
-        "FlatList": { "status": "unclassified", "tests": [] },
+        "Event": {
+          "status": "partial",
+          "tests": ["src/animation/legacyAnimated.test.ts"],
+          "limitations": [
+            "Maps JavaScript event values and listeners. Native driven attachments are unavailable."
+          ]
+        },
+        "FlatList": {
+          "status": "partial",
+          "tests": ["src/animation/legacyAnimated.test.ts"],
+          "limitations": [
+            "Animated props use the JS driver on the Roku list and section-list wrappers."
+          ]
+        },
         "Image": {
           "status": "partial",
           "tests": [],
@@ -1086,8 +1172,20 @@
           ],
           "seed": "registry"
         },
-        "Interpolation": { "status": "unclassified", "tests": [] },
-        "Node": { "status": "unclassified", "tests": [] },
+        "Interpolation": {
+          "status": "partial",
+          "tests": ["src/animation/legacyAnimated.test.ts"],
+          "limitations": [
+            "Exposes the renderer’s JavaScript node and interpolation classes. There is no native animation node graph."
+          ]
+        },
+        "Node": {
+          "status": "partial",
+          "tests": ["src/animation/legacyAnimated.test.ts"],
+          "limitations": [
+            "Exposes the renderer’s JavaScript node and interpolation classes. There is no native animation node graph."
+          ]
+        },
         "ScrollView": {
           "status": "partial",
           "tests": [],
@@ -1096,7 +1194,13 @@
           ],
           "seed": "registry"
         },
-        "SectionList": { "status": "unclassified", "tests": [] },
+        "SectionList": {
+          "status": "partial",
+          "tests": ["src/animation/legacyAnimated.test.ts"],
+          "limitations": [
+            "Animated props use the JS driver on the Roku list and section-list wrappers."
+          ]
+        },
         "Text": {
           "status": "partial",
           "tests": [],
@@ -1168,7 +1272,7 @@
           ],
           "seed": "registry"
         },
-        "diffClamp": { "status": "unclassified", "tests": [] },
+        "diffClamp": { "status": "supported", "tests": ["src/animation/legacyAnimated.test.ts"] },
         "divide": {
           "status": "partial",
           "tests": [],
@@ -1185,7 +1289,7 @@
           ],
           "seed": "registry"
         },
-        "forkEvent": { "status": "unclassified", "tests": [] },
+        "forkEvent": { "status": "supported", "tests": ["src/animation/legacyAnimated.test.ts"] },
         "loop": {
           "status": "partial",
           "tests": [],
@@ -1194,7 +1298,7 @@
           ],
           "seed": "registry"
         },
-        "modulo": { "status": "unclassified", "tests": [] },
+        "modulo": { "status": "supported", "tests": ["src/animation/legacyAnimated.test.ts"] },
         "multiply": {
           "status": "partial",
           "tests": [],
@@ -1251,7 +1355,7 @@
           ],
           "seed": "registry"
         },
-        "unforkEvent": { "status": "unclassified", "tests": [] }
+        "unforkEvent": { "status": "supported", "tests": ["src/animation/legacyAnimated.test.ts"] }
       }
     },
     "AppRegistry": {
@@ -1262,7 +1366,13 @@
       ],
       "seed": "registry",
       "members": {
-        "cancelHeadlessTask": { "status": "unclassified", "tests": [] },
+        "cancelHeadlessTask": {
+          "status": "no-op",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": [
+            "Roku has no Android background-task scheduler. Registration and cancellation leave providers idle."
+          ]
+        },
         "getAppKeys": {
           "status": "partial",
           "tests": [],
@@ -1271,7 +1381,10 @@
           ],
           "seed": "registry"
         },
-        "getRegistry": { "status": "unclassified", "tests": [] },
+        "getRegistry": {
+          "status": "supported",
+          "tests": ["src/application/AppRegistry.members.test.ts"]
+        },
         "getRunnable": {
           "status": "partial",
           "tests": [],
@@ -1280,9 +1393,21 @@
           ],
           "seed": "registry"
         },
-        "getSectionKeys": { "status": "unclassified", "tests": [] },
-        "getSections": { "status": "unclassified", "tests": [] },
-        "registerCancellableHeadlessTask": { "status": "unclassified", "tests": [] },
+        "getSectionKeys": {
+          "status": "supported",
+          "tests": ["src/application/AppRegistry.members.test.ts"]
+        },
+        "getSections": {
+          "status": "supported",
+          "tests": ["src/application/AppRegistry.members.test.ts"]
+        },
+        "registerCancellableHeadlessTask": {
+          "status": "no-op",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": [
+            "Roku has no Android background-task scheduler. Registration and cancellation leave providers idle."
+          ]
+        },
         "registerComponent": {
           "status": "partial",
           "tests": [],
@@ -1291,17 +1416,73 @@
           ],
           "seed": "registry"
         },
-        "registerConfig": { "status": "unclassified", "tests": [] },
-        "registerHeadlessTask": { "status": "unclassified", "tests": [] },
-        "registerRunnable": { "status": "unclassified", "tests": [] },
-        "registerSection": { "status": "unclassified", "tests": [] },
-        "runApplication": { "status": "unclassified", "tests": [] },
-        "setComponentProviderInstrumentationHook": { "status": "unclassified", "tests": [] },
-        "setRootViewStyleProvider": { "status": "unclassified", "tests": [] },
-        "setSurfaceProps": { "status": "unclassified", "tests": [] },
-        "setWrapperComponentProvider": { "status": "unclassified", "tests": [] },
-        "startHeadlessTask": { "status": "unclassified", "tests": [] },
-        "unmountApplicationComponentAtRootTag": { "status": "unclassified", "tests": [] }
+        "registerConfig": {
+          "status": "supported",
+          "tests": ["src/application/AppRegistry.members.test.ts"]
+        },
+        "registerHeadlessTask": {
+          "status": "no-op",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": [
+            "Roku has no Android background-task scheduler. Registration and cancellation leave providers idle."
+          ]
+        },
+        "registerRunnable": {
+          "status": "supported",
+          "tests": ["src/application/AppRegistry.members.test.ts"]
+        },
+        "registerSection": {
+          "status": "supported",
+          "tests": ["src/application/AppRegistry.members.test.ts"]
+        },
+        "runApplication": {
+          "status": "partial",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": [
+            "Registered JS runnables receive parameters and display mode. Registered components mount via the Roku host."
+          ]
+        },
+        "setComponentProviderInstrumentationHook": {
+          "status": "partial",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": [
+            "Receives the real component provider during mounting. A native performance logger is unavailable."
+          ]
+        },
+        "setRootViewStyleProvider": {
+          "status": "no-op",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": ["The host owns the root viewport. Applications can style the outer View."]
+        },
+        "setSurfaceProps": {
+          "status": "unsupported",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": [
+            "Only the owning mounted Roku root can change or retire a component surface."
+          ],
+          "error": "C01_APP_REGISTRY"
+        },
+        "setWrapperComponentProvider": {
+          "status": "partial",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": [
+            "The mounted wrapper receives the initial props. Android root-tag and display-mode parameters are unavailable."
+          ]
+        },
+        "startHeadlessTask": {
+          "status": "unsupported",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": ["Roku has no headless task execution host."],
+          "error": "C01_APP_REGISTRY"
+        },
+        "unmountApplicationComponentAtRootTag": {
+          "status": "unsupported",
+          "tests": ["src/application/AppRegistry.members.test.ts"],
+          "limitations": [
+            "Only the owning mounted Roku root can change or retire a component surface."
+          ],
+          "error": "C01_APP_REGISTRY"
+        }
       }
     },
     "AppState": {
@@ -1328,7 +1509,10 @@
           ],
           "seed": "registry"
         },
-        "isAvailable": { "status": "unclassified", "tests": [] }
+        "isAvailable": {
+          "status": "supported",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"]
+        }
       }
     },
     "Appearance": {
@@ -1753,7 +1937,11 @@
           ],
           "seed": "registry"
         },
-        "set": { "status": "unclassified", "tests": [] }
+        "set": {
+          "status": "no-op",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": ["Only the mounted host determines viewport size."]
+        }
       }
     },
     "DrawerLayoutAndroid": {
@@ -4609,18 +4797,87 @@
         }
       },
       "instanceMembers": {
-        "componentDidUpdate": { "status": "unclassified", "tests": [] },
-        "flashScrollIndicators": { "status": "unclassified", "tests": [] },
-        "getNativeScrollRef": { "status": "unclassified", "tests": [] },
-        "getScrollResponder": { "status": "unclassified", "tests": [] },
-        "getScrollableNode": { "status": "unclassified", "tests": [] },
-        "recordInteraction": { "status": "unclassified", "tests": [] },
-        "render": { "status": "unclassified", "tests": [] },
-        "scrollToEnd": { "status": "unclassified", "tests": [] },
-        "scrollToIndex": { "status": "unclassified", "tests": [] },
-        "scrollToItem": { "status": "unclassified", "tests": [] },
-        "scrollToOffset": { "status": "unclassified", "tests": [] },
-        "setNativeProps": { "status": "unclassified", "tests": [] }
+        "componentDidUpdate": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "flashScrollIndicators": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "getNativeScrollRef": {
+          "status": "supported",
+          "tests": ["src/react-native/memberRefs.test.ts"]
+        },
+        "getScrollResponder": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "getScrollableNode": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "recordInteraction": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "render": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "scrollToEnd": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Scrolls the renderer’s measured collection. Unmeasured targets use onScrollToIndexFailed or require getItemLayout."
+          ]
+        },
+        "scrollToIndex": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Scrolls the renderer’s measured collection. Unmeasured targets use onScrollToIndexFailed or require getItemLayout."
+          ]
+        },
+        "scrollToItem": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Scrolls the renderer’s measured collection. Unmeasured targets use onScrollToIndexFailed or require getItemLayout."
+          ]
+        },
+        "scrollToOffset": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Scrolls the renderer’s measured collection. Unmeasured targets use onScrollToIndexFailed or require getItemLayout."
+          ]
+        },
+        "setNativeProps": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Forwards supported native prop writes to the mounted view or outer scroll host."
+          ]
+        }
       }
     },
     "I18nManager": {
@@ -5781,7 +6038,15 @@
           "seed": "registry"
         }
       },
-      "instanceMembers": { "requestTVFocus": { "status": "unclassified", "tests": [] } }
+      "instanceMembers": {
+        "requestTVFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Submits a request for the mounted native view. Native focus eligibility and acknowledgment remain host-owned."
+          ]
+        }
+      }
     },
     "ImageBackground": {
       "status": "partial",
@@ -6843,9 +7108,27 @@
         }
       },
       "instanceMembers": {
-        "render": { "status": "unclassified", "tests": [] },
-        "requestTVFocus": { "status": "unclassified", "tests": [] },
-        "setNativeProps": { "status": "unclassified", "tests": [] }
+        "render": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "requestTVFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Submits a request for the mounted native view. Native focus eligibility and acknowledgment remain host-owned."
+          ]
+        },
+        "setNativeProps": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Forwards supported native prop writes to the mounted view or outer scroll host."
+          ]
+        }
       }
     },
     "InputAccessoryView": {
@@ -6893,8 +7176,14 @@
       ],
       "seed": "registry",
       "members": {
-        "Events": { "status": "unclassified", "tests": [] },
-        "addListener": { "status": "unclassified", "tests": [] },
+        "Events": {
+          "status": "supported",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"]
+        },
+        "addListener": {
+          "status": "supported",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"]
+        },
         "clearInteractionHandle": {
           "status": "partial",
           "tests": [],
@@ -6919,7 +7208,10 @@
           ],
           "seed": "registry"
         },
-        "setDeadline": { "status": "unclassified", "tests": [] }
+        "setDeadline": {
+          "status": "supported",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"]
+        }
       }
     },
     "Keyboard": {
@@ -7903,11 +8195,41 @@
         }
       },
       "instanceMembers": {
-        "componentDidMount": { "status": "unclassified", "tests": [] },
-        "componentDidUpdate": { "status": "unclassified", "tests": [] },
-        "componentWillUnmount": { "status": "unclassified", "tests": [] },
-        "render": { "status": "unclassified", "tests": [] },
-        "viewRef": { "status": "unclassified", "tests": [] }
+        "componentDidMount": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "componentDidUpdate": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "componentWillUnmount": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "render": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "viewRef": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The exposed viewRef.current is the actual outer view; the keyboard remains a separate dialog."
+          ]
+        }
       }
     },
     "LayoutAnimation": {
@@ -7984,7 +8306,13 @@
           ],
           "seed": "registry"
         },
-        "addListener": { "status": "unclassified", "tests": [] },
+        "addListener": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "Supports explicit JavaScript URL events and subscription cleanup. The channel receives no OS URL event stream."
+          ]
+        },
         "canOpenURL": {
           "status": "partial",
           "tests": [],
@@ -7993,7 +8321,13 @@
           ],
           "seed": "registry"
         },
-        "emit": { "status": "unclassified", "tests": [] },
+        "emit": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "Supports explicit JavaScript URL events and subscription cleanup. The channel receives no OS URL event stream."
+          ]
+        },
         "getInitialURL": {
           "status": "partial",
           "tests": [],
@@ -8002,7 +8336,13 @@
           ],
           "seed": "registry"
         },
-        "listenerCount": { "status": "unclassified", "tests": [] },
+        "listenerCount": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "Supports explicit JavaScript URL events and subscription cleanup. The channel receives no OS URL event stream."
+          ]
+        },
         "openSettings": {
           "status": "partial",
           "tests": [],
@@ -8019,8 +8359,19 @@
           ],
           "seed": "registry"
         },
-        "removeAllListeners": { "status": "unclassified", "tests": [] },
-        "sendIntent": { "status": "unclassified", "tests": [] }
+        "removeAllListeners": {
+          "status": "partial",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "Supports explicit JavaScript URL events and subscription cleanup. The channel receives no OS URL event stream."
+          ]
+        },
+        "sendIntent": {
+          "status": "unsupported",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": ["Roku has no Android intent destination."],
+          "error": "C09_EXTERNAL_URL"
+        }
       }
     },
     "LogBox": {
@@ -8031,10 +8382,26 @@
       ],
       "seed": "registry",
       "members": {
-        "addConsoleLog": { "status": "unclassified", "tests": [] },
-        "addException": { "status": "unclassified", "tests": [] },
-        "addLog": { "status": "unclassified", "tests": [] },
-        "clearAllLogs": { "status": "unclassified", "tests": [] },
+        "addConsoleLog": {
+          "status": "no-op",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": ["Roku has no LogBox overlay or overlay log store."]
+        },
+        "addException": {
+          "status": "no-op",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": ["Roku has no LogBox overlay or overlay log store."]
+        },
+        "addLog": {
+          "status": "no-op",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": ["Roku has no LogBox overlay or overlay log store."]
+        },
+        "clearAllLogs": {
+          "status": "no-op",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": ["Roku has no LogBox overlay or overlay log store."]
+        },
         "ignoreAllLogs": {
           "status": "partial",
           "tests": [],
@@ -8059,7 +8426,10 @@
           ],
           "seed": "registry"
         },
-        "isInstalled": { "status": "unclassified", "tests": [] },
+        "isInstalled": {
+          "status": "supported",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"]
+        },
         "uninstall": {
           "status": "partial",
           "tests": [],
@@ -9316,7 +9686,11 @@
           ],
           "seed": "registry"
         },
-        "startDetecting": { "status": "unclassified", "tests": [] }
+        "startDetecting": {
+          "status": "no-op",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": ["The mounted logical viewport supplies a fixed scale without detection."]
+        }
       }
     },
     "Platform": {
@@ -9351,7 +9725,10 @@
           ],
           "seed": "registry"
         },
-        "isDisableAnimations": { "status": "unclassified", "tests": [] },
+        "isDisableAnimations": {
+          "status": "supported",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"]
+        },
         "isTV": {
           "status": "partial",
           "tests": [],
@@ -13342,7 +13719,15 @@
           ]
         }
       },
-      "instanceMembers": { "requestTVFocus": { "status": "unclassified", "tests": [] } }
+      "instanceMembers": {
+        "requestTVFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Submits a request for the mounted native view. Native focus eligibility and acknowledgment remain host-owned."
+          ]
+        }
+      }
     },
     "ScrollView": {
       "status": "partial",
@@ -14713,7 +15098,9 @@
           ]
         }
       },
-      "members": { "Context": { "status": "unclassified", "tests": [] } }
+      "members": {
+        "Context": { "status": "supported", "tests": ["src/react-native/memberRefs.test.ts"] }
+      }
     },
     "SectionList": {
       "status": "partial",
@@ -16372,14 +16759,58 @@
         }
       },
       "instanceMembers": {
-        "flashScrollIndicators": { "status": "unclassified", "tests": [] },
-        "getScrollResponder": { "status": "unclassified", "tests": [] },
-        "getScrollableNode": { "status": "unclassified", "tests": [] },
-        "props": { "status": "unclassified", "tests": [] },
-        "recordInteraction": { "status": "unclassified", "tests": [] },
-        "render": { "status": "unclassified", "tests": [] },
-        "scrollToLocation": { "status": "unclassified", "tests": [] },
-        "setNativeProps": { "status": "unclassified", "tests": [] }
+        "flashScrollIndicators": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "getScrollResponder": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "getScrollableNode": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "props": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": ["The handle returns the latest React props, including updated sections."]
+        },
+        "recordInteraction": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "render": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "scrollToLocation": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": ["Resolves the section and item to a measured list row."]
+        },
+        "setNativeProps": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Forwards supported native prop writes to the mounted view or outer scroll host."
+          ]
+        }
       }
     },
     "Settings": {
@@ -16427,7 +16858,10 @@
       ],
       "seed": "registry",
       "members": {
-        "dismissedAction": { "status": "unclassified", "tests": [] },
+        "dismissedAction": {
+          "status": "supported",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"]
+        },
         "share": {
           "status": "partial",
           "tests": [],
@@ -16436,7 +16870,10 @@
           ],
           "seed": "registry"
         },
-        "sharedAction": { "status": "unclassified", "tests": [] }
+        "sharedAction": {
+          "status": "supported",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"]
+        }
       }
     },
     "StatusBar": {
@@ -16579,10 +17016,34 @@
         }
       },
       "instanceMembers": {
-        "componentDidMount": { "status": "unclassified", "tests": [] },
-        "componentDidUpdate": { "status": "unclassified", "tests": [] },
-        "componentWillUnmount": { "status": "unclassified", "tests": [] },
-        "render": { "status": "unclassified", "tests": [] }
+        "componentDidMount": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "componentDidUpdate": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "componentWillUnmount": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "render": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        }
       }
     },
     "StyleSheet": {
@@ -16633,7 +17094,13 @@
           ],
           "seed": "registry"
         },
-        "setStyleAttributePreprocessor": { "status": "unclassified", "tests": [] }
+        "setStyleAttributePreprocessor": {
+          "status": "no-op",
+          "tests": ["src/react-native/moduleMemberReview.test.ts"],
+          "limitations": [
+            "Roku applies its built-in style converters. Application callbacks do not override native property processing."
+          ]
+        }
       }
     },
     "Switch": {
@@ -17567,7 +18034,15 @@
           "seed": "registry"
         }
       },
-      "instanceMembers": { "requestTVFocus": { "status": "unclassified", "tests": [] } }
+      "instanceMembers": {
+        "requestTVFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Submits a request for the mounted native view. Native focus eligibility and acknowledgment remain host-owned."
+          ]
+        }
+      }
     },
     "Systrace": {
       "status": "no-op",
@@ -20188,7 +20663,15 @@
           ]
         }
       },
-      "instanceMembers": { "requestTVFocus": { "status": "unclassified", "tests": [] } }
+      "instanceMembers": {
+        "requestTVFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Submits a request for the mounted native view. Native focus eligibility and acknowledgment remain host-owned."
+          ]
+        }
+      }
     },
     "TextInput": {
       "status": "partial",
@@ -21567,7 +22050,15 @@
           "seed": "registry"
         }
       },
-      "instanceMembers": { "requestTVFocus": { "status": "unclassified", "tests": [] } }
+      "instanceMembers": {
+        "requestTVFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Submits a request for the mounted native view. Native focus eligibility and acknowledgment remain host-owned."
+          ]
+        }
+      }
     },
     "ToastAndroid": {
       "status": "no-op",
@@ -23666,10 +24157,31 @@
       ],
       "seed": "registry",
       "members": {
-        "blur": { "status": "unclassified", "tests": [] },
-        "clearJSResponder": { "status": "unclassified", "tests": [] },
-        "configureNextLayoutAnimation": { "status": "unclassified", "tests": [] },
-        "createView": { "status": "unclassified", "tests": [] },
+        "blur": {
+          "status": "no-op",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": ["A Roku focus transfer needs a destination."]
+        },
+        "clearJSResponder": {
+          "status": "no-op",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": ["Roku remote input has no touch responder."]
+        },
+        "configureNextLayoutAnimation": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Applies the layout immediately and invokes the completion callback asynchronously."
+          ]
+        },
+        "createView": {
+          "status": "unsupported",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Roku React owns the native tree. It cannot apply externally authored Fabric child mutations."
+          ],
+          "error": "C03_NATIVE_MANAGER"
+        },
         "dispatchViewManagerCommand": {
           "status": "partial",
           "tests": [],
@@ -23678,11 +24190,42 @@
           ],
           "seed": "registry"
         },
-        "findSubviewIn": { "status": "unclassified", "tests": [] },
-        "focus": { "status": "unclassified", "tests": [] },
-        "getConstants": { "status": "unclassified", "tests": [] },
-        "getConstantsForViewManager": { "status": "unclassified", "tests": [] },
-        "getDefaultEventTypes": { "status": "unclassified", "tests": [] },
+        "findSubviewIn": {
+          "status": "unsupported",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "A remote-driven SceneGraph has no native touch-hit result for the supplied point."
+          ],
+          "error": "C03_NATIVE_MANAGER"
+        },
+        "focus": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Operates on live numeric tags owned by this renderer and its committed SceneGraph geometry."
+          ]
+        },
+        "getConstants": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The Fabric registry is empty. These probes expose no view managers or native event constants."
+          ]
+        },
+        "getConstantsForViewManager": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The Fabric registry is empty. These probes expose no view managers or native event constants."
+          ]
+        },
+        "getDefaultEventTypes": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The Fabric registry is empty. These probes expose no view managers or native event constants."
+          ]
+        },
         "getViewManagerConfig": {
           "status": "partial",
           "tests": [],
@@ -23691,19 +24234,93 @@
           ],
           "seed": "registry"
         },
-        "hasViewManagerConfig": { "status": "unclassified", "tests": [] },
-        "lazilyLoadView": { "status": "unclassified", "tests": [] },
-        "manageChildren": { "status": "unclassified", "tests": [] },
-        "measure": { "status": "unclassified", "tests": [] },
-        "measureInWindow": { "status": "unclassified", "tests": [] },
-        "measureLayout": { "status": "unclassified", "tests": [] },
-        "measureLayoutRelativeToParent": { "status": "unclassified", "tests": [] },
-        "sendAccessibilityEvent": { "status": "unclassified", "tests": [] },
-        "setChildren": { "status": "unclassified", "tests": [] },
-        "setJSResponder": { "status": "unclassified", "tests": [] },
-        "setLayoutAnimationEnabledExperimental": { "status": "unclassified", "tests": [] },
-        "updateView": { "status": "unclassified", "tests": [] },
-        "viewIsDescendantOf": { "status": "unclassified", "tests": [] }
+        "hasViewManagerConfig": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The Fabric registry is empty. These probes expose no view managers or native event constants."
+          ]
+        },
+        "lazilyLoadView": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The Fabric registry is empty. These probes expose no view managers or native event constants."
+          ]
+        },
+        "manageChildren": {
+          "status": "unsupported",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Roku React owns the native tree. It cannot apply externally authored Fabric child mutations."
+          ],
+          "error": "C03_NATIVE_MANAGER"
+        },
+        "measure": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Operates on live numeric tags owned by this renderer and its committed SceneGraph geometry."
+          ]
+        },
+        "measureInWindow": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Operates on live numeric tags owned by this renderer and its committed SceneGraph geometry."
+          ]
+        },
+        "measureLayout": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Operates on live numeric tags owned by this renderer and its committed SceneGraph geometry."
+          ]
+        },
+        "measureLayoutRelativeToParent": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Operates on live numeric tags owned by this renderer and its committed SceneGraph geometry."
+          ]
+        },
+        "sendAccessibilityEvent": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Forwards numeric focus events, subject to the accessibility visibility fence. Other Android events are ignored."
+          ]
+        },
+        "setChildren": {
+          "status": "unsupported",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Roku React owns the native tree. It cannot apply externally authored Fabric child mutations."
+          ],
+          "error": "C03_NATIVE_MANAGER"
+        },
+        "setJSResponder": {
+          "status": "no-op",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": ["Roku remote input has no touch responder."]
+        },
+        "setLayoutAnimationEnabledExperimental": {
+          "status": "no-op",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": ["Android’s layout-animation switch does not change Roku layout."]
+        },
+        "updateView": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": ["Forwards supported imperative props to a live native view handle."]
+        },
+        "viewIsDescendantOf": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Operates on live numeric tags owned by this renderer and its committed SceneGraph geometry."
+          ]
+        }
       }
     },
     "UTFSequence": {
@@ -24655,7 +25272,15 @@
           ]
         }
       },
-      "instanceMembers": { "requestTVFocus": { "status": "unclassified", "tests": [] } }
+      "instanceMembers": {
+        "requestTVFocus": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Submits a request for the mounted native view. Native focus eligibility and acknowledgment remain host-owned."
+          ]
+        }
+      }
     },
     "VirtualViewMode": {
       "status": "supported",
@@ -26322,33 +26947,173 @@
         }
       },
       "members": {
-        "contextType": { "status": "unclassified", "tests": [] },
-        "getDerivedStateFromProps": { "status": "unclassified", "tests": [] }
+        "contextType": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The static React context is present. This renderer owns each viewport separately and provides no upstream nested-list context."
+          ]
+        },
+        "getDerivedStateFromProps": {
+          "status": "unsupported",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The Roku window uses a different state representation. Passing upstream class window state cannot safely update it."
+          ],
+          "error": "C05_LIST_INTERNAL_STATE"
+        }
       },
       "instanceMembers": {
-        "componentDidMount": { "status": "unclassified", "tests": [] },
-        "componentDidUpdate": { "status": "unclassified", "tests": [] },
-        "componentWillUnmount": { "status": "unclassified", "tests": [] },
-        "flashScrollIndicators": { "status": "unclassified", "tests": [] },
-        "getScrollRef": { "status": "unclassified", "tests": [] },
-        "getScrollResponder": { "status": "unclassified", "tests": [] },
-        "getScrollableNode": { "status": "unclassified", "tests": [] },
-        "hasMore": { "status": "unclassified", "tests": [] },
-        "measureLayoutRelativeToContainingList": { "status": "unclassified", "tests": [] },
-        "recordInteraction": { "status": "unclassified", "tests": [] },
-        "render": { "status": "unclassified", "tests": [] },
-        "scrollToEnd": { "status": "unclassified", "tests": [] },
-        "scrollToIndex": { "status": "unclassified", "tests": [] },
-        "scrollToItem": { "status": "unclassified", "tests": [] },
-        "scrollToOffset": { "status": "unclassified", "tests": [] },
-        "setNativeProps": { "status": "unclassified", "tests": [] },
-        "setState": { "status": "unclassified", "tests": [] },
-        "state": { "status": "unclassified", "tests": [] },
-        "unstable_onMomentumScrollBegin": { "status": "unclassified", "tests": [] },
-        "unstable_onMomentumScrollEnd": { "status": "unclassified", "tests": [] },
-        "unstable_onScroll": { "status": "unclassified", "tests": [] },
-        "unstable_onScrollBeginDrag": { "status": "unclassified", "tests": [] },
-        "unstable_onScrollEndDrag": { "status": "unclassified", "tests": [] }
+        "componentDidMount": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "componentDidUpdate": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "componentWillUnmount": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "flashScrollIndicators": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "getScrollRef": { "status": "supported", "tests": ["src/react-native/memberRefs.test.ts"] },
+        "getScrollResponder": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "getScrollableNode": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "hasMore": { "status": "supported", "tests": ["src/react-native/memberRefs.test.ts"] },
+        "measureLayoutRelativeToContainingList": {
+          "status": "no-op",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Each Roku list derives its viewport from layout. It does not use React Native’s nested-list measurement protocol."
+          ]
+        },
+        "recordInteraction": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
+          ]
+        },
+        "render": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The equivalent mount, render, update or retirement is owned by React hooks. The ref does not expose React class lifecycle methods for direct invocation."
+          ]
+        },
+        "scrollToEnd": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Scrolls the renderer’s measured collection. Unmeasured targets use onScrollToIndexFailed or require getItemLayout."
+          ]
+        },
+        "scrollToIndex": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Scrolls the renderer’s measured collection. Unmeasured targets use onScrollToIndexFailed or require getItemLayout."
+          ]
+        },
+        "scrollToItem": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Scrolls the renderer’s measured collection. Unmeasured targets use onScrollToIndexFailed or require getItemLayout."
+          ]
+        },
+        "scrollToOffset": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Scrolls the renderer’s measured collection. Unmeasured targets use onScrollToIndexFailed or require getItemLayout."
+          ]
+        },
+        "setNativeProps": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Forwards supported native prop writes to the mounted view or outer scroll host."
+          ]
+        },
+        "setState": {
+          "status": "unsupported",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "The private class window cannot be mutated externally. Use scroll methods or update props."
+          ],
+          "error": "C05_LIST_INTERNAL_STATE"
+        },
+        "state": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Exposes the committed inclusive cell window as a fresh snapshot. Native render masks and pending scroll counters are not exposed."
+          ]
+        },
+        "unstable_onMomentumScrollBegin": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Accepts explicit JavaScript scroll events. Roku does not originate touch or momentum gestures."
+          ]
+        },
+        "unstable_onMomentumScrollEnd": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Accepts explicit JavaScript scroll events. Roku does not originate touch or momentum gestures."
+          ]
+        },
+        "unstable_onScroll": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Accepts explicit JavaScript scroll events. Roku does not originate touch or momentum gestures."
+          ]
+        },
+        "unstable_onScrollBeginDrag": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Accepts explicit JavaScript scroll events. Roku does not originate touch or momentum gestures."
+          ]
+        },
+        "unstable_onScrollEndDrag": {
+          "status": "partial",
+          "tests": ["src/react-native/memberRefs.test.ts"],
+          "limitations": [
+            "Accepts explicit JavaScript scroll events. Roku does not originate touch or momentum gestures."
+          ]
+        }
       }
     },
     "VirtualizedSectionList": {

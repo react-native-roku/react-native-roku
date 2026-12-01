@@ -39,14 +39,14 @@ unsupported  █░░░░░░░░░░░░░░░░░░░    2  
 unclassified ░░░░░░░░░░░░░░░░░░░░    0
 ```
 
-**Props: 1634 of 3448 classified, 1814 not yet**
+**Props: 3448 of 3448 classified, 0 not yet**
 
 ```text
-classified   █████████░░░░░░░░░░░ 1634  supported 0, partial 1491, no-op 143, unsupported 0
-unclassified ███████████░░░░░░░░░ 1814  not reviewed yet; that is not the same as unsupported
+classified   ████████████████████ 3448  supported 4, partial 1634, no-op 1810, unsupported 0
+unclassified ░░░░░░░░░░░░░░░░░░░░    0  not reviewed yet; that is not the same as unsupported
 ```
 
-Members (the methods and values of APIs such as `Platform` or `Animated`): 279 of 426 classified.
+Members (the methods and values of APIs such as `Platform` or `Animated`): 426 of 426 classified.
 
 **Libraries: 54** (26 verified on a Roku, 28 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
