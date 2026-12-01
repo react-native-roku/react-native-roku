@@ -1,5 +1,11 @@
 import { appModules } from "./appModules.mjs";
 import { resolveRokuRelative } from "./resolution.mjs";
+import {
+  appFallbackPlatforms,
+  bareImportBases,
+  createFallbackReporter,
+  resolveFallbackSource,
+} from "./platformFallback.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -24,10 +30,13 @@ import { reactNavigationLeaf } from "./reactNavigation.mjs";
 export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  const fallbackPlatforms = appFallbackPlatforms(root);
+  const fallbackReporter = createFallbackReporter(root);
   return {
     name: "react-native-roku",
     setup(builder) {
       const builtinResolution = {};
+      builder.onStart(() => fallbackReporter.reset());
       builder.initialOptions.mainFields ??= ["module", "main"];
       builder.initialOptions.conditions ??= ["roku", "import", "default"];
       builder.onLoad(
@@ -132,6 +141,44 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
               pluginData: builtinResolution,
             });
             return { ...resolved, pluginData: args.pluginData };
+          }
+          // Roku is an Android-flavoured TV: a module with no Roku, native or
+          // plain file uses its .android (then .ios) file.
+          if ((args.namespace === "file" || args.namespace === "") && args.resolveDir) {
+            const bases = args.path.startsWith(".")
+              ? [resolve(args.resolveDir, args.path)]
+              : bareImportBases(args.path, args.resolveDir);
+            if (bases.length) {
+              const first = await builder.resolve(args.path, {
+                kind: args.kind,
+                importer: args.importer,
+                resolveDir: args.resolveDir,
+                pluginData: builtinResolution,
+              });
+              if (first.errors.length) {
+                let file = null;
+                for (const base of bases) {
+                  file = resolveFallbackSource(base, fallbackPlatforms, { native: true });
+                  if (file) break;
+                }
+                if (file) {
+                  const platform = /\.(?:android|ios)\.[^./\\]+$/.test(file);
+                  const resolved = await builder.resolve(file, {
+                    kind: args.kind,
+                    resolveDir: args.resolveDir,
+                    pluginData: builtinResolution,
+                  });
+                  const text = platform
+                    ? fallbackReporter.report(file, args.path, args.importer)
+                    : undefined;
+                  return {
+                    ...resolved,
+                    pluginData: args.pluginData,
+                    ...(text ? { warnings: [...resolved.warnings, { text }] } : {}),
+                  };
+                }
+              }
+            }
           }
         }
         return undefined;

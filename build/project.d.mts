@@ -50,6 +50,8 @@ export interface RokuProjectConfig {
   /** The app's own Roku version of a package with Android or iOS code: an import
    * path such as "some-package" mapped to a file in the app ("./src/roku/x.ts"). */
   modules?: Record<string, string>;
+  /** false, or the order in which a missing Roku file falls back to a platform file. */
+  platformFallback?: false | Array<"android" | "ios">;
 }
 /** Where `buildRokuProject` writes the channel ZIP for a profile. */
 export declare function rokuZipPath(root: string, profile: string): string;

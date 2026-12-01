@@ -1,6 +1,8 @@
 import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { warnOnce } from "./devWarning";
+import { withNativeModuleStubs } from "./nativeModuleStubs";
 import type { NativeInput, TVEvent } from "./NativeInput";
 import { useNativeHost } from "./nativeHostContext";
 import { useEffect, useRef } from "react";
@@ -18,6 +20,8 @@ import {
   requestNativeAccessibilityFocus,
   type NativeViewHandle,
 } from "./nativeViewHandle";
+
+declare const __DEV__: boolean;
 
 export interface ScaledSize {
   readonly width: number;
@@ -74,7 +78,8 @@ export function nativeDeviceServices(): DeviceServices {
     );
   return services;
 }
-export const NativeModules = Object.freeze({
+/** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
+export const NativeModules = withNativeModuleStubs({
   get RokuCapabilities() {
     return current().services?.nativeCapabilities;
   },
@@ -269,6 +274,9 @@ export interface PlatformConstants {
 }
 // Platform facts must stay readable before a root is mounted (module scope, tests).
 const platformVersion = () => bindings[bindings.length - 1]?.platformVersion;
+// Only a development-guarded call uses this, so a production bundle drops the text.
+const platformSelectMessage = (keys: string[], used: string) =>
+  `Platform.select has no roku, native or default value (keys: ${keys.join(", ")}); using "${used}". Roku acts as an Android-flavoured TV when an app has nothing Roku-specific. Add a roku, native or default key to choose the value yourself.`;
 export const Platform = Object.freeze({
   OS: "roku" as const,
   isTV: true,
@@ -288,11 +296,26 @@ export const Platform = Object.freeze({
   get Version(): string | number {
     return platformVersion() ?? 0;
   },
-  select<T>(specifics: { roku?: T; native?: T; default?: T }): T | undefined {
-    if (Object.prototype.hasOwnProperty.call(specifics, "roku")) return specifics.roku;
-    return Object.prototype.hasOwnProperty.call(specifics, "native")
-      ? specifics.native
-      : specifics.default;
+  /**
+   * roku, then native, then default. A value only for android or ios (an app
+   * written for those) is used last, android first, with one development
+   * warning, because Roku is treated as an Android-flavoured TV.
+   */
+  select<T>(specifics: { roku?: T; native?: T; default?: T; android?: T; ios?: T }): T | undefined {
+    const has = (key: string) => Object.prototype.hasOwnProperty.call(specifics, key);
+    for (const key of ["roku", "native", "default"] as const) if (has(key)) return specifics[key];
+    for (const key of ["android", "ios"] as const)
+      if (has(key)) {
+        // The literal __DEV__ test lets a production bundle drop the message.
+        if (typeof __DEV__ !== "undefined" && __DEV__)
+          warnOnce(
+            "platform-select",
+            "RNR_PLATFORM_SELECT_FALLBACK",
+            platformSelectMessage(Object.keys(specifics), key),
+          );
+        return specifics[key];
+      }
+    return undefined;
   },
 });
 

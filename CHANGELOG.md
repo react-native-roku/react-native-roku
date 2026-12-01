@@ -94,6 +94,19 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of
   unclassified export. The package ships the status ledger of its own React
   Native line (`compatibility/react-native/0.86/status.json`) and no longer the
   rest of `compatibility/`.
+- Roku acts as an Android-flavoured TV when an app or library has nothing
+  Roku-specific, so existing React Native code builds and runs unchanged
+  (see "How Roku resolves platform code" in the compatibility contract).
+  `Platform.select` falls back from `roku`, `native` and `default` to `android`,
+  then `ios`, with one development warning naming the keys. A module with no
+  `.roku`, `.native` or plain file uses its `.android` file, then `.ios`, in
+  esbuild and Metro builds and inside `node_modules`, with one build warning per
+  package; `"platformFallback"` in `roku.config.json` turns it off or sets the
+  order, and esbuild now also uses `.native` files when no plain file exists.
+  `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
+  warning stub for a native module Roku lacks instead of throwing, so a library
+  that asks for it at import time loads; `TurboModuleRegistry.get` still returns
+  `null`.
 - Experimental render-thread focus. With `"focusEngine": true` in
   `roku.config.json` (or `focusEngine: true` and `components.FocusRouter` in
   `createRokuHost`), the host receives the remote through the new native
