@@ -117,9 +117,18 @@ export function Screen(props: ScreenProps): ReactNode {
                 backgroundColor: "#334455",
               },
             },
+            h(Image, {
+              nativeID: `promo-image-${tile}`,
+              source: { uri: `https://images.example/promo-${tile}.jpg` },
+              style: { width: 120, height: 50, borderRadius: 6 },
+            }),
             h(
               Text,
-              { nativeID: `promo-title-${tile}`, style: { width: 140, color: "#ffffff" } },
+              {
+                nativeID: `promo-title-${tile}`,
+                numberOfLines: 1,
+                style: { width: 140, color: "#ffffff", letterSpacing: tile % 2 ? 1 : 0 },
+              },
               `${title} ${tile}`,
             ),
           ),
@@ -504,7 +513,7 @@ export function screenIds(props: ScreenProps): string[] {
   if (props.promo) {
     ids.push("promo-lane");
     for (let tile = 0; tile < props.promo.tiles; tile++)
-      ids.push(`promo-${tile}`, `promo-title-${tile}`);
+      ids.push(`promo-${tile}`, `promo-image-${tile}`, `promo-title-${tile}`);
   }
   for (let index = 0; index < props.lanes * props.perLane; index++)
     ids.push(`card-${index}`, `poster-${index}`, `title-${index}`, `label-${index}`);
