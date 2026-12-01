@@ -175,6 +175,7 @@ export interface NativeHostContextValue {
   setNativeProps(id: string, props: Readonly<Record<string, unknown>>): void;
   /** Mechanical media commands; field observers remain the source of playback truth. */
   videoCommand(id: string, fields: Readonly<Record<string, string | number | boolean>>): void;
+  soundEffectCommand(id: string, field: { control: "play" | "stop" } | { volume: number }): void;
   audioCommand(id: string, fields: Readonly<Record<string, string | number | boolean>>): void;
 }
 export const NativeHostContext = createContext<NativeHostContextValue | null>(null);

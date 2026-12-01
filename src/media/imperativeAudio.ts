@@ -11,6 +11,9 @@ import type { AudioObservation, AudioSnapshot } from "./audioSession";
 
 const empty: AudioSnapshot = Object.freeze({ state: "none" });
 const formats: Record<string, SceneAudioSource["format"]> = {
+  wav: "wav",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
   mp3: "mp3",
   mpeg: "mp3",
   "audio/mpeg": "mp3",

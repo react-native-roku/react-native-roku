@@ -223,3 +223,46 @@ describe("imperative audio through the application root", () => {
     );
   });
 });
+
+it("loads packaged PCM WAV through SoundEffect and conditions sound status on actual SDK events", async () => {
+  const { scene, settle } = setup();
+  const av = requireModule("ExponentAV") as any;
+  const source = { uri: "pkg:/sounds/tap.wav", type: "wav" };
+  let didLoad = false;
+  const pending = av
+    .loadForSound(source, { shouldPlay: false })
+    .then((result: [number, object]) => {
+      didLoad = true;
+      return result;
+    });
+  await settle();
+  const sound = [...scene.nodes.values()].find((node) => node.type === "soundEffect")!;
+  expect(sound.fields).toMatchObject({ uri: source.uri, volume: 50 });
+  expect(didLoad).toBe(false);
+  scene.emit(sound, "loadStatus", "ready");
+  const [id, loaded] = await pending;
+  expect(loaded).toMatchObject({ isLoaded: true, isPlaying: false });
+  await av.setStatusForSound(id, { shouldPlay: true });
+  expect(sound.fields.control).toBe("play");
+  expect(await av.getStatusForSound(id)).toMatchObject({ isPlaying: false });
+  scene.emit(sound, "state", "playing");
+  expect(await av.getStatusForSound(id)).toMatchObject({ isPlaying: true });
+  scene.emit(sound, "state", "finished");
+  expect(await av.getStatusForSound(id)).toMatchObject({ isPlaying: false });
+  const plays = () =>
+    scene.operations.filter(
+      (op) => op.node === sound.id && op.field === "control" && op.value === "play",
+    ).length;
+  const beforeReplay = plays();
+  await av.replaySound(id);
+  expect(plays()).toBe(beforeReplay + 1);
+  await expect(av.setStatusForSound(id, { positionMillis: 1000 })).rejects.toThrow(/zero/);
+  await av.unloadForSound(id);
+  await settle();
+  expect(scene.nodes.has(sound.id)).toBe(false);
+  const missing = av.loadForSound(source, {});
+  await settle();
+  const other = [...scene.nodes.values()].find((node) => node.type === "soundEffect")!;
+  scene.emit(other, "loadStatus", "failed");
+  await expect(missing).rejects.toThrow(/could not be loaded/);
+});
