@@ -92,10 +92,16 @@ export function runtimeInputs() {
       if (entry.name.startsWith(".")) return [];
       const path = resolve(directory, entry.name);
       if (entry.isDirectory())
-        // The library scan's data describes this repository, not the installed package.
-        return ["node_modules", "dist", "generated", "coverage", "library-scan"].includes(
-          entry.name,
-        )
+        // The library scan's and north-star check's data describe this repository, not
+        // the installed package.
+        return [
+          "node_modules",
+          "dist",
+          "generated",
+          "coverage",
+          "library-scan",
+          "north-star",
+        ].includes(entry.name)
           ? []
           : walk(path);
       if (/\.(?:test|spec)\.|\.xml\.d\.ts$|\.md$/.test(path)) return [];
