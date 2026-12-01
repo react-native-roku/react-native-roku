@@ -2,22 +2,16 @@
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
     "explore": {
-      "description": "Move right from the first spatial control and left to the same control.",
-      "start": {
-        "pattern": "^(?!roku-error)."
-      },
+      "description": "Move down from Home to Explore in the initial navigation drawer and back up to Home.",
+      "start": "Home",
       "steps": [
         {
-          "key": "Right",
-          "expect": {
-            "relative": "changed"
-          }
+          "key": "Down",
+          "expect": "Explore"
         },
         {
-          "key": "Left",
-          "expect": {
-            "relative": "start"
-          }
+          "key": "Up",
+          "expect": "Home"
         }
       ]
     }
