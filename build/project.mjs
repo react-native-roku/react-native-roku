@@ -560,6 +560,10 @@ export async function prepareRokuProject(
         platform: "neutral",
         target: "es2021",
         jsx: "automatic",
+        // A monorepo's workspace packages (packages/ui) import what only the app
+        // installs; Metro finds those through nodeModulesPaths, so look in the app's
+        // node_modules after the importing file's own folders, as NODE_PATH does.
+        nodePaths: [resolve(root, "node_modules")],
         tsconfig: existsSync(resolve(root, "tsconfig.react.json"))
           ? resolve(root, "tsconfig.react.json")
           : undefined,
