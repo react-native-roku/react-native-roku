@@ -437,3 +437,34 @@ describe("SectionList", () => {
     }
   });
 });
+
+it("reports section-shaped tokens to the first viewability pair and starts at the requested row", async () => {
+  const f = fixture(),
+    first = vi.fn(),
+    later = vi.fn();
+  try {
+    await f.render({
+      sections: sections([24]),
+      initialNumToRender: 3,
+      initialScrollIndex: 10,
+      getItemLayout: (_data, i) => ({ offset: i * 100, length: 100, index: i }),
+      viewabilityConfigCallbackPairs: [
+        { viewabilityConfig: { itemVisiblePercentThreshold: 50 }, onViewableItemsChanged: first },
+        { onViewableItemsChanged: later },
+      ],
+      refreshControl: createElement(View, { nativeID: "mobile-pull-control" }),
+    });
+    const tokens = first.mock.calls.flatMap(([info]) => info.viewableItems);
+    expect(
+      tokens.some(
+        (token) => token.index !== null && token.index >= 8 && token.section.title === "Section A",
+      ),
+    ).toBe(true);
+    expect(later).not.toHaveBeenCalled();
+    expect(
+      [...f.scene.nodes.values()].some((node) => node.fields.id === "mobile-pull-control"),
+    ).toBe(false);
+  } finally {
+    f.dispose();
+  }
+});
