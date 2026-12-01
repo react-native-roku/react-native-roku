@@ -327,3 +327,34 @@ it("hands focus over in the batch that hides the page, and not for a request tha
     f.close();
   }
 });
+
+it("sends only the newest of several requests that wait for the same commit", async () => {
+  const f = fixture();
+  try {
+    await f.render(h(Fragment, null, h(f.Probe, { key: "probe" }), home(true), page()));
+    f.host.requestFocus("play");
+    await tick(10);
+    f.input.observeFocus("play", true);
+    await f.render(h(Fragment, null, h(f.Probe, { key: "probe" }), home(true), page()));
+    const before = f.scene.operations.length;
+    // The application asks for a card, then for another one, before the commit is written.
+    await f.render(
+      h(
+        Fragment,
+        null,
+        h(f.Probe, { key: "probe" }),
+        home(false),
+        h(Restore, { key: "first", id: "card-2" }),
+        h(Restore, { key: "second", id: "card-7" }),
+      ),
+    );
+    const given = f.scene.operations
+      .slice(before)
+      .filter((operation) => operation.field === "gainFocus" && operation.value === true)
+      .map((operation) => f.scene.nodes.get(operation.node)?.fields.id);
+    expect(given).toEqual(["card-7"]);
+    expect(f.scene.losses).toBe(0);
+  } finally {
+    f.close();
+  }
+});

@@ -672,7 +672,10 @@ export function createFocusRequests(context: FocusContext) {
           ? undefined
           : (plan.placements.get(id) ?? (plan.local ? committed.placements.get(id) : undefined));
       try {
-        for (const submit of [...deferred]) submit();
+        // The newest request wins, as the device would decide when it got them all at once; the
+        // ones before it are then superseded and send nothing. A newest one that cannot be
+        // sent leaves the one before it to.
+        for (const submit of [...deferred].reverse()) submit();
       } finally {
         handingOver = undefined;
       }
