@@ -1,3 +1,4 @@
+const { storeAndCrashEntry } = require("./storeAndCrashEntries.mjs");
 const { createRequire } = require("node:module");
 const { dirname, resolve } = require("node:path");
 const { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } = require("./index.mjs");
@@ -51,6 +52,8 @@ exports.withRoku = function withRoku(
           // The app's own Roku version of a package (roku.config.json "modules").
           const own = ownModules.get(name);
           if (own) return { type: "sourceFile", filePath: own };
+          const sdk = storeAndCrashEntry(name, context.originModulePath, root);
+          if (sdk) return { type: "sourceFile", filePath: sdk };
           const adapter = resolveAdapter(name);
           if (adapter) return { type: "sourceFile", filePath: adapter };
           if (

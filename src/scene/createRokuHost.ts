@@ -15,6 +15,7 @@ import { getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
 import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
 import { beginLaunch, launchCommitted } from "../application/launchComplete";
 import { routeOf } from "./focusRouterEvent";
+import { SdkRequestNode } from "./SdkRequestNode";
 import { SdkFileTask } from "./SdkFileTask";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
@@ -49,6 +50,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     names.DeviceFactsTask !== "RNRDeviceFactsTask" ||
     (names.SecureTextSocketTask !== undefined &&
       names.SecureTextSocketTask !== "RNRSecureTextSocketTask") ||
+    (names.TestChannelStore !== undefined && names.TestChannelStore !== "RNRTestChannelStore") ||
     (names.FileTask !== undefined && names.FileTask !== "RNRFileTask") ||
     (names.Audio !== undefined && names.Audio !== "RNRAudio") ||
     (names.FocusRouter !== undefined && names.FocusRouter !== "RNRFocusRouter")
@@ -102,6 +104,9 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     if (application) application.publishSystem(snapshot);
     else system.publish(snapshot);
   };
+  const testChannelStore = names.TestChannelStore
+    ? new SdkRequestNode(scene, names.TestChannelStore)
+    : undefined;
   const files = names.FileTask ? new SdkFileTask(scene, names.FileTask) : undefined;
   const deviceFacts = new SdkDeviceFacts(facts, publish, (level) => {
     if (level && level.toLowerCase() !== "normal") system.publishMemoryWarning();
@@ -155,6 +160,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       attempt(() => text?.dispose());
       attempt(() => textRaster?.dispose());
       attempt(() => files?.dispose());
+      attempt(() => testChannelStore?.dispose());
       attempt(() => deviceFacts.dispose());
       attempt(() => textEntry.dispose());
       try {
@@ -197,7 +203,13 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           system,
           text,
           textRaster,
-          services: { ...services, files, nativeCapabilities: deviceFacts, textEntry },
+          services: {
+            ...services,
+            files,
+            testChannelStore,
+            nativeCapabilities: deviceFacts,
+            textEntry,
+          },
           webTransport: createSdkWebTransport(),
           connectSecureTextSocket: secureSockets?.connect,
           svgAtlas: options.svgAtlas,

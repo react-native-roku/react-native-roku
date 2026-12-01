@@ -2,6 +2,7 @@ import { trackPlayerModule } from "../media/trackPlayerModule";
 import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { purchasesModule } from "../services/purchasesModule";
 import { warnOnce } from "./devWarning";
 import { withNativeModuleStubs } from "./nativeModuleStubs";
 import type { NativeInput, TVEvent } from "./NativeInput";
@@ -85,6 +86,12 @@ export function nativeDeviceServices(): DeviceServices {
 }
 /** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
 export const NativeModules = withNativeModuleStubs({
+  get RNPurchases() {
+    return purchasesModule;
+  },
+  get RNSentry() {
+    return null;
+  },
   get TrackPlayerModule() {
     return trackPlayerModule;
   },

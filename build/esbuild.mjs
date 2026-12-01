@@ -1,3 +1,4 @@
+import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
 import { appModules } from "./appModules.mjs";
 import { resolveRokuRelative } from "./resolution.mjs";
 import {
@@ -222,6 +223,8 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         // The app's own Roku version of a package (roku.config.json "modules").
         const own = ownModules.get(args.path);
         if (own) return { path: own };
+        const sdk = storeAndCrashEntry(args.path, args.importer, root);
+        if (sdk) return { path: sdk };
         const adapter = resolveAdapter(args.path);
         if (adapter) return { path: adapter };
         // An Expo Router app's own files get the router's navigation hooks.
