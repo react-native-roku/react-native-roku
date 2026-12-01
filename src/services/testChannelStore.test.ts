@@ -95,3 +95,24 @@ it("does not grant a mismatched receipt or expired entitlement", async () => {
     entitlements: { active: {}, all: { premium: { isActive: false } } },
   });
 });
+
+it("keeps a shared entitlement active when another SKU expires and deduplicates the new order against restore", async () => {
+  const expired = {
+    ...receipt,
+    code: "old",
+    purchaseId: "old-1",
+    purchaseDate: "2025-02-01",
+    expirationDate: "2025-03-01",
+  };
+  mount({
+    request: async ({ op }) =>
+      op === "purchase" ? [{ ...receipt, purchaseDate: undefined }] : [receipt, expired],
+  });
+  const result = await rc.purchaseProduct("pro");
+  expect(result.customerInfo.entitlements.active.premium).toMatchObject({
+    productIdentifier: "pro",
+    isActive: true,
+  });
+  expect(result.customerInfo.nonSubscriptionTransactions).toHaveLength(2);
+  expect(result.customerInfo.allPurchaseDates.pro).toBe(receipt.purchaseDate);
+});

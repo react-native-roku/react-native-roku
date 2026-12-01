@@ -35,11 +35,24 @@ function customer(rows: TestStoreItem[]) {
     allExpirationDates: Record<string, string | null> = {};
   const activeSubscriptions = new Set<string>(),
     identifiers = new Set<string>();
-  // Later receipts supersede earlier receipts for a product or entitlement.
-  const receipts = receiptRows(rows).sort(
+  // An order may already appear in the restore result. Prefer the most complete receipt.
+  const transactions = new Map<string, TestStoreItem>();
+  for (const row of receiptRows(rows)) {
+    const key = row.code + "/" + row.purchaseId;
+    const existing = transactions.get(key);
+    transactions.set(key, {
+      ...existing,
+      ...row,
+      purchaseDate: row.purchaseDate ?? existing?.purchaseDate,
+      expirationDate: row.expirationDate ?? existing?.expirationDate,
+    });
+  }
+  const receipts = [...transactions.values()].sort(
     (a, b) => (transactionTime(a) ?? 0) - (transactionTime(b) ?? 0),
   );
-  for (const row of receipts) {
+  const latest = new Map<string, TestStoreItem>();
+  for (const row of receipts) latest.set(row.code, row);
+  for (const row of latest.values()) {
     identifiers.add(row.code);
     allPurchaseDates[row.code] = row.purchaseDate ?? null;
     allExpirationDates[row.code] = row.expirationDate ?? null;
@@ -66,9 +79,10 @@ function customer(rows: TestStoreItem[]) {
       periodType: "NORMAL",
       verification: "NOT_REQUESTED",
     };
-    all[id] = entry;
-    if (isActive) active[id] = entry;
-    else delete active[id];
+    if (isActive) {
+      active[id] = entry;
+      all[id] = entry;
+    } else if (!active[id]) all[id] = entry;
   }
   return {
     entitlements: { active, all, verification: "NOT_REQUESTED" },

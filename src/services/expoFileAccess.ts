@@ -69,7 +69,8 @@ export const legacyFiles = {
   documentDirectory: null,
   bundleDirectory: "pkg:/",
   async getInfoAsync(uri: string) {
-    return (await request({ op: "info", uri })) as FileDetails;
+    const info = (await request({ op: "info", uri })) as FileDetails;
+    return { ...info, uri: filePath(uri) };
   },
   async readDirectoryAsync(uri: string) {
     return (await request({ op: "list", uri })) as string[];

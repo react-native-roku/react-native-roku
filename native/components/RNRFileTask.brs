@@ -8,7 +8,10 @@ function permittedPath(path as dynamic, writing as boolean) as boolean
     if drive.Count() <> 2 then return false
     if drive[0] <> "tmp" and drive[0] <> "cachefs" and (writing or drive[0] <> "pkg") then return false
     if Left(drive[1], 1) <> "/" or (writing and Len(drive[1]) < 2) then return false
-    for each part in drive[1].Tokenize("/")
+    parts = drive[1].Tokenize("/")
+    if writing and parts.Count() = 0 then return false
+    if path <> drive[0] + ":" + drive[1] then return false
+    for each part in parts
         if part = ".." or part = "." or Instr(1, part, Chr(92)) > 0 then return false
     end for
     return true
@@ -31,8 +34,9 @@ function performFileRequest(packet as object) as object
     fs = CreateObject("roFileSystem")
     if op = "info"
         info = fs.Stat(path)
-        if info = invalid or not info.DoesExist("type") then return { ok: true, value: { exists: false, uri: path } }
-        details = { exists: true, uri: path, isDirectory: info.type = "directory" }
+        if info = invalid then return { ok: true, value: { exists: false, uri: path } }
+        if not info.DoesExist("type") then return { ok: true, value: { exists: false, uri: path } }
+        details = { exists: true, uri: path, "isDirectory": info.type = "directory" }
         if info.DoesExist("size") then details.size = info.size
         return { ok: true, value: details }
     else if op = "list"
