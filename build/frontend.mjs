@@ -68,7 +68,11 @@ export async function buildRokuReactModules(
   const weights = Object.entries(
     result.metafile.outputs[metafileOutputKey(result.metafile, root, output)]?.inputs ?? {},
   )
-    .filter(([path]) => /\.[cm]?[jt]sx?$/.test(path) && !path.startsWith("<"))
+    // A module a plugin made (`roku-default-interop:/path`) is not a file an entry can name.
+    .filter(
+      ([path]) =>
+        /\.[cm]?[jt]sx?$/.test(path) && !path.startsWith("<") && !/^[A-Za-z][\w-]+:/.test(path),
+    )
     .sort((a, b) => b[1].bytesInOutput - a[1].bytesInOutput);
   let oversized = [];
   for (const count of [128, 256, 512]) {

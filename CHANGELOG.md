@@ -66,6 +66,10 @@ unless a line says so.
   and other backend services get no stand-in: a sign-in rejects. The scan's
   `@react-native-firebase/auth` entry uses the modular API (`getAuth`,
   `signInAnonymously`) that version 27 exports.
+- A development build whose output is large no longer fails when the largest
+  module is one the build made itself (the small module that gives a CommonJS
+  library Babel's default import): `@react-native-firebase/auth` failed its
+  development build with "Could not resolve roku-default-interop:...".
 - A library file with `export` statements and `module.exports = ...`
   (`react-native-quick-crypto`) loads in the esbuild frontend as it does in
   Metro, instead of throwing `module is not defined`.

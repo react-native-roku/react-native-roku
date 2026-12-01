@@ -109,6 +109,59 @@ test("partition retries retain shared state and only the final emitted graph", a
     rmSync(root, { recursive: true, force: true });
   }
 });
+test("partitioning does not take a plugin's virtual module as an entry", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-partition-virtual-"));
+  try {
+    writeFileSync(
+      resolve(root, "entry.mjs"),
+      'import { big } from "virtual-big"; export const length = big.length;',
+    );
+    for (let n = 0; n < 4; n++)
+      writeFileSync(
+        resolve(root, `small-${n}.mjs`),
+        `export const data = ${JSON.stringify("s".repeat(2048))};`,
+      );
+    writeFileSync(
+      resolve(root, "entry-small.mjs"),
+      Array.from({ length: 4 }, (_, n) => `import { data as d${n} } from "./small-${n}.mjs";`).join(
+        "\n",
+      ) +
+        `\nimport { big } from "virtual-big";\nexport const length = big.length + d0.length + d1.length + d2.length + d3.length;`,
+    );
+    // The default-interop module of build/defaultInterop.mjs is one: it has a namespace, not a file.
+    const virtual = {
+      name: "virtual",
+      setup(builder) {
+        builder.onResolve({ filter: /^virtual-big$/ }, () => ({
+          path: "/big.js",
+          namespace: "roku-default-interop",
+        }));
+        builder.onLoad({ filter: /.*/, namespace: "roku-default-interop" }, () => ({
+          loader: "js",
+          contents: `export const big = ${JSON.stringify("v".repeat(6 * 1024))};`,
+        }));
+      },
+    };
+    const result = await buildRokuReactModules(
+      {
+        absWorkingDir: root,
+        entryPoints: ["entry-small.mjs"],
+        outfile: "dist/application.mjs",
+        bundle: true,
+        format: "esm",
+        plugins: [virtual],
+      },
+      { maxModuleBytes: 10 * 1024 },
+    );
+    assert.ok(Object.keys(result.metafile.outputs).length > 1);
+    assert.equal(
+      (await import(pathToFileURL(resolve(root, "dist/application.mjs")))).length,
+      6 * 1024 + 4 * 2048,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 test("bounded frontend preserves one shared module instance and the original application result", async () => {
   const root = mkdtempSync(resolve(tmpdir(), "rnr-frontend-"));
   try {
