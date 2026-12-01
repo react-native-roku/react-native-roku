@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
+import { installedPackage } from "./environment.mjs";
 import { relative, resolve, sep } from "node:path";
 import { packageRoot } from "./index.mjs";
 
@@ -135,7 +135,7 @@ export function isRouterNavigationImport(specifier, importer, facade) {
 export function routerNavigationSource(root) {
   let installed = true;
   try {
-    createRequire(resolve(root, "package.json")).resolve(`${navigationPackage}/package.json`);
+    installedPackage(root, navigationPackage);
   } catch {
     installed = false;
   }

@@ -251,3 +251,16 @@ test("only an app's own files get the router's hooks", () => {
   assert.equal(take("@react-navigation/native-stack", "/app/app/index.tsx"), false);
   assert.equal(take("@react-navigation/native", undefined), false);
 });
+
+test("router files keep the real React Navigation themes when the package hides its manifest", (t) => {
+  const root = project(t, {
+    "package.json": "{}",
+    "node_modules/@react-navigation/native/package.json": JSON.stringify({
+      name: "@react-navigation/native",
+      version: "7.0.14",
+      exports: { ".": { require: "./index.cjs" } },
+    }),
+    "node_modules/@react-navigation/native/index.cjs": "exports.DarkTheme={dark:true};",
+  });
+  assert.match(routerNavigationSource(root), /export \* from "@react-navigation\/native"/);
+});

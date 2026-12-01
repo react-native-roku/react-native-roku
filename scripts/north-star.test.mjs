@@ -75,3 +75,18 @@ test("the lab treats an app outside examples as external and finds its journeys 
   assert.equal(external.external, true);
   assert.equal(external.journeys, join(root, "compatibility/north-star/tv/journeys.json"));
 });
+
+test("immutable Yarn installs keep the tracked app install state and manifests pristine", () => {
+  const root = "/tmp/north-star-checkouts";
+  for (const app of loadApps().filter((entry) => entry.install.tool === "yarn")) {
+    const plan = installCommand(app, root);
+    assert.equal(plan.env.COREPACK_ENABLE_AUTO_PIN, "0");
+    assert.equal(
+      plan.env.YARN_INSTALL_STATE_PATH,
+      join(root, "_yarn-install-state", app.id + ".gz"),
+    );
+    assert.equal(plan.env.YARN_ENABLE_IMMUTABLE_INSTALLS, "true");
+    assert.ok(plan.args.includes("--immutable"));
+    assert.ok(plan.args.includes("--mode=skip-build"));
+  }
+});
