@@ -20,6 +20,11 @@ in release candidates, published as `react-native-roku@next` and
 earlier `1.0.0-rc.*` candidates are deprecated in its favour; see
 [versioning](docs/versioning.md).
 
+A TV app pinned to an earlier React release can set `"rendererReact": true` in
+`roku.config.json`. Both Roku bundlers then resolve the app, its libraries, JSX
+runtimes and the reconciler against the renderer’s pinned React 19.2.8. The
+default uses the React version installed by the app.
+
 <!-- compatibility:start -->
 
 ## What works on a Roku

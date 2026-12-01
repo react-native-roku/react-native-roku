@@ -37,6 +37,7 @@ test("peers use ranges anchored at the tested cohort and runtime types stay dev-
   });
   assert.equal(peerDependenciesMeta.esbuild.optional, true);
   assert.equal(devDependencies.react, toolchain.packages.react);
+  assert.equal(dependencies["rnr-renderer-react"], `npm:react@${toolchain.packages.react}`);
   assert.equal(devDependencies.esbuild, toolchain.packages.esbuild);
   assert.equal(dependencies["@types/react-reconciler"], undefined);
   assert.ok(devDependencies["@types/react-reconciler"]);

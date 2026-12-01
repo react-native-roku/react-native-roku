@@ -263,7 +263,7 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
       .startsWith(wanted.split(".").slice(0, 2).join("."))
   )
     notes.push(
-      `react-native-roku is tested with React ${wanted}; this app uses ${react}. Install React 19.2 if the Roku build reports a React version mismatch.`,
+      `react-native-roku is tested with React ${wanted}; this app uses ${react}. Use a compatible app React version or set "rendererReact": true in roku.config.json for the Roku bundle.`,
     );
   if (existsSync(resolve(root, "metro.config.js")) || existsSync(resolve(root, "metro.config.cjs")))
     notes.push(

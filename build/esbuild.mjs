@@ -1,5 +1,6 @@
 import { expoAvPlaybackFile, prepareExpoAvPlayback } from "./expoAvPlayback.mjs";
 import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
+import { reactResolver } from "./rendererReact.mjs";
 import { appModules } from "./appModules.mjs";
 import { hasSpatialLab, spatialLabEntry } from "./labSpatialNavigation.mjs";
 import { appPlatformFileOrder, resolveRokuRelative } from "./resolution.mjs";
@@ -59,6 +60,7 @@ const compilerRuntime = fileURLToPath(
 export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNavigation } = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  const resolveReact = reactResolver(root);
   const fileOrder = appPlatformFileOrder(root);
   const videoEntry = installedVideoEntry(root);
   const spatialLab = hasSpatialLab(root);
@@ -261,7 +263,7 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         // Compiled code that calls a hook-shaped function as a plain function must not crash.
         if (args.path === "react/compiler-runtime") return { path: compilerRuntime };
         if (args.path === "react" || args.path.startsWith("react/"))
-          return { path: require.resolve(args.path) };
+          return { path: resolveReact(args.path) };
         const leaf =
           nativewindLeaf(args.path, args.importer, require) ??
           reactNavigationLeaf(args.path, args.importer);

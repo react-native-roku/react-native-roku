@@ -96,6 +96,7 @@ export const rokuConfigKeys = Object.freeze([
   "entryMode",
   "bundler",
   "reactCompiler",
+  "rendererReact",
   "launchCompleteBeacon",
   "focusEngine",
   "labFocus",
@@ -297,6 +298,8 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: unknown frontend bundler "bundler": ${show(value.bundler)}; choose "esbuild" or "metro".`,
     );
+  if (value.rendererReact !== undefined && typeof value.rendererReact !== "boolean")
+    throw new RokuUserError(`${path}: "rendererReact" must be a boolean (true or false).`);
   if (value.reactCompiler !== undefined && typeof value.reactCompiler !== "boolean")
     throw new RokuUserError(
       `${path}: "reactCompiler" must be a boolean (true or false); got ${show(value.reactCompiler)}.`,
