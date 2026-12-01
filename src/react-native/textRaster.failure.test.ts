@@ -104,7 +104,9 @@ it("retires pending rasters when a later synchronous layout walk fails", async (
         ),
       ),
     );
-    await expect(f.root.whenCommitted()).rejects.toThrow("Mixed text requires the exact packaged font");
+    await expect(f.root.whenCommitted()).rejects.toThrow(
+      "Mixed text requires the exact packaged font",
+    );
     expect(f.pending).toHaveLength(1);
     f.pending[0].resolve(late);
     await f.tick();
@@ -130,11 +132,15 @@ it("observes a late rejected raster after a synchronous walk failure without a s
         ),
       ),
     );
-    await expect(f.root.whenCommitted()).rejects.toThrow("Mixed text requires the exact packaged font");
+    await expect(f.root.whenCommitted()).rejects.toThrow(
+      "Mixed text requires the exact packaged font",
+    );
     f.pending[0].reject(Error("late raster failure"));
     await f.tick();
     expect(f.errors).toHaveBeenCalledTimes(1);
-    await expect(f.root.whenCommitted()).rejects.toThrow("Mixed text requires the exact packaged font");
+    await expect(f.root.whenCommitted()).rejects.toThrow(
+      "Mixed text requires the exact packaged font",
+    );
   } finally {
     f.cleanup();
   }

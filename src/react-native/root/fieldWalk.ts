@@ -16,11 +16,7 @@ import {
   plainBackgroundLayout,
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
-import {
-  type SceneFields,
-  type SceneNodeRef,
-  type SceneValue,
-} from "../../scene/sceneGraph.types";
+import { type SceneFields, type SceneNodeRef, type SceneValue } from "../../scene/sceneGraph.types";
 import type { NativePlacement } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import {
