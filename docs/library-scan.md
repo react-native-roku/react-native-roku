@@ -10,8 +10,8 @@ What it proves, per library: the library's JavaScript bundles with the Roku fron
 and Metro for the most downloaded ones), a static read of the bundled files finds no top-level call
 that still throws without a native module, and the app that imports the library **loads and draws a
 screen** on the host test runtime. What it does not prove: that the library works on a Roku. The
-render step runs on Node with a recording scene graph, native modules are stubs, there is no network
-and no remote input, and nothing is installed on a device.
+render step runs on Node with a recording scene graph, a failing app fetch transport and no remote
+input. It does not install anything on a device.
 
 ## Run it
 
@@ -20,6 +20,7 @@ pnpm scan:libraries                               # this checkout, all libraries
 pnpm scan:libraries --rnr=/path/to/checkout       # pack another checkout and scan it
 pnpm scan:libraries --archive=react-native-roku-X.tgz
 pnpm scan:libraries --only=axios,zustand          # a few; results go under .local/library-scan/only
+pnpm scan:libraries --offline-render              # macOS denies network access during each render
 pnpm scan:libraries --bundler=metro --top=30      # the 30 most downloaded, through the Metro frontend
 pnpm scan:libraries --label=after --compare=compatibility/library-scan/results.json
 ```
@@ -76,9 +77,15 @@ bundled with the scanned runtime's own test host, so the render reflects the run
 
 Each run is its own Node process with a time limit (60 s) and Node's permission model: it can read
 the scratch consumer and nothing else, and it cannot write files, start processes or load native
-addons. Its environment holds only `PATH`. The library's JavaScript does run here, with install
-scripts disabled; the network is not blocked at the process level, but the app's fetch is the failing
-transport.
+addons. Its environment contains `PATH` and `CI`. The default render uses the host network policy.
+The app's fetch transport rejects requests. Direct socket access follows the host policy.
+
+On macOS, `--offline-render` applies an OS sandbox that denies network access, including loopback,
+to the production render, the development warning render and the baseline used to subtract runtime
+warnings. The scan checks that it can apply this sandbox before installing packages. A host that
+cannot apply it exits with an error. macOS also refuses nested sandboxing. Package acquisition
+continues to use the configured registry with lifecycle scripts disabled. The render policy appears
+in `meta.render.networkPolicy`, and `--resume` keeps separate records for each policy.
 
 Per library the result records `render`: `ok`, `throws` (message and first stack frame, including
 an error that reaches the root and an app that commits nothing), `timeout` (no first commit, or the
