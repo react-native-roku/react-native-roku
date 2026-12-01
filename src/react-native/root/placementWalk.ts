@@ -162,6 +162,16 @@ export function textMeasureKey(element: SceneTreeElement) {
   };
 }
 
+/**
+ * The identity of an element in the committed placements. It is the element's
+ * `nativeID`, except for a view whose `nativeID` another mounted view already
+ * had: that one is placed and given its SceneGraph node id under a suffixed id,
+ * so the first view keeps the id that relations and `findNodeHandle` use.
+ */
+export const duplicateIds = new WeakMap<SceneTreeElement, string>();
+export const placementId = (element: SceneTreeElement): string | undefined =>
+  duplicateIds.get(element) ?? (element.props.layout?.id as string | undefined);
+
 export const isElement = (child: SceneTreeElement["children"][number]): child is SceneTreeElement =>
   child.kind === "element";
 

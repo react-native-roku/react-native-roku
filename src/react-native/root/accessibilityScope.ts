@@ -1,6 +1,7 @@
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
 import type { SceneFields } from "../../scene/sceneGraph.types";
 import type { NativePlacement } from "../nativeHostContext";
+import { placementId } from "./placementWalk";
 
 /** The topmost painted modal of a walk. */
 export interface ModalScope {
@@ -60,7 +61,7 @@ export function blockFocusOutsideModal(
   modal: ModalScope,
 ) {
   for (const [entry, native] of fields) {
-    const id = entry.props.layout?.id;
+    const id = placementId(entry);
     if (typeof id === "string" && !inside(placements, id, modal.id) && native.focusable === true)
       fields.set(entry, { ...native, focusable: false });
   }

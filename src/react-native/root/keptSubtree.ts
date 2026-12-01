@@ -5,6 +5,7 @@ import type { SceneTreeElement } from "../../renderer/SceneRoot";
 import type { SceneFields, SceneNodeRef } from "../../scene/sceneGraph.types";
 import type { NativePlacement } from "../nativeHostContext";
 import {
+  placementId,
   type CommittedPlacements,
   type LayoutDelivery,
   type PreservedSubtree,
@@ -66,7 +67,7 @@ export function preserveSubtree(
 ): PreservedSubtree | undefined {
   const walked = committed.walk;
   if (!walked) return undefined;
-  const rootId = root.props.layout?.id;
+  const rootId = placementId(root);
   const rootPlacement = typeof rootId === "string" ? committed.placements.get(rootId) : undefined;
   // What was planned below a hidden ancestor is the plan of a hidden screen.
   if (!hiddenPlan && rootPlacement?.visible === false) return undefined;
@@ -129,7 +130,7 @@ function readSubtree(
   plannedHidden = false,
 ): PreservedSubtree | undefined {
   const walked = committed.walk;
-  const rootId = root.props.layout?.id;
+  const rootId = placementId(root);
   const rootPlacement = typeof rootId === "string" ? from.placement(rootId) : undefined;
   const rootRect = from.rectangle(root);
   const rootContext = walked?.parents.get(root);
@@ -167,7 +168,7 @@ function readSubtree(
     }
     const label = from.label(element);
     if (label !== undefined) labels.set(element, label);
-    const id = element.props.layout?.id;
+    const id = placementId(element);
     if (typeof id !== "string") continue;
     const placement = from.placement(id);
     const accessibility = placement?.accessibility;

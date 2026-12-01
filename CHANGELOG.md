@@ -55,6 +55,10 @@ unless a line says so.
   draw an empty view).
 - A negative `gap` is treated as 0, and a text raster over 2048 px is drawn from
   a smaller bitmap, each with one development warning instead of throwing.
+- Two views with the same `nativeID` render, as in React Native, with one
+  development warning (`C03_VIEW_ID`) instead of an error. The first view keeps
+  the id, so `aria-labelledby`, `accessibilityLabelledBy` and `findNodeHandle`
+  resolve to it; later ones get the SceneGraph id `id~2`, `id~3`.
 
 ### Added
 

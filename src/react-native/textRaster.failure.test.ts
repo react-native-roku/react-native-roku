@@ -1,7 +1,7 @@
 import { createElement, Fragment } from "react";
 import { expect, it, vi } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
-import { Text, View } from "./primitives";
+import { Text } from "./primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 
@@ -96,11 +96,15 @@ it("retires pending rasters when a later synchronous layout walk fails", async (
         Fragment,
         {},
         f.element("tracked"),
-        createElement(View, { nativeID: "duplicate", style: { width: 20, height: 20 } }),
-        createElement(View, { nativeID: "duplicate", style: { width: 20, height: 20 } }),
+        createElement(
+          Text,
+          { style: { width: 100, height: 20 } },
+          "a",
+          createElement(Text, { style: { color: "red" } }, "b"),
+        ),
       ),
     );
-    await expect(f.root.whenCommitted()).rejects.toThrow("Duplicate");
+    await expect(f.root.whenCommitted()).rejects.toThrow("Mixed text requires the exact packaged font");
     expect(f.pending).toHaveLength(1);
     f.pending[0].resolve(late);
     await f.tick();
@@ -118,15 +122,19 @@ it("observes a late rejected raster after a synchronous walk failure without a s
         Fragment,
         {},
         f.element("tracked"),
-        createElement(View, { nativeID: "duplicate", style: { width: 20, height: 20 } }),
-        createElement(View, { nativeID: "duplicate", style: { width: 20, height: 20 } }),
+        createElement(
+          Text,
+          { style: { width: 100, height: 20 } },
+          "a",
+          createElement(Text, { style: { color: "red" } }, "b"),
+        ),
       ),
     );
-    await expect(f.root.whenCommitted()).rejects.toThrow("Duplicate");
+    await expect(f.root.whenCommitted()).rejects.toThrow("Mixed text requires the exact packaged font");
     f.pending[0].reject(Error("late raster failure"));
     await f.tick();
     expect(f.errors).toHaveBeenCalledTimes(1);
-    await expect(f.root.whenCommitted()).rejects.toThrow("Duplicate");
+    await expect(f.root.whenCommitted()).rejects.toThrow("Mixed text requires the exact packaged font");
   } finally {
     f.cleanup();
   }

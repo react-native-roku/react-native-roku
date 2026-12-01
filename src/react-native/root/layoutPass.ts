@@ -30,6 +30,7 @@ import {
   hasLocalPlacement,
   isElement,
   noStyleKeys,
+  placementId,
   sameRect,
   textMeasureKey,
   type CommittedPlacements,
@@ -385,7 +386,7 @@ export class LayoutPass {
         if (!scrollChanges) return undefined;
         scrollChanges.set(node, { scrollX: scroll?.[0], scrollY: scroll?.[1] });
       }
-      const id = layout?.id;
+      const id = placementId(node);
       if (typeof id === "string" && committed.placements.get(id)?.handle !== node.handle)
         return undefined;
     }
