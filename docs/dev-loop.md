@@ -186,8 +186,18 @@ only if the key or commit hook is missing.
 
 ### Rules for a shared device
 
-- Run `lab:device` and `test:device-smoke` through the lab's device lock; they also
-  take the per-device lease in `ROKU_LEASE_DIR`, so two jobs never drive one Roku.
+- `lab:device`, `test:device-smoke` and `benchmarks/navigation/lab.mjs` take the
+  per-device lease in `ROKU_LEASE_DIR`, so two lab jobs never drive one Roku. Other
+  tools can use the same Roku (a sideload script, a job queue). Name one lock file for
+  all of them and the lab commands wait for it as well, and hold it while they run:
+  `export RNR_DEVICE_LOCK=/path/to/roku.lock`, or put that path on the first line of
+  `$ROKU_LEASE_DIR/external-lock` (default `~/.roku-leases/external-lock`). The lock is
+  an OS file lock (`lockf` on macOS and BSD, `flock` on Linux), so it is released when
+  the job ends or crashes, and any tool that takes the same file with `lockf` or
+  `flock` excludes the lab and is excluded by it. A tool that already holds the lock
+  and starts a lab command sets `RNR_DEVICE_LOCK_HELD` to the same path so the lab does
+  not wait for its parent. Without a configured lock nothing changes; `--dry-run` and
+  `--help` never wait.
 - Leave the Roku the way you found it: pass `--rollback` with the channel that was
   installed, or restore it yourself afterwards. If the run is interrupted, a kept lease
   names the problem; check the device before deleting it.

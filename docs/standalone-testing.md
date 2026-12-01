@@ -193,8 +193,10 @@ ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=... \
 and the console lines go to `--output` or `.local/device-smoke/<time>`. Create a
 reference with `--write-reference=PATH` on a known-good run; references are
 specific to the device model and display resolution. `ROKU_LEASE_DIR` defaults
-to `~/.roku-leases`; point it at the directory every lab job shares. JPEG
-screenshots are decoded with ffmpeg.
+to `~/.roku-leases`; point it at the directory every lab job shares. To share the
+device with tools outside the lab, set `RNR_DEVICE_LOCK` (see the
+[dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md#rules-for-a-shared-device)).
+JPEG screenshots are decoded with ffmpeg.
 
 - **Proves:** the channel installs, starts, reacts to keys, draws roughly the
   expected screen and does not crash on that device and firmware.

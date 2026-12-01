@@ -379,6 +379,13 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
 
 ### Tooling and process
 
+- The device lab can share one lock with other tools that drive the same Roku.
+  `RNR_DEVICE_LOCK=FILE` (or a path in `$ROKU_LEASE_DIR/external-lock`) makes
+  `lab:device`, `test:device-smoke` and `benchmarks/navigation/lab.mjs` wait for an OS
+  file lock (`lockf` or `flock`) on that file and hold it while they run, so a job that
+  takes the same file, and the lab, exclude each other whichever starts first; a
+  parent that already holds it sets `RNR_DEVICE_LOCK_HELD`. Without a configured lock
+  nothing changes. The per-device lease is unchanged. Tests in `build/device-lock.test.mjs`.
 - Module device records for 1.0.0-rc.5: the adapter tour, built from the
   released rc.5 archive, passed all 26 checks on a Roku Ultra, so 26 modules
   in `compatibility/registry.json` point at
