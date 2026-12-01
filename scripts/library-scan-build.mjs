@@ -69,6 +69,8 @@ try {
         outputBytes += output.bytes ?? 0;
         for (const [path, input] of Object.entries(output.inputs ?? {})) {
           if (!(input.bytesInOutput > 0)) continue;
+          // The small module that gives a CommonJS library Babel's default import (build/defaultInterop.mjs).
+          if (path.startsWith("roku-default-interop:")) continue;
           const who = owner(resolve(consumer, path));
           if (!who || platformPackages.has(who.name) || adapterModules[who.name]) continue;
           packages[who.name] ??= { files: 0, bytes: 0 };

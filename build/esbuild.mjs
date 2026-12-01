@@ -39,6 +39,7 @@ import {
   nodeShimFile,
   standInFile,
 } from "./nodeBuiltins.mjs";
+import { interopModuleSource, isNodeEsmFile, needsDefaultInterop } from "./defaultInterop.mjs";
 import { hasFlowPragma, stripFlowCached } from "./flowStrip.mjs";
 import { openBuildCache } from "./buildCache.mjs";
 
@@ -153,7 +154,50 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         watchFiles: [envConfigPath(root)],
         resolveDir: root,
       }));
+      // Babel's default-import rule for a CommonJS library, as Metro applies it (build/defaultInterop.mjs).
+      builder.onLoad({ filter: /.*/, namespace: "roku-default-interop" }, (args) => ({
+        loader: "js",
+        contents: interopModuleSource(args.pluginData.target),
+        resolveDir: dirname(args.pluginData.target),
+        pluginData: builtinResolution,
+      }));
       builder.onResolve({ filter: /.*/ }, async (args) => {
+        const result = await resolveRoku(args);
+        const bareImport =
+          args.pluginData !== builtinResolution &&
+          args.importer &&
+          args.resolveDir &&
+          (args.namespace === "file" || args.namespace === "") &&
+          !/^(?:\.|\/|#|[A-Za-z]:[\\/])/.test(args.path);
+        if (!bareImport || result?.errors?.length || result?.external) return result;
+        if (
+          !/^(?:import-statement|dynamic-import)$/.test(args.kind) ||
+          !isNodeEsmFile(args.importer)
+        )
+          return result;
+        // The file the build would take, whether or not an earlier rule chose it.
+        const taken =
+          result?.path && (result.namespace ?? "file") === "file"
+            ? result
+            : result
+              ? undefined
+              : await builder.resolve(args.path, {
+                  kind: args.kind,
+                  importer: args.importer,
+                  resolveDir: args.resolveDir,
+                  pluginData: builtinResolution,
+                });
+        if (!taken || taken.errors?.length || !taken.path || taken.external) return result;
+        if (!needsDefaultInterop({ kind: args.kind, importer: args.importer, file: taken.path }))
+          return result;
+        return {
+          path: taken.path,
+          namespace: "roku-default-interop",
+          pluginData: { target: taken.path },
+          sideEffects: taken.sideEffects,
+        };
+      });
+      const resolveRoku = async (args) => {
         if (args.pluginData === builtinResolution) return;
         // The app's own Roku version of a package (roku.config.json "modules").
         const own = ownModules.get(args.path);
@@ -300,7 +344,7 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           }
         }
         return undefined;
-      });
+      };
     },
   };
 }
