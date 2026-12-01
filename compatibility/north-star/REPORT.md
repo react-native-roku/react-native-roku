@@ -338,6 +338,12 @@ failed)`), so a run needed a second attempt, and the first React commit took 32 
 
 ### Journeys
 
+Final check at `82cd316` plus the journey change below, through `pnpm north-star fetch`, `install`,
+`overlay` and `build` (no probe, 53 s build) and the lab: all three tomotv journeys passed in two
+consecutive runs. One earlier run at `82cd316` failed `home-open-back` (Select on `:rp8:` did not
+open the folder in 6 s, straight after `home-focus-right`); the journey now rests 2.5 s on the
+card before Select. If it recurs, the app is ignoring a press that follows a focus move.
+
 `compatibility/north-star/tomotv/journeys.json`, run in this order in one lab run, all passing:
 `home-focus-right` (first card `:rp8:`, Right to `:rp9:`, Left back), `home-open-back` (Select on
 `:rp8:` opens the folder in 2.5 s, Back returns to `:rp8:` in 5.4 s) and `explore` (any screen). `multi-tv` and `hoppix-tv` keep `explore` only: with one
