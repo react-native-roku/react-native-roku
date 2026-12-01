@@ -270,10 +270,12 @@ it.each(["FlatList", "VirtualizedList", "SectionList"])(
         expect(() => VirtualizedList.getDerivedStateFromProps({}, {})).toThrow(
           "C05_LIST_INTERNAL_STATE",
         );
-        expect("state" in live).toBe(false);
+        expect(live.state.cellsAroundViewport.first).toBe(0);
+        expect(live.state.cellsAroundViewport.last).toBeLessThan(data.length);
         expect(VirtualizedList.contextType.Provider).toBeDefined();
       }
       if (name === "SectionList") {
+        expect(live.props.sections).toEqual([{ data }]);
         live.scrollToLocation({ sectionIndex: 0, itemIndex: 15, animated: false });
       } else {
         expect(live.getScrollRef()).toBe(native);
@@ -322,7 +324,9 @@ it("renders KeyboardAvoidingView through ordinary React updates and keeps the fu
       expect(findNodeHandle(ref.current)).toBeGreaterThan(0);
       expect([...scene.nodes.values()].some((n) => n.fields.id === label)).toBe(true);
     }
-    expect((ref.current as unknown as { viewRef?: unknown }).viewRef).toBeUndefined();
+    expect((ref.current as unknown as { viewRef: { current: unknown } }).viewRef.current).toBe(
+      ref.current,
+    );
     root.unmount();
     expect(scene.nodes.size).toBe(1);
     expect(ref.current).toBeNull();

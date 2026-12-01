@@ -27,11 +27,13 @@ export const Linking = Object.freeze({
   },
   getInitialURL: (): Promise<string | null> => getInitialURL(),
   addEventListener(type: "url", handler: (event: { url: string }) => void): LinkingSubscription {
-    if (type !== "url")
+    if (type !== "url") {
       degraded(
         "C09_LINKING_EVENT",
         `Linking event ${String(type)} does not exist on Roku; the handler is never called.`,
       );
+      return { remove: () => undefined };
+    }
     return listen(type, handler);
   },
   addListener: listen,

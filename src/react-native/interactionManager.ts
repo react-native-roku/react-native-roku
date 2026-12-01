@@ -23,7 +23,7 @@ function schedule() {
 async function flush() {
   if (interactions.size) return;
   flushing = true;
-  const start = clock();
+  const start = deadline > 0 ? clock() : 0;
   try {
     while (!interactions.size && queue.length) {
       const next = queue.shift()!;
@@ -57,12 +57,19 @@ export const InteractionManager = Object.freeze({
   createInteractionHandle(): number {
     const handle = ++sequence;
     interactions.add(handle);
-    if (interactions.size === 1) events.emit("interactionStart");
+    try {
+      if (interactions.size === 1) events.emit("interactionStart");
+    } catch (error) {
+      interactions.delete(handle);
+      schedule();
+      throw error;
+    }
     return handle;
   },
   clearInteractionHandle(handle: number): void {
-    if (interactions.delete(handle) && interactions.size === 0) events.emit("interactionComplete");
+    const last = interactions.delete(handle) && interactions.size === 0;
     schedule();
+    if (last) events.emit("interactionComplete");
   },
   runAfterInteractions(task?: Task) {
     let entry: (typeof queue)[number];

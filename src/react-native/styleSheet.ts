@@ -18,7 +18,7 @@ export function flattenStyle(style: NativeStyle): LayoutStyle | undefined {
 }
 
 export const StyleSheet = {
-  setStyleAttributePreprocessor(_property: string, _process: (value: unknown) => unknown): void {
+  setStyleAttributePreprocessor<T>(_property: string, _process: (value: T) => unknown): void {
     degraded(
       "C05_STYLE",
       "Roku computes styles using built-in converters; custom native preprocessors are ignored.",

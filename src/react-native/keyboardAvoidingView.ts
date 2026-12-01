@@ -1,4 +1,4 @@
-import { createElement, forwardRef } from "react";
+import { createElement, forwardRef, useRef, useImperativeHandle } from "react";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { View, type NativeElementProps } from "./primitives";
 import type { NativeStyle } from "./styleSheet";
@@ -22,7 +22,9 @@ export const KeyboardAvoidingView = forwardRef<NativeViewHandle, KeyboardAvoidin
       enabled: _enabled,
       ...view
     } = props;
-    return createElement(View, { ...view, ref });
+    const viewRef = useRef<NativeViewHandle>(null);
+    useImperativeHandle(ref, () => Object.assign(viewRef.current!, { viewRef }));
+    return createElement(View, { ...view, ref: viewRef });
   },
 );
 KeyboardAvoidingView.displayName = "RokuKeyboardAvoidingView";

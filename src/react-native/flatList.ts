@@ -138,6 +138,9 @@ export interface FlatListHandle {
   getScrollRef(): ScrollViewHandle | null;
   getScrollResponder(): ScrollViewHandle | null;
   getScrollableNode(): number | null;
+  readonly state: {
+    readonly cellsAroundViewport: { readonly first: number; readonly last: number };
+  };
   hasMore(): boolean;
   unstable_onScroll(event: ScrollEvent): void;
   unstable_onScrollBeginDrag(event: ScrollEvent): void;
@@ -942,6 +945,10 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       getScrollableNode: () => scroll.current?.getScrollableNode() ?? null,
       flashScrollIndicators: () => scroll.current?.flashScrollIndicators(),
       setNativeProps: (values) => scroll.current?.setNativeProps(values),
+      get state() {
+        const { first, last } = committedWindow.current;
+        return { cellsAroundViewport: { first, last: last - 1 } };
+      },
       hasMore: () => committedWindow.current.last < latest.current.data.length,
     };
   }, [scrollToOffset, recordInteraction]);

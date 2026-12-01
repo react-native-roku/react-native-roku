@@ -104,6 +104,7 @@ export interface SectionListProps<ItemT, SectionT = DefaultSectionT> extends Omi
 }
 
 export interface SectionListHandle {
+  readonly props: Readonly<{ sections: readonly unknown[] }>;
   /** Scrolls to a section's header (`itemIndex` 0), one of its items
    * (`itemIndex` 1 is the first item, as upstream) or its footer. */
   scrollToLocation(params: {
@@ -238,6 +239,8 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
   props: SectionListProps<ItemT, SectionT>,
   forwardedRef: ForwardedRef<SectionListHandle>,
 ) {
+  const latest = useRef(props);
+  latest.current = props;
   const {
     sections,
     renderItem,
@@ -366,6 +369,9 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
   useImperativeHandle(
     forwardedRef,
     () => ({
+      get props() {
+        return latest.current;
+      },
       scrollToLocation({ sectionIndex, itemIndex, ...options }) {
         const section = sections[sectionIndex];
         if (

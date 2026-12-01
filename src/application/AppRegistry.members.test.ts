@@ -32,7 +32,9 @@ it("uses a provider hook and wrapper during application creation, and rejects un
   const app = () => null,
     provider = () => app,
     wrapper = () => null,
-    hook = vi.fn((source: typeof provider) => source()),
+    hook = vi.fn<Parameters<typeof AppRegistry.setComponentProviderInstrumentationHook>[0]>(
+      (source) => source(),
+    ),
     style = vi.fn(),
     task = vi.fn();
   AppRegistry.registerComponent("wrapped", provider);
