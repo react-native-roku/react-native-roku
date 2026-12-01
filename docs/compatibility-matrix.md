@@ -14,12 +14,12 @@ A library's status is read from the mix of its APIs: **works** when every API is
 
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
-- [React Native exports](#react-native-exports): 104 (4 supported, 81 partial, 15 no-op, 4 unsupported)
+- [React Native exports](#react-native-exports): 104 (4 supported, 82 partial, 15 no-op, 3 unsupported)
 - [Libraries](#libraries): 33
 
 ## React Native exports
 
-Core status: **partly unavailable** (4 supported, 81 partial, 15 no-op, 4 unsupported).
+Core status: **partly unavailable** (4 supported, 82 partial, 15 no-op, 3 unsupported).
 
 General limits of the React Native adapter: React Native host subset; native focus/metrics/services require device qualification. AppRegistry registration only.
 
@@ -661,10 +661,9 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `requireNativeComponent`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C03_NATIVE_COMPONENT`.
+- Status: **partial: works with limits** (function)
 - Use instead: A library that needs a native view must have a Roku version of its own: a .roku.tsx file next to the importing file, or "modules" in roku.config.json.
-- Throws C03_NATIVE_COMPONENT today: the Roku host has no native view managers. The dev/graceful-degradation branch may change this behaviour; the ledger and registry follow whichever lands.
+- Returns a component that draws only its children and style, because the Roku host has no native view managers; it warns once per component name with C03_NATIVE_COMPONENT. Native props, events and commands do nothing.
 - Tests: [nativeModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/nativeModules.test.ts)
 
 ### `unstable_DEFAULT_INITIAL_NUM_TO_RENDER`

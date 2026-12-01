@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 81 partial, 15 no-op, 4 throw a clear error), 26 of 33 libraries verified on a Roku Ultra (Roku OS 16). Library status: 24 work with limits, 9 are partly unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 82 partial, 15 no-op, 3 throw a clear error), 26 of 33 libraries verified on a Roku Ultra (Roku OS 16). Library status: 24 work with limits, 9 are partly unavailable. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -33,9 +33,9 @@ Generated from [`compatibility/registry.json`](compatibility/registry.json) and 
 
 ```text
 supported    █░░░░░░░░░░░░░░░░░░░    4
-partial      ████████████████░░░░   81  works, with limits
+partial      ████████████████░░░░   82  works, with limits
 no-op        ███░░░░░░░░░░░░░░░░░   15  accepted and ignored
-unsupported  █░░░░░░░░░░░░░░░░░░░    4  throws a clear error when used
+unsupported  █░░░░░░░░░░░░░░░░░░░    3  throws a clear error when used
 unclassified ░░░░░░░░░░░░░░░░░░░░    0
 ```
 
@@ -52,7 +52,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 278 o
 
 | Library                                     | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | ------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `react-native` (core)                       | 0.86.2  | partly unavailable | 4 supported, 81 partial, 15 no-op, 4 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
+| `react-native` (core)                       | 0.86.2  | partly unavailable | 4 supported, 82 partial, 15 no-op, 3 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
 | `@d11/react-native-fast-image`              | 8.13.0  | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-async-storage/async-storage` | 2.2.0   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-community/netinfo`           | 12.0.1  | works, with limits | 3 supported, 6 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
