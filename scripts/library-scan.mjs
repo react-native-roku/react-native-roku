@@ -5,8 +5,9 @@
 // For each library in compatibility/library-scan/libraries.json the scan makes a
 // tiny consumer app that imports the library as its README shows, installs it
 // with scripts disabled, builds it for Roku with the packed react-native-roku and
-// classifies the outcome. Downloaded code is data: it is bundled and parsed,
-// never run, and no lifecycle script ever runs. See docs/library-scan.md.
+// classifies the outcome. The render child runs the bundled application.
+// Installed packages' lifecycle scripts are disabled. See docs/library-scan.md.
+import { createRenderLauncher } from "./renderProcess.mjs";
 import { renderApplication } from "./hostRender.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -54,6 +55,7 @@ const usage = `Usage: pnpm scan:libraries [options]
                      results.metro.json and are merged into results.json next to them
   --top=N            Scan only the N most downloaded libraries (after --only)
   --no-render        Skip the render step (load the build output on the host runtime)
+  --offline-render   Deny network access to all host renders (macOS sandbox-exec, default off)
   --dev-warnings     Also build the development profile and count its degradation warnings
                      (default with esbuild; --no-dev-warnings turns it off, Metro leaves it off)
   --render-timeout=SECONDS  Time limit for each render run (default 60)
@@ -85,6 +87,7 @@ for (const value of args) {
       "bundler",
       "top",
       "no-render",
+      "offline-render",
       "dev-warnings",
       "no-dev-warnings",
       "render-timeout",
@@ -128,6 +131,12 @@ if (top !== null && !(Number.isInteger(top) && top > 0)) {
   process.exit(2);
 }
 const renderOn = !flag("no-render");
+const offlineRender = flag("offline-render");
+if (args.some((value) => value.startsWith("--offline-render=")) || (offlineRender && !renderOn)) {
+  console.error("--offline-render takes no value and requires rendering");
+  process.exit(2);
+}
+const renderNetworkPolicy = offlineRender ? "macos-deny-network" : "host-default";
 const devWarningsOn = renderOn && (flag("dev-warnings") || (!metroRun && !flag("no-dev-warnings")));
 const work = resolve(option("work") ?? resolve(checkout, ".local/library-scan"));
 const out = resolve(option("out") ?? (only ? resolve(work, "only") : scanDirectory));
@@ -201,6 +210,7 @@ function mergeCompanion(comparison, comparisonLabels) {
     complete: metro.meta.complete,
     archiveSha256: metro.meta.rnr?.archiveSha256,
     sameArchive: metro.meta.rnr?.archiveSha256 === base.meta.rnr?.archiveSha256,
+    renderNetworkPolicy: metro.meta.render?.networkPolicy ?? "host-default",
   };
   writeFileSync(basePath, JSON.stringify({ ...base, summary: summarize(merged) }, null, 2) + "\n");
   writeFileSync(
@@ -256,6 +266,7 @@ if (flag("refresh-data")) {
 }
 
 // ------------------------------------------------------------------- the target
+const launchRender = createRenderLauncher(offlineRender);
 mkdirSync(work, { recursive: true });
 // A store given with --store or RNR_SCAN_STORE is shared, so several scans reuse each other's
 // downloads. It is content addressed and also holds what other scans put there, so this scan
@@ -340,7 +351,7 @@ const slug = (name) => name.replace(/^@/, "").replace(/[/@]/g, "__");
 const recordsDirectory = resolve(
   work,
   "records",
-  `${archiveSha256.slice(0, 12)}-${slug(rnrManifest.version)}${metroRun ? "-metro" : ""}${renderOn ? "" : "-norender"}${devWarningsOn ? "" : "-nodev"}`,
+  `${archiveSha256.slice(0, 12)}-${slug(rnrManifest.version)}${metroRun ? "-metro" : ""}${renderOn ? "" : "-norender"}${devWarningsOn ? "" : "-nodev"}${offlineRender ? "-offline-render" : ""}`,
 );
 mkdirSync(recordsDirectory, { recursive: true });
 const timeoutMs = Number(option("timeout") ?? (metroRun ? 480 : 240)) * 1000;
@@ -420,7 +431,10 @@ const directorySize = (path) => {
  * consumer that stays installed with the base packages, so `pnpm store prune` after each
  * library removes only that library's own packages and keeps the base.
  */
-const keeper = resolve(work, metroRun ? "keeper-metro" : "keeper");
+const keeper = resolve(
+  work,
+  `keeper${metroRun ? "-metro" : ""}${offlineRender ? "-offline-render" : ""}`,
+);
 function ensureKeeper() {
   if (existsSync(resolve(keeper, "node_modules/react-native-roku/package.json"))) return;
   rmSync(keeper, { recursive: true, force: true });
@@ -458,7 +472,7 @@ function ensureBaseline() {
   runBuild(keeper, buildOut, [`--harness=${harness}`], "development");
   const build = existsSync(buildOut) ? JSON.parse(readFileSync(buildOut, "utf8")) : null;
   if (!build?.ok) return;
-  const baseline = renderApplication(keeper, build, [keeper, work], renderTimeoutMs);
+  const baseline = renderConsumer(keeper, build, [keeper, work]);
   for (const item of baseline.warnings ?? []) baselineWarnings.add(`${item.code}\n${item.message}`);
 }
 function pruneStore() {
@@ -525,6 +539,10 @@ function runBuild(directory, buildOut, extraArgs = [], profile = "production") {
       env: { ...process.env, CI: "1", ROKU_JSON: "1" },
     },
   );
+}
+
+function renderConsumer(directory, build, roots) {
+  return renderApplication(directory, build, roots, renderTimeoutMs, launchRender);
 }
 
 function scanLibrary(library) {
@@ -622,19 +640,14 @@ function scanLibrary(library) {
     if (renderOn && build.ok) {
       started = Date.now();
       // What goes to the device: the production frontend output.
-      render = renderApplication(directory, build, roots, renderTimeoutMs);
+      render = renderConsumer(directory, build, roots);
       if (devWarningsOn && build.harness) {
         // Only a development build prints degradation warnings; count them from its run.
         const devOut = resolve(directory, "scan-build-dev.json");
         runBuild(directory, devOut, [], "development");
         const dev = existsSync(devOut) ? JSON.parse(readFileSync(devOut, "utf8")) : null;
         if (dev?.ok) {
-          const run = renderApplication(
-            directory,
-            { ...dev, harness: build.harness },
-            roots,
-            renderTimeoutMs,
-          );
+          const run = renderConsumer(directory, { ...dev, harness: build.harness }, roots);
           const own = (run.warnings ?? []).filter(
             (item) => !baselineWarnings?.has(`${item.code}\n${item.message}`),
           );
@@ -848,6 +861,7 @@ const meta = {
   },
   render: {
     enabled: renderOn,
+    networkPolicy: renderOn ? renderNetworkPolicy : "not-run",
     evaluates: `the ${bundler} frontend build output (application.mjs, the production profile) mounted on the host test runtime (RecordingSceneGraph) in a Node process with file writes, child processes and native addons denied`,
     devWarnings: devWarningsOn,
     baselineWarnings: baselineWarnings?.size ?? null,

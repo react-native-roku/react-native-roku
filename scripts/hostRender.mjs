@@ -1,9 +1,11 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRenderLauncher } from "./renderProcess.mjs";
 import { parseRenderOutput, sanitize } from "./libraryScan.mjs";
+
+const defaultRenderLauncher = createRenderLauncher();
 
 export async function buildRenderHarness(consumer, harnessFile, northStar) {
   const { build } = createRequire(resolve(consumer, "node_modules/react-native-roku/package.json"))(
@@ -66,38 +68,24 @@ export async function buildRenderHarness(consumer, harnessFile, northStar) {
 /**
  * Load the frontend build's output (`application.mjs`) on the host test runtime in a restricted
  * Node process: no file writes, no child processes or native addons (Node's permission model), and
- * an environment with nothing but PATH. It runs the library's JavaScript; it never ran an install
+ * an environment containing PATH and CI. It runs the library's JavaScript; it never ran an install
  * script. The harness bundle (library-scan-harness.mjs, built with the scanned runtime's own
  * RecordingSceneGraph) prints one result line.
  */
-export function renderApplication(directory, build, roots, renderTimeoutMs = 60_000) {
+export function renderApplication(
+  directory,
+  build,
+  roots,
+  renderTimeoutMs = 60_000,
+  launch = defaultRenderLauncher,
+) {
   if (!build.harness || !existsSync(build.harness))
     return {
       status: "skipped",
       reason: `no host runtime in this react-native-roku${build.harnessError ? `: ${sanitize(build.harnessError, roots).slice(0, 200)}` : ""}`,
     };
-  // Node's permission model checks real paths: a work directory behind a symbolic link
-  // (macOS /var) would be refused while Node resolves it.
-  const readable = [...new Set([directory, realpathSync(directory)])];
   const started = Date.now();
-  const real = (path) => realpathSync(path);
-  const child = spawnSync(
-    process.execPath,
-    [
-      "--permission",
-      ...readable.map((path) => `--allow-fs-read=${path}`),
-      real(build.harness),
-      `--application=${real(build.application)}`,
-    ],
-    {
-      cwd: directory,
-      encoding: "utf8",
-      maxBuffer: 16 << 20,
-      timeout: renderTimeoutMs,
-      killSignal: "SIGKILL",
-      env: { PATH: process.env.PATH, CI: "1" },
-    },
-  );
+  const child = launch(directory, build, renderTimeoutMs);
   const parsed = parseRenderOutput(child.stdout);
   const timedOut = child.error?.code === "ETIMEDOUT" || child.signal === "SIGKILL";
   const result = parsed ?? {

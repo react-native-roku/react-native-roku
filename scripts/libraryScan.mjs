@@ -1119,6 +1119,9 @@ export function renderReport({ meta, results, comparison, comparisonLabels }) {
           `- Render step ${meta.render.enabled ? `on: ${meta.render.evaluates}${meta.render.devWarnings ? "; a development build counts degradation warnings" : ""}` : "off"}`,
         ]
       : []),
+    ...(meta.render?.networkPolicy
+      ? [`- Render process network policy: ${meta.render.networkPolicy}`]
+      : []),
     `- ${summary.total} of ${meta.libraryCount ?? summary.total} libraries; library list from ${meta.librarySource?.name ?? "?"}, ${meta.librarySource?.date ?? "?"}`,
     `- Duration ${meta.durationSeconds != null ? `${Math.floor(meta.durationSeconds / 60)} min ${Math.round(meta.durationSeconds % 60)} s` : "?"}`,
     ...(meta.complete === false ? ["- Incomplete: some libraries were not scanned."] : []),
