@@ -79,6 +79,7 @@ pnpm lab:device --app=examples/tv-reference --journey=open-back   # one journey 
 pnpm lab:device --app=examples/tv-reference --compare=.local/lab-device/EARLIER   # against an earlier run
 pnpm lab:device --app=examples/tv-reference --trace               # commits and native passes per key
 pnpm lab:device --app=examples/tv-reference --dry-run             # build and check journeys, no device
+pnpm lab:device --app=DIR --timeout-ms=120000                     # a large app: allow more time to sideload and first render
 ```
 
 It builds the app (the package CLI, from a copy of the package files in the example's

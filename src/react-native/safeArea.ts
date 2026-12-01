@@ -1,4 +1,12 @@
-import { createContext, createElement, forwardRef, useContext, type ReactNode } from "react";
+import {
+  createContext,
+  createElement,
+  forwardRef,
+  useContext,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 import { useNativeHost } from "./nativeHostContext";
 import { View } from "./primitives";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
@@ -74,3 +82,35 @@ export const SafeAreaView = forwardRef<
   return createElement(View, { ref, style: [style, padding] }, props.children);
 });
 SafeAreaView.displayName = "RokuSafeAreaView";
+
+/** A View that reports the insets and frame it sits in: once after it mounts and again when
+ * either changes (the library's native view reports through `onChange`). */
+export const SafeAreaListener = forwardRef<
+  NativeViewHandle,
+  {
+    readonly children?: ReactNode;
+    readonly style?: NativeStyle;
+    readonly onChange?: (metrics: { insets: Insets; frame: Frame }) => void;
+    readonly nativeID?: string;
+    readonly testID?: string;
+  }
+>(({ onChange, children, ...rest }, ref) => {
+  const insets = useSafeAreaInsets(),
+    frame = useSafeAreaFrame(),
+    latest = useRef(onChange);
+  latest.current = onChange;
+  useEffect(() => {
+    latest.current?.({ insets, frame });
+  }, [
+    insets.top,
+    insets.right,
+    insets.bottom,
+    insets.left,
+    frame.x,
+    frame.y,
+    frame.width,
+    frame.height,
+  ]);
+  return createElement(View, { ...rest, ref }, children);
+});
+SafeAreaListener.displayName = "RokuSafeAreaListener";

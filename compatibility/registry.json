@@ -667,6 +667,7 @@
             "ValueXY",
             "View",
             "add",
+            "attachNativeEvent",
             "createAnimatedComponent",
             "decay",
             "delay",
@@ -985,6 +986,7 @@
             "clearMemoryCache",
             "getSize",
             "getSizeWithHeaders",
+            "loadAsync",
             "prefetch",
             "prefetchWithMetadata",
             "queryCache",
@@ -6207,6 +6209,12 @@
           "openProps": false,
           "status": "partial"
         },
+        "SafeAreaListener": {
+          "members": [],
+          "props": ["children", "key", "nativeID", "onChange", "ref", "style", "testID"],
+          "openProps": false,
+          "status": "partial"
+        },
         "SafeAreaProvider": {
           "members": [],
           "props": ["children", "initialMetrics"],
@@ -6460,6 +6468,12 @@
           "status": "partial",
           "limitations": "navigate, push, replace, goBack, canGoBack, setOptions, setParams, isFocused, jumpTo, addListener (focus and blur), getParent, getState and dispatch for GO_BACK, POP and POP_TO_TOP. Other React Navigation actions throw C09_NAVIGATION_ACTION."
         },
+        "useNavigationContainerRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "usePathname": {
           "members": [],
           "props": [],
@@ -6541,6 +6555,7 @@
             "clearMemoryCache",
             "getSize",
             "getSizeWithHeaders",
+            "loadAsync",
             "prefetch",
             "prefetchWithMetadata",
             "queryCache",
@@ -13164,6 +13179,12 @@
           "openProps": false,
           "status": "partial"
         },
+        "useHeaderHeight": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "useIsFocused": {
           "members": [],
           "props": [],
@@ -13195,6 +13216,12 @@
           "status": "partial"
         },
         "useNavigation": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useNavigationContainerRef": {
           "members": [],
           "props": [],
           "openProps": false,

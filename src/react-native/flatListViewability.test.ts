@@ -119,14 +119,46 @@ it.each([true, false])(
   },
 );
 
-it("rejects multiple callback pairs rather than forwarding them as an unimplemented prop", async () => {
+it("uses the first viewability pair and says once that further pairs are never called", async () => {
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const f = fixture();
   try {
-    await expect(
-      f.render({ viewabilityConfigCallbackPairs: [] } as Partial<FlatListProps<Item>>),
-    ).rejects.toThrow("Multiple viewability callbacks");
+    const first = vi.fn<(info: Info) => void>();
+    const second = vi.fn<(info: Info) => void>();
+    await f.render({
+      onViewableItemsChanged: undefined,
+      viewabilityConfigCallbackPairs: [
+        { viewabilityConfig: { itemVisiblePercentThreshold: 50 }, onViewableItemsChanged: first },
+        {
+          viewabilityConfig: { viewAreaCoveragePercentThreshold: 10 },
+          onViewableItemsChanged: second,
+        },
+      ],
+    } as Partial<FlatListProps<Item>>);
+    expect(first).toHaveBeenCalled();
+    expect(second).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter((call) => call[0] === "C05_LIST_VIEWABILITY_PAIRS")).toHaveLength(
+      1,
+    );
+    // One pair is honored without a warning.
+    warn.mockClear();
+    const only = vi.fn<(info: Info) => void>();
+    await f.render(
+      {
+        onViewableItemsChanged: undefined,
+        viewabilityConfigCallbackPairs: [
+          { viewabilityConfig: { itemVisiblePercentThreshold: 50 }, onViewableItemsChanged: only },
+        ],
+      } as Partial<FlatListProps<Item>>,
+      "one-pair",
+    );
+    expect(only).toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   } finally {
     f.dispose();
+    warn.mockRestore();
+    vi.unstubAllGlobals();
   }
 });
 

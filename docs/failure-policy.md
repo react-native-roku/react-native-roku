@@ -211,28 +211,28 @@ Totals: 122 KEEP, 62 DEGRADE and 18 MIXED, 202 codes. Counts include a few codes
 
 ### Lists and scrolling
 
-| Code                          | Decision | Reason or fallback                                                                                                                                |
-| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C05_LIST_ANCHOR`             | KEEP     | An invalid `minIndexForVisible` is an invalid argument.                                                                                           |
-| `C05_LIST_AXIS`               | KEEP     | React Native's FlatList throws for `numColumns` with `horizontal`.                                                                                |
-| `C05_LIST_AXIS_CHANGE`        | KEEP     | Changing the axis of a mounted list needs a new `key`; there is no way to continue.                                                               |
-| `C05_LIST_BATCH`              | KEEP     | Invalid batching numbers are invalid arguments.                                                                                                   |
-| `C05_LIST_COLUMNS`            | KEEP     | React Native's FlatList rejects an invalid `numColumns`.                                                                                          |
-| `C05_LIST_COLUMNS_CHANGE`     | KEEP     | React Native's FlatList throws when `numColumns` changes on the fly.                                                                              |
-| `C05_LIST_COLUMNS_STYLE`      | KEEP     | React Native's FlatList throws for `columnWrapperStyle` on a single column.                                                                       |
-| `C05_LIST_COUNT`              | KEEP     | `getItemCount` must return a non-negative integer, as React Native requires.                                                                      |
-| `C05_LIST_GEOMETRY`           | KEEP     | Inconsistent `getItemLayout` geometry; positions would be wrong.                                                                                  |
-| `C05_LIST_INDEX`              | KEEP     | React Native's `scrollToIndex` and `initialScrollIndex` reject an index outside the data.                                                         |
-| `C05_LIST_INITIAL_LAYOUT`     | DEGRADE  | `initialScrollIndex` without `getItemLayout`, or past the data: the list starts at the top.                                                       |
-| `C05_LIST_INSET`              | KEEP     | Invalid leading padding is an invalid value.                                                                                                      |
-| `C05_LIST_INVERTED`           | DEGRADE  | `inverted` on FlatList, SectionList or VirtualizedList draws the rows in their normal order.                                                      |
-| `C05_LIST_KEY`                | DEGRADE  | Already a warning: repeated keys get generated keys.                                                                                              |
-| `C05_LIST_RENDER_ITEM`        | KEEP     | React Native's SectionList also fails without a `renderItem`.                                                                                     |
-| `C05_LIST_VIEWABILITY_CHANGE` | KEEP     | React Native's FlatList throws when viewability changes on the fly.                                                                               |
-| `C05_LIST_VIEWABILITY_CONFIG` | KEEP     | An invalid viewability threshold is an invalid argument.                                                                                          |
-| `C05_LIST_VIEWABILITY_PAIRS`  | KEEP     | Several viewability callbacks cannot be honored; ignoring all but one would silently drop events the app acts on. Owner may want first-pair-only. |
-| `C05_SCROLL_ATTACHMENT`       | KEEP     | Scrolling before the scroll owner attached is an internal ordering error.                                                                         |
-| `C05_SCROLL_OFFSET`           | DEGRADE  | A negative or non-numeric offset scrolls to the start; offsets past the end were already clamped.                                                 |
+| Code                          | Decision | Reason or fallback                                                                                                                                            |
+| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C05_LIST_ANCHOR`             | KEEP     | An invalid `minIndexForVisible` is an invalid argument.                                                                                                       |
+| `C05_LIST_AXIS`               | KEEP     | React Native's FlatList throws for `numColumns` with `horizontal`.                                                                                            |
+| `C05_LIST_AXIS_CHANGE`        | KEEP     | Changing the axis of a mounted list needs a new `key`; there is no way to continue.                                                                           |
+| `C05_LIST_BATCH`              | KEEP     | Invalid batching numbers are invalid arguments.                                                                                                               |
+| `C05_LIST_COLUMNS`            | KEEP     | React Native's FlatList rejects an invalid `numColumns`.                                                                                                      |
+| `C05_LIST_COLUMNS_CHANGE`     | KEEP     | React Native's FlatList throws when `numColumns` changes on the fly.                                                                                          |
+| `C05_LIST_COLUMNS_STYLE`      | KEEP     | React Native's FlatList throws for `columnWrapperStyle` on a single column.                                                                                   |
+| `C05_LIST_COUNT`              | KEEP     | `getItemCount` must return a non-negative integer, as React Native requires.                                                                                  |
+| `C05_LIST_GEOMETRY`           | KEEP     | Inconsistent `getItemLayout` geometry; positions would be wrong.                                                                                              |
+| `C05_LIST_INDEX`              | KEEP     | React Native's `scrollToIndex` and `initialScrollIndex` reject an index outside the data.                                                                     |
+| `C05_LIST_INITIAL_LAYOUT`     | DEGRADE  | `initialScrollIndex` without `getItemLayout`, or past the data: the list starts at the top.                                                                   |
+| `C05_LIST_INSET`              | KEEP     | Invalid leading padding is an invalid value.                                                                                                                  |
+| `C05_LIST_INVERTED`           | DEGRADE  | `inverted` on FlatList, SectionList or VirtualizedList draws the rows in their normal order.                                                                  |
+| `C05_LIST_KEY`                | DEGRADE  | Already a warning: repeated keys get generated keys.                                                                                                          |
+| `C05_LIST_RENDER_ITEM`        | KEEP     | React Native's SectionList also fails without a `renderItem`.                                                                                                 |
+| `C05_LIST_VIEWABILITY_CHANGE` | KEEP     | React Native's FlatList throws when viewability changes on the fly.                                                                                           |
+| `C05_LIST_VIEWABILITY_CONFIG` | KEEP     | An invalid viewability threshold is an invalid argument.                                                                                                      |
+| `C05_LIST_VIEWABILITY_PAIRS`  | DEGRADE  | A list tracks one viewability configuration: the first pair of `viewabilityConfigCallbackPairs` is honored and the others are never called, with one warning. |
+| `C05_SCROLL_ATTACHMENT`       | KEEP     | Scrolling before the scroll owner attached is an internal ordering error.                                                                                     |
+| `C05_SCROLL_OFFSET`           | DEGRADE  | A negative or non-numeric offset scrolls to the start; offsets past the end were already clamped.                                                             |
 
 ### Animation
 

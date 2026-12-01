@@ -5,12 +5,14 @@
 // that needs React Navigation's own navigators or containers (`createNavigatorFactory`,
 // `BaseNavigationContainer`, `createStaticNavigation`) is not here; this router
 // runs the app's files, not React Navigation.
-import { createElement, type ReactNode, type RefObject } from "react";
+import { createElement, useMemo, type ReactNode, type RefObject } from "react";
 import { degraded } from "../host/degrade";
 import { Pressable, Text as RokuText, View } from "../react-native/primitives";
+import type { RouterLike } from "./NavigationStore";
 import {
   Link as RouterLink,
-  router,
+  activeStore,
+  useStore,
   useFocusEffect,
   useIsFocused,
   useNavigation,
@@ -18,7 +20,12 @@ import {
   useRouter,
   type Href,
 } from "./routerContext";
-import { useNavigationState, useRoute } from "./reactNavigationFacade";
+import {
+  readCurrentRoute,
+  readRootState,
+  useNavigationState,
+  useRoute,
+} from "./reactNavigationFacade";
 
 export { useFocusEffect, useIsFocused, useNavigation, useNavigationState, useRoute };
 import { useTheme } from "./expoRouterTheme";
@@ -47,6 +54,13 @@ export function useRoutePath(): string {
 
 /** Scrolling to the top when the tab is pressed again needs a touch tab bar; a no-op here. */
 export function useScrollToTop(_ref: RefObject<unknown>): void {}
+
+/** Height of the header the screen draws. This router draws only a custom `header` option
+ * (and leaves the space to the app), so the answer is 0. React Navigation throws outside a
+ * screen with a header; an app that reads this has a header it lays out itself. */
+export function useHeaderHeight(): number {
+  return 0;
+}
 
 /** A function that opens a path. */
 export function useLinkTo(): (href: string) => void {
@@ -136,34 +150,73 @@ export function Link({
   return createElement(RouterLink, { ...rest, href: path as Href }, children);
 }
 
-/** A ref to the navigation container: it navigates through the router once routes are mounted. */
-export function createNavigationContainerRef() {
-  const ready = () => {
-    try {
-      router.canGoBack();
-      return true;
-    } catch {
-      return false;
-    }
-  };
+type ContainerEvent = "state" | "options" | "__unsafe_action__" | "ready";
+const containerActions = (
+  store: RouterLike,
+  action: { readonly type: string; readonly payload?: unknown },
+) => {
+  const payload = action.payload as { path?: unknown; name?: unknown } | undefined;
+  const path = typeof payload?.path === "string" ? payload.path : payload?.name;
+  if (action.type === "GO_BACK" || action.type === "POP") store.back();
+  else if (action.type === "POP_TO_TOP") store.dismissAll();
+  else if (typeof path === "string" && path.startsWith("/")) {
+    if (action.type === "REPLACE") store.replace(path);
+    else if (action.type === "PUSH") store.push(path);
+    else store.navigate(path);
+  }
+};
+/** What `NavigationContainerRef` answers, from whichever router `resolve` gives. */
+function containerRef(resolve: () => RouterLike | undefined) {
+  const ready = () => resolve() !== undefined;
   return {
     current: null as unknown,
     isReady: ready,
-    navigate: (href: string) => router.navigate(href),
-    goBack: () => router.back(),
-    canGoBack: () => router.canGoBack(),
+    navigate: (href: string) => resolve()?.navigate(href),
+    goBack: () => resolve()?.back(),
+    canGoBack: () => resolve()?.canGoBack() ?? false,
     dispatch: (action: { readonly type: string; readonly payload?: unknown }) => {
-      const payload = action.payload as { path?: unknown; name?: unknown } | undefined;
-      const path = typeof payload?.path === "string" ? payload.path : payload?.name;
-      if (action.type === "GO_BACK" || action.type === "POP") router.back();
-      else if (action.type === "POP_TO_TOP") router.dismissAll();
-      else if (typeof path === "string" && path.startsWith("/")) {
-        if (action.type === "REPLACE") router.replace(path);
-        else if (action.type === "PUSH") router.push(path);
-        else router.navigate(path);
-      }
+      const store = resolve();
+      if (store) containerActions(store, action);
+    },
+    /** The state of the root navigator; the same object until it changes. */
+    getRootState: () => {
+      const store = resolve();
+      return store ? readRootState(store) : undefined;
+    },
+    getState: () => {
+      const store = resolve();
+      return store ? readRootState(store) : undefined;
+    },
+    getCurrentRoute: () => {
+      const store = resolve();
+      return store ? readCurrentRoute(store) : undefined;
+    },
+    getCurrentOptions: () => undefined,
+    getParent: () => undefined,
+    /** `state` fires after every change of location. The other events never fire. */
+    addListener: (type: ContainerEvent, listener: () => void): (() => void) => {
+      const store = resolve();
+      return type === "state" && store ? store.subscribe(listener) : () => undefined;
+    },
+    removeListener: (_type: ContainerEvent, _listener: () => void) => undefined,
+    resetRoot: (_state?: unknown) => {
+      degraded(
+        "C32_PLATFORM_API",
+        "resetRoot of the navigation container ref does nothing; use router.dismissAll and router.replace",
+        "react-navigation-resetRoot",
+      );
     },
   };
+}
+/** A ref to the navigation container: it navigates through the router once routes are mounted. */
+export function createNavigationContainerRef() {
+  return containerRef(activeStore);
+}
+/** The ref of the navigation container (`useNavigationContainerRef` of Expo Router). It is
+ * the same object while the router is the same. */
+export function useNavigationContainerRef() {
+  const store = useStore();
+  return useMemo(() => containerRef(() => store), [store]);
 }
 
 /** Action creators, as plain objects. `navigation.dispatch` carries out the ones that go

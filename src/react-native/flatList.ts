@@ -991,13 +991,37 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     : createElement(ScrollView, scrollProps);
 }
 
+interface ViewabilityPair {
+  readonly viewabilityConfig?: FlatListProps<unknown>["viewabilityConfig"];
+  readonly onViewableItemsChanged?: FlatListProps<unknown>["onViewableItemsChanged"];
+}
+
 const FlatListRows = forwardRef(FlatListWindow) as <T>(
   props: FlatListProps<T> & RefAttributes<FlatListHandle>,
 ) => ReactElement;
 
 /** Match the pinned FlatList's row adapter: item callbacks use original indices,
  * while virtualization, separators, layout and scroll commands address rows. */
-function FlatListInner<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<FlatListHandle>) {
+function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef<FlatListHandle>) {
+  // `viewabilityConfigCallbackPairs` carries one or more configuration and callback pairs.
+  // The list tracks one, so the first pair stands in for `viewabilityConfig` and
+  // `onViewableItemsChanged`; any others are never called, and that is said once.
+  const pairs = (incoming as { viewabilityConfigCallbackPairs?: readonly ViewabilityPair[] | null })
+    .viewabilityConfigCallbackPairs;
+  const props: FlatListProps<T> =
+    pairs == null
+      ? incoming
+      : {
+          ...incoming,
+          viewabilityConfig: pairs[0]?.viewabilityConfig ?? incoming.viewabilityConfig,
+          onViewableItemsChanged:
+            pairs[0]?.onViewableItemsChanged ?? incoming.onViewableItemsChanged,
+        };
+  if (pairs != null && pairs.length > 1)
+    degraded(
+      "C05_LIST_VIEWABILITY_PAIRS",
+      `FlatList tracks one viewability configuration; viewabilityConfigCallbackPairs has ${pairs.length}, so only the first pair's callback is called.`,
+    );
   const columns = props.numColumns ?? 1;
   if ((props as { inverted?: boolean | null }).inverted === true)
     degraded(
@@ -1037,14 +1061,6 @@ function FlatListInner<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<Fl
     throw new RokuHostError(
       "C05_LIST_VIEWABILITY_CHANGE",
       "Changing viewability configuration or callback nullability requires a new key prop on FlatList",
-    );
-  if (
-    (props as FlatListProps<T> & { viewabilityConfigCallbackPairs?: unknown })
-      .viewabilityConfigCallbackPairs != null
-  )
-    throw new RokuHostError(
-      "C05_LIST_VIEWABILITY_PAIRS",
-      "Multiple viewability callbacks are not supported by this collection profile",
     );
   const rows = useMemo(() => {
     const result: (readonly T[])[] = [];

@@ -40,6 +40,10 @@ export interface NavigatorConfig {
   readonly order?: readonly string[];
   /** Routes behind a guard that is false: navigation to them does nothing. */
   readonly blocked?: readonly string[];
+  /** Screen names in the order the layout declares them (`<Stack.Screen name>`). When every
+   * route of a navigator is blocked it falls back to the first declared screen that is not,
+   * as Expo Router does, and only then to the layout's files. */
+  readonly declared?: readonly string[];
 }
 
 export interface NavRoute {
@@ -183,6 +187,7 @@ export class NavigationStore implements RouterLike {
       previous.type === config.type &&
       previous.backBehavior === config.backBehavior &&
       previous.order?.join("\0") === config.order?.join("\0") &&
+      previous.declared?.join("\0") === config.declared?.join("\0") &&
       previous.blocked?.join("\0") === config.blocked?.join("\0")
     )
       return;
@@ -202,13 +207,19 @@ export class NavigationStore implements RouterLike {
     const route = layoutRouteKey === this.rootKey ? undefined : this.byKey.get(layoutRouteKey);
     const state = route ? route.state : this.state,
       layout = route ? route.node : this.root,
-      blocked = this.navigators.get(layout)?.blocked;
+      config = this.navigators.get(layout),
+      blocked = config?.blocked;
     if (!state || !blocked?.length) return;
     if (!state.routes.some((entry) => blocked.includes(entry.node.name))) return;
     const focused = state.routes[state.index];
     let routes = state.routes.filter((entry) => !blocked.includes(entry.node.name));
     if (!routes.length) {
-      const child = layout.children.find((entry) => !blocked.includes(entry.name));
+      const open = (entry: RouteNode) => !blocked.includes(entry.name);
+      const child =
+        (config?.declared ?? [])
+          .map((name) => layout.children.find((entry) => entry.name === name))
+          .find((entry): entry is RouteNode => entry !== undefined && open(entry)) ??
+        layout.children.find(open);
       if (!child) return;
       const parentPath = route?.path ?? emptyParams,
         query = route?.query ?? emptyParams;

@@ -606,6 +606,21 @@ function event(mapping: unknown[], options: { listener?: (...args: unknown[]) =>
     options.listener?.(...values);
   };
 }
+/** React Native feeds an Animated value from a view's scroll or other event on the native
+ * thread, with no JavaScript in between. Roku has no such thread, so the values it maps stay
+ * where they are, and the view's own `onScroll` is the way to read the offset. */
+function attachNativeEvent(
+  _view: unknown,
+  _eventName: string,
+  _argMapping: readonly unknown[],
+): { detach(): void } {
+  degraded(
+    "C06_ANIMATED_EVENT",
+    "Animated.attachNativeEvent does nothing on Roku; the mapped values are not updated by the view's events. Use onScroll with Animated.event.",
+    "C06_ANIMATED_EVENT:attachNativeEvent",
+  );
+  return { detach() {} };
+}
 export const Animated = Object.freeze({
   Value,
   ValueXY,
@@ -621,6 +636,7 @@ export const Animated = Object.freeze({
   parallel,
   sequence,
   event,
+  attachNativeEvent,
   add: (a: AnimatedNode | number, b: AnimatedNode | number) => binary(a, b, (x, y) => x + y),
   subtract: (a: AnimatedNode | number, b: AnimatedNode | number) => binary(a, b, (x, y) => x - y),
   multiply: (a: AnimatedNode | number, b: AnimatedNode | number) => binary(a, b, (x, y) => x * y),

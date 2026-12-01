@@ -278,9 +278,9 @@ function StackNavigator({ children, screenOptions }: StackProps) {
     declared = declarations.screens,
     blocked = declarations.blocked;
   useLayoutEffect(() => {
-    store.setNavigator(layout, { type: "stack", blocked });
+    store.setNavigator(layout, { type: "stack", blocked, declared: [...declared.keys()] });
     store.removeBlocked(ownerKey);
-  }, [store, layout, ownerKey, blocked]);
+  }, [store, layout, ownerKey, blocked, declared]);
   const state = useNavigatorState(store, ownerKey);
   useOptionsVersion(store);
   if (!state) return null;

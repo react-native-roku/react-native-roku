@@ -39,6 +39,22 @@ test("takes the React Native variant of the three platform files", () => {
   }
 });
 
+test("takes the React Native variant from the src folder React Navigation 6 points its react-native entry at", () => {
+  const root = mkdtempSync(join(tmpdir(), "roku-navigation-src-"));
+  try {
+    const src = join(root, "node_modules/@react-navigation/native/src");
+    mkdirSync(src, { recursive: true });
+    for (const name of ["useDocumentTitle.tsx", "useDocumentTitle.native.tsx"])
+      writeFileSync(join(src, name), "");
+    assert.equal(
+      reactNavigationLeaf("./useDocumentTitle", join(src, "NavigationContainer.tsx")),
+      join(src, "useDocumentTitle.native.tsx"),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("leaves every other file, package and import alone", () => {
   const { root, importer } = fakePackage();
   try {

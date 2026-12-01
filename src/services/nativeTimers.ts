@@ -61,6 +61,16 @@ export function installNativeAnimationFrames(): void {
       else if (handle != null) (clearTimeout as (value: unknown) => void)(handle);
     }) as typeof clearInterval;
   }
+  // React Native defines these two; apps and libraries call them as bare globals.
+  if (typeof globalThis.setImmediate !== "function") {
+    globalThis.setImmediate = ((callback: (...args: unknown[]) => void, ...args: unknown[]) => {
+      if (typeof callback !== "function") throw new TypeError("setImmediate requires a callback");
+      return setTimeout(callback, 0, ...args);
+    }) as unknown as typeof setImmediate;
+    globalThis.clearImmediate = ((handle) => {
+      if (handle != null) clearTimeout(handle as never);
+    }) as typeof clearImmediate;
+  }
   if (typeof globalThis.performance === "undefined") {
     const origin = Date.now();
     let last = 0;

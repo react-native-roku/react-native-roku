@@ -209,3 +209,159 @@ roku-dev recover
 Delete each app's `node_modules` after its build. No probe is needed any more for `.ttf`,
 JSX in `.js`, the require condition or `native-first`; the `android-first-app` probe still
 shows what follows the open `.android` question.
+
+## After round 3
+
+Measured on 2026-12-01 on branch `dev/north-star-3` (from `8108cdc`, the head of
+`integration/0.86.0-rc.1`), on a Roku Ultra (firmware 16.0.4), through the lab only. Each app was
+fetched, installed (scripts off), overlaid and built alone; its `node_modules`, `.roku` and `dist`
+were deleted before the next one. Only `roku.config.json` was added to an app. A **probe** is a
+diagnosis-only change to the overlay's copy of the build (`scripts/north-star.mjs` `probes`); a
+result that needed one is labelled.
+
+### Result at a glance
+
+| App                 | Build at `8108cdc`                                                                | Build after round 3                                     | Renders                                                                                                                        | Journeys                                                                                                                                               |
+| ------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| tomotv `7a0af7b`    | fails: 28 errors, 3 distinct names (then a font file name clash in the SDK stage) | builds (9.9 MB ZIP); 5 packages with native code warned | yes: Who's watching, then Home with the demo server's libraries, tab bar and shelves; a library folder opens (after six fixes) | **`home-focus-right`, `home-open-back` and `explore` pass** in one run                                                                                 |
+| multi-tv `fdc5a7d`  | builds, no change needed, no warnings                                             | same                                                    | yes: hero, rails and drawer labels; keys do nothing at base (A4)                                                               | `explore` passes vacuously (focus is one root control). With probe `android-first-app` the second Right ends on the error screen (`C04_RASTER_BUDGET`) |
+| hoppix-tv `7e31e42` | builds, no warnings (50 MB ZIP)                                                   | same                                                    | at base: startup error `window` (A4). With probe `android-first-app` and two fixes: Home with rows, 32 s start                 | `explore` passes vacuously (focus is `reactRoot`); keys act on the UI (rows scroll) but the lab cannot see the focus                                   |
+
+tomotv has two focus-checked journeys that pass with exact control names (open a library from Home and
+come back with Back; move to the next card and back). multi-tv and hoppix move focus inside a
+spatial-navigation library, so the lab sees one root control and no exact-name journey exists for
+them.
+
+### tomotv
+
+1. **Build, first run.** esbuild stopped on 28 errors with three names: `useNavigationContainerRef`
+   from `expo-router` (3 files), `useHeaderHeight` from `expo-router/react-navigation` (24) and
+   `SafeAreaListener` from `react-native-safe-area-context` (1). Fixed (below).
+2. **Build, SDK stage.** `Font naming conflict: "font-0.ttf" is imported from multiple locations`:
+   the app's configured font and the icon fonts both wrote `font-0.ttf` (in `generated/fonts` and
+   `generated/fonts-icons`). Fixed: the icon fonts are `icon-font-N.ttf`.
+3. **Render 1.** The channel started, and the app's error boundary caught
+   `_i.loadAsync is not a function`: expo-image's `Image.loadAsync` was missing. Fixed.
+4. **Render 2.** The first screen was the folder route `[folderId]` ("Unable to Load"), not the
+   library. The root stack guards `(tabs)` while signed out and declares `who-is-watching` next;
+   Expo Router lands on the first declared screen that is open, and this router took the first
+   file of the folder (`[folderId]` sorts first). Fixed.
+5. **Render 3.** On Who's watching, choosing the Demo face failed with `Property 'setImmediate'
+doesn't exist` (the app's shelves call the global). Fixed.
+6. **Home, first key.** The demo server connects (network needed) and Home shows the tab bar
+   (Home, Live TV, Search, Settings) and the shelves. The first card has focus (`:rp8:` in this
+   build; the ids come from React `useId` and shift with mount order). Right then raised an
+   uncaught `TypeError: right operand of 'in' is not an object` and focus was lost. The firmware
+   printed only the message, so the host now reports an error from a key handler with its stack
+   (`ROKU_HOST_ERROR input`). The stack pointed at `TVFocusGuideView`'s `destinations`: the app
+   passes the number `findNodeHandle` returns, which react-native-tvos allows, and the lookup
+   used `"current" in destination`. Fixed.
+7. **Library folder.** Select on the first card opened a folder screen that failed to render:
+   `C05_LIST_VIEWABILITY_PAIRS`, a FlatList with `viewabilityConfigCallbackPairs`. The first pair
+   is honored now and further pairs warn once (a KEEP became a DEGRADE in the failure policy).
+   Then the Live TV guide's `Animated.attachNativeEvent` was not a function; it exists now and
+   does nothing, with one warning.
+8. **Warned at build:** `@expo/ui`, `expo-blur`, `expo-clipboard`, `expo-file-system` and
+   `expo-haptics` contain native code that Roku cannot load. Not hit in the screens above.
+
+The device now holds a demo session in tomotv's own storage (the `dev` channel's registry section);
+Player's data is not touched. The journeys start from that state and need network. One thing is
+still odd: after `home-open-back`, `explore` (Right, Right, Down, Down, Left, Up) never moves focus
+off `:rp8:`, while `home-focus-right` moves it to `:rp9:` on a fresh launch; a Back may leave the
+first card focused with the folder screen still mounted. Not traced.
+
+### multi-tv
+
+Builds with no change. The page renders (hero poster, three rails, drawer with account and menu
+labels). Roku picks `RemoteControlManager.ts` (web, never emits a key) over
+`RemoteControlManager.android.ts`, so the app takes no key (A4; owner decision, unchanged). With
+probe `android-first-app` the keys act: the first Right changes the screen, the second ends on
+Roku's error screen with the uncaught `[Roku C04_RASTER_BUDGET] Visible text exceeds the beta raster
+budget`. Before the first key the page already holds five text rasters of 0.6 MB or more each at
+logical size (1818x82 for a rail title, 1088x152 for the hero title), about 3 MB; the 8 MB budget
+at 1080p runs out when the hero text changes while the old one is still held. `failure-policy.md`
+keeps this code as KEEP and notes the owner may want a smaller-bitmap fallback. **Open.** Owner:
+text raster (a fallback that draws smaller, or shorter bitmaps for short text in a wide box).
+
+### hoppix-tv
+
+Builds with no change and no warning, but the ZIP is 50 MB: 42 full-size PNGs (47.7 MB). Two
+effects on the device: the installer dropped the upload once (`installer reply lost (fetch
+failed)`), so a run needed a second attempt, and the first React commit took 32 s, over the lab's
+30 s limit. The lab has `--timeout-ms` now.
+
+- At base the channel stops at startup with `Property 'window' doesn't exist` in
+  `RemoteControlManager.ts` (A4, as in round 1).
+- With probe `android-first-app` it rendered and then failed with **React error #321**. The
+  development build says only "Invalid hook call"; the frames, mapped through the debug source map,
+  show `App.tsx`'s `const RenderMenu = (props) => <Menu {...props} />`, compiled by the React
+  Compiler (on by default for the app's own files) to call `useMemoCache`, and called as a plain
+  function by React Navigation's `tabBar` inside a context consumer. React throws there. It is not
+  a React version mismatch: the app has React 19.0.0 and rnr's reconciler needs 19.2; building
+  with rnr's own React 19.2.8 gave the same error, and the fix below works with the app's 19.0.0.
+  Fixed: `react/compiler-runtime` resolves to a copy that gives such a call a fresh empty cache.
+- Next: `Property 'document' doesn't exist` from `@react-navigation/native`'s web
+  `useDocumentTitle` (version 6 points its `react-native` entry at `src`, and the `.native` leaf
+  rule only matched `lib`). Fixed.
+- Then: Home renders ("Hoppix", "Popular", numbered cards). Keys change the UI (rows scroll, the
+  "Classics" row appears) with no error. Focus lives in react-tv-space-navigation, so the lab sees
+  `reactRoot` only.
+
+### Fixed here (code, with tests)
+
+| Commit    | Change                                                                                                                                   | Tests                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `f9f8142` | Icon fonts are written as `icon-font-N.ttf`, so an app with its own fonts and an icon set builds                                         | `build/fontVariants.test.mjs`                                                |
+| `c7f61e4` | `setImmediate` and `clearImmediate` exist, as in React Native                                                                            | `src/services/nativeTimers.test.ts`                                          |
+| `df252db` | A stack whose routes are all protected falls back to the first screen the layout declares                                                | `src/navigation/expoRouterApi.test.ts`                                       |
+| `15d89bf` | `useNavigationContainerRef` (root state, current route, `state` event), `useHeaderHeight` (0), `SafeAreaListener`, `Image.loadAsync`     | `expoRouterSubpaths.test.ts`, `systemAndInsets.test.ts`, `image.api.test.ts` |
+| `180b3ae` | The `.native` leaves of `@react-navigation/native` and `drawer` also apply to a `src` folder                                             | `build/reactNavigation.test.mjs`                                             |
+| `cd80cf6` | A compiled component called as a plain function recomputes, with one development warning, instead of "Invalid hook call"                 | `src/react-native/compilerRuntime.test.ts`                                   |
+| `6ff8dbe` | `pnpm lab:device --timeout-ms=N`                                                                                                         | `build/lab-device.test.mjs`                                                  |
+| `153aade` | A key handler that throws is reported as `ROKU_HOST_ERROR input` with its stack, and the app goes on                                     | `src/scene/SdkHost.test.ts`                                                  |
+| `dd98030` | `TVFocusGuideView` destinations may be the numbers `findNodeHandle` gives                                                                | `src/react-native/tvFocusGuide.test.ts`                                      |
+| `92c2489` | FlatList uses the first of `viewabilityConfigCallbackPairs`, with one warning for the rest (`C05_LIST_VIEWABILITY_PAIRS` is DEGRADE now) | `src/react-native/flatListViewability.test.ts`                               |
+| `61b0e40` | `Animated.attachNativeEvent` does nothing and warns once                                                                                 | `src/animation/legacyAnimated.test.ts`                                       |
+
+### Still open, by owner
+
+| Gap                                                                                                                                                                   | Seen in               | Owner                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------- |
+| A4: `.android` (and `.native`) lose to the plain web file in app code                                                                                                 | multi-tv, hoppix-tv   | owner decision (platform order) |
+| Spatial-navigation libraries keep focus in JavaScript; the lab sees one root control, so no exact-name journey is possible                                            | multi-tv, hoppix-tv   | lab and focus engine            |
+| After Back from a folder, arrow keys on the first card do not move focus (`explore` after `home-open-back`)                                                           | tomotv                | focus engine                    |
+| `C04_RASTER_BUDGET` is a crash (KEEP) on a normal page after one focus move                                                                                           | multi-tv (with probe) | text raster                     |
+| No downscaling of static images: 47.7 MB of PNG in the ZIP, a flaky 50 MB upload and a 32 s first commit                                                              | hoppix-tv             | build pipeline (assets)         |
+| The build uses the app's React: nothing warns when it differs from the reconciler's (19.2); the overlay harness cannot give rnr its own React inside a yarn workspace | hoppix-tv (19.0.0)    | build pipeline                  |
+| Control names such as `:rp8:` come from `useId`; they shift with mount order, so a journey on an app without `nativeID` is fragile                                    | tomotv                | lab (journeys)                  |
+| Packages with native code and no Roku version: `@expo/ui`, `expo-blur`, `expo-clipboard`, `expo-file-system`, `expo-haptics`                                          | tomotv                | Expo modules                    |
+
+### Journeys
+
+Final check at `82cd316` plus the journey change below, through `pnpm north-star fetch`, `install`,
+`overlay` and `build` (no probe, 53 s build) and the lab: all three tomotv journeys passed in two
+consecutive runs. One earlier run at `82cd316` failed `home-open-back` (Select on `:rp8:` did not
+open the folder in 6 s, straight after `home-focus-right`); the journey now rests 2.5 s on the
+card before Select. If it recurs, the app is ignoring a press that follows a focus move.
+
+`compatibility/north-star/tomotv/journeys.json`, run in this order in one lab run, all passing:
+`home-focus-right` (first card `:rp8:`, Right to `:rp9:`, Left back), `home-open-back` (Select on
+`:rp8:` opens the folder in 2.5 s, Back returns to `:rp8:` in 5.4 s) and `explore` (any screen). `multi-tv` and `hoppix-tv` keep `explore` only: with one
+focusable root control there is nothing to check, and the report says so rather than invent names.
+
+### Repeating this
+
+```sh
+pnpm north-star fetch --app=tomotv && pnpm north-star install --app=tomotv --min-free-gib=28
+pnpm north-star overlay --app=tomotv && pnpm north-star build --app=tomotv
+# only through the lab and the device lock; a large app needs --timeout-ms:
+heavy --roku ns3-tomotv -- pnpm lab:device --app=<apps dir>/tomotv --zip=<its dist/roku-app.zip> \
+  --journeys=compatibility/north-star/tomotv/journeys.json --timeout-ms=120000 \
+  --rollback="$(cat <player>/.local/roku-dev-builds/best.txt)"
+roku-dev recover
+# diagnosis only, for the A4 apps: pnpm north-star overlay --app=hoppix-tv --probe=android-first-app
+```
+
+While iterating, copy `src`, `build` and `compatibility` from the checkout into
+`node_modules/react-native-roku` of the overlay and rebuild; the copy undoes a probe, so apply it
+again afterwards.

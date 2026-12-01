@@ -59,8 +59,8 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Status: **partial: works with limits** (namespace)
 - No limit specific to this API is recorded; the general limits above apply.
 - Tests: [interpolation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/interpolation.test.ts), [legacyAnimated.composition.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/legacyAnimated.composition.test.ts), [legacyAnimated.physics.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/legacyAnimated.physics.test.ts), [legacyAnimated.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/legacyAnimated.test.ts)
-- Members supported or partial (21): `Color`, `Image`, `ScrollView`, `Text`, `Value`, `ValueXY`, `View`, `add`, `createAnimatedComponent`, `decay`, `delay`, `divide`, `event`, `loop`, `multiply`, `parallel`, `sequence`, `spring`, `stagger`, `subtract`, `timing`
-- Members not classified yet (10): `Event`, `FlatList`, `Interpolation`, `Node`, `SectionList`, `attachNativeEvent`, `diffClamp`, `forkEvent`, `modulo`, `unforkEvent`
+- Members supported or partial (22): `Color`, `Image`, `ScrollView`, `Text`, `Value`, `ValueXY`, `View`, `add`, `attachNativeEvent`, `createAnimatedComponent`, `decay`, `delay`, `divide`, `event`, `loop`, `multiply`, `parallel`, `sequence`, `spring`, `stagger`, `subtract`, `timing`
+- Members not classified yet (9): `Event`, `FlatList`, `Interpolation`, `Node`, `SectionList`, `diffClamp`, `forkEvent`, `modulo`, `unforkEvent`
 
 ### `AppRegistry`
 
@@ -942,14 +942,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-router` 57.0.12
 
-- Status: **works, with limits** (2 supported, 29 partial)
+- Status: **works, with limits** (2 supported, 30 partial)
 - On a Roku: pending; host tests only.
 - File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. No native header, transitions, gestures, prefetch, typed routes, API routes, web output, relative hrefs, Drawer or custom navigators. In an Expo Router build the app's own @react-navigation/native imports of useIsFocused, useNavigation, useFocusEffect, useRoute and useNavigationState answer from this router; everything else from that package is the real library. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.
 - Tests: [RouterStore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/RouterStore.test.ts), [routeTree.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/routeTree.test.ts), [NavigationStore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/NavigationStore.test.ts), [expoRouter.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouter.test.ts), [expoRouterApi.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterApi.test.ts), [routerExample.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/routerExample.test.ts), and 4 more
 - Supported APIs (2): `useFocusEffect`, `useIsFocused`
   - `useFocusEffect`: Runs on focus and cleans up on blur and unmount without rendering the screen again; pass a memoized function. A hand-built RouterStore has no screens and runs the effect on mount.
   - `useIsFocused`: True only for the screen in front of its navigator, inside navigators that are themselves in front. Not exported by Expo Router itself; in an Expo Router build the hook imported from @react-navigation/native by the app's own files is this one.
-- Partial APIs (29): `Badge`, `DarkTheme`, `DefaultTheme`, `ErrorBoundary`, `ExpoRoot`, `Icon`, `Label`, `Link`, `Redirect`, `RokuRouterProvider`, `Slot`, `SplashScreen`, `Stack`, `Tabs`, `ThemeProvider`, `VectorIcon`, `router`, `useGlobalSearchParams`, `useLocalSearchParams`, `useNavigation`, `usePathname`, `useRootNavigation`, `useRootNavigationState`, `useRoute`, `useRoutePath`, `useRouter`, `useScrollToTop`, `useSegments`, `useTheme`
+- Partial APIs (30): `Badge`, `DarkTheme`, `DefaultTheme`, `ErrorBoundary`, `ExpoRoot`, `Icon`, `Label`, `Link`, `Redirect`, `RokuRouterProvider`, `Slot`, `SplashScreen`, `Stack`, `Tabs`, `ThemeProvider`, `VectorIcon`, `router`, `useGlobalSearchParams`, `useLocalSearchParams`, `useNavigation`, `useNavigationContainerRef`, `usePathname`, `useRootNavigation`, `useRootNavigationState`, `useRoute`, `useRoutePath`, `useRouter`, `useScrollToTop`, `useSegments`, `useTheme`
   - `ErrorBoundary`: The default fallback shows the error message and a retry control. A route file's own ErrorBoundary export catches what that route throws.
   - `ExpoRoot`: Takes a require.context-shaped context (the build makes one from the app folder); `location` opens the first route. Launch URLs from Linking open a route when the host supplies them.
   - `Link`: A focusable Pressable around the text, or the child with asChild. Absolute hrefs only; prefetch, withAnchor and relativeToDirectory are ignored.
@@ -979,11 +979,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-router/react-navigation` 57.0.12
 
-- Status: **works, with limits** (27 partial)
+- Status: **works, with limits** (29 partial)
 - On a Roku: pending; host tests only.
 - The hooks (useNavigation, useRoute, useNavigationState, useIsFocused, useFocusEffect), themes, link helpers, action creators and a few elements answer from this package's router. There is no React Navigation behind it: createNavigatorFactory, BaseNavigationContainer, createStaticNavigation and the navigators' own helpers are not provided, NavigationContainer and NavigationIndependentTree draw their children, and navigation.dispatch carries out back, pop, pop to top, jump to and path-based actions only. useScrollToTop does nothing.
 - Tests: [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts)
-- Partial APIs (27): `Background`, `CommonActions`, `DarkTheme`, `DefaultTheme`, `Link`, `NavigationContainer`, `NavigationIndependentTree`, `PlatformPressable`, `StackActions`, `TabActions`, `Text`, `ThemeProvider`, `createNavigationContainerRef`, `useBuildAction`, `useBuildHref`, `useFocusEffect`, `useIsFocused`, `useLinkBuilder`, `useLinkProps`, `useLinkTo`, `useLocale`, `useNavigation`, `useNavigationState`, `useRoute`, `useRoutePath`, `useScrollToTop`, `useTheme`
+- Partial APIs (29): `Background`, `CommonActions`, `DarkTheme`, `DefaultTheme`, `Link`, `NavigationContainer`, `NavigationIndependentTree`, `PlatformPressable`, `StackActions`, `TabActions`, `Text`, `ThemeProvider`, `createNavigationContainerRef`, `useBuildAction`, `useBuildHref`, `useFocusEffect`, `useHeaderHeight`, `useIsFocused`, `useLinkBuilder`, `useLinkProps`, `useLinkTo`, `useLocale`, `useNavigation`, `useNavigationContainerRef`, `useNavigationState`, `useRoute`, `useRoutePath`, `useScrollToTop`, `useTheme`
 
 ### `expo-router/unstable-native-tabs` 57.0.12
 
@@ -1190,11 +1190,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `react-native-safe-area-context` 5.8.1
 
-- Status: **works, with limits** (7 partial)
+- Status: **works, with limits** (8 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [systemAndInsets.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/systemAndInsets.test.ts)
-- Partial APIs (7): `SafeAreaFrameContext`, `SafeAreaInsetsContext`, `SafeAreaProvider`, `SafeAreaView`, `initialWindowMetrics`, `useSafeAreaFrame`, `useSafeAreaInsets`
+- Partial APIs (8): `SafeAreaFrameContext`, `SafeAreaInsetsContext`, `SafeAreaListener`, `SafeAreaProvider`, `SafeAreaView`, `initialWindowMetrics`, `useSafeAreaFrame`, `useSafeAreaInsets`
 
 ### `react-native-screens` 4.30.1
 

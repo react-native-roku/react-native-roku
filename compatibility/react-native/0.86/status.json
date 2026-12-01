@@ -663,7 +663,13 @@
           ],
           "seed": "registry"
         },
-        "attachNativeEvent": { "status": "unclassified", "tests": [] },
+        "attachNativeEvent": {
+          "status": "partial",
+          "tests": ["src/animation/legacyAnimated.test.ts"],
+          "limitations": [
+            "Does nothing and returns { detach }, with one development warning: Roku has no native thread to feed an Animated value from a view's events. Use onScroll with Animated.event."
+          ]
+        },
         "createAnimatedComponent": {
           "status": "partial",
           "tests": [],

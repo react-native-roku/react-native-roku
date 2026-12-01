@@ -52,24 +52,26 @@ function project(t, { config = {}, files = {} } = {}) {
   for (const [path, text] of Object.entries(files)) write(path, text);
   return root;
 }
-const compilerImport = /react\/compiler-runtime/;
+const compilerImport = /(?:react\/compiler-runtime|src\/react-native\/compilerRuntime)/;
 const application = (result) => readFileSync(resolve(result.generated, "application.mjs"), "utf8");
 /** The bundled source of one function, which is enough to see whether it was memoized. */
 const bundledFunction = (text, name) => {
   const start = text.indexOf(`function ${name}(`);
   assert.notEqual(start, -1, `${name} is bundled`);
-  return text.slice(start, start + 400);
+  const end = text.indexOf("\n}\n", start);
+  return text.slice(start, end === -1 ? start + 400 : end);
 };
-const memoized = /import_compiler_runtime\d*\.c\)?\(\d+\)/;
+// The compiled code calls `c(size)` from this package's react/compiler-runtime.
+const memoized = /\bc\d*\)?\(\d+\)/;
 
 test("application source is compiled by default and keeps source maps", async (t) => {
   const root = project(t);
   const result = await prepareRokuProject(root);
   assert.equal(result.config.reactCompiler, true);
   const text = application(result);
-  // The compiler's cache hook is bundled from React's own runtime module.
+  // The compiler's cache hook is bundled from this package's runtime module (it wraps React's).
   assert.match(bundledFunction(text, "App"), memoized);
-  assert.doesNotMatch(bundledFunction(text, "Bailout"), /compiler_runtime/);
+  assert.doesNotMatch(bundledFunction(text, "Bailout"), memoized);
   const metafile = JSON.parse(readFileSync(resolve(result.generated, "frontend.metafile.json")));
   assert.ok(Object.keys(metafile.inputs).some((path) => compilerImport.test(path)));
   const map = JSON.parse(readFileSync(resolve(result.generated, "application.mjs.map"), "utf8"));
@@ -129,9 +131,9 @@ test("a component the compiler cannot handle still builds, and node_modules is u
   const text = application(result);
   assert.match(bundledFunction(text, "App"), memoized);
   // Components the compiler rejects stay as written, and so do packages.
-  assert.doesNotMatch(bundledFunction(text, "Bailout"), /compiler_runtime/);
-  assert.doesNotMatch(bundledFunction(text, "Broken"), /compiler_runtime/);
-  assert.doesNotMatch(bundledFunction(text, "Library"), /compiler_runtime/);
+  assert.doesNotMatch(bundledFunction(text, "Bailout"), memoized);
+  assert.doesNotMatch(bundledFunction(text, "Broken"), memoized);
+  assert.doesNotMatch(bundledFunction(text, "Library"), memoized);
   assert.equal(readFileSync(resolve(root, "node_modules/library/index.js"), "utf8"), library);
 });
 

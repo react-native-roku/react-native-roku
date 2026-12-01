@@ -1,16 +1,114 @@
 {
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
-    "explore": {
-      "description": "Move around the first screen with arrow keys only and record the control that has focus after each key (no Select, no Back)",
-      "start": { "pattern": "^(?!roku-error)." },
+    "home-focus-right": {
+      "description": "Home with the demo server connected (a launch after choosing the Demo face on Who's watching; needs network): the first library card has focus (:rp8:); Right moves to the next card (:rp9:) and Left comes back. Control names such as :rp8: come from React useId and hold for one build of the app's tree.",
+      "start": {
+        "pattern": "^(?!roku-error)."
+      },
       "steps": [
-        { "key": "Right", "expect": { "pattern": "^(?!roku-error)." }, "label": "right" },
-        { "key": "Right", "expect": { "pattern": "^(?!roku-error)." }, "label": "right" },
-        { "key": "Down", "expect": { "pattern": "^(?!roku-error)." }, "label": "down" },
-        { "key": "Down", "expect": { "pattern": "^(?!roku-error)." }, "label": "down" },
-        { "key": "Left", "expect": { "pattern": "^(?!roku-error)." }, "label": "left" },
-        { "key": "Up", "expect": { "pattern": "^(?!roku-error)." }, "label": "up" }
+        {
+          "wait": 30000,
+          "expect": ":rp8:",
+          "label": "settle"
+        },
+        {
+          "key": "Right",
+          "expect": ":rp9:",
+          "label": "right"
+        },
+        {
+          "key": "Left",
+          "expect": ":rp8:",
+          "label": "left"
+        }
+      ]
+    },
+    "home-open-back": {
+      "description": "Home with the demo server connected (needs network; see home-focus-right): Select on the first library card (:rp8:) opens its folder screen, a pause lets it load, Back returns to the same card. The folder screen's own control names change from build to build, so they are matched as 'not the card'. It rests 2.5 s on the card before Select: right after another focus move the app sometimes ignored the press.",
+      "start": {
+        "pattern": "^(?!roku-error)."
+      },
+      "steps": [
+        {
+          "wait": 30000,
+          "expect": ":rp8:",
+          "label": "settle"
+        },
+        {
+          "wait": 2500,
+          "expect": ":rp8:",
+          "label": "rest"
+        },
+        {
+          "key": "Select",
+          "expect": {
+            "pattern": "^(?!:rp8:$)."
+          },
+          "label": "open"
+        },
+        {
+          "wait": 6000,
+          "expect": {
+            "pattern": "^(?!:rp8:$)."
+          },
+          "label": "load"
+        },
+        {
+          "key": "Back",
+          "expect": ":rp8:",
+          "label": "back"
+        }
+      ]
+    },
+    "explore": {
+      "description": "Arrow keys only, on whatever screen the app shows; it passes on any screen except the error screen, so it proves only that the channel starts and takes keys. Runs last: it moves focus away from the first card.",
+      "start": {
+        "pattern": "^(?!roku-error)."
+      },
+      "steps": [
+        {
+          "key": "Right",
+          "expect": {
+            "pattern": "^(?!roku-error)."
+          },
+          "label": "right"
+        },
+        {
+          "key": "Right",
+          "expect": {
+            "pattern": "^(?!roku-error)."
+          },
+          "label": "right"
+        },
+        {
+          "key": "Down",
+          "expect": {
+            "pattern": "^(?!roku-error)."
+          },
+          "label": "down"
+        },
+        {
+          "key": "Down",
+          "expect": {
+            "pattern": "^(?!roku-error)."
+          },
+          "label": "down"
+        },
+        {
+          "key": "Left",
+          "expect": {
+            "pattern": "^(?!roku-error)."
+          },
+          "label": "left"
+        },
+        {
+          "key": "Up",
+          "expect": {
+            "pattern": "^(?!roku-error)."
+          },
+          "label": "up"
+        }
       ]
     }
   }

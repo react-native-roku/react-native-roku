@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Animated, Easing } from "./legacyAnimated";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { developmentWarnings } from "../host/degrade.fixture";
+const warnings = developmentWarnings();
 afterEach(() => vi.useRealTimers());
 
 it("commits legacy animated arithmetic and cancels completion on owner retirement", async () => {
@@ -113,4 +115,16 @@ it("Animated.FlatList and Animated.SectionList draw their items, as react-native
   const texts = [...scene.nodes.values()].map((node) => node.fields.text).filter(Boolean);
   expect(texts).toEqual(expect.arrayContaining(["one", "two", "three", "four"]));
   root.unmount();
+});
+
+it("attachNativeEvent returns a detach that does nothing and warns once", () => {
+  const value = new Animated.Value(0);
+  const first = Animated.attachNativeEvent({}, "onScroll", [
+    { nativeEvent: { contentOffset: { x: value } } },
+  ]);
+  const second = Animated.attachNativeEvent({}, "onScroll", []);
+  expect(() => first.detach()).not.toThrow();
+  expect(() => second.detach()).not.toThrow();
+  expect(value.__getValue()).toBe(0);
+  expect(warnings.count("C06_ANIMATED_EVENT")).toBe(1);
 });

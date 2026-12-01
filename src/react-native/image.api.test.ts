@@ -126,6 +126,27 @@ describe("Image.getSize and prefetch", () => {
     expect(await size).toEqual({ width: 8, height: 9 });
   });
 
+  it("loadAsync loads the image and answers with a source that keeps the address and gains the size", async () => {
+    const f = mounted();
+    const loaded = Image.loadAsync({ uri: "https://example.invalid/l.png", scale: 2 });
+    expect(f.probes()).toHaveLength(1);
+    f.finish(f.probes()[0], 30, 40);
+    expect(await loaded).toEqual({
+      uri: "https://example.invalid/l.png",
+      width: 30,
+      height: 40,
+      scale: 2,
+      mediaType: null,
+      isAnimated: false,
+    });
+    await expect(Image.loadAsync(undefined)).rejects.toMatchObject({ code: "C08_IMAGE_ASSET" });
+    f.root.unmount();
+    live.length = 0;
+    await expect(Image.loadAsync("https://example.invalid/m.png")).rejects.toMatchObject({
+      code: "C08_IMAGE_NO_ROOT",
+    });
+  });
+
   it("resolves prefetch true only after every image loaded", async () => {
     const f = mounted();
     let done: boolean | undefined;

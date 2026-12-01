@@ -170,6 +170,29 @@ test("prepares named ordinary/variant assets with exact source identity and refu
   }
 });
 
+test("a second font set with its own file prefix shares no file name with the first", () => {
+  const directory = mkdtempSync(resolve(tmpdir(), "roku-font-assets-prefix-"));
+  try {
+    const source = resolve(directory, "source.ttf");
+    writeFileSync(source, face());
+    const names = (set) => Object.values(set.assets).map((path) => path.split("/").at(-1));
+    const config = prepareRokuFontAssets({
+      assets: { Fixture: source },
+      outputDirectory: resolve(directory, "fonts"),
+    });
+    const icons = prepareRokuFontAssets({
+      assets: { Ionicons: source },
+      outputDirectory: resolve(directory, "fonts-icons"),
+      filePrefix: "icon-font",
+    });
+    assert.deepEqual(names(config), ["font-0.ttf"]);
+    assert.deepEqual(names(icons), ["icon-font-0.ttf"]);
+    assert.ok(readFileSync(icons.assets.Ionicons).equals(face()));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("a missing/unsupported feature leaves an owned generation unwritten", () => {
   const directory = mkdtempSync(resolve(tmpdir(), "roku-font-assets-refusal-"));
   try {

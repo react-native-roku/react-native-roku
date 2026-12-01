@@ -278,7 +278,14 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       String(event.key),
       event.press === true,
       (intent) => {
-        const handled = application?.remote(intent) ?? false;
+        // A handler of the app that throws must not escape to the firmware, which prints
+        // the message alone and gives the app no further keys; report it with its stack.
+        let handled = false;
+        try {
+          handled = application?.remote(intent) ?? false;
+        } catch (error) {
+          report(error, "input");
+        }
         if (!handled && intent.key === "back" && intent.phase === "down") requestExit();
         return handled;
       },

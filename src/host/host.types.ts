@@ -17,7 +17,7 @@ export interface RokuDeviceSnapshot {
   };
   readonly graphicsPlatform: string;
 }
-export type RokuHostPhase = "startup" | "device-facts" | "memory" | "dispose";
+export type RokuHostPhase = "startup" | "device-facts" | "memory" | "dispose" | "input";
 export interface MountedRokuApplication {
   remote(event: NativeRemoteEvent): boolean;
   publishSystem(snapshot: Partial<SystemSnapshot>): void;

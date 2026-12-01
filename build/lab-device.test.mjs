@@ -295,6 +295,8 @@ test("the command line asks for the device settings and refuses bad options befo
     assert.equal(await main(["--app=examples/tv-reference"], {}), 2);
     assert.match(errors[0], /needs ROKU_HOST and ROKU_DEV_PASSWORD/);
     assert.equal(await main(["--poll-ms=-1"], { ROKU_HOST: "x", ROKU_DEV_PASSWORD: "y" }), 2);
+    assert.equal(await main(["--timeout-ms=0"], { ROKU_HOST: "x", ROKU_DEV_PASSWORD: "y" }), 2);
+    assert.match(errors.at(-1), /--timeout-ms must be a positive number/);
   } finally {
     console.error = original;
   }
