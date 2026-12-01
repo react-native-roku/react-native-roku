@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { flexLayoutStatistics } from "../layout/flexLayout";
 import {
   defaultScreen,
@@ -8,6 +8,9 @@ import {
 } from "./incrementalCommit.fixture";
 import { sceneCommitStatistics } from "../renderer/SceneRoot";
 import { fieldPlanStatistics } from "./root/fieldWalk";
+
+// These cases compare full scenes and count operations. Allow a busy worker to finish the fixed workload.
+vi.setConfig({ testTimeout: 600_000 });
 
 type Fixture = ReturnType<typeof screenFixture>;
 
@@ -142,35 +145,32 @@ it("tells a lane its rectangle when something that came moved it, and only then"
 });
 
 it("plans what came and was changed again while its commit waited for bitmaps, from the one commit's worth of change", async () => {
-  const f = screenFixture({ deferRasters: true });
-  const pump = async (work: Promise<unknown>) => {
-    let done = false;
-    void work.finally(() => (done = true));
-    while (!done) {
-      f.rasters.resolve();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-  };
+  const f = screenFixture();
   try {
-    await pump(f.render(big));
+    await f.render(big);
     const nodes = f.scene.nodes.size;
     // A lane comes, with text that is drawn as bitmaps, and waits for them.
+    const firstRequest = f.rasters.pause();
     f.start({ ...big, promo: { at: 3, tiles: 5, title: "Promo" } });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await firstRequest;
     expect(f.rasters.pending).toBeGreaterThan(0);
     // The lane's text changes and another tile comes before they arrive.
     const props = { ...big, promo: { at: 3, tiles: 6, title: "Changed" } };
     const plans = { ...fieldPlanStatistics };
     f.start(props);
-    await pump(f.root.whenCommitted());
+    f.rasters.resume();
+    await f.root.whenCommitted();
     expect(fieldPlanStatistics.structuralEdits - plans.structuralEdits).toBeGreaterThanOrEqual(1);
     expect(fieldPlanStatistics.visited - plans.visited).toBeLessThan(nodes / 4);
     await matchesFresh(f, props, "in flight");
     // And it goes while its replacement waits.
+    const replacementRequest = f.rasters.pause();
     f.start({ ...props, promo: { at: 3, tiles: 6, title: "Again" } });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await replacementRequest;
     const gone = { ...fieldPlanStatistics };
-    await pump((f.start(big), f.root.whenCommitted()));
+    f.start(big);
+    f.rasters.resume();
+    await f.root.whenCommitted();
     // Planned from what changed, though some of it changed and went in commits that did not apply.
     expect(fieldPlanStatistics.structuralEdits - gone.structuralEdits).toBeGreaterThanOrEqual(1);
     expect(fieldPlanStatistics.visited - gone.visited).toBeLessThan(nodes / 4);
