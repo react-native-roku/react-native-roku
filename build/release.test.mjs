@@ -219,7 +219,11 @@ test("a version of a React Native line also belongs under the line's tag", () =>
   assert.equal(releaseLine("1.0.0-rc.5"), null);
   assert.equal(releaseLine("0.860.1"), "0.860");
   assert.deepEqual(releaseDistTags("0.86.0-rc.1", policy), ["next", "rn-0.86"]);
-  assert.deepEqual(releaseDistTags("0.86.0", policy), [policy.distTag, "rn-0.86"]);
+  assert.deepEqual(releaseDistTags("0.86.0", policy), ["rn-0.86"]);
+  assert.deepEqual(releaseDistTags("0.86.0", { ...policy, distTag: "latest" }), [
+    "latest",
+    "rn-0.86",
+  ]);
   assert.deepEqual(releaseDistTags("1.0.0-rc.5", policy), ["next"]);
   // npm refuses a dist-tag that is a version range, so the tag is never the bare line.
   assert.match(releaseDistTags("0.88.1", policy)[1], /^rn-/);
@@ -317,7 +321,8 @@ test("a version below 1.0 must be for the React Native line the registry reviews
       git: { head, clean: true, changes: [], tags: ["v0.86.0"] },
     });
     assert.ok(result.blockers.some((value) => value.startsWith("Stable release requires")));
-    assert.deepEqual(result.additionalDistTags, ["rn-0.86"]);
+    assert.equal(result.distTag, "rn-0.86");
+    assert.deepEqual(result.additionalDistTags, []);
   } finally {
     rmSync(stable, { recursive: true, force: true });
   }

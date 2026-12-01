@@ -34,9 +34,8 @@ const appCandidates = [
 ];
 const sourceExtensions = [".tsx", ".ts", ".jsx", ".js"];
 const identifier = /^[A-Za-z][A-Za-z0-9_]*$/;
-/** The packages a Roku build needs beside react-native-roku, as the starter pins them. */
-const runtimePackages = ["@roku-sdk/rsg-ts", "@expo-google-fonts/inter"];
-const toolPackages = ["@roku-sdk/tooling", "@roku-sdk/dev-tools", "esbuild"];
+/** The optional build peer is installed at the app; the runtime owns its SDK and default font. */
+const toolPackages = ["esbuild"];
 export const rokuScripts = Object.freeze({
   "roku:dev": "react-native-roku dev",
   "roku:build": "react-native-roku build",
@@ -245,10 +244,7 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
     manifest.dependencies?.[dependency] !== undefined ||
     manifest.devDependencies?.[dependency] !== undefined;
   const dependencies = Object.fromEntries(
-    [
-      ["react-native-roku", packageSpecifier],
-      ...runtimePackages.map((dependency) => [dependency, starter.dependencies[dependency]]),
-    ].filter(([dependency]) => !has(dependency)),
+    [["react-native-roku", packageSpecifier]].filter(([dependency]) => !has(dependency)),
   );
   const devDependencies = Object.fromEntries(
     toolPackages

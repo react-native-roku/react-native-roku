@@ -1,18 +1,14 @@
-# Versioning (draft)
+# Versioning
 
-Status: decided by the owner on November 30, 2026, and implemented for the
-first version, `0.86.0-rc.1`. The release tooling accepts `0.<minor>.<patch>`
-versions of the React Native line `compatibility/registry.json` reviews, derives
-each version's `rn-0.<minor>` dist-tag (`pnpm release:check` lists it), and
-requires device evidence for stable versions. The table under "What must change
-in the release tooling" says what each item was; items marked done below are in
-the tree, the rest are still to do.
+Versions follow the React Native minor. The first prepared version of the
+0.86 line is `0.86.0-rc.1`. The release tools read the minor from the
+compatibility registry and require device evidence before stable promotion.
 
 ## Owner decisions
 
 1. **Scheme.** RN-matched versions, `0.<RN minor>.<patch>`, one release line per
    React Native minor.
-2. **First version.** `0.86.0-rc.1`, published under the npm dist-tag `next` and
+2. **First version.** `0.86.0-rc.1`, prepared for the npm dist-tag `next` and
    the dist-tag `rn-0.86`; then `0.86.0`.
 3. **Old candidates.** Once a new-scheme version is published, run
    `npm deprecate` on the `1.0.0-rc.*` versions, pointing at it.
@@ -67,8 +63,7 @@ lines instead of minors.
   - `rn-0.86`, `rn-0.88`: the newest version of each line, so an application can
     install `react-native-roku@rn-0.86`. A tag named `0.86` is not allowed, because
     npm rejects dist-tags that parse as a semver range.
-  - `preview` (named in `config/release.json` today) is retired or kept for the
-    pre-1.0 line; decide when the scheme is adopted.
+  - Stable preparation selects the RN line tag. Pass `--latest` only when the owner designates it as recommended.
 
 ## Adopting a new React Native minor
 
@@ -91,55 +86,10 @@ Gate: from the first release of a line, `pnpm check:rn-surface` must pass for th
 line, so no export of its React Native surface is unclassified; `--strict` adds
 props and members once they are classified.
 
-## What must change in the release tooling
+## Migration
 
-Done for `0.86.0-rc.1`: `package.json` and the starter templates, `build/release.mjs`
-(line check, `rn-<line>` dist-tag, device evidence for stable versions),
-`scripts/prepare-stable-release.mjs`, `config/release.json` policy text, their
-tests, this document, `docs/maintenance.md`, `docs/api-stability.md` and the
-README. Still to do: `docs/stable-release.md` (written for the 1.0 candidates),
-`docs/upgrading.md` and the `@rn-0.86` install commands once a stable version
-exists, and the separate `react-native` and tvOS fork versions in
-`compatibility/registry.json`. The table below was written before the change.
-
-| Where                                                                                                    | Assumption today                                                                                                                                                    | Change                                                                                                                                                                                                    |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package.json` `version`                                                                                 | `1.0.0-rc.N`                                                                                                                                                        | `0.86.0-rc.1` (left alone now: another agent is building rc.9)                                                                                                                                            |
-| `scripts/prepare-stable-release.mjs`                                                                     | Accepts `1.0.0` or later; compares versions with `[major, minor, patch]` and prerelease order                                                                       | Accept `0.<minor>.<patch>[-pre]`; require the minor to equal the minor of the registry's `react-native` version; keep prerelease ordering                                                                 |
-| `build/release.mjs` (`pnpm release:check`)                                                               | `Number.parseInt(version) >= 1` decides when device evidence is required; `releaseDistTag` is `next` for any prerelease and `config/release.json distTag` otherwise | Require device evidence for every non-prerelease; choose `latest` or `rn-<minor>` from the line; add a check that the version's minor, the registry's `react-native` minor and the ledger directory agree |
-| `config/release.json`                                                                                    | `distTag: "preview"`, `versionPolicy` text about 1.0                                                                                                                | Per-line dist-tags and the new policy text                                                                                                                                                                |
-| `docs/stable-release.md`                                                                                 | Written for `1.0.0-rc.N`, `release/1.0`, `v1.0.0-rc.N`, `next: 1.0.0-rc.1`                                                                                          | Rewrite the checklist for the first `0.86` release; keep the evidence rules                                                                                                                               |
-| `docs/api-stability.md`, `docs/maintenance.md`                                                           | "semantic versioning from 1.0", patch/minor/major table, `1.1.0-next.0` example                                                                                     | The table above; examples in the new scheme                                                                                                                                                               |
-| `README.md`, `docs/getting-started.md`, `docs/upgrading.md`, `examples/hello-roku/package.template.json` | `react-native-roku@next` commands and `"react-native-roku": "1.0.0-rc.5"`                                                                                           | Name the line (`@rn-0.86`) once stable; the template pins the current version                                                                                                                             |
-| `CHANGELOG.md`                                                                                           | `## [1.0.0-rc.N]` headings, which `release:check` looks for                                                                                                         | `## [0.86.0-rc.1]`; add a short "versions before 0.86" note                                                                                                                                               |
-| `compatibility/registry.json`                                                                            | `react-native` module `version` is the tvOS fork's `0.86.2-0`                                                                                                       | Record the RN version and the fork version as separate fields; the `version` of each module stays the library's own                                                                                       |
-| `compatibility/device-records/<version>.json`, `build/deviceRecords.mjs`                                 | Record file named for the package version, `device.release` must equal it                                                                                           | No change in form; the first record is `0.86.0-rc.1.json`                                                                                                                                                 |
-| `build/prepare-stable-release.test.mjs`, `build/device-records.test.mjs`, `build/release.test.mjs`       | Fixtures use `1.0.0-rc.N`                                                                                                                                           | Update with the code                                                                                                                                                                                      |
-| `.github/workflows/release.yml`                                                                          | Triggers on tags `v*`; stages from the public repository                                                                                                            | Likely none; confirm the dist-tag input for `rn-<minor>`                                                                                                                                                  |
-
-## Proposed first version and migration
-
-Proposal: the next candidate is `0.86.0-rc.1`, published under `next` and
-`rn-0.86`, built from the same tree as the last `1.0.0-rc.N`. `0.86.0` follows
-with the device evidence the checklist already requires.
-
-Why not keep `1.0.0`: a `1.0` promises semver for every stable export across all
-of React Native's minors, which cannot hold when each RN minor removes and changes
-API (the 0.86 to 0.88 diff removes `InteractionManager` and `Touchable` and changes
-dozens of signatures). `0.86.x` says what is true.
-
-Semver caveat: `0.86.0-rc.1` sorts below `1.0.0-rc.5`. Nothing stable was ever
-published as 1.x and the `1.0.0-rc.N` versions sit only under `next`, so no
-range with `^1` or `latest` is affected, but `npm outdated` and tools that sort
-by semver would offer the old versions as newer. Migration:
-
-1. Owner decides the scheme and the first version.
-2. After the rc.9 work lands, update the tooling table above in one change with
-   its tests; run `pnpm release:stable 0.86.0-rc.1`.
-3. Publish `0.86.0-rc.1` under `next` and `rn-0.86` (owner's steps as in
-   `docs/stable-release.md`).
-4. `npm deprecate "react-native-roku@1.0.0-rc.*" "Renamed scheme: use react-native-roku@0.86 (RN-matched versions)"` so the old candidates stop being offered.
-5. Consumers (Player's `roku/react-native-roku-1.0.0-rc.N` branch) change
-   `react-native-roku` from `1.0.0-rc.N` to `0.86.0-rc.1`, or `~0.86.0` once stable.
-6. Before the first stable version: classify props and members of the components
-   apps use most, then turn `--strict` on.
+Use the RN-matched line for new candidates. Keep the old 1.0 candidate
+receipts with their original artifact hashes. The owner decides when to
+publish the new package and deprecate superseded candidate versions. A local
+runtime checkout or Player integration branch can use the packed archive
+before publication.
