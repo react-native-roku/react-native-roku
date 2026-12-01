@@ -2727,6 +2727,13 @@ export const sceneGraphSchema = {
         "event"
       ]
     },
+    "RNRTestChannelStore": {
+      "extends": "Group",
+      "fields": [
+        "reply",
+        "request"
+      ]
+    },
     "RNRTextRaster": {
       "extends": "Group",
       "fields": [
