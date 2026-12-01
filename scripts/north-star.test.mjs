@@ -63,10 +63,11 @@ test("the lab treats an app outside examples as external and finds its journeys 
     JSON.stringify({ apps: [{ id: "tv", appDir: "apps/ui" }] }),
   );
   put("compatibility/north-star/tv/journeys.json", "{}");
-  const outside = join(tmpdir(), "north-star-lab-apps", "tv", "apps", "ui");
+  const appsRoot = mkdtempSync(join(tmpdir(), "north-star-lab-apps-"));
+  const outside = join(appsRoot, "tv", "apps", "ui");
   mkdirSync(outside, { recursive: true });
   writeFileSync(join(outside, "roku.config.json"), JSON.stringify({ name: "Tv" }));
-  t.after(() => rmSync(join(tmpdir(), "north-star-lab-apps"), { recursive: true, force: true }));
+  t.after(() => rmSync(appsRoot, { recursive: true, force: true }));
   assert.equal(isExternalApp(join(root, "examples/inside"), root), false);
   assert.equal(resolveApp("examples/inside", root).external, false);
   const external = resolveApp(outside, root);
