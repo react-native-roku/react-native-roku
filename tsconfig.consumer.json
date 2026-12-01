@@ -32,6 +32,7 @@
       "react-native-google-cast": ["./dist/types/interop/googleCast.d.ts"],
       "react-native-youtube-iframe": ["./dist/types/interop/youtubeIframe.d.ts"],
       "@shopify/react-native-skia": ["./dist/types/interop/skia.d.ts"],
+      "react-native-nitro-modules": ["./dist/types/interop/nitroModules.d.ts"],
       "react-native-share": ["./dist/types/interop/share.d.ts"],
       "react-native-pager-view": ["./dist/types/react-native/pagerView.d.ts"],
       "expo-web-browser": ["./dist/types/services/expoWebBrowser.d.ts"],

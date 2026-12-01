@@ -89,7 +89,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-Totals: 124 KEEP, 58 DEGRADE and 17 MIXED, 199 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+Totals: 125 KEEP, 59 DEGRADE and 18 MIXED, 202 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -230,18 +230,19 @@ Totals: 124 KEEP, 58 DEGRADE and 17 MIXED, 199 codes. Counts include a few codes
 
 ### Animation
 
-| Code                   | Decision | Reason or fallback                                                                                                                        |
-| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `C06_ANIMATED_EVENT`   | KEEP     | `Animated.event` values must be numeric, as in React Native.                                                                              |
-| `C06_ANIMATION_CONFIG` | KEEP     | Invalid animation configuration is an invalid argument.                                                                                   |
-| `C06_ANIMATION_CYCLE`  | KEEP     | A derived value that depends on itself never settles.                                                                                     |
-| `C06_ANIMATION_LOOP`   | KEEP     | A zero-duration infinite loop would spin forever.                                                                                         |
-| `C06_ANIMATION_REPEAT` | KEEP     | Invalid repeat counts, and reverse on a non-timing animation; arguments Reanimated also rejects.                                          |
-| `C06_ANIMATION_VALUE`  | MIXED    | `Animated.divide` by zero gives 0 with a warning (DEGRADE); values that cannot be animated or interpolated stay invalid arguments (KEEP). |
-| `C06_COMMAND`          | DEGRADE  | A native command a view lacks is not sent, as Reanimated's `dispatchCommand` does.                                                        |
-| `C06_DURATION`         | KEEP     | Invalid durations are invalid arguments.                                                                                                  |
-| `C06_EASING`           | KEEP     | React Native's `Easing.bezier` throws for the same values.                                                                                |
-| `C06_INTERPOLATE`      | KEEP     | React Native's `interpolate` throws for non-matching or non-increasing ranges.                                                            |
+| Code                   | Decision | Reason or fallback                                                                                                                                                                      |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C06_ANIMATED_EVENT`   | KEEP     | `Animated.event` values must be numeric, as in React Native.                                                                                                                            |
+| `C06_ANIMATION_CONFIG` | KEEP     | Invalid animation configuration is an invalid argument.                                                                                                                                 |
+| `C06_ANIMATION_CYCLE`  | KEEP     | A derived value that depends on itself never settles.                                                                                                                                   |
+| `C06_ANIMATION_LOOP`   | KEEP     | A zero-duration infinite loop would spin forever.                                                                                                                                       |
+| `C06_ANIMATION_REPEAT` | KEEP     | Invalid repeat counts, and reverse on a non-timing animation; arguments Reanimated also rejects.                                                                                        |
+| `C06_ANIMATION_VALUE`  | MIXED    | `Animated.divide` by zero gives 0 with a warning (DEGRADE); values that cannot be animated or interpolated stay invalid arguments (KEEP).                                               |
+| `C06_COMMAND`          | DEGRADE  | A native command a view lacks is not sent, as Reanimated's `dispatchCommand` does.                                                                                                      |
+| `C06_DURATION`         | KEEP     | Invalid durations are invalid arguments.                                                                                                                                                |
+| `C06_EASING`           | KEEP     | React Native's `Easing.bezier` throws for the same values.                                                                                                                              |
+| `C06_LAYOUT_ANIMATION` | DEGRADE  | Reanimated's `entering`, `exiting` and `layout` props and the builders (`FadeIn`, `LinearTransition`, `Keyframe`) are accepted and not drawn; views appear, disappear and move at once. |
+| `C06_INTERPOLATE`      | KEEP     | React Native's `interpolate` throws for non-matching or non-increasing ranges.                                                                                                          |
 
 ### Input and keyboard
 
@@ -318,6 +319,7 @@ Totals: 124 KEEP, 58 DEGRADE and 17 MIXED, 199 codes. Counts include a few codes
 | `C21_MMKV_STORAGE`     | KEEP     | Data loss: the host has no synchronous registry, so MMKV would forget everything on restart.                                                                                          |
 | `C21_RANDOM_VALUES`    | KEEP     | Security: `crypto.getRandomValues` cannot be installed; no weaker source is used.                                                                                                     |
 | `C21_RANDOM_HOST`      | KEEP     | Security: the random source returned the wrong amount.                                                                                                                                |
+| `C21_DIGEST`           | KEEP     | Security: `expo-crypto` digests are computed for SHA-1 and SHA-256 only; another algorithm rejects instead of answering with a different hash.                                        |
 | `C21_RANDOM_LENGTH`    | KEEP     | Security: an invalid request for secure random bytes.                                                                                                                                 |
 | `C21_SECRET_POLICY`    | KEEP     | Security: a secure-store policy (such as authentication) that Roku cannot enforce must not be silently dropped.                                                                       |
 | `C21_SECRET_STORAGE`   | KEEP     | Security and data: corrupt or unavailable credential storage.                                                                                                                         |
@@ -376,9 +378,10 @@ Totals: 124 KEEP, 58 DEGRADE and 17 MIXED, 199 codes. Counts include a few codes
 
 ### Android and iOS only APIs
 
-| Code               | Decision | Reason or fallback                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C32_PLATFORM_API` | MIXED    | Android- and iOS-only APIs return what React Native returns on a platform without them, or draw their children, with one warning each (DEGRADE; see the table below). `usePressability` gives handlers and warns (DEGRADE). `Networking.sendRequest`, `unstable_createVirtualCollectionView` and `unstable_VirtualColumnGenerator.next` still throw, because a made-up answer would make the app wrong (KEEP). |
+| Code                    | Decision | Reason or fallback                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C32_PLATFORM_API`      | MIXED    | Android- and iOS-only APIs return what React Native returns on a platform without them, or draw their children, with one warning each (DEGRADE; see the table below). `usePressability` gives handlers and warns (DEGRADE). `Networking.sendRequest`, `unstable_createVirtualCollectionView` and `unstable_VirtualColumnGenerator.next` still throw, because a made-up answer would make the app wrong (KEEP). |
+| `C32_NITRO_UNAVAILABLE` | MIXED    | `NitroModules.createHybridObject` gives a stand-in with one warning, and a method called on an ordinary object does nothing (DEGRADE). A method called on an object that does cryptography or holds secrets (`Cipher`, `Hash`, `Random`, key objects) throws, because a made-up result would be trusted (KEEP).                                                                                                |
 
 ## Adding an error
 

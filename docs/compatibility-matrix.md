@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 47
+- [Libraries](#libraries): 48
 
 ## React Native exports
 
@@ -1123,6 +1123,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and encryptionKey is accepted but values are plain text. Version 3's MMKV class and version 4's createMMKV both work.
 - Tests: [mmkv.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/mmkv.test.ts), [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
 - Partial APIs (13): `MMKV`, `createMMKV`, `deleteMMKV`, `existsMMKV`, `resetMMKVForTests`, `useMMKV`, `useMMKVBoolean`, `useMMKVBuffer`, `useMMKVKeys`, `useMMKVListener`, `useMMKVNumber`, `useMMKVObject`, `useMMKVString`
+
+### `react-native-nitro-modules` 0.37.2
+
+- Status: **works, with limits** (4 partial)
+- On a Roku: pending; host tests only.
+- No Nitro runtime exists on Roku: hybrid objects are stand-ins whose methods do nothing, and those that do cryptography or hold secrets throw when called.
+- Tests: [nitroModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/nitroModules.test.ts)
+- Partial APIs (4): `NitroModules`, `callback`, `getHostComponent`, `isRuntimeAlive`
 
 ### `react-native-pager-view` 10.0.3
 

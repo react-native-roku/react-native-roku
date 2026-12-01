@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 47 libraries verified on a Roku Ultra (Roku OS 16). Library status: 33 work with limits, 13 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 48 libraries verified on a Roku Ultra (Roku OS 16). Library status: 34 work with limits, 13 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -48,7 +48,7 @@ unclassified ███████████░░░░░░░░░ 1814  
 
 Members (the methods and values of APIs such as `Platform` or `Animated`): 278 of 426 classified.
 
-**Libraries: 47** (26 verified on a Roku, 21 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+**Libraries: 48** (26 verified on a Roku, 22 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
 | Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -90,6 +90,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 278 o
 | `react-native-localize`                                   | 3.8.0   | partly unavailable | 13 partial, 1 unsupported                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-maps`                                       | 1.29.11 | partly unavailable | 3 supported, 1 partial, 27 unsupported           | pending (host tests only)                                                                                                            |
 | `react-native-mmkv`                                       | 4.3.2   | works, with limits | 13 partial                                       | pending (host tests only)                                                                                                            |
+| `react-native-nitro-modules`                              | 0.37.2  | works, with limits | 4 partial                                        | pending (host tests only)                                                                                                            |
 | `react-native-pager-view`                                 | 10.0.3  | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
 | `react-native-reanimated`                                 | 4.5.3   | works, with limits | 145 partial                                      | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-safe-area-context`                          | 5.8.1   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
