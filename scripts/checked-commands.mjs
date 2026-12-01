@@ -36,6 +36,7 @@ if (group === "tests") {
       .map((name) => "build/" + name),
     "build/testing/node.test.mjs",
     "scripts/library-scan.test.mjs",
+    "scripts/player-roku-metric.test.mjs",
   ]);
 } else if (group === "fast") {
   for (const script of [

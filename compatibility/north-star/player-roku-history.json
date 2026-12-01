@@ -1,0 +1,40 @@
+{
+  "schema": "react-native-roku-player-metric/v1",
+  "definition": 1,
+  "records": [
+    {
+      "date": "2026-11-30",
+      "definition": 1,
+      "player": {
+        "commit": "d311bab58e05474aea1f9e3bbc433d21e1e51a1e",
+        "branch": "roku/integration-0.86",
+        "dirty": false
+      },
+      "counts": {
+        "rokuSuffixed": {
+          "files": 20,
+          "lines": 1250,
+          "binaryFiles": 0,
+          "tests": {
+            "files": 2,
+            "lines": 199,
+            "binaryFiles": 0
+          }
+        },
+        "tooling": {
+          "files": 60,
+          "lines": 8029,
+          "binaryFiles": 1
+        },
+        "gaps": {
+          "entries": 246,
+          "occurrences": 250
+        },
+        "total": {
+          "files": 80,
+          "lines": 9279
+        }
+      }
+    }
+  ]
+}
