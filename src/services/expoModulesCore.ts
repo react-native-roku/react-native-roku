@@ -10,6 +10,7 @@ import {
 import { degraded } from "../host/degrade";
 import { Platform as RokuPlatform } from "../react-native/environment";
 import { NativeEventEmitter } from "../react-native/nativeModules";
+import { ExpoBlurView } from "./expoBlurView";
 import { unknownNativeComponent } from "../react-native/nativeComponentFallback";
 import { randomUUID } from "./crypto";
 import {
@@ -141,6 +142,8 @@ export function requireNativeViewManager<P = any>(
   moduleName: string,
   viewName?: string,
 ): ComponentType<P> {
+  if (moduleName === "ExpoBlur" && viewName === "ExpoBlurView")
+    return ExpoBlurView as ComponentType<P>;
   const name = viewName ? `${moduleName}.${viewName}` : moduleName;
   let view = views.get(name);
   if (!view) views.set(name, (view = unknownNativeComponent(name) as ComponentType<any>));

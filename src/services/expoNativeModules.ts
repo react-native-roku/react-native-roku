@@ -1,3 +1,4 @@
+import { expoUpdatesNative } from "./expoUpdatesNative";
 import { degraded } from "../host/degrade";
 import { NativeModule, SharedObject, UnavailabilityError } from "./expoModuleClasses";
 
@@ -415,45 +416,7 @@ const known: Record<string, () => object> = {
       ),
     }),
   ExpoVideoView: () => stubModule("ExpoVideoView"),
-  ExpoUpdates: () =>
-    stubModule("ExpoUpdates", {
-      // As the web version answers: no update server to ask.
-      isEmergencyLaunch: false,
-      emergencyLaunchReason: null,
-      launchDuration: null,
-      isEmbeddedLaunch: true,
-      isEnabled: false,
-      updateId: undefined,
-      commitTime: undefined,
-      manifestString: undefined,
-      manifest: undefined,
-      localAssets: undefined,
-      isUsingEmbeddedAssets: true,
-      runtimeVersion: "",
-      checkAutomatically: "NEVER",
-      channel: "",
-      shouldDeferToNativeForAPIMethodAvailabilityInDevelopment: false,
-      initialContext: {
-        isStartupProcedureRunning: false,
-        isUpdateAvailable: false,
-        isUpdatePending: false,
-        isChecking: false,
-        isDownloading: false,
-        isRestarting: false,
-        restartCount: 0,
-        sequenceNumber: 0,
-        downloadProgress: 0,
-      },
-      reload: resolves(undefined),
-      checkForUpdateAsync: resolves({
-        isAvailable: false,
-        isRollBackToEmbedded: false,
-        reason: "noUpdateAvailableOnServer",
-      }),
-      fetchUpdateAsync: resolves({ isNew: false, isRollBackToEmbedded: false }),
-      getExtraParamsAsync: resolves({}),
-      readLogEntriesAsync: resolves([]),
-    }),
+  ExpoUpdates: () => stubModule("ExpoUpdates", expoUpdatesNative()),
   ExpoAudio: audioModule,
   FileSystem: fileSystemModule,
   ExpoSQLite: sqliteModule,
