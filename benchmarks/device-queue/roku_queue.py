@@ -42,7 +42,7 @@ def read_json(file):
 
 def atomic(path, contents):
     temp = path.with_name("." + path.name + "-" + uuid.uuid4().hex)
-    with temp.open("x") as handle:
+    with temp.open("xb" if isinstance(contents, bytes) else "x") as handle:
         handle.write(contents)
         handle.flush()
         os.fsync(handle.fileno())
@@ -98,7 +98,12 @@ def check_entry(item, entries, stack=False):
             isinstance(item[k], str) and item[k] for k in ("rnr", "app", "journeysFile")
         ) and isinstance(item["names"], list) and item["names"] and all(valid_id(n) for n in item["names"]),
                 f"{label}: specify the journey names, files and passRate")
+        if "journeysSha256" in item:
+            require(isinstance(item["journeysSha256"], str)
+                    and re.fullmatch(r"[0-9a-f]{64}", item["journeysSha256"]),
+                    f"{label}: journeysSha256 must be a lowercase SHA-256 digest")
     else:
+        require("journeysSha256" not in item, f"{label}: journeysSha256 requires a journey")
         gates = {"focusRate", *SESSION_GATES}
         if baseline:
             gates.update(PAIRED_GATES)
@@ -125,6 +130,27 @@ def load_manifest(path):
     elif any(item["switches"] for item in entries.values()):
         raise QueueError("Performance switches require a preregistered stage2")
     return data, entries
+
+
+def verify_launch_files(item):
+    require(digest(item["zip"]) == item["sha256"], f"{item['id']}: ZIP digest changed")
+    if item["type"] != "journey":
+        return None
+    # The lab resolves a relative --journeys path from its own checkout.
+    path = Path(item["rnr"]) / item["journeysFile"]
+    contents = path.read_bytes()
+    checksum = hashlib.sha256(contents).hexdigest()
+    if "journeysSha256" in item:
+        require(checksum == item["journeysSha256"], f"{item['id']}: journey file digest changed")
+    try:
+        document = json.loads(contents.decode("utf-8"))
+    except (UnicodeError, ValueError) as error:
+        raise QueueError(f"{item['id']}: invalid journey JSON in {path}") from error
+    require(isinstance(document, dict) and document.get("schema") == "react-native-roku-journeys/v1"
+            and isinstance(document.get("journeys"), dict), f"{item['id']}: invalid journey document")
+    for name in item["names"]:
+        require(isinstance(document["journeys"].get(name), dict), f"{item['id']}: missing journey {name!r}")
+    return contents, checksum
 
 
 def schedule(item):
@@ -348,7 +374,7 @@ def chunk(data, entries, folder, device, *, only=None, seconds=2700, now=time.mo
                 return MORE
             device.ready()
             alias = entries[item["baseline"]] if role == "baseline" else item
-            require(digest(alias["zip"]) == alias["sha256"], f"{alias['id']}: ZIP digest changed")
+            journey = verify_launch_files(alias)
             plan_dir = folder / "plans"
             plan_dir.mkdir(exist_ok=True)
             plan_hash = token(item, entries)
@@ -358,10 +384,19 @@ def chunk(data, entries, folder, device, *, only=None, seconds=2700, now=time.mo
             r = {"id": key, "role": role, "pair": pair, "plan": plan_hash,
                  "zip": alias["zip"], "sha256": alias["sha256"], "commits": alias["commits"],
                  "switches": alias["switches"], "started": time.time()}
+            launch = alias
+            if journey is not None:
+                contents, checksum = journey
+                # The runner reads these verified bytes, even if the source changes
+                # between preflight and its later invocation of lab:device.
+                snapshot = plan_dir / (checksum + ".journeys.json")
+                atomic(snapshot, contents)
+                launch = dict(alias, journeysFile=str(snapshot.resolve()))
+                r.update(journeysFile=str(snapshot.resolve()), journeysSha256=checksum)
             atomic(pending, json.dumps(r))
             interrupted = False
             try:
-                r["sample"] = device.run(alias, min(now() + LAUNCH_SECONDS, deadline - RECOVERY_SECONDS))
+                r["sample"] = device.run(launch, min(now() + LAUNCH_SECONDS, deadline - RECOVERY_SECONDS))
                 r["ok"] = True
             except (Exception, KeyboardInterrupt) as error:
                 r.update(ok=False, error=f"{type(error).__name__}: {error}")
@@ -416,7 +451,7 @@ def cli():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--only", help="comma-separated entry IDs")
     parser.add_argument("--minutes", type=int, help="Run one bounded chunk (10 to 45 minutes)")
-    parser.add_argument("--check", action="store_true", help="Validate manifest and all ZIP digests offline")
+    parser.add_argument("--check", action="store_true", help="Validate ZIPs, journey names and optional journey digests offline")
     parser.add_argument("--output", type=Path, help="Directory for receipts (default: next to manifest)")
     parser.add_argument("--locked-chunk", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -426,7 +461,7 @@ def cli():
     require(args.minutes is None or 10 <= args.minutes <= 45, "--minutes must be between 10 and 45")
     if args.check:
         for item in entries.values():
-            require(digest(item["zip"]) == item["sha256"], f"{item['id']}: ZIP digest differs")
+            verify_launch_files(item)
         print(f"Verified {len(entries)} preregistered entries")
         return 0
     if args.locked_chunk:
