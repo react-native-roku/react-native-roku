@@ -21,7 +21,7 @@ import { Script } from "node:vm";
  * A top-level `var` or function becomes a non-configurable global, so code that later
  * installs a global of the same name must assign it, as `installWebRuntime` does.
  */
-export function scriptScopePlugin() {
+export function scriptScopePlugin(defines = {}) {
   return {
     name: "react-native-roku:script-scope",
     setup(build) {
@@ -29,7 +29,7 @@ export function scriptScopePlugin() {
       // Leave CommonJS (the SDK's component library format) and ESM builds alone.
       if ((options.format ?? "iife") !== "iife" || options.globalName) return;
       options.format = "esm";
-      options.define = { "import.meta": "{}", ...options.define };
+      options.define = { "import.meta": "{}", ...options.define, ...defines };
       build.onEnd((result) => {
         if (result.errors.length) return;
         const outputs = result.outputFiles

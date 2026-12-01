@@ -47,6 +47,11 @@ import { createHash } from "node:crypto";
 import { runtimeInputs } from "./index.mjs";
 import { createRokuMetroRefreshSession, writeRokuRefreshBootstrap } from "./metroRefresh.mjs";
 export { prepareRokuFontAssets } from "./fontVariants.mjs";
+import {
+  environmentPerformanceOptions,
+  performanceOptions,
+  performanceDefines,
+} from "./performanceOptions.mjs";
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 /** A short, quoted rendering of a configured value for error messages. */
 const show = (value) => {
@@ -63,6 +68,8 @@ export const rokuConfigKeys = Object.freeze([
   "reactCompiler",
   "launchCompleteBeacon",
   "focusEngine",
+  "experiments",
+  "perfTrace",
   "instantResume",
   "storageNamespace",
   "mountOptions",
@@ -230,6 +237,7 @@ export function readRokuConfig(root = process.cwd()) {
   }
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new RokuUserError(`${path} must contain a JSON object.`);
+  const performance = performanceOptions({ ...environmentPerformanceOptions(), ...value });
   const name = value.name;
   if (name === undefined)
     throw new RokuUserError(
@@ -360,6 +368,7 @@ export function readRokuConfig(root = process.cwd()) {
   }
   return {
     ...value,
+    ...performance,
     name,
     entry,
     routes: routed ? routesDirectory : undefined,
@@ -598,7 +607,7 @@ export async function prepareRokuProject(
         tsconfig: existsSync(resolve(root, "tsconfig.react.json"))
           ? resolve(root, "tsconfig.react.json")
           : undefined,
-        define: compilation.defines,
+        define: { ...compilation.defines, ...performanceDefines(config) },
         plugins: [
           images.esbuildPlugin(),
           rokuPlugin({ root, generatedDirectory: generated, routerNavigation }),
@@ -666,7 +675,7 @@ export async function prepareRokuProject(
       'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
       'import { rokuSdkPipeline } from "react-native-roku/build/project";',
       "",
-      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline() } satisfies RokuConfig;`,
+      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(performanceOptions(config))}) } satisfies RokuConfig;`,
       "",
     ].join("\n"),
   );
@@ -698,6 +707,7 @@ export async function prepareRokuProject(
       {
         schema: "react-native-roku-profile/v1",
         profile: compilation.name,
+        ...performanceOptions(config),
       },
       null,
       2,
@@ -920,7 +930,7 @@ export async function buildRokuPreview(
     platform: "browser",
     target: "es2022",
     sourcemap: true,
-    define: rokuBuildProfile(profile).defines,
+    define: { ...rokuBuildProfile(profile).defines, ...performanceDefines(readRokuConfig(root)) },
   });
   write(
     resolve(outputDirectory, "index.html"),
@@ -1063,12 +1073,12 @@ function rokuMainSource(scene) {
 
 /** The Roku SDK pipeline a react-native-roku channel builds with: `rk build` and
  * `rk dev` emit the channel's JavaScript as a classic script (see `scriptScopePlugin`). */
-export function rokuSdkPipeline(preBuild) {
+export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOptions()) {
   // The SDK compiles every source file with Babel; unchanged files are answered from a
   // content-addressed cache (see sdkTransformCache.mjs) instead of being compiled again.
   const compilation = createSdkTransformCache();
   const plugins = () => [
-    { plugin: scriptScopePlugin(), position: "first" },
+    { plugin: scriptScopePlugin(performanceDefines(performance)), position: "first" },
     { plugin: { ...compilation.plugin }, position: { before: "solid" } },
   ];
   const observe = (context) => compilation.observe(context.config);
@@ -1084,10 +1094,11 @@ export function rokuSdkPipeline(preBuild) {
   };
 }
 export function createRokuSdkConfiguration(root, preBuild) {
-  const { outDir, app } = rokuSdkAppConfiguration(readRokuConfig(root));
+  const config = readRokuConfig(root);
+  const { outDir, app } = rokuSdkAppConfiguration(config);
   return {
     outDir,
-    pipeline: rokuSdkPipeline(preBuild),
+    pipeline: rokuSdkPipeline(preBuild, config),
     app: { ...app, logger: { baseLogLevel: "INFO", currentLogLevel: "INFO" } },
   };
 }
