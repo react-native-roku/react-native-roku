@@ -1,3 +1,4 @@
+import { trackPlayerModule } from "../media/trackPlayerModule";
 import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -30,6 +31,7 @@ export interface ScaledSize {
   readonly fontScale: number;
 }
 interface Environment {
+  readonly audioResources?: import("../media/imperativeAudio").AudioResources;
   readonly services?: DeviceServices;
   readonly system?: NativeSystemState;
   readonly viewport: { width: number; height: number };
@@ -69,6 +71,9 @@ const input = () => {
   if (!port) throw new RokuHostError("C07_INPUT_HOST", "The native environment has no input port");
   return port;
 };
+export function nativeAudioResources() {
+  return bindings[bindings.length - 1]?.audioResources;
+}
 export function nativeDeviceServices(): DeviceServices {
   const services = current().services;
   if (!services)
@@ -80,6 +85,9 @@ export function nativeDeviceServices(): DeviceServices {
 }
 /** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
 export const NativeModules = withNativeModuleStubs({
+  get TrackPlayerModule() {
+    return trackPlayerModule;
+  },
   get RokuCapabilities() {
     return current().services?.nativeCapabilities;
   },

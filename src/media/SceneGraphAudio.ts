@@ -35,7 +35,7 @@ export interface SceneGraphAudioProps {
   readonly onError?: (error: Error) => void;
 }
 
-function validateSource(source: SceneAudioSource) {
+export function validateAudioSource(source: SceneAudioSource) {
   if (!/^(https?:\/\/|pkg:\/)[^\s]+$/.test(source.uri))
     throw new RokuHostError("C31_AUDIO_URI", "Audio requires an HTTP or packaged media URI");
   if (!["mp3", "mp4", "flac", "hls", "es.aac-adts"].includes(source.format))
@@ -186,7 +186,7 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
     useEffect(() => {
       setPaused(props.paused === true, true);
     }, [props.paused]);
-    const headers = validateSource(props.source);
+    const headers = validateAudioSource(props.source);
     const interval = props.progressUpdateInterval ?? 250;
     if (!Number.isFinite(interval) || interval < 0)
       throw new RokuHostError(

@@ -55,6 +55,7 @@ export interface TextEntryPort {
   open(request: TextEntryRequest): TextEntrySession;
 }
 export interface DeviceServices {
+  readonly files?: import("./deviceFiles").DeviceFiles;
   readonly textEntry?: TextEntryPort;
   /** Raw platform facts; shared playback code owns capability policy. */
   readonly nativeCapabilities?: {

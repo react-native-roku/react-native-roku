@@ -1,0 +1,196 @@
+import { createElement, useEffect } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createNativeRoot } from "../react-native/createNativeRoot";
+import { NativeModules } from "../react-native/environment";
+import { DeviceEventEmitter, NativeEventEmitter } from "../react-native/nativeModules";
+import { View } from "../react-native/primitives";
+import { requireModule } from "../services/expoNativeModules";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import type { trackPlayerModule } from "./trackPlayerModule";
+import { audioSource } from "./imperativeAudio";
+
+const text = {
+  prepare() {},
+  metrics: () => ({ lineHeight: 20, width: (s: string) => s.length * 8 }),
+};
+const ticks = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 10));
+};
+const teardowns: (() => void)[] = [];
+afterEach(() => {
+  for (const end of teardowns.splice(0).reverse()) end();
+  vi.restoreAllMocks();
+});
+function setup() {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { text, viewport: { width: 640, height: 360 } });
+  teardowns.push(() => root.unmount());
+  root.render(createElement(View, { nativeID: "home-card" }));
+  const settle = async () => {
+    await ticks();
+    await root.whenCommitted();
+    await ticks();
+  };
+  const audio = () => [...scene.nodes.values()].find((n) => n.type === "audio")!;
+  return { root, scene, settle, audio };
+}
+
+describe("imperative audio through the application root", () => {
+  it("drives the Audio and ContentNode through Expo's native class and emits decoder observations", async () => {
+    const { root, scene, settle, audio } = setup();
+    const expo = requireModule("ExpoAudio") as any;
+    const player = new expo.AudioPlayer(
+      { uri: "https://fixture.invalid/one.m4a?sig=abc", headers: { Accept: "audio/mp4" } },
+      250,
+    );
+    const listener = vi.fn();
+    player.addListener("playbackStatusUpdate", listener);
+    player.play();
+    await settle();
+    const node = audio();
+    expect(node.fields).toMatchObject({ control: "play", notificationInterval: 0.25 });
+    expect(node.fields.content).toMatchObject({
+      fields: { streamFormat: "mp4", httpHeaders: ["Accept: audio/mp4"] },
+    });
+    expect(player.currentStatus).toMatchObject({ playing: false, isLoaded: false });
+    scene.emit(node, "duration", 46);
+    scene.emit(node, "state", "playing");
+    scene.emit(node, "position", 3);
+    expect(listener).toHaveBeenLastCalledWith(
+      expect.objectContaining({ playing: true, currentTime: 3, duration: 46 }),
+    );
+    player.pause();
+    player.muted = true;
+    player.loop = true;
+    await player.seekTo(17);
+    await settle();
+    expect(node.fields).toMatchObject({ control: "pause", seek: 17, mute: true, loop: true });
+    expect(player.currentTime).toBe(3);
+    root.render(createElement(View, { nativeID: "another-screen" }));
+    await settle();
+    expect(audio()).toBe(node);
+    player.replace({ uri: "pkg:/music/new.flac" });
+    await settle();
+    expect(scene.nodes.has(node.id)).toBe(false);
+    expect(player.currentStatus).toMatchObject({ playing: false, currentTime: 0 });
+    player.remove();
+    await settle();
+    expect(audio()).toBeUndefined();
+    expect(scene.listenerCount).toBe(0);
+  });
+  it("waits for decoder readiness in AV.Sound and events carry the same numeric key received on load", async () => {
+    const { scene, settle, audio } = setup();
+    const av = requireModule("ExponentAV") as any;
+    const loaded = vi.fn();
+    const waiting = av
+      .loadForSound(
+        { uri: "pkg:/songs/theme.mp3" },
+        { shouldPlay: false, progressUpdateIntervalMillis: 200 },
+      )
+      .then(loaded);
+    await settle();
+    expect(loaded).not.toHaveBeenCalled();
+    const node = audio();
+    expect(node.fields.control).toBe("prebuffer");
+    scene.emit(node, "duration", 4.5);
+    await waiting;
+    const [key, status] = loaded.mock.calls[0][0];
+    expect(status).toMatchObject({ isLoaded: true, isPlaying: false, durationMillis: 4500 });
+    const seen = vi.fn(),
+      sub = new NativeEventEmitter(av).addListener("didUpdatePlaybackStatus", seen);
+    teardowns.push(() => sub.remove());
+    await av.setStatusForSound(key, { shouldPlay: true, positionMillis: 1500 });
+    expect(node.fields.seek).toBe(1.5);
+    scene.emit(node, "state", "playing");
+    scene.emit(node, "position", 1.5);
+    expect(seen).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        key,
+        status: expect.objectContaining({ isPlaying: true, positionMillis: 1500 }),
+      }),
+    );
+    await expect(av.unloadForSound(key)).resolves.toEqual({ isLoaded: false });
+    await settle();
+    expect(audio()).toBeUndefined();
+  });
+  it("rejects AV.Sound decoder failure and forgets the subscription and media node", async () => {
+    const { scene, settle, audio } = setup();
+    const av = requireModule("ExponentAV") as any;
+    const result = av.loadForSound({ uri: "https://fixture.invalid/missing.mp3" });
+    const fails = expect(result).rejects.toThrow("not playable");
+    await settle();
+    scene.emit(audio(), "errorMsg", "not playable");
+    await fails;
+    await settle();
+    expect(audio()).toBeUndefined();
+  });
+  it("mounts Expo players made during component render without replacing the screen or its focus identity", async () => {
+    const { root, scene, settle } = setup();
+    const unmounted = vi.fn(),
+      mounted = vi.fn();
+    const expo = requireModule("ExpoAudio") as any;
+    function Screen() {
+      useEffect(() => {
+        mounted();
+        const p = new expo.AudioPlayer("pkg:/a.mp3");
+        return () => {
+          p.release();
+          unmounted();
+        };
+      }, []);
+      return createElement(View, { nativeID: "screen-card" });
+    }
+    root.render(createElement(Screen));
+    await settle();
+    expect(mounted).toHaveBeenCalledTimes(1);
+    expect(unmounted).not.toHaveBeenCalled();
+    root.unmount();
+    await ticks();
+    expect(unmounted).toHaveBeenCalledTimes(1);
+    expect(scene.nodes.size).toBe(1);
+  });
+  it("advances TrackPlayer's queue on a real finish event and reports the observed playhead", async () => {
+    const { scene, audio, settle } = setup();
+    const tp = NativeModules.TrackPlayerModule as typeof trackPlayerModule;
+    await tp.setupPlayer();
+    await tp.updateOptions({ progressUpdateEventInterval: 1 });
+    const changes = vi.fn(),
+      sub = DeviceEventEmitter.addListener("playback-active-track-changed", changes);
+    teardowns.push(() => sub.remove());
+    await tp.add([
+      { id: "a", url: "pkg:/music/a.mp3" },
+      { id: "b", url: "pkg:/music/b.mp3" },
+    ]);
+    await tp.play();
+    await settle();
+    const first = audio();
+    await expect(tp.getPlaybackState()).resolves.toEqual({ state: "loading" });
+    scene.emit(first, "state", "playing");
+    scene.emit(first, "position", 1.4);
+    scene.emit(first, "duration", 12);
+    await expect(tp.getProgress()).resolves.toEqual({ duration: 12, position: 1.4, buffered: 0 });
+    await tp.pause();
+    await tp.seekTo(4.1);
+    await tp.play();
+    expect(first.fields.seek).toBe(4.1);
+    scene.emit(first, "state", "finished");
+    await settle();
+    expect(changes).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lastIndex: 0, index: 1, lastPosition: 1.4 }),
+    );
+    expect(scene.nodes.has(first.id)).toBe(false);
+    expect(audio().fields.content).toMatchObject({ fields: { url: "pkg:/music/b.mp3" } });
+    await tp.reset();
+    await settle();
+    expect(audio()).toBeUndefined();
+  });
+  it("does not guess a decoder format or allow newlines in request headers", () => {
+    expect(() => audioSource("https://fixture.invalid/stream")).toThrow("audio format");
+    expect(
+      audioSource({ uri: "https://fixture.invalid/stream", overrideFileExtensionAndroid: "m3u8" }),
+    ).toMatchObject({ format: "hls" });
+    expect(() => audioSource({ uri: "pkg:/a.mp3", headers: { Header: "a\nb" } })).toThrow(
+      "Invalid audio request header",
+    );
+  });
+});

@@ -5,6 +5,7 @@
   "DeviceFacts": "RNRDeviceFacts",
   "DeviceFactsTask": "RNRDeviceFactsTask",
   "SecureTextSocketTask": "RNRSecureTextSocketTask",
+  "FileTask": "RNRFileTask",
   "Audio": "RNRAudio",
   "FocusRouter": "RNRFocusRouter"
 }

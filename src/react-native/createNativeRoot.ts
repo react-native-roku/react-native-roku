@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from "react";
+import { AudioResources, AudioResourceView } from "../media/imperativeAudio";
 import { startupMark } from "../scene/startupTrace";
 import { FlexLayoutTree } from "../layout/flexLayout";
 import { PreparedFieldCache } from "../layout/preparedFields";
@@ -401,7 +402,9 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   }
 
   const cleanup = new RetryableCleanup();
-  const releaseEnvironment = bindNativeEnvironment(options);
+  const audioResources = new AudioResources();
+  const audioView = createElement(AudioResourceView, { host: audioResources });
+  const releaseEnvironment = bindNativeEnvironment({ ...options, audioResources });
   let releaseInput: (() => void) | undefined;
   let releaseNavigation: (() => void) | undefined;
   let releaseKeys: (() => void) | undefined;
@@ -438,7 +441,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   });
   return {
     render(element: ReactNode) {
-      root.render(createElement(NativeHostContext.Provider, { value: host }, element));
+      root.render(createElement(NativeHostContext.Provider, { value: host }, element, audioView));
     },
     runSync: root.runSync,
     flush: root.flush,
@@ -462,6 +465,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         cleanup.add(releaseNavigation);
         cleanup.add(releaseKeys);
         cleanup.add(releaseActivity);
+        cleanup.add(() => audioResources.dispose());
         cleanup.add(releaseEnvironment);
         cleanup.add(releaseImageProbe);
         committed.placements.clear();

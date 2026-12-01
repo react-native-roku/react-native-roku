@@ -48,6 +48,7 @@ export interface RokuHostOptions {
     readonly DeviceFacts: string;
     readonly DeviceFactsTask: string;
     /** Native task for verified WSS text sockets. */
+    readonly FileTask?: string;
     readonly SecureTextSocketTask?: string;
     /** Native Audio component that holds seeks until playback can take them. */
     readonly Audio?: string;
