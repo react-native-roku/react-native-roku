@@ -17,7 +17,9 @@ test("Roku keeps both original package entries and overrides only named platform
     writeFileSync(resolve(pkgDir, "index.js"), "export const retained = 1");
     const entry = storeAndCrashEntry(name, resolve(dir, "app.js"), dir);
     const text = readFileSync(entry, "utf8");
-    assert.ok(text.includes("export * from " + JSON.stringify(realpathSync(resolve(pkgDir, "index.js")))));
+    assert.ok(
+      text.includes("export * from " + JSON.stringify(realpathSync(resolve(pkgDir, "index.js")))),
+    );
     assert.ok(text.includes(method));
     assert.equal(storeAndCrashEntry(name, resolve(dir, "app.js"), dir), entry);
   }

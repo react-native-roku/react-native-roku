@@ -10,7 +10,7 @@ import {
 import { View } from "../react-native/primitives";
 import { findNodeHandle, type NativeViewHandle } from "../react-native/nativeViewHandle";
 import type { NativeStyle } from "../react-native/styleSheet";
-import { Video, type ReactVideoSource, type VideoRef } from "./reactNativeVideo";
+import { Video, type ReactVideoSource, type VideoRef, type OnLoadData } from "./reactNativeVideo";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 interface Intent {
@@ -52,7 +52,7 @@ interface Props {
   onLoadStart?: () => void;
   onLoad?: NativeEvent<Status>;
   onStatusUpdate?: NativeEvent<Status>;
-  onReadyForDisplay?: NativeEvent<{ status: Status }>;
+  onReadyForDisplay?: NativeEvent<{ status: Status; naturalSize: OnLoadData["naturalSize"] }>;
   onError?: NativeEvent<{ error: string }>;
 }
 interface Attachment {
@@ -100,6 +100,12 @@ export const expoVideoManager = {
 export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
   const outer = useRef<NativeViewHandle>(null),
     video = useRef<VideoRef>(null);
+  const generation = useRef(0);
+  const dimensions = useRef<OnLoadData["naturalSize"]>({
+    width: 0,
+    height: 0,
+    orientation: "landscape",
+  });
   const [override, setOverride] = useState<{ source: Source | null; intent: Intent } | undefined>(
     undefined,
   );
@@ -107,11 +113,6 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
   const source = override ? override.source : props.source;
   const signature = JSON.stringify(props.source ?? null);
   const previous = useRef(signature);
-  if (signature !== previous.current) {
-    previous.current = signature;
-    setOverride(undefined);
-    setCommands({});
-  }
   const intent = { ...(override ? override.intent : props.status), ...commands };
   const sample = useRef({
     loaded: false,
@@ -123,7 +124,7 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
   const wait = useRef<{ resolve: (s: Status) => void; reject: (e: Error) => void } | undefined>(
     undefined,
   );
-  const status = (finish = false): Status =>
+  const status = (finish = false, desired = intent): Status =>
     source && sample.current.loaded
       ? {
           isLoaded: true,
@@ -133,13 +134,13 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
           didJustFinish: finish,
           durationMillis: sample.current.duration,
           positionMillis: sample.current.position,
-          shouldPlay: intent.shouldPlay === true,
-          isMuted: intent.isMuted === true,
-          volume: intent.isMuted || intent.volume === 0 ? 0 : 1,
+          shouldPlay: desired.shouldPlay === true,
+          isMuted: desired.isMuted === true,
+          volume: desired.isMuted || desired.volume === 0 ? 0 : 1,
           rate: 1,
-          isLooping: intent.isLooping === true,
-          shouldCorrectPitch: intent.shouldCorrectPitch ?? true,
-          progressUpdateIntervalMillis: intent.progressUpdateIntervalMillis ?? 500,
+          isLooping: desired.isLooping === true,
+          shouldCorrectPitch: desired.shouldCorrectPitch ?? true,
+          progressUpdateIntervalMillis: desired.progressUpdateIntervalMillis ?? 500,
         }
       : { isLoaded: false };
   const reset = () => {
@@ -149,6 +150,15 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
     wait.current?.reject(new Error("Video load was interrupted"));
     wait.current = undefined;
   };
+  if (signature !== previous.current) {
+    previous.current = signature;
+    generation.current++;
+    interrupt();
+    reset();
+    setOverride(undefined);
+    setCommands({});
+  }
+  const revision = generation.current;
   const attachment = useRef<Attachment>(undefined);
   attachment.current = {
     status,
@@ -157,20 +167,36 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
       if (patch.positionMillis !== undefined) video.current?.seek(patch.positionMillis / 1000);
       if (patch.shouldPlay === true) video.current?.resume();
       if (patch.shouldPlay === false) video.current?.pause();
-      return status();
+      return status(false, { ...intent, ...patch });
     },
     load(next, settings) {
       interrupt();
       reset();
+      generation.current++;
+      if (!next?.uri) return Promise.reject(new Error("Expo video load needs a source URI"));
       setOverride({ source: next, intent: settings });
       setCommands({});
       return new Promise<Status>((resolve, reject) => {
-        wait.current = { resolve, reject };
+        const timer = setTimeout(() => {
+          wait.current = undefined;
+          reject(new Error("Roku video decoder did not report readiness"));
+        }, 30000);
+        wait.current = {
+          resolve(value) {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          reject(error) {
+            clearTimeout(timer);
+            reject(error);
+          },
+        };
       });
     },
     unload() {
       interrupt();
       reset();
+      generation.current++;
       setOverride({ source: null, intent: {} });
       return { isLoaded: false };
     },
@@ -206,9 +232,13 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
     { ref: outer, style: props.style },
     source &&
       createElement(Video, {
-        key: JSON.stringify(source),
+        key: revision,
         ref: video,
-        source: { ...source, type: source.overrideFileExtensionAndroid ?? source.type },
+        source: {
+          ...source,
+          type: source.overrideFileExtensionAndroid ?? source.type,
+          startPosition: override?.intent.positionMillis ?? props.status?.positionMillis,
+        },
         style: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
         paused: !intent.shouldPlay,
         muted: intent.isMuted,
@@ -223,6 +253,8 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
           props.onLoadStart?.();
         },
         onLoad: (e) => {
+          if (generation.current !== revision) return;
+          dimensions.current = e.naturalSize;
           sample.current.loaded = true;
           sample.current.duration = Math.round(e.duration * 1000);
           sample.current.position = Math.round(e.currentTime * 1000);
@@ -243,12 +275,16 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
           sample.current.position = Math.round(e.currentTime * 1000);
           notify();
         },
-        onReadyForDisplay: () => props.onReadyForDisplay?.({ nativeEvent: { status: status() } }),
+        onReadyForDisplay: () =>
+          props.onReadyForDisplay?.({
+            nativeEvent: { status: status(), naturalSize: dimensions.current },
+          }),
         onEnd: () => {
           sample.current.playing = false;
           props.onStatusUpdate?.({ nativeEvent: status(true) });
         },
         onError: (e) => {
+          if (generation.current !== revision) return;
           reset();
           wait.current?.reject(new Error(e.error.errorString));
           wait.current = undefined;
