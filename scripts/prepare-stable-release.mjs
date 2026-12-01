@@ -22,17 +22,14 @@ import {
   reviewedReactNativeLine,
 } from "../build/release.mjs";
 
-const usage = `Usage: pnpm release:stable <version>
+const usage = `Usage: pnpm release:stable <version> [--latest]
 
   <version>   0.<React Native minor>.PATCH of the line compatibility/registry.json reviews,
               such as 0.86.0, or 1.0.0 or later, or a prerelease of one such as 0.86.0-rc.1
 
-Sets the version and the qualified release phase and dates the changelog. A
-release also sets the latest dist-tag and replaces the react-native-roku@next
-install commands in the docs; a prerelease keeps the next dist-tag and the
-commands. Running it for the release after its prerelease (0.86.0-rc.1, then
-0.86.0) promotes the prepared candidate. The line's own dist-tag (rn-0.86) is
-added by the owner after the staged version is approved; release:check lists it. Run it from a clean checkout. It does
+Sets the version, dates the changelog and prepares the policy locally. A stable
+RN line defaults to its rn-0.<minor> tag. Pass --latest when the owner
+designates this line as recommended. A prerelease uses next. Run this from a clean checkout. It does
 not write device evidence, commit or tag.`;
 
 /** Docs whose install commands name the `next` tag until a stable version exists. */
@@ -91,7 +88,11 @@ function localDate(date = new Date()) {
  * Returns what changed. Throws a RokuUserError (and writes nothing) when the
  * version, the working tree or the files are not in the expected state.
  */
-export function prepareStableRelease(root, version, { git = readGitState(root), today } = {}) {
+export function prepareStableRelease(
+  root,
+  version,
+  { git = readGitState(root), today, latest = false } = {},
+) {
   if (
     typeof version !== "string" ||
     !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/.test(version)
@@ -148,7 +149,12 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
   if (order < 0) fail(`${version} is older than the current version ${manifest.version}.`);
   if (order === 0)
     fail(`package.json already has version ${manifest.version}; this release looks prepared.`);
-  const distTag = prerelease ? policy.prereleaseDistTag : "latest";
+  if (latest && prerelease) fail("--latest requires a stable release.");
+  const distTag = prerelease
+    ? policy.prereleaseDistTag
+    : rnLine && !latest
+      ? `rn-${rnLine}`
+      : "latest";
 
   const edits = new Map();
   edits.set(
@@ -179,7 +185,7 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
       : replaceOnce(
           qualified,
           /("distTag":\s*")[^"]*(")/,
-          "$1latest$2",
+          `$1${distTag}$2`,
           "distTag in config/release.json",
         ),
   );
@@ -215,7 +221,13 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
     const count = text.split("react-native-roku@next").length - 1;
     if (!count) fail(`${name} has no react-native-roku@next command to replace.`);
     commands[name] = count;
-    edits.set(name, text.replaceAll("react-native-roku@next", "react-native-roku"));
+    edits.set(
+      name,
+      text.replaceAll(
+        "react-native-roku@next",
+        distTag === "latest" ? "react-native-roku" : `react-native-roku@${distTag}`,
+      ),
+    );
   }
 
   // Everything is checked; now write.
@@ -227,7 +239,7 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
   return {
     version,
     distTag,
-    additionalDistTags: releaseDistTags(version, policy).slice(1),
+    additionalDistTags: releaseDistTags(version, { ...policy, distTag }).slice(1),
     date,
     previousVersion: manifest.version,
     changed: [...edits.keys()],
@@ -237,17 +249,19 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
 
 function main() {
   try {
-    const args = process.argv.slice(2);
+    const arguments_ = process.argv.slice(2);
+    const latest = arguments_.includes("--latest");
+    const args = arguments_.filter((arg) => arg !== "--latest");
     if (args.includes("--help")) return console.log(usage);
     if (args.length !== 1 || args[0].startsWith("-")) fail(`Give exactly one version.\n\n${usage}`);
     const root = process.cwd();
-    const result = prepareStableRelease(root, args[0]);
+    const result = prepareStableRelease(root, args[0], { latest });
     console.log(`Prepared ${result.version} (was ${result.previousVersion}). Changed:`);
     console.log(
       `  package.json              version ${result.version}, publishConfig.tag ${result.distTag}`,
     );
     console.log(
-      `  config/release.json       phase qualified${result.distTag === "latest" ? ", distTag latest" : ""}`,
+      `  config/release.json       phase qualified${result.version.includes("-") ? "" : ", distTag " + result.distTag}`,
     );
     console.log(
       `  CHANGELOG.md              ## [${result.version}] - ${result.date}, with an empty ## Unreleased above it`,
@@ -257,7 +271,7 @@ function main() {
     );
     for (const [name, count] of Object.entries(result.installCommands))
       console.log(
-        `  ${name.padEnd(25)} ${count} install command${count === 1 ? "" : "s"}: react-native-roku@next -> react-native-roku`,
+        `  ${name.padEnd(25)} ${count} install command${count === 1 ? "" : "s"}: react-native-roku@next -> react-native-roku${result.distTag === "latest" ? "" : "@" + result.distTag}`,
       );
     console.log(
       "Not changed: compatibility/registry.json (module device records are written after the release with pnpm release:device-record), the device evidence, git.",

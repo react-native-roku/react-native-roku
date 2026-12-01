@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { build } from "esbuild";
 import { buildRokuReactModules, buildRokuMetroModules } from "./frontend.mjs";
 import {
+  appReactWarning,
   doctorEnvironment,
   rokuBuildProfile,
   installedPackage,
@@ -78,6 +79,7 @@ export const rokuConfigKeys = Object.freeze([
   "background",
   "fonts",
   "viewport",
+  "maxImageDimension",
   "version",
   "dev",
   "device",
@@ -280,6 +282,11 @@ export function readRokuConfig(root = process.cwd()) {
     );
   if (value.labFocus !== undefined && !["native", "selected-button"].includes(value.labFocus))
     throw Error(`${path}: "labFocus" must be "native" or "selected-button".`);
+  if (
+    value.maxImageDimension !== undefined &&
+    (!Number.isSafeInteger(value.maxImageDimension) || value.maxImageDimension < 1)
+  )
+    throw Error(`${path}: maxImageDimension must be a positive integer.`);
   if (value.focusEngine !== undefined && typeof value.focusEngine !== "boolean")
     throw new RokuUserError(
       `${path}: "focusEngine" must be a boolean (true or false); got ${show(value.focusEngine)}.`,
@@ -549,7 +556,11 @@ export async function prepareRokuProject(
   if (refresh && (config.bundler !== "metro" || !compilation.development))
     throw Error("Fast Refresh requires the development Metro frontend");
   const imageDirectory = refresh ? resolve(refresh.session.directory, "images") : generated;
-  const images = createRokuImageAssets({ root, generatedDirectory: imageDirectory, reset: true });
+  const imageOptions = {
+    generatedDirectory: imageDirectory,
+    maxImageDimension: config.maxImageDimension,
+  };
+  const images = createRokuImageAssets({ root, ...imageOptions, reset: true });
   let imageMetafile;
   let refreshGraph;
   const frontendWarnings = [];
@@ -593,7 +604,7 @@ export async function prepareRokuProject(
         workDirectory: refresh
           ? resolve(refresh.session.directory, "metro")
           : resolve(outputDirectory, "metro"),
-        imageAssets: { generatedDirectory: imageDirectory },
+        imageAssets: imageOptions,
         refresh,
         routerNavigation,
       });
@@ -725,6 +736,7 @@ export async function prepareRokuProject(
       2,
     ) + "\n",
   );
+  const reactWarning = appReactWarning(root);
   return {
     config,
     directory: outputDirectory,
@@ -735,6 +747,7 @@ export async function prepareRokuProject(
     imageAssets: Object.fromEntries(imageAssets),
     imageDirectory,
     warnings: [
+      ...(reactWarning ? [reactWarning] : []),
       ...frontendWarnings,
       ...findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
       ...fontRequestWarnings(imageMetafile, root, config.fonts),

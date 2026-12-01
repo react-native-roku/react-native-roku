@@ -57,8 +57,15 @@ test("add configures a React Native CLI app's AppRegistry entry and keeps existi
   });
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   assert.equal(manifest.dependencies["react-native-roku"], "file:/tmp/rnr.tgz");
-  assert.ok(manifest.dependencies["@roku-sdk/rsg-ts"]);
-  assert.ok(manifest.devDependencies["@roku-sdk/tooling"]);
+  for (const owned of [
+    "@roku-sdk/rsg-ts",
+    "@roku-sdk/tooling",
+    "@roku-sdk/dev-tools",
+    "@expo-google-fonts/inter",
+  ]) {
+    assert.equal(manifest.dependencies[owned], undefined);
+    assert.equal(manifest.devDependencies[owned], undefined);
+  }
   // Existing values are never replaced.
   assert.equal(manifest.devDependencies.esbuild, "0.27.0");
   assert.equal(manifest.scripts["roku:dev"], "custom");

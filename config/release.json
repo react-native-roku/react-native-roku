@@ -1,7 +1,7 @@
 {
   "schema": "react-native-roku-release-policy/v1",
   "licenseDecision": "MIT",
-  "distTag": "preview",
+  "distTag": "rn-0.86",
   "prereleaseDistTag": "next",
   "phase": "qualified",
   "versionPolicy": "Versions follow React Native minors: 0.86.x supports React Native 0.86, and each minor is its own release line. A patch preserves documented contracts of stable exports; a new line may change them only where React Native changed the API. Prereleases publish under next and the rn-0.<minor> tag of their line. Published bytes are immutable.",

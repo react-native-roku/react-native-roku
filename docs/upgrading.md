@@ -1,10 +1,11 @@
-# Upgrading from 0.2 and 0.3.0-alpha.0
+# Upgrading to the 0.86 line
 
-This guide is for an app that runs on 0.2.x or on 0.3.0-alpha.0 and moves to the
-first stable release. It lists what changes for application code and for the channel
-you ship. The full list of changes is the [changelog](../CHANGELOG.md); the
-rules for what may change in a release are in [API stability](api-stability.md).
-Prereleases publish under the `next` npm tag.
+For apps moving from 0.2.x, 0.3 alpha or the former 1.0 candidates, choose the
+runtime line for the app's React Native minor. The 0.86 line covers React
+Native 0.86.2 and react-native-tvos 0.86.2-0. Use the supplied archive for a
+local qualification. The candidate tag, once published, is `next`; the
+line-specific tag is `rn-0.86`. [API stability](api-stability.md) and the
+[changelog](../CHANGELOG.md) describe the contract between upgrades.
 
 ## Steps
 

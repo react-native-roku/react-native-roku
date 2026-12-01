@@ -584,7 +584,8 @@
     "react-native": {
       "adapter": "react-native-roku/react-native",
       "source": "src/react-native/index.ts",
-      "version": "0.86.2-0",
+      "version": "0.86.2",
+      "reactNativeTvosVersion": "0.86.2-0",
       "limitations": "React Native host subset; native focus/metrics/services require device qualification. AppRegistry registration only.",
       "contracts": [
         "core-ui-composed-fixture",

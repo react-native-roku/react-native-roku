@@ -43,6 +43,16 @@ for (const minor of minors) {
   if (!existsSync(statusPath(packageRoot, minor))) continue;
   const surface = read(surfacePath(packageRoot, minor));
   const ledger = read(statusPath(packageRoot, minor));
+  if (minor === supportedMinor) {
+    if (registryModule.version !== surface.header.reactNative.version)
+      problems.push(
+        `${minor}: the registry React Native version must match the reviewed upstream surface`,
+      );
+    if (registryModule.reactNativeTvosVersion !== surface.header.reactNativeTvos?.version)
+      problems.push(
+        `${minor}: the registry react-native-tvos version must match the reviewed TV additions`,
+      );
+  }
   if (surface.header.minor !== minor)
     problems.push(`${minor}: surface.json is for ${surface.header.minor}`);
   if (

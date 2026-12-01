@@ -2,6 +2,8 @@ import type { FontFamilyGroups } from "../src/layout/fontFaces.mjs";
 import type { RokuBuildProfile } from "./environment.mjs";
 type SourcePlatform = "roku" | "tv" | "native" | "android" | "ios" | "default";
 export interface RokuProjectConfig {
+  /** Maximum pixel edge for packaged static images, with no cap by default. */
+  maxImageDimension?: number;
   name: string;
   /**
    * The app's root component file, or "expo-router/entry" for an app with file-based

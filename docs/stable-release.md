@@ -1,17 +1,17 @@
 # Stable release checklist
 
-> Versioning changed on November 30, 2026: the next candidate is `0.86.0-rc.1`
-> (see [versioning](versioning.md) and [maintenance](maintenance.md#versions-and-releases)),
-> and the `1.0.0-rc.*` versions below will be deprecated once it is published.
-> The evidence rules on this page still apply to the 0.86 line; the version
-> numbers, tags and branch names below are those of the 1.0 candidates.
+The 0.86 line targets React Native 0.86.2 and react-native-tvos 0.86.2-0.
+The first prepared candidate is `0.86.0-rc.1`. A candidate requires a clean
+source archive, a passing full check and a reviewed qualification manifest.
+Stable promotion also requires the release's own device evidence.
+Publication requires the owner's approval.
 
-This page records the evidence for the first stable release candidate,
-1.0.0-rc.1, and what stands between it and publication, as of
-November 29, 2026. The version was the owner's decision. Pushes, the release
-workflow and publication stay with the owner; nothing here has been published.
+Use `pnpm release:check` to inspect the intended tags. A prerelease uses
+`next` and `rn-0.86`. A stable preparation uses `rn-0.86` by default.
+The owner can select `pnpm release:stable <version> --latest` for the
+recommended stable line once its device evidence is accepted.
 
-## Evidence on the release candidate
+## Historical 1.0 candidate evidence
 
 Tag `v1.0.0-rc.5`, November 30, 2026. It is `v1.0.0-rc.4` plus faster
 layout of text-heavy screens, six library adapters, module device records and
@@ -131,28 +131,11 @@ numbers: the
   per-module qualification, which the journeys and soaks are not. Nothing in
   `build/release.mjs` asks for it to change.
 
-## What remains for the owner
+## Release ownership
 
-1. **Push to the configured repository.** `package.json` and the npm trusted
-   publisher in `config/release.json` name `react-native-roku/react-native-roku`,
-   and `release.yml` stages only from that repository. Push `release/1.0` and
-   the tag `v1.0.0-rc.1` there.
-2. **Run `release.yml`** on the tag with the inputs blank (the preparation
-   run). Compare the SHA-256 of its tarball with the archive the device
-   evidence names (below). If they differ, the device evidence must be written
-   again from the workflow's archive; see
-   [maintenance](maintenance.md#versions-and-releases).
-3. **Stage.** Dispatch `release.yml` again on the tag with
-   `preparation-run`, `tarball-sha256`, `seal-sha256`, `clipping-receipt` and
-   `device-evidence` (the contents of `release-evidence/device.json`).
-4. **Approve** the staged version with 2FA after comparing its SHA-256. A
-   candidate publishes under `next`; npm has `latest: 0.2.0-preview.3`,
-   `preview: 0.2.0-preview.1` and `next: 1.0.0-rc.1`.
-5. **Release notes.** Copy the known limitations below, and say that the
-   adapters listed as experimental are host-tested or device-checked only in
-   the journeys named in the record.
-6. **Promotion.** After the candidate has been used, `pnpm release:stable
-1.0.0` promotes it; it needs the same device evidence on its own archive.
+The owner selects a reviewed version and handles any remote staging, tag
+changes and publication. Keep the artifact SHA, source SHA, qualification
+manifest and device receipt together for that release.
 
 ## Known limitations to state in the release notes
 

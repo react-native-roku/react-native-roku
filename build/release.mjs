@@ -202,7 +202,8 @@ export function reviewedReactNativeLine(root) {
  */
 export function releaseDistTags(version, policy) {
   const line = releaseLine(version);
-  return line ? [releaseDistTag(version, policy), `rn-${line}`] : [releaseDistTag(version, policy)];
+  const primary = releaseDistTag(version, policy);
+  return line && primary !== `rn-${line}` ? [primary, `rn-${line}`] : [primary];
 }
 
 /** A stable version, or any version from 1.0, needs device evidence; a prerelease of a line does not. */

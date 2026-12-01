@@ -415,3 +415,19 @@ test("prepares a candidate of the React Native line under next and names the lin
     // The next candidate and the release of the same line follow it.
     assert.equal(prepareStableRelease(root, "0.86.0-rc.2", { today }).version, "0.86.0-rc.2");
   }));
+
+test("preparing a stable RN line changes the recommended tag only with --latest", () => {
+  for (const latest of [false, true])
+    withRepository((root) => {
+      const result = prepareStableRelease(root, "0.86.0", { today, latest });
+      const tag = latest ? "latest" : "rn-0.86";
+      assert.equal(result.distTag, tag);
+      assert.equal(json(root, "config/release.json").distTag, tag);
+      assert.equal(json(root, "package.json").publishConfig.tag, tag);
+      assert.ok(
+        read(root, "README.md").includes(
+          latest ? "react-native-roku" : "react-native-roku@rn-0.86",
+        ),
+      );
+    });
+});
