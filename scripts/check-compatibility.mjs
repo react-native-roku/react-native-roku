@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
-import { compatibility, discoverAdapterSurface } from "../build/compatibility.mjs";
+import {
+  compatibility,
+  discoverAdapterSurface,
+  stableSymbolNames,
+} from "../build/compatibility.mjs";
 import { deviceRecordProblems } from "../build/deviceRecords.mjs";
 const discovered = discoverAdapterSurface(packageRoot);
 const write = process.argv.includes("--write");
@@ -29,8 +33,9 @@ for (const [name, module] of Object.entries(compatibility.modules)) {
     for (const [apiName, surface] of Object.entries(discovered[name])) {
       assert.deepEqual(
         {
-          members: old[apiName].members,
-          props: old[apiName].props,
+          // Symbol ids in an older registry (`__@iterator@213`) are not part of the API.
+          members: stableSymbolNames(old[apiName].members),
+          props: stableSymbolNames(old[apiName].props),
           openProps: old[apiName].openProps,
         },
         surface,
