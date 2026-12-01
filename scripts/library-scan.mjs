@@ -511,15 +511,18 @@ function renderApplication(directory, build, roots) {
       status: "skipped",
       reason: `no host runtime in this react-native-roku${build.harnessError ? `: ${sanitize(build.harnessError, roots).slice(0, 200)}` : ""}`,
     };
+  // Node's permission model checks real paths: a work directory behind a symbolic link
+  // (macOS /var) would be refused while Node resolves it.
   const readable = [...new Set([directory, realpathSync(directory)])];
   const started = Date.now();
+  const real = (path) => realpathSync(path);
   const child = run(
     process.execPath,
     [
       "--permission",
       ...readable.map((path) => `--allow-fs-read=${path}`),
-      build.harness,
-      `--application=${build.application}`,
+      real(build.harness),
+      `--application=${real(build.application)}`,
     ],
     {
       cwd: directory,

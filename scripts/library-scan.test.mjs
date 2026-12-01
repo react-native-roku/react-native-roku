@@ -1,19 +1,30 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import {
   classes,
   classify,
   compareResults,
+  detectFallbacks,
+  headline,
   importTimeNativeCalls,
   inspectBundledFiles,
   inspectPackage,
+  libraryWeight,
+  mergeMetro,
+  outcomeOf,
   packageHasNativeCode,
   parseBuildErrors,
+  parseRenderOutput,
+  renderCounts,
   renderReport,
   sanitize,
+  stubbedKinds,
   suggestFix,
   summarize,
   topBlockers,
@@ -501,4 +512,413 @@ test("the report has the summary, top blockers, a table with every library and t
       comparisonLabels: { beforeLabel: "old", afterLabel: "new" },
     }),
   );
+});
+
+// ------------------------------------------------------------- stubs, render and scoring
+
+const okBuild = { ok: true, nativeLibraries: [], adaptersUsed: [] };
+const importing = (kind, extra = {}) => ({
+  kind,
+  name: "RNFoo",
+  guarded: false,
+  strong: true,
+  file: "pkg/index.js",
+  ...extra,
+});
+const withStubs = { nativeModule: true, nativeComponent: true };
+
+test("the runtime's fallbacks are read from its own files", () => {
+  const files = {
+    "src/react-native/nativeModules.ts":
+      "export function requireNativeComponent(name) { return unknownNativeComponent(name); }\n" +
+      "getEnforcing(name) { return own ?? nativeModuleStub(name); }",
+    "src/react-native/nativeModuleStubs.ts": "export function nativeModuleStub() {}",
+    "src/react-native/nativeComponentFallback.ts": "export function unknownNativeComponent() {}",
+  };
+  assert.deepEqual(
+    detectFallbacks((path) => files[path] ?? null),
+    withStubs,
+  );
+  // An older runtime without the stub files has neither.
+  assert.deepEqual(
+    detectFallbacks(() => null),
+    { nativeModule: false, nativeComponent: false },
+  );
+  // A runtime whose getEnforcing still throws, but whose views fall back, has one of them.
+  assert.deepEqual(
+    detectFallbacks((path) =>
+      path === "src/react-native/nativeModules.ts"
+        ? "requireNativeComponent(n) { return unknownNativeComponent(n); }"
+        : path === "src/react-native/nativeComponentFallback.ts"
+          ? "x"
+          : null,
+    ),
+    { nativeModule: false, nativeComponent: true },
+  );
+});
+
+test("an import-time call the runtime stubs is a degraded build, not a failure", () => {
+  for (const kind of ["getEnforcing", "requireNativeComponent", "codegenNativeComponent"]) {
+    const observation = { build: okBuild, importTime: [importing(kind)] };
+    assert.equal(classify(observation).class, "fails-resolution", `${kind} without fallbacks`);
+    const verdict = classify({ ...observation, fallbacks: withStubs });
+    assert.equal(verdict.class, "builds-degraded", kind);
+    assert.equal(verdict.reasonCode, "native-stubbed-at-import");
+    assert.match(verdict.reason, /stubs it/);
+  }
+});
+
+test("only the calls the detected fallbacks answer are downgraded", () => {
+  assert.deepEqual([...stubbedKinds({ nativeModule: true })], ["getEnforcing"]);
+  assert.deepEqual(
+    [...stubbedKinds({ nativeComponent: true })],
+    ["requireNativeComponent", "codegenNativeComponent"],
+  );
+  // Expo's requireNativeModule and Nitro still throw, whatever the fallbacks.
+  for (const kind of ["requireNativeModule", "createHybridObject"])
+    assert.equal(
+      classify({ build: okBuild, importTime: [importing(kind)], fallbacks: withStubs }).class,
+      "fails-resolution",
+      kind,
+    );
+  // A runtime with stubs for modules only still fails on a native view at import.
+  assert.equal(
+    classify({
+      build: okBuild,
+      importTime: [importing("requireNativeComponent")],
+      fallbacks: { nativeModule: true, nativeComponent: false },
+    }).class,
+    "fails-resolution",
+  );
+  // A stubbed call next to one that still throws is a failure.
+  assert.equal(
+    classify({
+      build: okBuild,
+      importTime: [importing("getEnforcing"), importing("requireNativeModule")],
+      fallbacks: withStubs,
+    }).reasonCode,
+    "native-at-import",
+  );
+  // A guarded call is never a failure and never needs the fallback.
+  assert.equal(
+    classify({
+      build: okBuild,
+      importTime: [importing("getEnforcing", { guarded: true })],
+      fallbacks: withStubs,
+    }).class,
+    "builds-pure-js",
+  );
+});
+
+test("the weight of a library comes from its tv tier unless the entry sets one", () => {
+  assert.equal(libraryWeight({ tv: 2 }), 3);
+  assert.equal(libraryWeight({ tv: 1 }), 2);
+  assert.equal(libraryWeight({ tv: 0 }), 1);
+  assert.equal(libraryWeight({}), 1);
+  assert.equal(libraryWeight({ tv: 0, weight: 5 }), 5);
+  assert.equal(libraryWeight({ tv: 2, weight: 0 }), 0);
+});
+
+const entry = (extra) => ({
+  name: "lib",
+  category: "Test",
+  tv: 1,
+  downloads: 1000,
+  class: "builds-pure-js",
+  reasonCode: "pure-js",
+  reason: "",
+  fix: "none",
+  render: { status: "ok", nodes: 3 },
+  ...extra,
+});
+
+test("outcomes: a clean build that renders works, a failure fails, a stub counts by phone-only", () => {
+  const outcome = (extra) => outcomeOf(entry(extra)).outcome;
+  assert.equal(outcome({}), "works");
+  assert.equal(outcome({ class: "builds-adapted" }), "works");
+  assert.equal(outcome({ class: "fails-resolution" }), "fails");
+  assert.equal(outcome({ class: "fails-other", render: { status: "skipped" } }), "fails");
+  // The build is fine but the app throws or hangs.
+  assert.equal(outcome({ render: { status: "throws" } }), "fails");
+  assert.equal(outcome({ render: { status: "timeout" } }), "fails");
+  assert.equal(outcome({ class: "builds-degraded", render: { status: "throws" } }), "fails");
+  // A degraded build that renders: partial in general, a success for a phone-only library.
+  assert.equal(outcome({ class: "builds-degraded" }), "partial");
+  assert.equal(outcome({ class: "builds-degraded", phoneOnly: true }), "stub-ok");
+  assert.equal(outcomeOf(entry({ class: "builds-degraded", phoneOnly: true })).credit, 1);
+  assert.equal(outcomeOf(entry({ class: "builds-degraded" })).credit, 0.5);
+});
+
+test("a build without a render result is judged by its class and counted as unverified", () => {
+  const noRender = outcomeOf(entry({ render: undefined }));
+  assert.deepEqual([noRender.outcome, noRender.verified], ["works", false]);
+  const skipped = outcomeOf(entry({ render: { status: "skipped" } }));
+  assert.deepEqual([skipped.outcome, skipped.verified], ["works", false]);
+  assert.equal(outcomeOf(entry({ class: "fails-other", render: undefined })).verified, true);
+  assert.equal(headline([entry({ render: undefined })]).unverified, 1);
+});
+
+test("the headline is the weighted credit over the weights, with plain counts", () => {
+  const results = [
+    entry({ name: "a", tv: 2, weight: 3 }), // works, 3 of 3
+    entry({ name: "b", tv: 1, weight: 2, class: "builds-degraded" }), // partial, 1 of 2
+    entry({ name: "c", tv: 0, weight: 1, class: "builds-degraded", phoneOnly: true }), // 1 of 1
+    entry({ name: "d", tv: 2, weight: 3, render: { status: "throws" } }), // 0 of 3
+    entry({ name: "e", tv: 1, weight: 2, class: "fails-resolution" }), // 0 of 2
+  ];
+  const top = headline(results);
+  assert.deepEqual(top.counts, { works: 1, "stub-ok": 1, partial: 1, fails: 2 });
+  assert.equal(top.weight, 11);
+  assert.ok(Math.abs(top.score - 5 / 11) < 1e-9);
+  assert.deepEqual([top.phoneOnly, top.phoneOnlyOk], [1, 1]);
+  // Results without a stored weight use the tv tier.
+  const noWeight = results.map(({ weight, ...rest }) => rest);
+  assert.equal(headline(noWeight).weight, 11);
+  assert.equal(headline([]).score, 0);
+  assert.deepEqual(summarize(results).headline.counts, top.counts);
+});
+
+test("render counts include the libraries without a render and the distinct warnings", () => {
+  const counts = renderCounts([
+    entry({ devWarnings: { count: 2 } }),
+    entry({ render: { status: "throws" } }),
+    entry({ render: { status: "timeout" } }),
+    entry({ render: { status: "skipped" } }),
+    entry({ render: undefined }),
+  ]);
+  assert.deepEqual(counts, { ok: 1, throws: 1, timeout: 1, skipped: 1, notRun: 1, warnings: 2 });
+});
+
+test("the render line is the last marker in the output and tolerates noise", () => {
+  const line = JSON.stringify({ status: "ok", nodes: 2 });
+  assert.deepEqual(parseRenderOutput(`library output\n@@LIBRARY_SCAN_RENDER@@${line}\nmore`), {
+    status: "ok",
+    nodes: 2,
+  });
+  assert.equal(parseRenderOutput("no marker"), null);
+  assert.equal(parseRenderOutput("@@LIBRARY_SCAN_RENDER@@{broken"), null);
+  assert.equal(parseRenderOutput(undefined), null);
+});
+
+test("Metro results are added by name and dropped when the library is gone", () => {
+  const merged = mergeMetro(
+    [entry({ name: "a" }), entry({ name: "b", metro: { class: "builds-pure-js" } })],
+    [
+      entry({
+        name: "a",
+        class: "fails-other",
+        reasonCode: "syntax",
+        reason: "bad",
+        render: { status: "skipped" },
+      }),
+    ],
+  );
+  assert.deepEqual(merged[0].metro, {
+    class: "fails-other",
+    reasonCode: "syntax",
+    reason: "bad",
+    render: "skipped",
+  });
+  assert.equal(merged[1].metro, undefined);
+});
+
+test("comparison reports a render change even when the class is the same", () => {
+  const before = [entry({ name: "a" })];
+  const after = [entry({ name: "a", render: { status: "throws" } })];
+  const comparison = compareResults(before, after);
+  assert.equal(comparison.changes.length, 1);
+  assert.ok(comparison.after.headline.score < comparison.before.headline.score);
+  // Results from before the render step have nothing to compare.
+  assert.equal(compareResults([entry({ render: undefined })], after).changes.length, 0);
+  const meta = { rnr: { version: "1" }, scannedAt: "2026-01-01" };
+  const report = renderReport({
+    meta,
+    results: after,
+    comparison,
+    comparisonLabels: { beforeLabel: "x", afterLabel: "y" },
+  });
+  assert.match(report, /Weighted TV score: 100.0% before, 0.0% after/);
+  assert.match(report, /render throws/);
+});
+
+test("the report opens with the headline and shows render and Metro beside the class", () => {
+  const results = [
+    entry({ name: "plain", tv: 2, weight: 3 }),
+    entry({
+      name: "camera",
+      class: "builds-degraded",
+      reasonCode: "native-stubbed-at-import",
+      reason: "stubbed",
+      phoneOnly: true,
+      tv: 0,
+      weight: 1,
+      devWarnings: { count: 2, codes: ["RNR_NATIVE_MODULE_UNAVAILABLE"] },
+    }),
+    entry({
+      name: "broken",
+      render: { status: "throws", message: "boom", frame: "at x" },
+      metro: {
+        class: "builds-pure-js",
+        reasonCode: "pure-js",
+        reason: "",
+        render: "ok",
+      },
+    }),
+  ];
+  const report = renderReport({
+    meta: {
+      rnr: { version: "1", fallbacks: { nativeModule: true, nativeComponent: false } },
+      scannedAt: "2026-01-01",
+      render: { enabled: true, evaluates: "the output", devWarnings: true },
+    },
+    results: mergeMetro(
+      results,
+      results.slice(2).map((item) => ({ ...item, ...item.metro })),
+    ),
+  });
+  assert.ok(report.indexOf("## Headline") < report.indexOf("## Summary"));
+  assert.match(report, /\*\*TV score /);
+  assert.match(report, /\| `stub-ok` \| 1 \|/);
+  assert.match(report, /1 of 1 phone-only libraries stub gracefully/);
+  assert.match(report, /### Render on the host runtime/);
+  assert.match(report, /throws: boom/);
+  assert.match(report, /camera.*\(phone-only\)/);
+  assert.match(report, /\(2 warn\)/);
+  assert.match(report, /\| Library \| Downloads \| Class \| Render \| Metro \|/);
+  assert.match(report, /## Metro, 1 most downloaded/);
+  assert.match(report, /native module stub at import yes, native component fallback no/);
+  // Without a render step the report stays as before.
+  const plain = renderReport({
+    meta: { rnr: { version: "1" } },
+    results: [entry({ render: undefined })],
+  });
+  assert.doesNotMatch(plain, /Render on the host runtime/);
+  assert.doesNotMatch(plain, /\| Render \|/);
+});
+
+test("the library list marks phone-only libraries and gives every tv tier a weight", () => {
+  const list = JSON.parse(
+    readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../compatibility/library-scan/libraries.json",
+      ),
+      "utf8",
+    ),
+  );
+  const names = new Set(list.libraries.map((item) => item.name));
+  assert.equal(names.size, list.libraries.length);
+  const phone = list.libraries.filter((item) => item.phoneOnly);
+  for (const expected of [
+    "expo-camera",
+    "expo-haptics",
+    "expo-location",
+    "react-native-maps",
+    "expo-local-authentication",
+    "expo-image-picker",
+  ])
+    assert.ok(
+      phone.some((item) => item.name === expected),
+      `${expected} is phone-only`,
+    );
+  // A library TV apps rely on is never marked phone-only.
+  for (const item of phone) assert.ok((item.tv ?? 0) <= 1, `${item.name} is tv ${item.tv}`);
+  for (const item of list.libraries) assert.ok(libraryWeight(item) > 0, item.name);
+});
+
+// The harness is bundled with the scanned runtime's own host test runtime and run under Node's
+// permission model, against a hand-made application so that no network or install is needed.
+test("the render harness reports ok, throws, timeout and degradation warnings", async () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  // The system temporary folder is a symbolic link on macOS; Node's permission model wants the real path.
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), "library-scan-render-")));
+  try {
+    const harness = join(directory, "harness.mjs");
+    await build({
+      stdin: {
+        contents: readFileSync(join(root, "scripts/library-scan-harness.mjs"), "utf8"),
+        resolveDir: root,
+        sourcefile: "library-scan-harness.mjs",
+      },
+      outfile: harness,
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      logLevel: "silent",
+      define: { global: "globalThis", __DEV__: "false" },
+    });
+    const draw = `const n = context.scene.create("label"); context.scene.set(n, "text", "hello"); context.scene.insert(context.scene.root, n);`;
+    const applications = {
+      ok: `export function mountApplication(context) { ${draw}
+        console.warn("C03_NATIVE_COMPONENT", "A native view"); console.warn("C03_NATIVE_COMPONENT", "A native view");
+        console.warn("RNR_NATIVE_MODULE_UNAVAILABLE", "A module"); console.warn("library says hi");
+        return { whenCommitted: async () => {}, dispose: async () => {} }; }`,
+      importThrows: `throw new Error("Cannot read properties of undefined (reading 'foo')");
+        export function mountApplication() {}`,
+      renderThrows: `export function mountApplication(context) { ${draw}
+        context.onError(new Error("render boom"), "uncaught");
+        return { whenCommitted: async () => {}, dispose: async () => {} }; }`,
+      empty: `export function mountApplication() { return { whenCommitted: async () => {}, dispose: async () => {} }; }`,
+      never: `export function mountApplication() { return { whenCommitted: () => new Promise(() => {}), dispose: async () => {} }; }`,
+      spins: `export function mountApplication() { for (;;); }`,
+    };
+    const run = (name, extra = []) => {
+      const file = join(directory, `${name}.mjs`);
+      writeFileSync(file, applications[name]);
+      const child = spawnSync(
+        process.execPath,
+        [
+          "--permission",
+          `--allow-fs-read=${directory}`,
+          harness,
+          `--application=${file}`,
+          ...extra,
+        ],
+        {
+          encoding: "utf8",
+          timeout: 15_000,
+          killSignal: "SIGKILL",
+          env: { PATH: process.env.PATH },
+        },
+      );
+      if (process.env.DEBUG_SCAN) console.error(child.stdout, child.stderr);
+      return { child, report: parseRenderOutput(child.stdout) };
+    };
+    const ok = run("ok").report;
+    assert.equal(ok.status, "ok");
+    assert.ok(ok.nodes >= 1 && ok.appText);
+    // Two warnings of the same kind and message are one; other console.warn calls are not counted.
+    assert.equal(ok.warningCount, 2);
+    assert.deepEqual(ok.warnings.map((item) => item.code).sort(), [
+      "C03_NATIVE_COMPONENT",
+      "RNR_NATIVE_MODULE_UNAVAILABLE",
+    ]);
+    const thrown = run("importThrows").report;
+    assert.equal(thrown.status, "throws");
+    assert.match(thrown.error.message, /reading 'foo'/);
+    assert.match(thrown.error.frame, /^at /);
+    const render = run("renderThrows").report;
+    assert.equal(render.status, "throws");
+    assert.match(render.error.message, /render boom/);
+    const empty = run("empty").report;
+    assert.equal(empty.status, "throws");
+    assert.match(empty.error.message, /no native node/);
+    assert.equal(run("never", ["--commit-ms=300"]).report.status, "timeout");
+    writeFileSync(join(directory, "spins.mjs"), applications.spins);
+    // A process that never yields is killed by the caller's limit and prints nothing.
+    const spun = spawnSync(
+      process.execPath,
+      [
+        "--permission",
+        `--allow-fs-read=${directory}`,
+        harness,
+        `--application=${join(directory, "spins.mjs")}`,
+      ],
+      { encoding: "utf8", timeout: 1500, killSignal: "SIGKILL", env: { PATH: process.env.PATH } },
+    );
+    assert.equal(parseRenderOutput(spun.stdout), null);
+    assert.ok(spun.error?.code === "ETIMEDOUT" || spun.signal === "SIGKILL");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
