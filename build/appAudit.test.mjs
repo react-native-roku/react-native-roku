@@ -21,7 +21,7 @@ const find = (report, module, name) =>
 
 test("reports named, default and namespace imports with their Roku status", () => {
   const root = app({
-    "App.tsx": `import { View, ToastAndroid, UTFSequence, usePressability } from "react-native";
+    "App.tsx": `import { View, ToastAndroid, UTFSequence, unstable_createVirtualCollectionView } from "react-native";
 import * as RN from "react-native";
 import ReactNative from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -32,7 +32,7 @@ AsyncStorage.getItem("a");
 export const label = UTFSequence.BULLET;
 export const x = <View />;
 ToastAndroid.show("hi", ToastAndroid.SHORT);
-usePressability({});
+unstable_createVirtualCollectionView({});
 `,
   });
   try {
@@ -41,9 +41,18 @@ usePressability({});
     assert.equal(report.filesScanned, 1);
     // Android-only APIs warn and do nothing; only internals a made-up answer would break still throw.
     assert.equal(find(report, "react-native", "ToastAndroid").status, "no-op");
-    assert.equal(find(report, "react-native", "usePressability").status, "unsupported");
-    assert.equal(find(report, "react-native", "usePressability").error, "C32_PLATFORM_API");
-    assert.match(find(report, "react-native", "usePressability").alternative, /Pressable/);
+    assert.equal(
+      find(report, "react-native", "unstable_createVirtualCollectionView").status,
+      "unsupported",
+    );
+    assert.equal(
+      find(report, "react-native", "unstable_createVirtualCollectionView").error,
+      "C32_PLATFORM_API",
+    );
+    assert.match(
+      find(report, "react-native", "unstable_createVirtualCollectionView").alternative,
+      /FlatList/,
+    );
     assert.equal(find(report, "react-native", "UTFSequence").status, "supported");
     // Through a namespace and through the default import.
     assert.ok(find(report, "react-native", "PixelRatio"));
@@ -219,7 +228,7 @@ test("strict exit codes: unsupported fails, unclassified fails only with --stric
   assert.equal(auditExitCode(unknown, "unclassified"), 1);
   const unsupported = auditApp({
     root: app({
-      "a.ts": `import { usePressability } from "react-native";\nusePressability({});\n`,
+      "a.ts": `import { unstable_createVirtualCollectionView } from "react-native";\nunstable_createVirtualCollectionView({});\n`,
     }),
   });
   assert.equal(auditExitCode(unsupported, null), 0);
@@ -228,7 +237,7 @@ test("strict exit codes: unsupported fails, unclassified fails only with --stric
 
 test("the CLI prints the report, JSON and the strict exit codes, and rejects bad options", () => {
   const root = app({
-    "a.tsx": `import { View, usePressability } from "react-native";\nusePressability({});\nexport const a = <View madeUpProp={1} />;\n`,
+    "a.tsx": `import { View, unstable_createVirtualCollectionView } from "react-native";\nunstable_createVirtualCollectionView({});\nexport const a = <View madeUpProp={1} />;\n`,
   });
   const run = (...args) =>
     spawnSync(process.execPath, [cli, "audit", ...args], { cwd: root, encoding: "utf8" });
@@ -236,8 +245,8 @@ test("the CLI prints the report, JSON and the strict exit codes, and rejects bad
     const human = run();
     assert.equal(human.status, 0);
     assert.match(human.stdout, /UNSUPPORTED: throws on a Roku when used \(1\)/);
-    assert.match(human.stdout, /usePressability {2}\[C32_PLATFORM_API\]/);
-    assert.match(human.stdout, /Use instead: Use Pressable\./);
+    assert.match(human.stdout, /unstable_createVirtualCollectionView {2}\[C32_PLATFORM_API\]/);
+    assert.match(human.stdout, /Use instead: Use FlatList\./);
     const json = JSON.parse(run("--json").stdout);
     assert.equal(json.summary.unsupported, 1);
     assert.equal(run("--strict").status, 1);
