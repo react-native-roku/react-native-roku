@@ -18,14 +18,8 @@ import { dirname, join, resolve } from "node:path";
  * esbuild and Metro share this module so both builds take the same entry.
  */
 export const rokuMainFields = Object.freeze(["react-native", "browser", "module", "main"]);
-/** Conditions both bundlers are given; see `entryByPreference` for the order between tiers. */
-export const rokuConditions = Object.freeze([
-  "roku",
-  "react-native",
-  "browser",
-  "import",
-  "default",
-]);
+/** Conditions both bundlers are given (esbuild adds `import` or `require` by how a file is imported); see `entryByPreference` for the order between tiers. */
+export const rokuConditions = Object.freeze(["roku", "react-native", "browser", "default"]);
 export const preferredConditions = Object.freeze(["react-native", "browser"]);
 
 const subpathPatterns = (map) =>
