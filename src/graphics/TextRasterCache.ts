@@ -42,12 +42,12 @@ export class TextRasterCache implements TextRasterProvider {
     private readonly maximumBytes = 8 * 1024 * 1024,
   ) {}
   async acquire(request: TextRasterRequest): Promise<TextRasterLease> {
-    const spec = textRasterSpec(request),
+    const spec = textRasterSpec(request, true),
       key = JSON.stringify(spec);
     return this.acquireImage(key, spec.width * spec.height * 4, (name) => this.render(spec, name));
   }
   async acquireInline(request: InlineRasterRequest): Promise<TextRasterLease> {
-    const specs = inlineRasterSpecs(request),
+    const specs = inlineRasterSpecs(request, true),
       spec = specs[0];
     return this.acquireImage(
       `inline:${JSON.stringify(specs)}`,
@@ -80,6 +80,7 @@ export class TextRasterCache implements TextRasterProvider {
           width: spec.width / spec.scale,
           height: spec.height / spec.scale,
           inset: spec.inset,
+          ...(spec.offsetX && { offsetX: spec.offsetX }),
         };
       },
     );
@@ -228,6 +229,7 @@ export class TextRasterCache implements TextRasterProvider {
       width: spec.width / spec.scale,
       height: spec.height / spec.scale,
       inset: spec.inset,
+      ...(spec.offsetX && { offsetX: spec.offsetX }),
     };
   }
   private drawn(spec: TextRasterSpec, uri: string): TextRasterImage {
@@ -241,6 +243,7 @@ export class TextRasterCache implements TextRasterProvider {
       width: spec.width / spec.scale,
       height: spec.height / spec.scale,
       inset: spec.inset,
+      ...(spec.offsetX && { offsetX: spec.offsetX }),
     };
   }
   private trim(additional: number): string[] {

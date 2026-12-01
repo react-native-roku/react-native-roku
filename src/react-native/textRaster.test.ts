@@ -50,16 +50,16 @@ it("keeps raster leases through commit, retires superseded preparation, and pres
   expect(oldRelease).toHaveBeenCalledTimes(1);
   expect(scene.nodes.size).toBe(1);
   pending[1]({
-    image: { uri: "fixture:/new.png", width: 106, height: 26, inset: 3 },
+    image: { uri: "fixture:/new.png", width: 60, height: 26, inset: 3, offsetX: 23 },
     release: liveRelease,
   });
   await root.whenCommitted();
   expect(scene.root.children[0].fields).toMatchObject({
     uri: "fixture:/new.png",
-    width: 106,
+    width: 60,
     height: 26,
-    translation: [5, -3],
-    scaleRotateCenter: [53, 13],
+    translation: [28, -3],
+    scaleRotateCenter: [30, 13],
     scale: [2, 2],
   });
   expect(liveRelease).not.toHaveBeenCalled();

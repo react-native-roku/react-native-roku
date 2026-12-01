@@ -251,3 +251,68 @@ it("sends an untracked line whole with its measured width, so the native raster 
     ]);
   }
 });
+
+it("fits successive sets of wide focused labels inside the eight MiB limit", async () => {
+  const transport: TextRasterTransport = {
+    mask: vi.fn(),
+    write: vi.fn(),
+    delete: vi.fn(),
+    dispose: vi.fn(),
+    draw: vi.fn(async (_runs, name) => "fixture:/" + name),
+  };
+  const cache = new TextRasterCache(transport);
+  const base = request();
+  const leases = [];
+  // Two simultaneously retained focus states with twenty full-width rail labels.
+  for (let n = 0; n < 40; n++) {
+    const text = "Rail " + n;
+    const style = { fontSize: 18, letterSpacing: 1, textAlign: "right" as const };
+    leases.push(
+      await cache.acquire({
+        ...base,
+        style,
+        width: 1280,
+        height: 45,
+        layout: { text, lines: [text], width: text.length * 10 + text.length - 1, height: 20 },
+      }),
+    );
+  }
+  expect(cache.diagnostics().bytes).toBeLessThan(8 * 1024 * 1024);
+  expect(leases[0].image.width).toBeLessThan(130);
+  expect(leases[0].image.offsetX! + leases[0].image.width - 2 * leases[0].image.inset).toBe(1280);
+  for (const lease of leases) lease.release();
+  cache.dispose();
+});
+
+it.each(["left", "center", "right"] as const)(
+  "keeps mixed-font bitmap ink at its original %s alignment",
+  async (align) => {
+    const base = request();
+    const calls: TextRasterSpec[][] = [];
+    const transport: TextRasterTransport = {
+      mask: vi.fn(),
+      write: vi.fn(),
+      delete: vi.fn(),
+      dispose: vi.fn(),
+      draw: async (runs, name) => {
+        calls.push([...runs]);
+        return "fixture:/" + name;
+      },
+    };
+    const cache = new TextRasterCache(transport);
+    const runs = [
+      { text: "abc", style: { ...base.style, textAlign: align }, metrics: base.metrics },
+      { text: "de", style: { ...base.style, color: "red" }, metrics: base.metrics },
+    ];
+    const lease = await cache.acquireInline({ width: 800, height: 20, runs });
+    const specs = calls[0];
+    expect(specs[0].width).toBe(specs[1].width);
+    expect(lease.image.width).toBeLessThan(100);
+    const origin = (spec: TextRasterSpec) =>
+      spec.commands[0].x / spec.scale - spec.inset + (lease.image.offsetX ?? 0);
+    const left = align === "left" ? 0 : align === "center" ? 375 : 750;
+    expect(specs.map(origin)).toEqual([left, left + 30]);
+    lease.release();
+    cache.dispose();
+  },
+);
