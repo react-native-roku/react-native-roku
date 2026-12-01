@@ -22,7 +22,10 @@ export function degraded(code: string, did: string, kind: string = code): void {
     __RNR_STRICT_FALLBACK_CODES__ &&
     __RNR_STRICT_FALLBACK_CODES__.includes(code)
   )
-    throw new RokuHostError(code, "This channel requires strict handling for this compatibility fallback.");
+    throw new RokuHostError(
+      code,
+      "This channel requires strict handling for this compatibility fallback.",
+    );
   warnOnce(kind, code, did);
 }
 

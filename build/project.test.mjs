@@ -24,22 +24,45 @@ test("channel policy compiles selected fallback codes into its production SDK pr
   const root = temporaryRoot(t, "roku-fallback-policy-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");
   const configure = (strictFallbackCodes) =>
-    writeFileSync(resolve(root, "roku.config.json"), JSON.stringify({ name: "App", entry: "App.tsx", strictFallbackCodes }));
-  const codes = ["C03_VIEW_ID", "C03_GAP", "C04_RASTER_SIZE", "C05_LIST_VIEWABILITY_PAIRS", "C21_MMKV_ENCRYPTION"];
+    writeFileSync(
+      resolve(root, "roku.config.json"),
+      JSON.stringify({ name: "App", entry: "App.tsx", strictFallbackCodes }),
+    );
+  const codes = [
+    "C03_VIEW_ID",
+    "C03_GAP",
+    "C04_RASTER_SIZE",
+    "C05_LIST_VIEWABILITY_PAIRS",
+    "C21_MMKV_ENCRYPTION",
+  ];
   const { build } = await import("esbuild");
   const { runInNewContext } = await import("node:vm");
   for (const selected of [[], [codes[4]], codes]) {
     configure(selected);
     const { pipeline } = createRokuSdkConfiguration(root);
-    const compiler = pipeline.build.plugins.find(({ plugin }) => plugin.name === "react-native-roku:script-scope").plugin;
+    const compiler = pipeline.build.plugins.find(
+      ({ plugin }) => plugin.name === "react-native-roku:script-scope",
+    ).plugin;
     const built = await build({
-      stdin: { contents: 'import {degraded} from "./src/host/degrade";globalThis.check = (code) => degraded(code, "used fallback");', resolveDir: packageRoot },
-      bundle: true, write: false, format: "iife", define: { __DEV__: "false" }, plugins: [compiler],
+      stdin: {
+        contents:
+          'import {degraded} from "./src/host/degrade";globalThis.check = (code) => degraded(code, "used fallback");',
+        resolveDir: packageRoot,
+      },
+      bundle: true,
+      write: false,
+      format: "iife",
+      define: { __DEV__: "false" },
+      plugins: [compiler],
     });
     const context = {};
     runInNewContext(built.outputFiles[0].text, context);
     for (const code of codes) {
-      if (selected.includes(code)) assert.throws(() => context.check(code), (err) => err.code === code);
+      if (selected.includes(code))
+        assert.throws(
+          () => context.check(code),
+          (err) => err.code === code,
+        );
       else assert.doesNotThrow(() => context.check(code));
     }
     assert.doesNotThrow(() => context.check("C99_UNRELATED"));
