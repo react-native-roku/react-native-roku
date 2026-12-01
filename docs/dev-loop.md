@@ -219,3 +219,17 @@ only if the key or commit hook is missing.
 
 A bug that only an application found is a missing screen in the reference app. Add the
 shape, a journey that shows it and, when it is fixed, a host test.
+
+### Stable focus selectors in the lab
+
+Set `"labFocus": "native"` in the app's `roku.config.json` for journeys that
+use a control's testID, accessible label or visible text. The renderer reports
+the first available name, then falls back to its native ID if the name is
+missing or shared by other visible focusable controls. The lab verifies the
+native focus ID against the device's UI tree before accepting the name.
+
+For apps that implement focus through a spatial navigator and publish
+`accessibilityState.selected` on the active accessible button, choose
+`"labFocus": "selected-button"`. A journey stops when no button is selected,
+multiple buttons are selected, or the channel has left the foreground.
+Both modes require a ZIP built with the same setting and an available console.

@@ -64,6 +64,7 @@ export const rokuConfigKeys = Object.freeze([
   "reactCompiler",
   "launchCompleteBeacon",
   "focusEngine",
+  "labFocus",
   "instantResume",
   "storageNamespace",
   "mountOptions",
@@ -265,6 +266,8 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "launchCompleteBeacon" must be a boolean (true or false); got ${show(value.launchCompleteBeacon)}.`,
     );
+  if (value.labFocus !== undefined && !["native", "selected-button"].includes(value.labFocus))
+    throw Error(`${path}: "labFocus" must be "native" or "selected-button".`);
   if (value.focusEngine !== undefined && typeof value.focusEngine !== "boolean")
     throw new RokuUserError(
       `${path}: "focusEngine" must be a boolean (true or false); got ${show(value.focusEngine)}.`,
@@ -658,6 +661,7 @@ export async function prepareRokuProject(
     storageNamespace: config.storageNamespace ?? config.name,
     launchCompleteBeacon: config.launchCompleteBeacon !== false,
     focusEngine: config.focusEngine === true,
+    mountOptions: config.labFocus ? { labFocus: config.labFocus } : {},
     staticAssetsModule: "./imageAssets",
     ...(frontend ? { cornerMasksModule: "./surfaceAssets" } : {}),
   });

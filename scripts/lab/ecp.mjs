@@ -36,7 +36,24 @@ export function parseFocusedControl(xml) {
   return found;
 }
 
-/** An `app-ui` reader over a Roku device client. */
-export function createFocusReader(client) {
-  return async () => parseFocusedControl(await client.query("app-ui"));
+/** A prebuilt channel must supply its own fresh observation, from the current launch. */
+export function createFocusReader(client, { mode, observation, launched } = {}) {
+  return async () => {
+    const xml = await client.query("app-ui");
+    const native = parseFocusedControl(xml);
+    if (!mode) return native;
+    if (!/<plugin\b[^>]*\bid="dev"/.test(xml) || native?.startsWith("roku-error")) return null;
+    const record = observation()?.findLast(
+      ({ t, text }) => t >= launched() && text.includes("RNR_LAB_FOCUS "),
+    );
+    if (!record) return null;
+    try {
+      const { mode: source, focus } = JSON.parse(record.text.split("RNR_LAB_FOCUS ").at(-1));
+      if (source !== mode || !focus || typeof focus.selector !== "string") return null;
+      if (mode === "native" && (!native || focus.id !== native)) return null;
+      return focus.selector || null;
+    } catch {
+      return null;
+    }
+  };
 }
