@@ -247,6 +247,7 @@ function mount() {
       sparse: fieldPlanStatistics.sparse - plans.sparse,
       revived: fieldPlanStatistics.revived - plans.revived,
       mismatched: fieldPlanStatistics.mismatched - plans.mismatched,
+      structuralEdits: fieldPlanStatistics.structuralEdits - plans.structuralEdits,
       writes: scene.operations.slice(writes).filter((op) => op.operation === "set").length,
       acquired: rasters.acquired - acquired,
     };
@@ -738,9 +739,10 @@ it("moves the cards of a kept screen with a scroll, and plans none of them again
     // A structural change next to the rows, in the commit that scrolls them.
     const scrolled = await f.cost({ hidden: false, rows: 6, scroll: 240, badge: true });
     expect(scrolled.mismatched).toBe(0);
-    // The rows render again with the scroll but are made of the same values: each is applied as
-    // one kept subtree, moved with it.
-    expect(scrolled.revived).toBeGreaterThanOrEqual(6);
+    // The badge that came is planned among the rows that moved with the scroll, as a commit that
+    // added something: the rows, which render again but are made of the same values, are not.
+    expect(scrolled.structuralEdits).toBe(1);
+    expect(scrolled.visited).toBeLessThanOrEqual(12);
     expect(scrolled.measures).toBe(0);
     expect(scrolled.acquired).toBe(0);
     const ids = ["h-card-0-0", "h-title-2-3", "h-card-5-5", "h-rows", "badge"];

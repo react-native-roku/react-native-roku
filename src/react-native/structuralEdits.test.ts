@@ -1,0 +1,103 @@
+import { expect, it } from "vitest";
+import { flexLayoutStatistics } from "../layout/flexLayout";
+import {
+  defaultScreen,
+  screenFixture,
+  screenIds,
+  type ScreenProps,
+} from "./incrementalCommit.fixture";
+import { fieldPlanStatistics } from "./root/fieldWalk";
+
+type Fixture = ReturnType<typeof screenFixture>;
+
+const big: ScreenProps = { ...defaultScreen, lanes: 8, perLane: 8 };
+
+async function matchesFresh(f: Fixture, props: ScreenProps, step: string) {
+  const fresh = screenFixture();
+  try {
+    await fresh.render(props);
+    expect(f.snapshot(), step).toEqual(fresh.snapshot());
+    expect(f.placements(screenIds(props)), step).toEqual(fresh.placements(screenIds(props)));
+  } finally {
+    fresh.dispose();
+  }
+}
+
+async function cost(f: Fixture, props: ScreenProps) {
+  const plans = { ...fieldPlanStatistics },
+    flex = { ...flexLayoutStatistics },
+    acquired = f.rasters.acquired;
+  const writes = f.scene.operations.length;
+  await f.render(props);
+  return {
+    plans: fieldPlanStatistics.plans - plans.plans,
+    sparse: fieldPlanStatistics.sparse - plans.sparse,
+    structuralEdits: fieldPlanStatistics.structuralEdits - plans.structuralEdits,
+    visited: fieldPlanStatistics.visited - plans.visited,
+    created: flexLayoutStatistics.nodes - flex.nodes,
+    measures: flexLayoutStatistics.measures - flex.measures,
+    acquired: f.rasters.acquired - acquired,
+    writes: f.scene.operations.slice(writes).filter((op) => op.operation === "set").length,
+  };
+}
+
+it("plans a lane that comes among the others from the lane and what moved, not the screen", async () => {
+  const f = screenFixture();
+  try {
+    await f.render(big);
+    const nodes = f.scene.nodes.size;
+    expect(nodes).toBeGreaterThan(700);
+    const promo = { at: 3, tiles: 6, title: "Promo" };
+    const added = await cost(f, { ...big, promo });
+    expect(added.structuralEdits).toBe(1);
+    expect(added.sparse).toBe(1);
+    expect(added.plans).toBe(1);
+    // The lane and its tiles are new to Yoga; nothing else is.
+    expect(added.created).toBeLessThan(40);
+    // The lanes below it moved and are not planned: each is applied as it was.
+    expect(added.visited).toBeLessThan(nodes / 6);
+    await matchesFresh(f, { ...big, promo }, "added");
+    // A tile more in it.
+    const wider = { ...big, promo: { ...promo, tiles: 7 } };
+    const more = await cost(f, wider);
+    expect(more.structuralEdits).toBe(1);
+    expect(more.visited).toBeLessThan(nodes / 6);
+    await matchesFresh(f, wider, "wider");
+    // Moved to the top, and then taken away.
+    const top = { ...big, promo: { ...promo, at: 0, tiles: 7 } };
+    await cost(f, top);
+    await matchesFresh(f, top, "top");
+    const removed = await cost(f, big);
+    await matchesFresh(f, big, "removed");
+    expect(removed.visited).toBeLessThan(nodes / 6);
+    expect(f.rasters.doubleReleases).toBe(0);
+  } finally {
+    f.dispose();
+  }
+  expect(f.rasters.live).toBe(0);
+});
+
+it("gives a lane that is mounted again the identities its old self had", async () => {
+  const f = screenFixture();
+  try {
+    const promo = { at: 2, tiles: 5, title: "Promo", remount: 0 };
+    await f.render({ ...big, promo });
+    const nodes = f.scene.nodes.size;
+    for (const remount of [1, 2]) {
+      const props = { ...big, promo: { ...promo, remount } };
+      const again = await cost(f, props);
+      // Everything of the lane left and came again in one commit, with the same ids.
+      expect(again.structuralEdits).toBe(1);
+      expect(again.visited).toBeLessThan(nodes / 6);
+      expect(f.scene.nodes.size).toBe(nodes);
+      await matchesFresh(f, props, `remount ${remount}`);
+    }
+    // And with text that is not what it was.
+    const changed = { ...big, promo: { ...promo, remount: 3, title: "Another" } };
+    await cost(f, changed);
+    await matchesFresh(f, changed, "changed");
+  } finally {
+    f.dispose();
+  }
+  expect(f.rasters.live).toBe(0);
+});

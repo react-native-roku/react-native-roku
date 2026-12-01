@@ -103,19 +103,21 @@ export interface PlacementWalk {
     visited: ReadonlySet<SceneTreeElement>;
     scrollChanges?: ReadonlyMap<SceneTreeElement, PlacementScroll>;
     snapshots: ReadonlyMap<SceneTreeElement, CommittedProps>;
-    /** Paint added to and removed from the tree, with the parent of what was added. */
-    paint?: PaintEdit;
+    /** Elements added to and removed from the tree, with the parents of what was added. */
+    edit?: StructureEdit;
   };
   retained?: RetainedPlacement;
 }
 
-/** Paint that a commit added to the tree or took from it. */
-export interface PaintEdit {
-  /** Parents that gained or lost paint, still in the tree. */
+/** What a commit added to the tree and took from it, below elements that stayed. */
+export interface StructureEdit {
+  /** Parents that gained or lost children, still in the tree. */
   readonly parents: readonly SceneTreeElement[];
   /** Every element that was added, and every one the committed walk knew that was removed. */
   readonly inserted: readonly SceneTreeElement[];
   readonly removed: readonly SceneTreeElement[];
+  /** All of it is paint that follows its parent: nothing is laid out or placed. */
+  readonly paintOnly: boolean;
 }
 
 export interface CommittedProps {
@@ -341,7 +343,7 @@ export function retainPlacementInputs(
 
 /** Accessibility that reads or blocks other nodes, so any node's change can
  * change another node's placement. */
-function hasCrossReferences(node: SceneTreeElement): boolean {
+export function hasCrossReferences(node: SceneTreeElement): boolean {
   const semantics = node.props.layout?.accessibility;
   return (
     !!semantics &&

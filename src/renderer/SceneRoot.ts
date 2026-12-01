@@ -790,11 +790,12 @@ function commitEdits(
     if (!root.realized.has(parent)) return undefined;
     for (const child of parent.children) {
       if (child.kind !== "element" || root.realized.has(child)) continue;
-      if (!isPaintSubtree(child)) return undefined;
       inserted.push(child);
-      for (const node of subtreeElements([child]))
-        if (!prepared.has(node)) return undefined;
-        else made.add(node as ElementNode);
+      for (const node of subtreeElements([child])) {
+        // Written like the rest of the tree, which a paragraph's lines need more of.
+        if (!prepared.has(node) || node.type === "inlineText") return undefined;
+        made.add(node as ElementNode);
+      }
     }
   }
   const gone: ElementNode[] = [];

@@ -164,7 +164,9 @@ function mutate(props: ScreenProps, next: () => number): [string, ScreenProps] {
   const cards = props.lanes * props.perLane;
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)];
   const card = Math.floor(next() * cards);
-  switch (Math.floor(next() * 12)) {
+  // RNR_FUZZ_STRUCTURAL=0.6 makes most changes structural, for a longer search of them.
+  const structural = next() < Number(process.env.RNR_FUZZ_STRUCTURAL ?? 0);
+  switch (structural ? 10 : Math.floor(next() * 12)) {
     case 0:
       return [`focus ${card}`, { ...props, focused: card }];
     case 1:
@@ -197,18 +199,49 @@ function mutate(props: ScreenProps, next: () => number): [string, ScreenProps] {
         : next() < 0.3
           ? ["hero accent", { ...props, hero: { ...props.hero, accent: pick(words) } }]
           : ["radius", { ...props, radius: pick([6, 10, 14]) }];
-    default:
+    default: {
       // Structural changes keep the incremental path honest about falling back.
-      return next() < 0.5
-        ? ["glow", { ...props, glow: !props.glow }]
-        : [
-            `source ${card}`,
-            { ...props, sources: { ...props.sources, [card]: `s-${Math.floor(next() * 5)}.jpg` } },
+      const which = next();
+      if (which < 0.3) return ["glow", { ...props, glow: !props.glow }];
+      if (which < 0.6) {
+        // A lane that comes, moves, changes its tiles or its text, and goes.
+        const promo = props.promo;
+        const kind = Math.floor(next() * 4);
+        if (!promo || kind === 3)
+          return promo
+            ? ["promo gone", { ...props, promo: undefined }]
+            : [
+                "promo",
+                {
+                  ...props,
+                  promo: {
+                    at: Math.floor(next() * (props.lanes + 1)),
+                    tiles: 2 + Math.floor(next() * 5),
+                    title: pick(words),
+                  },
+                },
+              ];
+        if (kind === 0)
+          return [
+            "promo moves",
+            { ...props, promo: { ...promo, at: Math.floor(next() * (props.lanes + 1)) } },
           ];
+        if (kind === 1)
+          return [
+            "promo tiles",
+            { ...props, promo: { ...promo, tiles: 1 + Math.floor(next() * 6) } },
+          ];
+        return ["promo text", { ...props, promo: { ...promo, title: pick(words) } }];
+      }
+      return [
+        `source ${card}`,
+        { ...props, sources: { ...props.sources, [card]: `s-${Math.floor(next() * 5)}.jpg` } },
+      ];
+    }
   }
 }
 
-it.each([1, 2, 3, 4, 5, 6])(
+it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 12) }, (_, index) => index + 1))(
   "matches a fresh render across a random sequence of changes (seed %i)",
   async (seed) => {
     const next = random(seed);

@@ -106,7 +106,7 @@ function random(seed: number) {
 
 const words = ["Nacre", "Ibis", "A longer title of words", "Q", "x".repeat(40)];
 
-it.each([1, 2, 3, 4])(
+it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 6) }, (_, index) => index + 1))(
   "equals a fresh render when commits overtake each other in flight (seed %i)",
   async (seed) => {
     const next = random(seed);
@@ -120,7 +120,26 @@ it.each([1, 2, 3, 4])(
         const names: string[] = [];
         for (let c = 0; c < commits; c++) {
           const card = Math.floor(next() * 12);
-          switch (Math.floor(next() * 7)) {
+          switch (Math.floor(next() * 9)) {
+            case 7:
+              props = props.promo
+                ? { ...props, promo: undefined }
+                : {
+                    ...props,
+                    promo: {
+                      at: Math.floor(next() * 3),
+                      tiles: 2 + (card % 4),
+                      title: pick(words),
+                    },
+                  };
+              names.push("promo");
+              break;
+            case 8:
+              props = props.promo
+                ? { ...props, promo: { ...props.promo, tiles: 1 + (card % 5) } }
+                : { ...props, sources: { ...props.sources, [card]: `s-${card % 3}.jpg` } };
+              names.push("promo tiles or source");
+              break;
             case 0:
               props = { ...props, focused: card };
               names.push(`focus ${card}`);

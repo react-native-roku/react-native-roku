@@ -21,7 +21,14 @@ bench(
         for (let i = 0; i < Number(process.env.RNR_BENCH_ITERATIONS ?? 12); i++) {
           const before = { ...fieldPlanStatistics, ...flexLayoutStatistics };
           const t = performance.now();
-          await f.render({ ...base, focused: 1, glow: i % 2 === 0 });
+          await f.render({
+            ...base,
+            focused: 1,
+            ...(process.env.RNR_BENCH_PROMO && i % 2 === 0
+              ? { promo: { at: Math.floor(lanes / 2), tiles: 6, title: "Promo" } }
+              : {}),
+            glow: !process.env.RNR_BENCH_PROMO && i % 2 === 0,
+          });
           times.push(performance.now() - t);
           const after = { ...fieldPlanStatistics, ...flexLayoutStatistics };
           stats = JSON.stringify(

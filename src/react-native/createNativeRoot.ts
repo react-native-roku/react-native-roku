@@ -306,6 +306,15 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       if (traced) startupMark("commit-preparations-ready");
       const solved = layout.solve();
       if (traced) startupMark("commit-layout-solved");
+      if (solved.retry) {
+        // What came and went cannot be planned from the committed walk: plan it in full.
+        try {
+          pass.fail(new Error("A commit was planned in full"));
+        } catch {
+          // The preparation below replaces this one.
+        }
+        return prepareFields(tree, reactCommit, undefined, unapplied, undefined, mayRecoverFont);
+      }
       if (solved.unkept.size) return without([...solved.unkept]);
       let plan: ReturnType<typeof planFields>;
       try {
@@ -351,6 +360,11 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     let rebuildTags = true;
     if (plan?.local) {
       rebuildTags = false;
+      for (const id of plan.removedIds)
+        if (placements.delete(id)) {
+          rebuildTags = true;
+          focus.placementsChanged();
+        }
       for (const [id, placement] of plan.placements) {
         const previous = placements.get(id);
         if (previous?.nativeTag !== placement.nativeTag) rebuildTags = true;
