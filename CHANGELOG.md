@@ -51,6 +51,31 @@
   the cost follows what changed, not the size of the tree. If the root's size,
   place or inherited state came out differently, or Yoga had nothing to keep,
   the pass is made again without the kept plan and equals a fresh render.
+- A render that gives an element the values it already has costs nothing, whatever
+  the application memoizes. A parent that renders again builds new style
+  objects and inline callbacks for every child; an element whose style (read
+  by value, as it was when it was accepted), fields and event names are the
+  same is not a change: it is not stamped, laid out, planned or written, and a
+  commit in which nothing changed does no layout or native work at all. The
+  element keeps the new handlers, and focus and layout callbacks run the latest
+  render's. This also keeps subtrees clean for the kept-subtree cases above,
+  so a screen that React re-renders without changing is still kept. A change
+  of metrics or fonts that no render made is found by `refreshNative()`, not
+  by a render that changes nothing.
+- A commit that arrives while the one before it is waiting for its text bitmaps
+  is planned from what both changed instead of in full.
+- A hidden screen that changed in the commit that hid it keeps its (hidden)
+  plan from then on, not only a screen that did not change.
+- A commit that only added or removed elements below elements that stay (a row
+  mounted into a page, a card into a lane, an image whose source changed, a
+  border that appeared) is planned from the path to what changed and its
+  siblings, and written as the nodes that came and went. Every clean subtree
+  keeps its Yoga results and its plan and moves with what is around it; only
+  what is new, what moved or changed size and the path above them is planned.
+  A commit that moves, hides or reorders existing elements, or whose
+  retained parts came out another size, still plans in full. A text or style
+  change that resizes or moves a container is planned the same way, as it
+  already was for a leaf.
 - A text bitmap or mask that stopped showing no longer sends `null` for its
   `uri`, `loadDisplayMode`, `maskUri`, `maskSize`, `maskOffset` or `text`,
   which the device rejects as `Transaction error TypeMismatch ... propName=uri`;

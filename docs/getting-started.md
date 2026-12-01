@@ -416,6 +416,14 @@ planned again like any other.
 `react-native-screens` screens and `ScreenStack` hide their inactive screens
 this way.
 
+A render that gives an element the values it has (a new style object with the
+same entries, a new inline callback) is not a change, so a parent that renders
+again does not defeat any of this and nothing needs to be memoized for it. Only
+what really differs is laid out, planned and written, and a commit that adds
+or removes elements plans from the path to them and the siblings, not the
+whole screen. Metrics or fonts that change without any render are found by
+`refreshNative()`.
+
 ## Scroll with focus (experimental)
 
 With the render-thread focus engine, a row that has to scroll to show the card
