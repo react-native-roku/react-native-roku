@@ -1,0 +1,6 @@
+{
+  "name": "HoppixTv",
+  "displayName": "Hoppix TV",
+  "entry": "App.tsx",
+  "background": "#101014"
+}

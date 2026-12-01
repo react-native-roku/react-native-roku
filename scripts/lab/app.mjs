@@ -25,10 +25,31 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+/**
+ * An app outside this checkout's examples (a north-star app: see
+ * compatibility/north-star/apps.json). It has its own installed node_modules, which
+ * the lab must never replace with links, and its journeys live beside the app list
+ * because the app itself stays unmodified.
+ */
+export const isExternalApp = (dir, root = repositoryRoot) =>
+  !resolve(dir).startsWith(join(root, "examples") + sep);
+
+/** The journeys file kept in compatibility/north-star for an app directory, or null. */
+export function northStarJourneys(dir, root = repositoryRoot) {
+  const listPath = join(root, "compatibility/north-star/apps.json");
+  if (!existsSync(listPath)) return null;
+  for (const app of JSON.parse(readFileSync(listPath, "utf8")).apps ?? []) {
+    const suffix = join("/", app.id, app.appDir);
+    const file = join(root, "compatibility/north-star", app.id, "journeys.json");
+    if (resolve(dir).endsWith(suffix) && existsSync(file)) return file;
+  }
+  return null;
+}
 
 export function resolveApp(path, root = repositoryRoot) {
   const dir = resolve(root, path);
@@ -36,12 +57,15 @@ export function resolveApp(path, root = repositoryRoot) {
   if (!existsSync(configPath))
     throw Error(`${dir} has no roku.config.json; pass --app=examples/<name>`);
   const config = JSON.parse(readFileSync(configPath, "utf8"));
+  const own = join(dir, "journeys.json");
+  const external = isExternalApp(dir, root);
   return {
     dir,
+    external,
     name: config.name ?? dir.split("/").pop(),
     displayName: config.displayName ?? config.name,
     config,
-    journeys: join(dir, "journeys.json"),
+    journeys: external && !existsSync(own) ? (northStarJourneys(dir, root) ?? own) : own,
   };
 }
 
@@ -150,8 +174,15 @@ export async function buildApp(
   app,
   { profile = "production", root = repositoryRoot, log = () => {} } = {},
 ) {
-  await ensureDeclarations(root, log);
-  ensureAppLinks(app.dir, root, { copy: true });
+  if (app.external) {
+    if (!existsSync(join(app.dir, "node_modules/react-native-roku/bin/react-native-roku.mjs")))
+      throw Error(
+        `${app.dir} has no react-native-roku overlay; run: pnpm north-star overlay --app=<id>`,
+      );
+  } else {
+    await ensureDeclarations(root, log);
+    ensureAppLinks(app.dir, root, { copy: true });
+  }
   const started = Date.now();
   log(`build ${app.name} (${profile} profile)`);
   // Run the copy's CLI, as a consumer runs its installed one, so one runtime is used throughout.

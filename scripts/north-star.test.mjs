@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import { dataDirectory, installCommand, loadApps, paths } from "./north-star.mjs";
+
+test("every north-star app is pinned, permissively licensed and has a config", () => {
+  const apps = loadApps();
+  assert.ok(apps.length >= 3);
+  const ids = new Set();
+  for (const app of apps) {
+    assert.ok(!ids.has(app.id), `${app.id} is listed twice`);
+    ids.add(app.id);
+    assert.match(app.commit, /^[0-9a-f]{40}$/);
+    assert.ok(
+      ["MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"].includes(app.license),
+    );
+    assert.ok(app.why && app.stack, `${app.id} needs a reason and a stack`);
+    assert.ok(
+      existsSync(join(dataDirectory, app.id, "roku.config.json")),
+      `${app.id} has no roku.config.json`,
+    );
+    assert.ok(
+      existsSync(join(dataDirectory, app.id, "journeys.json")),
+      `${app.id} has no journeys.json`,
+    );
+  }
+});
+
+test("installs never run an app's lifecycle scripts", () => {
+  for (const app of loadApps()) {
+    const plan = installCommand(app);
+    if (plan.command === "npm") assert.ok(plan.args.includes("--ignore-scripts"));
+    else {
+      assert.equal(plan.env.YARN_ENABLE_SCRIPTS, "false");
+      assert.ok(plan.args.includes("--mode=skip-build"));
+    }
+  }
+  assert.throws(
+    () => installCommand({ id: "x", install: { tool: "make", args: [] } }),
+    /unknown install tool/,
+  );
+});
+
+test("an app's directory sits inside its own checkout", () => {
+  const app = { id: "a", appDir: "apps/tv" };
+  assert.deepEqual(paths(app, "/work"), { checkout: "/work/a", appDirectory: "/work/a/apps/tv" });
+});
+
+test("the lab treats an app outside examples as external and finds its journeys here", async (t) => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { isExternalApp, resolveApp } = await import("./lab/app.mjs");
+  const root = mkdtempSync(join(tmpdir(), "north-star-lab-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const put = (path, content) => {
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), content);
+  };
+  put("examples/inside/roku.config.json", JSON.stringify({ name: "Inside" }));
+  put(
+    "compatibility/north-star/apps.json",
+    JSON.stringify({ apps: [{ id: "tv", appDir: "apps/ui" }] }),
+  );
+  put("compatibility/north-star/tv/journeys.json", "{}");
+  const outside = join(tmpdir(), "north-star-lab-apps", "tv", "apps", "ui");
+  mkdirSync(outside, { recursive: true });
+  writeFileSync(join(outside, "roku.config.json"), JSON.stringify({ name: "Tv" }));
+  t.after(() => rmSync(join(tmpdir(), "north-star-lab-apps"), { recursive: true, force: true }));
+  assert.equal(isExternalApp(join(root, "examples/inside"), root), false);
+  assert.equal(resolveApp("examples/inside", root).external, false);
+  const external = resolveApp(outside, root);
+  assert.equal(external.external, true);
+  assert.equal(external.journeys, join(root, "compatibility/north-star/tv/journeys.json"));
+});
