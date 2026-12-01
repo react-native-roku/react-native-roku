@@ -748,27 +748,46 @@ test("esbuild: require() takes the require condition and import takes import", a
 });
 
 test("both video imports select the installed fork's Roku entry in esbuild and Metro", async () => {
-  const files = pkg("react-native-video-roku", {roku: "src/index.roku.js", main: "plain.js"}, {
-    "src/index.roku.js": 'export default {source:"roku-video"};',
-    "plain.js": 'throw Error("unexpected generic entry");',
-  });
-  const compiled = await run(files, 'import a from "react-native-video"; import b from "react-native-video-roku"; export const same = a === b && b.source === "roku-video";');
+  const files = pkg(
+    "react-native-video-roku",
+    { roku: "src/index.roku.js", main: "plain.js" },
+    {
+      "src/index.roku.js": 'export default {source:"roku-video"};',
+      "plain.js": 'throw Error("unexpected generic entry");',
+    },
+  );
+  const compiled = await run(
+    files,
+    'import a from "react-native-video"; import b from "react-native-video-roku"; export const same = a === b && b.source === "roku-video";',
+  );
   assert.equal(compiled.exports.same, true);
   const root = fixture(files);
   try {
-    const metro = withRoku({projectRoot:root}).resolver.resolveRequest;
-    for(const name of ["react-native-video", "react-native-video-roku"])
-      assert.equal(metro({originModulePath:resolve(root,"entry.js")},name,"roku").filePath,
-        resolve(root, "node_modules/react-native-video-roku/src/index.roku.js"));
-  } finally {rmSync(root,{recursive:true,force:true});}
+    const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
+    for (const name of ["react-native-video", "react-native-video-roku"])
+      assert.equal(
+        metro({ originModulePath: resolve(root, "entry.js") }, name, "roku").filePath,
+        resolve(root, "node_modules/react-native-video-roku/src/index.roku.js"),
+      );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("a missing fork or invalid Roku entry leaves the built-in video adapter available", () => {
   for (const entry of [undefined, "", "../outside.js", "missing.js"]) {
-    const root=fixture(entry === undefined ? {} : pkg("react-native-video-roku",{roku:entry},{}));
+    const root = fixture(
+      entry === undefined ? {} : pkg("react-native-video-roku", { roku: entry }, {}),
+    );
     try {
-      const metro = withRoku({projectRoot:root}).resolver.resolveRequest;
-      assert.match(metro({originModulePath:resolve(root,"entry.js")},"react-native-video","roku").filePath,/reactNativeVideo\.ts$/);
-    } finally {rmSync(root,{recursive:true,force:true});}
+      const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
+      assert.match(
+        metro({ originModulePath: resolve(root, "entry.js") }, "react-native-video", "roku")
+          .filePath,
+        /reactNativeVideo\.ts$/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
 });

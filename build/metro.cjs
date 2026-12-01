@@ -9,7 +9,11 @@ const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
 const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
-const { installedVideoEntry, preferredEntryFile, preferredConditions } = require("./packageResolution.mjs");
+const {
+  installedVideoEntry,
+  preferredEntryFile,
+  preferredConditions,
+} = require("./packageResolution.mjs");
 const {
   isPromisePolyfill,
   nodeBuiltinName,

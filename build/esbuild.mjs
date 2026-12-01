@@ -224,7 +224,10 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         // The app's own Roku version of a package (roku.config.json "modules").
         const own = ownModules.get(args.path);
         if (own) return { path: own };
-        if (videoEntry && (args.path === "react-native-video" || args.path === "react-native-video-roku"))
+        if (
+          videoEntry &&
+          (args.path === "react-native-video" || args.path === "react-native-video-roku")
+        )
           return { path: videoEntry };
         const adapter = resolveAdapter(args.path);
         if (adapter) return { path: adapter };
