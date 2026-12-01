@@ -34,6 +34,7 @@ import {
 } from "./packageResolution.mjs";
 import {
   emptyModuleSource,
+  isPromisePolyfill,
   nodeBuiltinName,
   nodeShimDirectory,
   nodeShimFile,
@@ -276,6 +277,18 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
             }
             const shim = nodeShimFile(builtin);
             return shim ? { path: shim } : { path: builtin, namespace: "roku-node-builtin" };
+          }
+          if (isPromisePolyfill(args.path)) {
+            // React Native's own `promise` package is not in a Roku app: an installed one wins,
+            // otherwise a small stand-in over the native Promise.
+            const installed = await builder.resolve(args.path, {
+              kind: args.kind,
+              importer: args.importer,
+              resolveDir: args.resolveDir,
+              pluginData: builtinResolution,
+            });
+            if (!installed.errors.length) return { ...installed, pluginData: args.pluginData };
+            return { path: args.path, namespace: "roku-node-builtin" };
           }
           // react-native before browser, even when a package lists browser first.
           const preferred = preferredEntryFile(

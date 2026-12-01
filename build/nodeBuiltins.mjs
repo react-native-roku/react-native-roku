@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
  * 1. An installed package of that name wins (`events`, `buffer`, `util`, `stream-browserify`
  *    ... as an app or library installs them, and `browser` field maps such as `"fs": false`).
  * 2. A few small pure modules ship with this package: `events`, `util`, `assert`, `path`, `url`.
- * 3. Anything else is an empty module: every property is a function that does nothing, and the
+ * 3. React Native's `promise` polyfill files get a small stand-in over the native Promise.
+ * 4. Anything else is an empty module: every property is a function that does nothing, and the
  *    first use in a development build warns once (`C40_NODE_BUILTIN`, Rule 1 in docs/failure-policy.md).
  */
 const shimDirectory = new URL("../src/node/", import.meta.url);
@@ -47,19 +48,30 @@ export function nodeShimFile(name) {
   return Object.hasOwn(shims, name) ? fileURLToPath(new URL(shims[name], shimDirectory)) : null;
 }
 
+/**
+ * True for a file of React Native's `promise` package (`promise/setimmediate/done`...). React
+ * Native installs it; a Roku app does not, so the build gives the polyfills a small stand-in
+ * over the native Promise (`src/node/promise.cjs`) unless the app installs the package.
+ */
+export function isPromisePolyfill(specifier) {
+  return /^promise(?:\/|$)/.test(specifier);
+}
+
 /** The directory the empty-module source requires from. */
 export const nodeShimDirectory = fileURLToPath(shimDirectory);
 
 /** Source of the empty module for `name`, for a bundler's virtual module. */
 export function emptyModuleSource(name) {
-  return `module.exports = require("./emptyModule.cjs")(${JSON.stringify(name)});\n`;
+  const module = isPromisePolyfill(name) ? "./promise.cjs" : "./emptyModule.cjs";
+  return `module.exports = require(${JSON.stringify(module)})(${JSON.stringify(name)});\n`;
 }
 
 /** Writes the empty module for bundlers that resolve to files (Metro) and returns its path. */
 export function writeEmptyModule(root, name) {
   const path = resolve(root, ".roku", "node-builtins", name.replace(/[/\\]/g, "__") + ".js");
+  const module = isPromisePolyfill(name) ? "promise.cjs" : "emptyModule.cjs";
   const source = `module.exports = require(${JSON.stringify(
-    resolve(nodeShimDirectory, "emptyModule.cjs"),
+    resolve(nodeShimDirectory, module),
   )})(${JSON.stringify(name)});\n`;
   mkdirSync(dirname(path), { recursive: true });
   if (!existsSync(path) || readFileSync(path, "utf8") !== source) writeFileSync(path, source);
