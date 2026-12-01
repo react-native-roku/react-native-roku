@@ -375,6 +375,15 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
   which adapter exports or package entries the build cannot take. The scan data
   stays out of the npm package. The recorded result is of an earlier commit
   (c92afe6), not this version.
+- The library scan now also loads and renders each library's app: after a
+  library builds, its frontend build output runs on the host test runtime
+  (a recording scene graph, in a restricted Node process) and the result is
+  `render: ok | throws | timeout | skipped`, with the number of distinct
+  development degradation warnings. Libraries carry a TV weight and a
+  phone-only flag, and the report opens with a weighted score and plain
+  counts. An import-time native module or view call that the scanned runtime
+  stubs is a degraded build, not a failure. `--bundler=metro --top=30` scans
+  the most downloaded libraries through Metro. See `docs/library-scan.md`.
 - `docs/roku-certification.md`, an audit of Roku's channel certification
   criteria against what rnr does for an app, and `scripts/certify-check.mjs
 CHANNEL.zip`, a static check of a built channel ZIP (manifest, images, package

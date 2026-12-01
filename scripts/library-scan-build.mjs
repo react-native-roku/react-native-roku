@@ -2,15 +2,22 @@
 // consumer with the react-native-roku installed in it, and writes what happened
 // to a JSON file. The scan's own code reads that file; this script never loads
 // anything from the library under test except through the bundler.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const option = (name) =>
   process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
 const consumer = resolve(option("consumer") ?? "");
 const outFile = resolve(option("out") ?? "");
-if (!option("consumer") || !option("out")) throw Error("Usage: --consumer=DIR --out=FILE");
+if (!option("consumer") || !option("out"))
+  throw Error(
+    "Usage: --consumer=DIR --out=FILE [--profile=production|development] [--harness=FILE]",
+  );
+const profile = option("profile") ?? "production";
+// `--harness=FILE` also bundles the render step's entry with the installed host test runtime.
+const harnessFile = option("harness") && resolve(option("harness"));
 
 const platformPackages = new Set(["react", "react-dom", "scheduler", "react-native-roku"]);
 const owner = (path) => {
@@ -41,12 +48,20 @@ try {
   const project = await import(pathToFileURL(resolve(installed, "project.mjs")).href);
   const { adapterModules } = await import(pathToFileURL(resolve(installed, "index.mjs")).href);
   try {
-    const result = await project.prepareRokuProject(consumer, { profile: "production" });
+    const result = await project.prepareRokuProject(consumer, { profile });
     record.ok = true;
     record.warnings = result.warnings ?? [];
+    record.application = resolve(result.generated, "application.mjs");
+    // esbuild writes the metafile on its own; the Metro frontend keeps it in its record.
     const metafilePath = resolve(result.generated, "frontend.metafile.json");
-    if (existsSync(metafilePath)) {
-      const metafile = JSON.parse(readFileSync(metafilePath, "utf8"));
+    const metroPath = resolve(result.generated, "frontend.metro.json");
+    const metafile = existsSync(metafilePath)
+      ? JSON.parse(readFileSync(metafilePath, "utf8"))
+      : existsSync(metroPath)
+        ? JSON.parse(readFileSync(metroPath, "utf8")).metafile
+        : null;
+    record.bundler = existsSync(metroPath) ? "metro" : "esbuild";
+    if (metafile) {
       const packages = {};
       const files = [];
       let outputBytes = 0;
@@ -74,6 +89,38 @@ try {
       record.files = files;
       record.adaptersUsed = [...adapters].sort();
       record.outputBytes = outputBytes;
+    }
+    if (harnessFile) {
+      try {
+        const { build } = createRequire(resolve(consumer, "package.json"))("esbuild");
+        mkdirSync(dirname(harnessFile), { recursive: true });
+        await build({
+          stdin: {
+            contents: readFileSync(
+              resolve(dirname(fileURLToPath(import.meta.url)), "library-scan-harness.mjs"),
+              "utf8",
+            ),
+            resolveDir: consumer,
+            sourcefile: "library-scan-harness.mjs",
+          },
+          absWorkingDir: consumer,
+          outfile: harnessFile,
+          bundle: true,
+          format: "esm",
+          platform: "node",
+          target: "node24",
+          jsx: "automatic",
+          logLevel: "silent",
+          define: { global: "globalThis", __DEV__: "false" },
+          // A bundled CommonJS dependency may call require; give the ES module one.
+          banner: {
+            js: 'import { createRequire as __createRequire } from "node:module";const require = __createRequire(import.meta.url);',
+          },
+        });
+        record.harness = harnessFile;
+      } catch (error) {
+        record.harnessError = serializable(error).message;
+      }
     }
   } catch (error) {
     record.error = serializable(error);

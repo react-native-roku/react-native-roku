@@ -1,35 +1,49 @@
 # Library compatibility scan
 
-The scan measures how many popular React Native libraries an app can import and
-build for Roku today. It is a release metric: the product goal is that an
-established React Native app adds Roku and keeps its libraries. The latest
-results are in [`compatibility/library-scan/REPORT.md`](../compatibility/library-scan/REPORT.md)
-and `results.json` beside it.
+The scan measures how many popular React Native libraries an app can import, build and start for
+Roku today. It is a release metric: the product goal is that an established React Native app adds
+Roku and keeps its libraries. The latest results are in
+[`compatibility/library-scan/REPORT.md`](../compatibility/library-scan/REPORT.md) and `results.json`
+beside it.
 
-What it proves: the library's JavaScript bundles with the Roku frontend build,
-and a static read of the bundled files finds no top-level call that needs a
-native module or view. What it does not prove: that the library works on a
-Roku. Nothing is run, and nothing is installed on a device.
+What it proves, per library: the library's JavaScript bundles with the Roku frontend build (esbuild,
+and Metro for the most downloaded ones), a static read of the bundled files finds no top-level call
+that still throws without a native module, and the app that imports the library **loads and draws a
+screen** on the host test runtime. What it does not prove: that the library works on a Roku. The
+render step runs on Node with a recording scene graph, native modules are stubs, there is no network
+and no remote input, and nothing is installed on a device.
 
 ## Run it
 
 ```sh
-pnpm scan:libraries                               # this checkout, all libraries, about 15 min
+pnpm scan:libraries                               # this checkout, all libraries, render on, about 25 min
 pnpm scan:libraries --rnr=/path/to/checkout       # pack another checkout and scan it
 pnpm scan:libraries --archive=react-native-roku-X.tgz
 pnpm scan:libraries --only=axios,zustand          # a few; results go under .local/library-scan/only
+pnpm scan:libraries --bundler=metro --top=30      # the 30 most downloaded, through the Metro frontend
 pnpm scan:libraries --label=after --compare=compatibility/library-scan/results.json
 ```
 
 Useful options: `--resume` (continue an interrupted run of the same archive),
 `--max-minutes=N` (stop starting libraries after N minutes), `--min-free-gib=N`
 (stop when the disk is nearly full; also `RNR_SCAN_MIN_FREE_GIB`), `--keep` (keep
-scratch consumers), `--report-only` (rebuild `REPORT.md` from `results.json`).
-Run `node scripts/library-scan.mjs --help` for all of them. A full scan takes a few
-minutes of CPU and needs the network for the first install; use `heavy` on a shared
-machine. It writes a package store of about 1 GiB under `.local/library-scan`, which
-it deletes when a full scan finishes, and each scratch consumer is deleted as soon as
-its result is recorded.
+scratch consumers), `--no-render` (build only), `--no-dev-warnings`, `--top=N` (the N most downloaded),
+`--report-only` (rebuild `REPORT.md` from `results.json`).
+Run `node scripts/library-scan.mjs --help` for all of them. A full scan takes about 25 minutes
+and needs the network for the installs; use `heavy` on a shared machine. It writes a package store of
+about 1 GiB under `.local/library-scan`, which it deletes when a full scan finishes, and each scratch
+consumer is deleted as soon as its result is recorded. The render step adds about 1 s per library to
+a scan (two builds and two runs of a small app, no install). A Metro run installs the Metro tool
+cohort once (its own store, `store-metro`, deleted at the end like the other) and builds more slowly:
+plan on about 20 minutes and 1.5 GiB for 30 libraries. `--resume`, `--max-minutes`, `--min-free-gib`
+and `--archive` apply to both kinds of run; their records are kept apart.
+
+Several scans can share one package store: `--store=DIR` (or `RNR_SCAN_STORE`) points at it. A shared
+store is never pruned or deleted by the scan, so it keeps growing; delete it yourself when the work is
+done, and give a Metro run its own, since its tool cohort is large.
+
+`--rnr` packs that checkout, so to scan a merged integration run the scan from any checkout of this
+script against a detached worktree of it: `node scripts/library-scan.mjs --rnr=/path/to/worktree`.
 
 ## What one library goes through
 
@@ -40,22 +54,101 @@ its result is recorded.
    package ever runs.
 3. `src/App.tsx` imports the library the way its README shows, in a few lines.
 4. The Roku frontend build (`prepareRokuProject`, the same code `react-native-roku build`
-   runs before the SDK stage) bundles it in a child process.
-5. The bundled files are parsed, not executed, to find calls that run when a module
-   loads (`TurboModuleRegistry.getEnforcing`, `requireNativeComponent`, `requireNativeModule`,
-   and the like). The package's files are read as text for platform-only
-   (`.ios`/`.android`) files, native module names and Android or iOS code.
-6. The result is classified and the scratch consumer is deleted.
+   runs before the SDK stage) bundles it in a child process. With `--bundler=metro` the
+   consumer is a Metro app (`"bundler": "metro"`, the Metro tool cohort, a Babel config), built
+   through the same function.
+5. The bundled files are parsed to find calls that run when a module loads
+   (`TurboModuleRegistry.getEnforcing`, `requireNativeComponent`, `requireNativeModule`, and the
+   like). The package's files are read as text for platform-only (`.ios`/`.android`) files, native
+   module names and Android or iOS code.
+6. The render step (below) runs the build's output.
+7. The result is classified and the scratch consumer is deleted.
+
+## The render step
+
+After a library builds, the scan loads the frontend build's own output, `application.mjs` (the
+production profile: the bytes the SDK stage takes to the device), and mounts it as the device host
+does: `mountApplication` with a `RecordingSceneGraph` (the host test runtime that the host tests
+use), a fixed text metric, a viewport of 1280 by 720 and a web transport that always fails. It waits
+for the first commit, lets effects and timers run for 250 ms, and checks that at least one native
+node was committed and that nothing threw. The harness (`scripts/library-scan-harness.mjs`) is
+bundled with the scanned runtime's own test host, so the render reflects the runtime under test.
+
+Each run is its own Node process with a time limit (60 s) and Node's permission model: it can read
+the scratch consumer and nothing else, and it cannot write files, start processes or load native
+addons. Its environment holds only `PATH`. The library's JavaScript does run here, with install
+scripts disabled; the network is not blocked at the process level, but the app's fetch is the failing
+transport.
+
+Per library the result records `render`: `ok`, `throws` (message and first stack frame, including
+an error that reaches the root and an app that commits nothing), `timeout` (no first commit, or the
+process hung), or `skipped` (no build, or a runtime without a host test runtime). The build class is
+unchanged; render is a second dimension, shown beside it. With the default development-warnings pass
+the scan also builds the development profile once and runs it, because only a development build
+prints the `RNR_*` and `C0n_*` degradation warnings (`degraded` and `warnOnce`). `devWarnings` is the
+number of distinct warnings (by code and message) and their codes.
+
+What the render does not prove: that the library does anything useful. Its native calls are stubs, so
+a camera library "renders" with a camera that does nothing; no input, focus, timing, fonts, images or
+real network ran; code that only runs after a press or after data arrives never ran; and Node is not
+Hermes, so a library that needs a global Node has and Roku lacks can pass here. A render `ok` after a
+`builds-degraded` build says "loads and draws", which is the bar for a phone-only library and half the
+bar for any other.
+
+## Stubs and the `native-at-import` rule
+
+Failure policy rule 1 means `TurboModuleRegistry.getEnforcing` returns a warning stub and
+`requireNativeComponent` and `codegenNativeComponent` draw their children. A library that calls them
+while it loads therefore no longer throws, so the scan stops calling it `fails-resolution`
+(`native-at-import`). The scan reads the packed runtime to decide, not a date: the stub is present when
+`src/react-native/nativeModules.ts` calls `nativeModuleStub` and `nativeModuleStubs.ts` ships, and the
+view fallback when `requireNativeComponent` returns `unknownNativeComponent` and
+`nativeComponentFallback.ts` ships (`detectFallbacks`; the result is in `results.json` as
+`meta.rnr.fallbacks`). Calls the detected fallbacks answer make the library `builds-degraded` with
+reason `native-stubbed-at-import`, and the render step confirms that it loads. A scan of an older
+archive without the fallbacks reports them as failures, as before. Expo's `requireNativeModule` and
+Nitro's `createHybridObject` still throw and stay `native-at-import`.
+
+## TV relevance and the headline
+
+`tv` in `libraries.json` is a curated tier: 2 is used by most TV and media apps, 1 is common in them,
+0 is general. The scan builds on it:
+
+- **Weight** is how likely a TV app is to use the library: tv 2 is 3, tv 1 is 2, tv 0 is 1
+  (`libraryWeight`). An entry may carry its own `weight`.
+- **`phoneOnly: true`** marks a library with no use on a TV: camera, image picker, haptics, location,
+  biometrics (local authentication), maps, the share sheet, push notifications, soft-keyboard and
+  touch pickers, and screen orientation locks. `react-native-google-cast` stays a normal library
+  because the curated list rates it tv 2.
+- **Outcome** per library (`outcomeOf`): `fails` when the build fails or the render throws or hangs;
+  `works` when it builds without degradation and renders; for a degraded build that renders,
+  `stub-ok` if the library is phone-only (a graceful stub that builds and renders is the right answer
+  on a TV) and `partial` otherwise (it loads and draws, but its own native part does nothing). A
+  result with no render step is judged by its build class alone and counted as unverified.
+- **The headline** is `sum(weight x credit) / sum(weight)` as a percentage, with credit 1 for `works`
+  and `stub-ok`, 0.5 for `partial` and 0 for `fails`, together with plain counts of the four
+  outcomes, how many phone-only libraries stub gracefully, and the same score for the libraries with
+  tv 1 or 2. It is `summary.headline` in `results.json` and the first section of `REPORT.md`.
+
+## Metro
+
+`--bundler=metro` scans the same app through the Metro frontend, with the same classification and the
+same render step on the Metro output (the development-warnings pass is off by default, because a
+second Metro build is slow; `--dev-warnings` turns it on). Use `--top=30` for the most downloaded
+libraries. Metro results are written to `results.metro.json` and `REPORT.metro.md` beside the esbuild
+ones. When both files exist (either run can come first, or run `--report-only`), `results.json` gains
+a `metro` entry for each library that has one (class, reason, render) and `REPORT.md` shows it in an
+extra column and in a Metro section, with the libraries on which the two bundlers differ.
 
 ## Classes
 
-| Class              | Meaning                                                                                        |
-| ------------------ | ---------------------------------------------------------------------------------------------- |
-| `builds-adapted`   | rnr has an adapter for the library (`compatibility/registry.json`)                             |
-| `builds-pure-js`   | builds from the library's own JavaScript; no native code reached the bundle                    |
-| `builds-degraded`  | builds, but bundles Android or iOS code; calls into it fail, with the build's warning          |
-| `fails-resolution` | no build, or a throw on import: platform-only files, Node built-ins, a native module at import |
-| `fails-other`      | no build for another reason: syntax the bundler cannot read, install failure, timeout          |
+| Class              | Meaning                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `builds-adapted`   | rnr has an adapter for the library (`compatibility/registry.json`)                                                       |
+| `builds-pure-js`   | builds from the library's own JavaScript; no native code reached the bundle                                              |
+| `builds-degraded`  | builds, but bundles Android or iOS code; calls into it fail, with the build's warning                                    |
+| `fails-resolution` | no build, or a throw on import: platform-only files, Node built-ins, a native module the runtime does not stub at import |
+| `fails-other`      | no build for another reason: syntax the bundler cannot read, install failure, timeout                                    |
 
 Each result also records the error, the modules it needed (unresolved imports, adapters
 used, native module and view names found in the package), whether the package has
@@ -68,7 +161,8 @@ maintainer's judgment of what Roku can offer, not a measurement.
 ## Keeping the list current
 
 `compatibility/library-scan/libraries.json` holds about 140 libraries chosen from
-npm's public download counts, weighted toward what TV and media apps use (`tv` 2, 1, 0).
+npm's public download counts, weighted toward what TV and media apps use (`tv` 2, 1, 0) and marked
+`phoneOnly` where a TV has no use for them.
 `node scripts/library-scan.mjs --refresh-data` updates downloads and pins each package to
 the current version; review the diff, then re-scan. An entry's `imports`, `body` and `jsx`
 are spliced into the generated `App.tsx`; they must use what they import, or the bundler
@@ -80,5 +174,7 @@ to explain before release.
 
 ## Tests
 
-`scripts/library-scan.test.mjs` covers the classifier, the static inspection and the
-report on fixture packages, with no network. It runs in `pnpm check:fast`.
+`scripts/library-scan.test.mjs` covers the classifier (including the stub rule), the static
+inspection, the scoring and the report on fixture packages, and runs the render harness under the
+permission model on hand-made applications (ok, throw, empty, never commits, hangs), with no
+network. It runs in `pnpm check:fast`.
