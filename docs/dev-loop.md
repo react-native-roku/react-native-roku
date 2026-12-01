@@ -176,14 +176,11 @@ only when its median grew by both 25% and 40 ms, so noise does not raise alarms;
 the same journeys on the same device and firmware, and repeat a surprising result.
 It does not show when a frame was drawn, only when the tree said focus had moved.
 
-`--trace` adds, for each key, how many React commits and native layout passes the
-renderer made before the next key, and how long they took. It does so by patching the
-built bundle (a **temporary adapter**, `scripts/lab/traceAdapter.mjs`) so a traced
-build is not the shipped build: compare traced runs with traced runs. The report reads
-a normalized trace (`react-native-roku-lab-trace/v1`), so built-in tracing can replace
-the adapter without changing the report. If the renderer's compiled code changes, a
-hook may stop matching; the report lists the hooks that applied, and the run fails
-only if the key or commit hook is missing.
+`--trace` compiles instrumentation into the renderer. With `--zip`, provide a ZIP built
+with `perfTrace: true` or `RNR_PERF_TRACE=1`. The report counts React commits and layout
+passes after each key. Its `costMs` field reports raster and font waits, Yoga execution,
+synchronous key handling and lazy Metro factory execution. Overlapping intervals within
+a category count once. Compare traced runs with other traced runs on the same firmware.
 
 ### Rules for a shared device
 
@@ -233,3 +230,11 @@ For apps that implement focus through a spatial navigator and publish
 `"labFocus": "selected-button"`. A journey stops when no button is selected,
 multiple buttons are selected, or the channel has left the foreground.
 Both modes require a ZIP built with the same setting and an available console.
+
+## Measuring title navigation on the host
+
+Run `pnpm bench:host` for counts on a recording SceneGraph. The workload mounts four catalog shelves, opens a title with episode controls, returns to the retained catalog, then repeats the open and Back. Each phase reports native field writes, raster draw requests, RGBA bytes requested from the draw transport, new font loads, layout passes, Yoga solves and React commits. The font engine supplies deterministic metrics and the raster transport records requests. React's profiling callback counts commits. Device timings come from the physical queue.
+
+Use `pnpm bench:host --experiments=NAME --compare=GIT-REF` to run a candidate and reference against the same fixture and dependency graph. Deltas are candidate minus reference. The reference runs with all experiments off. The JSON output includes the revision and working-tree state.
+
+A runtime that implements a performance experiment registers its name in `build/performanceOptions.mjs`. Set `experiments` in `roku.config.json` or `RNR_EXPERIMENTS` in the build environment. Set `perfTrace: true` in the configuration or `RNR_PERF_TRACE=1` to log raster and font wait intervals, Yoga, synchronous key handling, Metro module execution and React commit markers. Intervals can overlap.

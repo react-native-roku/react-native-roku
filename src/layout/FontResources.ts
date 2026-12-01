@@ -1,3 +1,4 @@
+declare const __RNR_PERF_TRACE__: boolean;
 import { degraded } from "../host/degrade";
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
@@ -136,6 +137,9 @@ export class FontResources implements TextMetricProvider {
   private waitUntilReady(entry: Entry, family: string, size: number): Promise<void> {
     const { ref } = entry;
     entry.readiness = "loading";
+    let started!: number;
+    RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      started = Date.now();
     const owner = this;
     const listeners = new Set<() => void>();
     let aborted = false,
@@ -193,6 +197,8 @@ export class FontResources implements TextMetricProvider {
         this.assertCurrent(entry, signal);
         if (!(Number.isFinite(metrics.lineHeight) && metrics.lineHeight > 0))
           throw new RokuHostError("C04_FONT_METRICS", "The font engine returned invalid metrics");
+        RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+          console.log("RNR_COST font " + started + " " + Date.now());
         entry.readiness = "ready";
       })
       .catch((error) => {

@@ -1,3 +1,4 @@
+declare const __RNR_PERF_TRACE__: boolean;
 import { KeyHandler } from "@roku-sdk/components";
 import {
   createElement,
@@ -274,6 +275,11 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   });
   const onKeyEvent = (event: Readonly<Record<string, unknown>>) => {
     if (disposed) return;
+    let started!: number;
+    RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      started = Date.now();
+    RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      console.log("RNR_K " + event.key + " " + event.press + " " + started);
     keys.handle(
       String(event.key),
       event.press === true,
@@ -291,6 +297,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       },
       routeOf(event),
     );
+    RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      console.log("RNR_COST jsInput " + started + " " + Date.now());
   };
   if (router) {
     // The router sends every key through its keyEvent field, as KeyHandler does

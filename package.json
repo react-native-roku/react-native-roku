@@ -400,6 +400,7 @@
     "test:device-smoke": "node scripts/device-smoke.mjs",
     "lab:device": "node scripts/lab-device.mjs",
     "lab:dev": "node scripts/lab-dev.mjs",
+    "bench:host": "node scripts/bench-host.mjs",
     "test:host-performance": "node scripts/host-performance.mjs",
     "test:parity": "node scripts/qualify-core-ui.mjs",
     "scan:libraries": "node scripts/library-scan.mjs",

@@ -1,3 +1,4 @@
+declare const __RNR_PERF_TRACE__: boolean;
 import { createContext, version as reactVersion, type ReactNode } from "react";
 import Reconciler from "react-reconciler";
 import {
@@ -1154,12 +1155,24 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   getPublicInstance: (instance) =>
     instance.kind === "element" ? instance.handle : { nativeRef: null },
   prepareForCommit: () => {
+    RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      console.log("RNR_T react-commit-start " + Date.now());
     mutations = { structural: false, nodes: new Set(), edited: new Set(), removed: new Set() };
     return null;
   },
   resetAfterCommit(root) {
     const changes = mutations;
     mutations = undefined;
+    RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
+      console.log(
+        "RNR_T react-commit-end s=" +
+          !!changes?.structural +
+          " n=" +
+          (changes?.nodes.size ?? 0) +
+          " " +
+          Date.now(),
+      );
+    }
     // A commit that changed nothing (every update had the values its node had) has
     // nothing to lay out or write. The one before it, still in flight or failed, is left as it is.
     if (

@@ -258,7 +258,7 @@ test("both build paths write the same manifest entries, including the configured
       /^import \{ rokuSdkPipeline \} from "react-native-roku\/build\/project";$/m,
     );
     const body =
-      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(\) \} satisfies RokuConfig;\n$/.exec(
+      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(undefined, \{"experiments":\[\],"perfTrace":false\}\) \} satisfies RokuConfig;\n$/.exec(
         source,
       )?.[1];
     assert.ok(body, source);

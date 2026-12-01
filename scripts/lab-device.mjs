@@ -6,7 +6,7 @@
 //     pnpm lab:device --app=examples/tv-reference [--journey=open-back] [--trace] [--compare=PREVIOUS]
 //
 // Run with --help for every option; docs/dev-loop.md explains the loop.
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
@@ -17,7 +17,7 @@ import { createFocusReader } from "./lab/ecp.mjs";
 import { planJourneys, runJourneys, validateJourneys } from "./lab/journeys.mjs";
 import { buildReport, compareReports, renderText } from "./lab/report.mjs";
 import { captureTimedConsole } from "./lab/timedConsole.mjs";
-import { parseTraceLines, patchChannelZip, traceWindows } from "./lab/traceAdapter.mjs";
+import { parseTraceLines, verifyTracedZip, traceWindows } from "./lab/traceAdapter.mjs";
 
 export const labDefaults = { pollMs: 40, journeyTimeoutMs: 6000 };
 
@@ -69,22 +69,11 @@ export async function runLabDevice({
   mkdirSync(folder);
   const save = (name, content) => writeFileSync(join(folder, name), content, { flag: "wx" });
 
-  const built = zip ? describeBuild(resolve(zip), root) : await build(app, { profile, root, log });
-  let sideloadZip = built.zip,
-    traceHooks = null;
-  if (trace) {
-    sideloadZip = join(folder, "channel-traced.zip");
-    traceHooks = patchChannelZip(built.zip, sideloadZip, { workDirectory: folder });
-    log(
-      `note trace hooks applied: ${traceHooks.applied.join(", ")}${traceHooks.missing.length ? `; not found: ${traceHooks.missing.join(", ")}` : ""}`,
-    );
-  }
-  const buildInfo = {
-    ...built,
-    zip: undefined,
-    traced: trace,
-    ...(traceHooks ? { traceHooks } : {}),
-  };
+  const built = zip
+    ? describeBuild(resolve(zip), root)
+    : await build(app, { profile, root, log, trace });
+  if (trace) verifyTracedZip(built.zip);
+  const buildInfo = { ...built, zip: undefined, traced: trace };
   const options = { journeys: names, pollMs, trace, profile: built.profile };
   const startedAt = new Date().toISOString();
   if (dryRun) {
@@ -99,7 +88,7 @@ export async function runLabDevice({
   const session = createDeviceSession({
     host,
     password,
-    zip: sideloadZip,
+    zip: built.zip,
     rollback,
     report,
     log,
@@ -161,15 +150,7 @@ export async function runLabDevice({
       .reverse()
       .map((line) => /RNR_HOST_MEMORY (\{.*)$/.exec(line.text)?.[1])
       .find(Boolean);
-    let traceDocument = null;
-    if (trace) {
-      traceDocument = traceWindows(parseTraceLines(timed), marks);
-      traceDocument.hooks = traceHooks;
-      for (const name of traceHooks?.missing ?? [])
-        traceDocument.notes.push(
-          `hook "${name}" was not found in this build, so its numbers are missing`,
-        );
-    }
+    const traceDocument = trace ? traceWindows(parseTraceLines(timed), marks) : null;
     if (capture) save("console.json", JSON.stringify(capture, null, 2) + "\n");
     const finalReport = buildReport({
       app: { name: app.name, path: appPath, journeysFile: journeysFile ?? "journeys.json" },
@@ -199,7 +180,6 @@ export async function runLabDevice({
     const text = renderText(finalReport, comparison);
     save("report.json", JSON.stringify(finalReport, null, 2) + "\n");
     save("report.txt", text);
-    if (trace) rmSync(sideloadZip, { force: true });
     outcome = { report: finalReport, comparison, text, output: folder };
   }
   return outcome;
@@ -221,8 +201,8 @@ const usage = `Usage: ROKU_HOST=... ROKU_DEV_PASSWORD=... pnpm lab:device [optio
   --journeys=FILE        Journeys file (default <app>/journeys.json)
   --zip=PATH             Sideload this channel ZIP instead of building the app
   --profile=NAME         production (default) or development
-  --trace                Time commits and native passes per key by patching the built
-                         bundle (a temporary adapter; compare traced runs with traced runs)
+  --trace                Build with renderer tracing and record per-key costs.
+                         A supplied --zip must already have tracing enabled.
   --compare=PATH         A previous report.json (or its directory) to compare with
   --output=DIR           New directory for report.json, report.txt and console.json
                          (default .local/lab-device/<time>)

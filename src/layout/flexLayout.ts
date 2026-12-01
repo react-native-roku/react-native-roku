@@ -1,3 +1,4 @@
+declare const __RNR_PERF_TRACE__: boolean;
 import Yoga, { setMeasureFunc, type YogaNode } from "./yoga";
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -1042,6 +1043,9 @@ export class FlexLayoutTree {
         if (record.measuring && record.measured && !hidden.has(record) && hasMargin(record))
           this.invalidate(record);
     const solve = () => {
+      let started!: number;
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        started = Date.now();
       if (boundaries)
         for (const boundary of boundaries)
           // Old Yoga gives an absolute node its own size as the owner size.
@@ -1051,6 +1055,8 @@ export class FlexLayoutTree {
             Yoga.DIRECTION_LTR,
           );
       else this.root!.node.calculateLayout(viewport.width, viewport.height, Yoga.DIRECTION_LTR);
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        console.log("RNR_COST yoga " + started + " " + Date.now());
     };
     // Yoga 2 gives a line that aligns items by baseline the cross size of a
     // measuring pass that leaves the items' descent out, so a fresh tree can

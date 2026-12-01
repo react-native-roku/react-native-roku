@@ -40,6 +40,7 @@ export async function buildRokuMetroModules({
   entry,
   outfile,
   profile = "production",
+  perfTrace = process.env.RNR_PERF_TRACE === "1",
   configPath,
   configuration,
   workDirectory,
@@ -229,6 +230,7 @@ export async function buildRokuMetroModules({
     profile: compilation.name,
     metadata,
     maxModuleBytes,
+    perfTrace,
     ...(refresh
       ? { refresh: { sessionId: refresh.session.id, generation: refresh.generation }, refreshMap }
       : {}),
