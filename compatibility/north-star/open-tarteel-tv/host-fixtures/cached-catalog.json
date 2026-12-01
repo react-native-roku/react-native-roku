@@ -1,0 +1,54 @@
+{
+  "schema": "react-native-roku-host-storage/v1",
+  "description": "Two synthetic reciter records in the app’s documented 24-hour English catalog cache. This reaches the normal Home navigation with the host offline.",
+  "entries": [
+    {
+      "section": "preferences",
+      "key": "@open_tarteel_reciters_cache",
+      "json": {
+        "lang": "en",
+        "timestamp": {
+          "$mountTimeMs": true
+        },
+        "data": [
+          {
+            "id": "north-star-1",
+            "name": "Sample A",
+            "source": "mp3quran",
+            "moshaf": {
+              "id": 1,
+              "name": "Hafs",
+              "riwaya": "hafs-a-asim",
+              "server": "https://example.invalid/recitations/",
+              "surah_total": 1,
+              "playlist": [
+                {
+                  "surahId": "1",
+                  "link": "https://example.invalid/recitations/sample.mp3"
+                }
+              ]
+            }
+          },
+          {
+            "id": "north-star-2",
+            "name": "Sample B",
+            "source": "mp3quran",
+            "moshaf": {
+              "id": 2,
+              "name": "Hafs",
+              "riwaya": "hafs-a-asim",
+              "server": "https://example.invalid/recitations/",
+              "surah_total": 1,
+              "playlist": [
+                {
+                  "surahId": "1",
+                  "link": "https://example.invalid/recitations/sample.mp3"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

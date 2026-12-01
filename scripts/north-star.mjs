@@ -332,6 +332,22 @@ export async function main(argv = process.argv.slice(2)) {
     );
     return step === "help" ? 0 : 2;
   }
+  const journeyNames = argv
+    .filter((arg) => arg.startsWith("--journey="))
+    .map((arg) => arg.slice("--journey=".length));
+  if (
+    journeyNames.length &&
+    (step !== "journey" || !option("app", argv) || journeyNames.some((name) => !name))
+  )
+    throw Error("--journey needs one app and a named host journey");
+  const hostFixture = option("host-fixture", argv);
+  if (
+    hostFixture !== undefined &&
+    (!/^[a-z0-9-]+$/.test(hostFixture) ||
+      !["render", "journey"].includes(step) ||
+      !option("app", argv))
+  )
+    throw Error("--host-fixture needs one app, a render or journey, and a fixture name");
   const root = resolve(option("root", argv) ?? defaultAppsRoot());
   const minFree = Number(option("min-free-gib", argv) ?? 29);
   const only = option("app", argv);
@@ -357,6 +373,14 @@ export async function main(argv = process.argv.slice(2)) {
           const harness = join(appDirectory, ".roku", `north-star-host-${randomUUID()}.mjs`);
           const { readRokuConfig } = await import("../build/project.mjs");
           const config = readRokuConfig(appDirectory);
+          const hostStorage = hostFixture
+            ? JSON.parse(
+                readFileSync(
+                  join(dataDirectory, app.id, "host-fixtures", hostFixture + ".json"),
+                  "utf8",
+                ),
+              )
+            : undefined;
           const journeys =
             name === "journey"
               ? JSON.parse(readFileSync(join(dataDirectory, app.id, "journeys.json"), "utf8"))
@@ -365,6 +389,8 @@ export async function main(argv = process.argv.slice(2)) {
           try {
             await buildRenderHarness(appDirectory, harness, {
               config: {
+                ...(journeyNames.length ? { journeyNames } : {}),
+                ...(hostStorage ? { hostStorage } : {}),
                 viewport: config.viewport,
                 fonts: config.fonts,
                 labFocus: config.labFocus,
@@ -379,7 +405,14 @@ export async function main(argv = process.argv.slice(2)) {
           } finally {
             rmSync(harness, { force: true });
           }
-          console.log(JSON.stringify({ app: app.id, commit: app.commit, render: result }));
+          console.log(
+            JSON.stringify({
+              app: app.id,
+              commit: app.commit,
+              ...(hostFixture ? { hostFixture } : {}),
+              render: result,
+            }),
+          );
           if (
             result.status !== "ok" ||
             result.rejections > 0 ||

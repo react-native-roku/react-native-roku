@@ -101,7 +101,7 @@ const fakeTextRaster = {
   },
   dispose() {},
 };
-const sections = new Map();
+const sections = scenario?.storage ?? new Map();
 const section = (name) => {
   let values = sections.get(name);
   if (!values) sections.set(name, (values = new Map()));

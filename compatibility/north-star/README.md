@@ -45,3 +45,16 @@ Set `labFocus` in the app's Roku config to observe semantic selectors. The
 react-tv-space-navigation to its public focusable view. Use the last mode when
 inactive roots keep their own selected item. Omitting the setting preserves
 the default native-ID device reader.
+
+For a journey that needs previously cached data, add a host storage fixture in
+`<id>/host-fixtures/<name>.json` and pass `--host-fixture=<name>` to a single
+app's `render` or `journey` command. The output names the fixture. The default
+starts with empty storage. A fixture lists the device-service section and key
+for each stored value. Use `value` for a raw string or `json` for serialized
+application data. Inside JSON, `{"$mountTimeMs":true}` records the mount time
+for a freshness timestamp. The fixture applies only to that host process.
+
+Use `--journey=<name>` with a single app to replay a named journey. Repeat the
+option to select several. For TomoTV's first launch, run
+`pnpm north-star journey --app=tomotv --journey=welcome-add-account`.
+Its Home journeys require a separately authenticated demo profile.
