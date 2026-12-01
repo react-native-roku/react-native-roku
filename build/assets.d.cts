@@ -5,6 +5,8 @@ export interface RokuImageAssetsOptions {
   generatedDirectory: string;
   /** Target raster density. The current logical-pixel host defaults to 1. */
   scale?: number;
+  /** Limit the longest packaged edge; authored dimensions are preserved. */
+  maxImageDimension?: number;
   /** Clear owned metadata before a new build. Physical assets remain reusable. */
   reset?: boolean;
 }

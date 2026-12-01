@@ -341,3 +341,41 @@ test("esbuild resolves the original embedded value to its packaged Poster and re
     rmSync(generatedDirectory, { recursive: true, force: true });
   }
 });
+
+test("caps only stored pixels in both asset paths and preserves logical dimensions", async () => {
+  const generatedDirectory = mkdtempSync(resolve(tmpdir(), "roku-downscale-"));
+  try {
+    const options = { root, generatedDirectory, maxImageDimension: 32 };
+    const compiler = createRokuImageAssets(options);
+    const input = await image(160, 80, "red", "webp");
+    const uri = await compiler.packageImage(input, "cover.webp", "webp");
+    assert.equal(uri.width, 160);
+    assert.equal(uri.height, 80);
+    const meta = await sharp(
+      resolve(generatedDirectory, "assets", uri.uri.split("/").at(-1)),
+    ).metadata();
+    assert.equal(meta.width, 32);
+    assert.equal(meta.height, 16);
+    const original = resolve(generatedDirectory, "cover.webp");
+    writeFileSync(original, input);
+    const metro = await packageRokuMetroAsset(
+      { type: "webp", name: "cover", files: [original], scales: [1], width: 160, height: 80 },
+      options,
+    );
+    assert.deepEqual(metro.rokuSource, uri);
+    const small = await image(12, 4, "blue");
+    const prepared = await compiler.packageImage(small, "small.png", "png");
+    assert.equal(
+      readFileSync(resolve(generatedDirectory, "assets", prepared.uri.split("/").at(-1))).equals(
+        small,
+      ),
+      true,
+    );
+    assert.throws(
+      () => createRokuImageAssets({ ...options, maxImageDimension: -1 }),
+      /positive integer/,
+    );
+  } finally {
+    rmSync(generatedDirectory, { recursive: true, force: true });
+  }
+});

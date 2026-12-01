@@ -30,7 +30,18 @@ function settings(options) {
   const root = resolve(options.root ?? process.cwd());
   const scale = options.scale ?? 1;
   if (!(Number.isFinite(scale) && scale > 0)) throw Error("Roku image scale must be positive");
-  return { root, generatedDirectory: resolve(root, options.generatedDirectory), scale };
+  const maxImageDimension = options.maxImageDimension;
+  if (
+    maxImageDimension !== undefined &&
+    (!Number.isSafeInteger(maxImageDimension) || maxImageDimension < 1)
+  )
+    throw Error("maxImageDimension must be a positive integer");
+  return {
+    root,
+    generatedDirectory: resolve(root, options.generatedDirectory),
+    scale,
+    maxImageDimension,
+  };
 }
 function recordImage(generatedDirectory, record) {
   write(
@@ -45,7 +56,7 @@ function recordImage(generatedDirectory, record) {
 
 /** Shared raster preparation for esbuild, Metro workers and cache-hit builds. */
 exports.createRokuImageAssets = function createRokuImageAssets(options) {
-  const { root, generatedDirectory, scale } = settings(options);
+  const { root, generatedDirectory, scale, maxImageDimension } = settings(options);
   let sharp;
   const metadataDirectory = resolve(generatedDirectory, "asset-metadata");
   if (options.reset) rmSync(metadataDirectory, { recursive: true, force: true });
@@ -61,12 +72,25 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     const originalMetadata = await rasterTool()(content).metadata();
     if ((originalMetadata.pages ?? 1) !== 1)
       throw Error(`Roku raster needs a single static image: ${source}`);
-    const raster = extension === "webp" ? await rasterTool()(content).png().toBuffer() : content;
+    const { width, height } = originalMetadata;
+    if (!(width > 0 && height > 0)) throw Error(`Roku raster needs dimensions: ${source}`);
+    const resize = maxImageDimension !== undefined && Math.max(width, height) > maxImageDimension;
+    let raster = content;
+    if (resize || extension === "webp") {
+      let pipeline = rasterTool()(content);
+      if (resize)
+        pipeline = pipeline.resize({
+          width: maxImageDimension,
+          height: maxImageDimension,
+          fit: "inside",
+          withoutEnlargement: true,
+        });
+      if (extension === "webp") pipeline = pipeline.png();
+      raster = await pipeline.toBuffer();
+    }
     const suffix = extension === "webp" ? "png" : extension === "jpeg" ? "jpg" : extension;
     const name = `asset-${sha(raster).slice(0, 24)}.${suffix}`;
-    const { width, height, pages } = await rasterTool()(raster).metadata();
-    if (!(width > 0 && height > 0) || (pages ?? 1) !== 1)
-      throw Error(`Roku raster needs a single static image with dimensions: ${source}`);
+    // Source dimensions belong to RN layout, even when the channel stores fewer pixels.
     const output = resolve(generatedDirectory, "assets", name);
     if (!existsSync(output) || !readFileSync(output).equals(raster)) write(output, raster);
     recordImage(generatedDirectory, { name, source, width, height });
@@ -186,6 +210,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
         root,
         generatedDirectory,
         scale,
+        maxImageDimension,
       });
       if (
         descriptor.rokuSource &&
@@ -199,7 +224,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     const registry = resolve(generatedDirectory, "image-asset-registry.mjs");
     write(
       plugin,
-      `module.exports=data=>require(${JSON.stringify(__filename)}).packageRokuMetroAsset(data,${JSON.stringify({ root, generatedDirectory, scale })});\n`,
+      `module.exports=data=>require(${JSON.stringify(__filename)}).packageRokuMetroAsset(data,${JSON.stringify({ root, generatedDirectory, scale, maxImageDimension })});\n`,
     );
     write(
       registry,

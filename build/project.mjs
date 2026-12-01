@@ -69,6 +69,7 @@ export const rokuConfigKeys = Object.freeze([
   "background",
   "fonts",
   "viewport",
+  "maxImageDimension",
   "version",
   "dev",
   "device",
@@ -263,6 +264,11 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "launchCompleteBeacon" must be a boolean (true or false); got ${show(value.launchCompleteBeacon)}.`,
     );
+  if (
+    value.maxImageDimension !== undefined &&
+    (!Number.isSafeInteger(value.maxImageDimension) || value.maxImageDimension < 1)
+  )
+    throw Error(`${path}: maxImageDimension must be a positive integer.`);
   if (value.focusEngine !== undefined && typeof value.focusEngine !== "boolean")
     throw new RokuUserError(
       `${path}: "focusEngine" must be a boolean (true or false); got ${show(value.focusEngine)}.`,
@@ -530,7 +536,11 @@ export async function prepareRokuProject(
   if (refresh && (config.bundler !== "metro" || !compilation.development))
     throw Error("Fast Refresh requires the development Metro frontend");
   const imageDirectory = refresh ? resolve(refresh.session.directory, "images") : generated;
-  const images = createRokuImageAssets({ root, generatedDirectory: imageDirectory, reset: true });
+  const imageAssets = {
+    generatedDirectory: imageDirectory,
+    maxImageDimension: config.maxImageDimension,
+  };
+  const images = createRokuImageAssets({ root, ...imageAssets, reset: true });
   let imageMetafile;
   let refreshGraph;
   const frontendWarnings = [];
@@ -573,7 +583,7 @@ export async function prepareRokuProject(
         workDirectory: refresh
           ? resolve(refresh.session.directory, "metro")
           : resolve(outputDirectory, "metro"),
-        imageAssets: { generatedDirectory: imageDirectory },
+        imageAssets,
         refresh,
         routerNavigation,
       });
