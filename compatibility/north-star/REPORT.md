@@ -15,10 +15,10 @@ went through the lab (`pnpm lab:device`, focus-checked key presses only).
 
 The host mounted the production frontend from each pinned upstream app with
 external network access disabled. It dispatched remote key-down and key-up and
-checked the resulting focus before advancing. Font metrics are approximate. All eight pinned applications built SDK ZIPs and
-rendered on the host. Seven passed a journey with empty storage. Open Tarteel
-passed with its catalog cache seeded, bringing the total to eight. All eight
-source trees retained their original tracked files.
+checked the resulting focus before advancing. Font metrics are approximate. All nine pinned applications built SDK ZIPs and
+rendered on the host. Eight passed a journey with empty storage. Open Tarteel
+passed with its catalog cache seeded. All nine source trees retained their
+original tracked files.
 
 On the same three pinned apps, `4c771f0` passed a host journey for one app,
 TomoTV. Amazon Multi-TV rendered, but its first focus was `:rp1:` instead of Home. Hoppix threw
@@ -26,16 +26,26 @@ while accessing `window`. All three now pass an observed host focus journey.
 The earlier SDK check stopped on `RoundedBorder` for all three, so the baseline
 host replay used the production frontends emitted before that package step.
 
-| App              | SDK ZIP runtime | Fresh host  | Focus-checked host result                                                                                                                        |
-| ---------------- | --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| TomoTV           | `a1d1bc9`       | 50 nodes    | Empty account picker. Demo → Add Account → server form → Back → Add Account → Demo passed. The authenticated Home start was unavailable.         |
-| Amazon Multi-TV  | `a1d1bc9`       | 72 nodes    | Down moved from Home to Explore in the initial drawer. Up returned to Home.                                                                      |
-| Hoppix TV        | `1799b28`       | 1,055 nodes | Right changed the active spatial card and Left restored the original identity.                                                                   |
-| Marquee          | `a1d1bc9`       | 198 nodes   | Opening Harbor Lights reached its detail action. Back restored the original poster.                                                              |
-| WeatherTV        | `a1d1bc9`       | 221 nodes   | Opening Big Buck Bunny reached its named Play action. Back restored its movie card.                                                              |
-| tvOS Search Demo | `a1d1bc9`       | 152 nodes   | Down moved from Poster to Portrait. Up returned to Poster.                                                                                       |
-| Tic Tac Toe      | `298acfb`       | 27 nodes    | Right moved from You to AI. Left returned to You.                                                                                                |
-| Open Tarteel TV  | `bdddaac`       | 46 nodes    | Fresh offline startup waited for the remote catalog. With two cached reciters, Right moved from Sample A to Sample B. Left returned to Sample A. |
+| App              | SDK ZIP runtime | Fresh host               | Focus-checked host result                                                                                                                        |
+| ---------------- | --------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| TomoTV           | `a1d1bc9`       | 50 nodes                 | Empty account picker. Demo → Add Account → server form → Back → Add Account → Demo passed. The authenticated Home start was unavailable.         |
+| Amazon Multi-TV  | `a1d1bc9`       | 72 nodes                 | Down moved from Home to Explore in the initial drawer. Up returned to Home.                                                                      |
+| Hoppix TV        | `1799b28`       | 1,055 nodes              | Right changed the active spatial card and Left restored the original identity.                                                                   |
+| Marquee          | `a1d1bc9`       | 198 nodes                | Opening Harbor Lights reached its detail action. Back restored the original poster.                                                              |
+| WeatherTV        | `a1d1bc9`       | 221 nodes                | Opening Big Buck Bunny reached its named Play action. Back restored its movie card.                                                              |
+| tvOS Search Demo | `a1d1bc9`       | 152 nodes                | Down moved from Poster to Portrait. Up returned to Poster.                                                                                       |
+| Tic Tac Toe      | `298acfb`       | 27 nodes                 | Right moved from You to AI. Left returned to You.                                                                                                |
+| Open Tarteel TV  | `bdddaac`       | 46 nodes                 | Fresh offline startup waited for the remote catalog. With two cached reciters, Right moved from Sample A to Sample B. Left returned to Sample A. |
+| FreePlay         | `3782fbd`       | 12 nodes at first render | Right moved from SignPresenter to Lessons.church. Left opened the sidebar and focused Settings.                                                  |
+
+FreePlay’s production ZIP `8820e120046c` built from its original
+MIT-licensed source, with only the Roku configuration added. The configured
+`dotenvImports` list declares the public `API_BASE` name used by the app’s
+Babel configuration. The host loaded its bundled catalog from empty storage.
+The first proposed journey expected Left to return to the first provider.
+The upstream navigation wrapper opens the sidebar on Left. The verified journey
+requires the exact identities of both provider cards and the Settings control.
+The host reported one animation fallback warning and no unhandled rejections.
 
 TomoTV also mounted 152 nodes with two cached library cards in a synthetic
 account. All five catalog-folder checks passed, including opening one folder
