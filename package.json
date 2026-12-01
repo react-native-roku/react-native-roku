@@ -222,6 +222,30 @@
       "types": "./dist/types/media/expoVideo.d.ts",
       "default": "./src/media/expoVideo.ts"
     },
+    "./expo-modules-core": {
+      "types": "./dist/types/services/expoModulesCore.d.ts",
+      "default": "./src/services/expoModulesCore.ts"
+    },
+    "./expo-devtools": {
+      "types": "./dist/types/services/expoDevtools.d.ts",
+      "default": "./src/services/expoDevtools.ts"
+    },
+    "./expo-install-global": {
+      "types": "./dist/types/services/expoInstallGlobal.d.ts",
+      "default": "./src/services/expoInstallGlobal.ts"
+    },
+    "./expo-router-global-state": {
+      "types": "./dist/types/navigation/expoRouterGlobalState.d.ts",
+      "default": "./src/navigation/expoRouterGlobalState.ts"
+    },
+    "./get-random-values": {
+      "types": "./dist/types/services/getRandomValues.d.ts",
+      "default": "./src/services/getRandomValues.ts"
+    },
+    "./mmkv": {
+      "types": "./dist/types/services/mmkv.d.ts",
+      "default": "./src/services/mmkv.ts"
+    },
     "./expo-constants": {
       "types": "./dist/types/services/expoConstants.d.ts",
       "default": "./src/services/expoConstants.ts"
@@ -308,7 +332,8 @@
     "./build/assets": "./build/assets.cjs"
   },
   "sideEffects": [
-    "./src/services/intlEnglish.ts"
+    "./src/services/intlEnglish.ts",
+    "./src/services/getRandomValues.ts"
   ],
   "scripts": {
     "test": "node scripts/checked-commands.mjs tests",

@@ -22,9 +22,10 @@ function fixture(t, files) {
 
 test("names bundled packages with Android or iOS code, their importer and a Roku alternative", (t) => {
   const root = fixture(t, {
-    "node_modules/react-native-mmkv/package.json": '{"name":"react-native-mmkv"}',
-    "node_modules/react-native-mmkv/android/build.gradle": "",
-    "node_modules/react-native-mmkv/dist/index.js": "",
+    "node_modules/react-native-encrypted-storage/package.json":
+      '{"name":"react-native-encrypted-storage"}',
+    "node_modules/react-native-encrypted-storage/android/build.gradle": "",
+    "node_modules/react-native-encrypted-storage/dist/index.js": "",
     "node_modules/@scope/codegen/package.json": '{"name":"@scope/codegen","codegenConfig":{}}',
     "node_modules/@scope/codegen/index.js": "",
     "node_modules/pods/package.json": '{"name":"pods"}',
@@ -41,7 +42,7 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
       "src/App.tsx": {
         imports: [
           { path: "node_modules/plain/index.js" },
-          { path: "node_modules/react-native-mmkv/dist/index.js" },
+          { path: "node_modules/react-native-encrypted-storage/dist/index.js" },
         ],
       },
       "node_modules/plain/index.js": {
@@ -53,7 +54,7 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
         inputs: {
           "src/App.tsx": { bytesInOutput: 40 },
           "node_modules/plain/index.js": { bytesInOutput: 10 },
-          "node_modules/react-native-mmkv/dist/index.js": { bytesInOutput: 10 },
+          "node_modules/react-native-encrypted-storage/dist/index.js": { bytesInOutput: 10 },
           "node_modules/@scope/codegen/index.js": { bytesInOutput: 10 },
           // Left out by tree shaking, so it never runs.
           "node_modules/pods/index.js": { bytesInOutput: 0 },
@@ -67,14 +68,14 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
   assert.deepEqual(found, [
     { name: "@scope/codegen" },
     {
-      name: "react-native-mmkv",
+      name: "react-native-encrypted-storage",
       importer: "src/App.tsx",
-      alternative: "@react-native-async-storage/async-storage, which Roku stores in the registry",
+      alternative: "expo-secure-store",
     },
   ]);
   assert.match(
     nativeLibraryWarning(found[1]),
-    /^react-native-mmkv \(imported by src\/App\.tsx\) contains Android or iOS code, which Roku cannot load\. .*C03_NATIVE_COMPONENT.* On Roku use @react-native-async-storage\/async-storage, which Roku stores in the registry, for example in a \.roku\.tsx file/,
+    /^react-native-encrypted-storage \(imported by src\/App\.tsx\) contains Android or iOS code, which Roku cannot load\. .*C03_NATIVE_COMPONENT.* On Roku use expo-secure-store, for example in a \.roku\.tsx file/,
   );
   assert.match(
     nativeLibraryWarning(found[0]),

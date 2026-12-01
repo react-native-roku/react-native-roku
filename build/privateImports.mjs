@@ -20,6 +20,18 @@ const adapters = Object.freeze({
   "react-native/Libraries/Utilities/Platform": "Platform.ts",
   "react-native/Libraries/Components/View/ViewNativeComponent": "ViewNativeComponent.ts",
   "react-native/Libraries/Text/TextNativeComponent": "TextNativeComponent.ts",
+  "react-native/Libraries/Utilities/binaryToBase64": "binaryToBase64.ts",
+  "react-native/Libraries/NativeComponent/NativeComponentRegistry": "NativeComponentRegistry.ts",
+  "react-native/Libraries/NativeComponent/ViewConfigIgnore": "ViewConfigIgnore.ts",
+  "react-native/Libraries/vendor/emitter/EventEmitter": "EventEmitter.ts",
+  "react-native/Libraries/Core/ExceptionsManager": "ExceptionsManager.ts",
+  "react-native/Libraries/Core/Devtools/parseErrorStack": "parseErrorStack.ts",
+  "react-native/Libraries/Core/Devtools/symbolicateStackTrace": "symbolicateStackTrace.ts",
+  "react-native/Libraries/Core/Devtools/getDevServer": "getDevServer.ts",
+  "react-native/Libraries/BatchedBridge/BatchedBridge": "BatchedBridge.ts",
+  "react-native/Libraries/Promise": "Promise.ts",
+  "react-native/Libraries/Utilities/PolyfillFunctions": "PolyfillFunctions.ts",
+  "react-native/package.json": "reactNativePackage.ts",
 });
 
 export const privateImportAdapters = adapters;

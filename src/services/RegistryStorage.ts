@@ -1,6 +1,8 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
-import type { DeviceStorage } from "./DeviceServices";
+import type { DeviceStorage, DeviceStorageSync } from "./DeviceServices";
 export interface RegistrySectionPort {
+  /** The keys of the section; the Roku SDK's `getKeyList`. */
+  getKeyList?(): string[];
   read(key: string): string | null;
   write(key: string, value: string): boolean;
   delete(key: string): boolean;
@@ -23,6 +25,48 @@ export class RegistryStorage implements DeviceStorage {
     private readonly secrets?: SecretCodec,
     private readonly prefix = "react-native-roku",
   ) {}
+  private flushing: Promise<void> | undefined;
+  /** Synchronous reads and writes of plain sections. One flush covers every write made before it starts. */
+  readonly sync: DeviceStorageSync = {
+    keys: (section) => {
+      const port = this.syncSection(section);
+      if (!port.getKeyList)
+        throw new RokuHostError(
+          "C21_STORAGE_HOST",
+          "The registry cannot list the keys of a section",
+        );
+      return port.getKeyList();
+    },
+    read: (section, key) => {
+      const port = this.syncSection(section);
+      return port.exists(key) ? port.read(key) : null;
+    },
+    write: (section, key, value) => {
+      const port = this.syncSection(section);
+      if (value === null ? port.exists(key) && !port.delete(key) : !port.write(key, value))
+        throw new RokuHostError("C21_STORAGE_WRITE", "The native registry refused the write");
+      this.flushing ??= this.enqueue(async () => {
+        // Writes made until now are in the registry; later ones start a new flush.
+        this.flushing = undefined;
+        if (!(await this.registry.flush()))
+          throw new RokuHostError(
+            "C21_STORAGE_FLUSH",
+            "The native registry did not confirm persistence",
+          );
+      });
+      return this.flushing;
+    },
+  };
+  private syncSection(section: string): RegistrySectionPort {
+    if (section === "secure")
+      throw new RokuHostError(
+        "C21_SECRET_STORAGE",
+        "Credentials are encrypted asynchronously; there is no synchronous secure storage",
+      );
+    if (this.failed)
+      throw new RokuHostError("C21_STORAGE_RECOVERY", "Persistent storage awaits app recovery");
+    return this.section(section);
+  }
   read(section: string, key: string): Promise<string | null> {
     return this.enqueue(async () => {
       const port = this.section(section);

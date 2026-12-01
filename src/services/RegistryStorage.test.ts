@@ -156,3 +156,41 @@ describe("durable Roku device storage", () => {
     expect(() => fromHex("gg")).toThrow(/encoding/);
   });
 });
+
+describe("synchronous registry access", () => {
+  it("reads and writes plain sections at once, and confirms durability with one flush", async () => {
+    const registry = new (class extends Registry {
+      override create(section: string): RegistrySectionPort {
+        return {
+          ...super.create(section),
+          getKeyList: () =>
+            [...this.buffered.keys()]
+              .filter((name) => name.startsWith(section + "/"))
+              .map((name) => name.slice(section.length + 1)),
+        };
+      }
+    })();
+    const service = new RegistryStorage(registry);
+    const first = service.sync.write("plain", "a", "1");
+    const second = service.sync.write("plain", "b", "2");
+    expect(service.sync.read("plain", "a")).toBe("1");
+    expect(service.sync.keys("plain").sort()).toEqual(["a", "b"]);
+    expect(registry.durable.size).toBe(0);
+    await Promise.all([first, second]);
+    expect(registry.durable.size).toBe(2);
+    expect(registry.flushes).toBe(1);
+    await service.sync.write("plain", "a", null);
+    expect(service.sync.read("plain", "a")).toBeNull();
+    // The asynchronous path sees the same data.
+    expect(await service.read("plain", "b")).toBe("2");
+  });
+
+  it("refuses credentials, reports a failed flush, and listing needs a registry that can list", async () => {
+    const registry = new Registry();
+    const service = new RegistryStorage(registry);
+    expect(() => service.sync.read("secure", "token")).toThrow(/C21_SECRET_STORAGE/);
+    expect(() => service.sync.keys("plain")).toThrow(/C21_STORAGE_HOST/);
+    registry.outcomes.push(false);
+    await expect(service.sync.write("plain", "a", "1")).rejects.toThrow(/C21_STORAGE_FLUSH/);
+  });
+});

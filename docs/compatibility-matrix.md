@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 82 partial, 15 no-op, 3 unsupported)
-- [Libraries](#libraries): 40
+- [Libraries](#libraries): 47
 
 ## React Native exports
 
@@ -831,12 +831,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo` 58.1.0
 
-- Status: **partly unavailable** (5 partial, 2 unsupported)
+- Status: **works, with limits** (28 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded adapter contract: registerRootComponent, useEvent, useEventListener and a JavaScript EventEmitter; Expo native modules do not exist and requireNativeModule throws.
-- Tests: [expoVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/expoVideo.test.ts), [SceneGraphVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/SceneGraphVideo.test.ts)
-- Partial APIs (5): `EventEmitter`, `isRunningInExpoGo`, `registerRootComponent`, `useEvent`, `useEventListener`
-- Unsupported APIs (2): `requireNativeModule`, `requireOptionalNativeModule`. Using one throws an error that says what to use on Roku.
+- Bounded adapter contract: registerRootComponent, useEvent, useEventListener, EventEmitter and everything expo-modules-core exports. Expo native modules do not exist on Roku: requireNativeModule gives the module's answer for a platform without the feature (see expo-modules-core), requireNativeView draws its children.
+- Tests: [expoVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/expoVideo.test.ts), [SceneGraphVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/SceneGraphVideo.test.ts), [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
+- Partial APIs (28): `CodedError`, `EventEmitter`, `LegacyEventEmitter`, `NativeModule`, `NativeModulesProxy`, `PermissionStatus`, `Platform`, `SharedObject`, `SharedRef`, `UnavailabilityError`, `createPermissionHook`, `createSnapshotFriendlyRef`, `disableErrorHandling`, `getExpoGoProjectConfig`, `installOnUIRuntime`, `isRunningInExpoGo`, `registerRootComponent`, `registerWebModule`, `reloadAppAsync`, `requireNativeModule`, `requireNativeView`, `requireNativeViewManager`, `requireOptionalNativeModule`, `useEvent`, `useEventListener`, `useReleasingSharedObject`, `useReleasingSharedObjectWithLifecycle`, `uuid`
 
 ### `expo-application` 58.1.2
 
@@ -858,11 +857,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-constants` 57.0.20
 
-- Status: **works, with limits** (1 partial)
+- Status: **works, with limits** (3 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [webRuntime.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/webRuntime.test.ts)
-- Partial APIs (1): `default`
+- Partial APIs (3): `AppOwnership`, `ExecutionEnvironment`, `default`
 
 ### `expo-crypto` 57.0.3
 
@@ -934,6 +933,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Supported APIs (2): `CalendarIdentifier`, `Weekday`
 - Partial APIs (4): `getCalendars`, `getLocales`, `useCalendars`, `useLocales`
 
+### `expo-modules-core` 58.2.0
+
+- Status: **works, with limits** (24 partial)
+- On a Roku: pending; host tests only.
+- Bounded adapter contract: the JavaScript half of Expo's native module system. requireNativeModule gives the module's answer for a platform without the feature (see docs/compatibility.md), requireNativeView draws its children, and requireOptionalNativeModule is null except for modules react-native-roku answers.
+- Tests: [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
+- Partial APIs (24): `CodedError`, `EventEmitter`, `LegacyEventEmitter`, `NativeModule`, `NativeModulesProxy`, `PermissionStatus`, `Platform`, `SharedObject`, `SharedRef`, `UnavailabilityError`, `createPermissionHook`, `createSnapshotFriendlyRef`, `disableErrorHandling`, `getExpoGoProjectConfig`, `installOnUIRuntime`, `registerWebModule`, `reloadAppAsync`, `requireNativeModule`, `requireNativeView`, `requireNativeViewManager`, `requireOptionalNativeModule`, `useReleasingSharedObject`, `useReleasingSharedObjectWithLifecycle`, `uuid`
+
 ### `expo-router` 57.0.12
 
 - Status: **works, with limits** (2 supported, 18 partial)
@@ -954,6 +961,22 @@ General limits of the React Native adapter: React Native host subset; native foc
   - `useNavigation`: navigate, push, replace, goBack, canGoBack, setOptions, setParams, isFocused, jumpTo, addListener (focus and blur), getParent, getState and dispatch for GO_BACK, POP and POP_TO_TOP. Other React Navigation actions throw C09_NAVIGATION_ACTION.
   - `useRootNavigation`: Alias of useRootNavigationState.
   - `useRootNavigationState`: Reports the focused route's key only.
+
+### `expo-router/build/global-state/getRouteInfoFromState` 57.0.12
+
+- Status: **works, with limits** (2 partial)
+- On a Roku: pending; host tests only.
+- Names the route from a React Navigation state; only @sentry/react-native reads it, and it reads it only after finding useNavigationContainerRef, which this router does not export.
+- Tests: [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
+- Partial APIs (2): `getRouteInfoFromState`, `internalNavigationEvents`
+
+### `expo-router/build/global-state/internalNavigationEvents` 57.0.12
+
+- Status: **works, with limits** (2 partial)
+- On a Roku: pending; host tests only.
+- An event bus that never emits: this router dispatches no actions through Expo Router's bus.
+- Tests: [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
+- Partial APIs (2): `getRouteInfoFromState`, `internalNavigationEvents`
 
 ### `expo-secure-store` 57.0.4
 
@@ -998,6 +1021,22 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Partial APIs (5): `coolDownAsync`, `dismissBrowser`, `getCustomTabsSupportingBrowsersAsync`, `mayInitWithUrlAsync`, `warmUpAsync`
 - Unsupported APIs (2): `openAuthSessionAsync`, `openBrowserAsync`. Using one throws an error that says what to use on Roku.
 
+### `expo/devtools` 58.1.0
+
+- Status: **works, with limits** (7 partial)
+- On a Roku: pending; host tests only.
+- The dev tools plugin client is never connected: messages are dropped and listeners never called.
+- Tests: [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
+- Partial APIs (7): `DevToolsPluginClient`, `cleanupDevToolsPluginInstances`, `getDevToolsPluginClientAsync`, `setEnableLogging`, `unstable_createDevToolsPluginClient`, `unstable_getConnectionInfo`, `useDevToolsPluginClient`
+
+### `expo/internal/install-global` 58.1.0
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- Defines a lazy global; nothing else.
+- Tests: [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
+- Partial APIs (1): `installGlobal`
+
 ### `react-native-device-info` 15.0.2
 
 - Status: **partly unavailable** (27 partial, 103 unsupported)
@@ -1032,6 +1071,14 @@ General limits of the React Native adapter: React Native host subset; native foc
   - `PinchGestureHandler`: Renders its child; touch gestures never fire on a TV remote.
   - `RotationGestureHandler`: Renders its child; touch gestures never fire on a TV remote.
   - `TapGestureHandler`: Renders its child; touch gestures never fire on a TV remote.
+
+### `react-native-get-random-values` 2.1.0
+
+- Status: **works, with limits** (2 partial)
+- On a Roku: pending; host tests only.
+- Importing installs crypto.getRandomValues and crypto.randomUUID from the device's secure random bytes (OpenSSL RAND_bytes on the device) and never falls back to Math.random.
+- Tests: [getRandomValues.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/getRandomValues.test.ts)
+- Partial APIs (2): `getRandomValues`, `randomUUID`
 
 ### `react-native-google-cast` 4.9.1
 
@@ -1069,6 +1116,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Supported APIs (3): `MAP_TYPES`, `PROVIDER_DEFAULT`, `PROVIDER_GOOGLE`
 - Partial APIs (1): `AnimatedRegion`
 - Unsupported APIs (27): `Animated`, `Callout`, `CalloutSubview`, `Circle`, `Geojson`, `Heatmap`, `LocalTile`, `MapCallout`, `MapCalloutSubview`, `MapCircle`, `MapHeatmap`, `MapLocalTile`, `MapMarker`, `MapOverlay`, `MapPolygon`, `MapPolyline`, `MapUrlTile`, `MapWMSTile`, `Marker`, `MarkerAnimated`, `Overlay`, `OverlayAnimated`, `Polygon`, `Polyline`, `UrlTile`, `WMSTile`, `default`. Using one throws an error that says what to use on Roku.
+
+### `react-native-mmkv` 4.3.2
+
+- Status: **works, with limits** (13 partial)
+- On a Roku: pending; host tests only.
+- Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and encryptionKey is accepted but values are plain text. Version 3's MMKV class and version 4's createMMKV both work.
+- Tests: [mmkv.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/mmkv.test.ts), [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
+- Partial APIs (13): `MMKV`, `createMMKV`, `deleteMMKV`, `existsMMKV`, `resetMMKVForTests`, `useMMKV`, `useMMKVBoolean`, `useMMKVBuffer`, `useMMKVKeys`, `useMMKVListener`, `useMMKVNumber`, `useMMKVObject`, `useMMKVString`
 
 ### `react-native-pager-view` 10.0.3
 

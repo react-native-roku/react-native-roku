@@ -499,6 +499,18 @@
     "react-native-pager-view-subset": {
       "tests": ["src/react-native/pagerView.test.ts"],
       "scope": "Draws the current page only; initialPage, setPage and setPageWithoutAnimation change it at once and report onPageSelected; no touch paging, scroll offsets or overdrag."
+    },
+    "expo-modules-core-subset": {
+      "tests": ["src/services/expoModulesCore.test.ts"],
+      "scope": "Errors, Platform, uuid v4 and v5, events, shared objects and their release, permission hooks, requireNativeModule answers for each supported Expo module, requireNativeView drawing children, web module registration, dev tools client, lazy globals and route naming."
+    },
+    "react-native-get-random-values-subset": {
+      "tests": ["src/services/getRandomValues.test.ts"],
+      "scope": "crypto.getRandomValues fills integer arrays from the device's secure random bytes, rejects other arrays and over 65536 bytes, keeps a host's own function, and throws without a host."
+    },
+    "react-native-mmkv-subset": {
+      "tests": ["src/services/mmkv.test.ts", "src/services/RegistryStorage.test.ts"],
+      "scope": "Typed get/set/remove/clearAll/getAllKeys, persistence across restart, instance isolation, listeners and hooks, refused and failed writes throw, read-only instances, encryptionKey accepted as plain text."
     }
   },
   "modules": {
@@ -1382,8 +1394,8 @@
         "PlatformColor": {
           "members": [],
           "props": [
-            "__@iterator@212",
-            "__@unscopables@518",
+            "__@iterator@213",
+            "__@unscopables@519",
             "at",
             "concat",
             "copyWithin",
@@ -4316,12 +4328,30 @@
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
+        "AppOwnership": {
+          "members": ["Expo"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "default": {
-          "members": ["appOwnership", "expoConfig", "nativeAppVersion", "nativeBuildVersion"],
+          "members": [
+            "appOwnership",
+            "executionEnvironment",
+            "expoConfig",
+            "nativeAppVersion",
+            "nativeBuildVersion"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"]
+        },
+        "ExecutionEnvironment": {
+          "members": ["Bare", "Standalone", "StoreClient"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     },
@@ -8235,13 +8265,37 @@
       "adapter": "react-native-roku/expo",
       "source": "src/services/expoCore.ts",
       "version": "58.1.0",
-      "limitations": "Bounded adapter contract: registerRootComponent, useEvent, useEventListener and a JavaScript EventEmitter; Expo native modules do not exist and requireNativeModule throws.",
-      "contracts": ["expo-video-subset"],
+      "limitations": "Bounded adapter contract: registerRootComponent, useEvent, useEventListener, EventEmitter and everything expo-modules-core exports. Expo native modules do not exist on Roku: requireNativeModule gives the module's answer for a platform without the feature (see expo-modules-core), requireNativeView draws its children.",
+      "contracts": ["expo-video-subset", "expo-modules-core-subset"],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
+        "CodedError": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createPermissionHook": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createSnapshotFriendlyRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "disableErrorHandling": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "EventEmitter": {
           "members": [],
           "props": [],
@@ -8249,8 +8303,58 @@
           "status": "partial",
           "deviceJourneys": ["adapter-tour"]
         },
+        "getExpoGoProjectConfig": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "installOnUIRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "isRunningInExpoGo": {
           "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "LegacyEventEmitter": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "NativeModule": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "NativeModulesProxy": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "PermissionStatus": {
+          "members": ["DENIED", "GRANTED", "UNDETERMINED"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Platform": {
+          "members": [
+            "OS",
+            "canUseEventListeners",
+            "canUseViewport",
+            "isAsyncDebugging",
+            "isDOMAvailable",
+            "isQuest",
+            "select"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -8261,17 +8365,59 @@
           "openProps": false,
           "status": "partial"
         },
+        "registerWebModule": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "reloadAppAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "requireNativeModule": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "partial"
+        },
+        "requireNativeView": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "requireNativeViewManager": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         },
         "requireOptionalNativeModule": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "partial"
+        },
+        "SharedObject": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "SharedRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "UnavailabilityError": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         },
         "useEvent": {
           "members": [],
@@ -8282,6 +8428,24 @@
         },
         "useEventListener": {
           "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useReleasingSharedObject": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useReleasingSharedObjectWithLifecycle": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "uuid": {
+          "members": ["namespace", "v4", "v5"],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -9484,8 +9648,8 @@
         "Skia": {
           "members": [],
           "props": [
-            "__@iterator@212",
-            "__@unscopables@518",
+            "__@iterator@213",
+            "__@unscopables@519",
             "at",
             "concat",
             "copyWithin",
@@ -9829,6 +9993,408 @@
           "status": "partial"
         }
       }
+    },
+    "expo-modules-core": {
+      "adapter": "react-native-roku/expo-modules-core",
+      "source": "src/services/expoModulesCore.ts",
+      "version": "58.2.0",
+      "limitations": "Bounded adapter contract: the JavaScript half of Expo's native module system. requireNativeModule gives the module's answer for a platform without the feature (see docs/compatibility.md), requireNativeView draws its children, and requireOptionalNativeModule is null except for modules react-native-roku answers.",
+      "contracts": ["expo-modules-core-subset"],
+      "device": "pending",
+      "exports": {
+        "CodedError": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createPermissionHook": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createSnapshotFriendlyRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "disableErrorHandling": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "EventEmitter": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getExpoGoProjectConfig": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "installOnUIRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "LegacyEventEmitter": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "NativeModule": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "NativeModulesProxy": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "PermissionStatus": {
+          "members": ["DENIED", "GRANTED", "UNDETERMINED"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Platform": {
+          "members": [
+            "OS",
+            "canUseEventListeners",
+            "canUseViewport",
+            "isAsyncDebugging",
+            "isDOMAvailable",
+            "isQuest",
+            "select"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "registerWebModule": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "reloadAppAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "requireNativeModule": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "requireNativeView": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "requireNativeViewManager": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "requireOptionalNativeModule": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "SharedObject": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "SharedRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "UnavailabilityError": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useReleasingSharedObject": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useReleasingSharedObjectWithLifecycle": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "uuid": {
+          "members": ["namespace", "v4", "v5"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo/devtools": {
+      "adapter": "react-native-roku/expo-devtools",
+      "source": "src/services/expoDevtools.ts",
+      "version": "58.1.0",
+      "limitations": "The dev tools plugin client is never connected: messages are dropped and listeners never called.",
+      "contracts": ["expo-modules-core-subset"],
+      "device": "pending",
+      "exports": {
+        "cleanupDevToolsPluginInstances": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "DevToolsPluginClient": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getDevToolsPluginClientAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "setEnableLogging": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "unstable_createDevToolsPluginClient": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "unstable_getConnectionInfo": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useDevToolsPluginClient": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo/internal/install-global": {
+      "adapter": "react-native-roku/expo-install-global",
+      "source": "src/services/expoInstallGlobal.ts",
+      "version": "58.1.0",
+      "limitations": "Defines a lazy global; nothing else.",
+      "contracts": ["expo-modules-core-subset"],
+      "device": "pending",
+      "exports": {
+        "installGlobal": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo-router/build/global-state/getRouteInfoFromState": {
+      "adapter": "react-native-roku/expo-router-global-state",
+      "source": "src/navigation/expoRouterGlobalState.ts",
+      "version": "57.0.12",
+      "limitations": "Names the route from a React Navigation state; only @sentry/react-native reads it, and it reads it only after finding useNavigationContainerRef, which this router does not export.",
+      "contracts": ["expo-modules-core-subset"],
+      "device": "pending",
+      "exports": {
+        "getRouteInfoFromState": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "internalNavigationEvents": {
+          "members": [
+            "#listeners",
+            "addListener",
+            "emit",
+            "listenerCount",
+            "removeAllListeners",
+            "removeListener",
+            "startObserving",
+            "stopObserving"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo-router/build/global-state/internalNavigationEvents": {
+      "adapter": "react-native-roku/expo-router-global-state",
+      "source": "src/navigation/expoRouterGlobalState.ts",
+      "version": "57.0.12",
+      "limitations": "An event bus that never emits: this router dispatches no actions through Expo Router's bus.",
+      "contracts": ["expo-modules-core-subset"],
+      "device": "pending",
+      "exports": {
+        "getRouteInfoFromState": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "internalNavigationEvents": {
+          "members": [
+            "#listeners",
+            "addListener",
+            "emit",
+            "listenerCount",
+            "removeAllListeners",
+            "removeListener",
+            "startObserving",
+            "stopObserving"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-get-random-values": {
+      "adapter": "react-native-roku/get-random-values",
+      "source": "src/services/getRandomValues.ts",
+      "version": "2.1.0",
+      "limitations": "Importing installs crypto.getRandomValues and crypto.randomUUID from the device's secure random bytes (OpenSSL RAND_bytes on the device) and never falls back to Math.random.",
+      "contracts": ["react-native-get-random-values-subset"],
+      "device": "pending",
+      "exports": {
+        "getRandomValues": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "randomUUID": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-mmkv": {
+      "adapter": "react-native-roku/mmkv",
+      "source": "src/services/mmkv.ts",
+      "version": "4.3.2",
+      "limitations": "Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and encryptionKey is accepted but values are plain text. Version 3's MMKV class and version 4's createMMKV both work.",
+      "contracts": ["react-native-mmkv-subset"],
+      "device": "pending",
+      "exports": {
+        "createMMKV": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "deleteMMKV": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "existsMMKV": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "MMKV": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "resetMMKVForTests": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useMMKV": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useMMKVBoolean": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useMMKVBuffer": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useMMKVKeys": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useMMKVListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useMMKVNumber": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useMMKVObject": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useMMKVString": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
     }
   },
   "deviceJourneys": {
@@ -9955,7 +10521,7 @@
       }
     },
     "stack-focus": {
-      "summary": "Three screens of 4 \u00d7 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
+      "summary": "Three screens of 4 × 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
       "evidence": ["benchmarks/navigation/results/2026-11-29-stack-focus/README.md"],
       "device": {
         "model": "Roku Ultra 4850X",

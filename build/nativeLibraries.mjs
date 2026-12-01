@@ -4,8 +4,6 @@ import { adapterModules } from "./index.mjs";
 
 /** What to use on Roku instead of a native library that has no Roku code. */
 export const nativeLibraryAlternatives = Object.freeze({
-  "react-native-mmkv":
-    "@react-native-async-storage/async-storage, which Roku stores in the registry",
   "react-native-encrypted-storage": "expo-secure-store",
   "react-native-keychain": "expo-secure-store",
   "react-native-webview": "nothing: Roku has no web view",

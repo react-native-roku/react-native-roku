@@ -311,6 +311,10 @@ Totals: 124 KEEP, 58 DEGRADE and 17 MIXED, 199 codes. Counts include a few codes
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C21_DEVICE_SERVICES`  | KEEP     | Persistent services missing from the host or shared wrongly between roots.                                                                                                            |
 | `C21_FONT_IMAGE`       | KEEP     | `renderToImageAsync` returns a file the app would use; there is none to give.                                                                                                         |
+| `C21_MMKV_ENCRYPTION`  | DEGRADE  | MMKV's `encryptionKey` is accepted; values stay plain text in the channel's private registry and `isEncrypted` is false.                                                              |
+| `C21_MMKV_PERSIST`     | KEEP     | Data loss: an MMKV write could not be made persistent; the next write throws.                                                                                                         |
+| `C21_MMKV_STORAGE`     | KEEP     | Data loss: the host has no synchronous registry, so MMKV would forget everything on restart.                                                                                          |
+| `C21_RANDOM_VALUES`    | KEEP     | Security: `crypto.getRandomValues` cannot be installed; no weaker source is used.                                                                                                     |
 | `C21_RANDOM_HOST`      | KEEP     | Security: the random source returned the wrong amount.                                                                                                                                |
 | `C21_RANDOM_LENGTH`    | KEEP     | Security: an invalid request for secure random bytes.                                                                                                                                 |
 | `C21_SECRET_POLICY`    | KEEP     | Security: a secure-store policy (such as authentication) that Roku cannot enforce must not be silently dropped.                                                                       |
@@ -319,6 +323,7 @@ Totals: 124 KEEP, 58 DEGRADE and 17 MIXED, 199 codes. Counts include a few codes
 | `C21_STORAGE_FLUSH`    | KEEP     | Data loss: persistence was not confirmed.                                                                                                                                             |
 | `C21_STORAGE_HOST`     | KEEP     | The device registry is unavailable.                                                                                                                                                   |
 | `C21_STORAGE_RECOVERY` | KEEP     | Data loss: a failed write could not be rolled back.                                                                                                                                   |
+| `C21_STORAGE_WRITE`    | KEEP     | Data loss: the registry refused a synchronous write.                                                                                                                                  |
 | `C21_STORAGE_SECTION`  | KEEP     | An invalid storage namespace is an invalid argument.                                                                                                                                  |
 | `C21_WEB_BROWSER`      | MIXED    | `openBrowserAsync` resolves `{ type: 'cancel' }` (DEGRADE); `openAuthSessionAsync` still rejects: signing in needs a real browser and answering for the person is wrong (KEEP, auth). |
 

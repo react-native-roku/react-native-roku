@@ -1,0 +1,401 @@
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { resetDevWarnings } from "../host/degrade";
+
+const text = {
+  prepare() {},
+  metrics: () => ({ lineHeight: 20, width: (v: string) => v.length * 8 }),
+};
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.resetModules();
+  resetDevWarnings();
+  delete (globalThis as { __DEV__?: boolean }).__DEV__;
+});
+
+/** Loads the adapter the way an app does, after its native root exists. */
+async function load() {
+  vi.resetModules();
+  const { createNativeRoot } = await import("../react-native/createNativeRoot");
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    viewport: { width: 640, height: 360 },
+    text,
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "11111111-2222-4333-8444-555555555555",
+      randomBytes: (length) => new Uint8Array(length),
+    },
+  });
+  const core = await import("./expoModulesCore");
+  return { root, core, expo: await import("./expoCore") };
+}
+
+describe("expo-modules-core and expo on Roku", () => {
+  it("gives the same names from both packages", async () => {
+    const { root, core, expo } = await load();
+    for (const name of [
+      "Platform",
+      "NativeModule",
+      "CodedError",
+      "UnavailabilityError",
+      "requireNativeModule",
+      "requireOptionalNativeModule",
+      "requireNativeView",
+      "requireNativeViewManager",
+      "EventEmitter",
+      "SharedObject",
+      "SharedRef",
+      "useReleasingSharedObject",
+      "useReleasingSharedObjectWithLifecycle",
+      "NativeModulesProxy",
+      "LegacyEventEmitter",
+      "uuid",
+      "PermissionStatus",
+      "createPermissionHook",
+      "registerWebModule",
+      "reloadAppAsync",
+      "installOnUIRuntime",
+      "createSnapshotFriendlyRef",
+    ] as const) {
+      expect(core[name], name).toBeDefined();
+      expect(expo[name], name).toBe(core[name]);
+    }
+    expect(typeof expo.registerRootComponent).toBe("function");
+    root.unmount();
+  });
+
+  it("has Expo's errors, Platform and permission status", async () => {
+    const { root, core } = await load();
+    const coded = new core.CodedError("E_TEST", "went wrong");
+    expect(coded).toBeInstanceOf(Error);
+    expect(coded.code).toBe("E_TEST");
+    expect(coded.message).toBe("went wrong");
+    const unavailable = new core.UnavailabilityError("Haptics", "impactAsync");
+    expect(unavailable).toBeInstanceOf(core.CodedError);
+    expect(unavailable.code).toBe("ERR_UNAVAILABLE");
+    expect(unavailable.message).toMatch(/Haptics\.impactAsync is not available on roku/);
+    expect(core.Platform.OS).toBe("roku");
+    expect(core.Platform.select({ roku: "tv", default: "other" })).toBe("tv");
+    expect(core.Platform.select({ native: "native", web: "web" })).toBe("native");
+    expect(core.Platform.isDOMAvailable).toBe(false);
+    expect(core.Platform.canUseEventListeners).toBe(false);
+    expect(core.PermissionStatus.DENIED).toBe("denied");
+    root.unmount();
+  });
+
+  it("makes version 4 and version 5 UUIDs", async () => {
+    const { root, core } = await load();
+    expect(core.uuid.v4()).toBe("11111111-2222-4333-8444-555555555555");
+    // Published results of Python's uuid.uuid5 for the DNS namespace.
+    expect(core.uuid.v5("python.org", core.uuid.namespace.dns)).toBe(
+      "886313e1-3b8a-5372-9b90-0c9aee199e5d",
+    );
+    expect(core.uuid.v5("www.example.com", core.uuid.namespace.dns)).toBe(
+      "2ed6657d-e927-568b-95e1-2665a8aea6a2",
+    );
+    expect(() => core.uuid.v5("x", "not a uuid")).toThrow(/namespace/);
+    root.unmount();
+  });
+
+  it("emits events, observes the first and last listener, and releases shared objects", async () => {
+    const { root, core } = await load();
+    const emitter = new core.EventEmitter<{ tick: (n: number) => void }>();
+    const observed: string[] = [];
+    emitter.startObserving = (name) => void observed.push(`start ${String(name)}`);
+    emitter.stopObserving = (name) => void observed.push(`stop ${String(name)}`);
+    const seen: number[] = [];
+    const first = emitter.addListener("tick", (n) => seen.push(n));
+    const second = emitter.addListener("tick", (n) => seen.push(n * 10));
+    emitter.emit("tick", 1);
+    expect(seen).toEqual([1, 10]);
+    expect(emitter.listenerCount("tick")).toBe(2);
+    first.remove();
+    second.remove();
+    expect(observed).toEqual(["start tick", "stop tick"]);
+    class Player extends core.SharedObject {}
+    expect(new Player()).toBeInstanceOf(core.EventEmitter);
+    expect(() => new Player().release()).not.toThrow();
+    expect(new core.NativeModule()).toBeInstanceOf(core.EventEmitter);
+    root.unmount();
+  });
+
+  it("returns nothing for a module the app expects to be absent, and a stub for one it requires", async () => {
+    const { root, core } = await load();
+    expect(core.requireOptionalNativeModule("ExpoAppleAuthentication")).toBeNull();
+    expect(core.requireOptionalNativeModule("Nothing")).toBeNull();
+    const stub = core.requireNativeModule("ExpoNeverHeardOfIt");
+    expect(core.requireNativeModule("ExpoNeverHeardOfIt")).toBe(stub);
+    // One development warning for the module, none for the second call; no throw either way.
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await stub.isAvailableAsync()).toBe(false);
+    expect(await stub.getPermissionsAsync()).toEqual({
+      status: "denied",
+      granted: false,
+      canAskAgain: false,
+      expires: "never",
+    });
+    expect(await stub.doSomethingAsync()).toBeUndefined();
+    expect(stub.doSomething()).toBeUndefined();
+    expect(stub.SOME_CONSTANT).toBeUndefined();
+    expect(stub.then).toBeUndefined();
+    expect(stub.addListener("x", () => {}).remove).toBeTypeOf("function");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toBe("C03_NATIVE_MODULE");
+    root.unmount();
+  });
+
+  it("answers each Expo module the way a platform without the feature does", async () => {
+    const { root, core } = await load();
+    const need = core.requireNativeModule;
+    const denied = { status: "denied", granted: false, canAskAgain: false, expires: "never" };
+
+    // expo-haptics: its package asks for the module as optional, and every call resolves.
+    const haptics = core.requireOptionalNativeModule("ExpoHaptics");
+    expect(haptics).not.toBeNull();
+    await expect(haptics.impactAsync("light")).resolves.toBeUndefined();
+    await expect(haptics.notificationAsync("success")).resolves.toBeUndefined();
+    await expect(haptics.selectionAsync()).resolves.toBeUndefined();
+
+    const camera = need("ExpoCamera");
+    expect(await camera.isAvailableAsync()).toBe(false);
+    expect(await camera.getCameraPermissionsAsync()).toEqual(denied);
+    expect(await camera.requestMicrophonePermissionsAsync()).toEqual(denied);
+
+    // expo-location: no position is ever invented.
+    const location = need("ExpoLocation");
+    expect(await location.getForegroundPermissionsAsync()).toEqual(denied);
+    expect(await location.hasServicesEnabledAsync()).toBe(false);
+    expect(await location.getLastKnownPositionAsync()).toBeNull();
+    expect(await location.reverseGeocodeAsync({})).toEqual([]);
+    await expect(location.getCurrentPositionAsync({})).rejects.toMatchObject({
+      code: "ERR_UNAVAILABLE",
+    });
+    await expect(location.watchPositionImplAsync(1, {})).rejects.toMatchObject({
+      code: "ERR_UNAVAILABLE",
+    });
+
+    const orientation = need("ExpoScreenOrientation");
+    expect(await orientation.getOrientationAsync()).toBe(3);
+    expect(await orientation.supportsOrientationLockAsync(1)).toBe(false);
+    await expect(orientation.lockAsync(1)).resolves.toBeUndefined();
+
+    const picker = need("ExponentImagePicker");
+    expect(await picker.getMediaLibraryPermissionsAsync()).toEqual(denied);
+    expect(await picker.launchImageLibraryAsync({})).toEqual({ canceled: true, assets: null });
+
+    // Authentication never succeeds.
+    const local = need("ExpoLocalAuthentication");
+    expect(await local.hasHardwareAsync()).toBe(false);
+    expect(await local.isEnrolledAsync()).toBe(false);
+    expect(await local.supportedAuthenticationTypesAsync()).toEqual([]);
+    expect(await local.getEnrolledLevelAsync()).toBe(0);
+    expect(await local.authenticateAsync({})).toEqual({ success: false, error: "not_available" });
+
+    const updates = need("ExpoUpdates");
+    expect(updates.isEnabled).toBe(false);
+    expect(await updates.checkForUpdateAsync()).toMatchObject({ isAvailable: false });
+
+    // expo-notifications: no token, no schedule, an empty list of everything else.
+    expect(await need("ExpoNotificationPermissionsModule").getPermissionsAsync()).toEqual(denied);
+    await expect(need("ExpoPushTokenManager").getDevicePushTokenAsync()).rejects.toMatchObject({
+      code: "ERR_UNAVAILABLE",
+    });
+    await expect(
+      need("ExpoNotificationScheduler").scheduleNotificationAsync({}),
+    ).rejects.toMatchObject({
+      code: "ERR_UNAVAILABLE",
+    });
+    expect(await need("ExpoNotificationScheduler").getAllScheduledNotificationsAsync()).toEqual([]);
+    expect(await need("ExpoBadgeModule").getBadgeCountAsync()).toBe(0);
+
+    // expo-av.
+    expect(await need("ExponentAV").getPermissionsAsync()).toEqual(denied);
+    await expect(need("ExponentAV").loadForSound({}, {})).rejects.toMatchObject({
+      code: "ERR_UNAVAILABLE",
+    });
+    root.unmount();
+  });
+
+  it("gives expo-audio real classes with an idle player that never claims to play", async () => {
+    const { root, core } = await load();
+    const audio = core.requireNativeModule("ExpoAudio");
+    const original = audio.AudioPlayer.prototype.replace;
+    expect(typeof original).toBe("function");
+    // expo-audio patches these prototypes when it loads.
+    expect(audio.AudioRecorder.prototype.prepareToRecordAsync).toBeTypeOf("function");
+    const player = new audio.AudioPlayer(null, 500, false, 0, true);
+    expect(player).toBeInstanceOf(core.SharedObject);
+    expect(player.currentStatus).toMatchObject({ isLoaded: false, playing: false, duration: 0 });
+    player.play();
+    expect(player.playing).toBe(false);
+    expect(player.isLoaded).toBe(false);
+    expect(player.id).not.toBe(new audio.AudioPlayer(null, 500, false, 0, true).id);
+    const recorder = new audio.AudioRecorder({});
+    await expect(recorder.prepareToRecordAsync()).rejects.toMatchObject({
+      code: "ERR_UNAVAILABLE",
+    });
+    expect(() => recorder.record()).toThrow(/not available/);
+    expect(await audio.getRecordingPermissionsAsync()).toMatchObject({ granted: false });
+    await expect(audio.setAudioModeAsync({})).resolves.toBeUndefined();
+    root.unmount();
+  });
+
+  it("maps expo-file-system's directories, finds nothing, and rejects any write or read of content", async () => {
+    const { root, core } = await load();
+    const system = core.requireNativeModule("FileSystem");
+    expect(system.bundleDirectory).toBe("pkg:/");
+    expect(system.cacheDirectory).toBe("cachefs:/");
+    class File extends (system.FileSystemFile as new (...parts: unknown[]) => any) {}
+    class Directory extends (system.FileSystemDirectory as new (...parts: unknown[]) => any) {}
+    const file = new File(new Directory(system.cacheDirectory), "a", "b.txt");
+    expect(file.uri).toBe("cachefs://a/b.txt");
+    expect(file.exists).toBe(false);
+    expect(file.info()).toEqual({ exists: false, uri: file.uri });
+    expect(() => file.write("data")).toThrow(/not available/);
+    expect(() => file.textSync()).toThrow(/not available/);
+    expect(() => file.create()).toThrow(/not available/);
+    expect(new Directory("tmp:/").list()).toEqual([]);
+    expect(() => new Directory("tmp:/").create()).toThrow(/not available/);
+    expect(system.info("tmp:/x")).toEqual({ exists: false, uri: "tmp:/x" });
+    root.unmount();
+  });
+
+  it("refuses to open a database, because every write would be lost", async () => {
+    const { root, core } = await load();
+    const sqlite = core.requireNativeModule("ExpoSQLite");
+    expect(() => new sqlite.NativeDatabase("a.db", {}, null)).toThrow(/not available/);
+    await expect(sqlite.ensureDatabasePathExistsAsync("a.db")).rejects.toMatchObject({
+      code: "ERR_UNAVAILABLE",
+    });
+    root.unmount();
+  });
+
+  it("draws a native view's children", async () => {
+    const { root, core } = await load();
+    const { Text } = await import("../react-native/primitives");
+    const Blur = core.requireNativeView("ExpoBlur", "ExpoBlurView");
+    expect(core.requireNativeViewManager("ExpoBlur", "ExpoBlurView")).toBe(Blur);
+    root.render(createElement(Blur, { intensity: 50 }, createElement(Text, {}, "under blur")));
+    await root.whenCommitted();
+    root.unmount();
+  });
+
+  it("builds permission hooks and releases shared objects with their component", async () => {
+    const { root, core } = await load();
+    const { Text } = await import("../react-native/primitives");
+    const granted = {
+      status: core.PermissionStatus.GRANTED,
+      granted: true,
+      canAskAgain: true,
+      expires: "never" as const,
+    };
+    const calls: string[] = [];
+    const usePermission = core.createPermissionHook({
+      getMethod: async () => {
+        calls.push("get");
+        return granted;
+      },
+      requestMethod: async () => {
+        calls.push("request");
+        return granted;
+      },
+    });
+    const released: string[] = [];
+    class Thing extends core.SharedObject {
+      constructor(readonly name: string) {
+        super();
+      }
+      override release() {
+        released.push(this.name);
+      }
+    }
+    const statuses: unknown[] = [];
+    function Screen({ name }: { name: string }) {
+      const [status] = usePermission();
+      statuses.push(status);
+      core.useReleasingSharedObject(() => new Thing(name), [name]);
+      return createElement(Text, {}, "x");
+    }
+    root.render(createElement(Screen, { name: "a" }));
+    await root.whenCommitted();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await root.whenCommitted();
+    expect(calls).toEqual(["get"]);
+    expect(statuses.at(-1)).toEqual(granted);
+    root.render(createElement(Screen, { name: "b" }));
+    await root.whenCommitted();
+    expect(released).toEqual(["a"]);
+    root.unmount();
+    expect(released).toEqual(["a", "b"]);
+  });
+
+  it("registers a web module under its name, and reload does nothing", async () => {
+    const { root, core } = await load();
+    class Web extends core.NativeModule {
+      answer() {
+        return 42;
+      }
+    }
+    const instance = core.registerWebModule(Web, "ExpoWeb");
+    expect(core.requireNativeModule("ExpoWeb")).toBe(instance);
+    expect(core.requireOptionalNativeModule("ExpoWeb")).toBe(instance);
+    await expect(core.reloadAppAsync("test")).resolves.toBeUndefined();
+    expect(core.createSnapshotFriendlyRef<number>().current).toBeNull();
+    expect(JSON.stringify(core.createSnapshotFriendlyRef())).toBe('"[React.ref]"');
+    expect(Object.keys(core.NativeModulesProxy)).toEqual([]);
+    root.unmount();
+  });
+});
+
+describe("expo/devtools, expo/internal/install-global and the router internals", () => {
+  it("gives dev tools an unconnected client, so a panel never needs a dev server", async () => {
+    vi.resetModules();
+    const devtools = await import("./expoDevtools");
+    const client = await devtools.getDevToolsPluginClientAsync("sqlite", {
+      websocketBinaryType: "arraybuffer",
+    });
+    expect(client.isConnected()).toBe(false);
+    const messages: unknown[] = [];
+    const subscription = client.addMessageListener("ping", (params) => messages.push(params));
+    client.sendMessage("pong", {});
+    subscription.remove();
+    await client.closeAsync();
+    expect(messages).toEqual([]);
+    expect(devtools.useDevToolsPluginClient("sqlite")).toBeNull();
+  });
+
+  it("installs a global that is made on first use", async () => {
+    const { installGlobal } = await import("./expoInstallGlobal");
+    const make = vi.fn(() => ({ made: true }));
+    installGlobal("__rnrLazyGlobal", make);
+    expect(make).not.toHaveBeenCalled();
+    const global = globalThis as unknown as { __rnrLazyGlobal: unknown };
+    expect(global.__rnrLazyGlobal).toEqual({ made: true });
+    expect(global.__rnrLazyGlobal).toBe(global.__rnrLazyGlobal);
+    expect(make).toHaveBeenCalledTimes(1);
+    delete (globalThis as { __rnrLazyGlobal?: unknown }).__rnrLazyGlobal;
+  });
+
+  it("names a route from a navigation state", async () => {
+    const { getRouteInfoFromState, internalNavigationEvents } =
+      await import("../navigation/expoRouterGlobalState");
+    const info = getRouteInfoFromState({
+      index: 1,
+      routes: [
+        { name: "index" },
+        {
+          name: "(tabs)",
+          state: { index: 0, routes: [{ name: "profile", params: { id: "7" } }] },
+        },
+      ],
+    });
+    expect(info.pathname).toBe("/profile");
+    expect(info.segments).toEqual(["(tabs)", "profile"]);
+    expect(info.params).toEqual({ id: "7" });
+    expect(internalNavigationEvents.addListener("actionDispatched", () => {}).remove).toBeTypeOf(
+      "function",
+    );
+  });
+});

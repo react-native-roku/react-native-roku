@@ -37,3 +37,48 @@ test("a library that imports codegenNativeComponent from React Native's internal
   assert.ok(inputs.some((path) => path.endsWith("privateImports/codegenNativeComponent.ts")));
   assert.ok(inputs.some((path) => path.endsWith("src/react-native/nativeRegistry.ts")));
 });
+
+test("libraries that read React Native's other internals build against Roku's versions", async () => {
+  const names = [
+    "react-native/Libraries/Utilities/binaryToBase64",
+    "react-native/Libraries/NativeComponent/NativeComponentRegistry",
+    "react-native/Libraries/NativeComponent/ViewConfigIgnore",
+    "react-native/Libraries/vendor/emitter/EventEmitter",
+    "react-native/Libraries/Core/ExceptionsManager",
+    "react-native/Libraries/Core/Devtools/parseErrorStack",
+    "react-native/Libraries/Core/Devtools/symbolicateStackTrace",
+    "react-native/Libraries/Core/Devtools/getDevServer",
+    "react-native/Libraries/BatchedBridge/BatchedBridge",
+    "react-native/Libraries/Promise",
+    "react-native/Libraries/Utilities/PolyfillFunctions",
+    "react-native/package.json",
+  ];
+  const result = await build({
+    stdin: {
+      contents:
+        names.map((name, index) => `import * as m${index} from ${JSON.stringify(name)};`).join("") +
+        `export const all = [${names.map((_, index) => `m${index}`).join(",")}];`,
+      resolveDir: packageRoot,
+    },
+    write: false,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    plugins: [rokuPlugin({ root: packageRoot })],
+    logLevel: "silent",
+    metafile: true,
+  });
+  const inputs = Object.keys(result.metafile.inputs);
+  for (const file of [
+    "binaryToBase64.ts",
+    "NativeComponentRegistry.ts",
+    "EventEmitter.ts",
+    "ExceptionsManager.ts",
+    "parseErrorStack.ts",
+    "reactNativePackage.ts",
+  ])
+    assert.ok(
+      inputs.some((path) => path.endsWith("privateImports/" + file)),
+      file,
+    );
+});

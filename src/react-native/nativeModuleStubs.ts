@@ -28,6 +28,22 @@ const constantName = /^[A-Z][A-Z0-9_]*$/;
 const probes = new Set(["then", "toJSON", "default", "constructor", "prototype", "length", "name"]);
 const quietListenerMethods = new Set(["addListener", "removeListeners"]);
 const stubs = new Map<string, object>();
+/**
+ * Answers for the few modules whose library reads a result the moment it loads
+ * (react-native-sound builds its directory constants from `getDirectories()`).
+ * A neutral value of the right shape lets the library load; the module's own
+ * methods still do nothing.
+ */
+const loadTimeResults: Record<string, Record<string, () => unknown>> = {
+  RNSound: {
+    getDirectories: () => ({
+      MainBundlePath: "",
+      NSDocumentDirectory: "",
+      NSLibraryDirectory: "",
+      NSCachesDirectory: "",
+    }),
+  },
+};
 
 // Only development-guarded calls use these, so a production bundle drops the text.
 const callMessage = (name: string, method: string) =>
@@ -45,6 +61,7 @@ export function nativeModuleStub(name: string): object {
   const method = (property: string) => {
     let made = methods.get(property);
     if (made) return made;
+    const result = loadTimeResults[name]?.[property];
     const returnsPromise = isAsyncMethodName(property);
     made = (): unknown => {
       // The literal __DEV__ test lets a production bundle drop the message.
@@ -54,7 +71,7 @@ export function nativeModuleStub(name: string): object {
           "RNR_NATIVE_MODULE_CALL",
           callMessage(name, property),
         );
-      return returnsPromise ? Promise.resolve(undefined) : undefined;
+      return result ? result() : returnsPromise ? Promise.resolve(undefined) : undefined;
     };
     methods.set(property, made);
     return made;
