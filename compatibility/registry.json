@@ -13178,13 +13178,13 @@
           "openProps": false,
           "status": "partial"
         },
-        "useIsFocused": {
+        "useHeaderHeight": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
-        "useHeaderHeight": {
+        "useIsFocused": {
           "members": [],
           "props": [],
           "openProps": false,
