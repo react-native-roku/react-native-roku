@@ -816,3 +816,99 @@ it("shows what a hidden plan was made for as a fresh render does, whatever chang
     f.dispose();
   }
 });
+
+it("covers a screen with a page that comes and uncovers it as the page goes, planning neither screen in full", async () => {
+  const costs = [];
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows });
+      const nodes = f.scene.nodes.size;
+      // The page comes and the screen is hidden in one commit.
+      const covered = await f.cost({ hidden: true, rows, title: true });
+      expect(covered.structuralEdits).toBe(1);
+      expect(covered.mismatched).toBe(0);
+      expect(covered.measures).toBeLessThanOrEqual(rows * 6 * 3);
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: true, rows, title: true }));
+      // The page goes and the screen is shown again, unchanged.
+      const back = await f.cost({ hidden: false, rows });
+      expect(back.structuralEdits).toBe(1);
+      expect(back.revived).toBeGreaterThanOrEqual(1);
+      expect(back.measures).toBe(0);
+      expect(back.nodes).toBe(0);
+      expect(back.acquired).toBe(0);
+      expect(back.visited).toBeLessThan(nodes / 4);
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows }));
+      costs.push(back);
+    } finally {
+      f.dispose();
+    }
+  }
+  // Showing it costs the same whatever the size of the screen.
+  expect(costs[1].visited).toBe(costs[0].visited);
+});
+
+/** A small deterministic generator, so a failing seed can be replayed. */
+function seeded(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 12) }, (_, index) => index + 1))(
+  "equals a fresh render when a screen is hidden and shown among pages, rows and text that change (seed %i)",
+  async (seed) => {
+    const next = seeded(seed);
+    const f = mount();
+    try {
+      let props: AppProps = { hidden: false, rows: 3 };
+      await f.render(props);
+      for (let step = 0; step < 14; step++) {
+        const names: string[] = [];
+        for (let edit = next() < 0.3 ? 2 : 1; edit > 0; edit--) {
+          const pick = Math.floor(next() * 9);
+          if (pick === 0 || pick === 1) {
+            props = { ...props, hidden: !props.hidden };
+            names.push("hidden");
+          } else if (pick === 2) {
+            props = { ...props, title: !props.title };
+            names.push("title page");
+          } else if (pick === 3) {
+            props = { ...props, badge: !props.badge };
+            names.push("badge");
+          } else if (pick === 4) {
+            props = { ...props, rows: 3 + Math.floor(next() * 3) };
+            names.push("rows");
+          } else if (pick === 5) {
+            props = {
+              ...props,
+              label: ["Label", "Other", "A longer label"][Math.floor(next() * 3)],
+            };
+            names.push("label");
+          } else if (pick === 6) {
+            props = { ...props, focus: Math.floor(next() * 15) };
+            names.push("focus");
+          } else if (pick === 7) {
+            props = { ...props, scroll: [0, 120, 240][Math.floor(next() * 3)] };
+            names.push("scroll");
+          } else {
+            props = { ...props, width: [1920, 1500][Math.floor(next() * 2)] };
+            names.push("width");
+          }
+        }
+        await f.render(props);
+        expect(visibleTree(f.scene), `seed ${seed} step ${step}: ${names.join(", ")}`).toEqual(
+          await fresh(props),
+        );
+      }
+    } finally {
+      f.dispose();
+    }
+  },
+  60_000,
+);

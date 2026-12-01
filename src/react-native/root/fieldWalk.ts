@@ -743,7 +743,7 @@ export function planFields(
       retainedWalk = {
         plannedAt: layout.plannedAt,
         preserved: sparseWalk
-          ? previous!.preserved
+          ? mergePreserved(previous!.preserved, preservedNext, incremental?.edit?.removed)
           : preservedNext.size
             ? preservedNext
             : undefined,
@@ -774,7 +774,7 @@ export function planFields(
             }
           : undefined,
         retained: sparseWalk
-          ? withAddedFonts(previous?.retained, addedFonts)
+          ? withKeptFonts(withAddedFonts(previous?.retained, addedFonts), preservedNext)
           : withKeptFonts(
               retainPlacementInputs(
                 entries.map(([element, input]) => [element, input.style] as const),
@@ -798,6 +798,19 @@ export function planFields(
       modal ? [] : [...preservedNext].map(([root, subtree]) => [root, subtree.elements] as const),
     ),
   };
+}
+
+/** What a sparse walk kept or showed, among what the committed walk kept; what went is no longer kept. */
+function mergePreserved(
+  previous: ReadonlyMap<SceneTreeElement, PreservedSubtree> | undefined,
+  next: ReadonlyMap<SceneTreeElement, PreservedSubtree>,
+  removed: readonly SceneTreeElement[] | undefined,
+): ReadonlyMap<SceneTreeElement, PreservedSubtree> | undefined {
+  if (!next.size && !removed?.length) return previous;
+  const merged = new Map(previous);
+  for (const node of removed ?? []) merged.delete(node);
+  for (const [root, plan] of next) merged.set(root, plan);
+  return merged.size ? merged : undefined;
 }
 
 /** The fonts of text that came stay among those a later commit checks. */

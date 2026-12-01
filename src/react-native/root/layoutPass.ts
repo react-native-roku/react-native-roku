@@ -176,8 +176,12 @@ export class LayoutPass {
     readonly previous: PlacementWalk;
     readonly edit: StructureEdit;
     readonly restyled: ReadonlySet<SceneTreeElement>;
+    /** Elements shown or hidden in this commit, kept as they were or not at all. */
+    readonly toggled: ReadonlySet<SceneTreeElement>;
     readonly scrollChanges: Map<SceneTreeElement, PlacementScroll>;
   };
+  /** A shown or hidden element could not be kept: the commit plans in full. */
+  private cannotKeep = false;
   private readonly retainedRoots = new Set<SceneTreeElement>();
 
   constructor(
@@ -425,16 +429,26 @@ export class LayoutPass {
    * also catches styles mutated in place. Yoga sees layout changes through
    * the persistent tree; field plans see the rest. zIndex and display also
    * change native sibling order or visibility chains, which need a full walk. */
-  private restyleCache?: { previous: PlacementWalk; restyled: Set<SceneTreeElement> | undefined };
+  private restyleCache?: {
+    previous: PlacementWalk;
+    restyled: Set<SceneTreeElement>;
+    /** Elements whose display changed. */
+    toggled: Set<SceneTreeElement>;
+    /** Something else that decides where elements are in the native tree changed. */
+    reordered: boolean;
+  };
   private restyledNodes(previous: PlacementWalk) {
-    // A commit asks of the same walk more than once while it finds how to plan.
-    if (this.restyleCache?.previous === previous) return this.restyleCache.restyled;
-    const restyled = this.findRestyled(previous);
-    this.restyleCache = { previous, restyled };
-    return restyled;
+    const found = this.styleChanges(previous);
+    // A display toggle needs the screen below it shown or hidden as a whole.
+    return found.reordered || found.toggled.size ? undefined : found.restyled;
   }
-  private findRestyled(previous: PlacementWalk) {
+  /** What changed in the style of everything the committed walk laid out. */
+  private styleChanges(previous: PlacementWalk) {
+    // A commit asks of the same walk more than once while it finds how to plan.
+    if (this.restyleCache?.previous === previous) return this.restyleCache;
     const restyled = new Set<SceneTreeElement>();
+    const toggled = new Set<SceneTreeElement>();
+    let reordered = false;
     for (const [element, committed] of previous.snapshots) {
       const style = element.props.layout?.style ?? emptyStyle;
       if (
@@ -445,15 +459,12 @@ export class LayoutPass {
         (committed.text === undefined || committed.text === labelText(element))
       )
         continue;
-      if (
-        !committed.style ||
-        !Object.is(style.zIndex, committed.style.values.zIndex) ||
-        !Object.is(style.display, committed.style.values.display)
-      )
-        return undefined;
+      if (!committed.style || !Object.is(style.zIndex, committed.style.values.zIndex))
+        reordered = true;
+      else if (!Object.is(style.display, committed.style.values.display)) toggled.add(element);
       restyled.add(element);
     }
-    return restyled;
+    return (this.restyleCache = { previous, restyled, toggled, reordered });
   }
 
   /** A nonstructural React commit on a tree whose committed walk can be
@@ -554,11 +565,11 @@ export class LayoutPass {
     if (!previous || !fonts || fonts.text !== options.text || previous.plannedAt === undefined)
       return undefined;
     const edit = this.structureEdit(previous);
-    const restyled = this.restyledNodes(previous);
-    if (!edit || !restyled) return undefined;
+    const { restyled, toggled, reordered } = this.styleChanges(previous);
+    if (!edit || reordered) return undefined;
     for (const [font, height] of fonts.fonts)
       if (!Object.is(fonts.readLineHeight(font), height)) return undefined;
-    return { previous, edit, restyled, scrollChanges };
+    return { previous, edit, restyled, toggled, scrollChanges };
   }
 
   /** Whether a subtree is as the committed walk planned it, so Yoga keeps it and the walk leaves it. */
@@ -593,7 +604,7 @@ export class LayoutPass {
       kept: this.kept,
     };
     // Fonts that are not ready, or text placed by its scroll, need the whole screen planned.
-    if (preparations.length || this.scrollPositionedByYoga)
+    if (preparations.length || this.scrollPositionedByYoga || this.cannotKeep)
       return {
         ...common,
         unkept: new Set<SceneTreeElement>(),
@@ -608,7 +619,12 @@ export class LayoutPass {
       { remeasure: false },
     );
     // A retained root Yoga has no children for has none laid out: it only holds paint, as it did.
+    // A kept root it has none for is laid out in full.
     const unkept = new Set<SceneTreeElement>();
+    for (const input of context.layoutTree.missingRetained) {
+      const element = input.key as SceneTreeElement;
+      if (this.kept.has(element)) unkept.add(element);
+    }
     const rectangles = new Map(previous.rectangles);
     for (const element of edit.removed) rectangles.delete(element);
     const changedBases = new Set(restyled);
@@ -659,7 +675,18 @@ export class LayoutPass {
    * context came out the same, and the pass is made again in full if not.
    */
   private keeps(entry: SceneTreeElement, style: LayoutStyle): boolean {
-    if (this.sparse) return this.cleanSibling(entry);
+    if (this.sparse) {
+      if (!this.sparse.toggled.has(entry)) return this.cleanSibling(entry);
+      // What is shown or hidden is kept as it was, with everything below it, or the commit plans in full.
+      if (!entry.children.some(isElement)) return false;
+      const kept = this.keepsAsPlanned(entry, style);
+      if (!kept) this.cannotKeep = true;
+      return kept;
+    }
+    return this.keepsAsPlanned(entry, style);
+  }
+
+  private keepsAsPlanned(entry: SceneTreeElement, style: LayoutStyle): boolean {
     const { committed, overrides, options } = this.context;
     const walk = committed.walk;
     const hidden = style.display === "none";
