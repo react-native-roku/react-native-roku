@@ -319,3 +319,30 @@ test("lab selectors require the current channel, launch and focus source", async
   xml = '<app-ui><plugin id="home"/></app-ui>';
   assert.equal(await read("selected-button"), null);
 });
+
+test("a spatial journey must actually change controls and return to the same start", async () => {
+  const d = document({
+    browse: {
+      start: { pattern: "^card" },
+      steps: [
+        { key: "Right", expect: { relative: "changed" } },
+        { key: "Left", expect: { relative: "start" } },
+      ],
+    },
+  });
+  validateJourneys(d);
+  const run = async (right, left) => {
+    const device = simulatedDevice({
+      start: "card0",
+      moves: { "card0/Right": [right, 10], "card1/Left": [left, 10] },
+    });
+    return (await runJourneys(d, ["browse"], device, { defaultTimeoutMs: 40 }))[0];
+  };
+  assert.equal((await run("card1", "card0")).status, "passed");
+  assert.equal((await run("card0", "card0")).status, "failed");
+  assert.equal((await run("card1", "card2")).status, "failed");
+  assert.equal((await run("roku-error-reload", "card0")).status, "failed");
+  const unsafe = structuredClone(d);
+  unsafe.journeys.browse.steps[1].key = "Select";
+  assert.throws(() => validateJourneys(unsafe), /Select needs/);
+});

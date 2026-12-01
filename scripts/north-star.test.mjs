@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { validateJourneys } from "./lab/journeys.mjs";
 import { dataDirectory, installCommand, loadApps, paths } from "./north-star.mjs";
 
 test("every north-star app is pinned, permissively licensed and has a config", () => {
@@ -20,9 +21,8 @@ test("every north-star app is pinned, permissively licensed and has a config", (
       existsSync(join(dataDirectory, app.id, "roku.config.json")),
       `${app.id} has no roku.config.json`,
     );
-    assert.ok(
-      existsSync(join(dataDirectory, app.id, "journeys.json")),
-      `${app.id} has no journeys.json`,
+    validateJourneys(
+      JSON.parse(readFileSync(join(dataDirectory, app.id, "journeys.json"), "utf8")),
     );
   }
 });

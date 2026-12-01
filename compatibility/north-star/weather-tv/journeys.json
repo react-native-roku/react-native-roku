@@ -1,0 +1,18 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "movie-open-back": {
+      "start": "Big Buck Bunny, 2008",
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "Play Big Buck Bunny"
+        },
+        {
+          "key": "Back",
+          "expect": "Big Buck Bunny, 2008"
+        }
+      ]
+    }
+  }
+}

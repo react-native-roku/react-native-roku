@@ -1,0 +1,18 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "choose-first-player": {
+      "start": "You",
+      "steps": [
+        {
+          "key": "Right",
+          "expect": "AI"
+        },
+        {
+          "key": "Left",
+          "expect": "You"
+        }
+      ]
+    }
+  }
+}
