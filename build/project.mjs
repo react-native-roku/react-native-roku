@@ -537,11 +537,11 @@ export async function prepareRokuProject(
   if (refresh && (config.bundler !== "metro" || !compilation.development))
     throw Error("Fast Refresh requires the development Metro frontend");
   const imageDirectory = refresh ? resolve(refresh.session.directory, "images") : generated;
-  const imageAssets = {
+  const imageOptions = {
     generatedDirectory: imageDirectory,
     maxImageDimension: config.maxImageDimension,
   };
-  const images = createRokuImageAssets({ root, ...imageAssets, reset: true });
+  const images = createRokuImageAssets({ root, ...imageOptions, reset: true });
   let imageMetafile;
   let refreshGraph;
   const frontendWarnings = [];
@@ -584,7 +584,7 @@ export async function prepareRokuProject(
         workDirectory: refresh
           ? resolve(refresh.session.directory, "metro")
           : resolve(outputDirectory, "metro"),
-        imageAssets,
+        imageAssets: imageOptions,
         refresh,
         routerNavigation,
       });
