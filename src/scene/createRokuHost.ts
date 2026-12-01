@@ -106,7 +106,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     else system.publish(snapshot);
   };
   const testChannelStore = names.TestChannelStore
-    ? new SdkRequestNode(scene, names.TestChannelStore)
+    ? new SdkRequestNode(scene, names.TestChannelStore, true)
     : undefined;
   const files = names.FileTask ? new SdkFileTask(scene, names.FileTask) : undefined;
   const deviceFacts = new SdkDeviceFacts(facts, publish, (level) => {

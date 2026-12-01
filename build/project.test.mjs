@@ -425,6 +425,24 @@ test("Main leaves its loop on every exit signal and gives the Scene a bounded ti
   assert.match(main, /if not scene\.hasField\("exiting"\) then return/);
 });
 
+test("the fake store reads its fixtures on the request Task before dispatching a command", (t) => {
+  const files = generatedChannel(t);
+  const xml = files.get("components/RNRTestChannelStore.xml");
+  const source = files.get("components/RNRTestChannelStore.brs");
+  assert.match(xml, /extends="Task"/);
+  assert.doesNotMatch(xml, /onChange=/i);
+  assert.match(source, /sub init\(\)\s+m\.top\.functionName = "submit"\s+end sub/i);
+  assert.match(
+    source,
+    /sub submit\(\)[\s\S]+createObject\("roFileSystem"\)[\s\S]+readAsciiFile\(/i,
+  );
+  assert.match(
+    source,
+    /m\.store\.observeField\(resultFields\[req\.op\], port\)[\s\S]+m\.store\.command = "getCatalog"/i,
+  );
+  assert.match(source, /event = wait\(0, port\)\s+emitResult\(event\.getData\(\)\)/i);
+});
+
 test("the Scene answers the exit signal and owners of native tasks watch it", (t) => {
   const files = generatedChannel(t);
   const scene = files.get("components/ConsumerScene.brs");
