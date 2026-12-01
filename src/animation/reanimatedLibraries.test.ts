@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
@@ -9,6 +9,14 @@ import {
   Extrapolate,
   Extrapolation,
   ReduceMotion,
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  Keyframe,
+  Layout,
+  LinearTransition,
+  SlideInLeft,
+  ZoomOut,
   clamp,
   createAnimatedComponent,
   interpolate,
@@ -19,6 +27,7 @@ import {
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedScrollHandler,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withDecay,
@@ -193,6 +202,36 @@ describe("hooks and helpers libraries import", () => {
     source.value = 99;
     expect(seen).toHaveLength(2);
   });
+  it("a derived value that builds a fresh object each render does not loop a reaction that sets state", async () => {
+    // What react-native-reanimated-carousel does: a derived `{ negativeRange, positiveRange }`
+    // that a reaction copies into state. React error 185 came from every render publishing a
+    // new object that set state again.
+    const offset = makeMutable(0);
+    let renders = 0;
+    function Consumer() {
+      renders++;
+      const ranges = useDerivedValue(() => ({
+        negativeRange: [0, 0],
+        positiveRange: [Math.floor(offset.value / 10), Math.floor(offset.value / 10) + 2],
+      }));
+      const [shown, setShown] = useState(ranges.value);
+      useAnimatedReaction(
+        () => ranges.value,
+        (value) => scheduleOnRN(setShown, value),
+      );
+      return createElement(View, { nativeID: `range-${shown.positiveRange[0]}` });
+    }
+    const { scene, root } = await mount(createElement(Consumer));
+    expect(renders).toBeLessThan(6);
+    const ids = () => [...scene.nodes.values()].map((node) => node.fields.id);
+    expect(ids()).toContain("range-0");
+    root.runSync(() => {
+      offset.value = 30;
+    });
+    await root.whenCommitted();
+    expect(ids()).toContain("range-3");
+    expect(renders).toBeLessThan(12);
+  });
   it("useAnimatedReaction follows a shared value that an animation drives", async () => {
     vi.useFakeTimers();
     try {
@@ -283,6 +322,44 @@ describe("hooks and helpers libraries import", () => {
     scrollTo({ current: null }, 0, 0, false);
     scrollTo(() => ({}), 0, 0, false);
     expect(warnings.count("C06_COMMAND")).toBe(1);
+  });
+});
+
+describe("layout animation builders and the default export", () => {
+  it("builders chain and build, so entering={FadeIn.duration(300).delay(50)} works, and say so once", () => {
+    expect(FadeIn.duration(300).delay(50).springify().damping(10).build()()).toEqual({});
+    expect(SlideInLeft.withCallback(() => {}).reduceMotion("never")).toBeDefined();
+    expect(new ZoomOut().duration(1)).toBeInstanceOf(ZoomOut);
+    expect(LinearTransition.springify().build()).toBeTypeOf("function");
+    expect(Layout.presetName).toBe("Layout");
+    expect(
+      new Keyframe({ 0: { opacity: 0 }, 100: { opacity: 1 } }).duration(300).build()(),
+    ).toEqual({});
+    expect(warnings.count("C06_LAYOUT_ANIMATION")).toBe(1);
+  });
+  it("an animated view with entering, exiting and layout drops them and still draws", async () => {
+    const Animated = (await import("./reanimated")).default;
+    const element = createElement(Animated.View, {
+      entering: FadeInDown.duration(200),
+      exiting: FadeOut,
+      layout: LinearTransition,
+      nativeID: "boxed",
+    });
+    const scene = new RecordingSceneGraph(),
+      root = createNativeRoot(scene, {
+        strictMode: false,
+        viewport: { width: 800, height: 600 },
+        text,
+      });
+    root.render(element as never);
+    await root.whenCommitted();
+    expect([...scene.nodes.values()].some((node) => node.fields.id === "boxed")).toBe(true);
+    expect(warnings.count("C06_LAYOUT_ANIMATION")).toBe(1);
+  });
+  it("the default export takes the prop whitelists @gorhom/bottom-sheet registers at import", async () => {
+    const Animated = (await import("./reanimated")).default;
+    expect(() => Animated.addWhitelistedUIProps({ decelerationRate: true })).not.toThrow();
+    expect(() => Animated.addWhitelistedNativeProps({ text: true })).not.toThrow();
   });
 });
 
