@@ -13,24 +13,56 @@ went through the lab (`pnpm lab:device`, focus-checked key presses only).
 
 ## Host results on 2026-12-01
 
-The pinned production applications run with empty storage, an offline transport
-and approximate font metrics. The recording host dispatches key-down and key-up
-through each mounted application's remote-input port and checks the resulting
-focus after every key. The earlier 1/3 result below came from a Roku.
+The host mounted the production frontend from each pinned upstream app with
+external network access disabled. It dispatched remote key-down and key-up and
+checked the resulting focus before advancing. Font metrics are approximate. All eight pinned applications built SDK ZIPs and
+rendered on the host. Seven passed a journey with empty storage. Open Tarteel
+passed with its catalog cache seeded, bringing the total to eight. All eight
+source trees retained their original tracked files.
 
-| App              | Framework in ZIP | Nodes on host | Focus journey                                                                                                                               |
-| ---------------- | ---------------- | ------------: | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| TomoTV           | `a1d1bc9`        |            50 | The offline first launch stays on the account picker. The existing Home journey needs an authenticated demo server and stops before Select. |
-| Amazon Multi-TV  | `a1d1bc9`        |            72 | Home → Explore → Home through the vertical drawer.                                                                                          |
-| Hoppix TV        | `1799b28`        |         1,055 | Right changes the active spatial item. Left restores its original identity while the inactive menu retains a selection.                     |
-| Marquee          | `a1d1bc9`        |           198 | Open the first poster, confirm the detail control and return to the same poster.                                                            |
-| WeatherTV        | `a1d1bc9`        |           221 | Open a movie detail, confirm the named action and return to the movie card.                                                                 |
-| tvOS Search Demo | `a1d1bc9`        |           152 | Move from Poster to Portrait and back to Poster.                                                                                            |
+On the same three pinned apps, `4c771f0` passed a host journey for one app,
+TomoTV. Amazon Multi-TV rendered, but its first focus was `:rp1:` instead of Home. Hoppix threw
+while accessing `window`. All three now pass an observed host focus journey.
+The earlier SDK check stopped on `RoundedBorder` for all three, so the baseline
+host replay used the production frontends emitted before that package step.
 
-The two spatial apps use the app-scoped platform file order from their tracked
-Roku configs. Hoppix also enables the `spatial-navigation` lab focus source.
-Its build reports the JS animation driver fallback. These host journeys
-record neither device latency nor device certification.
+| App              | SDK ZIP runtime | Fresh host  | Focus-checked host result                                                                                                                        |
+| ---------------- | --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| TomoTV           | `a1d1bc9`       | 50 nodes    | Empty account picker. Demo → Add Account → server form → Back → Add Account → Demo passed. The authenticated Home start was unavailable.         |
+| Amazon Multi-TV  | `a1d1bc9`       | 72 nodes    | Down moved from Home to Explore in the initial drawer. Up returned to Home.                                                                      |
+| Hoppix TV        | `1799b28`       | 1,055 nodes | Right changed the active spatial card and Left restored the original identity.                                                                   |
+| Marquee          | `a1d1bc9`       | 198 nodes   | Opening Harbor Lights reached its detail action. Back restored the original poster.                                                              |
+| WeatherTV        | `a1d1bc9`       | 221 nodes   | Opening Big Buck Bunny reached its named Play action. Back restored its movie card.                                                              |
+| tvOS Search Demo | `a1d1bc9`       | 152 nodes   | Down moved from Poster to Portrait. Up returned to Poster.                                                                                       |
+| Tic Tac Toe      | `298acfb`       | 27 nodes    | Right moved from You to AI. Left returned to You.                                                                                                |
+| Open Tarteel TV  | `bdddaac`       | 46 nodes    | Fresh offline startup waited for the remote catalog. With two cached reciters, Right moved from Sample A to Sample B. Left returned to Sample A. |
+
+TomoTV also mounted 152 nodes with two cached library cards in a synthetic
+account. All five catalog-folder checks passed, including opening one folder
+and returning to the same card. The historical authenticated Home journey
+starts in a different account state. It remains pending for the device.
+
+Open Tarteel rendered 177 nodes with the named `cached-catalog` fixture. Its
+app requests native TV focus on the first reciter. The active native identity and
+accessible name agreed on both arrows. Fresh offline startup produced 46 nodes
+and no catalog card. The physical queue requires a populated catalog with two
+adjacent reciter cards.
+
+Tic Tac Toe’s upstream app pins React 18.3.1. Its first SDK ZIP contained both
+original WAV files, but React crashed before the first commit. The app’s
+`rendererReact` opt-in uses the renderer’s compatible React across the Roku
+bundle. The packaged WAVs matched the upstream 470,730-byte and 22,778-byte
+sources byte for byte. The menu journey exercised directional focus.
+
+Amazon Multi-TV and Hoppix use the application-scoped platform file order. Hoppix
+observes the active spatial root through the `spatial-navigation` lab option.
+Its repeated card labels need a generated unique identity. The app also emitted
+one warning about using the JavaScript animation driver.
+
+To repeat a host journey after the production build, run `pnpm north-star journey
+--app=marquee`. TomoTV’s offline first launch uses `--app=tomotv
+--journey=welcome-add-account`. Each host fixture is explicitly named on the
+command line and seeds only the recording host’s in-memory storage.
 
 ## Result at a glance
 
@@ -49,8 +81,9 @@ becomes a real journey once an app renders.
 
 "Probes" are workarounds applied to the overlay's copy of the build, never to the
 app or to this checkout: `pnpm north-star overlay --app=ID --probe=NAME`. A
-result that needed one is labelled. Probes: `ttf-empty`, `js-jsx`, `native-first`,
-`android-first-app`, `require-condition` (see `scripts/north-star.mjs`).
+result that needed one is labelled. The historical probes were `ttf-empty`, `js-jsx`, `native-first`,
+`android-first-app` and `require-condition`. Current runs select the file order in
+`roku.config.json` with `platformFileOrder`.
 
 ## Gaps, by owning area
 
@@ -380,7 +413,6 @@ heavy --roku ns3-tomotv -- pnpm lab:device --app=<apps dir>/tomotv --zip=<its di
   --journeys=compatibility/north-star/tomotv/journeys.json --timeout-ms=120000 \
   --rollback="$(cat <player>/.local/roku-dev-builds/best.txt)"
 roku-dev recover
-# diagnosis only, for the A4 apps: pnpm north-star overlay --app=hoppix-tv --probe=android-first-app
 ```
 
 While iterating, copy `src`, `build` and `compatibility` from the checkout into
