@@ -106,8 +106,11 @@ view fallback when `requireNativeComponent` returns `unknownNativeComponent` and
 `nativeComponentFallback.ts` ships (`detectFallbacks`; the result is in `results.json` as
 `meta.rnr.fallbacks`). Calls the detected fallbacks answer make the library `builds-degraded` with
 reason `native-stubbed-at-import`, and the render step confirms that it loads. A scan of an older
-archive without the fallbacks reports them as failures, as before. Expo's `requireNativeModule` and
-Nitro's `createHybridObject` still throw and stay `native-at-import`.
+archive without the fallbacks reports them as failures, as before. Expo's `requireNativeModule` is
+answered the same way when the runtime's `expo-modules-core` adapter ships a stub table
+(`expoNativeModule`), and Nitro's `createHybridObject` when it has a `react-native-nitro-modules`
+adapter that stubs unknown objects (`nitroHybridObject`); without those adapters both stay
+`native-at-import`. A stubbed Expo or Nitro module is a degraded build, and the render step judges it.
 
 ## TV relevance and the headline
 

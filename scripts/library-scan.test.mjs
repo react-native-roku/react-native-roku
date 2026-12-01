@@ -526,6 +526,7 @@ const importing = (kind, extra = {}) => ({
   ...extra,
 });
 const withStubs = { nativeModule: true, nativeComponent: true };
+const withExpo = { ...withStubs, expoNativeModule: true };
 
 test("the runtime's fallbacks are read from its own files", () => {
   const files = {
@@ -535,14 +536,21 @@ test("the runtime's fallbacks are read from its own files", () => {
     "src/react-native/nativeModuleStubs.ts": "export function nativeModuleStub() {}",
     "src/react-native/nativeComponentFallback.ts": "export function unknownNativeComponent() {}",
   };
-  assert.deepEqual(
-    detectFallbacks((path) => files[path] ?? null),
-    withStubs,
-  );
-  // An older runtime without the stub files has neither.
+  const detected = detectFallbacks((path) => files[path] ?? null);
+  assert.deepEqual(detected, {
+    ...withStubs,
+    expoNativeModule: false,
+    nitroHybridObject: false,
+  });
+  // An older runtime without the stub files has none of them.
   assert.deepEqual(
     detectFallbacks(() => null),
-    { nativeModule: false, nativeComponent: false },
+    {
+      nativeModule: false,
+      nativeComponent: false,
+      expoNativeModule: false,
+      nitroHybridObject: false,
+    },
   );
   // A runtime whose getEnforcing still throws, but whose views fall back, has one of them.
   assert.deepEqual(
@@ -553,8 +561,58 @@ test("the runtime's fallbacks are read from its own files", () => {
           ? "x"
           : null,
     ),
-    { nativeModule: false, nativeComponent: true },
+    {
+      nativeModule: false,
+      nativeComponent: true,
+      expoNativeModule: false,
+      nitroHybridObject: false,
+    },
   );
+});
+
+test("the Expo and Nitro adapters are recognised from their own source", () => {
+  const files = {
+    "compatibility/registry.json": JSON.stringify({
+      modules: {
+        "expo-modules-core": { source: "src/services/expoModulesCore.ts" },
+        "react-native-nitro-modules": { source: "src/services/nitroModules.ts" },
+      },
+    }),
+    "src/services/expoModulesCore.ts":
+      "export function requireNativeModule(name) { return registered.get(name) ?? requireModule(name); }",
+    "src/services/expoNativeModules.ts":
+      "export function requireModule(name) { return known[name]?.() ?? stubModule(name); }",
+    "src/services/nitroModules.ts":
+      "export const NitroModules = { createHybridObject(name) { return stubObject(name); } };",
+  };
+  const detected = detectFallbacks((path) => files[path] ?? null);
+  assert.equal(detected.expoNativeModule, true);
+  assert.equal(detected.nitroHybridObject, true);
+  assert.deepEqual([...stubbedKinds(detected)].sort(), [
+    "createHybridObject",
+    "requireNativeModule",
+  ]);
+  // The registry names the adapter's file, so a moved source is still found.
+  const moved = {
+    ...files,
+    "compatibility/registry.json": JSON.stringify({
+      modules: { "expo-modules-core": { source: "src/expo/core.ts" } },
+    }),
+    "src/expo/core.ts": files["src/services/expoModulesCore.ts"],
+  };
+  assert.equal(detectFallbacks((path) => moved[path] ?? null).expoNativeModule, true);
+  assert.equal(detectFallbacks((path) => moved[path] ?? null).nitroHybridObject, false);
+  // An adapter whose requireNativeModule has no stub behind it is not a fallback, and a
+  // Nitro adapter that only throws is not either.
+  const throwing = {
+    ...files,
+    "src/services/expoNativeModules.ts":
+      "export function requireModule(name) { throw Error(name); }",
+    "src/services/nitroModules.ts": "createHybridObject(name) { throw Error(name); }",
+  };
+  const bare = detectFallbacks((path) => throwing[path] ?? null);
+  assert.equal(bare.expoNativeModule, false);
+  assert.equal(bare.nitroHybridObject, false);
 });
 
 test("an import-time call the runtime stubs is a degraded build, not a failure", () => {
@@ -574,13 +632,31 @@ test("only the calls the detected fallbacks answer are downgraded", () => {
     [...stubbedKinds({ nativeComponent: true })],
     ["requireNativeComponent", "codegenNativeComponent"],
   );
-  // Expo's requireNativeModule and Nitro still throw, whatever the fallbacks.
+  assert.deepEqual([...stubbedKinds({ expoNativeModule: true })], ["requireNativeModule"]);
+  assert.deepEqual([...stubbedKinds({ nitroHybridObject: true })], ["createHybridObject"]);
+  // Expo's requireNativeModule and Nitro still throw without their adapters.
   for (const kind of ["requireNativeModule", "createHybridObject"])
     assert.equal(
       classify({ build: okBuild, importTime: [importing(kind)], fallbacks: withStubs }).class,
       "fails-resolution",
       kind,
     );
+  // With the Expo adapter, requireNativeModule is a degraded build and the render judges it.
+  const expo = classify({
+    build: okBuild,
+    importTime: [importing("requireNativeModule", { name: "ExpoCamera" })],
+    fallbacks: withExpo,
+  });
+  assert.equal(expo.class, "builds-degraded");
+  assert.equal(expo.reasonCode, "native-stubbed-at-import");
+  assert.equal(
+    classify({
+      build: okBuild,
+      importTime: [importing("createHybridObject")],
+      fallbacks: withExpo,
+    }).class,
+    "fails-resolution",
+  );
   // A runtime with stubs for modules only still fails on a native view at import.
   assert.equal(
     classify({
