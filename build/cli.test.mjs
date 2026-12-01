@@ -124,6 +124,7 @@ test("an installed CLI copies the starter and skips generated starter directorie
     "build/environment.mjs",
     "build/errors.mjs",
     "build/runUsage.mjs",
+    "build/toolchain.cjs",
     "examples/hello-roku",
   ]) {
     cpSync(resolve(packageRoot, file), resolve(installed, file), { recursive: true });
