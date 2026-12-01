@@ -6,6 +6,7 @@ import {
   screenIds,
   type ScreenProps,
 } from "./incrementalCommit.fixture";
+import { sceneCommitStatistics } from "../renderer/SceneRoot";
 import { fieldPlanStatistics } from "./root/fieldWalk";
 
 type Fixture = ReturnType<typeof screenFixture>;
@@ -28,9 +29,12 @@ async function cost(f: Fixture, props: ScreenProps) {
   const plans = { ...fieldPlanStatistics },
     flex = { ...flexLayoutStatistics },
     writes = f.scene.operations.length,
-    acquired = f.rasters.acquired;
+    acquired = f.rasters.acquired,
+    committed = { ...sceneCommitStatistics };
   await f.render(props);
   return {
+    fullCommits: sceneCommitStatistics.full - committed.full,
+    editedCommits: sceneCommitStatistics.edited - committed.edited,
     plans: fieldPlanStatistics.plans - plans.plans,
     sparse: fieldPlanStatistics.sparse - plans.sparse,
     paintEdits: fieldPlanStatistics.paintEdits - plans.paintEdits,
@@ -54,6 +58,9 @@ it("plans a new image from the card it is in, not the screen", async () => {
     expect(swapped.paintEdits).toBe(1);
     expect(swapped.sparse).toBe(1);
     expect(swapped.plans).toBe(1);
+    // The poster that came and the one that went are written; the screen is not visited.
+    expect(swapped.editedCommits).toBe(1);
+    expect(swapped.fullCommits).toBe(0);
     expect(swapped.solves).toBe(0);
     expect(swapped.nodes).toBe(0);
     expect(swapped.measures).toBe(0);

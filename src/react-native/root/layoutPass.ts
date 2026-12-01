@@ -408,7 +408,15 @@ export class LayoutPass {
    * also catches styles mutated in place. Yoga sees layout changes through
    * the persistent tree; field plans see the rest. zIndex and display also
    * change native sibling order or visibility chains, which need a full walk. */
+  private restyleCache?: { previous: PlacementWalk; restyled: Set<SceneTreeElement> | undefined };
   private restyledNodes(previous: PlacementWalk) {
+    // A commit asks of the same walk more than once while it finds how to plan.
+    if (this.restyleCache?.previous === previous) return this.restyleCache.restyled;
+    const restyled = this.findRestyled(previous);
+    this.restyleCache = { previous, restyled };
+    return restyled;
+  }
+  private findRestyled(previous: PlacementWalk) {
     const restyled = new Set<SceneTreeElement>();
     for (const [element, committed] of previous.snapshots) {
       const style = element.props.layout?.style ?? emptyStyle;

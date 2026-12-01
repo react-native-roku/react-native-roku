@@ -68,6 +68,16 @@ interface PreparedSceneRootOptions extends SceneRootOptions {
   ): PreparedFields | Promise<PreparedFields>;
 }
 
+/** Counters for tests and host benchmarks: how the commits that were applied wrote the native tree. */
+export const sceneCommitStatistics = {
+  /** Commits that visited the whole native tree. */
+  full: 0,
+  /** Commits that wrote only the fields of the nodes they changed. */
+  stable: 0,
+  /** Commits that created and removed nodes and wrote only the fields of what changed. */
+  edited: 0,
+};
+
 const stableGeometry = new WeakMap<PreparedFields, Map<SceneTreeElement, SceneFields> | null>();
 const generatedFields = new WeakSet<SceneFields>();
 const keptSubtrees = new WeakMap<
@@ -1323,7 +1333,8 @@ export function createPreparedSceneRoot(
               !!edits &&
               commitStableFields(state, committedFields, fields, settledChanges, true, {
                 nodes: edits.made,
-                delta: edits.made.size - edits.gone.length,
+                // What went is no longer among the committed fields.
+                delta: edits.made.size,
               });
           } else
             written = commitStableFields(
@@ -1334,7 +1345,9 @@ export function createPreparedSceneRoot(
               base != null,
             );
         }
-        if (!written) {
+        if (written) sceneCommitStatistics[settledStructure ? "edited" : "stable"]++;
+        else {
+          sceneCommitStatistics.full++;
           const complete = base ? new Map(base) : undefined;
           if (complete) for (const [node, next] of fields) complete.set(node, next);
           commitTree(state, complete ?? fields, options.inlineTextLines, keptSubtrees.get(fields));

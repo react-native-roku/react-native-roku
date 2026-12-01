@@ -6,6 +6,7 @@ import {
   screenIds,
   type ScreenProps,
 } from "./incrementalCommit.fixture";
+import { sceneCommitStatistics } from "../renderer/SceneRoot";
 import { fieldPlanStatistics } from "./root/fieldWalk";
 
 type Fixture = ReturnType<typeof screenFixture>;
@@ -26,7 +27,8 @@ async function matchesFresh(f: Fixture, props: ScreenProps, step: string) {
 async function cost(f: Fixture, props: ScreenProps) {
   const plans = { ...fieldPlanStatistics },
     flex = { ...flexLayoutStatistics },
-    acquired = f.rasters.acquired;
+    acquired = f.rasters.acquired,
+    committed = { ...sceneCommitStatistics };
   const writes = f.scene.operations.length;
   await f.render(props);
   return {
@@ -36,6 +38,8 @@ async function cost(f: Fixture, props: ScreenProps) {
     visited: fieldPlanStatistics.visited - plans.visited,
     created: flexLayoutStatistics.nodes - flex.nodes,
     measures: flexLayoutStatistics.measures - flex.measures,
+    fullCommits: sceneCommitStatistics.full - committed.full,
+    editedCommits: sceneCommitStatistics.edited - committed.edited,
     acquired: f.rasters.acquired - acquired,
     writes: f.scene.operations.slice(writes).filter((op) => op.operation === "set").length,
   };
@@ -52,6 +56,9 @@ it("plans a lane that comes among the others from the lane and what moved, not t
     expect(added.structuralEdits).toBe(1);
     expect(added.sparse).toBe(1);
     expect(added.plans).toBe(1);
+    // Written as the nodes that came, not by visiting the native tree.
+    expect(added.editedCommits).toBe(1);
+    expect(added.fullCommits).toBe(0);
     // The lane and its tiles are new to Yoga; nothing else is.
     expect(added.created).toBeLessThan(40);
     // The lanes below it moved and are not planned: each is applied as it was.
@@ -70,6 +77,8 @@ it("plans a lane that comes among the others from the lane and what moved, not t
     const removed = await cost(f, big);
     await matchesFresh(f, big, "removed");
     expect(removed.visited).toBeLessThan(nodes / 6);
+    expect(removed.editedCommits).toBe(1);
+    expect(removed.fullCommits).toBe(0);
     expect(f.rasters.doubleReleases).toBe(0);
   } finally {
     f.dispose();
