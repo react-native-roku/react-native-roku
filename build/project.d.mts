@@ -37,7 +37,7 @@ export interface RokuProjectConfig {
    */
   focusEngine?: boolean;
   /** Publish focus selectors for lab journeys, using native focus or a single selected button. */
-  labFocus?: "native" | "selected-button";
+  labFocus?: "native" | "selected-button" | "spatial-navigation";
   /**
    * Set sdk_instant_resume=1 so Home suspends the channel and a later launch resumes it.
    * Defaults to false: on Roku OS 16, Home pressed while the channel is still loading

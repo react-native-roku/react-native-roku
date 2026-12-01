@@ -266,8 +266,11 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "launchCompleteBeacon" must be a boolean (true or false); got ${show(value.launchCompleteBeacon)}.`,
     );
-  if (value.labFocus !== undefined && !["native", "selected-button"].includes(value.labFocus))
-    throw Error(`${path}: "labFocus" must be "native" or "selected-button".`);
+  if (
+    value.labFocus !== undefined &&
+    !["native", "selected-button", "spatial-navigation"].includes(value.labFocus)
+  )
+    throw Error(`${path}: "labFocus" must be "native", "selected-button" or "spatial-navigation".`);
   if (value.focusEngine !== undefined && typeof value.focusEngine !== "boolean")
     throw new RokuUserError(
       `${path}: "focusEngine" must be a boolean (true or false); got ${show(value.focusEngine)}.`,

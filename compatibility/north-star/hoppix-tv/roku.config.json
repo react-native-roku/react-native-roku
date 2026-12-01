@@ -6,5 +6,5 @@
   "platformFileOrder": {
     "app": ["roku", "tv", "native", "android", "default"]
   },
-  "labFocus": "selected-button"
+  "labFocus": "spatial-navigation"
 }

@@ -26,6 +26,7 @@ import { RetryableCleanup } from "./root/disposal";
 import { applyRetainedWalk, planFields, type FieldPlan } from "./root/fieldWalk";
 import { KeptSubtreeMismatch } from "./root/keptSubtree";
 import { createFocusRequests } from "./root/focusRequests";
+import { subscribeSpatialFocus } from "./root/spatialActive";
 import { labFocusReporter } from "./root/labFocus";
 import { LayoutPass } from "./root/layoutPass";
 import { NativeOverrides } from "./root/nativeOverrides";
@@ -434,6 +435,10 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     options.input?.setActive(active);
   };
   syncActivity();
+  const releaseLab =
+    options.labFocus === "spatial-navigation" && reportLabFocus
+      ? subscribeSpatialFocus(reportLabFocus)
+      : undefined;
   const releaseActivity = options.system?.subscribe((event) => {
     if (event.type === "appState") syncActivity();
     announcer.systemChanged(event);
@@ -455,6 +460,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         // The renderer owns its one unmount attempt; provider/resource cleanup
         // remains independently retryable if that attempt reports an error.
         lifetime.retired = true;
+        releaseLab?.();
         lifetime.publication++;
         focus.fence();
         focus.retire();

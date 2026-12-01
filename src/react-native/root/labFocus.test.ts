@@ -1,5 +1,6 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { withLabSpatialFocus } from "./withLabSpatialFocus";
 import { RecordingSceneGraph } from "../../testing/RecordingSceneGraph";
 import { createNativeRoot } from "../createNativeRoot";
 import { NativeInput } from "../NativeInput";
@@ -87,4 +88,56 @@ describe("lab focus observations", () => {
       log.mockRestore();
     }
   });
+});
+
+it("uses the spatial library's active-root signal when two roots retain selected items", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  let activeID = "first";
+  const Upstream = ({
+    children,
+    viewProps,
+  }: {
+    children: (state: { isFocused: boolean; isRootActive: boolean }) => ReactNode;
+    viewProps: Record<string, unknown>;
+  }) =>
+    createElement(
+      View,
+      { ...viewProps, accessibilityRole: "button", accessibilityState: { selected: true } },
+      children({ isFocused: true, isRootActive: viewProps.nativeID === activeID }),
+    );
+  const Observed = withLabSpatialFocus(Upstream);
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    viewport: { width: 400, height: 300 },
+    text,
+    labFocus: "spatial-navigation",
+  });
+  const render = async (first: boolean) => {
+    activeID = first ? "first" : "second";
+    root.render(
+      createElement(
+        View,
+        null,
+        createElement(
+          Observed,
+          { viewProps: { nativeID: "first", accessibilityLabel: "Program 14" } },
+          createElement(Text, null, "Old row"),
+        ),
+        createElement(
+          Observed,
+          { viewProps: { nativeID: "second", testID: "menu" } },
+          createElement(Text, null, "Menu"),
+        ),
+      ),
+    );
+    await root.whenCommitted();
+    return JSON.parse(String(log.mock.calls.filter(([tag]) => tag === "RNR_LAB_FOCUS").at(-1)?.[1]))
+      .focus;
+  };
+  try {
+    expect(await render(true)).toEqual({ id: "first", selector: "Program 14" });
+    expect(await render(false)).toEqual({ id: "second", selector: "menu" });
+  } finally {
+    root.unmount();
+    log.mockRestore();
+  }
 });
