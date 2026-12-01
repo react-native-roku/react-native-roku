@@ -9,6 +9,7 @@ import {
   reuseSceneGeometry,
   tryUpdateCommittedOpacity,
   type SceneRoot,
+  type SceneStructure,
   type SceneTreeElement,
 } from "../renderer/SceneRoot";
 import { RokuHostError, type SceneFields, type SceneGraphPort } from "../scene/sceneGraph.types";
@@ -221,8 +222,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
   const root = createPreparedSceneRoot(port, options.onError, {
     strictMode: options.strictMode,
     inlineTextLines: (node) => inlineLines.get(node) ?? [],
-    prepareFields: (tree, reactCommit, changes, unapplied) =>
-      prepareFields(tree, reactCommit, changes, unapplied),
+    prepareFields: (tree, reactCommit, changes, unapplied, structure) =>
+      prepareFields(tree, reactCommit, changes, unapplied, structure),
     afterCommit(tree) {
       // The idle layouts below were planned from the previous commit.
       focus.cancelPrefetch();
@@ -253,6 +254,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     changes: ReadonlySet<SceneTreeElement> | undefined,
     /** The commit before this one never applied: `changes` includes what it changed. */
     unapplied = false,
+    /** Elements that gained or lost children since the last applied commit. */
+    structure?: SceneStructure,
     mayRecoverFont = true,
     /** Kept subtrees that did not apply: this preparation lays them out in full. */
     unkeep: ReadonlySet<SceneTreeElement> = new Set(),
@@ -270,7 +273,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       } catch {
         // The retry below replaces this failure.
       }
-      return prepareFields(tree, reactCommit, changes, unapplied, false, unkeep);
+      return prepareFields(tree, reactCommit, changes, unapplied, structure, false, unkeep);
     };
     /** Prepare the tree again without the kept subtrees that did not apply. */
     const without = (roots: readonly SceneTreeElement[]) => {
@@ -284,6 +287,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         reactCommit,
         changes,
         unapplied,
+        structure,
         mayRecoverFont,
         new Set([...unkeep, ...roots]),
       );
@@ -316,7 +320,15 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     let layout: LayoutPass;
     try {
       if (traced) startupMark("commit-prepare-start");
-      layout = new LayoutPass(layoutContext, tree, reactCommit, changes, unkeep, unapplied);
+      layout = new LayoutPass(
+        layoutContext,
+        tree,
+        reactCommit,
+        changes,
+        unkeep,
+        unapplied,
+        structure,
+      );
       const { preparations } = layout;
       if (traced) startupMark(`commit-preparations-${preparations.length}`);
       const prepared = preparations.length ? Promise.all(preparations).then(finish) : finish();

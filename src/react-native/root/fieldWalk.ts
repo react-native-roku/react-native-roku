@@ -31,6 +31,7 @@ import type { PlannedLayout } from "./layoutPass";
 import type { NativeOverrides } from "./nativeOverrides";
 import {
   indexPlacementParents,
+  placementAncestor,
   retainPlacementInputs,
   sameFieldValue,
   snapshotOf,
@@ -68,6 +69,8 @@ export const fieldPlanStatistics = {
   revived: 0,
   /** Passes made again because a kept subtree came out in a different place. */
   mismatched: 0,
+  /** Plans of a commit that only added or removed paint (an image, a border) below elements that stayed. */
+  paintEdits: 0,
 };
 
 const sameWorld = (a: Affine | undefined, b: Affine | undefined) =>
@@ -159,6 +162,12 @@ export function planFields(
       // Only content and paint changes need the placement walk.
       for (const node of incremental.changedBases) includeAncestry(node);
       for (const node of incremental.scrollChanges.keys()) includeAncestry(node);
+      // Paint that came or went: its parent plans it again, and what is new plans in full.
+      if (incremental.paint) {
+        fieldPlanStatistics.paintEdits++;
+        for (const parent of incremental.paint.parents) includeAncestry(parent);
+        for (const node of incremental.paint.inserted) visited.add(node);
+      }
       for (const node of changes) {
         const props = node.props.layout;
         const id = props?.id;
@@ -715,6 +724,7 @@ export function planFields(
               snapshots: new Map(
                 [...incremental.restyled].map((element) => [element, snapshotOf(element)]),
               ),
+              paint: incremental.paint,
             }
           : undefined,
         retained: sparseWalk
@@ -776,7 +786,19 @@ function snapshotsOf(
 /** Merge a sparse walk's changes into the committed walk it extended. */
 export function applyRetainedWalk(walk: PlacementWalk): void {
   if (!walk.local) return;
-  const { bases, labels, visited, scrollChanges, snapshots } = walk.local;
+  const { bases, labels, visited, scrollChanges, snapshots, paint } = walk.local;
+  if (paint) {
+    for (const node of paint.removed) {
+      walk.bases.delete(node);
+      walk.contentLabels.delete(node);
+      walk.parents.delete(node);
+    }
+    // The parents of what was added are known, so the next commit can plan from them.
+    for (const node of paint.inserted) {
+      const parent = node.parent;
+      walk.parents.set(node, placementAncestor(node, parent));
+    }
+  }
   for (const [node, snapshot] of snapshots) walk.snapshots.set(node, snapshot);
   if (scrollChanges)
     for (const [node, scroll] of scrollChanges) Object.assign(walk.parents.get(node)!, scroll);

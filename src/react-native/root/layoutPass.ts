@@ -14,8 +14,11 @@ import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { layoutText } from "../../layout/textLayout";
 import {
   currentMutationStamp,
+  isPaintSubtree,
   isRasterText,
+  subtreeElements,
   unchangedSubtreeSize,
+  type SceneStructure,
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
 import type { NativeRootOptions } from "../nativeRoot.types";
@@ -29,6 +32,7 @@ import {
   sameRect,
   textMeasureKey,
   type CommittedPlacements,
+  type PaintEdit,
   type PlacementScroll,
   type PlacementWalk,
   type PreservedSubtree,
@@ -95,6 +99,8 @@ export interface IncrementalLayout {
   /** Nodes whose committed props snapshot changed. */
   readonly restyled: ReadonlySet<SceneTreeElement>;
   readonly scrollChanges: ReadonlyMap<SceneTreeElement, PlacementScroll>;
+  /** Paint that came or went below elements that stay. */
+  readonly paint?: PaintEdit;
 }
 
 /** Geometry of one field preparation and how much of the committed walk it keeps. */
@@ -151,13 +157,15 @@ export class LayoutPass {
 
   constructor(
     private readonly context: LayoutContext,
-    tree: readonly SceneTreeElement[],
+    private readonly tree: readonly SceneTreeElement[],
     private readonly reactCommit: boolean | undefined,
     private readonly changes: ReadonlySet<SceneTreeElement> | undefined,
     /** Roots that must be laid out and planned in full this time. */
     private readonly unkeep: ReadonlySet<SceneTreeElement> = new Set(),
     /** The commit before this one was never applied, and `changes` includes what it changed. */
     private readonly unapplied = false,
+    /** Elements that gained or lost children since the last applied commit. */
+    private readonly structure?: SceneStructure,
   ) {
     this.measure = this.createMeasure();
     // React owns structural edits. Validate authored geometry and live fonts
@@ -215,7 +223,10 @@ export class LayoutPass {
     );
     // A nonstructural commit whose geometry changed only in leaves can
     // keep the committed placements and revalidate every field plan.
-    let previous = canRetainWalk && this.reactCommit ? this.placementFor() : undefined;
+    let previous =
+      canRetainWalk && this.reactCommit && !this.structure?.edited.size
+        ? this.placementFor()
+        : undefined;
     const restyled = previous && this.restyledNodes(previous);
     if (!restyled) previous = undefined;
     if (previous)
@@ -276,6 +287,8 @@ export class LayoutPass {
     if (
       !previous ||
       !changes ||
+      // Elements that gained or lost children plan from what changed only when it was paint.
+      (this.structure?.edited.size && !this.paintEdit(previous)) ||
       !overrides.empty ||
       previous.viewport.width !== options.viewport.width ||
       previous.viewport.height !== options.viewport.height ||
@@ -308,6 +321,53 @@ export class LayoutPass {
         return undefined;
     }
     return previous;
+  }
+
+  private paintCache?: { previous: PlacementWalk; edit: PaintEdit | undefined };
+
+  /**
+   * What the commit added and removed, when it was only paint below elements the
+   * committed walk knows: undefined when it was anything else, which plans in full.
+   */
+  private paintEdit(previous: PlacementWalk): PaintEdit | undefined {
+    if (this.paintCache?.previous === previous) return this.paintCache.edit;
+    const edit = this.readPaintEdit(previous);
+    this.paintCache = { previous, edit };
+    return edit;
+  }
+
+  private readPaintEdit(previous: PlacementWalk): PaintEdit | undefined {
+    const { structure } = this;
+    if (!structure || !this.tree) return undefined;
+    const mounted = (node: SceneTreeElement) => {
+      let top = node;
+      while (top.parent) top = top.parent;
+      return this.tree!.includes(top);
+    };
+    const parents: SceneTreeElement[] = [];
+    const inserted: SceneTreeElement[] = [];
+    for (const parent of structure.edited) {
+      // What is under a removed or never mounted element is not part of the screen.
+      if (!mounted(parent)) continue;
+      if (!previous.parents.has(parent) || insidePreserved(previous, parent)) return undefined;
+      parents.push(parent);
+      for (const child of parent.children) {
+        if (child.kind !== "element" || previous.parents.has(child)) continue;
+        if (!isPaintSubtree(child)) return undefined;
+        inserted.push(...subtreeElements([child]));
+      }
+    }
+    const removed: SceneTreeElement[] = [];
+    for (const root of structure.removed) {
+      if (root.parent !== undefined) return undefined;
+      for (const node of subtreeElements([root])) {
+        if (!previous.parents.has(node)) continue;
+        // What was laid out or placed is more than paint.
+        if (previous.snapshots.has(node) || !isPaintSubtree(node)) return undefined;
+        removed.push(node);
+      }
+    }
+    return { parents, inserted, removed };
   }
 
   /** Compares every committed layout element with its current props, which
@@ -400,7 +460,8 @@ export class LayoutPass {
         changedBases.add(element);
       }
     }
-    return { previous, rectangles, changedBases, restyled, scrollChanges };
+    const paint = this.structure?.edited.size ? this.paintEdit(previous) : undefined;
+    return { previous, rectangles, changedBases, restyled, scrollChanges, paint };
   }
 
   /**

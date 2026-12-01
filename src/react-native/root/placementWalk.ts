@@ -103,8 +103,19 @@ export interface PlacementWalk {
     visited: ReadonlySet<SceneTreeElement>;
     scrollChanges?: ReadonlyMap<SceneTreeElement, PlacementScroll>;
     snapshots: ReadonlyMap<SceneTreeElement, CommittedProps>;
+    /** Paint added to and removed from the tree, with the parent of what was added. */
+    paint?: PaintEdit;
   };
   retained?: RetainedPlacement;
+}
+
+/** Paint that a commit added to the tree or took from it. */
+export interface PaintEdit {
+  /** Parents that gained or lost paint, still in the tree. */
+  readonly parents: readonly SceneTreeElement[];
+  /** Every element that was added, and every one the committed walk knew that was removed. */
+  readonly inserted: readonly SceneTreeElement[];
+  readonly removed: readonly SceneTreeElement[];
 }
 
 export interface CommittedProps {
@@ -395,6 +406,22 @@ export function hasLocalPlacement(node: SceneTreeElement): boolean {
   return !hasCrossReferences(node);
 }
 
+/** A node's parent and the inherited state it sees. */
+export function placementAncestor(
+  node: SceneTreeElement,
+  parent?: SceneTreeElement,
+): PlacementAncestor {
+  return {
+    parent,
+    pointerEvents: node.props.layout?.pointerEvents,
+    importance: node.props.layout?.importantForAccessibility,
+    accessibilityElementsHidden: node.props.layout?.accessibilityElementsHidden,
+    accessible: node.props.layout?.accessible,
+    scrollX: node.props.layout?.scrollTranslation?.[0],
+    scrollY: node.props.layout?.scrollTranslation?.[1],
+  };
+}
+
 /**
  * Records every node's parent and the inherited state it sees. Returns
  * nothing when any node's placement can depend on another node (accessibility
@@ -406,15 +433,7 @@ export function indexPlacementParents(
   readyFonts: boolean,
 ): PlacementParents | undefined {
   const parents = new Map<SceneTreeElement, PlacementAncestor>();
-  const record = (node: SceneTreeElement, parent?: SceneTreeElement): PlacementAncestor => ({
-    parent,
-    pointerEvents: node.props.layout?.pointerEvents,
-    importance: node.props.layout?.importantForAccessibility,
-    accessibilityElementsHidden: node.props.layout?.accessibilityElementsHidden,
-    accessible: node.props.layout?.accessible,
-    scrollX: node.props.layout?.scrollTranslation?.[0],
-    scrollY: node.props.layout?.scrollTranslation?.[1],
-  });
+  const record = placementAncestor;
   for (const node of fields.keys()) {
     if (hasCrossReferences(node) || (node.type === "label" && !readyFonts)) return undefined;
     if (!parents.has(node)) parents.set(node, record(node));
