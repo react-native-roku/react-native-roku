@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Text, type NativeElementProps } from "./primitives";
+import { Text, type NativeTextProps } from "./primitives";
 import { aliasNativeViewHandle, findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "./nativeHostContext";
@@ -16,10 +16,14 @@ import type { TextEntrySession } from "../services/DeviceServices";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
 
-export interface NativeTextInputProps extends NativeElementProps {
+export interface NativeTextInputProps extends NativeTextProps {
   readonly value?: string;
   readonly defaultValue?: string;
   readonly editable?: boolean;
+  readonly readOnly?: boolean;
+  readonly showSoftInputOnFocus?: boolean;
+  readonly inputMode?: "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
+  readonly onEndEditing?: (event: { nativeEvent: { text: string } }) => void;
   readonly placeholder?: string;
   readonly placeholderTextColor?: string;
   readonly secureTextEntry?: boolean;
@@ -116,7 +120,8 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const blur = () => {
     const pending = session.current;
     if (!pending) return;
-    requestEpoch.current++;
+    const epoch = ++requestEpoch.current;
+    const finalText = editorText.current;
     session.current = undefined;
     editorText.current = "";
     try {
@@ -128,7 +133,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
         pending.close();
       }
     }
-    current.current.onBlur?.({ nativeEvent: {} });
+    current.current.onEndEditing?.({ nativeEvent: { text: finalText } });
+    if (mounted.current && requestEpoch.current === epoch)
+      current.current.onBlur?.({ nativeEvent: {} });
   };
   const updateEditor = (next: string) => {
     const pending = session.current;
@@ -198,7 +205,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             if (
               !mounted.current ||
               !host.active ||
-              input.editable === false ||
+              (input.readOnly !== undefined ? input.readOnly : input.editable === false) ||
+              input.showSoftInputOnFocus === false ||
+              input.inputMode === "none" ||
               session.current ||
               AppState.currentState === "background" ||
               AppState.currentState === "inactive"
@@ -216,6 +225,17 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             // Press-out/cancel callbacks may have admitted a newer editor.
             if (!ownsRequest() || !mounted.current || !host.active || session.current) return;
             const epoch = ++requestEpoch.current;
+            const domain =
+              input.inputMode === undefined
+                ? input.keyboardType
+                : ((
+                    {
+                      email: "email-address",
+                      decimal: "decimal-pad",
+                      numeric: "numeric",
+                      tel: "phone-pad",
+                    } as Record<string, string>
+                  )[input.inputMode] ?? "default");
             const pending = port.open({
               title:
                 input["aria-label"] ??
@@ -226,11 +246,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
               secure: input.secureTextEntry === true,
               domain: input.secureTextEntry
                 ? "password"
-                : input.keyboardType === "email-address"
+                : domain === "email-address"
                   ? "email"
-                  : ["number-pad", "numeric", "decimal-pad", "phone-pad"].includes(
-                        input.keyboardType ?? "",
-                      )
+                  : ["number-pad", "numeric", "decimal-pad", "phone-pad"].includes(domain ?? "")
                     ? "numeric"
                     : "generic",
               maxLength: input.maxLength ?? 4096,
@@ -246,6 +264,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             void pending.result.then((result) => {
               if (!currentRequest() || session.current !== pending) return;
               const next = result?.slice(0, current.current.maxLength ?? 4096);
+              const finalText = next ?? editorText.current;
               const changed = next !== editorText.current;
               session.current = undefined;
               editorText.current = "";
@@ -262,6 +281,8 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                   if (!currentRequest()) return;
                   current.current.onSubmitEditing?.({ nativeEvent: { text: next } });
                 }
+                if (currentRequest())
+                  current.current.onEndEditing?.({ nativeEvent: { text: finalText } });
                 if (currentRequest()) current.current.onBlur?.({ nativeEvent: {} });
               });
             });
@@ -346,7 +367,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       mountedInputs.delete(handle);
     };
   }, [handle]);
-  const editable = props.editable !== false,
+  const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false,
     // A root without remote input (some tests and custom hosts) keeps the
     // input reachable only through its ref.
     remote = editable && host.input !== undefined;
@@ -373,7 +394,12 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       ref: label,
       // An editable input is a remote focus target; Select opens the keyboard.
       focusable: remote && props.focusable !== false ? undefined : false,
-      onPress: remote ? () => handle.focus() : undefined,
+      onPress: remote
+        ? (event) => {
+            props.onPress?.(event);
+            handle.focus();
+          }
+        : undefined,
       accessibilityRole: props.accessibilityRole ?? (props.role ? undefined : "text"),
       numberOfLines: props.multiline ? 0 : 1,
       style: [

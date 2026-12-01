@@ -496,6 +496,44 @@
         "strictMode": true
       },
       "callbacks": []
+    },
+    {
+      "components": ["TouchableHighlight", "TouchableOpacity", "TouchableWithoutFeedback"],
+      "settings": {
+        "delayPressIn": 101,
+        "delayPressOut": 111,
+        "rejectResponderTermination": true,
+        "touchSoundDisabled": true
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["TouchableOpacity"],
+      "settings": {},
+      "callbacks": ["hostRef"]
+    },
+    {
+      "components": ["TouchableHighlight"],
+      "settings": {
+        "testOnly_pressed": true
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["TVFocusGuideView"],
+      "settings": {
+        "hasTVPreferredFocus": true,
+        "isTVSelectable": true,
+        "removeClippedSubviews": true
+      },
+      "callbacks": ["onPressIn", "onPressOut"]
+    },
+    {
+      "components": ["VirtualizedList", "SectionList"],
+      "settings": {
+        "refreshing": true
+      },
+      "callbacks": ["onRefresh"]
     }
   ]
 }
