@@ -4,13 +4,13 @@ import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { Script } from "node:vm";
 import { join } from "node:path";
 import { packageRoot } from "./index.mjs";
@@ -92,17 +92,37 @@ test(
   "the reference app builds a channel ZIP with the package CLI",
   { timeout: 600000 },
   async (t) => {
-    const root = mkdtempSync(join(tmpdir(), "roku-tv-reference-"));
+    // Inside the checkout, as lab:device builds it: a file here belongs to the checkout's own
+    // package scope, which is what made a clean tree's first build bundle two renderers.
+    mkdirSync(join(packageRoot, ".local"), { recursive: true });
+    const root = mkdtempSync(join(packageRoot, ".local/roku-tv-reference-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const copy = join(root, "tv-reference");
     cpSync(source, copy, {
       recursive: true,
       filter: (path) => !/[\\/](?:node_modules|dist|\.roku)(?:[\\/]|$)/.test(path),
     });
+    rmSync(join(copy, ".roku"), { recursive: true, force: true });
     const app = resolveApp(copy);
     assert.equal(app.name, "TvReference");
     const built = await buildApp(app, { profile: "production", root: packageRoot });
     assert.ok(existsSync(built.zip));
+    // One renderer: every renderer module in the bundle comes from the package copy, once.
+    const inputs = Object.keys(
+      JSON.parse(readFileSync(join(copy, ".roku/src/generated/frontend.metafile.json"), "utf8"))
+        .inputs,
+    );
+    assert.equal(
+      inputs.filter((path) => /[\\/]nativeHostContext\.ts$/.test(path)).length,
+      1,
+      "exactly one nativeHostContext module",
+    );
+    const runtime = inputs.filter((path) => /[\\/]src[\\/]react-native[\\/]/.test(path));
+    assert.ok(runtime.length > 20);
+    assert.ok(
+      runtime.every((path) => path.startsWith("node_modules/react-native-roku/src/")),
+      "renderer modules come from the package copy, not the checkout's src",
+    );
     assert.ok(statSync(built.zip).size > 100000, "the ZIP holds a program");
     // The app type-checks against the package's declarations, as a consumer's would.
     execFileSync(
