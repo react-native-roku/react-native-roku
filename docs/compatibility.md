@@ -774,6 +774,18 @@ does, so a library that works in a React Native app resolves without changes.
   to a stand-in: `flushSync` and `unstable_batchedUpdates` run their callback,
   `createPortal` returns its children, and the DOM calls (`render`, `hydrate`,
   `findDOMNode`) do nothing, with one `C40_NODE_BUILTIN` warning each.
+- **Default imports of CommonJS libraries.** Metro gives `import X from "lib"` the
+  library's `exports.default` when the library sets `__esModule` (Babel and TypeScript
+  output). esbuild alone gives the whole `module.exports` to a file under a package of
+  type `module`, which the starter app is. The Roku build matches Metro: such an import
+  goes through a small module that re-exports the library with Babel's default rule.
+  `require()` still returns `module.exports`, and a library that is itself an ES module
+  is untouched.
+- **React Native's `promise` polyfills.** `promise/setimmediate/done`, `finally`,
+  `es6-extensions` and `rejection-tracking` (used by Sentry and Crashlytics) resolve to
+  stand-ins over the native Promise unless the app installs `promise`. `done` is added to
+  `Promise.prototype`; rejection tracking's `enable` and `disable` do nothing, with one
+  `C40_NODE_BUILTIN` warning in development.
 - **JSX and Flow in `.js` files.** `.js` files may contain JSX. A file whose
   leading comment has `@flow` has its types stripped (esbuild build; Metro's
   Babel preset does this itself). Only those files go through Babel, and the

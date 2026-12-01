@@ -58,6 +58,72 @@ console.error = () => {
 process.on("uncaughtException", (error) => keep(error, "uncaught-exception"));
 process.on("unhandledRejection", (reason) => rejections.push(String(reason?.message ?? reason)));
 
+// Ports a Roku host has and the host test runtime does not. Without them a library that
+// draws vector graphics (react-native-svg, qrcode-svg) or keeps a synchronous store (mmkv)
+// fails on the missing port instead of on its own code. These are in-memory fakes in the
+// shape the device host offers (see DeviceServices and TextRasterProvider); they keep no
+// file and open nothing, so the permission sandbox is unchanged.
+function fakeRasterLease(key, width, height) {
+  let released = false;
+  return {
+    image: {
+      uri: `pkg:/scan/raster-${encodeURIComponent(key).slice(0, 80)}.png`,
+      width,
+      height,
+      inset: 0,
+    },
+    release() {
+      released = true;
+      return released;
+    },
+  };
+}
+const fakeTextRaster = {
+  async acquire({ layout, width, height }) {
+    return fakeRasterLease(`text:${layout?.lines?.join("\n") ?? ""}`, width, height);
+  },
+  async acquireInline({ runs, width, height }) {
+    return fakeRasterLease(`inline:${runs.map((run) => run.text).join("")}`, width, height);
+  },
+  // The device draws the pixels into a bounded bitmap; running the callback here makes the
+  // library's own rasteriser run, so a bug in it still shows.
+  async acquirePixels({ key, width, height, pixels }) {
+    const data = typeof pixels === "function" ? pixels() : pixels;
+    if (!(data instanceof Uint8Array)) throw new TypeError("pixels must be a Uint8Array");
+    if (data.length < width * height * 4)
+      throw new RangeError("pixels are smaller than width * height * 4");
+    return fakeRasterLease(key, width, height);
+  },
+  dispose() {},
+};
+const sections = new Map();
+const section = (name) => {
+  let values = sections.get(name);
+  if (!values) sections.set(name, (values = new Map()));
+  return values;
+};
+const fakeServices = {
+  storage: {
+    async read(name, key) {
+      return section(name).get(key) ?? null;
+    },
+    async write(name, key, value) {
+      if (value === null) section(name).delete(key);
+      else section(name).set(key, value);
+    },
+    sync: {
+      keys: (name) => [...section(name).keys()],
+      read: (name, key) => section(name).get(key) ?? null,
+      async write(name, key, value) {
+        if (value === null) section(name).delete(key);
+        else section(name).set(key, value);
+      },
+    },
+  },
+  randomUUID: () => globalThis.crypto.randomUUID(),
+  randomBytes: (length) => globalThis.crypto.getRandomValues(new Uint8Array(length)),
+};
+
 const started = Date.now();
 const report = { status: "throws", nodes: 0, appText: false };
 let scene;
@@ -69,6 +135,8 @@ try {
     scene,
     system: new NativeSystemState({ appState: "active" }),
     viewport: { width: 1280, height: 720 },
+    textRaster: fakeTextRaster,
+    services: fakeServices,
     text: {
       prepare() {},
       metrics: () => ({ lineHeight: 24, width: (value) => String(value).length * 10 }),

@@ -330,6 +330,19 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
   tracking, at the width and position the tracked layout measured. Lines of the
   same text that can be tracked still are. Tracking that would reverse a
   glyph's advance still fails with `C04_LETTER_SPACING`.
+- A default import of a CommonJS library that Babel or TypeScript compiled
+  (`exports.__esModule`, `exports.default`) is the library's default export in
+  the esbuild build, as it is in Metro, in an app whose `package.json` has
+  `"type": "module"` (the starter's). Before, `posthog-react-native` built and
+  then failed with `default is not a constructor`.
+- `promise/setimmediate/done`, `finally`, `es6-extensions` and
+  `rejection-tracking`, which Sentry and React Native Firebase Crashlytics
+  import, resolve to small stand-ins over the native Promise when the app has no
+  `promise` package (`done` is added to `Promise.prototype`; rejection tracking
+  does nothing and says so once in development). An installed package still wins.
+- The API inventory (`compatibility/registry.json`) no longer records
+  TypeScript's symbol ids (`__@iterator@213` is `__@iterator`), which changed with
+  unrelated edits and failed `check:compatibility` after merges.
 
 ### Performance
 
@@ -409,6 +422,12 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
   counts. An import-time native module or view call that the scanned runtime
   stubs is a degraded build, not a failure. `--bundler=metro --top=30` scans
   the most downloaded libraries through Metro. See `docs/library-scan.md`.
+- The library scan's render step gives the harness the bitmap and device-services
+  ports a Roku host has (so react-native-svg, qrcode-svg and mmkv are judged on
+  their own code), the scan recognises Expo's `requireNativeModule` and Nitro's
+  `createHybridObject` as stubbed when the runtime's adapters answer them, and the
+  scan apps for nativewind, react-native-iap, React Native Firebase, Datadog and
+  react-native-purchases follow each pinned version's documentation.
 - `docs/roku-certification.md`, an audit of Roku's channel certification
   criteria against what rnr does for an app, and `scripts/certify-check.mjs
 CHANNEL.zip`, a static check of a built channel ZIP (manifest, images, package

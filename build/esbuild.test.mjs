@@ -79,3 +79,103 @@ test("source variants preserve package tree shaking metadata and keep effectful 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a default import of a Babel-compiled CommonJS library follows Metro, whatever the package type", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-default-interop-"));
+  const write = (path, contents) => {
+    const target = resolve(root, path);
+    mkdirSync(resolve(target, ".."), { recursive: true });
+    writeFileSync(target, contents);
+  };
+  const marker = '"use strict";Object.defineProperty(exports,"__esModule",{value:true});';
+  try {
+    write("package.json", '{"name":"consumer","type":"module"}');
+    write(
+      "node_modules/babel-lib/package.json",
+      '{"name":"babel-lib","main":"index.js","sideEffects":false}',
+    );
+    write(
+      "node_modules/babel-lib/index.js",
+      `${marker}exports.default=class Client{};exports.helper=function(){return "helper"};` +
+        'Object.defineProperty(exports,"lazy",{enumerable:true,get(){return 7}});',
+    );
+    // Plain CommonJS: both bundlers give the whole module.exports as the default.
+    write("node_modules/plain-lib/package.json", '{"name":"plain-lib","main":"index.js"}');
+    write("node_modules/plain-lib/index.js", "module.exports = function plain() {};");
+    // A library that is itself an ES module is not touched.
+    write("node_modules/esm-lib/package.json", '{"name":"esm-lib","type":"module","main":"i.js"}');
+    write("node_modules/esm-lib/i.js", "export default 'esm-default'; export const esm = 1;");
+    // A Babel library with a default export the app reaches from a package of type commonjs.
+    write("legacy/package.json", '{"type":"commonjs"}');
+    write(
+      "legacy/entry.js",
+      'import Client from "babel-lib"; export const fromCommonJsFile = typeof Client;',
+    );
+    const run = async (contents, { file = "app.js", extra = {} } = {}) => {
+      write(file, contents);
+      const result = await build({
+        entryPoints: [resolve(root, file)],
+        bundle: true,
+        write: false,
+        format: "esm",
+        platform: "neutral",
+        plugins: [rokuPlugin({ root })],
+        logLevel: "silent",
+        ...extra,
+      });
+      const text = result.outputFiles[0].text;
+      return import(`data:text/javascript;base64,${Buffer.from(text).toString("base64")}`);
+    };
+    // A type: module file (the starter app) and a .mjs file get the Babel rule.
+    const app = await run(
+      [
+        'import Client, { helper, lazy } from "babel-lib";',
+        'import * as everything from "babel-lib";',
+        'import plain from "plain-lib";',
+        'import esm, { esm as named } from "esm-lib";',
+        "export const result = {",
+        "  client: typeof Client, helper: helper(), lazy,",
+        "  star: typeof everything.default, starHelper: typeof everything.helper,",
+        "  plain: typeof plain, esm, named,",
+        "};",
+        'export const lazyImport = import("babel-lib").then((m) => typeof m.default);',
+      ].join("\n"),
+    );
+    assert.deepEqual(app.result, {
+      client: "function",
+      helper: "helper",
+      lazy: 7,
+      star: "function",
+      starHelper: "function",
+      plain: "function",
+      esm: "esm-default",
+      named: 1,
+    });
+    assert.equal(await app.lazyImport, "function");
+    const mjs = await run('import Client from "babel-lib"; export const type = typeof Client;', {
+      file: "app.mjs",
+    });
+    assert.equal(mjs.type, "function");
+    // require() returns module.exports in both bundlers, and a CommonJS file is not rewrapped.
+    const required = await run(
+      'export const type = typeof require("babel-lib").default; export const keys = Object.keys(require("babel-lib")).sort().join();',
+      { file: "required.cjs" },
+    );
+    assert.equal(required.type, "function");
+    assert.equal(required.keys, "default,helper,lazy");
+    const legacy = await run('export { fromCommonJsFile } from "./legacy/entry.js";');
+    assert.equal(legacy.fromCommonJsFile, "function");
+    // Tree shaking metadata of the package survives: an unused import is dropped.
+    const dropped = await build({
+      stdin: { contents: 'import Unused from "babel-lib"; export const x = 1;', resolveDir: root },
+      bundle: true,
+      write: false,
+      format: "esm",
+      platform: "neutral",
+      plugins: [rokuPlugin({ root })],
+    });
+    assert.doesNotMatch(dropped.outputFiles[0].text, /Client/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

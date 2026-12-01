@@ -11,6 +11,7 @@ const { appFallbackPlatforms, createFallbackReporter } = require("./platformFall
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
 const { preferredEntryFile, preferredConditions } = require("./packageResolution.mjs");
 const {
+  isPromisePolyfill,
   nodeBuiltinName,
   nodeShimFile,
   standInFile,
@@ -90,6 +91,13 @@ exports.withRoku = function withRoku(
                 } catch {}
               const shim = nodeShimFile(builtin);
               return { type: "sourceFile", filePath: shim ?? writeEmptyModule(root, builtin) };
+            }
+            if (isPromisePolyfill(name)) {
+              // React Native's `promise` package: an installed one wins, otherwise a stand-in.
+              try {
+                return resolveFor(context, name, platform);
+              } catch {}
+              return { type: "sourceFile", filePath: writeEmptyModule(root, name) };
             }
             // react-native before browser, even when a package lists browser first.
             const preferred = preferredEntryFile(
