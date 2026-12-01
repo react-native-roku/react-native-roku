@@ -1,7 +1,7 @@
 import { createElement, Fragment } from "react";
 import { createNativeRoot } from "react-native-roku";
 import { TextRasterCache, type TextRasterTransport } from "react-native-roku/text-raster-cache";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 import { RecordingSceneGraph } from "react-native-roku/testing";
 
 /** Real cache ownership with explicit synthetic mask/write failure ports. */
@@ -146,11 +146,12 @@ async function qualifyLatePreparationRejections() {
           first,
           kind === "font"
             ? createElement(Text, { style: { fontSize: 30 } }, "second")
-            : createElement(
-                Fragment,
-                {},
-                createElement(View, { nativeID: "duplicate" }),
-                createElement(View, { nativeID: "duplicate" }),
+            : // Mixed styled text without the exact packaged font fails the walk synchronously.
+              createElement(
+                Text,
+                { style: { width: 100, height: 20 } },
+                "a",
+                createElement(Text, { style: { color: "red" } }, "b"),
               ),
         ),
       );
