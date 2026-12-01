@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { cacheKey, openBuildCache, stableJson } from "./buildCache.mjs";
 import { dependencyClosure, readJson, sha256, sourceDigest } from "./toolFingerprint.mjs";
 
@@ -36,14 +36,25 @@ const BABEL_CONFIG_FILES = [
 ];
 
 /**
+ * The project that installed the SDK tooling, searching from the build's root directory
+ * upward (the generated host of `react-native-roku build` sits inside the application). The
+ * project owns the cache directory; `tooling` is the installed package.
+ */
+export function locateSdk(root) {
+  for (let directory = resolve(root); ; directory = dirname(directory)) {
+    const tooling = join(directory, "node_modules/@roku-sdk/tooling");
+    if (existsSync(join(tooling, "package.json"))) return { project: directory, tooling };
+    if (dirname(directory) === directory) return undefined;
+  }
+}
+
+/**
  * Everything about the installed SDK that decides what its per-file compilation emits:
  * the tooling's own version and source (a patched install changes it), the versions of its
  * dependencies, the Node major, and any Babel configuration the compilation can discover
  * from the build's working directory.
  */
-export function sdkToolFingerprint(root, cwd = process.cwd()) {
-  const tooling = resolve(root, "node_modules/@roku-sdk/tooling");
-  if (!existsSync(join(tooling, "package.json"))) return undefined;
+export function sdkToolFingerprint(tooling, cwd = process.cwd()) {
   const real = realpathSync(tooling);
   const manifest = readJson(join(real, "package.json")) ?? {};
   const utilities = join(real, "src/tooling-utils");
@@ -103,30 +114,59 @@ export function sdkConfigFingerprint(config) {
 }
 
 /**
- * The path the key uses for `file`. Packages installed by pnpm (or copied by a runtime
- * updater) live at paths that change with the install, such as a content hash in a
- * directory name; the compilation only distinguishes `node_modules` files by the package
- * path after the last `node_modules` segment, so that is what the key records. Any other
- * file keeps its full path. A build that instruments chosen paths for Perfetto matches on
- * the full path, so it always uses full paths.
+ * The path the key uses for `file`. The compilation only reads a path through patterns that
+ * look at its tail (the SDK's own logger and solid-js files, Perfetto paths) and at its
+ * extension, so the parts of a path that are only a location do not belong in the key:
+ *
+ * - A package installed by pnpm (or copied by a runtime updater) lives at a path that changes
+ *   with the install, such as a content hash in a directory name; the key records the path
+ *   from the last `node_modules` segment on.
+ * - The Metro frontend writes its module chunks to `metro-modules/<key>/module-N.mjs`, where
+ *   `<key>` hashes the whole bundle. It names the bundle, not the chunk, and changes with every
+ *   edit, so it is replaced by a placeholder; the chunk's name and bytes stay in the key.
+ *
+ * Any other file keeps its full path. A build that instruments chosen paths for Perfetto
+ * matches on the full path, so it always uses full paths.
  */
 export function transformKeyPath(file, { fullPaths = false } = {}) {
   if (fullPaths) return file;
   const marker = "/node_modules/";
   const at = file.lastIndexOf(marker);
-  return at < 0 ? file : file.slice(at);
+  if (at >= 0) return file.slice(at);
+  return file.replace(
+    /\/metro-modules\/[0-9a-f]{20}\/(module-\d+\.mjs|runtime\.mjs)$/,
+    "/metro-modules/*/$1",
+  );
+}
+
+const EXTERNAL_SOURCE_MAP = /\/\/[#@]\s*sourceMappingURL=([^\s'"]+)[ \t]*\s*$/;
+
+/**
+ * What Babel can read besides the file itself: it follows a trailing `sourceMappingURL`
+ * comment to a map file next to the file's name, resolved from the working directory. The
+ * bytes of that map (or its absence) are an input of the compilation, so they join the key.
+ */
+export function externalSourceMap(source, cwd = process.cwd()) {
+  const reference = EXTERNAL_SOURCE_MAP.exec(source.toString("utf8").slice(-512))?.[1];
+  if (!reference || reference.startsWith("data:")) return "none";
+  try {
+    return sha256(readFileSync(resolve(cwd, reference)));
+  } catch {
+    return "absent";
+  }
 }
 
 /**
  * The key for one file's compilation: the file's bytes and path, plus the fingerprints of the
  * tools and configuration. `environment` is the part shared by every file in a build.
  */
-export function sdkTransformKey({ environment, path, source, fullPaths }) {
+export function sdkTransformKey({ environment, path, source, fullPaths, cwd }) {
   return cacheKey(
     "sdk-transform",
     environment.tool,
     environment.config,
     transformKeyPath(path, { fullPaths }),
+    externalSourceMap(source, cwd),
     source,
   );
 }
@@ -139,16 +179,18 @@ export function sdkTransformKey({ environment, path, source, fullPaths }) {
 export function createSdkTransformCache({ environment: processEnvironment = process.env } = {}) {
   let observed;
   let state;
-  const summary = { hits: 0, compiled: 0, uncached: 0, compileMs: 0 };
+  const summary = { hits: 0, compiled: 0, uncached: 0 };
 
   const prepare = () => {
     if (state !== undefined) return state;
     state = null;
     const config = observed;
-    const root = config?.rootDir;
-    const cache = root ? openBuildCache(root, "sdk-transform", processEnvironment) : undefined;
+    const sdk = config?.rootDir ? locateSdk(config.rootDir) : undefined;
+    const cache = sdk
+      ? openBuildCache(sdk.project, "sdk-transform", processEnvironment)
+      : undefined;
     if (!cache?.enabled) return state;
-    const tool = sdkToolFingerprint(root);
+    const tool = sdkToolFingerprint(sdk.tooling);
     if (!tool) return state;
     const configuration = sdkConfigFingerprint(config);
     if (!configuration) return state;
@@ -166,22 +208,30 @@ export function createSdkTransformCache({ environment: processEnvironment = proc
       const solid = build.initialOptions.plugins?.find(({ name }) => name === SDK_SOLID_PLUGIN);
       if (!solid) return;
       const handlers = [];
-      // The SDK plugin registers its compiler through onLoad only; any other hook it uses
-      // is still registered by esbuild for the real plugin, so ignoring it here is safe.
-      const ignore = () => {};
+      // The cache can stand in for the SDK compiler only while the compiler is its onLoad
+      // handlers and nothing else: state that another hook set up for them would not exist
+      // in this second copy. If the SDK plugin uses any other hook, files pass through.
+      let stateful = false;
+      const other = () => {
+        stateful = true;
+      };
       await solid.setup({
         initialOptions: build.initialOptions,
         onLoad: (options, callback) => handlers.push({ options, callback }),
-        onResolve: ignore,
-        onStart: ignore,
-        onEnd: ignore,
-        onDispose: ignore,
-        resolve: () => Promise.reject(Error("The SDK compiler cache does not resolve paths")),
+        onResolve: other,
+        onStart: other,
+        onEnd: other,
+        onDispose: other,
+        resolve: () => (
+          other(),
+          Promise.reject(Error("The SDK compiler cache does not resolve paths"))
+        ),
         esbuild: build.esbuild,
       });
+      if (stateful) return;
       if (!handlers.length) return;
       build.onStart(() => {
-        summary.hits = summary.compiled = summary.uncached = summary.compileMs = 0;
+        summary.hits = summary.compiled = summary.uncached = 0;
       });
       build.onLoad({ filter: /\.(?:ts|tsx|jsx|[cm]?js)$/ }, async (args) => {
         const handler = handlers.find(
@@ -213,9 +263,7 @@ export function createSdkTransformCache({ environment: processEnvironment = proc
           summary.hits++;
           return { contents: stored.toString("utf8"), loader: "js" };
         }
-        const started = Date.now();
         const result = await handler.callback(args);
-        summary.compileMs += Date.now() - started;
         summary.compiled++;
         const keys = result ? Object.keys(result).sort().join() : "";
         if (
@@ -231,7 +279,7 @@ export function createSdkTransformCache({ environment: processEnvironment = proc
         if (!active) return;
         const pruned = active.cache.prune();
         console.log(
-          `react-native-roku: SDK compile cache: ${summary.hits} reused, ${summary.compiled} compiled in ${(summary.compileMs / 1000).toFixed(1)}s` +
+          `react-native-roku: SDK compile cache: ${summary.hits} reused, ${summary.compiled} compiled` +
             (summary.uncached ? `, ${summary.uncached} not cacheable` : "") +
             (pruned.removed ? `; pruned ${pruned.removed} old entries` : ""),
         );

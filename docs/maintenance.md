@@ -156,6 +156,11 @@ misses. Caches are plain directories under the built project's
 | `metro`         | Metro's transformed modules (applications that pass a configuration object) | Metro's own key; the Roku transformer's part follows the transformer code, configuration and package manifest, not the rest of the package |
 | `block-scoping` | `lowerBlockScoping` over the SDK output of `react-native-roku build`        | Output code and source map, path, `compact`, installed Babel versions                                                                      |
 
+`auditCompatibility` and `buildSvgAtlas`-style steps in an application's own tooling can use the
+same idea: pass `cache` (an object with `enabled`, `get(key)` and `put(key, data)`, such as
+`createBuildCache` from `build/buildCache.mjs`) to `auditCompatibility` and each file's findings are
+stored under its bytes, path, the audit's own source and the reviewed registry.
+
 Each directory is limited to 768 MB and pruned least recently used first at the end of
 a build. `RNR_BUILD_CACHE=off` disables every cache, `RNR_BUILD_CACHE=<directory>` moves
 them, and `RNR_BUILD_CACHE_MAX_MB` changes the limit. A build with caches produces the

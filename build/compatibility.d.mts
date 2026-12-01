@@ -39,6 +39,12 @@ export declare function auditCompatibility(options: {
   libraries?: Record<string, unknown>;
   sourceOnly?: boolean;
   workspacePrefixes?: string[];
+  /** Stores each file's findings by its bytes, path and audit inputs. */
+  cache?: {
+    enabled: boolean;
+    get(key: string): Buffer | undefined;
+    put(key: string, data: string | Buffer): void;
+  };
 }): {
   schema: string;
   status: string;

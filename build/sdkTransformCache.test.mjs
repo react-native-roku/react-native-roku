@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { build } from "esbuild";
 import {
   createSdkTransformCache,
+  externalSourceMap,
+  locateSdk,
   sdkConfigFingerprint,
   sdkToolFingerprint,
   sdkTransformKey,
@@ -44,43 +46,49 @@ function fakeProject(
 }
 
 test("the tool fingerprint follows the SDK version, compiler source, dependencies and Babel config", (t) => {
-  const base = sdkToolFingerprint(fakeProject(t).root, scratch(t));
+  const base = sdkToolFingerprint(fakeProject(t).tooling, scratch(t));
   assert.match(base, /^[0-9a-f]{64}$/);
   assert.equal(
     base,
-    sdkToolFingerprint(fakeProject(t).root, scratch(t)),
+    sdkToolFingerprint(fakeProject(t).tooling, scratch(t)),
     "the same install gives the same fingerprint",
   );
   assert.notEqual(
     base,
-    sdkToolFingerprint(fakeProject(t, { version: "1.0.1" }).root, scratch(t)),
+    sdkToolFingerprint(fakeProject(t, { version: "1.0.1" }).tooling, scratch(t)),
     "tooling version",
   );
   assert.notEqual(
     base,
-    sdkToolFingerprint(fakeProject(t, { compiler: "// patched\n" }).root, scratch(t)),
+    sdkToolFingerprint(fakeProject(t, { compiler: "// patched\n" }).tooling, scratch(t)),
     "compiler source",
   );
   assert.notEqual(
     base,
-    sdkToolFingerprint(fakeProject(t, { dependency: "1.0.1" }).root, scratch(t)),
+    sdkToolFingerprint(fakeProject(t, { dependency: "1.0.1" }).tooling, scratch(t)),
     "a dependency version",
   );
   const project = fakeProject(t);
   write(join(project.tooling, "src/tooling-utils/unrelated.ts"), "// edited\n");
   assert.equal(
     base,
-    sdkToolFingerprint(project.root, scratch(t)),
+    sdkToolFingerprint(project.tooling, scratch(t)),
     "files the compiler does not load do not matter",
   );
   const cwd = scratch(t);
-  const before = sdkToolFingerprint(project.root, cwd);
+  const before = sdkToolFingerprint(project.tooling, cwd);
   write(join(cwd, "babel.config.json"), "{}");
-  const withConfig = sdkToolFingerprint(project.root, cwd);
+  const withConfig = sdkToolFingerprint(project.tooling, cwd);
   assert.notEqual(before, withConfig, "a Babel config the compiler can discover");
   write(join(cwd, "babel.config.json"), '{"plugins":[]}');
-  assert.notEqual(withConfig, sdkToolFingerprint(project.root, cwd), "and its contents");
-  assert.equal(sdkToolFingerprint(scratch(t)), undefined, "no installed SDK, no fingerprint");
+  assert.notEqual(withConfig, sdkToolFingerprint(project.tooling, cwd), "and its contents");
+  const project2 = fakeProject(t);
+  assert.deepEqual(
+    locateSdk(join(project2.root, "a/b/.roku")),
+    { project: project2.root, tooling: project2.tooling },
+    "found from a nested build directory",
+  );
+  assert.equal(locateSdk(scratch(t)), undefined, "no installed SDK, no cache");
 });
 
 test("the configuration fingerprint follows every option and ignores key order and functions", () => {
@@ -306,4 +314,103 @@ test("without a configuration, a disabled cache or an SDK compiler, files pass s
     plugins: [alone.plugin],
   });
   assert.match(result.outputFiles[0].text, /console\.log\(1\)/);
+});
+
+test("a Metro module chunk keeps its key when only the bundle's hash directory changes", () => {
+  const chunk = (bundle, name = "module-3.mjs") =>
+    `/app/src/generated/metro-modules/${bundle}/${name}`;
+  const environment = { tool: "t", config: "c" };
+  const key = (path, source = "a") => sdkTransformKey({ environment, path, source });
+  assert.equal(
+    transformKeyPath(chunk("0123456789abcdef0123")),
+    "/app/src/generated/metro-modules/*/module-3.mjs",
+  );
+  assert.equal(key(chunk("0123456789abcdef0123")), key(chunk("fedcba9876543210fedc")));
+  assert.notEqual(
+    key(chunk("0123456789abcdef0123")),
+    key(chunk("0123456789abcdef0123"), "b"),
+    "its bytes",
+  );
+  assert.notEqual(
+    key(chunk("0123456789abcdef0123")),
+    key(chunk("0123456789abcdef0123", "module-4.mjs")),
+    "its name",
+  );
+  assert.notEqual(
+    key(chunk("0123456789abcdef0123")),
+    key("/other/src/generated/metro-modules/0123456789abcdef0123/module-3.mjs"),
+    "its place in the project",
+  );
+  // Only Metro's own 20-digit directories are placeholders.
+  assert.equal(
+    transformKeyPath("/app/src/generated/metro-modules/hand-made/module-3.mjs"),
+    "/app/src/generated/metro-modules/hand-made/module-3.mjs",
+  );
+  assert.equal(
+    transformKeyPath(chunk("0123456789abcdef0123"), { fullPaths: true }),
+    chunk("0123456789abcdef0123"),
+  );
+});
+
+test("a map file that Babel can find next to the working directory is part of the key", (t) => {
+  const cwd = scratch(t);
+  const withMap = Buffer.from("export const a = 1;\n//# sourceMappingURL=module-3.mjs.map\n");
+  assert.equal(externalSourceMap(Buffer.from("export const a = 1;"), cwd), "none");
+  assert.equal(
+    externalSourceMap(
+      Buffer.from("a;\n//# sourceMappingURL=data:application/json;base64,e30="),
+      cwd,
+    ),
+    "none",
+  );
+  assert.equal(externalSourceMap(withMap, cwd), "absent");
+  write(join(cwd, "module-3.mjs.map"), "{}");
+  const first = externalSourceMap(withMap, cwd);
+  assert.match(first, /^[0-9a-f]{64}$/);
+  write(join(cwd, "module-3.mjs.map"), '{"version":3}');
+  assert.notEqual(externalSourceMap(withMap, cwd), first);
+  const environment = { tool: "t", config: "c" };
+  const key = (directory) =>
+    sdkTransformKey({ environment, path: "/app/a.mjs", source: withMap, cwd: directory });
+  assert.notEqual(
+    key(cwd),
+    key(scratch(t)),
+    "the same source with and without its map are different inputs",
+  );
+});
+
+test("a compiler plugin that keeps state in other hooks is never replaced", async (t) => {
+  const { root } = fakeProject(t);
+  write(join(root, "src/entry.ts"), 'import "./a.ts";');
+  write(join(root, "src/a.ts"), "console.log(1);");
+  const caching = createSdkTransformCache({ environment: {} });
+  caching.observe({ rootDir: root, dev: false, app: {} });
+  const calls = [];
+  const stateful = {
+    name: "esbuild:solid",
+    setup(builder) {
+      let started = false;
+      builder.onStart(() => {
+        started = true;
+      });
+      builder.onLoad({ filter: /\.ts$/ }, async (args) => {
+        calls.push([args.path, started]);
+        return { contents: readFileSync(args.path, "utf8"), loader: "js" };
+      });
+    },
+  };
+  for (let run = 0; run < 2; run++)
+    await build({
+      entryPoints: [join(root, "src/entry.ts")],
+      bundle: true,
+      write: false,
+      logLevel: "silent",
+      plugins: [caching.plugin, stateful],
+    });
+  assert.equal(calls.length, 4, "the SDK's own plugin compiled every load, in both builds");
+  assert.ok(
+    calls.every(([, started]) => started),
+    "with its own state initialised",
+  );
+  assert.deepEqual([caching.summary.hits, caching.summary.compiled], [0, 0]);
 });
