@@ -1,3 +1,4 @@
+import { ExpoAudioPlaylist } from "./expoAudioPlaylist";
 import { expoUpdatesNative } from "./expoUpdatesNative";
 import { asyncFileMethods, legacyFiles, fileURI, noSynchronousFileInfo } from "./expoFileAccess";
 import { nativeAudioResources } from "../react-native/environment";
@@ -83,19 +84,7 @@ let playerCount = 0;
 /** The upstream package extends the player, recorder and playlist prototypes at import time. */
 function audioModule(): object {
   const AudioPlayer = ExpoAudioPlayer;
-  class AudioPlaylist extends AudioPlayer {
-    sources: unknown[] = [];
-    currentIndex = 0;
-    constructor(sources: unknown[] = [], interval = 500) {
-      super(sources[0], interval);
-      this.sources = [...sources];
-    }
-    add(_source: unknown) {}
-    insert(_source: unknown, _index: number) {}
-    async skipToNext() {}
-    async skipToPrevious() {}
-    async skipTo(_index: number) {}
-  }
+  const AudioPlaylist = ExpoAudioPlaylist;
   class AudioRecorder extends SharedObject<Record<string, (...args: any[]) => void>> {
     id = `roku-recorder-${++playerCount}`;
     isRecording = false;

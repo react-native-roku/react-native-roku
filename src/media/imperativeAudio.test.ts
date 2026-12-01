@@ -184,6 +184,35 @@ describe("imperative audio through the application root", () => {
     await settle();
     expect(audio()).toBeUndefined();
   });
+  it("advances and mutates Expo playlists without rebuilding a still-active decoder", async () => {
+    const { scene, settle, audio } = setup();
+    const mod = requireModule("ExpoAudio") as any;
+    const playlist = new mod.AudioPlaylist(["pkg:/a.mp3", "pkg:/b.mp3"], 200, "all");
+    const changed = vi.fn();
+    playlist.addListener("trackChanged", changed);
+    playlist.play();
+    await settle();
+    const first = audio();
+    scene.emit(first, "state", "playing");
+    playlist.insert("pkg:/insert.mp3", 0);
+    await settle();
+    expect(audio()).toBe(first);
+    expect(playlist.currentIndex).toBe(1);
+    scene.emit(first, "state", "finished");
+    await settle();
+    expect(changed).toHaveBeenLastCalledWith({ previousIndex: 1, currentIndex: 2 });
+    expect(audio().fields.content).toMatchObject({ fields: { url: "pkg:/b.mp3" } });
+    playlist.next();
+    await settle();
+    expect(playlist.currentIndex).toBe(0);
+    playlist.remove(0);
+    await settle();
+    expect(audio().fields.content).toMatchObject({ fields: { url: "pkg:/a.mp3" } });
+    playlist.clear();
+    playlist.release();
+    await settle();
+    expect(audio()).toBeUndefined();
+  });
   it("does not guess a decoder format or allow newlines in request headers", () => {
     expect(() => audioSource("https://fixture.invalid/stream")).toThrow("audio format");
     expect(
