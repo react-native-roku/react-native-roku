@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { calculateFlexLayout, type LayoutInput, type LayoutStyle } from "./flexLayout";
 
+const warnings = developmentWarnings();
 const node = (style: LayoutStyle, children: LayoutInput[] = [], text?: string): LayoutInput => ({
   style,
   children,
@@ -104,9 +106,17 @@ describe("P02 admitted flex layout (host evidence)", () => {
     expect(layout.get(card)).toEqual({ x: 0, y: 0, width: 180, height: 260 });
   });
 
-  it("refuses invalid metrics, negative gaps and dimensions rather than fabricating layout", () => {
+  it("treats a negative gap as 0, as Yoga does, with one warning", () => {
+    const child = node({ width: 10, height: 10 }),
+      other = node({ width: 10, height: 10 });
+    const parent = node({ flexDirection: "row", gap: -4, rowGap: -2 }, [child, other]);
+    const layout = calculateFlexLayout(parent, viewport);
+    expect(layout.get(other)?.x).toBe(10);
+    expect(warnings.count("C03_GAP")).toBe(1);
+  });
+
+  it("refuses invalid metrics and dimensions rather than fabricating layout", () => {
     expect(() => calculateFlexLayout(node({}, [], "text"), viewport)).toThrow(/C04_TEXT_METRICS/);
-    expect(() => calculateFlexLayout(node({ gap: -4 }), viewport)).toThrow(/C03_GAP/);
     expect(() => calculateFlexLayout(node({ width: "calc(100% - 20px)" }), viewport)).toThrow(
       /C03_LAYOUT_VALUE/,
     );

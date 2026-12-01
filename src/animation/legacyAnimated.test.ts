@@ -72,3 +72,45 @@ it("maps event values and preserves offset listeners and sequence completion", a
   expect(listener).not.toHaveBeenCalled();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it("Animated.FlatList and Animated.SectionList draw their items, as react-native-tab-view needs", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
+    },
+  });
+  const { Text } = await import("../react-native/primitives");
+  const { default: Reanimated } = await import("./reanimated");
+  const label = (item: string) => createElement(Text, null, item);
+  root.render(
+    createElement(
+      Animated.View,
+      null,
+      createElement(Animated.FlatList, {
+        data: ["one", "two"],
+        keyExtractor: (item: unknown) => String(item),
+        renderItem: ({ item }: { item: unknown }) => label(String(item)),
+        style: { height: 100 },
+      }),
+      createElement(Animated.SectionList, {
+        sections: [{ data: ["three"] }],
+        keyExtractor: (item: unknown) => String(item),
+        renderItem: ({ item }: { item: unknown }) => label(String(item)),
+        style: { height: 100 },
+      }),
+      createElement(Reanimated.FlatList, {
+        data: ["four"],
+        keyExtractor: (item: unknown) => String(item),
+        renderItem: ({ item }: { item: unknown }) => label(String(item)),
+        style: { height: 100 },
+      }),
+    ) as never,
+  );
+  await root.whenCommitted();
+  const texts = [...scene.nodes.values()].map((node) => node.fields.text).filter(Boolean);
+  expect(texts).toEqual(expect.arrayContaining(["one", "two", "three", "four"]));
+  root.unmount();
+});

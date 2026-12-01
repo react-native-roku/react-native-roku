@@ -1,4 +1,5 @@
 import Yoga, { setMeasureFunc, type YogaNode } from "./yoga";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   captureStyle,
@@ -229,7 +230,14 @@ function applyStyle(node: YogaNode, style: LayoutStyle): void {
 
 function gapValue(value: unknown, name: string): number {
   const gap = numeric(value, name);
-  if (gap < 0) throw new RokuHostError("C03_GAP", "Negative gaps are unsupported");
+  if (gap < 0) {
+    // Yoga treats a negative gap as none, as React Native does.
+    degraded(
+      "C03_GAP",
+      `A negative ${name} (${gap}) is not supported by Yoga; it is treated as 0.`,
+    );
+    return 0;
+  }
   return gap;
 }
 

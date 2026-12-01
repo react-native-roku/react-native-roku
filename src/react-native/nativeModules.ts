@@ -55,6 +55,15 @@ export class NativeEventEmitter {
   emit(name: string, ...values: unknown[]): void {
     DeviceEventEmitter.emit(name, ...values);
   }
+  /** How many listeners the app has on `name`; React Native counts them on the shared device emitter. */
+  listenerCount(name: string): number {
+    return DeviceEventEmitter.listenerCount(name);
+  }
+  removeAllListeners(name: string): void {
+    const count = DeviceEventEmitter.listenerCount(name);
+    DeviceEventEmitter.removeAllListeners(name);
+    if (count) this.native?.removeListeners?.(count);
+  }
 }
 export const UIManager = Object.freeze({
   // This host has no Fabric view-manager registry. Renderer capabilities are separate ports.

@@ -75,6 +75,14 @@ export {
   unstable_getScrollParent,
   usePressability,
 } from "./platformOnly";
+export {
+  ColorPropType,
+  EdgeInsetsPropType,
+  ImagePropTypes,
+  PointPropType,
+  TextPropTypes,
+  ViewPropTypes,
+} from "./propTypes";
 export { InteractionManager } from "./interactionManager";
 export { Appearance, AppState, AccessibilityInfo } from "./environment";
 export { SafeAreaView } from "./safeArea";

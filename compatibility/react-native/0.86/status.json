@@ -17189,10 +17189,11 @@
       "seed": "registry"
     },
     "usePressability": {
-      "status": "unsupported",
+      "status": "partial",
       "tests": ["src/react-native/platformOnly.test.ts"],
-      "error": "C32_PLATFORM_API",
-      "alternative": "Use Pressable."
+      "limitations": [
+        "Gives handlers that call the config's onFocus, onBlur, onPressIn, onPress and onPressOut, with one C32_PLATFORM_API warning. A Roku View is never sent touches or clicks, so a View that spreads them is not pressable; use Pressable."
+      ]
     },
     "useTVEventHandler": {
       "status": "partial",

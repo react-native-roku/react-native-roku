@@ -7,7 +7,9 @@ import { createInterpolation, type InterpolationConfig } from "./interpolation";
 import { springFromBouncinessAndSpeed, springFromTensionAndFriction } from "./springConfig";
 import { View, Text } from "../react-native/primitives";
 import { Image } from "../react-native/image";
+import { FlatList } from "../react-native/flatList";
 import { ScrollView } from "../react-native/scrollView";
+import { SectionList } from "../react-native/sectionList";
 import { styleComponent } from "../react-native/styleInterop";
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -613,6 +615,8 @@ export const Animated = Object.freeze({
   Text: createAnimatedComponent(Text),
   Image: createAnimatedComponent(Image),
   ScrollView: createAnimatedComponent(ScrollView),
+  FlatList: createAnimatedComponent(FlatList as never) as unknown as typeof FlatList,
+  SectionList: createAnimatedComponent(SectionList as never) as unknown as typeof SectionList,
   timing,
   parallel,
   sequence,

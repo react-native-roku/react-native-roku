@@ -33,9 +33,9 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
   const logicalWidth = Math.max(1, Math.ceil(request.width) + inset * 2),
     logicalHeight = Math.max(1, Math.ceil(request.height) + inset * 2);
   if (logicalWidth > 2048 || logicalHeight > 2048)
-    throw new RokuHostError(
+    degraded(
       "C04_RASTER_SIZE",
-      "A text raster exceeds the native 2048px bitmap limit",
+      `A text raster of ${logicalWidth}x${logicalHeight} px is over the native 2048px bitmap limit; it is drawn from a smaller bitmap, so it is softer.`,
     );
   const maximumScale = 2048 / Math.max(logicalWidth, logicalHeight);
   const fontSize = Math.max(

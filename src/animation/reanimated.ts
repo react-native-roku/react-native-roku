@@ -10,6 +10,7 @@ import {
 } from "react";
 import { View, Text } from "../react-native/primitives";
 import { Image } from "../react-native/image";
+import { FlatList } from "../react-native/flatList";
 import { ScrollView } from "../react-native/scrollView";
 import { styleComponent } from "../react-native/styleInterop";
 import { createDerivedMapper } from "./derivedValue";
@@ -19,6 +20,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { animationClock } from "./clock";
 import {
   collectValues,
+  isAnimation,
   makeMutable,
   type Animation,
   type Animatable,
@@ -38,6 +40,8 @@ export {
   runOnUI,
 } from "./worklets";
 export type { WorkletRuntime } from "./worklets";
+export * from "./layoutAnimations";
+import { noteLayoutAnimation } from "./layoutAnimationNote";
 
 type EasingFunction = (value: number) => number;
 function bezier(x1: number, y1: number, x2: number, y2: number): EasingFunction {
@@ -507,7 +511,7 @@ export function isSharedValue(value: unknown): value is SharedValue<unknown> {
     "get" in value
   );
 }
-export function useDerivedValue<T extends Animatable>(
+export function useDerivedValue<T>(
   updater: () => T | Animation,
   _dependencies?: readonly unknown[],
 ): MutableValue<T> {
@@ -516,17 +520,17 @@ export function useDerivedValue<T extends Animatable>(
   useLayoutEffect(() => mapper.commit(updater));
   return mapper.value;
 }
-function isTimingTarget(value: Animatable | Animation): Animatable {
-  if (value && typeof value === "object" && "kind" in value) {
-    const animation = value as Animation;
+function isTimingTarget<T>(value: T | Animation): T | Animatable {
+  if (isAnimation(value)) {
+    const animation = value;
     if (animation.kind === "timing" || animation.kind === "spring") return animation.to;
     if (animation.kind === "decay") return 0;
     if (animation.kind === "delay" || animation.kind === "repeat")
-      return isTimingTarget(animation.animation);
+      return isTimingTarget<Animatable>(animation.animation) as Animatable;
     const last = animation.animations[animation.animations.length - 1];
-    return last ? isTimingTarget(last) : 0;
+    return last ? (isTimingTarget<Animatable>(last) as Animatable) : 0;
   }
-  return value as Animatable;
+  return value as T;
 }
 const layoutProps = [
   "entering",
@@ -543,13 +547,25 @@ function animatedHostProps(props: Record<string, unknown>): Record<string, unkno
   if (!phases && !("animatedProps" in props) && !layoutProps.some((name) => name in props))
     return props;
   const { animatedProps, ...rest } = props;
-  for (const name of layoutProps) delete rest[name];
+  for (const name of layoutProps) {
+    if (rest[name] != null) noteLayoutAnimation();
+    delete rest[name];
+  }
   const merged = { ...phases, ...rest, ...(animatedProps as object | undefined) };
   return merged;
 }
+/** The props every animated component takes besides its own. */
+export interface AnimatedComponentProps {
+  entering?: unknown;
+  exiting?: unknown;
+  layout?: unknown;
+  animatedProps?: unknown;
+  sharedTransitionTag?: string;
+  sharedTransitionStyle?: unknown;
+}
 export function createAnimatedComponent<P extends object>(
   Component: ComponentType<P>,
-): ComponentType<P> {
+): ComponentType<P & AnimatedComponentProps> {
   // Animated styles subscribe through their hook; preserve refs and primitive identity here.
   const AnimatedComponent = forwardRef<unknown, P>((props, ref) =>
     createElement(styleComponent(Component), {
@@ -558,7 +574,7 @@ export function createAnimatedComponent<P extends object>(
     } as P),
   );
   AnimatedComponent.displayName = `RokuAnimated(${Component.displayName ?? Component.name ?? "Component"})`;
-  return AnimatedComponent as unknown as ComponentType<P>;
+  return AnimatedComponent as unknown as ComponentType<P & AnimatedComponentProps>;
 }
 export interface AnimatedRef<T> {
   (value?: T | null): T | null;
@@ -574,22 +590,39 @@ export function useAnimatedRef<T>(): AnimatedRef<T> {
     return callback;
   }, []);
 }
+/** What Reanimated's `useEvent` handler carries for a library that registers it with a native view (react-native-keyboard-controller). Roku sends such a view no native events, so registering does nothing. */
+export interface WorkletEventHandler {
+  registerForEvents(viewTag: number, fallbackEventName?: string): void;
+  unregisterFromEvents(): void;
+  updateEventHandler(newWorklet: unknown, newEvents: unknown): void;
+}
+export type EventHandler<T> = ((event: T | { nativeEvent: T }) => void) & {
+  workletEventHandler: WorkletEventHandler;
+  current: WorkletEventHandler;
+};
 export function useEvent<T>(
   handler: (event: T) => void,
   _events?: readonly string[],
   _rebuild?: boolean,
-): (event: T | { nativeEvent: T }) => void {
+): EventHandler<T> {
   const latest = useRef(handler);
   latest.current = handler;
-  return useMemo(
-    () => (event) =>
+  return useMemo(() => {
+    const call = ((event: T | { nativeEvent: T }) =>
       latest.current(
         event && typeof event === "object" && "nativeEvent" in event
           ? event.nativeEvent
           : (event as T),
-      ),
-    [],
-  );
+      )) as EventHandler<T>;
+    const workletEventHandler: WorkletEventHandler = {
+      registerForEvents: () => {},
+      unregisterFromEvents: () => {},
+      updateEventHandler: () => {},
+    };
+    call.workletEventHandler = workletEventHandler;
+    call.current = workletEventHandler;
+    return call;
+  }, []);
 }
 export function dispatchCommand(
   ref: { current?: unknown } | (() => unknown),
@@ -711,10 +744,16 @@ export function scrollTo(
 export function measure(_ref: unknown): null {
   return null;
 }
+/** Reanimated reads props on its UI thread only when they are listed first; nothing here runs apart from React, so the lists are accepted and unused. */
+export function addWhitelistedUIProps(_props: Record<string, boolean>): void {}
+export function addWhitelistedNativeProps(_props: Record<string, boolean>): void {}
 export default Object.freeze({
+  addWhitelistedUIProps,
+  addWhitelistedNativeProps,
   createAnimatedComponent,
   View: createAnimatedComponent(View),
   Text: createAnimatedComponent(Text),
   Image: createAnimatedComponent(Image),
   ScrollView: createAnimatedComponent(ScrollView),
+  FlatList: createAnimatedComponent(FlatList as never) as unknown as typeof FlatList,
 });

@@ -447,8 +447,10 @@ on a Roku. Three kinds:
   nothing, each with one `C03_NATIVE_COMPONENT` warning that names the
   component; `registerCallableModule` does nothing. Only an API whose made-up
   answer would make the app act wrongly still throws `C32_PLATFORM_API`:
-  `Networking.sendRequest`, `usePressability`, `unstable_VirtualColumnGenerator`
-  and `unstable_createVirtualCollectionView`. The table in the
+  `Networking.sendRequest`, `unstable_VirtualColumnGenerator` and
+  `unstable_createVirtualCollectionView`. `usePressability` gives handlers that
+  call the press callbacks it was given, with one warning; a View is not pressed
+  on Roku, so use `Pressable`. The table in the
   [failure policy](failure-policy.md#android-and-ios-only-apis) lists each API's
   answer.
 

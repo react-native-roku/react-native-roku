@@ -213,6 +213,18 @@
       "contract": "docs/compatibility.md",
       "summary": "Alias target for @shopify/react-native-skia: Canvas draws an empty view and drawing components draw nothing."
     },
+    "./svg-css": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-svg/css: SvgXml, SvgUri, LocalSvg and the other document components draw an empty view, because an SVG document that arrives at run time is not rasterized."
+    },
+    "./nitro-modules": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-nitro-modules: createHybridObject gives a stand-in for the native object, and one that does cryptography throws when called."
+    },
     "./share": {
       "stability": "experimental",
       "audience": "application",

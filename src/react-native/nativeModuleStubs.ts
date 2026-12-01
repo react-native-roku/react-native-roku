@@ -29,11 +29,16 @@ const probes = new Set(["then", "toJSON", "default", "constructor", "prototype",
 const quietListenerMethods = new Set(["addListener", "removeListeners"]);
 const stubs = new Map<string, object>();
 /**
- * Answers for the few modules whose library reads a result the moment it loads
- * (react-native-sound builds its directory constants from `getDirectories()`).
- * A neutral value of the right shape lets the library load; the module's own
- * methods still do nothing.
+ * Answers for modules whose library reads a result the moment it loads or
+ * awaits one of their methods (react-native-sound builds its directory
+ * constants from `getDirectories()`; react-native-bootsplash calls
+ * `hide(fade).then(...)`; `@react-native-clipboard/clipboard` awaits
+ * `getString()`). The answer is what the library gets on a platform without the
+ * feature: an empty clipboard, a splash screen that is already gone. A neutral
+ * value of the right shape lets the library load; the module's own methods
+ * still do nothing, and the first call says so once in development.
  */
+const resolved = (value: unknown) => () => Promise.resolve(value);
 const loadTimeResults: Record<string, Record<string, () => unknown>> = {
   RNSound: {
     getDirectories: () => ({
@@ -43,6 +48,26 @@ const loadTimeResults: Record<string, Record<string, () => unknown>> = {
       NSCachesDirectory: "",
     }),
   },
+  // @react-native-clipboard/clipboard: the clipboard is empty and setting it does nothing.
+  RNCClipboard: {
+    getString: resolved(""),
+    getStrings: resolved([]),
+    getImagePNG: resolved(""),
+    getImageJPG: resolved(""),
+    getImage: resolved(""),
+    hasString: resolved(false),
+    hasImage: resolved(false),
+    hasURL: resolved(false),
+    hasNumber: resolved(false),
+    hasWebURL: resolved(false),
+    setImage: resolved(undefined),
+  },
+  // react-native-bootsplash: no native splash is showing.
+  RNBootSplash: { hide: resolved(undefined), isVisible: () => false },
+};
+/** Constants a library destructures when it loads, for the same modules. */
+const knownConstants: Record<string, object> = {
+  RNBootSplash: Object.freeze({ darkModeEnabled: false }),
 };
 
 // Only development-guarded calls use these, so a production bundle drops the text.
@@ -79,7 +104,7 @@ export function nativeModuleStub(name: string): object {
   stub = new Proxy(Object.create(null) as Record<string, unknown>, {
     get(_target, property) {
       if (typeof property !== "string") return undefined;
-      if (property === "getConstants") return () => emptyConstants;
+      if (property === "getConstants") return () => knownConstants[name] ?? emptyConstants;
       if (probes.has(property) || property.startsWith("_") || constantName.test(property))
         return undefined;
       return method(property);

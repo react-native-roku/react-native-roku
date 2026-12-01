@@ -136,6 +136,14 @@
       "types": "./dist/types/interop/skia.d.ts",
       "default": "./src/interop/skia.ts"
     },
+    "./svg-css": {
+      "types": "./dist/types/vector/svgCss.d.ts",
+      "default": "./src/vector/svgCss.ts"
+    },
+    "./nitro-modules": {
+      "types": "./dist/types/interop/nitroModules.d.ts",
+      "default": "./src/interop/nitroModules.ts"
+    },
     "./share": {
       "types": "./dist/types/interop/share.d.ts",
       "default": "./src/interop/share.ts"
