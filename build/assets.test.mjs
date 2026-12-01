@@ -381,9 +381,11 @@ test("both bundlers give WAV imports an immutable native sound URI and stage the
   await compiler.restoreMetroAssets([metroAsset]);
   const module = resolve(generatedDirectory, "resources.ts");
   assert.deepEqual(
-    [...compiler.writeSdkModule(module)],
+    [...compiler.writeSdkModule(module, undefined, { includeSounds: true })],
     [[name, { source: "tap.wav", type: "wav" }]],
   );
+  assert.equal(compiler.inventory().size, 0);
+  assert.equal(compiler.writeSdkModule(module).size, 0);
   assert.match(readFileSync(module, "utf8"), /import sound0 from ".*\.wav";/);
   assert.deepEqual(readFileSync(resolve(generatedDirectory, "assets", name)), wav);
 });

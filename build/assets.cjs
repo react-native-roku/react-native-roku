@@ -172,7 +172,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
       "\n";
     return original.slice(0, insert) + prefix + original.slice(insert);
   }
-  function inventory(used) {
+  function resourceInventory(used) {
     const assets = new Map();
     if (!existsSync(metadataDirectory)) return assets;
     for (const name of readdirSync(metadataDirectory).sort()) {
@@ -189,6 +189,12 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
         });
     }
     return new Map([...assets].sort(([a], [b]) => a.localeCompare(b)));
+  }
+  function imagesOnly(resources) {
+    return new Map([...resources].filter(([, record]) => record.type !== "wav"));
+  }
+  function inventory(used) {
+    return imagesOnly(resourceInventory(used));
   }
   async function restoreMetroAssets(descriptors) {
     if (!Array.isArray(descriptors))
@@ -219,8 +225,8 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     );
     return { assetPlugins: [plugin], assetRegistryPath: registry };
   }
-  function writeSdkModule(path, used) {
-    const assets = inventory(used);
+  function writeSdkModule(path, used, { includeSounds = false } = {}) {
+    const assets = resourceInventory(used);
     write(
       path,
       [...assets.keys()]
@@ -236,7 +242,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
         .join("\n") +
         `\nexport const staticAssets:readonly {readonly uri:string}[]=[${[...assets.keys()].map((name, i) => (name.endsWith(".wav") ? `{uri:sound${i}}` : `image${i}`)).join(",")}];\n`,
     );
-    return assets;
+    return includeSounds ? assets : imagesOnly(assets);
   }
   function esbuildPlugin() {
     return {
