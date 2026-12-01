@@ -236,6 +236,25 @@ warns once), so nothing runs off the JS thread. Not supported: `toValue` or
 `diffClamp`, `forkEvent`, `useAnimatedValueXY` and `useAnimatedColor`. Frame
 timing on a device is unmeasured.
 
+`react-native-reanimated` resolves to the same runner. `withTiming`, `withSpring`,
+`withDecay`, `withDelay`, `withSequence`, `withRepeat`, `useAnimatedReaction`,
+`useAnimatedProps`, `useAnimatedScrollHandler`, `useFrameCallback`,
+`interpolateColor`, `Extrapolation` (and the older `Extrapolate`), `clamp` and
+`scrollTo` exist, which is what moti, `react-native-reanimated-carousel`,
+`@gorhom/bottom-sheet` and `react-native-keyboard-controller` import. `withSpring`
+sizes the spring from `duration` and `dampingRatio` (Reanimated 4's default, about
+550 ms) or uses `mass`, `stiffness` and `damping` directly. `withDecay` takes the
+velocity in units per second, as a pan gesture reports it, and stops at `clamp`;
+the rubber band is not drawn. `useAnimatedReaction` runs once on mount with
+`null` as the previous value, then each time what `prepare` returns changes.
+`entering`, `exiting` and `layout` props are dropped (nothing animates a layout
+change), and the layout animation builders (`FadeIn` and the rest) are not
+exported yet. Work meant for the UI thread (`runOnUI`, `scheduleOnUI`,
+`createWorkletRuntime`, `runOnRuntime`) runs on the one JavaScript runtime, a
+turn later and in order. `react-native-reanimated/package.json` and
+`react-native-worklets/package.json` resolve to the adapter's name and reviewed
+version, which is what Skia reads to detect Reanimated.
+
 ## Static raster assets
 
 Project builds prepare static PNG/JPEG and convert WebP to PNG. Metro preserves
@@ -657,6 +676,41 @@ Code left out by tree shaking is not reported. Some of these libraries still
 work if the app never calls their native part, so this is a warning, not an
 error. When the bundler itself fails inside such a library (often Flow syntax
 written for Metro), the build error starts with the same explanation.
+
+## Libraries with no Roku equivalent
+
+A Roku has no web view, no maps, no Skia canvas, no share sheet and no
+Chromecast sender. These libraries resolve to adapters that keep the library's
+import shape, draw an empty view with the style they are given (and the children
+where the library has them), and say so once in development
+(`C32_PLATFORM_API`). They never report success for something that did not
+happen: `onLoad`, `onReady`, `onMapReady` and the other callbacks do not fire,
+hooks return the not-available answers, and an operation whose made-up answer
+would send the app the wrong way (a map snapshot, a Cast action) rejects.
+Guard them with `Platform.OS` and use the alternative below on Roku.
+
+| Library                       | On Roku                                                                                                                                                                         | Use instead                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `react-native-webview`        | `WebView` is an empty view; nothing loads and its methods do nothing.                                                                                                           | Render the content with React Native views, play a stream with `react-native-video`, or show a QR code.           |
+| `react-native-youtube-iframe` | An empty view of `height` by `width`; never ready; getters answer 0, `false` and empty. `getYoutubeMeta` works.                                                                 | `react-native-video` with a stream address, or a QR code for the video.                                           |
+| `react-native-maps`           | `MapView` draws an empty view and its children; markers and overlays draw nothing; camera commands do nothing; `takeSnapshot` and point lookups reject. `AnimatedRegion` works. | A static map image or SVG, and the address as text.                                                               |
+| `react-native-google-cast`    | Cast state is `noDevicesAvailable`, no devices, session or media status; dialogs report that they were not shown; `CastButton` is an empty view.                                | A Roku is a cast receiver, not a sender. Start playback on it from a phone with DIAL or the External Control API. |
+| `@shopify/react-native-skia`  | `Canvas` is an empty view; drawing components draw nothing; `useImage` and `useFont` answer `null`; `Skia.*` answers inert objects; geometry helpers are real.                  | `react-native-svg` for shapes and paths, `expo-linear-gradient`, `Image`.                                         |
+| `react-native-share`          | `open` rejects with `User did not share` (or resolves dismissed with `failOnCancel: false`); `shareSingle` and `isPackageInstalled` answer not shared and not installed.        | Show the link or code on screen, or as a QR code.                                                                 |
+
+`react-native-pager-view` has a real adapter: it draws the current page only
+(`initialPage` first), and `setPage` and `setPageWithoutAnimation` move to
+another page at once and report it through `onPageSelected`. There is no touch
+swiping, scroll offset or overdrag, and pages that are not current are not
+mounted. Move between pages from a key press handler or a tab bar.
+
+`LayoutAnimation.configureNext` applies the next layout change at once, with one
+development warning. `PermissionsAndroid.check` resolves `false` and `request`
+resolves `"denied"`, with one warning. `codegenNativeComponent` and
+`codegenNativeCommands` are exported (a component that draws its children, and
+commands that do nothing). `react-native-keyboard-controller` builds without an
+adapter and its views draw their children, but the keyboard events never fire:
+the Roku keyboard is a dialog the system owns.
 
 ## Network state through NetInfo
 

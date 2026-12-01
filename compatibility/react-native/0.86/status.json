@@ -5140,9 +5140,12 @@
     },
     "LayoutAnimation": {
       "status": "no-op",
-      "tests": ["src/react-native/devModules.test.ts"],
+      "tests": [
+        "src/react-native/devModules.test.ts",
+        "src/react-native/layoutAnimation.warning.test.ts"
+      ],
       "limitations": [
-        "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values."
+        "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values."
       ],
       "members": {
         "Presets": { "status": "supported", "tests": ["src/react-native/devModules.test.ts"] },
@@ -5152,14 +5155,14 @@
           "status": "no-op",
           "tests": ["src/react-native/devModules.test.ts"],
           "limitations": [
-            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values."
+            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values."
           ]
         },
         "configureNext": {
           "status": "no-op",
           "tests": ["src/react-native/devModules.test.ts"],
           "limitations": [
-            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values."
+            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values."
           ]
         },
         "create": { "status": "supported", "tests": ["src/react-native/devModules.test.ts"] },
@@ -5167,28 +5170,28 @@
           "status": "no-op",
           "tests": ["src/react-native/devModules.test.ts"],
           "limitations": [
-            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values."
+            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values."
           ]
         },
         "linear": {
           "status": "no-op",
           "tests": ["src/react-native/devModules.test.ts"],
           "limitations": [
-            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values."
+            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values."
           ]
         },
         "setEnabled": {
           "status": "no-op",
           "tests": ["src/react-native/devModules.test.ts"],
           "limitations": [
-            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values."
+            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values."
           ]
         },
         "spring": {
           "status": "no-op",
           "tests": ["src/react-native/devModules.test.ts"],
           "limitations": [
-            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values."
+            "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values."
           ]
         }
       }

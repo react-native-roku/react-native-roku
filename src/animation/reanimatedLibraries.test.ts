@@ -1,0 +1,330 @@
+import { createElement } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
+import { createNativeRoot } from "../react-native/createNativeRoot";
+import { View } from "../react-native/primitives";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import type { AnimationClock } from "./clock";
+import {
+  Extrapolate,
+  Extrapolation,
+  ReduceMotion,
+  clamp,
+  createAnimatedComponent,
+  interpolate,
+  interpolateColor,
+  makeMutable,
+  runOnUI,
+  scrollTo,
+  useAnimatedProps,
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useReducedMotion,
+  useSharedValue,
+  withDecay,
+  withSpring,
+  withTiming,
+} from "./reanimated";
+import {
+  createSynchronizable,
+  createWorkletRuntime,
+  runOnRuntimeAsync,
+  runOnUIAsync,
+  scheduleOnRN,
+  scheduleOnUI,
+} from "./worklets";
+
+class Clock implements AnimationClock {
+  time = 0;
+  sequence = 0;
+  callbacks = new Map<number, () => void>();
+  now() {
+    return this.time;
+  }
+  request(callback: () => void) {
+    const id = ++this.sequence;
+    this.callbacks.set(id, callback);
+    return id;
+  }
+  cancel(handle: unknown) {
+    this.callbacks.delete(handle as number);
+  }
+  advance(time: number) {
+    this.time = time;
+    const pending = [...this.callbacks.values()];
+    this.callbacks.clear();
+    pending.forEach((callback) => callback());
+  }
+  run(to: number, step = 16) {
+    for (let at = this.time + step; at <= to; at += step) this.advance(at);
+  }
+}
+const warnings = developmentWarnings();
+const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) };
+
+describe("withSpring", () => {
+  it("settles on the target, reports once and keeps the configured physics", () => {
+    const clock = new Clock(),
+      value = makeMutable(0, clock),
+      done: unknown[] = [];
+    value.value = withSpring(100, {}, (finished, current) => done.push([finished, current]));
+    clock.run(100);
+    expect(value.value).toBeGreaterThan(0);
+    expect(value.value).toBeLessThan(100);
+    clock.run(3000);
+    expect(value.value).toBe(100);
+    expect(done).toEqual([[true, 100]]);
+  });
+  it("with a duration and a low damping ratio overshoots, and clamps when asked", () => {
+    const clock = new Clock(),
+      value = makeMutable(0, clock);
+    let peak = 0;
+    value.addListener(1, (next) => (peak = Math.max(peak, next)));
+    value.value = withSpring(100, { duration: 600, dampingRatio: 0.3 });
+    clock.run(2000);
+    expect(peak).toBeGreaterThan(100);
+    const clamped = makeMutable(0, clock);
+    let clampedPeak = 0;
+    clamped.addListener(1, (next) => (clampedPeak = Math.max(clampedPeak, next)));
+    clamped.value = withSpring(100, { duration: 600, dampingRatio: 0.3, overshootClamping: true });
+    clock.run(4000);
+    expect(clampedPeak).toBe(100);
+  });
+  it("mass, stiffness and damping apply directly, and a spring with no time jumps to the target", () => {
+    const clock = new Clock(),
+      value = makeMutable(0, clock);
+    value.value = withSpring(10, { mass: 1, stiffness: 100, damping: 10 });
+    clock.run(4000);
+    expect(value.value).toBe(10);
+    value.value = withSpring(20, { duration: 0, dampingRatio: 1 });
+    clock.run(4100);
+    expect(value.value).toBe(20);
+  });
+});
+
+describe("withDecay", () => {
+  it("moves in the direction of the velocity, slows down and stops", () => {
+    const clock = new Clock(),
+      value = makeMutable(0, clock),
+      done: unknown[] = [];
+    value.value = withDecay({ velocity: 1000 }, (finished, current) =>
+      done.push([finished, current]),
+    );
+    clock.run(100);
+    const early = value.value as number;
+    expect(early).toBeGreaterThan(50);
+    clock.run(200);
+    const speedEarly = early / 100,
+      speedLater = ((value.value as number) - early) / 100;
+    expect(speedLater).toBeLessThan(speedEarly);
+    clock.run(60000);
+    expect(done).toHaveLength(1);
+    expect((done[0] as unknown[])[0]).toBe(true);
+    // Reanimated's rate: total distance is velocity * factor / 1000 / ((1 - deceleration) * 0.1).
+    expect(value.value).toBeGreaterThan(4900);
+    expect(value.value).toBeLessThan(5001);
+  });
+  it("stops at the clamp bound in either direction", () => {
+    const clock = new Clock(),
+      up = makeMutable(10, clock),
+      down = makeMutable(10, clock);
+    up.value = withDecay({ velocity: 5000, clamp: [0, 100] });
+    down.value = withDecay({ velocity: -5000, clamp: [0, 100] });
+    clock.run(5000);
+    expect(up.value).toBe(100);
+    expect(down.value).toBe(0);
+  });
+  it("a cancelled decay reports false, and bad configuration is rejected", () => {
+    const clock = new Clock(),
+      value = makeMutable(0, clock),
+      done: boolean[] = [];
+    value.value = withDecay({ velocity: 100 }, (finished) => done.push(finished));
+    clock.run(32);
+    value.value = withTiming(0, { duration: 0 });
+    expect(done).toEqual([false]);
+    expect(() => withDecay({ velocity: Number.NaN })).toThrow(/C06_ANIMATION_VALUE/);
+    expect(() => withDecay({ clamp: [5, 1] })).toThrow(/C06_ANIMATION_VALUE/);
+  });
+  it("says once that a rubber band is not drawn", () => {
+    withDecay({ velocity: 1, clamp: [0, 1], rubberBandEffect: true });
+    withDecay({ velocity: 1, clamp: [0, 1], rubberBandEffect: true });
+    expect(warnings.count("C06_ANIMATION_VALUE")).toBe(1);
+  });
+});
+
+describe("hooks and helpers libraries import", () => {
+  async function mount(element: unknown) {
+    const scene = new RecordingSceneGraph(),
+      root = createNativeRoot(scene, {
+        strictMode: false,
+        viewport: { width: 800, height: 600 },
+        text,
+      });
+    root.render(element as never);
+    await root.whenCommitted();
+    return { scene, root };
+  }
+  it("useAnimatedReaction runs on mount with null, then when the prepared result changes", async () => {
+    const source = makeMutable(1),
+      other = makeMutable(0),
+      seen: Array<[number, number | null]> = [];
+    function Consumer() {
+      useAnimatedReaction(
+        () => Math.floor(source.value / 10),
+        (current, previous) => seen.push([current, previous]),
+      );
+      return createElement(View, null);
+    }
+    const { root } = await mount(createElement(Consumer));
+    expect(seen).toEqual([[0, null]]);
+    root.runSync(() => {
+      source.value = 5;
+    });
+    expect(seen).toEqual([[0, null]]);
+    root.runSync(() => {
+      source.value = 25;
+      other.value = 1;
+    });
+    expect(seen).toEqual([
+      [0, null],
+      [2, 0],
+    ]);
+    root.unmount();
+    source.value = 99;
+    expect(seen).toHaveLength(2);
+  });
+  it("useAnimatedReaction follows a shared value that an animation drives", async () => {
+    vi.useFakeTimers();
+    try {
+      const value = makeMutable(0),
+        seen: number[] = [];
+      function Consumer() {
+        useAnimatedReaction(
+          () => value.value,
+          (current) => seen.push(current),
+        );
+        return createElement(View, null);
+      }
+      const { root } = await mount(createElement(Consumer));
+      value.value = withTiming(1, { duration: 100, easing: (progress) => progress });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(seen[0]).toBe(0);
+      expect(seen[seen.length - 1]).toBe(1);
+      expect(seen.length).toBeGreaterThan(3);
+      root.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("animatedProps reach the component and entering and exiting props are dropped", async () => {
+    const AnimatedView = createAnimatedComponent(View);
+    function Consumer() {
+      const progress = useSharedValue(0.5);
+      const animatedProps = useAnimatedProps(() => ({
+        style: { width: 10, height: 10, opacity: progress.value },
+      }));
+      return createElement(AnimatedView, {
+        animatedProps,
+        entering: {},
+        exiting: {},
+        layout: {},
+      } as never);
+    }
+    const { scene, root } = await mount(createElement(Consumer));
+    expect(scene.root.children[0].fields.opacity).toBe(0.5);
+    root.unmount();
+  });
+  it("useAnimatedScrollHandler gives an onScroll that receives the event and the drag phases", () => {
+    const calls: string[] = [];
+    let handler: ((event: unknown) => void) | undefined;
+    function Consumer() {
+      handler = useAnimatedScrollHandler({
+        onScroll: (event) => calls.push(`scroll ${event.contentOffset.y}`),
+        onBeginDrag: () => calls.push("begin"),
+        onMomentumEnd: () => calls.push("end"),
+      });
+      return createElement(View, null);
+    }
+    const scene = new RecordingSceneGraph(),
+      root = createNativeRoot(scene, {
+        strictMode: false,
+        viewport: { width: 800, height: 600 },
+        text,
+      });
+    root.render(createElement(Consumer) as never);
+    root.flush();
+    handler!({ nativeEvent: { contentOffset: { x: 0, y: 7 } } });
+    const phases = (handler as unknown as Record<symbol, Record<string, (e: unknown) => void>>)[
+      Object.getOwnPropertySymbols(handler!)[0]
+    ];
+    phases.onScrollBeginDrag({});
+    phases.onMomentumScrollEnd({});
+    phases.onScrollEndDrag({});
+    expect(calls).toEqual(["scroll 7", "begin", "end"]);
+    root.unmount();
+  });
+  it("Extrapolation values drive interpolate, and clamp and interpolateColor work", () => {
+    expect(Extrapolation).toEqual({ IDENTITY: "identity", CLAMP: "clamp", EXTEND: "extend" });
+    expect(Extrapolate).toBe(Extrapolation);
+    expect(interpolate(2, [0, 1], [0, 10], Extrapolation.CLAMP)).toBe(10);
+    expect(interpolate(2, [0, 1], [0, 10], Extrapolation.EXTEND)).toBe(20);
+    expect(interpolate(2, [0, 1], [0, 10], Extrapolation.IDENTITY)).toBe(2);
+    expect(clamp(5, 0, 3)).toBe(3);
+    expect(interpolateColor(0.5, [0, 1], ["#000000", "#ffffff"])).toBe("rgba(128, 128, 128, 1)");
+    expect(interpolateColor(5, [0, 1], ["#ff0000", "#0000ff"])).toBe("rgba(0, 0, 255, 1)");
+    expect(interpolateColor(0, [0, 1], ["rgba(255, 0, 0, 0)", "red"])).toBe("rgba(255, 0, 0, 0)");
+    expect(ReduceMotion.System).toBe("system");
+    expect(useReducedMotion()).toBe(false);
+  });
+  it("scrollTo calls the view's scrollTo, and says once when there is none", () => {
+    const scrollToView = vi.fn();
+    scrollTo({ current: { scrollTo: scrollToView } }, 1, 2, true);
+    expect(scrollToView).toHaveBeenCalledWith({ x: 1, y: 2, animated: true });
+    scrollTo({ current: null }, 0, 0, false);
+    scrollTo(() => ({}), 0, 0, false);
+    expect(warnings.count("C06_COMMAND")).toBe(1);
+  });
+});
+
+describe("running work on the UI runtime", () => {
+  it("runOnUI and scheduleOnUI run the work after the current turn, in order, with the arguments", async () => {
+    const log: string[] = [];
+    runOnUI((a: string, b: string) => log.push(a + b))("x", "y");
+    scheduleOnUI((value: string) => log.push(value), "z");
+    log.push("sync");
+    expect(log).toEqual(["sync"]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(log).toEqual(["sync", "xy", "z"]);
+  });
+  it("scheduleOnRN calls straight away and runOnUIAsync resolves with the result", async () => {
+    const seen: number[] = [];
+    scheduleOnRN((value: number) => seen.push(value), 4);
+    expect(seen).toEqual([4]);
+    await expect(runOnUIAsync((a: number, b: number) => a + b, 1, 2)).resolves.toBe(3);
+    await expect(
+      runOnUIAsync(() => {
+        throw new Error("no");
+      }),
+    ).rejects.toThrow("no");
+  });
+  it("createWorkletRuntime takes a name or a config and runs the initializer once", async () => {
+    const init = vi.fn(),
+      named = createWorkletRuntime("physics", init);
+    expect(named.name).toBe("physics");
+    expect(init).not.toHaveBeenCalled();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(init).toHaveBeenCalledTimes(1);
+    const configured = createWorkletRuntime({ name: "audio" });
+    expect(configured.name).toBe("audio");
+    expect(configured.id).not.toBe(named.id);
+    await expect(runOnRuntimeAsync(named, (value: number) => value * 2, 21)).resolves.toBe(42);
+  });
+  it("a synchronizable holds one value", () => {
+    const counter = createSynchronizable(1);
+    counter.setBlocking((value) => value + 1);
+    expect(counter.getBlocking()).toBe(2);
+    expect(counter.getDirty()).toBe(2);
+  });
+});

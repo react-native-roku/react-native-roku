@@ -116,12 +116,16 @@
       "scope": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification."
     },
     "react-native-reanimated-subset": {
-      "tests": ["src/animation/animation.test.ts", "src/animation/easing.test.ts"],
-      "scope": "JavaScript-host animation subset; no native UI worklet thread."
+      "tests": [
+        "src/animation/animation.test.ts",
+        "src/animation/easing.test.ts",
+        "src/animation/reanimatedLibraries.test.ts"
+      ],
+      "scope": "JavaScript-host animation subset; no native UI worklet thread. withSpring, withDecay (clamp stops at the bound; no rubber band), useAnimatedReaction, useAnimatedProps, useAnimatedScrollHandler, interpolateColor and Extrapolation cover what moti, the carousel, bottom sheet and keyboard controller import."
     },
     "react-native-worklets-subset": {
-      "tests": ["src/animation/animation.test.ts"],
-      "scope": "Functions execute on the JavaScript host; not upstream UI-thread worklets."
+      "tests": ["src/animation/animation.test.ts", "src/animation/reanimatedLibraries.test.ts"],
+      "scope": "Functions execute on the JavaScript host; not upstream UI-thread worklets. runOnUI, scheduleOnUI and worklet runtimes run their work one turn later on the one runtime."
     },
     "react-native-safe-area-context-subset": {
       "tests": ["src/react-native/systemAndInsets.test.ts"],
@@ -467,6 +471,34 @@
         "build/expoRoutes.test.mjs"
       ],
       "scope": "A sample app of layouts, an [id] route, a (tabs) group, +not-found and Redirect, and the examples/router-stack app, run on recording scenes: push, back, replace, dismiss, tab switching with retained state, Back through BackHandler, deep links into nested routes with the layout's initialRouteName below them, covered screens mounted and hidden and revealed without writes when they did not change, focus returned to the control that had it, focus effects and useIsFocused. The build discovers the app folder, with Roku platform file variants, and bundles it with esbuild. Host and build tests; no device run. A Metro build of the example was made once by hand in a packed consumer and is not in the test suite. The app's @react-navigation/native hook imports answer from the router in an Expo Router build (build and host tests), and a plain React Navigation app keeps the real library."
+    },
+    "react-native-webview-subset": {
+      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "scope": "Draws an empty view with the given style; nothing loads, so no load, message or navigation callback fires; ref methods do nothing; one warning."
+    },
+    "react-native-maps-subset": {
+      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "scope": "MapView draws an empty view and its children; markers and overlays draw nothing; camera commands do nothing and answers that need a map reject; AnimatedRegion animates its numbers."
+    },
+    "react-native-google-cast-subset": {
+      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "scope": "Cast state is noDevicesAvailable, no devices, no session, client or media status; dialogs report not shown; actions on a session reject; CastButton draws an empty view."
+    },
+    "react-native-youtube-iframe-subset": {
+      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "scope": "Draws an empty view of the given size; never ready, so onReady, onChangeState and onError do not fire; getters answer 0, false and empty; getYoutubeMeta asks the oEmbed endpoint."
+    },
+    "shopify-react-native-skia-subset": {
+      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "scope": "Canvas draws an empty view; drawing components draw nothing; loading hooks answer null; Skia factory answers with inert objects; geometry helpers are real."
+    },
+    "react-native-share-subset": {
+      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "scope": "open rejects with User did not share (or resolves dismissed with failOnCancel false); shareSingle and isPackageInstalled answer not shared and not installed; sheet components draw nothing."
+    },
+    "react-native-pager-view-subset": {
+      "tests": ["src/react-native/pagerView.test.ts"],
+      "scope": "Draws the current page only; initialPage, setPage and setPageWithoutAnimation change it at once and report onPageSelected; no touch paging, scroll offsets or overdrag."
     }
   },
   "modules": {
@@ -3059,7 +3091,25 @@
           "openProps": false,
           "status": "partial"
         },
+        "clamp": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "configureReanimatedLogger": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "createAnimatedComponent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createWorkletRuntime": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -3102,9 +3152,87 @@
           "openProps": false,
           "status": "partial"
         },
+        "enableLayoutAnimations": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "executeOnUIRuntimeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Extrapolate": {
+          "members": ["CLAMP", "EXTEND", "IDENTITY"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Extrapolation": {
+          "members": ["CLAMP", "EXTEND", "IDENTITY"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "GentleSpringConfig": {
+          "members": ["damping", "mass", "stiffness"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "GentleSpringConfigWithDuration": {
+          "members": ["dampingRatio", "duration"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "interpolate": {
           "members": [],
           "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "interpolateColor": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isConfigured": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isReanimated3": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isSharedValue": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isWorkletFunction": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "KeyboardState": {
+          "members": ["CLOSED", "CLOSING", "OPEN", "OPENING", "UNKNOWN"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "LayoutAnimationConfig": {
+          "members": [],
+          "props": ["children"],
           "openProps": false,
           "status": "partial"
         },
@@ -3114,7 +3242,153 @@
           "openProps": false,
           "status": "partial"
         },
+        "makeShareableCloneRecursive": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "measure": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Reanimated3DefaultSpringConfig": {
+          "members": ["damping", "mass", "stiffness"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ReanimatedLogLevel": {
+          "members": ["error", "warn"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "reanimatedVersion": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ReducedMotionConfig": {
+          "members": [],
+          "props": ["mode"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ReduceMotion": {
+          "members": ["Always", "Never", "System"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnJS": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnUI": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "scrollTo": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "SnappySpringConfig": {
+          "members": ["damping", "mass", "overshootClamping", "stiffness"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAnimatedKeyboard": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAnimatedProps": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAnimatedReaction": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "useAnimatedRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAnimatedScrollHandler": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -3139,12 +3413,42 @@
           "openProps": false,
           "status": "partial"
         },
+        "useFrameCallback": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useHandler": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useReducedMotion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "useSharedValue": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"]
+        },
+        "WigglySpringConfig": {
+          "members": ["damping", "mass", "stiffness"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "withDecay": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         },
         "withDelay": {
           "members": [],
@@ -3159,6 +3463,12 @@
           "status": "partial"
         },
         "withSequence": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "withSpring": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -3184,7 +3494,175 @@
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
+        "abortWorkletRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "callMicrotasks": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createSerializable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createShareable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createSynchronizable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createWorkletRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "executeOnUIRuntimeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getCurrentThreadId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getRuntimeKind": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isBundleModeEnabled": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isRNRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isSerializableRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isShareable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isShareableRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isSynchronizable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isUIRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isWorkerRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isWorkletFunction": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isWorkletRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "makeShareable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "makeShareableCloneOnUIRecursive": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "makeShareableCloneRecursive": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "runOnJS": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRNSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntimeAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntimeAsyncWithId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntimeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntimeSyncWithId": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -3196,8 +3674,20 @@
           "openProps": false,
           "status": "partial"
         },
+        "runOnUIAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "runOnUISync": {
           "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "RuntimeKind": {
+          "members": ["ReactNative", "UI", "Worker"],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -3208,6 +3698,43 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"]
+        },
+        "scheduleOnRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "scheduleOnRuntimeWithId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "scheduleOnUI": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "toggleSlowAnimationsOnUIRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "UIRuntimeId": {
+          "members": [
+            "toExponential",
+            "toFixed",
+            "toLocaleString",
+            "toPrecision",
+            "toString",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     },
@@ -7832,6 +8359,1476 @@
           "status": "partial"
         }
       }
+    },
+    "react-native-webview": {
+      "adapter": "react-native-roku/webview",
+      "source": "src/interop/webView.ts",
+      "version": "14.0.1",
+      "limitations": "Roku has no web view: nothing loads and the methods do nothing.",
+      "contracts": ["react-native-webview-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "WebView": {
+          "members": [],
+          "props": [
+            "children",
+            "containerStyle",
+            "key",
+            "nativeID",
+            "onError",
+            "onLayout",
+            "onLoad",
+            "onLoadEnd",
+            "onMessage",
+            "pointerEvents",
+            "ref",
+            "renderLoading",
+            "source",
+            "startInLoadingState",
+            "style",
+            "testID"
+          ],
+          "openProps": true,
+          "status": "unsupported"
+        }
+      }
+    },
+    "react-native-maps": {
+      "adapter": "react-native-roku/maps",
+      "source": "src/interop/maps.ts",
+      "version": "1.29.11",
+      "limitations": "Roku has no map view: nothing is drawn or located.",
+      "contracts": ["react-native-maps-subset"],
+      "device": "pending",
+      "exports": {
+        "Animated": {
+          "members": [],
+          "props": [
+            "children",
+            "initialRegion",
+            "key",
+            "mapType",
+            "nativeID",
+            "onLayout",
+            "onMapReady",
+            "onPress",
+            "onRegionChange",
+            "onRegionChangeComplete",
+            "pointerEvents",
+            "provider",
+            "ref",
+            "region",
+            "style",
+            "testID"
+          ],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "AnimatedRegion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Callout": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "CalloutSubview": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Circle": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "Geojson": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Heatmap": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "LocalTile": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MAP_TYPES": {
+          "members": [
+            "HYBRID",
+            "HYBRID_FLYOVER",
+            "MUTEDSTANDARD",
+            "NONE",
+            "SATELLITE",
+            "SATELLITE_FLYOVER",
+            "STANDARD",
+            "TERRAIN"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "MapCallout": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapCalloutSubview": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapCircle": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapHeatmap": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapLocalTile": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapMarker": {
+          "members": ["Animated"],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapOverlay": {
+          "members": ["Animated"],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapPolygon": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapPolyline": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapUrlTile": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MapWMSTile": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Marker": {
+          "members": ["Animated"],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "MarkerAnimated": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Overlay": {
+          "members": ["Animated"],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "OverlayAnimated": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Polygon": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Polyline": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "PROVIDER_DEFAULT": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "PROVIDER_GOOGLE": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "UrlTile": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "WMSTile": {
+          "members": [],
+          "props": ["children", "key", "ref"],
+          "openProps": true,
+          "status": "unsupported"
+        }
+      }
+    },
+    "react-native-google-cast": {
+      "adapter": "react-native-roku/google-cast",
+      "source": "src/interop/googleCast.ts",
+      "version": "4.9.1",
+      "limitations": "Roku is a cast receiver, not a sender: there are no devices or sessions.",
+      "contracts": ["react-native-google-cast-subset"],
+      "device": "pending",
+      "exports": {
+        "ActiveInputState": {
+          "members": ["ACTIVE", "INACTIVE", "UNKNOWN"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "CastButton": {
+          "members": [],
+          "props": [
+            "children",
+            "key",
+            "nativeID",
+            "onLayout",
+            "pointerEvents",
+            "ref",
+            "style",
+            "testID",
+            "tintColor"
+          ],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "CastChannel": {
+          "members": ["add"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "CastContext": {
+          "members": [
+            "discoveryManager",
+            "getCastState",
+            "getDiscoveryManager",
+            "getPlayServicesState",
+            "getSessionManager",
+            "onCastStateChanged",
+            "sessionManager",
+            "showCastDialog",
+            "showExpandedControls",
+            "showIntroductoryOverlay",
+            "showPlayServicesErrorDialog"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "CastSession": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "CastState": {
+          "members": ["CONNECTED", "CONNECTING", "NOT_CONNECTED", "NO_DEVICES_AVAILABLE"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "default": {
+          "members": [
+            "discoveryManager",
+            "getCastState",
+            "getDiscoveryManager",
+            "getPlayServicesState",
+            "getSessionManager",
+            "onCastStateChanged",
+            "sessionManager",
+            "showCastDialog",
+            "showExpandedControls",
+            "showIntroductoryOverlay",
+            "showPlayServicesErrorDialog"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "DiscoveryManager": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "MediaHlsSegmentFormat": {
+          "members": ["AAC", "AC3", "E_AC3", "FMP4", "MP3", "TS", "TS_AAC"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "MediaHlsVideoSegmentFormat": {
+          "members": ["FMP4", "MPEG2_TS"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "MediaPlayerIdleReason": {
+          "members": ["CANCELLED", "ERROR", "FINISHED", "INTERRUPTED"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "MediaPlayerState": {
+          "members": ["BUFFERING", "IDLE", "LOADING", "PAUSED", "PLAYING"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "MediaQueueType": {
+          "members": [
+            "ALBUM",
+            "AUDIO_BOOK",
+            "LIVE_TV",
+            "MOVIE",
+            "PLAYLIST",
+            "PODCAST_SERIES",
+            "RADIO_STATION",
+            "TV_SERIES",
+            "VIDEO_PLAYLIST"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "MediaRepeatMode": {
+          "members": ["ALL", "ALL_AND_SHUFFLE", "OFF", "SINGLE"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "MediaStreamType": {
+          "members": ["BUFFERED", "LIVE", "OTHER"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "PlayServicesState": {
+          "members": ["DISABLED", "INVALID", "MISSING", "SUCCESS", "UPDATE_REQUIRED", "UPDATING"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "RemoteMediaClient": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "SessionManager": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "StandbyState": {
+          "members": ["ACTIVE", "INACTIVE", "UNKNOWN"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "useCastChannel": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useCastDevice": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useCastSession": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useCastState": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useDevices": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useMediaStatus": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useRemoteMediaClient": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useStreamPosition": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-youtube-iframe": {
+      "adapter": "react-native-roku/youtube-iframe",
+      "source": "src/interop/youtubeIframe.ts",
+      "version": "2.4.1",
+      "limitations": "Roku has no web view for YouTube's player: it never becomes ready.",
+      "contracts": ["react-native-youtube-iframe-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "getYoutubeMeta": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "PLAYER_ERRORS": {
+          "members": ["EMBED_NOT_ALLOWED", "HTML5_ERROR", "INVALID_PARAMETER", "VIDEO_NOT_FOUND"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "PLAYER_STATES": {
+          "members": ["BUFFERING", "ENDED", "PAUSED", "PLAYING", "UNSTARTED", "VIDEO_CUED"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        }
+      }
+    },
+    "@shopify/react-native-skia": {
+      "adapter": "react-native-roku/skia",
+      "source": "src/interop/skia.ts",
+      "version": "2.14.0",
+      "limitations": "Roku has no Skia canvas: nothing is drawn.",
+      "contracts": ["shopify-react-native-skia-subset"],
+      "device": "pending",
+      "exports": {
+        "add": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Atlas": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "BackdropBlur": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "BackdropFilter": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Blend": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "BlendColor": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "BlendMode": {
+          "members": [
+            "Clear",
+            "Color",
+            "ColorBurn",
+            "ColorDodge",
+            "Darken",
+            "Difference",
+            "Dst",
+            "DstATop",
+            "DstIn",
+            "DstOut",
+            "DstOver",
+            "Exclusion",
+            "HardLight",
+            "Hue",
+            "Lighten",
+            "Luminosity",
+            "Modulate",
+            "Multiply",
+            "Overlay",
+            "Plus",
+            "Saturation",
+            "Screen",
+            "SoftLight",
+            "Src",
+            "SrcATop",
+            "SrcIn",
+            "SrcOut",
+            "SrcOver",
+            "Xor"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Blur": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "BlurMask": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "BlurStyle": {
+          "members": ["Inner", "Normal", "Outer", "Solid"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "bottomLeft": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "bottomRight": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Box": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "BoxShadow": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Canvas": {
+          "members": [],
+          "props": [
+            "children",
+            "key",
+            "nativeID",
+            "onLayout",
+            "onSize",
+            "opaque",
+            "pointerEvents",
+            "ref",
+            "style",
+            "testID"
+          ],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "center": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Circle": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "clamp": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "ClipOp": {
+          "members": ["Difference", "Intersect"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ColorMatrix": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "ColorShader": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "CornerPathEffect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "DashPathEffect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "DiffRect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "DiscretePathEffect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "DisplacementMap": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "dist": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Fill": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "FillType": {
+          "members": ["EvenOdd", "InverseEvenOdd", "InverseWinding", "Winding"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "FilterMode": {
+          "members": ["Linear", "Nearest"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "FitBox": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "FontSlant": {
+          "members": ["Italic", "Oblique", "Upright"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "FractalNoise": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Glyphs": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Group": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "HAS_REANIMATED_3": {
+          "members": ["valueOf"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "HAS_REANIMATED_4": {
+          "members": ["valueOf"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Image": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "ImageFilter": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "ImageFormat": {
+          "members": ["JPEG", "PNG", "WEBP"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ImageShader": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "ImageSVG": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "isOnMainThread": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "Lerp": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Line": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Line2DPathEffect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "LinearGradient": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "LinearToSRGBGamma": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "listFontFamilies": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "LumaColorFilter": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "makeImageFromView": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "Mask": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "matchFont": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "MipmapMode": {
+          "members": ["Linear", "Nearest", "None"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "mix": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Morphology": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "neg": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Offset": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "OpacityMatrix": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Oval": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Paint": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "PaintStyle": {
+          "members": ["Fill", "Stroke"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Paragraph": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Patch": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Path": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Path1DPathEffect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Path2DPathEffect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "PathOp": {
+          "members": ["Difference", "Intersect", "ReverseDifference", "Union", "XOR"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Picture": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "point": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "PointMode": {
+          "members": ["Lines", "Points", "Polygon"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Points": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "RadialGradient": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "REANIMATED_VERSION_MAJOR": {
+          "members": [
+            "toExponential",
+            "toFixed",
+            "toLocaleString",
+            "toPrecision",
+            "toString",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "rect": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Rect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "RoundedRect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "rrect": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "RuntimeShader": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "saturate": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Shader": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "ShaderLib": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "Shadow": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "size": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Skia": {
+          "members": [],
+          "props": [
+            "__@iterator@212",
+            "__@unscopables@518",
+            "at",
+            "concat",
+            "copyWithin",
+            "entries",
+            "every",
+            "fill",
+            "filter",
+            "find",
+            "findIndex",
+            "flat",
+            "flatMap",
+            "forEach",
+            "includes",
+            "indexOf",
+            "join",
+            "keys",
+            "lastIndexOf",
+            "length",
+            "map",
+            "pop",
+            "push",
+            "reduce",
+            "reduceRight",
+            "reverse",
+            "shift",
+            "slice",
+            "some",
+            "sort",
+            "splice",
+            "toLocaleString",
+            "toString",
+            "unshift",
+            "values"
+          ],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "Skottie": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "SRGBToLinearGamma": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "StrokeCap": {
+          "members": ["Butt", "Round", "Square"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "StrokeJoin": {
+          "members": ["Bevel", "Miter", "Round"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "sub": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "SumPathEffect": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "SweepGradient": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Text": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "TextAlign": {
+          "members": ["Center", "End", "Justify", "Left", "Right", "Start"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "TextBlob": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "TextDirection": {
+          "members": ["LTR", "RTL"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "TextPath": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "TileMode": {
+          "members": ["Clamp", "Decal", "Mirror", "Repeat"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "toDegrees": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "topLeft": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "topRight": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "Turbulence": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "TwoPointConicalGradient": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "useAnimatedImage": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useAnimatedImageValue": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useCanvasRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useCanvasSize": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useClock": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useData": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useFont": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useFonts": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useImage": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useRawData": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useSVG": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "useTypeface": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "vec": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "VertexMode": {
+          "members": ["TriangleFan", "TriangleStrip", "Triangles"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Vertices": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        }
+      }
+    },
+    "react-native-share": {
+      "adapter": "react-native-roku/share",
+      "source": "src/interop/share.ts",
+      "version": "12.3.1",
+      "limitations": "Roku has no share sheet: nothing is shared.",
+      "contracts": ["react-native-share-subset"],
+      "device": "pending",
+      "exports": {
+        "Button": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "default": {
+          "members": [
+            "Button",
+            "Overlay",
+            "ShareSheet",
+            "Sheet",
+            "Social",
+            "isPackageInstalled",
+            "open",
+            "shareSingle"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Overlay": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "ShareAsset": {
+          "members": [
+            "BackgroundAndStickerImage",
+            "BackgroundImage",
+            "BackgroundVideo",
+            "StickerImage"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "ShareSheet": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Sheet": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported"
+        },
+        "Social": {
+          "members": [
+            "Discord",
+            "Email",
+            "Facebook",
+            "FacebookStories",
+            "Googleplus",
+            "Instagram",
+            "InstagramStories",
+            "Linkedin",
+            "Messenger",
+            "Pagesmanager",
+            "Pinterest",
+            "Sms",
+            "Snapchat",
+            "Telegram",
+            "Twitter",
+            "Viber",
+            "Whatsapp",
+            "Whatsappbusiness"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        }
+      }
+    },
+    "react-native-pager-view": {
+      "adapter": "react-native-roku/pager-view",
+      "source": "src/react-native/pagerView.ts",
+      "version": "10.0.3",
+      "limitations": "Draws only the current page; no touch swiping, scroll offsets or overdrag; other pages are not mounted.",
+      "contracts": ["react-native-pager-view-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "usePagerView": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
     }
   },
   "deviceJourneys": {
@@ -7958,7 +9955,7 @@
       }
     },
     "stack-focus": {
-      "summary": "Three screens of 4 × 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
+      "summary": "Three screens of 4 \u00d7 3 Pressable cards stacked with the lower ones hidden; the remote browses 29 cards, opening each screen from a card, and Back through BackHandler returns focus to each opener.",
       "evidence": ["benchmarks/navigation/results/2026-11-29-stack-focus/README.md"],
       "device": {
         "model": "Roku Ultra 4850X",

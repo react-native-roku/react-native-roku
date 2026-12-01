@@ -66,6 +66,15 @@ every one imports on Roku. Using one has three tiers:
 | `unstable_getScrollParent`                                                                   | `null`                                                                                        | No scroll parent is `null`.                                                                   |
 | `usePressability`, `unstable_createVirtualCollectionView`, `unstable_VirtualColumnGenerator` | Still throw `C32_PLATFORM_API`                                                                | A hook with no handlers would leave a caller unpressable; no honest fake exists.              |
 
+Libraries with no Roku equivalent (`react-native-webview`, `react-native-maps`,
+`react-native-google-cast`, `react-native-youtube-iframe`, `@shopify/react-native-skia`,
+`react-native-share`) follow the same tiers under `C32_PLATFORM_API`: an empty
+view with the given style, no success callback for something that did not
+happen, the not-available answer from hooks, and a rejection where a made-up
+answer would send the app the wrong way (a map snapshot, a Cast action). So does
+`LayoutAnimation.configureNext`, which applies the next layout at once. See
+[compatibility](compatibility.md#libraries-with-no-roku-equivalent).
+
 Where this table cites a React Native file, it describes what that file does
 for the platform named; the React Native sources are not vendored here, so the
 test for each row (`src/react-native/platformOnly.test.ts`) checks the Roku

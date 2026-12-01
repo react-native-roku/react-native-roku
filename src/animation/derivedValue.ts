@@ -30,7 +30,12 @@ function sameAnimationShape(left: Animation, right: Animation): boolean {
     }
     case "decay": {
       const next = right as typeof left;
-      return left.velocity === next.velocity && left.deceleration === next.deceleration;
+      return (
+        left.velocity === next.velocity &&
+        left.deceleration === next.deceleration &&
+        left.clamp?.[0] === next.clamp?.[0] &&
+        left.clamp?.[1] === next.clamp?.[1]
+      );
     }
     case "delay": {
       const next = right as typeof left;

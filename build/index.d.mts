@@ -1,5 +1,6 @@
 export declare const packageRoot: string;
 export declare const adapterModules: Readonly<Record<string, string>>;
+export declare const adapterSubpaths: Readonly<Record<string, string>>;
 export declare function resolveAdapter(specifier: string): string | null;
 export declare function resolveRuntime(subpath?: string): string;
 export declare function isRuntimeSource(path: string): boolean;

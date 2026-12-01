@@ -264,7 +264,7 @@
         "react-native-reanimated",
         "react-native-gesture-handler"
       ],
-      "imports": "import Carousel from \"react-native-reanimated-carousel\";",
+      "imports": "import { Carousel } from \"react-native-reanimated-carousel\";",
       "body": "",
       "jsx": "<Carousel width={300} height={200} data={[1, 2, 3]} renderItem={({ item }) => <Text>{item}</Text>} />",
       "versions": {

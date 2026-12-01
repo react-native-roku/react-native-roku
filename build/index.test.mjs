@@ -10,7 +10,7 @@ import {
   runtimeInputs,
 } from "./index.mjs";
 test("public adapter manifest resolves every supported integration", () => {
-  assert.equal(Object.keys(adapterModules).length, 34);
+  assert.equal(Object.keys(adapterModules).length, 41);
   assert.ok(adapterModules["react-native-video"]);
   for (const name of Object.keys(adapterModules)) assert.ok(resolveAdapter(name));
   assert.equal(resolveAdapter("unsupported-native-module"), null);
@@ -64,4 +64,21 @@ test("subpaths of an adapted package fail the Roku build with a clear message", 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+test("package.json of Reanimated and Worklets resolves to the reviewed version, not to the native library", async () => {
+  const { adapterSubpaths } = await import("./index.mjs");
+  const registry = JSON.parse(
+    readFileSync(new URL("../compatibility/registry.json", import.meta.url), "utf8"),
+  ).modules;
+  for (const name of ["react-native-reanimated", "react-native-worklets"]) {
+    const file = resolveAdapter(`${name}/package.json`);
+    assert.ok(file && file.endsWith(".json"));
+    assert.equal(adapterSubpaths[`${name}/package.json`].startsWith("react-native-roku/"), true);
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {
+      name,
+      version: registry[name].version,
+    });
+  }
+  // Other subpaths of an adapted package still fail with the explanation.
+  assert.equal(resolveAdapter("react-native-reanimated/plugin"), null);
 });

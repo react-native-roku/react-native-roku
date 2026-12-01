@@ -3,9 +3,12 @@
  * Roku host applies layout changes on the commit that carries them, so nothing
  * animates: every call is accepted, nothing is scheduled, and the end callback
  * of `configureNext` and the presets still fires, asynchronously, so code that
- * waits for the animation to finish carries on. The shapes `create` and the
+ * waits for the animation to finish carries on. The first call in development
+ * says so once (`C32_PLATFORM_API`). The shapes `create` and the
  * presets return are React Native's.
  */
+import { degraded } from "../host/degrade";
+
 export type LayoutAnimationType =
   "spring" | "linear" | "easeInEaseOut" | "easeIn" | "easeOut" | "keyboard";
 export type LayoutAnimationProperty = "opacity" | "scaleX" | "scaleY" | "scaleXY";
@@ -47,6 +50,11 @@ function configureNext(
   onAnimationDidEnd?: Callback,
   _onAnimationDidFail?: Callback,
 ): void {
+  degraded(
+    "C32_PLATFORM_API",
+    "LayoutAnimation does not animate on Roku: the next layout change applies at once. Animate a value with Animated or Reanimated where the motion matters.",
+    "C32_PLATFORM_API:LayoutAnimation",
+  );
   if (onAnimationDidEnd) setTimeout(onAnimationDidEnd, 0);
 }
 const preset = (config: LayoutAnimationConfig) => (onAnimationDidEnd?: Callback) =>

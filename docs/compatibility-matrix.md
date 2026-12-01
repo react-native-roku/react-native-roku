@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 82 partial, 15 no-op, 3 unsupported)
-- [Libraries](#libraries): 33
+- [Libraries](#libraries): 40
 
 ## React Native exports
 
@@ -239,8 +239,8 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `LayoutAnimation`
 
 - Status: **no-op: accepted and ignored** (object)
-- Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values.
-- Tests: [devModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/devModules.test.ts)
+- Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values.
+- Tests: [devModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/devModules.test.ts), [layoutAnimation.warning.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/layoutAnimation.warning.test.ts)
 - Members supported or partial (4): `Presets`, `Properties`, `Types`, `create`
 - Members no-op (6): `checkConfig`, `configureNext`, `easeInEaseOut`, `linear`, `setEnabled`, `spring`
 
@@ -819,6 +819,16 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Supported APIs (1): `RenderTargetOptions`
 - Partial APIs (5): `AnimatedFlashList`, `FlashList`, `useLayoutState`, `useMappingHelper`, `useRecyclingState`
 
+### `@shopify/react-native-skia` 2.14.0
+
+- Status: **partly unavailable** (18 supported, 20 partial, 80 unsupported)
+- On a Roku: pending; host tests only.
+- Roku has no Skia canvas: nothing is drawn.
+- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts)
+- Supported APIs (18): `add`, `bottomLeft`, `bottomRight`, `center`, `clamp`, `dist`, `mix`, `neg`, `point`, `rect`, `rrect`, `saturate`, `size`, `sub`, `toDegrees`, `topLeft`, `topRight`, `vec`
+- Partial APIs (20): `BlendMode`, `BlurStyle`, `ClipOp`, `FillType`, `FilterMode`, `FontSlant`, `HAS_REANIMATED_3`, `HAS_REANIMATED_4`, `ImageFormat`, `MipmapMode`, `PaintStyle`, `PathOp`, `PointMode`, `REANIMATED_VERSION_MAJOR`, `StrokeCap`, `StrokeJoin`, `TextAlign`, `TextDirection`, `TileMode`, `VertexMode`
+- Unsupported APIs (80): `Atlas`, `BackdropBlur`, `BackdropFilter`, `Blend`, `BlendColor`, `Blur`, `BlurMask`, `Box`, `BoxShadow`, `Canvas`, `Circle`, `ColorMatrix`, `ColorShader`, `CornerPathEffect`, `DashPathEffect`, `DiffRect`, `DiscretePathEffect`, `DisplacementMap`, `Fill`, `FitBox`, `FractalNoise`, `Glyphs`, `Group`, `Image`, `ImageFilter`, `ImageSVG`, `ImageShader`, `Lerp`, `Line`, `Line2DPathEffect`, `LinearGradient`, `LinearToSRGBGamma`, `LumaColorFilter`, `Mask`, `Morphology`, `Offset`, `OpacityMatrix`, `Oval`, `Paint`, `Paragraph`, `Patch`, `Path`, `Path1DPathEffect`, `Path2DPathEffect`, `Picture`, `Points`, `RadialGradient`, `Rect`, `RoundedRect`, `RuntimeShader`, `SRGBToLinearGamma`, `Shader`, `ShaderLib`, `Shadow`, `Skia`, `Skottie`, `SumPathEffect`, `SweepGradient`, `Text`, `TextBlob`, and 20 more. Using one throws an error that says what to use on Roku.
+
 ### `expo` 58.1.0
 
 - Status: **partly unavailable** (5 partial, 2 unsupported)
@@ -1023,6 +1033,16 @@ General limits of the React Native adapter: React Native host subset; native foc
   - `RotationGestureHandler`: Renders its child; touch gestures never fire on a TV remote.
   - `TapGestureHandler`: Renders its child; touch gestures never fire on a TV remote.
 
+### `react-native-google-cast` 4.9.1
+
+- Status: **partly unavailable** (11 supported, 15 partial, 1 unsupported)
+- On a Roku: pending; host tests only.
+- Roku is a cast receiver, not a sender: there are no devices or sessions.
+- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts)
+- Supported APIs (11): `ActiveInputState`, `CastState`, `MediaHlsSegmentFormat`, `MediaHlsVideoSegmentFormat`, `MediaPlayerIdleReason`, `MediaPlayerState`, `MediaQueueType`, `MediaRepeatMode`, `MediaStreamType`, `PlayServicesState`, `StandbyState`
+- Partial APIs (15): `CastChannel`, `CastContext`, `CastSession`, `DiscoveryManager`, `RemoteMediaClient`, `SessionManager`, `default`, `useCastChannel`, `useCastDevice`, `useCastSession`, `useCastState`, `useDevices`, `useMediaStatus`, `useRemoteMediaClient`, `useStreamPosition`
+- Unsupported APIs (1): `CastButton`. Using one throws an error that says what to use on Roku.
+
 ### `react-native-linear-gradient` 2.8.3
 
 - Status: **works, with limits** (1 partial)
@@ -1040,13 +1060,31 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Partial APIs (13): `default`, `findBestLanguageTag`, `getCalendar`, `getCountry`, `getCurrencies`, `getLocales`, `getNumberFormatSettings`, `getTemperatureUnit`, `getTimeZone`, `uses24HourClock`, `usesAutoDateAndTime`, `usesAutoTimeZone`, `usesMetricSystem`
 - Unsupported APIs (1): `openAppLanguageSettings`. Using one throws an error that says what to use on Roku.
 
+### `react-native-maps` 1.29.11
+
+- Status: **partly unavailable** (3 supported, 1 partial, 27 unsupported)
+- On a Roku: pending; host tests only.
+- Roku has no map view: nothing is drawn or located.
+- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts)
+- Supported APIs (3): `MAP_TYPES`, `PROVIDER_DEFAULT`, `PROVIDER_GOOGLE`
+- Partial APIs (1): `AnimatedRegion`
+- Unsupported APIs (27): `Animated`, `Callout`, `CalloutSubview`, `Circle`, `Geojson`, `Heatmap`, `LocalTile`, `MapCallout`, `MapCalloutSubview`, `MapCircle`, `MapHeatmap`, `MapLocalTile`, `MapMarker`, `MapOverlay`, `MapPolygon`, `MapPolyline`, `MapUrlTile`, `MapWMSTile`, `Marker`, `MarkerAnimated`, `Overlay`, `OverlayAnimated`, `Polygon`, `Polyline`, `UrlTile`, `WMSTile`, `default`. Using one throws an error that says what to use on Roku.
+
+### `react-native-pager-view` 10.0.3
+
+- Status: **works, with limits** (2 partial)
+- On a Roku: pending; host tests only.
+- Draws only the current page; no touch swiping, scroll offsets or overdrag; other pages are not mounted.
+- Tests: [pagerView.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/pagerView.test.ts)
+- Partial APIs (2): `default`, `usePagerView`
+
 ### `react-native-reanimated` 4.5.3
 
-- Status: **works, with limits** (16 partial)
+- Status: **works, with limits** (54 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - JavaScript-host animation subset; no native UI worklet thread.
-- Tests: [animation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/animation.test.ts), [easing.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/easing.test.ts)
-- Partial APIs (16): `Easing`, `cancelAnimation`, `createAnimatedComponent`, `default`, `dispatchCommand`, `interpolate`, `makeMutable`, `useAnimatedRef`, `useAnimatedStyle`, `useDerivedValue`, `useEvent`, `useSharedValue`, `withDelay`, `withRepeat`, `withSequence`, `withTiming`
+- Tests: [animation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/animation.test.ts), [easing.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/easing.test.ts), [reanimatedLibraries.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/reanimatedLibraries.test.ts)
+- Partial APIs (54): `Easing`, `Extrapolate`, `Extrapolation`, `GentleSpringConfig`, `GentleSpringConfigWithDuration`, `KeyboardState`, `LayoutAnimationConfig`, `Reanimated3DefaultSpringConfig`, `ReanimatedLogLevel`, `ReduceMotion`, `ReducedMotionConfig`, `SnappySpringConfig`, `WigglySpringConfig`, `cancelAnimation`, `clamp`, `configureReanimatedLogger`, `createAnimatedComponent`, `createWorkletRuntime`, `default`, `dispatchCommand`, `enableLayoutAnimations`, `executeOnUIRuntimeSync`, `interpolate`, `interpolateColor`, `isConfigured`, `isReanimated3`, `isSharedValue`, `isWorkletFunction`, `makeMutable`, `makeShareableCloneRecursive`, `measure`, `reanimatedVersion`, `runOnJS`, `runOnRuntime`, `runOnUI`, `scrollTo`, `useAnimatedKeyboard`, `useAnimatedProps`, `useAnimatedReaction`, `useAnimatedRef`, `useAnimatedScrollHandler`, `useAnimatedStyle`, `useDerivedValue`, `useEvent`, `useFrameCallback`, `useHandler`, `useReducedMotion`, `useSharedValue`, `withDecay`, `withDelay`, `withRepeat`, `withSequence`, `withSpring`, `withTiming`
 
 ### `react-native-safe-area-context` 5.8.1
 
@@ -1072,6 +1110,16 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Unsupported APIs (1): `SearchBar`. Using one throws an error that says what to use on Roku.
   - `SearchBar`: Throws C09_SCREENS_SEARCH_BAR; there is no native search bar on a Roku.
 
+### `react-native-share` 12.3.1
+
+- Status: **partly unavailable** (2 supported, 1 partial, 4 unsupported)
+- On a Roku: pending; host tests only.
+- Roku has no share sheet: nothing is shared.
+- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts)
+- Supported APIs (2): `ShareAsset`, `Social`
+- Partial APIs (1): `default`
+- Unsupported APIs (4): `Button`, `Overlay`, `ShareSheet`, `Sheet`. Using one throws an error that says what to use on Roku.
+
 ### `react-native-svg` 15.15.5
 
 - Status: **works, with limits** (24 partial)
@@ -1089,10 +1137,27 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Supported APIs (6): `DRMType`, `ResizeMode`, `SelectedTrackType`, `SelectedVideoTrackType`, `TextTrackType`, `ViewType`
 - Partial APIs (2): `Video`, `default`
 
+### `react-native-webview` 14.0.1
+
+- Status: **unavailable** (2 unsupported)
+- On a Roku: pending; host tests only.
+- Roku has no web view: nothing loads and the methods do nothing.
+- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts)
+- Unsupported APIs (2): `WebView`, `default`. Using one throws an error that says what to use on Roku.
+
 ### `react-native-worklets` 0.11.3
 
-- Status: **works, with limits** (4 partial)
+- Status: **works, with limits** (39 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - Functions execute on the JavaScript host; not upstream UI-thread worklets.
-- Tests: [animation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/animation.test.ts)
-- Partial APIs (4): `runOnJS`, `runOnUI`, `runOnUISync`, `scheduleOnRN`
+- Tests: [animation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/animation.test.ts), [reanimatedLibraries.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/reanimatedLibraries.test.ts)
+- Partial APIs (39): `RuntimeKind`, `UIRuntimeId`, `abortWorkletRuntime`, `callMicrotasks`, `createSerializable`, `createShareable`, `createSynchronizable`, `createWorkletRuntime`, `executeOnUIRuntimeSync`, `getCurrentThreadId`, `getRuntimeKind`, `isBundleModeEnabled`, `isRNRuntime`, `isSerializableRef`, `isShareable`, `isShareableRef`, `isSynchronizable`, `isUIRuntime`, `isWorkerRuntime`, `isWorkletFunction`, `isWorkletRuntime`, `makeShareable`, `makeShareableCloneOnUIRecursive`, `makeShareableCloneRecursive`, `runOnJS`, `runOnRNSync`, `runOnRuntime`, `runOnRuntimeAsync`, `runOnRuntimeAsyncWithId`, `runOnRuntimeSync`, `runOnRuntimeSyncWithId`, `runOnUI`, `runOnUIAsync`, `runOnUISync`, `scheduleOnRN`, `scheduleOnRuntime`, `scheduleOnRuntimeWithId`, `scheduleOnUI`, `toggleSlowAnimationsOnUIRuntime`
+
+### `react-native-youtube-iframe` 2.4.1
+
+- Status: **partly unavailable** (3 supported, 1 unsupported)
+- On a Roku: pending; host tests only.
+- Roku has no web view for YouTube's player: it never becomes ready.
+- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts)
+- Supported APIs (3): `PLAYER_ERRORS`, `PLAYER_STATES`, `getYoutubeMeta`
+- Unsupported APIs (1): `default`. Using one throws an error that says what to use on Roku.

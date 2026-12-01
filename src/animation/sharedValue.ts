@@ -22,6 +22,8 @@ export interface DecayAnimation {
   /** Initial velocity in units per millisecond. */
   readonly velocity: number;
   readonly deceleration: number;
+  /** The value stops at these bounds instead of continuing past them. */
+  readonly clamp?: readonly [min: number, max: number];
   readonly callback?: (finished: boolean, value: Animatable) => void;
 }
 export type Animation =

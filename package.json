@@ -116,6 +116,36 @@
       "types": "./dist/types/animation/worklets.d.ts",
       "default": "./src/animation/worklets.ts"
     },
+    "./webview": {
+      "types": "./dist/types/interop/webView.d.ts",
+      "default": "./src/interop/webView.ts"
+    },
+    "./maps": {
+      "types": "./dist/types/interop/maps.d.ts",
+      "default": "./src/interop/maps.ts"
+    },
+    "./google-cast": {
+      "types": "./dist/types/interop/googleCast.d.ts",
+      "default": "./src/interop/googleCast.ts"
+    },
+    "./youtube-iframe": {
+      "types": "./dist/types/interop/youtubeIframe.d.ts",
+      "default": "./src/interop/youtubeIframe.ts"
+    },
+    "./skia": {
+      "types": "./dist/types/interop/skia.d.ts",
+      "default": "./src/interop/skia.ts"
+    },
+    "./share": {
+      "types": "./dist/types/interop/share.d.ts",
+      "default": "./src/interop/share.ts"
+    },
+    "./pager-view": {
+      "types": "./dist/types/react-native/pagerView.d.ts",
+      "default": "./src/react-native/pagerView.ts"
+    },
+    "./reanimated/package.json": "./src/animation/reanimatedPackage.json",
+    "./worklets/package.json": "./src/animation/workletsPackage.json",
     "./image": {
       "types": "./dist/types/react-native/image.d.ts",
       "default": "./src/react-native/image.ts"

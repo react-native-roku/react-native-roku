@@ -20,6 +20,27 @@ unless a line says so.
 
 ### Added
 
+- Reanimated and worklets cover more of what other libraries import: `withSpring`,
+  `withDecay` (velocity in units per second, `clamp` stops at the bound),
+  `useAnimatedReaction`, `useAnimatedProps`, `useAnimatedScrollHandler`,
+  `useFrameCallback`, `interpolateColor`, `Extrapolation` and `Extrapolate`,
+  `clamp`, `scrollTo`, `ReduceMotion`, `runOnUI`, `scheduleOnUI`,
+  `createWorkletRuntime` and the other runtime helpers. `animatedProps` and a
+  scroll handler's drag phases reach the component, and `entering`, `exiting` and
+  `layout` props are dropped. `react-native-reanimated/package.json` and
+  `react-native-worklets/package.json` resolve to the adapters' reviewed version.
+  moti, `react-native-reanimated-carousel` and `@gorhom/bottom-sheet` now build.
+- Adapters for libraries with no Roku equivalent, so apps that import them run:
+  `react-native-webview`, `react-native-youtube-iframe`, `react-native-maps`,
+  `react-native-google-cast`, `@shopify/react-native-skia` and
+  `react-native-share` draw an empty view with the given style and warn once
+  (`C32_PLATFORM_API`); callbacks such as `onLoad` never fire and hooks answer
+  not available. [Compatibility](docs/compatibility.md#libraries-with-no-roku-equivalent)
+  lists what to use instead.
+- A `react-native-pager-view` adapter that draws the current page, with
+  `initialPage`, `setPage`, `setPageWithoutAnimation` and `onPageSelected`.
+- `LayoutAnimation.configureNext` says once in development that it applies the
+  next layout at once.
 - Failure policy (Rule 1). A React Native app that uses something a Roku cannot
   do now gets the closest reasonable behavior and one development warning per
   kind instead of an exception; production builds are silent. See
