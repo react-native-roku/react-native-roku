@@ -116,6 +116,8 @@ export interface StructureEdit {
   /** Every element that was added, and every one the committed walk knew that was removed. */
   readonly inserted: readonly SceneTreeElement[];
   readonly removed: readonly SceneTreeElement[];
+  /** Elements that changed and are not in the tree: they came and went in commits still in flight. */
+  readonly detached: readonly SceneTreeElement[];
   /** All of it is paint that follows its parent: nothing is laid out or placed. */
   readonly paintOnly: boolean;
 }

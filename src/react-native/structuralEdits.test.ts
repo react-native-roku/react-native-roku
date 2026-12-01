@@ -169,7 +169,11 @@ it("plans what came and was changed again while its commit waited for bitmaps, f
     // And it goes while its replacement waits.
     f.start({ ...props, promo: { at: 3, tiles: 6, title: "Again" } });
     await new Promise((resolve) => setTimeout(resolve, 0));
+    const gone = { ...fieldPlanStatistics };
     await pump((f.start(big), f.root.whenCommitted()));
+    // Planned from what changed, though some of it changed and went in commits that did not apply.
+    expect(fieldPlanStatistics.structuralEdits - gone.structuralEdits).toBeGreaterThanOrEqual(1);
+    expect(fieldPlanStatistics.visited - gone.visited).toBeLessThan(nodes / 4);
     await matchesFresh(f, big, "gone");
   } finally {
     f.dispose();

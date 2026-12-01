@@ -190,6 +190,7 @@ export function planFields(
       const came = new Set([
         ...(incremental.edit?.inserted ?? []),
         ...(incremental.edit?.removed ?? []),
+        ...(incremental.edit?.detached ?? []),
       ]);
       for (const node of changes) {
         // What came is planned whole below, changed or not; what went is not planned.

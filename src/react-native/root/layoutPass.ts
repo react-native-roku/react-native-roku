@@ -327,7 +327,7 @@ export class LayoutPass {
     // What came in this commit, or in one still in flight, is planned whole, changed or not;
     // what went is not planned at all, though it changed before it went.
     const edit = this.structure?.edited.size ? this.structureEdit(previous) : undefined;
-    const came = edit ? new Set([...edit.inserted, ...edit.removed]) : undefined;
+    const came = edit ? new Set([...edit.inserted, ...edit.removed, ...edit.detached]) : undefined;
     for (const node of changes) {
       if (came?.has(node)) continue;
       // A node inside a kept hidden subtree was not laid out: plan it in full.
@@ -415,7 +415,10 @@ export class LayoutPass {
         removed.push(node);
       }
     }
-    return { parents, inserted, removed, paintOnly };
+    // What changed in a commit still in flight and is gone again is not part of the screen.
+    const detached: SceneTreeElement[] = [];
+    for (const node of this.changes ?? []) if (!mounted(node)) detached.push(node);
+    return { parents, inserted, removed, detached, paintOnly };
   }
 
   /** Compares every committed layout element with its current props, which
