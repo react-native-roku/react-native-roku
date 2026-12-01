@@ -694,6 +694,12 @@ function scanLibrary(library) {
   const verdict = classify(observation);
   const outlook = library.roku;
   const advice = suggestFix({ ...verdict, name: library.name }, outlook);
+  // A clean build whose app throws or hangs on the host runtime needs a look.
+  if (advice.fix === "none" && ["throws", "timeout"].includes(render?.status))
+    Object.assign(advice, {
+      fix: "investigate",
+      note: `The app ${render.status === "timeout" ? "never commits" : "throws"} on the host runtime: ${sanitize(render.message ?? "", roots).slice(0, 160)}`,
+    });
   const errors = build && !build.ok ? parseBuildErrors(build.error) : null;
   const record = {
     name: library.name,

@@ -842,10 +842,14 @@ export function summarize(results) {
   };
 }
 
-/** The `limit` most downloaded libraries that do not work cleanly, with their fix. */
+/** The `limit` most downloaded libraries that do not work cleanly (or do not render), with their fix. */
 export function topBlockers(results, limit = 15) {
   return results
-    .filter((item) => item.class !== "builds-adapted" && item.class !== "builds-pure-js")
+    .filter(
+      (item) =>
+        (item.class !== "builds-adapted" && item.class !== "builds-pure-js") ||
+        ["throws", "timeout"].includes(item.render?.status),
+    )
     .sort((a, b) => (b.downloads ?? 0) - (a.downloads ?? 0) || a.name.localeCompare(b.name))
     .slice(0, limit);
 }
@@ -962,7 +966,7 @@ function headlineLines(results) {
       (name) => `| \`${name}\` | ${top.counts[name]} | ${outcomeDescriptions[name]} |`,
     ),
     "",
-    `${top.counts.works + top.counts["stub-ok"]} of ${top.total} (${percent(top.counts.works + top.counts["stub-ok"], top.total)}) fully work; ${top.phoneOnlyOk} of ${top.phoneOnly} phone-only libraries stub gracefully.${top.unverified ? ` ${top.unverified} built without a render result and are judged by their build class alone.` : ""}`,
+    `${top.counts.works + top.counts["stub-ok"]} of ${top.total} (${percent(top.counts.works + top.counts["stub-ok"], top.total)}) fully work; ${top.phoneOnly ? `${top.phoneOnlyOk} of ${top.phoneOnly} phone-only libraries stub gracefully.` : "No phone-only library in this scan."}${top.unverified ? ` ${top.unverified} built without a render result and are judged by their build class alone.` : ""}`,
     "",
     ...(core
       ? [
@@ -1120,7 +1124,7 @@ export function renderReport({ meta, results, comparison, comparisonLabels }) {
     );
     blockers.forEach((item, index) =>
       lines.push(
-        `| ${index + 1} | ${cell(item.name)} | ${compact(item.downloads)} | \`${item.class}\` | ${cell(item.reason)} | ${cell(fixes[item.fix] ?? item.fix)}${item.fixNote ? `: ${cell(item.fixNote)}` : ""} |`,
+        `| ${index + 1} | ${cell(item.name)} | ${compact(item.downloads)} | \`${item.class}\` | ${cell(item.reason)}${["throws", "timeout"].includes(item.render?.status) ? `; render ${item.render.status}: ${cell(clip(String(item.render.message ?? ""), 120))}` : ""} | ${cell(fixes[item.fix] ?? item.fix)}${item.fixNote ? `: ${cell(item.fixNote)}` : ""} |`,
       ),
     );
     lines.push("");
