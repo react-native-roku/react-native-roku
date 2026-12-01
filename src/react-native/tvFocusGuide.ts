@@ -9,13 +9,14 @@ import {
 } from "react";
 import { View, type NativeElementProps } from "./primitives";
 import { useNativeHost } from "./nativeHostContext";
-import type { NativeViewHandle } from "./nativeViewHandle";
+import { nativeViewFocusRequest, type NativeViewHandle } from "./nativeViewHandle";
 import type { NativeFocusEvent } from "./focusEvents";
 import type { FocusDirection } from "./root/nativeOverrides";
 
-/** A destination: a mounted component's handle, or a ref to one. */
+/** A destination: a mounted component's handle, a ref to one, or the number
+ * `findNodeHandle` gave (what react-native-tvos documents and apps pass). */
 type Destination =
-  NativeViewHandle | { readonly current: NativeViewHandle | null } | null | undefined;
+  NativeViewHandle | { readonly current: NativeViewHandle | null } | number | null | undefined;
 
 export interface TVFocusGuideViewProps extends NativeElementProps {
   readonly children?: ReactNode;
@@ -35,11 +36,16 @@ export interface TVFocusGuideViewHandle extends NativeViewHandle {
   setDestinations(destinations: readonly Destination[]): void;
 }
 
-const nativeIDOf = (destination: Destination): string | undefined => {
+const nativeIDOf = (
+  destination: Destination,
+  host: Parameters<typeof nativeViewFocusRequest>[1],
+): string | undefined => {
+  if (typeof destination === "number") return nativeViewFocusRequest(destination, host)?.id;
+  if (!destination || typeof destination !== "object") return undefined;
   const handle =
-    destination && "current" in destination && !("nativeID" in destination)
+    "current" in destination && !("nativeID" in destination)
       ? destination.current
-      : (destination as NativeViewHandle | null | undefined);
+      : (destination as NativeViewHandle);
   return handle?.nativeID ?? undefined;
 };
 const traps: Record<FocusDirection, keyof TVFocusGuideViewProps> = {
@@ -75,7 +81,7 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
       return host.registerFocusGuide(id, {
         destinations: () =>
           (assigned.current ?? latest.current.destinations ?? [])
-            .map(nativeIDOf)
+            .map((destination) => nativeIDOf(destination, host))
             .filter((value): value is string => value !== undefined),
         get autoFocus() {
           return latest.current.autoFocus === true;

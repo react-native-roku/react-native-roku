@@ -4,7 +4,7 @@ import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Pressable, View } from "./primitives";
 import { TVFocusGuideView, type TVFocusGuideViewHandle } from "./tvFocusGuide";
-import type { NativeViewHandle } from "./nativeViewHandle";
+import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
@@ -76,6 +76,34 @@ it("sends focus entering an empty guide to its destination", async () => {
       tile("near", 200, 20),
       tile("target", 400, 300, { ref: target }),
     ]);
+    await f.focus("origin");
+    expect(f.press("right")).toEqual({ handled: true, requested: ["target"] });
+  } finally {
+    f.close();
+  }
+});
+
+it("takes destinations as the numbers findNodeHandle gives, as react-native-tvos does, and skips anything else", async () => {
+  const f = fixture(),
+    target = createRef<NativeViewHandle>();
+  let handle: number | null = null;
+  try {
+    const draw = () =>
+      f.render([
+        tile("origin", 20, 20),
+        createElement(TVFocusGuideView, {
+          key: "guide",
+          // A number, an unmounted tag, a string and nothing.
+          destinations: [handle, 999_999, "x" as never, null],
+          style: box(100, 0, 60, 360),
+        }),
+        tile("near", 200, 20),
+        tile("target", 400, 300, { ref: target }),
+      ]);
+    await draw();
+    handle = findNodeHandle(target.current);
+    expect(typeof handle).toBe("number");
+    await draw();
     await f.focus("origin");
     expect(f.press("right")).toEqual({ handled: true, requested: ["target"] });
   } finally {
