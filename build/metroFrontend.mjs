@@ -46,6 +46,7 @@ export async function buildRokuMetroModules({
   maxModuleBytes = 2 * 1024 * 1024,
   imageAssets,
   refresh,
+  routerNavigation,
 }) {
   root = resolve(root);
   if (typeof entry !== "string" || typeof outfile !== "string")
@@ -157,7 +158,7 @@ export async function buildRokuMetroModules({
             : {}),
         },
       }),
-      { root },
+      { root, routerNavigation },
     );
     if (refresh)
       effective.serializer.createModuleIdFactory = refresh.session.createModuleIdFactory(

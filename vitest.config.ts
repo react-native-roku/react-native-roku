@@ -35,6 +35,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "react-native": fileURLToPath(new URL("./src/react-native/index.ts", import.meta.url)),
+      "expo-router": fileURLToPath(new URL("./src/navigation/expoRouter.ts", import.meta.url)),
       "react-native-svg": fileURLToPath(new URL("./src/vector/svg.ts", import.meta.url)),
       "react-native-safe-area-context": fileURLToPath(
         new URL("./src/react-native/safeArea.ts", import.meta.url),

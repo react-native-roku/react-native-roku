@@ -133,7 +133,7 @@
     },
     "expo-router-subset": {
       "tests": ["src/navigation/RouterStore.test.ts"],
-      "scope": "Normalized href history, dismissTo identity/fallback, provider-bound hooks, out-of-order retirement, and canonical path/query isolation. Native navigation remains device-pending."
+      "scope": "Normalized href history, dismissTo identity/fallback, provider-bound hooks, out-of-order retirement, and canonical path/query isolation for a hand-built RouterStore. Host tests; no device run."
     },
     "expo-image-subset": {
       "tests": ["src/react-native/image.test.ts"],
@@ -398,8 +398,12 @@
       "scope": "Touch gesture handlers render their child and never fire, the root view is a plain View and buttons are Pressables. Only the listed exports exist. Host tests; no device run."
     },
     "react-navigation-roku-build": {
-      "tests": ["src/navigation/reactNavigation.test.ts", "build/reactNavigation.test.mjs"],
-      "scope": "A real React Navigation container and native stack run on the adapters: navigate, Back through BackHandler, the hidden screen leaves remote focus. The build takes the React Native variants of useBackButton, useDocumentTitle and useLinking. Host tests; no device run."
+      "tests": [
+        "src/navigation/reactNavigation.test.ts",
+        "src/navigation/reactNavigationTabs.test.ts",
+        "build/reactNavigation.test.mjs"
+      ],
+      "scope": "A real React Navigation container with the native stack and bottom tabs run on the adapters (bottom tabs through the react-native-screens adapter, as the build resolves its require): navigate, Back through BackHandler (a tab goes back to the first tab, a stack pops), covered screens and background tabs stay mounted, hidden and out of remote focus, tab state is kept, useIsFocused and useFocusEffect follow focus, and Back returns focus to the control that opened a screen. The build takes the React Native variants of useBackButton, useDocumentTitle and useLinking. Host tests; no device run."
     },
     "react-native-device-info-subset": {
       "tests": ["src/services/deviceInfo.test.ts"],
@@ -450,7 +454,19 @@
         "src/animation/animatedColor.test.ts",
         "src/react-native/tvTextScrollView.test.ts"
       ],
-      "scope": "Every export of React Native 0.86 the adapter did not implement is exported so the import resolves. Android, iOS and internal APIs throw C32_PLATFORM_API (or the C03 native-module, C03 native-component and C05 platform-color codes) when used, never at import; developer and layout hooks are accepted no-ops; Animated.Color and TVTextScrollView are host-tested only. See compatibility/react-native/0.86/status.json."
+      "scope": "Every export of React Native 0.86 the adapter did not implement is exported so the import resolves. Android, iOS and internal APIs import without error and, when used, do what React Native does on a platform without them and warn once in development (C32_PLATFORM_API, C03 native-module, C03 native-component and C05 platform-color codes); only Networking.sendRequest, usePressability and two virtual-collection internals still throw C32_PLATFORM_API; developer and layout hooks are accepted no-ops; Animated.Color and TVTextScrollView are host-tested only. See compatibility/react-native/0.86/status.json."
+    },
+    "expo-router-file-routes": {
+      "tests": [
+        "src/navigation/routeTree.test.ts",
+        "src/navigation/NavigationStore.test.ts",
+        "src/navigation/expoRouter.test.ts",
+        "src/navigation/expoRouterApi.test.ts",
+        "src/navigation/routerExample.test.ts",
+        "src/navigation/reactNavigationFacade.test.ts",
+        "build/expoRoutes.test.mjs"
+      ],
+      "scope": "A sample app of layouts, an [id] route, a (tabs) group, +not-found and Redirect, and the examples/router-stack app, run on recording scenes: push, back, replace, dismiss, tab switching with retained state, Back through BackHandler, deep links into nested routes with the layout's initialRouteName below them, covered screens mounted and hidden and revealed without writes when they did not change, focus returned to the control that had it, focus effects and useIsFocused. The build discovers the app folder, with Roku platform file variants, and bundles it with esbuild. Host and build tests; no device run. A Metro build of the example was made once by hand in a packed consumer and is not in the test suite. The app's @react-navigation/native hook imports answer from the router in an Expo Router build (build and host tests), and a plain React Navigation app keeps the real library."
     }
   },
   "modules": {
@@ -3312,10 +3328,44 @@
       "adapter": "react-native-roku/expo-router",
       "source": "src/navigation/expoRouter.ts",
       "version": "57.0.12",
-      "limitations": "JavaScript location-history subset. dismissTo matches the complete normalized href and replaces the current location when absent. Hooks bind to their nearest provider; the imperative router selects the most recently registered live provider. Native stacks, transitions and the full Expo Router API remain unsupported.",
-      "contracts": ["expo-router-subset", "expo-splash-screen-subset"],
+      "limitations": "File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. No native header, transitions, gestures, prefetch, typed routes, API routes, web output, relative hrefs, Drawer or custom navigators. In an Expo Router build the app's own @react-navigation/native imports of useIsFocused, useNavigation, useFocusEffect, useRoute and useNavigationState answer from this router; everything else from that package is the real library. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.",
+      "contracts": ["expo-router-subset", "expo-router-file-routes", "expo-splash-screen-subset"],
       "device": "pending",
       "exports": {
+        "ErrorBoundary": {
+          "members": [],
+          "props": ["error", "retry"],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "The default fallback shows the error message and a retry control. A route file's own ErrorBoundary export catches what that route throws."
+        },
+        "ExpoRoot": {
+          "members": [],
+          "props": ["context", "location", "store"],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Takes a require.context-shaped context (the build makes one from the app folder); `location` opens the first route. Launch URLs from Linking open a route when the host supplies them."
+        },
+        "Link": {
+          "members": [],
+          "props": [
+            "accessibilityLabel",
+            "asChild",
+            "children",
+            "dismissTo",
+            "hasTVPreferredFocus",
+            "href",
+            "nativeID",
+            "onPress",
+            "push",
+            "replace",
+            "style",
+            "testID"
+          ],
+          "openProps": true,
+          "status": "partial",
+          "limitations": "A focusable Pressable around the text, or the child with asChild. Absolute hrefs only; prefetch, withAnchor and relativeToDirectory are ignored."
+        },
         "Redirect": {
           "members": [],
           "props": ["href"],
@@ -3337,6 +3387,7 @@
             "dismissAll",
             "dismissTo",
             "navigate",
+            "prefetch",
             "push",
             "replace",
             "setParams"
@@ -3349,7 +3400,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Renders only the route in front; routes behind it are unmounted, as Expo Router's Slot does."
         },
         "SplashScreen": {
           "members": ["hide", "hideAsync", "preventAutoHideAsync", "setOptions"],
@@ -3358,16 +3410,25 @@
           "status": "partial"
         },
         "Stack": {
-          "members": ["Screen"],
-          "props": [],
-          "openProps": false,
-          "status": "partial"
+          "members": ["Protected", "Screen"],
+          "props": ["children", "initialRouteName", "screenOptions"],
+          "openProps": true,
+          "status": "partial",
+          "limitations": "Native-stack semantics: push keeps covered screens mounted and hidden, back reveals them and returns focus to the control that had it. Options accepted and ignored: headerShown and every other header option except a `header` function, animation, gestureEnabled, orientation, statusBarStyle. presentation transparentModal and containedTransparentModal keep the screen below shown; other presentations draw like push. Screen initialParams, listeners and getId are not applied. Stack.Protected: a guard that is false makes its screens unreachable and drops them from the stack."
         },
         "Tabs": {
-          "members": ["Screen"],
+          "members": ["Protected", "Screen"],
+          "props": ["backBehavior", "children", "screenOptions", "tabBar"],
+          "openProps": true,
+          "status": "partial",
+          "limitations": "Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams, listeners and getId. Tabs.Protected works the same way and hides the tabs."
+        },
+        "useFocusEffect": {
+          "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "supported",
+          "limitations": "Runs on focus and cleans up on blur and unmount without rendering the screen again; pass a memoized function. A hand-built RouterStore has no screens and runs the effect on mount."
         },
         "useGlobalSearchParams": {
           "members": [],
@@ -3375,17 +3436,46 @@
           "openProps": false,
           "status": "partial"
         },
+        "useIsFocused": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported",
+          "limitations": "True only for the screen in front of its navigator, inside navigators that are themselves in front. Not exported by Expo Router itself; in an Expo Router build the hook imported from @react-navigation/native by the app's own files is this one."
+        },
         "useLocalSearchParams": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "On file-based routes the parameters of the screen that calls it, so a covered screen keeps its own."
+        },
+        "useNavigation": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "navigate, push, replace, goBack, canGoBack, setOptions, setParams, isFocused, jumpTo, addListener (focus and blur), getParent, getState and dispatch for GO_BACK, POP and POP_TO_TOP. Other React Navigation actions throw C09_NAVIGATION_ACTION."
         },
         "usePathname": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "useRootNavigation": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Alias of useRootNavigationState."
+        },
+        "useRootNavigationState": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Reports the focused route's key only."
         },
         "useRouter": {
           "members": [],
@@ -4938,6 +5028,7 @@
             "pointerEvents",
             "ref",
             "role",
+            "shouldFreeze",
             "stackAnimation",
             "stackPresentation",
             "style",
@@ -5017,6 +5108,7 @@
             "pointerEvents",
             "ref",
             "role",
+            "shouldFreeze",
             "stackAnimation",
             "stackPresentation",
             "style",
@@ -5065,6 +5157,7 @@
             "className",
             "enabled",
             "focusable",
+            "hasTwoStates",
             "importantForAccessibility",
             "key",
             "nativeID",
@@ -5384,6 +5477,7 @@
             "pointerEvents",
             "ref",
             "role",
+            "shouldFreeze",
             "stackAnimation",
             "stackPresentation",
             "style",

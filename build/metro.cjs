@@ -8,9 +8,13 @@ const { reactNavigationLeaf } = require("./reactNavigation.mjs");
 const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
 const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
+const { isRouterNavigationImport } = require("./expoRoutes.mjs");
 exports.withRokuBabelTransformer = require("./metroTransformer.cjs").withRokuBabelTransformer;
 /** Target-scoped Metro resolver integration. SDK packaging/HMR is a separate stage. */
-exports.withRoku = function withRoku(config, { root = config.projectRoot ?? process.cwd() } = {}) {
+exports.withRoku = function withRoku(
+  config,
+  { root = config.projectRoot ?? process.cwd(), routerNavigation } = {},
+) {
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   const previous = config.resolver?.resolveRequest;
@@ -30,6 +34,11 @@ exports.withRoku = function withRoku(config, { root = config.projectRoot ?? proc
           if (own) return { type: "sourceFile", filePath: own };
           const adapter = resolveAdapter(name);
           if (adapter) return { type: "sourceFile", filePath: adapter };
+          if (
+            routerNavigation &&
+            isRouterNavigationImport(name, context.originModulePath, routerNavigation)
+          )
+            return { type: "sourceFile", filePath: routerNavigation };
           if (name === envConfigSpecifier)
             return { type: "sourceFile", filePath: writeEnvConfigModule(root) };
           if (name === "react" || name.startsWith("react/"))

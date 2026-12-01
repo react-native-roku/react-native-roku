@@ -2,7 +2,14 @@ import type { FontFamilyGroups } from "../src/layout/fontFaces.mjs";
 import type { RokuBuildProfile } from "./environment.mjs";
 export interface RokuProjectConfig {
   name: string;
+  /**
+   * The app's root component file, or "expo-router/entry" for an app with file-based
+   * routes. Without "entry", an app with no src/App.tsx and an `app` or `src/app` folder
+   * is an Expo Router app.
+   */
   entry: string;
+  /** The Expo Router routes folder, when it is not `app` or `src/app`. */
+  routes?: string;
   displayName?: string;
   /**
    * Channel version as "MAJOR.MINOR.BUILD", written to the manifest's

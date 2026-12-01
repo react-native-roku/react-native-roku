@@ -70,6 +70,8 @@ export interface ScreenProps extends ViewProps {
   readonly stackPresentation?: string;
   readonly gestureEnabled?: boolean;
   readonly freezeOnBlur?: boolean;
+  /** Bottom tabs and stacks tell the native screen when to freeze its content. */
+  readonly shouldFreeze?: boolean;
   /** The native header; a Roku draws none, so it is ignored. */
   readonly headerConfig?: unknown;
 }
@@ -110,6 +112,7 @@ export const Screen = forwardRef<NativeViewHandle, ScreenProps>(function Screen(
     stackPresentation: _presentation,
     gestureEnabled: _gesture,
     freezeOnBlur: _freeze,
+    shouldFreeze: _shouldFreeze,
     headerConfig: _header,
     ...rest
   } = props;
@@ -172,11 +175,12 @@ Screen.displayName = "RokuScreen";
 export const InnerScreen = Screen;
 export const ScreenContext = createContext(Screen);
 
-export const ScreenContainer = forwardRef<NativeViewHandle, ViewProps & { enabled?: boolean }>(
-  function ScreenContainer({ enabled: _enabled, ...rest }, ref) {
-    return createElement(View, { ...rest, ref });
-  },
-);
+export const ScreenContainer = forwardRef<
+  NativeViewHandle,
+  ViewProps & { enabled?: boolean; hasTwoStates?: boolean }
+>(function ScreenContainer({ enabled: _enabled, hasTwoStates: _twoStates, ...rest }, ref) {
+  return createElement(View, { ...rest, ref });
+});
 ScreenContainer.displayName = "RokuScreenContainer";
 
 /** Shows its last child and hides the others, like a native navigation stack

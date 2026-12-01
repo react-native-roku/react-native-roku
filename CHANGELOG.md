@@ -107,6 +107,28 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of
   warning stub for a native module Roku lacks instead of throwing, so a library
   that asks for it at import time loads; `TurboModuleRegistry.get` still returns
   `null`.
+- Expo Router file-based routes. An app with an `app` (or `src/app`, or the
+  `"routes"` folder in `roku.config.json`) and no `src/App.tsx` builds with its
+  route files and layouts unchanged: `Stack`, `Tabs`, `Slot`, `Stack.Screen`,
+  `Tabs.Screen`, `Link`, `Redirect`, `ExpoRoot`, `useFocusEffect`,
+  `useIsFocused`, `useNavigation` and the hooks that were already there now
+  work in place of throwing `C09_ROUTER_SURFACE`. The build lists the route
+  files (preferring `.roku`, `.tv` and `.native` variants) and generates the
+  root in place of Expo Router's `require.context` entry. A stack keeps the
+  screens a push covers mounted and hidden, and Back on the remote pops it
+  and returns focus to the control that had it; tabs keep every tab that was
+  shown, with a focusable tab bar. `"entry": "expo-router/entry"` selects the
+  routes explicitly. `examples/router-stack` is a complete app. Host tests, an
+  esbuild build and a Metro build of the example; not run on a device. See
+  [Expo Router](docs/compatibility.md#expo-router).
+- In an Expo Router build, `useIsFocused`, `useNavigation`, `useFocusEffect`,
+  `useRoute` and `useNavigationState` that the app's own files import from
+  `@react-navigation/native` answer from the router, and the rest of the package
+  stays the real library; plain React Navigation apps are unchanged.
+- Host tests for `@react-navigation/bottom-tabs` (and a stack inside a tab) on
+  the `react-native-screens` adapter, which now also accepts the `shouldFreeze`
+  and `hasTwoStates` props the library passes.
+
 - Experimental render-thread focus. With `"focusEngine": true` in
   `roku.config.json` (or `focusEngine: true` and `components.FocusRouter` in
   `createRokuHost`), the host receives the remote through the new native
