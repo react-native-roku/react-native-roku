@@ -3,10 +3,18 @@ import { createElement, useEffect, useId, useState, useRef, type ReactNode } fro
 import { useNativeHost } from "./nativeHostContext";
 import { BackHandler } from "./environment";
 import { Animated, Easing } from "../animation/legacyAnimated";
-import type { AccessibilityProps } from "./accessibility";
+import type { NativeElementProps, NativePressableProps } from "./primitives";
 import type { NativeFocusEvent } from "./focusEvents";
 let sequence = 0;
-interface ModalProps extends AccessibilityProps {
+interface ModalProps extends NativeElementProps {
+  readonly backdropColor?: string | number;
+  /** RN 0.86 drives presentation with animationType. */
+  readonly animated?: boolean;
+  /** Modal content owns focus and activation. */
+  readonly hasTVPreferredFocus?: boolean;
+  readonly onPressIn?: NativePressableProps["onPressIn"];
+  readonly onPressOut?: NativePressableProps["onPressOut"];
+  readonly removeClippedSubviews?: boolean;
   readonly children?: ReactNode;
   readonly visible?: boolean;
   readonly transparent?: boolean;
@@ -24,6 +32,9 @@ export function Modal({
   onShow,
   onRequestClose,
   onDismiss,
+  backdropColor,
+  style,
+  onFocusCapture,
   ...accessibility
 }: ModalProps) {
   // React Native shows a modal with an unknown animationType without animation.
@@ -40,15 +51,16 @@ export function Modal({
     [order, setOrder] = useState(() => ++sequence),
     [present, setPresent] = useState(visible),
     [progress] = useState(() => new Animated.Value(animationType === "none" ? 1 : 0));
-  const callbacks = useRef({ onShow, onRequestClose, onDismiss });
+  const callbacks = useRef({ onShow, onRequestClose, onDismiss, onFocusCapture });
   const presentation = useRef(0);
   // The last control focused inside this modal, to tell whether focus is still
   // inside when it closes.
   const focusedInside = useRef<string | null>(null);
   const [trackFocus] = useState(() => (event: NativeFocusEvent) => {
     focusedInside.current = event.target.nativeID;
+    callbacks.current.onFocusCapture?.(event);
   });
-  callbacks.current = { onShow, onRequestClose, onDismiss };
+  callbacks.current = { onShow, onRequestClose, onDismiss, onFocusCapture };
   // A newly presented sibling belongs above already presented siblings.
   // Adjust this component's state before reconciling its portal children so
   // nested modals receive their later order. A closing reversal keeps the
@@ -148,27 +160,38 @@ export function Modal({
             onFocusCapture: trackFocus,
             accessibilityViewIsModal: true,
             "aria-modal": true,
-            style: {
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: host.viewport.width,
-              height: host.viewport.height,
-              zIndex: 100000 + order,
-              backgroundColor: transparent ? "transparent" : "white",
-              opacity: animationType === "fade" ? progress : 1,
-              transform:
-                animationType === "slide"
-                  ? [
-                      {
-                        translateY: Animated.multiply(
-                          Animated.subtract(1, progress),
-                          host.viewport.height,
-                        ),
-                      },
-                    ]
-                  : [],
-            },
+            style: [
+              {
+                position: "absolute",
+                left: 0,
+                top: 0,
+                width: host.viewport.width,
+                height: host.viewport.height,
+                backgroundColor: "white",
+              },
+              style,
+              {
+                zIndex: 100000 + order,
+                ...(transparent
+                  ? { backgroundColor: "transparent" }
+                  : backdropColor != null
+                    ? { backgroundColor: backdropColor }
+                    : {}),
+                ...(animationType === "fade" ? { opacity: progress } : {}),
+                ...(animationType === "slide"
+                  ? {
+                      transform: [
+                        {
+                          translateY: Animated.multiply(
+                            Animated.subtract(1, progress),
+                            host.viewport.height,
+                          ),
+                        },
+                      ],
+                    }
+                  : {}),
+              },
+            ],
           },
           children,
         ),

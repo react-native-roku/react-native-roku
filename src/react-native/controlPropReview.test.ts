@@ -1,4 +1,4 @@
-import { createElement as h, Fragment, type ElementType, type ReactNode } from "react";
+import { createElement as h, createRef, Fragment, type ElementType, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
@@ -7,6 +7,8 @@ import { NativeSystemState } from "./NativeSystemState";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { SafeAreaView, SafeAreaProvider } from "./safeArea";
 import { Switch } from "./switch";
+import type { ScrollViewHandle } from "./scrollView";
+import { TVTextScrollView } from "./tvTextScrollView";
 import { View, Pressable, Text } from "./primitives";
 
 const size = { width: 160, height: 80 };
@@ -33,6 +35,11 @@ function fixture(component: ElementType) {
     root.unmount();
     input.dispose();
   });
+  async function settle() {
+    await root.whenCommitted();
+    root.flush();
+    await root.whenCommitted();
+  }
   async function render(
     props: Record<string, unknown> = {},
     inside: ReactNode = component === SafeAreaView
@@ -76,6 +83,7 @@ function fixture(component: ElementType) {
     scene,
     input,
     spoken,
+    settle,
     render,
     p: (id = "subject") => host.placement(id),
     node: (id: string) => [...scene.nodes.values()].find((n) => n.fields.id === id)!,
@@ -109,6 +117,7 @@ const ariaSemantics = {
 for (const [name, component] of [
   ["SafeAreaView", SafeAreaView],
   ["Switch", Switch],
+  ["TVTextScrollView", TVTextScrollView],
 ] as const) {
   it(name + " publishes RN and ARIA names, roles, relationships, states and values", async () => {
     const f = fixture(component);
@@ -235,3 +244,103 @@ it("Switch sends press phases once and ignores authored children, clipping and o
   }
   expect(surface()).not.toEqual(off);
 });
+
+it("TVTextScrollView keeps its remote target's identity, directions and press phases, even when isTVSelectable is false", async () => {
+  const f = fixture(TVTextScrollView),
+    events: string[] = [];
+  await f.render({
+    isTVSelectable: false,
+    hasTVPreferredFocus: true,
+    nextFocusUp: 7,
+    nextFocusDown: 8,
+    nextFocusRight: 9,
+    nextFocusLeft: 10,
+    onPressIn: () => events.push("in"),
+    onPressOut: () => events.push("out"),
+  });
+  expect(f.node("subject").fields.focusable).toBe(true);
+  expect(f.node("subject").fields.gainFocus).toBe(true);
+  expect(f.p()?.focusTargets).toEqual({ up: 7, down: 8, right: 9, left: 10 });
+  f.scene.emit(f.node("subject"), "focusedChild", "subject");
+  f.input.dispatch({ key: "select", phase: "down" });
+  f.input.dispatch({ key: "select", phase: "up" });
+  expect(events).toEqual(["in", "out"]);
+});
+
+it.each([false, true])(
+  "TVTextScrollView keeps scroll props on its inner viewport (horizontal %s)",
+  async (horizontal) => {
+    const f = fixture(TVTextScrollView),
+      ref = createRef<ScrollViewHandle>(),
+      end = vi.fn(),
+      sizeChanged = vi.fn();
+    const offsets: number[] = [];
+    const axis = horizontal ? "x" : "y";
+    const dimensions = horizontal ? { height: 35, width: 280 } : { width: 35, height: 280 };
+    const props = {
+      horizontal,
+      ref,
+      scrollEnabled: true,
+      scrollEventThrottle: 60000,
+      onScrollAnimationEnd: end,
+      onContentSizeChange: sizeChanged,
+      onScroll: ({ nativeEvent }: { nativeEvent: { contentOffset: { x: number; y: number } } }) =>
+        offsets.push(nativeEvent.contentOffset[axis]),
+      contentContainerStyle: { backgroundColor: "#223344" },
+      maintainVisibleContentPosition: { minIndexForVisible: 0 },
+      removeClippedSubviews: true,
+      refreshControl: h(Text, null, "refresh-placeholder"),
+    };
+    const row = h(
+      View,
+      { key: "row", nativeID: "row", style: dimensions },
+      h(Text, null, "Row"),
+      h(View, {
+        nativeID: "far",
+        style: {
+          position: "absolute",
+          left: horizontal ? 256 : 0,
+          top: horizontal ? 0 : 256,
+          width: 10,
+          height: 10,
+        },
+      }),
+    );
+    await f.render(props, row);
+    const colors = () => [...f.scene.nodes.values()].map((n) => n.fields.color);
+    expect(sizeChanged).toHaveBeenCalled();
+    expect(
+      horizontal ? sizeChanged.mock.lastCall![0] : sizeChanged.mock.lastCall![1],
+    ).toBeGreaterThanOrEqual(280);
+    expect(colors()).toContain("0x223344FF");
+    expect(colors()).toContain("0xFFFFFF88");
+    expect([...f.scene.nodes.values()].some((n) => n.fields.text === "Row")).toBe(true);
+    expect([...f.scene.nodes.values()].some((n) => n.fields.text === "refresh-placeholder")).toBe(
+      false,
+    );
+    for (const offset of [18, 36]) {
+      ref.current!.scrollTo({ [axis]: offset, animated: false });
+      await f.settle();
+      expect(offsets.at(-1)).toBe(offset);
+    }
+    const before = f.p("row")!.global[axis];
+    const spacer = h(View, { key: "prepend", style: { height: 24, width: 24 } });
+    await f.render(
+      { ...props, showsVerticalScrollIndicator: false, showsHorizontalScrollIndicator: false },
+      [spacer, row],
+    );
+    expect(colors()).not.toContain("0xFFFFFF88");
+    expect(f.p("row")!.global[axis]).toBe(before + 24);
+    expect(offsets.at(-1)).toBe(36);
+    ref.current!.scrollTo({ [axis]: 72, animated: true });
+    const deadline = Date.now() + 2000;
+    while (offsets.at(-1) !== 72 && Date.now() < deadline) {
+      await new Promise((done) => setTimeout(done, 12));
+      await f.settle();
+    }
+    expect(offsets.at(-1)).toBe(72);
+    expect(end).not.toHaveBeenCalled();
+    expect(f.p("far")).toBeDefined();
+    expect(f.node("far").fields.id).toBe("far");
+  },
+);
