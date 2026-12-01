@@ -631,15 +631,14 @@ never changes an app that already has Roku or native files.
   (`android` first), and a development build warns once, naming the keys, so you
   can add a `roku`, `native` or `default` key. Values are returned as given: a
   function is not called and a nested object is not merged.
-- Platform files are chosen in this order: `.roku` (or `.tv`), then a `.native`
-  file, then the plain file, then `.android`, then `.ios` (Metro's own order for
-  React Native, so a library's `index.native.js` beats its Node or web `index.js`). A library that ships
+- Platform files are chosen in this order: `.roku` (or `.tv`), then the plain
+  file or a `.native` file, then `.android`, then `.ios`. A library that ships
   only `Foo.ios.js` and `Foo.android.js` builds with `Foo.android.js`; a library
   that ships `Foo.js` and `Foo.android.js` uses `Foo.js`. This applies inside
   `node_modules`, in the esbuild and Metro frontends alike, and also to a
   package entry (`"main": "src/index"`) or a folder's `index` file. The build
   warns once per package, naming the first file it chose. With esbuild, a
-  `.native` file is used before the plain file.
+  `.native` file is now used when there is no plain file.
 - To opt out or override: add the Roku file yourself (`Foo.roku.js` next to it);
   map the import in `roku.config.json` `"modules"`; or set `"platformFallback"`
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such

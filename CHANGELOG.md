@@ -221,11 +221,6 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
   line's `rn-0.<minor>` dist-tag, which the owner adds with `npm dist-tag add`
   after approving the staged version. `pnpm release:stable` checks that the
   version's minor is the React Native minor in `compatibility/registry.json`.
-- Platform files now prefer `.native` over the plain file, as Metro does for
-  React Native: a library that ships `index.js` for Node and `index.native.js`
-  for React Native (WatermelonDB's database dispatcher) takes the native one. A
-  `.roku` or `.tv` file still wins over both.
-
 ### Fixed
 
 - Focus is found again at once when a screen replaces the one that had it, and

@@ -632,17 +632,20 @@ export default function App() { return <><Ionicons name="home" /><Feather name="
   assert.match(source, /"ionicons":font\d/);
 });
 
-test("esbuild: a .native file beats the plain file, and .roku beats both", async () => {
+test("esbuild: the plain file beats a .native file, a lone .native file is used, and .roku beats both", async () => {
   const files = {
     "node_modules/drawer/package.json": '{"name":"drawer","main":"index.js"}',
-    "node_modules/drawer/index.js": 'export {which} from "./Drawer";export {other} from "./Other";',
+    "node_modules/drawer/index.js":
+      'export {which} from "./Drawer";export {other} from "./Other";export {lone} from "./Lone";',
     "node_modules/drawer/Drawer.js": 'export const which = "web";',
     "node_modules/drawer/Drawer.native.js": 'export const which = "native";',
     "node_modules/drawer/Other.js": 'export const other = "plain";',
     "node_modules/drawer/Other.native.js": 'export const other = "native";',
     "node_modules/drawer/Other.roku.js": 'export const other = "roku";',
+    "node_modules/drawer/Lone.native.js": 'export const lone = "native";',
   };
   const { exports } = await run({ ...files, "entry.js": 'export * from "drawer";' });
-  assert.equal(exports.which, "native");
+  assert.equal(exports.which, "web");
   assert.equal(exports.other, "roku");
+  assert.equal(exports.lone, "native");
 });
