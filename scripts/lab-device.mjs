@@ -13,6 +13,7 @@ import { parseArgs } from "node:util";
 import { createDeviceSession, sessionDefaults } from "./lib/deviceSession.mjs";
 import { holdDeviceLock } from "../benchmarks/navigation/deviceLock.mjs";
 import { buildApp, describeBuild, repositoryRoot, resolveApp } from "./lab/app.mjs";
+import { readPlayback } from "./lab/playback.mjs";
 import { createFocusReader } from "./lab/ecp.mjs";
 import { planJourneys, runJourneys, validateJourneys } from "./lab/journeys.mjs";
 import { buildReport, compareReports, renderText } from "./lab/report.mjs";
@@ -112,6 +113,7 @@ export async function runLabDevice({
     await session.launch();
     const driver = {
       key: (name) => session.client.keypress(name),
+      playback: () => readPlayback(session.client),
       // One transient failure of the tree query is not a journey failure.
       focus: async () => {
         try {

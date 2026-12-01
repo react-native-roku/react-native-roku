@@ -30,6 +30,8 @@
 //     (one name or a list of names), never a pattern;
 //   - Home is never pressed.
 
+import { waitForPlayback } from "./playback.mjs";
+
 export const journeySchema = "react-native-roku-journeys/v1";
 const KEYS = new Set([
   "Up",
@@ -64,11 +66,13 @@ export function matchesExpectation(expectation, focus, { before, start } = {}) {
 }
 
 export const describeExpectation = (expectation) =>
-  typeof expectation === "string"
-    ? expectation
-    : Array.isArray(expectation)
-      ? expectation.join(" | ")
-      : (expectation?.relative ?? `/${expectation?.pattern}/`);
+  expectation?.playback === "advancing"
+    ? "ECP playback advancing"
+    : typeof expectation === "string"
+      ? expectation
+      : Array.isArray(expectation)
+        ? expectation.join(" | ")
+        : (expectation?.relative ?? `/${expectation?.pattern}/`);
 
 function validateExpectation(expectation, where) {
   if (isExact(expectation)) return;
@@ -93,6 +97,15 @@ export function validateJourneys(document) {
   for (const [name, journey] of Object.entries(journeys)) {
     const where = `journey ${name}`;
     validateExpectation(journey.start, `${where} start`);
+    if (
+      journey.startTimeoutMs !== undefined &&
+      !(
+        Number.isInteger(journey.startTimeoutMs) &&
+        journey.startTimeoutMs > 0 &&
+        journey.startTimeoutMs <= 120000
+      )
+    )
+      throw Error(`${where}: startTimeoutMs must be within 1 to 120000 milliseconds`);
     if (!Array.isArray(journey.steps) || !journey.steps.length)
       throw Error(`${where} needs at least one step`);
     for (const required of journey.requires ?? [])
@@ -106,6 +119,19 @@ export function validateJourneys(document) {
     let known = journey.start;
     journey.steps.forEach((step, index) => {
       const at = `${where} step ${index + 1}`;
+      if (
+        (step.playback || step.expect?.playback) &&
+        step.timeoutMs !== undefined &&
+        !(Number.isFinite(step.timeoutMs) && step.timeoutMs > 0 && step.timeoutMs <= 120000)
+      )
+        throw Error(`${at}: timeoutMs must be within 1 to 120000 milliseconds`);
+      if ("playback" in step) {
+        if (step.playback !== "closed" || "wait" in step || "key" in step || "expect" in step)
+          throw Error(`${at}: use { "playback": "closed" } for an independent stop check`);
+        return;
+      }
+      if (known?.playback && (step.key !== "Back" || step.from !== undefined))
+        throw Error(`${at}: only Back can follow confirmed playback`);
       if ("wait" in step) {
         if (!(Number.isFinite(step.wait) && step.wait >= 0 && step.wait <= 60000))
           throw Error(`${at}: wait is milliseconds from 0 to 60000`);
@@ -119,7 +145,12 @@ export function validateJourneys(document) {
         throw Error(
           `${at}: key "${step.key}" is not allowed (use ${[...KEYS].join(", ")}; never Home)`,
         );
-      if (!["changed", "start"].includes(step.expect?.relative))
+      if (step.expect?.playback === "advancing") {
+        if (step.key !== "Select" && step.key !== "Play")
+          throw Error(`${at}: playback can start with Select or Play`);
+        if (!isExact(step.from ?? known))
+          throw Error(`${at}: starting playback needs an exact focused control`);
+      } else if (!["changed", "start"].includes(step.expect?.relative))
         validateExpectation(step.expect, at);
       if (step.from !== undefined) {
         validateExpectation(step.from, `${at} from`);
@@ -245,6 +276,17 @@ export async function runJourney(
         expect: definition.expect === undefined ? null : describeExpectation(definition.expect),
       };
       result.steps.push(step);
+      const timeoutMs = definition.timeoutMs ?? defaultTimeoutMs;
+      if (definition.playback === "closed") {
+        const observation = await waitForPlayback("closed", driver, timeoutMs);
+        step.playback = observation;
+        if (observation.failure) {
+          stop(step, observation.failure);
+          return finish(result);
+        }
+        step.status = "passed";
+        continue;
+      }
       if ("wait" in definition) {
         await driver.sleep(definition.wait);
         if (definition.expect !== undefined) {
@@ -265,16 +307,37 @@ export async function runJourney(
       }
       // Never press without knowing where focus is.
       const precondition = definition.from ?? known;
-      seen = await driver.focus();
-      step.before = seen;
-      if (!matchesExpectation(precondition, seen)) {
+      if (precondition?.playback) {
+        step.playbackBefore = await waitForPlayback("advancing", driver, timeoutMs);
+        if (step.playbackBefore.failure) {
+          stop(step, `not pressing ${definition.key}: ${step.playbackBefore.failure}`);
+          return finish(result);
+        }
+        step.before = describeExpectation(precondition);
+      } else {
+        seen = await driver.focus();
+        step.before = seen;
+      }
+      if (!precondition?.playback && !matchesExpectation(precondition, seen)) {
         stop(
           step,
           `not pressing ${definition.key}: focus should be ${describeExpectation(precondition)} but is ${seen ?? "none"}`,
         );
         return finish(result);
       }
-      const timeoutMs = definition.timeoutMs ?? defaultTimeoutMs;
+      if (definition.expect?.playback) {
+        const closed = await waitForPlayback("closed", driver, 0);
+        step.playbackBefore = closed;
+        if (closed.failure) {
+          stop(step, `not pressing ${definition.key}: ${closed.failure}`);
+          return finish(result);
+        }
+        step.before = await driver.focus();
+        if (!matchesExpectation(precondition, step.before)) {
+          stop(step, `not pressing ${definition.key}: focus changed during the media query`);
+          return finish(result);
+        }
+      }
       const sentAt = driver.now();
       await driver.key(definition.key);
       const ackedAt = driver.now();
@@ -286,6 +349,19 @@ export async function runJourney(
         key: definition.key,
         at: sentAt,
       });
+      if (definition.expect?.playback) {
+        const observation = await waitForPlayback("advancing", driver, timeoutMs);
+        step.playback = observation;
+        step.ackMs = Math.round(ackedAt - sentAt);
+        if (observation.failure) {
+          stop(step, observation.failure);
+          return finish(result);
+        }
+        step.ms = Math.round(driver.now() - sentAt);
+        step.status = "passed";
+        known = definition.expect;
+        continue;
+      }
       let previousPollAt = sentAt,
         polls = 0,
         firstChange = null,
@@ -342,7 +418,21 @@ export async function runJourneys(document, names, driver, options = {}) {
   const log = options.log ?? (() => {});
   const ensureStart = async (name, depth = 0) => {
     const journey = document.journeys[name];
-    const seen = await driver.focus();
+    let seen = await driver.focus();
+    if (journey.startTimeoutMs && depth === 0) {
+      const candidates = [
+        journey.start,
+        ...(journey.requires ?? []).map((required) => document.journeys[required].start),
+      ];
+      const until = driver.now() + journey.startTimeoutMs;
+      while (
+        !candidates.some((expected) => matchesExpectation(expected, seen)) &&
+        driver.now() < until
+      ) {
+        await driver.sleep(Math.min(200, until - driver.now()));
+        seen = await driver.focus();
+      }
+    }
     if (matchesExpectation(journey.start, seen)) return true;
     if (depth > 4) return false;
     for (const required of journey.requires ?? []) {
