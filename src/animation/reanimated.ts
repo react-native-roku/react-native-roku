@@ -589,22 +589,39 @@ export function useAnimatedRef<T>(): AnimatedRef<T> {
     return callback;
   }, []);
 }
+/** What Reanimated's `useEvent` handler carries for a library that registers it with a native view (react-native-keyboard-controller). Roku sends such a view no native events, so registering does nothing. */
+export interface WorkletEventHandler {
+  registerForEvents(viewTag: number, fallbackEventName?: string): void;
+  unregisterFromEvents(): void;
+  updateEventHandler(newWorklet: unknown, newEvents: unknown): void;
+}
+export type EventHandler<T> = ((event: T | { nativeEvent: T }) => void) & {
+  workletEventHandler: WorkletEventHandler;
+  current: WorkletEventHandler;
+};
 export function useEvent<T>(
   handler: (event: T) => void,
   _events?: readonly string[],
   _rebuild?: boolean,
-): (event: T | { nativeEvent: T }) => void {
+): EventHandler<T> {
   const latest = useRef(handler);
   latest.current = handler;
-  return useMemo(
-    () => (event) =>
+  return useMemo(() => {
+    const call = ((event: T | { nativeEvent: T }) =>
       latest.current(
         event && typeof event === "object" && "nativeEvent" in event
           ? event.nativeEvent
           : (event as T),
-      ),
-    [],
-  );
+      )) as EventHandler<T>;
+    const workletEventHandler: WorkletEventHandler = {
+      registerForEvents: () => {},
+      unregisterFromEvents: () => {},
+      updateEventHandler: () => {},
+    };
+    call.workletEventHandler = workletEventHandler;
+    call.current = workletEventHandler;
+    return call;
+  }, []);
 }
 export function dispatchCommand(
   ref: { current?: unknown } | (() => unknown),

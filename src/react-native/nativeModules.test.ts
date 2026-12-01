@@ -6,7 +6,7 @@ import { createNativeRoot } from "./createNativeRoot";
 import { resetDevWarnings } from "./devWarning";
 import { bindNativeEnvironment, NativeModules } from "./environment";
 import { resetNativeModuleStubs } from "./nativeModuleStubs";
-import { requireNativeComponent, TurboModuleRegistry } from "./nativeModules";
+import { NativeEventEmitter, requireNativeComponent, TurboModuleRegistry } from "./nativeModules";
 import { View } from "./primitives";
 
 const dev = globalThis as { __DEV__?: boolean };
@@ -189,4 +189,27 @@ it("drops the stub and fallback warnings from a production bundle", async () => 
   expect(production).toContain("getConstants");
   const development = await bundled(true);
   for (const text of messages) expect(development).toContain(text);
+});
+
+it("NativeEventEmitter counts and clears listeners as React Native's does, and tells the native module", () => {
+  const calls: string[] = [];
+  const native = {
+    addListener: (name: string) => calls.push(`add ${name}`),
+    removeListeners: (count: number) => calls.push(`remove ${count}`),
+  };
+  const emitter = new NativeEventEmitter(native);
+  const seen: unknown[] = [];
+  const first = emitter.addListener("changed", (value) => seen.push(value));
+  emitter.addListener("changed", (value) => seen.push(value));
+  expect(emitter.listenerCount("changed")).toBe(2);
+  emitter.emit("changed", 1);
+  expect(seen).toEqual([1, 1]);
+  first.remove();
+  expect(emitter.listenerCount("changed")).toBe(1);
+  emitter.removeAllListeners("changed");
+  expect(emitter.listenerCount("changed")).toBe(0);
+  expect(calls).toEqual(["add changed", "add changed", "remove 1", "remove 1"]);
+  // A stub native module is a valid argument: its listener protocol does nothing.
+  const stubbed = new NativeEventEmitter(TurboModuleRegistry.getEnforcing("RNCSomething") as never);
+  stubbed.addListener("x", () => {}).remove();
 });

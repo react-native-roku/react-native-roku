@@ -17,3 +17,30 @@ it("gives react-native-sound the directory constants it reads while loading", ()
     (nativeModuleStub("RNOther") as { getDirectories(): unknown }).getDirectories(),
   ).toBeUndefined();
 });
+
+it("answers what @react-native-clipboard/clipboard awaits: an empty clipboard that cannot be set", async () => {
+  resetNativeModuleStubs();
+  const clipboard = nativeModuleStub("RNCClipboard") as Record<string, () => Promise<unknown>>;
+  await expect(clipboard.getString()).resolves.toBe("");
+  await expect(clipboard.getStrings()).resolves.toEqual([]);
+  await expect(clipboard.hasString()).resolves.toBe(false);
+  expect(
+    (nativeModuleStub("RNCClipboard") as { setString(s: string): unknown }).setString("a"),
+  ).toBeUndefined();
+  // The listener protocol the library uses to watch the clipboard stays silent.
+  expect(
+    (nativeModuleStub("RNCClipboard") as { setListener(): unknown }).setListener(),
+  ).toBeUndefined();
+});
+
+it("answers what react-native-bootsplash reads: no splash is showing, and hide resolves", async () => {
+  resetNativeModuleStubs();
+  const splash = nativeModuleStub("RNBootSplash") as {
+    hide(fade: boolean): Promise<void>;
+    isVisible(): boolean;
+    getConstants(): { darkModeEnabled: boolean };
+  };
+  await expect(splash.hide(true).then(() => "done")).resolves.toBe("done");
+  expect(splash.isVisible()).toBe(false);
+  expect(splash.getConstants().darkModeEnabled).toBe(false);
+});

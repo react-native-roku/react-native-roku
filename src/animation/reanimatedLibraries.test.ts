@@ -28,6 +28,7 @@ import {
   useAnimatedReaction,
   useAnimatedScrollHandler,
   useDerivedValue,
+  useEvent,
   useReducedMotion,
   useSharedValue,
   withDecay,
@@ -355,6 +356,30 @@ describe("layout animation builders and the default export", () => {
     await root.whenCommitted();
     expect([...scene.nodes.values()].some((node) => node.fields.id === "boxed")).toBe(true);
     expect(warnings.count("C06_LAYOUT_ANIMATION")).toBe(1);
+  });
+  it("useEvent's handler carries the worklet handler that react-native-keyboard-controller registers with a view", async () => {
+    let handler: ReturnType<typeof useEvent<{ height: number }>> | undefined;
+    const seen: number[] = [];
+    function Consumer() {
+      handler = useEvent<{ height: number }>(
+        (event) => seen.push(event.height),
+        ["onKeyboardMove"],
+      );
+      return createElement(View, null);
+    }
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      strictMode: false,
+      viewport: { width: 800, height: 600 },
+      text,
+    });
+    root.render(createElement(Consumer) as never);
+    await root.whenCommitted();
+    expect("workletEventHandler" in handler!).toBe(true);
+    expect(() => handler!.workletEventHandler.registerForEvents(7)).not.toThrow();
+    expect(() => handler!.current.unregisterFromEvents()).not.toThrow();
+    handler!({ nativeEvent: { height: 3 } });
+    handler!({ height: 4 });
+    expect(seen).toEqual([3, 4]);
   });
   it("the default export takes the prop whitelists @gorhom/bottom-sheet registers at import", async () => {
     const Animated = (await import("./reanimated")).default;
