@@ -188,6 +188,27 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(row["plan"], original)
         self.assertEqual(row["journeysSha256"], q.digest(row["journeysFile"]))
 
+    def test_pinned_app_config_preserves_the_archived_focus_mode(self):
+        item = self.entry("spatial", journey=True)
+        config = self.root / "roku.config.json"
+        original = b'{"name":"catalog","labFocus":"spatial-navigation"}'
+        config.write_bytes(original)
+        item["appConfigSha256"] = q.digest(config)
+        self.doc["entries"] = [item]
+        config.write_text('{"labFocus":"native"}')
+        with self.assertRaisesRegex(q.QueueError, "app config digest changed"):
+            self.run_chunk()
+        self.assertEqual(self.device.calls, [])
+        config.write_bytes(original)
+        def run(launch, deadline):
+            config.write_text("{}")
+            self.assertEqual((Path(launch["app"]) / "roku.config.json").read_bytes(), original)
+            return {"receipt": "synthetic"}
+        with patch.object(self.device, "run", run):
+            self.assertEqual(self.run_chunk(), 0)
+        row = self.rows()[0]
+        self.assertEqual(q.digest(row["appConfig"]), item["appConfigSha256"])
+
     def test_explicit_selection_does_not_build_or_run_others(self):
         self.doc["entries"].append(self.entry("fast", perf=True))
         self.add_stage()
