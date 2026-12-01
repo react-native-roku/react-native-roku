@@ -1,6 +1,5 @@
 import { degraded } from "../host/degrade";
-import { nativeLibraryAdvice, unknownNativeComponent } from "./nativeComponentFallback";
-import { RokuHostError } from "../scene/sceneGraph.types";
+import { unknownNativeComponent } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
 import { nativeModuleStub } from "./nativeModuleStubs";
 type Listener = (...values: unknown[]) => void;
