@@ -14,6 +14,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statfsSync,
   writeFileSync,
@@ -23,9 +24,13 @@ import { fileURLToPath } from "node:url";
 import {
   classify,
   compareResults,
+  detectFallbacks,
   inspectBundledFiles,
   inspectPackage,
+  libraryWeight,
+  mergeMetro,
   parseBuildErrors,
+  parseRenderOutput,
   renderReport,
   sanitize,
   suggestFix,
@@ -46,7 +51,14 @@ const usage = `Usage: pnpm scan:libraries [options]
   --resume           Reuse the finished libraries of an earlier run of the same archive
   --max-minutes=N    Stop starting libraries after N minutes (finish later with --resume)
   --min-free-gib=N   Stop when the disk has less free space (default 5, or RNR_SCAN_MIN_FREE_GIB)
-  --timeout=SECONDS  Build time limit per library (default 240)
+  --bundler=NAME     esbuild (default) or metro: build through the Metro frontend. Metro results go to
+                     results.metro.json and are merged into results.json next to them
+  --top=N            Scan only the N most downloaded libraries (after --only)
+  --no-render        Skip the render step (load the build output on the host runtime)
+  --dev-warnings     Also build the development profile and count its degradation warnings
+                     (default with esbuild; --no-dev-warnings turns it off, Metro leaves it off)
+  --render-timeout=SECONDS  Time limit for each render run (default 60)
+  --timeout=SECONDS  Build time limit per library (default 240, Metro 480)
   --keep             Keep each scratch consumer (default: delete after recording the result)
   --keep-store       Keep the package store and base install (default: prune after each library)
   --store-limit-mib=N  Start the store over when it is larger than this after a prune (default 1100)
@@ -69,6 +81,12 @@ for (const value of args) {
       "label",
       "compare",
       "work",
+      "bundler",
+      "top",
+      "no-render",
+      "dev-warnings",
+      "no-dev-warnings",
+      "render-timeout",
       "resume",
       "max-minutes",
       "min-free-gib",
@@ -93,8 +111,22 @@ if (flag("help")) {
 const scanDirectory = resolve(checkout, "compatibility/library-scan");
 const listPath = resolve(scanDirectory, "libraries.json");
 const libraryList = JSON.parse(readFileSync(listPath, "utf8"));
-const label = option("label");
+const bundler = option("bundler") ?? "esbuild";
+if (!["esbuild", "metro"].includes(bundler)) {
+  console.error(`--bundler is esbuild or metro, not ${bundler}\n\n${usage}`);
+  process.exit(2);
+}
+const metroRun = bundler === "metro";
+// A Metro run keeps its own files beside the esbuild ones and is merged into them.
+const label = option("label") ?? (metroRun ? "metro" : undefined);
 const only = option("only")?.split(",").filter(Boolean);
+const top = option("top") ? Number(option("top")) : null;
+if (top !== null && !(Number.isInteger(top) && top > 0)) {
+  console.error(`--top is a positive whole number\n\n${usage}`);
+  process.exit(2);
+}
+const renderOn = !flag("no-render");
+const devWarningsOn = renderOn && (flag("dev-warnings") || (!metroRun && !flag("no-dev-warnings")));
 const work = resolve(option("work") ?? resolve(checkout, ".local/library-scan"));
 const out = resolve(option("out") ?? (only ? resolve(work, "only") : scanDirectory));
 const resultsPath = resolve(out, label ? `results.${label}.json` : "results.json");
@@ -139,8 +171,42 @@ if (flag("report-only")) {
     compareTo && compareResults(compareTo.results, previous.results),
     compareTo && labelsFor(compareTo.meta, previous.meta),
   );
+  mergeCompanion(
+    compareTo && compareResults(compareTo.results, previous.results),
+    compareTo && labelsFor(compareTo.meta, previous.meta),
+  );
   console.log(`Wrote ${reportPath}`);
   process.exit(0);
+}
+
+/**
+ * The esbuild results (results.json) and the Metro results (results.metro.json) of one directory
+ * are two runs of the same libraries. When both exist, results.json gains each library's Metro
+ * class and the report shows it beside the esbuild one. Either run can come first.
+ */
+function mergeCompanion(comparison, comparisonLabels) {
+  if (label && label !== "metro") return;
+  const basePath = resolve(out, "results.json");
+  const metroPath = resolve(out, "results.metro.json");
+  if (!existsSync(basePath) || !existsSync(metroPath)) return;
+  const base = JSON.parse(readFileSync(basePath, "utf8"));
+  const metro = JSON.parse(readFileSync(metroPath, "utf8"));
+  const merged = mergeMetro(base.results, metro.results);
+  base.results = merged;
+  base.meta.metro = {
+    scannedAt: metro.meta.scannedAt,
+    libraryCount: metro.results.length,
+    complete: metro.meta.complete,
+    archiveSha256: metro.meta.rnr?.archiveSha256,
+    sameArchive: metro.meta.rnr?.archiveSha256 === base.meta.rnr?.archiveSha256,
+  };
+  writeFileSync(basePath, JSON.stringify({ ...base, summary: summarize(merged) }, null, 2) + "\n");
+  writeFileSync(
+    resolve(out, "REPORT.md"),
+    renderReport({ meta: base.meta, results: merged, comparison, comparisonLabels }),
+  );
+  formatFiles([basePath, resolve(out, "REPORT.md")]);
+  console.log(`Merged the Metro results into ${relative(process.cwd(), basePath)}`);
 }
 
 function labelsFor(before, after) {
@@ -187,7 +253,7 @@ if (flag("refresh-data")) {
 
 // ------------------------------------------------------------------- the target
 mkdirSync(work, { recursive: true });
-const store = resolve(work, "store");
+const store = resolve(work, metroRun ? "store-metro" : "store");
 const archives = resolve(work, "archives");
 mkdirSync(archives, { recursive: true });
 
@@ -240,6 +306,14 @@ const fromArchive = (path) => {
 const rnrManifest = JSON.parse(fromArchive("package.json"));
 const registry = JSON.parse(fromArchive("compatibility/registry.json"));
 const starter = JSON.parse(fromArchive("examples/hello-roku/package.template.json"));
+const toolchain = JSON.parse(fromArchive("config/toolchain.json") ?? "{}");
+const metroCohort = toolchain.optionalPackages?.metro ?? {};
+if (metroRun && !Object.keys(metroCohort).length) {
+  console.error("This react-native-roku archive lists no Metro tools in config/toolchain.json");
+  process.exit(2);
+}
+// What the scanned runtime does with a native module or view asked for at import time.
+const fallbacks = detectFallbacks(fromArchive);
 const provenance = fromArchive("provenance.json");
 if (provenance && !commit) {
   try {
@@ -255,10 +329,11 @@ const slug = (name) => name.replace(/^@/, "").replace(/[/@]/g, "__");
 const recordsDirectory = resolve(
   work,
   "records",
-  `${archiveSha256.slice(0, 12)}-${slug(rnrManifest.version)}`,
+  `${archiveSha256.slice(0, 12)}-${slug(rnrManifest.version)}${metroRun ? "-metro" : ""}${renderOn ? "" : "-norender"}${devWarningsOn ? "" : "-nodev"}`,
 );
 mkdirSync(recordsDirectory, { recursive: true });
-const timeoutMs = Number(option("timeout") ?? 240) * 1000;
+const timeoutMs = Number(option("timeout") ?? (metroRun ? 480 : 240)) * 1000;
+const renderTimeoutMs = Number(option("render-timeout") ?? 60) * 1000;
 
 function appSource(library) {
   return [
@@ -290,6 +365,8 @@ function createConsumer(directory, library) {
     // Every React Native app template installs it, and libraries compiled by Babel assume it.
     "@babel/runtime": "7.29.16",
   };
+  // The Metro frontend needs its tool cohort, as `react-native-roku init --bundler=metro` installs it.
+  if (metroRun) Object.assign(dependencies, metroCohort);
   for (const name of library.packages) dependencies[name] = library.versions?.[name] ?? "latest";
   writeFileSync(
     resolve(directory, "package.json"),
@@ -306,8 +383,17 @@ function createConsumer(directory, library) {
   );
   writeFileSync(
     resolve(directory, "roku.config.json"),
-    JSON.stringify({ name: "LibraryScan", entry: "src/App.tsx" }, null, 2),
+    JSON.stringify(
+      { name: "LibraryScan", entry: "src/App.tsx", ...(metroRun ? { bundler: "metro" } : {}) },
+      null,
+      2,
+    ),
   );
+  if (metroRun)
+    writeFileSync(
+      resolve(directory, "babel.config.cjs"),
+      'module.exports={presets:["@react-native/babel-preset"]};\n',
+    );
   writeFileSync(resolve(directory, "src/App.tsx"), appSource(library));
 }
 
@@ -323,7 +409,7 @@ const directorySize = (path) => {
  * consumer that stays installed with the base packages, so `pnpm store prune` after each
  * library removes only that library's own packages and keeps the base.
  */
-const keeper = resolve(work, "keeper");
+const keeper = resolve(work, metroRun ? "keeper-metro" : "keeper");
 function ensureKeeper() {
   if (existsSync(resolve(keeper, "node_modules/react-native-roku/package.json"))) return;
   rmSync(keeper, { recursive: true, force: true });
@@ -357,7 +443,7 @@ function pruneStore() {
   }
   return bytes;
 }
-const storeLimitMiB = Number(option("store-limit-mib") ?? 1100);
+const storeLimitMiB = Number(option("store-limit-mib") ?? (metroRun ? 3000 : 1100));
 
 /** Required peer dependencies of the installed packages that nothing installed yet. */
 function requiredPeers(directory, packages, adaptedNames) {
@@ -392,12 +478,95 @@ function requiredPeers(directory, packages, adaptedNames) {
   return [...missing];
 }
 
+/** Run the frontend build of a scratch consumer in a child process (see library-scan-build.mjs). */
+function runBuild(directory, buildOut, extraArgs = [], profile = "production") {
+  return run(
+    process.execPath,
+    [
+      resolve(here, "library-scan-build.mjs"),
+      `--consumer=${directory}`,
+      `--out=${buildOut}`,
+      `--profile=${profile}`,
+      ...extraArgs,
+    ],
+    {
+      cwd: work,
+      timeout: timeoutMs,
+      killSignal: "SIGKILL",
+      env: { ...process.env, CI: "1", ROKU_JSON: "1" },
+    },
+  );
+}
+
+/**
+ * Load the frontend build's output (`application.mjs`) on the host test runtime in a restricted
+ * Node process: no file writes, no child processes or native addons (Node's permission model), and
+ * an environment with nothing but PATH. It runs the library's JavaScript; it never ran an install
+ * script. The harness bundle (library-scan-harness.mjs, built with the scanned runtime's own
+ * RecordingSceneGraph) prints one result line.
+ */
+function renderApplication(directory, build, roots) {
+  if (!build.harness || !existsSync(build.harness))
+    return {
+      status: "skipped",
+      reason: `no host runtime in this react-native-roku${build.harnessError ? `: ${sanitize(build.harnessError, roots).slice(0, 200)}` : ""}`,
+    };
+  const readable = [...new Set([directory, realpathSync(directory)])];
+  const started = Date.now();
+  const child = run(
+    process.execPath,
+    [
+      "--permission",
+      ...readable.map((path) => `--allow-fs-read=${path}`),
+      build.harness,
+      `--application=${build.application}`,
+    ],
+    {
+      cwd: directory,
+      timeout: renderTimeoutMs,
+      killSignal: "SIGKILL",
+      env: { PATH: process.env.PATH, CI: "1" },
+    },
+  );
+  const parsed = parseRenderOutput(child.stdout);
+  const timedOut = child.error?.code === "ETIMEDOUT" || child.signal === "SIGKILL";
+  const result = parsed ?? {
+    status: timedOut ? "timeout" : "throws",
+    error: timedOut
+      ? null
+      : { message: tail(child.stderr || String(child.error ?? "the render process crashed"), 300) },
+    nodes: 0,
+  };
+  const sanitized = (value) => sanitize(value ?? "", roots).slice(0, 300);
+  return {
+    status: result.status,
+    ...(result.status === "throws" || result.status === "timeout"
+      ? {
+          message: sanitized(
+            result.error?.message ??
+              (result.status === "timeout" ? "the app did not finish its first commit" : ""),
+          ),
+          frame: result.error?.frame ? sanitized(result.error.frame) : null,
+        }
+      : {}),
+    nodes: result.nodes ?? 0,
+    appText: result.appText ?? false,
+    ms: result.ms ?? Date.now() - started,
+    ...(result.rejections ? { rejections: result.rejections } : {}),
+    warningCount: result.warningCount ?? 0,
+    warnings: (result.warnings ?? []).map((item) => ({
+      code: item.code,
+      message: sanitized(item.message),
+    })),
+  };
+}
+
 function scanLibrary(library) {
   const directory = resolve(work, "consumers", slug(library.name));
   rmSync(directory, { recursive: true, force: true });
   createConsumer(directory, library);
   const roots = [directory, `/private${directory}`, work];
-  const observation = { name: library.name, adapter: adapted.has(library.name) };
+  const observation = { name: library.name, adapter: adapted.has(library.name), fallbacks };
   const timings = {};
   let started = Date.now();
   const install = () => {
@@ -447,21 +616,15 @@ function scanLibrary(library) {
   let build = null;
   let inspection = null;
   let importTime = [];
+  let render = renderOn ? { status: "skipped", reason: "no build" } : null;
+  let devWarnings = null;
   if (installed.status === 0) {
     const libraryRoot = resolve(directory, "node_modules", library.name);
     inspection = existsSync(libraryRoot) ? inspectPackage(libraryRoot) : null;
     const buildOut = resolve(directory, "scan-build.json");
+    const harness = resolve(directory, ".scan", "harness.mjs");
     started = Date.now();
-    const child = run(
-      process.execPath,
-      [resolve(here, "library-scan-build.mjs"), `--consumer=${directory}`, `--out=${buildOut}`],
-      {
-        cwd: work,
-        timeout: timeoutMs,
-        killSignal: "SIGKILL",
-        env: { ...process.env, CI: "1", ROKU_JSON: "1" },
-      },
-    );
+    const child = runBuild(directory, buildOut, renderOn ? [`--harness=${harness}`] : []);
     timings.buildMs = Date.now() - started;
     if (existsSync(buildOut)) build = JSON.parse(readFileSync(buildOut, "utf8"));
     else
@@ -485,6 +648,26 @@ function scanLibrary(library) {
     observation.bundledPackage = observation.adapter
       ? null
       : Boolean(build.packages?.[library.name]);
+    if (renderOn && build.ok) {
+      started = Date.now();
+      // What goes to the device: the production frontend output.
+      render = renderApplication(directory, build, roots);
+      if (devWarningsOn && build.harness) {
+        // Only a development build prints degradation warnings; count them from its run.
+        const devOut = resolve(directory, "scan-build-dev.json");
+        runBuild(directory, devOut, [], "development");
+        const dev = existsSync(devOut) ? JSON.parse(readFileSync(devOut, "utf8")) : null;
+        if (dev?.ok) {
+          const run = renderApplication(directory, { ...dev, harness: build.harness }, roots);
+          devWarnings = {
+            count: run.warningCount ?? 0,
+            warnings: run.warnings ?? [],
+            status: run.status,
+          };
+        } else devWarnings = { count: null, warnings: [], status: "build-failed" };
+      }
+      timings.renderMs = Date.now() - started;
+    }
   }
   observation.build = build;
   observation.inspection = inspection;
@@ -497,6 +680,8 @@ function scanLibrary(library) {
     name: library.name,
     category: library.category,
     tv: library.tv,
+    weight: libraryWeight(library),
+    ...(library.phoneOnly ? { phoneOnly: true } : {}),
     downloads: library.downloads,
     version: inspection?.version ?? library.versions?.[library.name] ?? null,
     class: verdict.class,
@@ -541,6 +726,28 @@ function scanLibrary(library) {
           nativeLibraries: (build.nativeLibraries ?? []).map((item) => item.name),
         }
       : null,
+    ...(render
+      ? {
+          render: {
+            status: render.status,
+            ...(render.reason ? { reason: render.reason } : {}),
+            ...(render.message != null ? { message: render.message, frame: render.frame } : {}),
+            ...(render.status !== "skipped"
+              ? { nodes: render.nodes, appText: render.appText }
+              : {}),
+            ...(render.rejections ? { rejections: render.rejections } : {}),
+          },
+        }
+      : {}),
+    ...(devWarnings
+      ? {
+          devWarnings: {
+            count: devWarnings.count,
+            codes: [...new Set(devWarnings.warnings.map((item) => item.code))],
+            ...(devWarnings.status !== "ok" ? { status: devWarnings.status } : {}),
+          },
+        }
+      : {}),
     ...(peers.length ? { peersInstalled: peers } : {}),
     timings: { ...timings, total: Date.now() - startedLibrary },
   };
@@ -551,7 +758,16 @@ function scanLibrary(library) {
 let startedLibrary = Date.now();
 
 // ---------------------------------------------------------------------- the scan
-const selected = libraryList.libraries.filter((item) => !only || only.includes(item.name));
+const candidates = libraryList.libraries.filter((item) => !only || only.includes(item.name));
+const topNames = top
+  ? new Set(
+      [...candidates]
+        .sort((a, b) => (b.downloads ?? 0) - (a.downloads ?? 0) || a.name.localeCompare(b.name))
+        .slice(0, top)
+        .map((item) => item.name),
+    )
+  : null;
+const selected = candidates.filter((item) => !topNames || topNames.has(item.name));
 const missingOnly = (only ?? []).filter(
   (name) => !libraryList.libraries.some((item) => item.name === name),
 );
@@ -599,6 +815,8 @@ for (const [index, library] of selected.entries()) {
       name: library.name,
       category: library.category,
       tv: library.tv,
+      weight: libraryWeight(library),
+      ...(library.phoneOnly ? { phoneOnly: true } : {}),
       downloads: library.downloads,
       version: null,
       class: "fails-other",
@@ -636,14 +854,21 @@ const meta = {
   scannedAt: new Date().toISOString().slice(0, 10),
   node: process.versions.node,
   stage: "frontend",
-  bundler: "esbuild",
+  bundler,
   rnr: {
     version: rnrManifest.version,
     commit,
     branch,
     source,
     archiveSha256,
+    fallbacks,
   },
+  render: {
+    enabled: renderOn,
+    evaluates: `the ${bundler} frontend build output (application.mjs, the production profile) mounted on the host test runtime (RecordingSceneGraph) in a Node process with file writes, child processes and native addons denied`,
+    devWarnings: devWarningsOn,
+  },
+  ...(top ? { top } : {}),
   librarySource: libraryList.source,
   libraryCount: selected.length,
   complete,
@@ -657,12 +882,9 @@ const meta = {
 };
 const compareTo = option("compare") && JSON.parse(readFileSync(resolve(option("compare")), "utf8"));
 const comparison = compareTo && compareResults(compareTo.results, results);
-const summary = writeOutputs(
-  meta,
-  results,
-  comparison,
-  compareTo && labelsFor(compareTo.meta, meta),
-);
+const comparisonLabels = compareTo && labelsFor(compareTo.meta, meta);
+const summary = writeOutputs(meta, results, comparison, comparisonLabels);
+mergeCompanion(comparison, comparisonLabels);
 if (!flag("keep-store") && (complete || stoppedFor === null))
   for (const path of [store, keeper]) rmSync(path, { recursive: true, force: true });
 console.log(

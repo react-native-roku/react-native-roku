@@ -208,6 +208,34 @@ const strongKinds = new Set([
   "createHybridObject",
 ]);
 
+/**
+ * What the scanned react-native-roku does with a native module or view that a library asks
+ * for while it loads. Failure policy rule 1: `TurboModuleRegistry.getEnforcing` gives a warning
+ * stub and `requireNativeComponent` and `codegenNativeComponent` draw their children, so those
+ * calls no longer throw. Expo's `requireNativeModule` and Nitro's `createHybridObject` still do.
+ * `read(path)` returns a file of the packed runtime as text, or null. The answer comes from the
+ * runtime's own files, so an older archive without the fallbacks is still scanned as it behaves.
+ */
+export function detectFallbacks(read) {
+  const modules = read("src/react-native/nativeModules.ts") ?? "";
+  return {
+    nativeModule:
+      /nativeModuleStub\s*\(/.test(modules) &&
+      read("src/react-native/nativeModuleStubs.ts") != null,
+    nativeComponent:
+      /requireNativeComponent[\s\S]{0,400}unknownNativeComponent/.test(modules) &&
+      read("src/react-native/nativeComponentFallback.ts") != null,
+  };
+}
+
+/** The import-time call kinds that the detected fallbacks answer without throwing. */
+export function stubbedKinds(fallbacks) {
+  return new Set([
+    ...(fallbacks?.nativeModule ? ["getEnforcing"] : []),
+    ...(fallbacks?.nativeComponent ? ["requireNativeComponent", "codegenNativeComponent"] : []),
+  ]);
+}
+
 function calleeName(expression) {
   let node = expression;
   while (ts.isParenthesizedExpression(node)) node = node.expression;
@@ -436,6 +464,7 @@ const isBuiltin = (specifier) =>
  *   bundledPackage: boolean|null  whether the library's code reached the bundle
  *   importTime: [{kind, guarded, strong, file, name}]  third-party import-time calls
  *   inspection: inspectPackage() of the library
+ *   fallbacks: detectFallbacks() of the scanned runtime: import-time calls it stubs do not fail
  * }
  */
 export function classify(observation) {
@@ -447,6 +476,7 @@ export function classify(observation) {
     inspection,
     importTime = [],
     bundledPackage,
+    fallbacks,
   } = observation;
   if (install && install.ok === false)
     return {
@@ -537,7 +567,10 @@ export function classify(observation) {
     };
   }
   if (adapter) return { class: "builds-adapted", reasonCode: "adapter", reason: "rnr adapter" };
-  const strong = importTime.filter((item) => item.strong && !item.guarded);
+  const covered = stubbedKinds(fallbacks);
+  const unguardedStrong = importTime.filter((item) => item.strong && !item.guarded);
+  const strong = unguardedStrong.filter((item) => !covered.has(item.kind));
+  const stubbed = unguardedStrong.filter((item) => covered.has(item.kind));
   if (strong.length) {
     const first = strong[0];
     return {
@@ -549,6 +582,16 @@ export function classify(observation) {
     };
   }
   const nativeLibraries = build.nativeLibraries ?? [];
+  if (stubbed.length) {
+    const first = stubbed[0];
+    return {
+      class: "builds-degraded",
+      reasonCode: "native-stubbed-at-import",
+      reason: `${first.kind}${first.name ? `("${first.name}")` : ""} runs when the module loads${
+        first.file ? ` (${first.file})` : ""
+      }; the runtime stubs it, so the library loads and its native part does nothing`,
+    };
+  }
   if (nativeLibraries.length || importTime.some((item) => !item.guarded))
     return {
       class: "builds-degraded",
@@ -648,17 +691,138 @@ const cell = (value) =>
     .replace(/\|/g, "\\|")
     .replace(/\n/g, " ");
 
+export const renderStatuses = Object.freeze(["ok", "throws", "timeout", "skipped"]);
+
+/**
+ * How likely a TV app is to use a library, from the `tv` tier in libraries.json (2: most TV and
+ * media apps, 1: common in them, 0: general). An entry may set its own `weight`.
+ */
+export const tvWeights = Object.freeze({ 2: 3, 1: 2, 0: 1 });
+export const libraryWeight = (entry) =>
+  Number.isFinite(entry?.weight) ? entry.weight : (tvWeights[entry?.tv ?? 0] ?? 1);
+
+export const outcomeNames = Object.freeze(["works", "stub-ok", "partial", "fails"]);
+export const outcomeDescriptions = Object.freeze({
+  works: "builds from JavaScript or an adapter, and the app renders on the host runtime",
+  "stub-ok": "phone-only library: builds, renders, and its native part is a graceful stub",
+  partial:
+    "builds and renders, but the library's own native part is a stub that does nothing on Roku",
+  fails: "does not build, or the app throws or hangs on the host runtime",
+});
+const outcomeCredit = Object.freeze({ works: 1, "stub-ok": 1, partial: 0.5, fails: 0 });
+
+/**
+ * One library's outcome for the headline. A build failure, or a render that throws or hangs, is
+ * a failure. A library that builds and renders cleanly works. A degraded build that renders is
+ * a success when the library is phone-only (a camera or haptics library has nothing to do on a
+ * TV, and a stub that keeps the app running is the right answer) and a partial otherwise. A
+ * result without a render (an older scan, or `--no-render`) is judged by its build class alone
+ * and counted as unverified.
+ */
+export function outcomeOf(record) {
+  const built = ["builds-adapted", "builds-pure-js", "builds-degraded"].includes(record.class);
+  const status = record.render?.status;
+  const verified = status === "ok";
+  if (!built || status === "throws" || status === "timeout")
+    return { outcome: "fails", credit: 0, verified: true };
+  const clean = record.class !== "builds-degraded";
+  const outcome = clean ? "works" : record.phoneOnly ? "stub-ok" : "partial";
+  return { outcome, credit: outcomeCredit[outcome], verified };
+}
+
+/**
+ * The headline: a weighted score and plain counts. The score is the sum of each library's weight
+ * times its credit (works and stub-ok 1, partial 0.5, fails 0) over the sum of weights, so a
+ * library TV apps use counts for more than a niche one.
+ */
+export function headline(results) {
+  const counts = Object.fromEntries(outcomeNames.map((name) => [name, 0]));
+  let weight = 0;
+  let earned = 0;
+  let unverified = 0;
+  let phoneOnly = 0;
+  let phoneOnlyOk = 0;
+  for (const record of results) {
+    const { outcome, credit, verified } = outcomeOf(record);
+    const w = record.weight ?? libraryWeight(record);
+    counts[outcome] += 1;
+    weight += w;
+    earned += w * credit;
+    if (!verified) unverified += 1;
+    if (record.phoneOnly) {
+      phoneOnly += 1;
+      if (credit === 1) phoneOnlyOk += 1;
+    }
+  }
+  return {
+    total: results.length,
+    score: weight ? earned / weight : 0,
+    weight,
+    counts,
+    phoneOnly,
+    phoneOnlyOk,
+    unverified,
+  };
+}
+
+/** Render statuses of a result set, plus how many libraries have no render step recorded. */
+export function renderCounts(results) {
+  const counts = Object.fromEntries(renderStatuses.map((name) => [name, 0]));
+  counts.notRun = 0;
+  let warnings = 0;
+  for (const record of results) {
+    const status = record.render?.status;
+    if (status in counts) counts[status] += 1;
+    else counts.notRun += 1;
+    warnings += record.devWarnings?.count ?? 0;
+  }
+  return { ...counts, warnings };
+}
+
+const renderMarker = "@@LIBRARY_SCAN_RENDER@@";
+/** The result line the render harness prints (scripts/library-scan-harness.mjs), or null. */
+export function parseRenderOutput(stdout) {
+  const text = String(stdout ?? "");
+  const index = text.lastIndexOf(renderMarker);
+  if (index < 0) return null;
+  try {
+    return JSON.parse(text.slice(index + renderMarker.length).split("\n")[0]);
+  } catch {
+    return null;
+  }
+}
+
+/** Add each library's Metro outcome (from a Metro run) to the esbuild results, by name. */
+export function mergeMetro(results, metroResults) {
+  const index = new Map(metroResults.map((item) => [item.name, item]));
+  return results.map((item) => {
+    const metro = index.get(item.name);
+    if (!metro) {
+      const { metro: _dropped, ...rest } = item;
+      return rest;
+    }
+    return {
+      ...item,
+      metro: {
+        class: metro.class,
+        reasonCode: metro.reasonCode,
+        reason: metro.reason,
+        render: metro.render?.status ?? null,
+        ...(metro.render?.message ? { renderMessage: metro.render.message } : {}),
+      },
+    };
+  });
+}
+
 /** Counts by class, with the share of libraries and of monthly downloads. */
 export function summarize(results) {
   const counts = Object.fromEntries(classes.map((name) => [name, 0]));
   const downloads = Object.fromEntries(classes.map((name) => [name, 0]));
-  const tvWeighted = Object.fromEntries(classes.map((name) => [name, 0]));
   const reasons = {};
   const fixesCount = {};
   for (const result of results) {
     counts[result.class] += 1;
     downloads[result.class] += result.downloads ?? 0;
-    tvWeighted[result.class] += 1 + (result.tv ?? 0);
     reasons[result.reasonCode] = (reasons[result.reasonCode] ?? 0) + 1;
     fixesCount[result.fix] = (fixesCount[result.fix] ?? 0) + 1;
   }
@@ -669,11 +833,12 @@ export function summarize(results) {
     total,
     counts,
     downloads,
-    tvWeighted,
     reasons,
     fixes: fixesCount,
     buildRate: total ? builds / total : 0,
     cleanRate: total ? works / total : 0,
+    render: renderCounts(results),
+    headline: headline(results),
   };
 }
 
@@ -694,7 +859,9 @@ export function compareResults(before, after) {
   for (const item of after) {
     const prior = index.get(item.name);
     if (!prior) continue;
-    if (prior.class !== item.class || prior.reasonCode !== item.reasonCode)
+    const renderChanged =
+      prior.render?.status && item.render?.status && prior.render.status !== item.render.status;
+    if (prior.class !== item.class || prior.reasonCode !== item.reasonCode || renderChanged)
       changes.push({ name: item.name, downloads: item.downloads, from: prior, to: item });
     else unchanged.push(item.name);
   }
@@ -749,7 +916,10 @@ export function comparisonLines(comparison, { beforeLabel, afterLabel }) {
       `| \`${name}\` | ${comparison.before.counts[name]} | ${comparison.after.counts[name]} | ${delta > 0 ? "+" : ""}${delta} |`,
     );
   }
+  const [scoreBefore, scoreAfter] = [comparison.before.headline, comparison.after.headline];
   lines.push(
+    "",
+    `Weighted TV score: ${percent(scoreBefore.score, 1)} before, ${percent(scoreAfter.score, 1)} after.`,
     "",
     `Builds cleanly or with warnings: ${percent(comparison.before.buildRate * comparison.before.total, comparison.before.total)} before, ${percent(comparison.after.buildRate * comparison.after.total, comparison.after.total)} after.`,
     "",
@@ -762,9 +932,114 @@ export function comparisonLines(comparison, { beforeLabel, afterLabel }) {
       "| Library | Downloads | Before | After |",
       "| --- | ---: | --- | --- |",
     );
+    const describe = (item) =>
+      `\`${item.class}\` ${cell(item.reasonCode)}${item.render?.status ? `, render ${item.render.status}` : ""}`;
     for (const change of comparison.changes)
       lines.push(
-        `| ${cell(change.name)} | ${compact(change.downloads)} | \`${change.from.class}\` ${cell(change.from.reasonCode)} | \`${change.to.class}\` ${cell(change.to.reasonCode)} |`,
+        `| ${cell(change.name)} | ${compact(change.downloads)} | ${describe(change.from)} | ${describe(change.to)} |`,
+      );
+    lines.push("");
+  }
+  return lines;
+}
+
+/** Lines for the headline: the weighted score and the plain counts. */
+function headlineLines(results) {
+  const top = headline(results);
+  if (!top.total) return [];
+  const tv = results.filter((item) => (item.tv ?? 0) >= 1);
+  const core = tv.length && tv.length < results.length ? headline(tv) : null;
+  const lines = [
+    "## Headline",
+    "",
+    `**TV score ${percent(top.score, 1)}**: the weighted share of libraries that load and draw a screen on rnr. Each library counts for its weight (how likely a TV app uses it: 3, 2 or 1), and a library that builds and renders but whose own native part is a stub counts half. A phone-only library (camera, haptics, location, biometrics, maps and the like) counts in full when it builds, renders and degrades to a stub.`,
+    "",
+    `Plain counts of ${top.total} libraries:`,
+    "",
+    "| Outcome | Libraries | Meaning |",
+    "| --- | ---: | --- |",
+    ...outcomeNames.map(
+      (name) => `| \`${name}\` | ${top.counts[name]} | ${outcomeDescriptions[name]} |`,
+    ),
+    "",
+    `${top.counts.works + top.counts["stub-ok"]} of ${top.total} (${percent(top.counts.works + top.counts["stub-ok"], top.total)}) fully work; ${top.phoneOnlyOk} of ${top.phoneOnly} phone-only libraries stub gracefully.${top.unverified ? ` ${top.unverified} built without a render result and are judged by their build class alone.` : ""}`,
+    "",
+    ...(core
+      ? [
+          `Libraries TV and media apps use most (tv 1 or 2, ${core.total} of them): score ${percent(core.score, 1)}, ${core.counts.works + core.counts["stub-ok"]} fully work, ${core.counts.partial} partial, ${core.counts.fails} fail.`,
+          "",
+        ]
+      : []),
+  ];
+  return lines;
+}
+
+function renderTable(results) {
+  const counts = renderCounts(results);
+  if (counts.notRun === results.length) return [];
+  return [
+    "### Render on the host runtime",
+    "",
+    "| Render | Libraries |",
+    "| --- | ---: |",
+    `| \`ok\` | ${counts.ok} |`,
+    `| \`throws\` | ${counts.throws} |`,
+    `| \`timeout\` | ${counts.timeout} |`,
+    `| \`skipped\` (no build) | ${counts.skipped} |`,
+    ...(counts.notRun ? [`| not run | ${counts.notRun} |`] : []),
+    "",
+    `Development builds of the scan apps printed ${counts.warnings} distinct degradation warnings in total (${results.filter((item) => item.devWarnings?.count).length} libraries).`,
+    "",
+  ];
+}
+
+const renderCell = (item) => {
+  const render = item.render;
+  if (!render?.status) return "";
+  const warned = item.devWarnings?.count ? ` (${item.devWarnings.count} warn)` : "";
+  if (render.status === "throws")
+    return `throws: ${cell(clip(String(render.message ?? ""), 80))}${warned}`;
+  return `${render.status}${warned}`;
+};
+
+function metroLines(results) {
+  const metro = results.filter((item) => item.metro);
+  if (!metro.length) return [];
+  const counts = Object.fromEntries(classes.map((name) => [name, 0]));
+  const renders = { ok: 0, throws: 0, timeout: 0, skipped: 0, notRun: 0 };
+  for (const item of metro) {
+    counts[item.metro.class] += 1;
+    if (item.metro.render in renders) renders[item.metro.render] += 1;
+    else renders.notRun += 1;
+  }
+  const differs = metro.filter(
+    (item) => item.metro.class !== item.class || item.metro.render !== item.render?.status,
+  );
+  const lines = [
+    `## Metro, ${metro.length} most downloaded libraries`,
+    "",
+    'The same scan apps built through the Metro frontend (`bundler: "metro"` in roku.config.json) and run on the host runtime.',
+    "",
+    "| Class | esbuild | Metro |",
+    "| --- | ---: | ---: |",
+    ...classes.map(
+      (name) =>
+        `| \`${name}\` | ${metro.filter((item) => item.class === name).length} | ${counts[name]} |`,
+    ),
+    "",
+    `Metro render: ${renders.ok} ok, ${renders.throws} throws, ${renders.timeout} timeout, ${renders.skipped} skipped${renders.notRun ? `, ${renders.notRun} not run` : ""}.`,
+    "",
+  ];
+  if (differs.length) {
+    lines.push(
+      `${differs.length} differ from esbuild:`,
+      "",
+      "| Library | esbuild | Metro |",
+      "| --- | --- | --- |",
+    );
+    for (const item of differs)
+      lines.push(
+        `| ${cell(item.name)} | \`${item.class}\`, render ${item.render?.status ?? "not run"} | \`${item.metro.class}\`, render ${item.metro.render ?? "not run"}: ${cell(clip(String(item.metro.reason ?? ""), 100))} |`,
       );
     lines.push("");
   }
@@ -774,24 +1049,38 @@ export function comparisonLines(comparison, { beforeLabel, afterLabel }) {
 /** The readable report for a result set, as Markdown. */
 export function renderReport({ meta, results, comparison, comparisonLabels }) {
   const summary = summarize(results);
+  const anyMetro = results.some((item) => item.metro);
   const lines = [
     "# Library compatibility scan",
     "",
     "Generated by `pnpm scan:libraries`; do not edit by hand. The scan builds a tiny consumer app",
     "that imports each library the way its README shows, with react-native-roku's normal",
-    "pipeline. It judges the library's JavaScript at build time and by static inspection; it does",
-    "not run the library, and nothing here has run on a Roku. A library that builds can still fail",
-    "when it calls a native module.",
+    "pipeline, and judges the library's JavaScript at build time and by static inspection. The",
+    "render step then loads the frontend build's output on the host test runtime (a recording",
+    "scene graph in Node) and checks that the app starts and commits at least one native node",
+    "without throwing. That runs the library's JavaScript on Node, not on a Roku: nothing here has",
+    "run on a device, and a library that loads can still fail when it calls a native module.",
     "",
     "## Run",
     "",
     `- react-native-roku ${meta.rnr?.version ?? "?"}${meta.rnr?.commit ? ` at ${String(meta.rnr.commit).slice(0, 9)}` : ""}${meta.rnr?.source ? ` (${meta.rnr.source})` : ""}`,
     `- Archive SHA-256 ${meta.rnr?.archiveSha256 ?? "unknown"}`,
+    ...(meta.rnr?.fallbacks
+      ? [
+          `- Fallbacks in this runtime: native module stub at import ${meta.rnr.fallbacks.nativeModule ? "yes" : "no"}, native component fallback ${meta.rnr.fallbacks.nativeComponent ? "yes" : "no"} (import-time calls they answer are \`builds-degraded\`, not failures)`,
+        ]
+      : []),
     `- Scanned ${meta.scannedAt ?? "?"} with Node ${meta.node ?? "?"}; stage \`${meta.stage ?? "frontend"}\` (${meta.bundler ?? "esbuild"} bundler)`,
+    ...(meta.render
+      ? [
+          `- Render step ${meta.render.enabled ? `on: ${meta.render.evaluates}${meta.render.devWarnings ? "; a development build counts degradation warnings" : ""}` : "off"}`,
+        ]
+      : []),
     `- ${summary.total} of ${meta.libraryCount ?? summary.total} libraries; library list from ${meta.librarySource?.name ?? "?"}, ${meta.librarySource?.date ?? "?"}`,
     `- Duration ${meta.durationSeconds != null ? `${Math.floor(meta.durationSeconds / 60)} min ${Math.round(meta.durationSeconds % 60)} s` : "?"}`,
     ...(meta.complete === false ? ["- Incomplete: some libraries were not scanned."] : []),
     "",
+    ...headlineLines(results),
     "## Summary",
     "",
     ...summaryTable(summary),
@@ -799,6 +1088,7 @@ export function renderReport({ meta, results, comparison, comparisonLabels }) {
     `${summary.counts["builds-adapted"] + summary.counts["builds-pure-js"]} of ${summary.total} libraries (${percent(summary.counts["builds-adapted"] + summary.counts["builds-pure-js"], summary.total)}) build with nothing to fix; ${summary.counts["builds-degraded"]} more build with native parts that cannot load.`,
     "",
     ...tvLines(results),
+    ...renderTable(results),
     "### Why the others fail",
     "",
     "| Reason | Libraries |",
@@ -819,6 +1109,7 @@ export function renderReport({ meta, results, comparison, comparisonLabels }) {
     "",
   ];
   if (comparison) lines.push(...comparisonLines(comparison, comparisonLabels));
+  lines.push(...metroLines(results));
   const blockers = topBlockers(results, 15);
   if (blockers.length) {
     lines.push(
@@ -840,28 +1131,34 @@ export function renderReport({ meta, results, comparison, comparisonLabels }) {
     if (!byCategory.has(item.category)) byCategory.set(item.category, []);
     byCategory.get(item.category).push(item);
   }
+  const hasRender = results.some((item) => item.render?.status);
   for (const [category, items] of byCategory) {
     lines.push(
       `### ${category}`,
       "",
-      "| Library | Downloads | Class | Why | Suggested fix |",
-      "| --- | ---: | --- | --- | --- |",
+      `| Library | Downloads | Class | ${hasRender ? "Render | " : ""}${anyMetro ? "Metro | " : ""}Why | Suggested fix |`,
+      `| --- | ---: | --- | ${hasRender ? "--- | " : ""}${anyMetro ? "--- | " : ""}--- | --- |`,
     );
     for (const item of items.sort(
       (a, b) => (b.downloads ?? 0) - (a.downloads ?? 0) || a.name.localeCompare(b.name),
     ))
       lines.push(
-        `| ${cell(item.name)}${item.version ? ` ${cell(item.version)}` : ""} | ${compact(item.downloads)} | \`${item.class}\` | ${cell(item.reason)} | ${cell(fixes[item.fix] ?? item.fix)}${item.fixNote && item.fix !== "none" ? `: ${cell(item.fixNote)}` : ""} |`,
+        `| ${cell(item.name)}${item.version ? ` ${cell(item.version)}` : ""}${item.phoneOnly ? " (phone-only)" : ""} | ${compact(item.downloads)} | \`${item.class}\` | ${hasRender ? `${renderCell(item)} | ` : ""}${anyMetro ? `${item.metro ? `\`${item.metro.class}\`${item.metro.render ? `, ${item.metro.render}` : ""}` : ""} | ` : ""}${cell(item.reason)} | ${cell(fixes[item.fix] ?? item.fix)}${item.fixNote && item.fix !== "none" ? `: ${cell(item.fixNote)}` : ""} |`,
       );
     lines.push("");
   }
   lines.push(
     "## How to read this",
     "",
-    "- `builds-adapted` and `builds-pure-js` are the clean outcomes. Neither is a device result.",
+    "- `builds-adapted` and `builds-pure-js` are the clean build outcomes. Neither is a device result.",
     "- `fails-resolution` includes a library that builds but would throw as soon as it is imported,",
-    "  because a top-level call needs a native module or view (found by parsing the bundled files).",
-    "  A call inside try, if or a conditional is not counted.",
+    "  because a top-level call needs a native module or view that this runtime does not stub",
+    "  (found by parsing the bundled files). A call inside try, if or a conditional is not counted.",
+    "  A call the runtime stubs (`getEnforcing`, `requireNativeComponent`) makes the library",
+    "  `builds-degraded`, and the render step confirms that it loads.",
+    "- Render `ok` means the app mounted on the host runtime, committed a native node and printed no",
+    "  uncaught error. It does not mean the library works: its native calls are stubs, there is no",
+    "  network, and no input or focus ran. `throws` names the message and the first stack frame.",
     "- The suggested fix comes from the failure and from a curated note kept with each library in",
     "  `libraries.json` (`roku`: what Roku can offer). Re-scan after the fallbacks and graceful",
     "  degradation branches merge: `pnpm scan:libraries --compare=compatibility/library-scan/results.json`.",
