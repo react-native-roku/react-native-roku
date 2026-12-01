@@ -288,6 +288,34 @@ it("a route file's ErrorBoundary shows what the route threw, and retry renders t
   expect(app.focusable("loaded")).toBe(true);
 });
 
+it("a stack whose first route is protected falls back to the first screen the layout declares, not the first file", async () => {
+  // The layout of a signed-out app: the tabs are guarded, who-is-watching is declared next,
+  // and a dynamic route sorts before it by name.
+  const Layout = () =>
+    createElement(
+      Stack,
+      {},
+      createElement(
+        Stack.Protected,
+        { guard: false },
+        createElement(Stack.Screen, { name: "(tabs)" }),
+      ),
+      createElement(Stack.Screen, { name: "who-is-watching" }),
+      createElement(Stack.Screen, { name: "[folderId]" }),
+    );
+  const app = await open({
+    "./_layout.tsx": { default: Layout },
+    "./(tabs)/_layout.tsx": { default: () => createElement(Tabs) },
+    "./(tabs)/index.tsx": { default: page(button("tab-home")) },
+    "./[folderId].tsx": { default: page(button("folder")) },
+    "./who-is-watching.tsx": { default: page(button("who")) },
+  });
+  await app.settle();
+  expect(app.focusable("who")).toBe(true);
+  expect(app.node("folder")).toBeUndefined();
+  expect(app.node("tab-home")).toBeUndefined();
+});
+
 it("a Protected screen is not reachable while its guard is false, and leaves when it turns false", async () => {
   let signedIn = false;
   const Layout = () =>
