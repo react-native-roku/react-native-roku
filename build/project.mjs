@@ -631,6 +631,7 @@ export async function prepareRokuProject(
       variants: [],
       families: {},
       outputDirectory: resolve(generated, "fonts-icons"),
+      filePrefix: "icon-font",
     });
     preparedFonts = {
       ...preparedFonts,

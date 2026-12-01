@@ -369,8 +369,15 @@ export function deriveTabularFont(input) {
 }
 
 /** Prepare ordinary and explicitly requested variant faces in one owned build
- * directory. All sources/derivatives are validated before any font is written. */
-export function prepareRokuFontAssets({ assets, families, variants = [], outputDirectory }) {
+ * directory. The Roku SDK refuses two font files with one name from different folders, so
+ * a second set (the icon fonts) uses its own `filePrefix`. All sources/derivatives are validated before any font is written. */
+export function prepareRokuFontAssets({
+  assets,
+  families,
+  variants = [],
+  outputDirectory,
+  filePrefix = "font",
+}) {
   variants ??= [];
   requireValue(
     typeof outputDirectory === "string" && outputDirectory.length > 0,
@@ -388,7 +395,7 @@ export function prepareRokuFontAssets({ assets, families, variants = [], outputD
     sources.add(source);
     faces.push({
       family,
-      file: `font-${index}.ttf`,
+      file: `${filePrefix}-${index}.ttf`,
       bytes,
       sourceSha256: hash(bytes),
       features: [],
@@ -398,7 +405,7 @@ export function prepareRokuFontAssets({ assets, families, variants = [], outputD
       const { family: fontFamily, ...derived } = deriveTabularFont(bytes);
       faces.push({
         family: fontVariantFamily(family, variants),
-        file: `font-${index}-tabular-nums.ttf`,
+        file: `${filePrefix}-${index}-tabular-nums.ttf`,
         ...derived,
         features: ["tnum"],
         fontFamily,
