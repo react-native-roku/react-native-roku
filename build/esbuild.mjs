@@ -31,6 +31,7 @@ import { firebaseNativeModuleWeb, prepareFirebaseNativeModules } from "./firebas
 import { isRouterNavigationImport } from "./expoRoutes.mjs";
 import {
   browserRemap,
+  installedVideoEntry,
   preferredEntryFile,
   rokuConditions,
   rokuMainFields,
@@ -56,6 +57,7 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   const fileOrder = appPlatformFileOrder(root);
+  const videoEntry = installedVideoEntry(root);
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
   return {
@@ -223,6 +225,11 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         // The app's own Roku version of a package (roku.config.json "modules").
         const own = ownModules.get(args.path);
         if (own) return { path: own };
+        if (
+          videoEntry &&
+          (args.path === "react-native-video" || args.path === "react-native-video-roku")
+        )
+          return { path: videoEntry };
         const adapter = resolveAdapter(args.path);
         if (adapter) return { path: adapter };
         // An Expo Router app's own files get the router's navigation hooks.

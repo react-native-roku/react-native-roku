@@ -9,7 +9,11 @@ const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
 const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
-const { preferredEntryFile, preferredConditions } = require("./packageResolution.mjs");
+const {
+  installedVideoEntry,
+  preferredEntryFile,
+  preferredConditions,
+} = require("./packageResolution.mjs");
 const {
   isPromisePolyfill,
   nodeBuiltinName,
@@ -26,6 +30,7 @@ exports.withRoku = function withRoku(
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   const fileOrder = appPlatformFileOrder(root);
+  const videoEntry = installedVideoEntry(root);
   const previous = config.resolver?.resolveRequest;
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
@@ -52,6 +57,8 @@ exports.withRoku = function withRoku(
           // The app's own Roku version of a package (roku.config.json "modules").
           const own = ownModules.get(name);
           if (own) return { type: "sourceFile", filePath: own };
+          if (videoEntry && (name === "react-native-video" || name === "react-native-video-roku"))
+            return { type: "sourceFile", filePath: videoEntry };
           const adapter = resolveAdapter(name);
           if (adapter) return { type: "sourceFile", filePath: adapter };
           if (

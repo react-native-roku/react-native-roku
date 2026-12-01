@@ -456,8 +456,10 @@ on a Roku. Three kinds:
 
 ## Video through react-native-video
 
-`import Video from "react-native-video"` resolves to `react-native-roku/video`
-in Roku builds. It renders the same Video node as `SceneGraphVideo` inside a
+An app that installs `react-native-video-roku` with a valid `roku` entry can
+import that component as either `react-native-video` or `react-native-video-roku`.
+Metro and esbuild share this resolution. Other apps use the built-in adapter
+`react-native-roku/video` for `import Video from "react-native-video"`. It renders the same Video node as `SceneGraphVideo` inside a
 View that takes `style`, and speaks react-native-video 6's API:
 
 | What                                                                                                                                                                    | On Roku                                                                                                                                                                                        |
