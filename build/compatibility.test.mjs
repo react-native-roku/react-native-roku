@@ -15,12 +15,12 @@ test("compatibility audit rejects unreviewed imports, unsupported APIs, members 
   try {
     writeFileSync(
       resolve(root, "App.tsx"),
-      `import {View,StyleSheet,usePressability,type ViewStyle} from 'react-native'; import * as RN from 'react-native';import {thing} from 'new-library';const {Text}=require('react-native');StyleSheet.unknown();RN['Missing']();export const App=()=> <View inventedProp={1} {...thing}><Text>Hi</Text></View>;`,
+      `import {View,StyleSheet,unstable_createVirtualCollectionView,type ViewStyle} from 'react-native'; import * as RN from 'react-native';import {thing} from 'new-library';const {Text}=require('react-native');StyleSheet.unknown();RN['Missing']();export const App=()=> <View inventedProp={1} {...thing}><Text>Hi</Text></View>;`,
     );
     const result = auditCompatibility({ root, files: ["App.tsx"] });
     assert.equal(result.status, "failed");
     for (const text of [
-      "usePressability is unsupported",
+      "unstable_createVirtualCollectionView is unsupported",
       "Unreviewed library new-library",
       "StyleSheet.unknown",
       "Missing",
