@@ -1,0 +1,28 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "catalog-card-return": {
+      "description": "Move from one catalog card to its neighbor and return to the first card.",
+      "start": {
+        "pattern": "^providers-card-"
+      },
+      "steps": [
+        {
+          "key": "Right",
+          "expect": {
+            "relative": "changed"
+          }
+        },
+        {
+          "key": "Left",
+          "from": {
+            "pattern": "^providers-card-"
+          },
+          "expect": {
+            "relative": "start"
+          }
+        }
+      ]
+    }
+  }
+}

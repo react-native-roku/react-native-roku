@@ -1,0 +1,6 @@
+{
+  "name": "FreePlay",
+  "displayName": "FreePlay",
+  "entry": "App.tsx",
+  "labFocus": "native"
+}
