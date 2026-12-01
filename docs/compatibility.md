@@ -612,14 +612,15 @@ never changes an app that already has Roku or native files.
   (`android` first), and a development build warns once, naming the keys, so you
   can add a `roku`, `native` or `default` key. Values are returned as given: a
   function is not called and a nested object is not merged.
-- Platform files are chosen in this order: `.roku` (or `.tv`), then the plain
-  file or a `.native` file, then `.android`, then `.ios`. A library that ships
+- Platform files are chosen in this order: `.roku` (or `.tv`), then a `.native`
+  file, then the plain file, then `.android`, then `.ios` (Metro's own order for
+  React Native, so a library's `index.native.js` beats its Node or web `index.js`). A library that ships
   only `Foo.ios.js` and `Foo.android.js` builds with `Foo.android.js`; a library
   that ships `Foo.js` and `Foo.android.js` uses `Foo.js`. This applies inside
   `node_modules`, in the esbuild and Metro frontends alike, and also to a
   package entry (`"main": "src/index"`) or a folder's `index` file. The build
   warns once per package, naming the first file it chose. With esbuild, a
-  `.native` file is now used when there is no plain file.
+  `.native` file is used before the plain file.
 - To opt out or override: add the Roku file yourself (`Foo.roku.js` next to it);
   map the import in `roku.config.json` `"modules"`; or set `"platformFallback"`
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
@@ -638,6 +639,56 @@ never changes an app that already has Roku or native files.
   tests `NativeModules.Foo` to detect a missing module now sees an object, so
   check what it does next. `requireNativeComponent` still throws
   `C03_NATIVE_COMPONENT` when a native view is needed.
+
+## Packages, Node modules and fonts
+
+Both builds (esbuild and Metro) choose a package's files the way React Native
+does, so a library that works in a React Native app resolves without changes.
+
+- **Entries.** A package's `react-native` entry is used first, then `browser`,
+  then the ordinary ones. For `exports` the conditions are `roku`, `react-native`,
+  `browser`, `import` or `require`, and `default`; for the fields they are
+  `react-native`, `browser`, `module`, `main`. Conditions match in the order a
+  package lists them, so when a package lists both `react-native` and `browser`
+  the build tries `react-native` on its own first, then `browser`: a browser
+  build can assume a DOM, and a React Native one never does. Adapters and aliases
+  in `compatibility/registry.json` and the `modules` in `roku.config.json` still
+  win over all of this.
+- **Path maps.** An object-form `react-native` or `browser` field swaps one file
+  for another inside the package (`"./lib/node.js": "./lib/browser.js"`), and
+  `false` makes an empty module. esbuild applies them to every package, as Metro does.
+- **Node modules.** A library that still reaches `events`, `util`, `fs`, `http`,
+  `stream`, `zlib`, `crypto`, `buffer` and the rest never stops the build.
+  An installed package of that name wins (an app's `events` or `buffer`, a
+  `stream-browserify` named in a `browser` map). Otherwise `events`, `util`,
+  `assert`, `path` and `url` are small bundled versions, and every other module
+  is an empty one: any property is a function that does nothing and returns
+  `undefined`, and a class can be extended. The first use in a development build
+  warns once per module with `C40_NODE_BUILTIN`; production builds are silent. If
+  the library needs the module, install a package that works without Node, or
+  map it in `roku.config.json` `"modules"`.
+- **react-dom.** Libraries such as tamagui, gluestack and react-aria import
+  `flushSync` from `react-dom`. A Roku has no DOM, so `react-dom` always resolves
+  to a stand-in: `flushSync` and `unstable_batchedUpdates` run their callback,
+  `createPortal` returns its children, and the DOM calls (`render`, `hydrate`,
+  `findDOMNode`) do nothing, with one `C40_NODE_BUILTIN` warning each.
+- **JSX and Flow in `.js` files.** `.js` files may contain JSX. A file whose
+  leading comment has `@flow` has its types stripped (esbuild build; Metro's
+  Babel preset does this itself). Only those files go through Babel, and the
+  result is kept in the build cache. Flow enums have runtime values and stop the
+  build with a message.
+- **Font files.** `.ttf` and `.otf` imports work in both builds and give a small
+  description of the file. A font reaches the channel only when it is packaged
+  (see [fonts through expo-font](#fonts-through-expo-font)). The icon sets of
+  `@expo/vector-icons` and `react-native-vector-icons` are packaged for you: the
+  build finds each bundled set's `createIconSet(glyphMap, "family", font)` call and
+  packages that font under that family name, so `<Ionicons name="home" />` draws
+  its glyph. Only sets in the bundle are packaged, because a channel is limited to
+  4 MB (the Metro build packages the sets the app's own files import, since Metro
+  includes every module a package requires). A font named in `roku.config.json`
+  `fonts` wins by name. Multi-style sets (FontAwesome 5 and 6) are not paired;
+  their text draws in the default font with the existing warning about an
+  undeclared font.
 
 ## Libraries with Android or iOS code
 

@@ -117,6 +117,32 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
   inside pages too. The `ScrollView` applies the same plan when JavaScript
   follows the move, so its state and committed layout end up where the render
   thread put it.
+- Libraries resolve and bundle with no app changes, in both the esbuild and the
+  Metro build. A package's `react-native` entry is used first, then `browser`,
+  then the ordinary ones (`exports` conditions `react-native`, `browser`,
+  `import`/`require`, `default`; fields `react-native`, `browser`, `module`,
+  `main`), and a package that lists `browser` before `react-native` still gets
+  the React Native file. Object-form `browser` and `react-native` maps (path
+  swaps, `false` for an empty module) apply in esbuild as they do in Metro.
+  axios, socket.io-client, react-native-qrcode-svg, @nozbe/watermelondb,
+  @legendapp/list, @gluestack-ui/themed and tamagui now build. See
+  [packages and Node modules](docs/compatibility.md#packages-node-modules-and-fonts).
+- A Node module that a library still reaches no longer fails the build. An
+  installed package of that name wins; `events`, `util`, `assert`, `path` and
+  `url` have small bundled versions; every other one (`fs`, `http`, `https`,
+  `stream`, `zlib`, `crypto`, `buffer`...) is an empty module that warns once in
+  development (`C40_NODE_BUILTIN`) when used. `react-dom`, which libraries import
+  for `flushSync`, gets a small stand-in.
+- `.js` files can contain JSX, and files with a `@flow` pragma have their types
+  stripped with Babel's Flow parser (no new dependency; results are kept in the
+  build cache). react-native-vector-icons, react-native-toast-message, nativewind,
+  @react-native-community/datetimepicker, @react-native-masked-view/masked-view,
+  react-native-super-grid and react-native-fs now build.
+- `.ttf` and `.otf` files can be imported in both builds. The icon fonts that the
+  bundled sets of @expo/vector-icons and react-native-vector-icons draw with are
+  packaged automatically as `roku.config.json` fonts (a font you name yourself
+  wins), so Ionicons, MaterialIcons, FontAwesome and the other single-font sets
+  draw their glyphs.
 
 ### Changed
 
@@ -174,6 +200,10 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
   line's `rn-0.<minor>` dist-tag, which the owner adds with `npm dist-tag add`
   after approving the staged version. `pnpm release:stable` checks that the
   version's minor is the React Native minor in `compatibility/registry.json`.
+- Platform files now prefer `.native` over the plain file, as Metro does for
+  React Native: a library that ships `index.js` for Node and `index.native.js`
+  for React Native (WatermelonDB's database dispatcher) takes the native one. A
+  `.roku` or `.tv` file still wins over both.
 
 ### Fixed
 

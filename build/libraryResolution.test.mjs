@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { createRequire } from "node:module";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { rokuPlugin } from "./esbuild.mjs";
+import { packageRoot } from "./index.mjs";
+import { prepareRokuProject } from "./project.mjs";
 import {
   browserRemap,
   entryByPreference,
@@ -525,7 +527,7 @@ test("Metro: Roku reads react-native then browser conditions, and answers Node m
     assert.match(resolveRequest(context, "util", "roku").filePath, /src[/\\]node[/\\]util\.cjs$/);
     const empty = resolveRequest(context, "node:zlib", "roku").filePath;
     assert.equal(empty, resolve(root, ".roku/node-builtins/zlib.js"));
-    assert.match(require("node:fs").readFileSync(empty, "utf8"), /emptyModule\.cjs"\)\("zlib"\)/);
+    assert.match(readFileSync(empty, "utf8"), /emptyModule\.cjs"\)\("zlib"\)/);
     assert.match(
       resolveRequest(context, "react-dom", "roku").filePath,
       /src[/\\]node[/\\]react-dom\.cjs$/,
@@ -562,4 +564,85 @@ test("Metro: font files become a description, and image preparation is unchanged
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a build packages the icon fonts its bundle uses, and roku.config.json fonts win by name", async (t) => {
+  const parent = resolve(packageRoot, ".local");
+  mkdirSync(parent, { recursive: true });
+  const root = mkdtempSync(resolve(parent, "icon-fonts-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (path, text) => {
+    mkdirSync(resolve(root, path, ".."), { recursive: true });
+    writeFileSync(resolve(root, path), text);
+  };
+  const set = (name, family) =>
+    write(
+      `node_modules/@expo/vector-icons/build/${name}.js`,
+      `import createIconSet from "./createIconSet";
+import font from "./vendor/Fonts/${name}.ttf";
+const glyphMap = { home: 1 };
+export default createIconSet(glyphMap, "${family}", font);`,
+    );
+  write(
+    "node_modules/@expo/vector-icons/package.json",
+    '{"name":"@expo/vector-icons","sideEffects":false,"main":"build/Icons.js"}',
+  );
+  write(
+    "node_modules/@expo/vector-icons/build/createIconSet.js",
+    `import { Text } from "react-native";
+import { createElement } from "react";
+export default (glyphMap, fontFamily, font) => (props) =>
+  createElement(Text, { style: { fontFamily } }, String.fromCodePoint(glyphMap[props.name]));`,
+  );
+  write(
+    "node_modules/@expo/vector-icons/build/Icons.js",
+    `export { default as Ionicons } from "./Ionicons";
+export { default as Feather } from "./Feather";
+export { default as Entypo } from "./Entypo";`,
+  );
+  set("Ionicons", "ionicons");
+  set("Feather", "feather");
+  set("Entypo", "entypo");
+  for (const name of ["Ionicons", "Feather", "Entypo"])
+    write(`node_modules/@expo/vector-icons/build/vendor/Fonts/${name}.ttf`, name + " bytes");
+  write("assets/Mine.ttf", "my own bytes");
+  write(
+    "roku.config.json",
+    JSON.stringify({
+      name: "IconApp",
+      entry: "src/App.tsx",
+      fonts: {
+        defaultFamily: "Mine",
+        assets: { Mine: "./assets/Mine.ttf", feather: "./assets/Mine.ttf" },
+      },
+    }),
+  );
+  write(
+    "src/App.tsx",
+    `import { Ionicons, Feather } from "@expo/vector-icons";
+export default function App() { return <><Ionicons name="home" /><Feather name="home" /></>; }`,
+  );
+  const result = await prepareRokuProject(root);
+  // Ionicons is used and packaged; Entypo is in the package but unused, so it is left out;
+  // Feather's family is already named in roku.config.json, which wins.
+  assert.deepEqual(Object.keys(result.fonts.assets).sort(), ["Mine", "feather", "ionicons"]);
+  assert.equal(readFileSync(result.fonts.assets.ionicons, "utf8"), "Ionicons bytes");
+  assert.equal(readFileSync(result.fonts.assets.feather, "utf8"), "my own bytes");
+  const source = readFileSync(resolve(result.generated, "fontAssets.ts"), "utf8");
+  assert.match(source, /"ionicons":font\d/);
+});
+
+test("esbuild: a .native file beats the plain file, and .roku beats both", async () => {
+  const files = {
+    "node_modules/drawer/package.json": '{"name":"drawer","main":"index.js"}',
+    "node_modules/drawer/index.js": 'export {which} from "./Drawer";export {other} from "./Other";',
+    "node_modules/drawer/Drawer.js": 'export const which = "web";',
+    "node_modules/drawer/Drawer.native.js": 'export const which = "native";',
+    "node_modules/drawer/Other.js": 'export const other = "plain";',
+    "node_modules/drawer/Other.native.js": 'export const other = "native";',
+    "node_modules/drawer/Other.roku.js": 'export const other = "roku";',
+  };
+  const { exports } = await run({ ...files, "entry.js": 'export * from "drawer";' });
+  assert.equal(exports.which, "native");
+  assert.equal(exports.other, "roku");
 });
