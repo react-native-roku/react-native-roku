@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { relative, resolve } from "node:path";
 import { packageRoot } from "./index.mjs";
@@ -42,6 +42,37 @@ test("Metro adapter selects Roku only for its target and preserves other native 
     /Unadapted native import/,
   );
   assert.deepEqual(config.resolver.platforms, ["android", "ios", "roku"]);
+});
+
+test("Metro takes the .native and .android files of react-native-drawer-layout for Roku only", (t) => {
+  const config = withRoku({
+    projectRoot: packageRoot,
+    resolver: {
+      platforms: ["android", "ios"],
+      resolveRequest: () => ({ type: "sourceFile", filePath: "native-original" }),
+    },
+  });
+  const root = mkdtempSync(resolve(tmpdir(), "roku-metro-drawer-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const views = resolve(root, "node_modules/react-native-drawer-layout/lib/module/views");
+  mkdirSync(views, { recursive: true });
+  for (const name of [
+    "Drawer.js",
+    "Drawer.native.js",
+    "GestureHandler.js",
+    "GestureHandler.android.js",
+  ])
+    writeFileSync(resolve(views, name), "");
+  const context = { originModulePath: resolve(views, "../index.js") };
+  const resolveFor = (name, platform) =>
+    config.resolver.resolveRequest(context, name, platform).filePath;
+  assert.equal(resolveFor("./views/Drawer", "roku"), resolve(views, "Drawer.native.js"));
+  const inside = { originModulePath: resolve(views, "Drawer.native.js") };
+  assert.equal(
+    config.resolver.resolveRequest(inside, "./GestureHandler", "roku").filePath,
+    resolve(views, "GestureHandler.android.js"),
+  );
+  assert.equal(resolveFor("./views/Drawer", "android"), "native-original");
 });
 
 test("Metro preserves upstream transform behavior", async () => {
