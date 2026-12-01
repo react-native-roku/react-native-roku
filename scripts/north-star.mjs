@@ -16,6 +16,7 @@
 // Options: --probe=ttf-empty,js-jsx (overlay: apply known workarounds to the overlay's copy,
 // see `probes`), --root=DIR (default: .local/north-star-apps of the main checkout), --min-free-gib=N (default 29).
 import { execFileSync, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -353,26 +354,31 @@ export async function main(argv = process.argv.slice(2)) {
           const application = join(appDirectory, ".roku/src/generated/application.mjs");
           if (!existsSync(application))
             throw Error("No production bundle to render; build the app first");
-          const harness = join(appDirectory, ".roku/north-star-host.mjs");
+          const harness = join(appDirectory, ".roku", `north-star-host-${randomUUID()}.mjs`);
           const { readRokuConfig } = await import("../build/project.mjs");
           const config = readRokuConfig(appDirectory);
           const journeys =
             name === "journey"
               ? JSON.parse(readFileSync(join(dataDirectory, app.id, "journeys.json"), "utf8"))
               : undefined;
-          await buildRenderHarness(appDirectory, harness, {
-            config: {
-              viewport: config.viewport,
-              fonts: config.fonts,
-              labFocus: config.labFocus,
-              focusEngine: config.focusEngine,
-            },
-            journeys,
-          });
-          const result = renderApplication(appDirectory, { application, harness }, [
-            appDirectory,
-            root,
-          ]);
+          let result;
+          try {
+            await buildRenderHarness(appDirectory, harness, {
+              config: {
+                viewport: config.viewport,
+                fonts: config.fonts,
+                labFocus: config.labFocus,
+                focusEngine: config.focusEngine,
+              },
+              journeys,
+            });
+            result = renderApplication(appDirectory, { application, harness }, [
+              appDirectory,
+              root,
+            ]);
+          } finally {
+            rmSync(harness, { force: true });
+          }
           console.log(JSON.stringify({ app: app.id, commit: app.commit, render: result }));
           if (
             result.status !== "ok" ||

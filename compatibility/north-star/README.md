@@ -29,3 +29,19 @@ with `labFocus` enabled in its Roku config. When the card data is dynamic,
 `{"relative":"changed"}` after a direction requires a different focused control.
 `{"relative":"start"}` requires returning to the control observed at the start
 of this iteration. A Select precondition always requires an explicit name.
+
+Run `pnpm north-star journey --app=<id>` after the production build to replay the
+registered keys on its recording host. A fresh mount receives the configured
+viewport, packaged font faces and remote key events. The result lists the
+starting and observed selector for each step. A failed starting condition stops
+the journey before any key is sent. The host uses approximate font metrics, an
+offline transport and empty persistent storage, which can leave a server-backed
+app on its setup screen.
+
+Set `labFocus` in the app's Roku config to observe semantic selectors. The
+`native` mode matches the committed control with the native focus report.
+`selected-button` reads the single visibly selected accessible button.
+`spatial-navigation` observes the focus and active-root state delivered by
+react-tv-space-navigation to its public focusable view. Use the last mode when
+inactive roots keep their own selected item. Omitting the setting preserves
+the default native-ID device reader.
