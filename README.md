@@ -13,8 +13,12 @@ ending in `.roku.tsx` replaces its shared version where Roku needs something
 different.
 
 It is not all of React Native: a Roku runs no Android or iOS code, so a library
-with native code needs a Roku version (see [libraries](#libraries)). Version 1.0
-is in release candidates, published as `react-native-roku@next`.
+with native code needs a Roku version (see [libraries](#libraries)). Versions
+follow React Native minors: `0.86.x` supports React Native 0.86. The 0.86 line is
+in release candidates, published as `react-native-roku@next` and
+`react-native-roku@rn-0.86`; depend on `~0.86.0` to stay on React Native 0.86. The
+earlier `1.0.0-rc.*` candidates are deprecated in its favour; see
+[versioning](docs/versioning.md).
 
 <!-- compatibility:start -->
 

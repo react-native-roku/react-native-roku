@@ -112,14 +112,24 @@ export function inspectRelease(root, { git, tag, workflowRepository } = {}) {
     blockers.push("Package repository must match the configured npm trusted publisher");
   if (workflowRepository !== undefined && workflowRepository !== repository)
     blockers.push("Release workflow must run in the configured npm trusted publisher repository");
-  const distTag = releaseDistTag(manifest.version, policy);
+  const distTag = releaseDistTag(manifest.version, policy),
+    line = releaseLine(manifest.version);
   if (manifest.publishConfig?.tag !== distTag)
     blockers.push(`Release must use the ${distTag} npm dist-tag`);
+  if (line) {
+    const reviewed = reviewedReactNativeLine(root);
+    if (line !== reviewed)
+      blockers.push(
+        `Version ${manifest.version} is for React Native ${line}, but compatibility/registry.json reviews React Native ${reviewed ?? "none"}`,
+      );
+    else if (!existsSync(resolve(root, `compatibility/react-native/${line}/status.json`)))
+      blockers.push(`Add the status ledger compatibility/react-native/${line}/status.json`);
+  }
   if (!readFileSync(resolve(root, "CHANGELOG.md"), "utf8").includes(`## [${manifest.version}]`))
     blockers.push(`Add changelog entry ${manifest.version}`);
   git ??= readGitState(root);
   if (!git.head) blockers.push("Release requires an existing source commit");
-  if (Number.parseInt(manifest.version, 10) >= 1 && policy.deviceRequiredForStable) {
+  if (requiresDeviceEvidence(manifest.version) && policy.deviceRequiredForStable) {
     let device;
     try {
       device = JSON.parse(readFileSync(resolve(root, deviceEvidencePath)));
@@ -138,6 +148,8 @@ export function inspectRelease(root, { git, tag, workflowRepository } = {}) {
     publishPerformed: false,
     version: manifest.version,
     distTag,
+    // `distTag` is what `npm stage publish --tag` gets; the rest are added by the owner afterwards.
+    additionalDistTags: releaseDistTags(manifest.version, policy).slice(1),
     license: manifest.license,
     phase: policy.phase,
     blockers,
@@ -161,9 +173,41 @@ export function readGitState(root) {
   };
 }
 
-/** Prereleases such as 0.3.0-alpha.0 publish under `next`; others use the policy tag. */
+/** Prereleases such as 0.86.0-rc.1 publish under `next`; others use the policy tag. */
 export function releaseDistTag(version, policy) {
   return version.includes("-") ? policy.prereleaseDistTag : policy.distTag;
+}
+
+/**
+ * The React Native line a version belongs to: `0.86` for any 0.86.x version, so a
+ * version is named for the React Native minor it supports (docs/versioning.md).
+ * Versions from 1.0 are not part of a line and give null.
+ */
+export function releaseLine(version) {
+  return /^(0\.\d+)\.\d+(?:-|$)/.exec(version)?.[1] ?? null;
+}
+
+/** The React Native minor that `compatibility/registry.json` reviews, such as `0.86`. */
+export function reviewedReactNativeLine(root) {
+  const registry = JSON.parse(readFileSync(resolve(root, "compatibility/registry.json"), "utf8"));
+  return /^(\d+\.\d+)\./.exec(registry.modules?.["react-native"]?.version ?? "")?.[1] ?? null;
+}
+
+/**
+ * Every npm dist-tag the version belongs under: the tag npm publishes with
+ * (`releaseDistTag`) and, for a version of a React Native line, the tag of that
+ * line (`rn-0.86`; npm rejects a tag that parses as a version range, so not `0.86`).
+ * Only the first is set when staging; the others are added with `npm dist-tag add`
+ * once the staged version is approved.
+ */
+export function releaseDistTags(version, policy) {
+  const line = releaseLine(version);
+  return line ? [releaseDistTag(version, policy), `rn-${line}`] : [releaseDistTag(version, policy)];
+}
+
+/** A stable version, or any version from 1.0, needs device evidence; a prerelease of a line does not. */
+export function requiresDeviceEvidence(version) {
+  return !version.includes("-") || Number.parseInt(version, 10) >= 1;
 }
 
 /**

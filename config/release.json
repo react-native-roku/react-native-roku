@@ -4,7 +4,7 @@
   "distTag": "preview",
   "prereleaseDistTag": "next",
   "phase": "qualified",
-  "versionPolicy": "From 1.0, a breaking change to a stable export needs a major version; minor versions add features and may change experimental exports; patch releases preserve documented contracts. Published bytes are immutable.",
+  "versionPolicy": "Versions follow React Native minors: 0.86.x supports React Native 0.86, and each minor is its own release line. A patch preserves documented contracts of stable exports; a new line may change them only where React Native changed the API. Prereleases publish under next and the rn-0.<minor> tag of their line. Published bytes are immutable.",
   "requiredChecks": ["check:fast", "test:consumer", "test:sdk", "test:development"],
   "deviceRequiredForStable": true,
   "trustedPublisher": {

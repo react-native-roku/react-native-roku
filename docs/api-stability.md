@@ -1,6 +1,7 @@
 # API stability
 
-react-native-roku follows semantic versioning from 1.0. Every subpath in the
+react-native-roku versions follow React Native minors (`0.86.x` supports React
+Native 0.86; see [versioning](versioning.md)). Every subpath in the
 `exports` field of `package.json` belongs to one of three classes:
 **stable**, **experimental** or **internal**. `compatibility/public-api.json`
 records the class, the audience, the document that describes the export and a
@@ -119,10 +120,14 @@ may change in a minor release, and the changelog lists every change.
 
 ## Versions and npm tags
 
-Published versions never change. Stable releases (1.0.0 and later without a
-prerelease suffix) are published under the npm `latest` tag. A prerelease such
-as `1.1.0-next.0` is a snapshot for early testing: anything may change between
-two prereleases of the same version, and it is published under the `next` tag.
+Published versions never change. A stable release (no prerelease suffix) is
+published under the npm `latest` tag, and every version of a line also gets the
+line's tag (`rn-0.86`). A prerelease such as `0.86.0-rc.1` or `0.87.0-next.0` is a
+snapshot for early testing: anything may change between two prereleases of the
+same version, and it is published under the `next` tag. Within a line, a patch
+(0.86.0 to 0.86.1) breaks no stable export and lists any experimental change in
+the changelog; a new line (0.86.x to 0.88.0) may break a stable export only where
+React Native removed or changed the API, and the compatibility diff says so.
 `pnpm release:check` fails when `publishConfig.tag` in `package.json` is not the
 tag for the version.
 

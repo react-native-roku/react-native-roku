@@ -211,12 +211,14 @@ peer range that does not start there.
 The [stable release checklist](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/stable-release.md) lists the decisions and
 evidence for the first stable release.
 
-From 1.0, a breaking change to a stable export needs a major version, a minor
-version adds features (and may change experimental exports, with a changelog
-entry), and a patch version fixes bugs without changing documented behavior;
-see [API stability](api-stability.md). Record changes in `CHANGELOG.md`.
-Every build a consumer adopts gets its own version (use prerelease versions such
-as `1.1.0-next.0` between releases) and is packed from a clean commit:
+Versions follow React Native minors (see [versioning](versioning.md)):
+`0.86.x` supports React Native 0.86, the patch number is this package's own
+counter within the line, and a new React Native minor starts a new line. Within a
+line a patch breaks no stable export and lists any experimental change in the
+changelog; see [API stability](api-stability.md). Record changes in
+`CHANGELOG.md`. Every build a consumer adopts gets its own version (use
+prerelease versions such as `0.86.0-rc.2` or `0.86.1-next.0` between releases)
+and is packed from a clean commit:
 
 ```sh
 pnpm release:prepare     # lists blockers; never publishes; refuses a dirty tree
@@ -239,20 +241,27 @@ command commits, tags, pushes or publishes on its own.
 
 Prerelease versions publish under the `next` npm dist-tag; stable versions under
 `latest`, the tag in `publishConfig.tag` and `distTag` in `config/release.json`.
-To release:
+Every version of a line (`0.86.x`) also belongs under that line's dist-tag,
+`rn-0.86`. `npm stage publish` takes one tag, so the workflow stages with the
+first and the owner adds the other after approving the staged version (step 5):
+`pnpm release:check` prints it as `additionalDistTags`. `release:check` also
+fails when the version's minor is not the React Native minor that
+`compatibility/registry.json` reviews, or when that minor has no status ledger.
+A stable version, or any version from 1.0, needs the device evidence of step 3; a
+prerelease of a line does not. To release:
 
 0. For the first stable version, run `pnpm release:stable <version>` from a clean
    checkout. It sets the version, `publishConfig.tag` (`latest`) and the
    `qualified` phase, dates the changelog and replaces the
    `react-native-roku@next` install commands in the docs. For a candidate
-   (`pnpm release:stable 1.0.0-rc.1`) it sets the version and the `qualified`
+   (`pnpm release:stable 0.86.0-rc.1`) it sets the version and the `qualified`
    phase and dates the changelog, but keeps the `next` dist-tag and the install
-   commands; a later candidate (`1.0.0-rc.2`) or the release itself (`1.0.0`)
-   then follows from the prepared candidate. It refuses a dirty tree, a version
-   below 1.0, an older version than the current one and a tree it has already
-   prepared; it does not write device evidence, commit or tag. Review and
-   commit its changes before step 1. A candidate from 1.0 needs the same device
-   evidence as the release.
+   commands; a later candidate (`0.86.0-rc.2`) or the release itself (`0.86.0`)
+   then follows from the prepared candidate. It accepts `0.<minor>.<patch>` only
+   for the React Native minor that `compatibility/registry.json` reviews, and
+   `1.0.0` or later. It refuses a dirty tree, an older version than the current
+   one and a tree it has already prepared; it does not write device evidence,
+   commit or tag. Review and commit its changes before step 1.
 1. Tag the reviewed commit `v<version>` and dispatch `release.yml` on that tag
    with the inputs blank. The job runs `pnpm check` against one packed archive,
    checks its provenance, uploads the tarball and lane evidence as
@@ -263,7 +272,7 @@ To release:
    last lines of each failed lane.
 2. Build the device app from that archive and pass the device checks (the
    navigation journey and the [physical clipping check](qualification.md#physical-roku-clipping)).
-3. For a stable version (1.0 or later), `config/release.json` must have
+3. For a stable version (or any version from 1.0), `config/release.json` must have
    `phase: "qualified"` (committed before the tag; `release:stable` sets it) and
    you write the device evidence from the receipts of step 2, from a clean checkout of the tagged
    commit and with the archive that `release:pack` made from it:
@@ -297,6 +306,11 @@ To release:
 5. Download the staged version in an empty directory, compare its SHA-256 with
    the reviewed tarball, and approve it with `npm stage approve <stage-id>`
    (2FA). See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
+   Then add the line's dist-tag that staging could not set, for example
+   `npm dist-tag add react-native-roku@0.86.0-rc.1 rn-0.86` (the tags are in
+   `additionalDistTags` of `pnpm release:check`). The first version of the 0.86
+   line is followed by `npm deprecate` of the `1.0.0-rc.*` versions, which is
+   the owner's decision, not a script.
 
 The first npm submission needs an approved public GitHub repository matching
 `package.json` and the protected `npm-release` environment. For a new package

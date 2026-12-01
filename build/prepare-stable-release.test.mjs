@@ -39,7 +39,7 @@ function git(root, ...args) {
  */
 function unprepare(root) {
   const manifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-  if (Number.parseInt(manifest.version, 10) >= 1) {
+  if (manifest.version !== "0.3.0-alpha.0") {
     manifest.version = "0.3.0-alpha.0";
     manifest.publishConfig = { ...manifest.publishConfig, tag: "next" };
     writeFileSync(resolve(root, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -56,7 +56,7 @@ function unprepare(root) {
   const changelog = readFileSync(resolve(root, "CHANGELOG.md"), "utf8");
   writeFileSync(
     resolve(root, "CHANGELOG.md"),
-    changelog.replace(/^## \[[1-9]\d*\.\d+\.\d+[^\]]*\] - \d{4}-\d{2}-\d{2}\n\n/gm, ""),
+    changelog.replace(/^## \[(?:[1-9]\d*\.\d+|0\.86)\.\d+[^\]]*\] - \d{4}-\d{2}-\d{2}\n\n/gm, ""),
   );
 }
 
@@ -198,13 +198,18 @@ test("a later stable version only changes what that version needs", () =>
     assert.match(read(root, "CHANGELOG.md"), /## Unreleased\n\n## \[1\.2\.3\] - 2026-12-01\n/);
   }));
 
-test("refuses versions that are not a 1.x release or candidate", () =>
+test("refuses versions that are not a release or candidate of a supported line", () =>
   withRepository((root) => {
     for (const version of ["1.0", "v1.0.0", "1.0.0+build", "1.0.0-", "1.0.0-rc..1", "", "x"])
-      assert.throws(() => prepareStableRelease(root, version), /not a stable version/, version);
-    assert.throws(() => prepareStableRelease(root, undefined), /not a stable version/);
-    for (const version of ["0.3.0", "0.9.9", "0.9.0-rc.1"])
-      assert.throws(() => prepareStableRelease(root, version), /1\.0\.0 or later/, version);
+      assert.throws(() => prepareStableRelease(root, version), /not a release version/, version);
+    assert.throws(() => prepareStableRelease(root, undefined), /not a release version/);
+    // 0.<minor> versions are named for a React Native minor, and only the reviewed one is a line.
+    for (const version of ["0.3.0", "0.9.9", "0.9.0-rc.1", "0.87.0-rc.1"])
+      assert.throws(
+        () => prepareStableRelease(root, version),
+        /is for React Native 0\.\d+, but compatibility\/registry\.json reviews React Native 0\.86/,
+        version,
+      );
     assert.equal(git(root, "status", "--porcelain"), "");
   }));
 
@@ -297,7 +302,7 @@ test("the command line prints what changed and the next steps, or one error line
       spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" });
     const refused = run("1.0");
     assert.equal(refused.status, 1);
-    assert.match(refused.stderr, /^Error: .*not a stable version/);
+    assert.match(refused.stderr, /^Error: .*not a release version/);
     assert.equal(run().status, 1);
     assert.match(run("--help").stdout, /Usage: pnpm release:stable <version>/);
 
@@ -394,4 +399,19 @@ test("a later candidate may follow an earlier one; an older one may not", () =>
     assert.throws(() => prepareStableRelease(root, "1.0.0-rc.1"), /looks prepared/);
     assert.throws(() => prepareStableRelease(root, "1.1.0-rc.1"), /looks prepared/);
     assert.equal(prepareStableRelease(root, "1.0.0-rc.2", { today }).version, "1.0.0-rc.2");
+  }));
+
+test("prepares a candidate of the React Native line under next and names the line's tag", () =>
+  withRepository((root) => {
+    const result = prepareStableRelease(root, "0.86.0-rc.1", { today });
+    assert.equal(result.distTag, "next");
+    assert.deepEqual(result.additionalDistTags, ["rn-0.86"]);
+    assert.equal(json(root, "package.json").version, "0.86.0-rc.1");
+    assert.equal(json(root, "package.json").publishConfig.tag, "next");
+    assert.equal(json(root, template).dependencies["react-native-roku"], "0.86.0-rc.1");
+    assert.match(read(root, "CHANGELOG.md"), /## \[0\.86\.0-rc\.1\] - 2026-12-01/);
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "Prepare 0.86.0-rc.1");
+    // The next candidate and the release of the same line follow it.
+    assert.equal(prepareStableRelease(root, "0.86.0-rc.2", { today }).version, "0.86.0-rc.2");
   }));

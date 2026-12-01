@@ -1,10 +1,11 @@
 // Prepare the working tree for a stable release, or a release candidate of one, in
 // one step.
 //
-//   pnpm release:stable 1.0.0-rc.1   # a candidate: publishes under next
-//   pnpm release:stable 1.0.0        # the release, or the promotion of its candidate
+//   pnpm release:stable 0.86.0-rc.1  # a candidate of a React Native line: publishes under next
+//   pnpm release:stable 0.86.0       # the release, or the promotion of its candidate
 //
-// For a version from 1.0.0 this edits package.json, config/release.json,
+// For a version of the React Native line that compatibility/registry.json reviews
+// (0.86.x), or from 1.0.0, this edits package.json, config/release.json,
 // CHANGELOG.md and the starter template's dependency
 // (examples/hello-roku/package.template.json); a version without a prerelease
 // suffix also edits README.md,
@@ -14,17 +15,24 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { RokuUserError } from "../build/errors.mjs";
-import { readGitState } from "../build/release.mjs";
+import {
+  readGitState,
+  releaseDistTags,
+  releaseLine,
+  reviewedReactNativeLine,
+} from "../build/release.mjs";
 
 const usage = `Usage: pnpm release:stable <version>
 
-  <version>   MAJOR.MINOR.PATCH, 1.0.0 or later, or a prerelease of it such as 1.0.0-rc.1
+  <version>   0.<React Native minor>.PATCH of the line compatibility/registry.json reviews,
+              such as 0.86.0, or 1.0.0 or later, or a prerelease of one such as 0.86.0-rc.1
 
 Sets the version and the qualified release phase and dates the changelog. A
 release also sets the latest dist-tag and replaces the react-native-roku@next
 install commands in the docs; a prerelease keeps the next dist-tag and the
-commands. Running it for the release after its prerelease (1.0.0-rc.1, then
-1.0.0) promotes the prepared candidate. Run it from a clean checkout. It does
+commands. Running it for the release after its prerelease (0.86.0-rc.1, then
+0.86.0) promotes the prepared candidate. The line's own dist-tag (rn-0.86) is
+added by the owner after the staged version is approved; release:check lists it. Run it from a clean checkout. It does
 not write device evidence, commit or tag.`;
 
 /** Docs whose install commands name the `next` tag until a stable version exists. */
@@ -89,10 +97,21 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
     !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/.test(version)
   )
     fail(
-      `"${version ?? ""}" is not a stable version. Use MAJOR.MINOR.PATCH, for example 1.0.0, or a candidate of it such as 1.0.0-rc.1.`,
+      `"${version ?? ""}" is not a release version. Use MAJOR.MINOR.PATCH, for example 0.86.0, or a candidate of it such as 0.86.0-rc.1.`,
     );
   const prerelease = version.includes("-");
-  if (core(version)[0] < 1) fail(`A stable release is 1.0.0 or later; ${version} is below 1.0.`);
+  const rnLine = releaseLine(version);
+  if (rnLine) {
+    // Versions below 1.0 are named for the React Native minor they support.
+    const reviewed = reviewedReactNativeLine(root);
+    if (rnLine !== reviewed)
+      fail(
+        `${version} is for React Native ${rnLine}, but compatibility/registry.json reviews React Native ${reviewed ?? "none"}. Use a ${reviewed ?? "0.<minor>"}.x version, or 1.0.0 or later.`,
+      );
+  } else if (core(version)[0] < 1)
+    fail(
+      `${version} is not a version of a React Native line (0.<minor>.<patch>) or 1.0.0 or later.`,
+    );
   if (!git.head) fail("Run this inside a git checkout with at least one commit.");
   if (!git.clean)
     fail(
@@ -113,12 +132,12 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
   const manifest = JSON.parse(manifestText),
     policy = JSON.parse(policyText);
 
-  // A prepared candidate of the same MAJOR.MINOR.PATCH (1.0.0-rc.1) may be
+  // A prepared candidate of the same MAJOR.MINOR.PATCH (0.86.0-rc.1) may be
   // followed by the next candidate or promoted to the release.
   const promotion =
     manifest.version.includes("-") &&
     compareCore(core(version), core(manifest.version)) === 0 &&
-    Number.parseInt(manifest.version, 10) >= 1;
+    (releaseLine(manifest.version) !== null || Number.parseInt(manifest.version, 10) >= 1);
   if (policy.phase === "qualified" && !promotion)
     fail('config/release.json already has phase "qualified"; this release looks prepared.');
   if (changelog.includes(`## [${version}]`))
@@ -208,6 +227,7 @@ export function prepareStableRelease(root, version, { git = readGitState(root), 
   return {
     version,
     distTag,
+    additionalDistTags: releaseDistTags(version, policy).slice(1),
     date,
     previousVersion: manifest.version,
     changed: [...edits.keys()],
@@ -242,6 +262,12 @@ function main() {
     console.log(
       "Not changed: compatibility/registry.json (module device records are written after the release with pnpm release:device-record), the device evidence, git.",
     );
+    if (result.additionalDistTags.length)
+      console.log(
+        `Also needed after the staged version is approved (owner, npm 2FA): ${result.additionalDistTags
+          .map((tag) => `npm dist-tag add react-native-roku@${result.version} ${tag}`)
+          .join("; ")}`,
+      );
     console.log(
       `\nNext:\n  1. Review the diff (git diff), then commit it.\n  2. Build the release archive, run the device checks on it and write the evidence:\n     pnpm release:pack, then pnpm release:device-evidence (see docs/maintenance.md#versions-and-releases)\n  3. git tag v${result.version} on the reviewed commit, then pnpm release:check.\n  4. Run release.yml on the tag with the clipping receipt and the device evidence.`,
     );

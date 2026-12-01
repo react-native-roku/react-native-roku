@@ -1,7 +1,12 @@
 # Versioning (draft)
 
-Status: decided by the owner on November 30, 2026; not yet implemented. No
-release tooling has changed and `package.json` still says `1.0.0-rc.N`.
+Status: decided by the owner on November 30, 2026, and implemented for the
+first version, `0.86.0-rc.1`. The release tooling accepts `0.<minor>.<patch>`
+versions of the React Native line `compatibility/registry.json` reviews, derives
+each version's `rn-0.<minor>` dist-tag (`pnpm release:check` lists it), and
+requires device evidence for stable versions. The table under "What must change
+in the release tooling" says what each item was; items marked done below are in
+the tree, the rest are still to do.
 
 ## Owner decisions
 
@@ -88,7 +93,14 @@ props and members once they are classified.
 
 ## What must change in the release tooling
 
-Nothing here is done; each item is a file that assumes `1.x`.
+Done for `0.86.0-rc.1`: `package.json` and the starter templates, `build/release.mjs`
+(line check, `rn-<line>` dist-tag, device evidence for stable versions),
+`scripts/prepare-stable-release.mjs`, `config/release.json` policy text, their
+tests, this document, `docs/maintenance.md`, `docs/api-stability.md` and the
+README. Still to do: `docs/stable-release.md` (written for the 1.0 candidates),
+`docs/upgrading.md` and the `@rn-0.86` install commands once a stable version
+exists, and the separate `react-native` and tvOS fork versions in
+`compatibility/registry.json`. The table below was written before the change.
 
 | Where                                                                                                    | Assumption today                                                                                                                                                    | Change                                                                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

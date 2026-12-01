@@ -21,6 +21,8 @@ import {
   packBlockers,
   readGitState,
   releaseDistTag,
+  releaseDistTags,
+  releaseLine,
   removeProvenance,
   verifyArchive,
   writeProvenance,
@@ -211,10 +213,26 @@ test("prereleases publish under next and other versions under the policy tag", (
   assert.equal(manifest.publishConfig.tag, releaseDistTag(manifest.version, policy));
 });
 
+test("a version of a React Native line also belongs under the line's tag", () => {
+  assert.equal(releaseLine("0.86.0-rc.1"), "0.86");
+  assert.equal(releaseLine("0.86.3"), "0.86");
+  assert.equal(releaseLine("1.0.0-rc.5"), null);
+  assert.equal(releaseLine("0.860.1"), "0.860");
+  assert.deepEqual(releaseDistTags("0.86.0-rc.1", policy), ["next", "rn-0.86"]);
+  assert.deepEqual(releaseDistTags("0.86.0", policy), [policy.distTag, "rn-0.86"]);
+  assert.deepEqual(releaseDistTags("1.0.0-rc.5", policy), ["next"]);
+  // npm refuses a dist-tag that is a version range, so the tag is never the bare line.
+  assert.match(releaseDistTags("0.88.1", policy)[1], /^rn-/);
+  assert.equal(manifest.publishConfig.tag, "next");
+});
+
 test("release readiness blocks unlicensed, untagged, dirty and mislabelled packages", () => {
-  // A version before 1.0, so the device evidence a stable version needs
-  // (device-evidence.test.mjs) is not among the blockers this test lists.
-  const version = "0.9.0-next.0",
+  // A prerelease of the line the registry reviews, so the device evidence a
+  // stable version needs (device-evidence.test.mjs) is not among the blockers.
+  const reviewedLine = JSON.parse(readFileSync(resolve(packageRoot, "compatibility/registry.json")))
+    .modules["react-native"].version.split(".", 2)
+    .join(".");
+  const version = `${reviewedLine}.0-next.0`,
     tag = `v${version}`;
   const root = repository(version);
   try {
@@ -225,6 +243,7 @@ test("release readiness blocks unlicensed, untagged, dirty and mislabelled packa
     assert.equal(untagged.publishPerformed, false);
     assert.equal(untagged.sourceCommit, head);
     assert.equal(untagged.distTag, releaseDistTag(version, policy));
+    assert.deepEqual(untagged.additionalDistTags, [`rn-${reviewedLine}`]);
     assert.deepEqual(untagged.blockers, [`Release must use tag ${tag} at the source commit`]);
     git(root, "tag", tag);
     assert.equal(ready().ready, true);
@@ -272,6 +291,35 @@ test("release readiness blocks unlicensed, untagged, dirty and mislabelled packa
     assert.ok(inspectPublicApi(root).failures.some((value) => value.includes("unreviewed")));
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a version below 1.0 must be for the React Native line the registry reviews", () => {
+  const wrong = repository("0.9.0-next.0");
+  try {
+    const head = git(wrong, "rev-parse", "HEAD");
+    const result = inspectRelease(wrong, {
+      git: { head, clean: true, changes: [], tags: ["v0.9.0-next.0"] },
+    });
+    assert.ok(
+      result.blockers.some((value) =>
+        /is for React Native 0\.9, but .* reviews React Native 0\.86/.test(value),
+      ),
+    );
+  } finally {
+    rmSync(wrong, { recursive: true, force: true });
+  }
+  // A stable version of the line needs device evidence, as 1.x versions did.
+  const stable = repository("0.86.0");
+  try {
+    const head = git(stable, "rev-parse", "HEAD");
+    const result = inspectRelease(stable, {
+      git: { head, clean: true, changes: [], tags: ["v0.86.0"] },
+    });
+    assert.ok(result.blockers.some((value) => value.startsWith("Stable release requires")));
+    assert.deepEqual(result.additionalDistTags, ["rn-0.86"]);
+  } finally {
+    rmSync(stable, { recursive: true, force: true });
   }
 });
 

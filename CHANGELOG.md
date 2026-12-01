@@ -2,6 +2,122 @@
 
 ## Unreleased
 
+## [0.86.0-rc.1] - 2026-11-30
+
+### Versioning
+
+Versions now follow React Native minors: `0.86.x` supports React Native 0.86
+(and react-native-tvos 0.86), and each React Native minor gets its own release
+line. The patch number is react-native-roku's own counter within the line.
+`0.86.0-rc.1` publishes under the npm dist-tags `next` and `rn-0.86`; an
+application that wants to stay on React Native 0.86 depends on `~0.86.0`. This
+version replaces `1.0.0-rc.5`, the last published candidate: no `1.0.0-rc.6` to
+`1.0.0-rc.9` was ever published, and the `1.0.0-rc.*` versions will be
+deprecated once this one is published. See [versioning](docs/versioning.md).
+
+Everything since 1.0.0-rc.5 is below. No device run was made for this version
+unless a line says so.
+
+### Added
+
+- Failure policy (Rule 1). A React Native app that uses something a Roku cannot
+  do now gets the closest reasonable behavior and one development warning per
+  kind instead of an exception; production builds are silent. See
+  [failure policy](docs/failure-policy.md), which lists every error code and
+  whether it still throws, and [roadmap](docs/roadmap.md).
+- A generated inventory of React Native's public surface per minor
+  (`compatibility/react-native/<minor>/surface.json`), a status ledger for every
+  export, prop and member (`status.json`), `pnpm compat:diff` between two minors
+  and a gap report. `pnpm check:rn-surface` (part of `check:fast`) fails on an
+  unclassified export; `--strict` will also fail on props and members. See
+  `docs/rn-surface.md`. The package ships the ledger of its own React Native
+  line (`compatibility/react-native/0.86/status.json`) and no longer the rest of
+  `compatibility/`.
+- Every export of React Native 0.86 resolves in `react-native-roku/react-native`.
+  New adapters: `unstable_batchedUpdates`, `useAnimatedValueXY`,
+  `useAnimatedColor` with `Animated.Color` (timing and spring), `TVTextScrollView`
+  (D-pad paging, host-tested), `EventEmitter`, `NativeAppEventEmitter`,
+  `UTFSequence`, `ReactNativeVersion`, `RootTagContext`, `DeviceInfo`,
+  `VirtualizedSectionList`. Accepted no-ops: `LayoutAnimation`, `RefreshControl`
+  (and the `refreshControl`, `refreshing` and `onRefresh` props of `ScrollView`,
+  `FlatList` and `SectionList`), `experimental_LayoutConformance`, `DevMenu`,
+  `DevSettings`, `Systrace`. Android, iOS and internal APIs import without error
+  and, when used, do what React Native does on a platform without them and warn
+  once (see Changed).
+- `react-native-roku audit [app-root] [--paths=...] [--json] [--strict[=unclassified]]`
+  reads an app's source and reports the React Native and adapted-library APIs it
+  uses (imports, members such as `Animated.Color`, literal JSX props, spreads and
+  one-level local barrel re-exports) with their status on a Roku: limits that
+  apply to what is used, what to use instead for unsupported APIs, and what is
+  not classified yet. See "Will my app work?" in the getting started guide.
+- The README opens with a generated status line and a "What works on a Roku"
+  block (core API counts, props classified, every adapted library with its
+  device-record status), and `docs/compatibility-matrix.md` lists every export
+  and library with limits, alternatives, tests and device evidence. `pnpm
+compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
+  fails when they are stale.
+- Private React Native imports that popular libraries make
+  (`react-native/Libraries/Utilities/codegenNativeComponent`,
+  `codegenNativeCommands`, `Libraries/ReactNative/requireNativeComponent`,
+  `Libraries/Image/resolveAssetSource`, `Libraries/StyleSheet/processColor` and
+  `flattenStyle`, `Libraries/Utilities/Platform`, `ViewNativeComponent` and
+  `TextNativeComponent`) resolve to the public adapters in both the esbuild and
+  Metro builds instead of failing the build.
+- Roku acts as an Android-flavoured TV when an app or library has nothing
+  Roku-specific, so existing React Native code builds and runs unchanged (see
+  "How Roku resolves platform code" in the compatibility contract).
+  `Platform.select` falls back from `roku`, `native` and `default` to `android`,
+  then `ios`, with one development warning naming the keys. A module with no
+  `.roku`, `.native` or plain file uses its `.android` file, then `.ios`, in
+  esbuild and Metro builds and inside `node_modules`, with one build warning per
+  package; `"platformFallback"` in `roku.config.json` turns it off or sets the
+  order, and esbuild now also uses `.native` files when no plain file exists.
+  `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
+  warning stub for a native module Roku lacks instead of throwing, so a library
+  that asks for it at import time loads; `TurboModuleRegistry.get` still
+  returns `null`. Expo's `requireNativeModule` still throws.
+- Expo Router file-based routes. An app with an `app` (or `src/app`, or the
+  `"routes"` folder in `roku.config.json`) and no `src/App.tsx` builds with its
+  route files and layouts unchanged: `Stack`, `Tabs`, `Slot`, `Stack.Screen`,
+  `Tabs.Screen`, `Link`, `Redirect`, `ExpoRoot`, `useFocusEffect`,
+  `useIsFocused`, `useNavigation` and the hooks that were already there work in
+  place of throwing `C09_ROUTER_SURFACE`. The build lists the route files
+  (preferring `.roku`, `.tv` and `.native` variants) and generates the root in
+  place of Expo Router's `require.context` entry. A stack keeps the screens a
+  push covers mounted and hidden, and Back on the remote pops it and returns
+  focus to the control that had it; tabs keep every tab that was shown, with a
+  focusable tab bar. `"entry": "expo-router/entry"` selects the routes
+  explicitly. `examples/router-stack` is a complete app. Host tests, an esbuild
+  build and a Metro build of the example; not run on a device. See
+  [Expo Router](docs/compatibility.md#expo-router).
+- In an Expo Router build, `useIsFocused`, `useNavigation`, `useFocusEffect`,
+  `useRoute` and `useNavigationState` that the app's own files import from
+  `@react-navigation/native` answer from the router, and the rest of the
+  package stays the real library; plain React Navigation apps are unchanged.
+- Host tests for `@react-navigation/bottom-tabs` (and a stack inside a tab) on
+  the `react-native-screens` adapter, which now also accepts the `shouldFreeze`
+  and `hasTwoStates` props the library passes.
+- Experimental render-thread focus. With `"focusEngine": true` in
+  `roku.config.json` (or `focusEngine: true` and `components.FocusRouter` in
+  `createRokuHost`), the host receives the remote through the new native
+  component `RNRFocusRouter` in place of the SDK `KeyHandler`. JavaScript
+  publishes the directional targets of the focused card and the cards near it,
+  computed with the rules a key press uses, and the component moves focus and
+  writes the early presentation the moment a key arrives, so focus keeps up
+  while JavaScript is busy. Keys it has no target for, and keys JavaScript is
+  still deciding, go to JavaScript as before. Not yet run on a device.
+- Experimental `tvFocusPresentation.presence` (type `TVFocusPresence`): Views
+  that are always laid out and whose opacity or visibility follows a
+  Pressable's focus, written in the same transaction as the focus move with the
+  values the application names.
+- Experimental `tvFocusScrollPlan` on `ScrollView` and `FlatList` (type
+  `TVFocusScrollTarget`): the application returns the content offset it wants
+  when a descendant gains focus, and the focus engine writes each planned
+  container's translation in the same transaction as the focus move, for rows
+  inside pages too. The `ScrollView` applies the same plan when JavaScript
+  follows the move, so its state and committed layout end up where the render
+  thread put it.
+
 ### Changed
 
 - Unsupported cosmetic features no longer throw; they do the closest reasonable
@@ -43,116 +159,6 @@
   status ledger and registry move these from unsupported to partial or no-op.
   `Networking.sendRequest`, `usePressability` and two internal virtual-list
   APIs still throw.
-
-### Added
-
-- `react-native-roku audit [app-root] [--paths=...] [--json] [--strict[=unclassified]]`
-  reads an app's source and reports the React Native and adapted-library APIs
-  it uses (imports, members such as `Animated.Color`, literal JSX props,
-  spreads and one-level local barrel re-exports) with their status on a Roku:
-  limits that apply to what is used, what to use instead for unsupported APIs,
-  and what is not classified yet. See "Will my app work?" in the getting
-  started guide.
-- The README opens with a generated status line and a "What works on a Roku"
-  block (core API counts, props classified, every adapted library with its
-  device-record status), and `docs/compatibility-matrix.md` lists every export
-  and library with limits, alternatives, tests and device evidence. `pnpm
-compat:docs` writes them and `pnpm check:compat-readme` (part of
-  `check:fast`) fails when they are stale. Unsupported exports in the status
-  ledger now carry an `alternative`.
-- Private React Native imports that popular libraries make
-  (`react-native/Libraries/Utilities/codegenNativeComponent`,
-  `codegenNativeCommands`, `Libraries/ReactNative/requireNativeComponent`,
-  `Libraries/Image/resolveAssetSource`, `Libraries/StyleSheet/processColor` and
-  `flattenStyle`, `Libraries/Utilities/Platform`, `ViewNativeComponent` and
-  `TextNativeComponent`) now resolve to the public adapters in both the esbuild
-  and Metro builds instead of failing the build.
-- `docs/failure-policy.md` (the audit of every error code) and
-  `docs/roadmap.md`.
-
-- A generated inventory of React Native's public surface per minor
-  (`compatibility/react-native/<minor>/surface.json`), a status ledger for
-  every export, prop and member (`status.json`), `pnpm compat:diff` between two
-  minors and a gap report. `pnpm check:rn-surface` (part of `check:fast`)
-  reports counts by status; `--strict` will fail on unclassified items. See
-  `docs/rn-surface.md`. A draft of RN-matched versioning is in
-  `docs/versioning.md`; nothing in the release tooling has changed.
-- Every export of React Native 0.86 now resolves in `react-native-roku/react-native`.
-  New adapters: `unstable_batchedUpdates`, `useAnimatedValueXY`,
-  `useAnimatedColor` with `Animated.Color` (timing and spring), `TVTextScrollView`
-  (D-pad paging, host-tested), `EventEmitter`, `NativeAppEventEmitter`,
-  `UTFSequence`, `ReactNativeVersion`, `RootTagContext`, `DeviceInfo`,
-  `VirtualizedSectionList`. Accepted no-ops: `LayoutAnimation`, `RefreshControl`
-  (and the `refreshControl`, `refreshing` and `onRefresh` props of `ScrollView`,
-  `FlatList` and `SectionList`), `experimental_LayoutConformance`, `DevMenu`,
-  `DevSettings`, `Systrace`. Android, iOS and internal APIs (`PermissionsAndroid`,
-  `ToastAndroid`, `ActionSheetIOS`, `DrawerLayoutAndroid`, `ProgressBarAndroid`,
-  `TouchableNativeFeedback`, `InputAccessoryView`, `PushNotificationIOS`,
-  `Settings`, `Clipboard`, `Networking`, `Touchable`, `usePressability` and the
-  `unstable_` virtual-collection APIs) import without error and throw the new code
-  `C32_PLATFORM_API` when used. `pnpm check:rn-surface` now fails on an
-  unclassified export. The package ships the status ledger of its own React
-  Native line (`compatibility/react-native/0.86/status.json`) and no longer the
-  rest of `compatibility/`.
-- Roku acts as an Android-flavoured TV when an app or library has nothing
-  Roku-specific, so existing React Native code builds and runs unchanged
-  (see "How Roku resolves platform code" in the compatibility contract).
-  `Platform.select` falls back from `roku`, `native` and `default` to `android`,
-  then `ios`, with one development warning naming the keys. A module with no
-  `.roku`, `.native` or plain file uses its `.android` file, then `.ios`, in
-  esbuild and Metro builds and inside `node_modules`, with one build warning per
-  package; `"platformFallback"` in `roku.config.json` turns it off or sets the
-  order, and esbuild now also uses `.native` files when no plain file exists.
-  `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
-  warning stub for a native module Roku lacks instead of throwing, so a library
-  that asks for it at import time loads; `TurboModuleRegistry.get` still returns
-  `null`.
-- Expo Router file-based routes. An app with an `app` (or `src/app`, or the
-  `"routes"` folder in `roku.config.json`) and no `src/App.tsx` builds with its
-  route files and layouts unchanged: `Stack`, `Tabs`, `Slot`, `Stack.Screen`,
-  `Tabs.Screen`, `Link`, `Redirect`, `ExpoRoot`, `useFocusEffect`,
-  `useIsFocused`, `useNavigation` and the hooks that were already there now
-  work in place of throwing `C09_ROUTER_SURFACE`. The build lists the route
-  files (preferring `.roku`, `.tv` and `.native` variants) and generates the
-  root in place of Expo Router's `require.context` entry. A stack keeps the
-  screens a push covers mounted and hidden, and Back on the remote pops it
-  and returns focus to the control that had it; tabs keep every tab that was
-  shown, with a focusable tab bar. `"entry": "expo-router/entry"` selects the
-  routes explicitly. `examples/router-stack` is a complete app. Host tests, an
-  esbuild build and a Metro build of the example; not run on a device. See
-  [Expo Router](docs/compatibility.md#expo-router).
-- In an Expo Router build, `useIsFocused`, `useNavigation`, `useFocusEffect`,
-  `useRoute` and `useNavigationState` that the app's own files import from
-  `@react-navigation/native` answer from the router, and the rest of the package
-  stays the real library; plain React Navigation apps are unchanged.
-- Host tests for `@react-navigation/bottom-tabs` (and a stack inside a tab) on
-  the `react-native-screens` adapter, which now also accepts the `shouldFreeze`
-  and `hasTwoStates` props the library passes.
-
-- Experimental render-thread focus. With `"focusEngine": true` in
-  `roku.config.json` (or `focusEngine: true` and `components.FocusRouter` in
-  `createRokuHost`), the host receives the remote through the new native
-  component `RNRFocusRouter` in place of the SDK `KeyHandler`. JavaScript
-  publishes the directional targets of the focused card and the cards near it,
-  computed with the rules a key press uses, and the component moves focus and
-  writes the early presentation the moment a key arrives, so focus keeps up
-  while JavaScript is busy. Keys it has no target for, and keys JavaScript is
-  still deciding, go to JavaScript as before. Not yet run on a device.
-- Experimental `tvFocusPresentation.presence` (type `TVFocusPresence`): Views
-  that are always laid out and whose opacity or visibility follows a
-  Pressable's focus, written in the same transaction as the focus move with the
-  values the application names.
-
-- Experimental `tvFocusScrollPlan` on `ScrollView` and `FlatList` (type
-  `TVFocusScrollTarget`): the application returns the content offset it wants
-  when a descendant gains focus, and the focus engine writes each planned
-  container's translation in the same transaction as the focus move, for rows
-  inside pages too. The `ScrollView` applies the same plan when JavaScript
-  follows the move, so its state and committed layout end up where the render
-  thread put it.
-
-### Changed
-
 - Rebuilds skip work whose inputs did not change. The Roku SDK's per-file
   Babel compilation, Metro's transformed modules and `lowerBlockScoping` read
   and write content-addressed caches in the project's
@@ -162,6 +168,12 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of
   an edit to the package no longer discards every cached module.
   `auditCompatibility` accepts an optional `cache` for per-file findings. A
   build with caches produces the same files as one without.
+- Versioning moves to React Native-matched versions (see Versioning above). The
+  release tooling accepts `0.<React Native minor>.<patch>` versions: a
+  prerelease publishes under `next`, and `pnpm release:check` also lists the
+  line's `rn-0.<minor>` dist-tag, which the owner adds with `npm dist-tag add`
+  after approving the staged version. `pnpm release:stable` checks that the
+  version's minor is the React Native minor in `compatibility/registry.json`.
 
 ### Fixed
 
@@ -175,7 +187,6 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of
   control the request focuses. A control with `hasTVPreferredFocus` asks for
   focus when it mounts and is focused when its commit is applied, not after
   every later commit as well.
-
 - A `display: "none"` subtree is hidden like a covered native screen: it stays
   mounted and costs nothing. Hiding it writes only its root's `visible`; its
   descendants keep their native nodes, fields and text bitmaps, and are not
@@ -216,7 +227,6 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of
   stays in its own space. The focus engine's render-thread scroll writes the
   nested masks inside a moving row in the same transaction as the row, and
   JavaScript restores them with the row when it limits that scroll.
-
 - The focus router no longer leaves the app without a remote: when the focused
   node's subtree is replaced (a render error view, its Reload) or focus falls
   to the Scene, it takes focus back, unless a dialog (the keyboard) has it, and
@@ -256,6 +266,13 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of
   released rc.5 archive, passed all 26 checks on a Roku Ultra, so 26 modules
   in `compatibility/registry.json` point at
   `compatibility/device-records/1.0.0-rc.5.json`, NetInfo among them.
+- `examples/tv-reference`, a realistic offline app, and a device lab on it
+  (`pnpm lab:dev`, `pnpm lab:device`, `scripts/lab`, `scripts/lib/deviceSession.mjs`)
+  with the loops written up in `docs/dev-loop.md`.
+- `docs/roku-certification.md`, an audit of Roku's channel certification
+  criteria against what rnr does for an app, and `scripts/certify-check.mjs
+CHANNEL.zip`, a static check of a built channel ZIP (manifest, images, package
+  size, a few strings in the code) that names the criterion behind each finding.
 
 ## [1.0.0-rc.5] - 2026-11-30
 

@@ -1,5 +1,11 @@
 # Stable release checklist
 
+> Versioning changed on November 30, 2026: the next candidate is `0.86.0-rc.1`
+> (see [versioning](versioning.md) and [maintenance](maintenance.md#versions-and-releases)),
+> and the `1.0.0-rc.*` versions below will be deprecated once it is published.
+> The evidence rules on this page still apply to the 0.86 line; the version
+> numbers, tags and branch names below are those of the 1.0 candidates.
+
 This page records the evidence for the first stable release candidate,
 1.0.0-rc.1, and what stands between it and publication, as of
 November 29, 2026. The version was the owner's decision. Pushes, the release
