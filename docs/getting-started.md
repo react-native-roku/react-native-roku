@@ -1214,6 +1214,8 @@ width/height. The current logical-pixel host targets scale 1. Custom builds may
 set `imageAssets.scale` explicitly; this is build-time selection, not adaptive
 device-density switching.
 
+Set `maxImageDimension` in `roku.config.json` to a positive integer to limit the longest stored edge in pixels. Both bundlers preserve the aspect ratio and the original logical layout size. Smaller images keep their original dimensions.
+
 Static PNG/JPEG/WebP data URI literals retain their exact authored values,
 including schema-validated strings and JSX attributes. A generated registration
 maps them to packaged images at the image adapter. Comments and URI-prefix

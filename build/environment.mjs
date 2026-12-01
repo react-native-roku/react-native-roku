@@ -49,6 +49,18 @@ export function acceptsVersion(range, version) {
     patch >= floor[2] && (operator === "~" || floor[0] > 0 || floor[1] > 0 || patch === floor[2])
   );
 }
+/** Compare the React actually resolved by the app with the renderer's reviewed peer range. */
+export function appReactWarning(root) {
+  let installed;
+  try {
+    installed = installedPackage(root, "react").version;
+  } catch {
+    // Normal dependency resolution reports a missing React package.
+    return null;
+  }
+  if (acceptsVersion(peerRanges.react, installed)) return null;
+  return `This app resolves React ${installed}. The Roku renderer uses react-reconciler ${toolchain.packages["react-reconciler"]} with React ${peerRanges.react}. Align React before relying on renderer behavior.`;
+}
 export function supportedNode(version = process.versions.node) {
   const parts = version.replace(/^v/, "").split(".").map(Number);
   const floor = toolchain.node.minimum.split(".").map(Number);

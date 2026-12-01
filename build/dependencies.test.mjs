@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { acceptsVersion, toolchain } from "./environment.mjs";
+import { acceptsVersion, appReactWarning, toolchain } from "./environment.mjs";
 import { packageRoot } from "./index.mjs";
 import { inspectPublicApi } from "./release.mjs";
 
@@ -82,4 +82,21 @@ test("cohort checks reject unanchored peers and untested development versions", 
       value.dependencies["react-reconciler"] = "0.34.0";
     }).some((failure) => failure.includes("cohort")),
   );
+});
+
+test("build warnings use the React installed by each app and accept reviewed patches", () => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-react-version-"));
+  try {
+    assert.equal(appReactWarning(root), null);
+    const directory = resolve(root, "node_modules/react");
+    mkdirSync(directory, { recursive: true });
+    const set = (version) =>
+      writeFileSync(resolve(directory, "package.json"), JSON.stringify({ name: "react", version }));
+    set("19.2.12");
+    assert.equal(appReactWarning(root), null);
+    set("19.3.0");
+    assert.match(appReactWarning(root), /React 19\.3\.0.*react-reconciler 0\.33\.0.*~19\.2\.8/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

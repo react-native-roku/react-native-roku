@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { build } from "esbuild";
 import { buildRokuReactModules, buildRokuMetroModules } from "./frontend.mjs";
 import {
+  appReactWarning,
   doctorEnvironment,
   rokuBuildProfile,
   installedPackage,
@@ -713,6 +714,7 @@ export async function prepareRokuProject(
       2,
     ) + "\n",
   );
+  const reactWarning = appReactWarning(root);
   return {
     config,
     directory: outputDirectory,
@@ -723,6 +725,7 @@ export async function prepareRokuProject(
     imageAssets: Object.fromEntries(imageAssets),
     imageDirectory,
     warnings: [
+      ...(reactWarning ? [reactWarning] : []),
       ...frontendWarnings,
       ...findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
       ...fontRequestWarnings(imageMetafile, root, config.fonts),
