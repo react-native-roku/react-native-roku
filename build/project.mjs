@@ -15,6 +15,7 @@ import {
   toolchain,
 } from "./environment.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
+import { validateDotenvImports } from "./envConfig.mjs";
 import {
   explainNativeBuildFailure,
   findNativeLibraries,
@@ -95,6 +96,7 @@ export const rokuConfigKeys = Object.freeze([
   "entry",
   "entryMode",
   "bundler",
+  "dotenvImports",
   "reactCompiler",
   "launchCompleteBeacon",
   "focusEngine",
@@ -271,6 +273,7 @@ export function readRokuConfig(root = process.cwd()) {
   }
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new RokuUserError(`${path} must contain a JSON object.`);
+  validateDotenvImports(value.dotenvImports);
   const options = runtimeBuildOptions({
     ...environmentPerformanceOptions(),
     ...value,

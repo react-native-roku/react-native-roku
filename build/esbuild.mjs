@@ -21,7 +21,13 @@ import {
 } from "./index.mjs";
 import { prepareIntlDataModules } from "./intl.mjs";
 import { resolvePrivateImport } from "./privateImports.mjs";
-import { envConfigPath, envConfigSource, envConfigSpecifier } from "./envConfig.mjs";
+import {
+  appDotenvImports,
+  dotenvImportsSource,
+  envConfigPath,
+  envConfigSource,
+  envConfigSpecifier,
+} from "./envConfig.mjs";
 import {
   nativewindLeaf,
   prepareNativewindInterop,
@@ -59,6 +65,7 @@ const compilerRuntime = fileURLToPath(
 export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNavigation } = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  const dotenvNames = appDotenvImports(root);
   const fileOrder = appPlatformFileOrder(root);
   const videoEntry = installedVideoEntry(root);
   const spatialLab = hasSpatialLab(root);
@@ -174,6 +181,14 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         loader: "js",
         contents: prepareFirebaseNativeModules(readFileSync(args.path, "utf8")),
       }));
+      if (dotenvNames.length && !ownModules.has("@env")) {
+        builder.onResolve({ filter: /^@env$/ }, () => ({ path: "@env", namespace: "roku-dotenv" }));
+        builder.onLoad({ filter: /.*/, namespace: "roku-dotenv" }, () => ({
+          loader: "js",
+          contents: dotenvImportsSource(root, dotenvNames),
+          watchFiles: [envConfigPath(root)],
+        }));
+      }
       // react-native-config reads the app's env file at build time.
       builder.onResolve({ filter: /^react-native-config$/ }, () => ({
         path: envConfigSpecifier,

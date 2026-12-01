@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 import { build } from "esbuild";
 import { envConfigSource, parseEnvFile, writeEnvConfigModule } from "./envConfig.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
+import { validateDotenvImports } from "./envConfig.mjs";
+import { withRoku } from "./metro.cjs";
 
 function project(t, files) {
   const root = mkdtempSync(resolve(tmpdir(), "roku-env-config-"));
@@ -81,4 +83,59 @@ test("gives an empty configuration without an env file, and a file for Metro", (
   const path = writeEnvConfigModule(root, {});
   assert.equal(path, resolve(root, ".roku/env/react-native-config.js"));
   assert.match(readFileSync(path, "utf8"), /export default Config;/);
+});
+
+test("both frontends export only the app's declared public @env names", async (t) => {
+  const root = project(t, {
+    "package.json": '{"name":"app","type":"module"}',
+    "roku.config.json": JSON.stringify({ name: "App", dotenvImports: ["API_BASE", "MISSING"] }),
+    ".env": "API_BASE=public-value\nUNRELATED=ignored-value\n",
+    "entry.js": 'export {API_BASE, MISSING} from "@env";',
+  });
+  const result = await build({
+    absWorkingDir: root,
+    entryPoints: ["entry.js"],
+    bundle: true,
+    write: false,
+    format: "esm",
+    plugins: [rokuPlugin({ root })],
+  });
+  const compiled = result.outputFiles[0].text;
+  assert.doesNotMatch(compiled, /ignored-value/);
+  const exports = await import(
+    "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
+  );
+  assert.equal(exports.API_BASE, "public-value");
+  assert.equal(exports.MISSING, undefined);
+  const fallback = () => ({ type: "sourceFile", filePath: "original" });
+  const context = { resolveRequest: fallback, originModulePath: resolve(root, "entry.js") };
+  const { resolver } = withRoku({ projectRoot: root });
+  const metro = resolver.resolveRequest(context, "@env", "roku");
+  assert.equal(metro.filePath, resolve(root, ".roku/env/named-dotenv.js"));
+  assert.doesNotMatch(readFileSync(metro.filePath, "utf8"), /ignored-value/);
+  const module = await import(metro.filePath);
+  assert.equal(module.API_BASE, "public-value");
+  assert.equal(module.MISSING, undefined);
+  assert.equal(resolver.resolveRequest(context, "@env", "ios").filePath, "original");
+  writeFileSync(resolve(root, "roku.config.json"), '{"name":"App"}');
+  assert.equal(
+    withRoku({ projectRoot: root }).resolver.resolveRequest(context, "@env", "roku").filePath,
+    "original",
+  );
+  await assert.rejects(
+    build({
+      absWorkingDir: root,
+      entryPoints: ["entry.js"],
+      bundle: true,
+      write: false,
+      logLevel: "silent",
+      plugins: [rokuPlugin({ root })],
+    }),
+    /Could not resolve "@env"/,
+  );
+});
+
+test("dotenv imports reject duplicate names and JavaScript source in a name", () => {
+  for (const value of ["A", [1], ["A", "A"], ["A; export default 1"], ["A-B"]])
+    assert.throws(() => validateDotenvImports(value), /distinct environment variable names/);
 });

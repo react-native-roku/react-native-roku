@@ -2,5 +2,6 @@
   "name": "FreePlay",
   "displayName": "FreePlay",
   "entry": "App.tsx",
+  "dotenvImports": ["API_BASE"],
   "labFocus": "native"
 }

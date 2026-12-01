@@ -917,6 +917,11 @@ What differs:
   your channel's `getVersion()` and `getBuildNumber()` from `roku.config.json`,
   and `getUniqueId()`, Roku's ID for this device and channel. What a TV does not
   have (battery, carrier, memory) answers `-1`, `false` or `"unknown"`.
+- Apps that import named public values from `@env` can list those names in
+  `roku.config.json`, for example `"dotenvImports": ["API_BASE"]`. Both Roku
+  frontends export those names from the app's `.env` file or the file selected by
+  `ENVFILE`. A missing value is `undefined`. Treat every listed value as public
+  because the app ships it in the channel.
 - `import Config from "react-native-config"` gives the values in your app's
   `.env` (or the file `ENVFILE` names when you build), read at build time as
   the library does on other platforms. The values are in the built channel, so
