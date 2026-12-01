@@ -50,13 +50,19 @@ it("prepares only the changed label and keeps geometry, paint, fonts and text cu
     await render("Card 2", 0.6);
     expect(calls()).toBe(1);
     expect(title().opacity).toBe(0.6);
+    // Metrics and fonts that change without a render are found by a native refresh; a render
+    // that changes nothing is no commit at all.
     height = 14;
     prepare.mockClear();
     await render("Card 2", 0.6);
+    expect(calls()).toBe(0);
+    root.refreshNative();
+    await root.whenCommitted();
     expect(calls()).toBe(25);
     expect(title().lineSpacing).toBe(2);
     font = scene.create("font");
-    await render("Card 2", 0.6);
+    root.refreshNative();
+    await root.whenCommitted();
     expect(title().font).toBe(font);
     await render("a much longer title", 1, 30, "red");
     expect(title().width).toBe(30);

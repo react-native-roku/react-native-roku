@@ -62,8 +62,12 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
   let titleRevision = false;
   // Each row has 2 views, and each of its 4 cards has a Pressable, an Image and
   // a label: 14 Yoga nodes per newly mounted row.
+  // Every render paints each view a little differently. Rows that were left as they are would
+  // be kept, and the retained inputs of a kept row have no children to solve a fresh tree with.
+  let tick = 0;
   const render = async (phase: string, createdRows: number, createdFrame = 0) => {
     observed.length = 0;
+    const opacity = 1 - ++tick / 1000;
     root.render(
       h(
         View,
@@ -77,11 +81,15 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
           ...rows.map((row) =>
             h(
               View,
-              { key: row, nativeID: `row-${row}` },
+              { key: row, nativeID: `row-${row}`, style: { opacity } },
               h(
                 View,
                 {
-                  style: { flexDirection: "row", ...(orderBaseline && { alignItems: "baseline" }) },
+                  style: {
+                    flexDirection: "row",
+                    opacity,
+                    ...(orderBaseline && { alignItems: "baseline" }),
+                  },
                 },
                 ...[0, 1, 2, 3].map((column) =>
                   h(
@@ -95,6 +103,7 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
                         padding: 4,
                         marginRight: 4,
                         marginBottom: 3,
+                        opacity,
                         backgroundColor: row % 2 ? "#1267aa" : "#233344",
                       },
                     },

@@ -112,6 +112,14 @@ export function sameLayout(
     return false;
   if (previous === next) return true;
   if (!previous || !next) return false;
+  // The style the node holds now is what a layout reads: if it was mutated since it was
+  // accepted, the new one has to equal that as well as the copy.
+  if (
+    (previous.style !== next.style && !sameValue(previous.style, next.style)) ||
+    (previous.radiusStyle !== next.radiusStyle &&
+      !sameValue(previous.radiusStyle, next.radiusStyle))
+  )
+    return false;
   const keys = Object.keys(previous);
   if (keys.length !== Object.keys(next).length) return false;
   for (const key of keys) {

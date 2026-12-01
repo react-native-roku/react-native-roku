@@ -50,6 +50,8 @@ export interface SceneRootOptions {
   /** Layout owns line fields; the reconciler owns their native lifetime. */
   inlineTextLines?(node: SceneTreeElement): readonly SceneFields[];
   afterCommit?(tree: readonly SceneTreeElement[]): void;
+  /** A React commit changed nothing in the tree, so there was nothing to write. */
+  afterIdleCommit?(): void;
 }
 
 type PreparedFields = ReadonlyMap<SceneTreeElement, SceneFields>;
@@ -147,6 +149,8 @@ interface RootState extends Parent {
   commit(reactCommit?: boolean, changes?: SceneChanges, structure?: SceneStructure): void;
   /** Whether no native error is waiting to be cleared by the next commit. */
   settled(): boolean;
+  /** A commit that changed nothing: there is nothing to lay out or write. */
+  idle(): void;
   error: Error | null;
   errorGeneration: number;
   errorKind: "native" | "react" | null;
@@ -1087,8 +1091,10 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
       changes.nodes.size === 0 &&
       changes.edited.size === 0 &&
       root.settled()
-    )
+    ) {
+      root.idle();
       return;
+    }
     root.commit(
       true,
       changes?.structural === false ? changes.nodes : undefined,
@@ -1280,6 +1286,7 @@ export function createPreparedSceneRoot(
     generation: 0,
     pending: Promise.resolve(),
     settled: () => !state.error && state.errorKind === null,
+    idle: () => options.afterIdleCommit?.(),
     commit(reactCommit = false, changes, structure) {
       const generation = ++state.generation;
       const followsApplied = committedGeneration === generation - 1;

@@ -224,6 +224,13 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     inlineTextLines: (node) => inlineLines.get(node) ?? [],
     prepareFields: (tree, reactCommit, changes, unapplied, structure) =>
       prepareFields(tree, reactCommit, changes, unapplied, structure),
+    afterIdleCommit() {
+      // Components read their latest props when the router asks, so a render that changed
+      // no node can still change what the focus table answers.
+      void Promise.resolve().then(() => {
+        if (!lifetime.retired) focus.renderSettled();
+      });
+    },
     afterCommit(tree) {
       // The idle layouts below were planned from the previous commit.
       focus.cancelPrefetch();
