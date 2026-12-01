@@ -125,6 +125,22 @@
       },
       "stack": "Expo TV with react-tv-space-navigation, bilingual reciter cards and audio.",
       "why": "Exercises application-managed remote focus, RTL navigation and an offline startup."
+    },
+    {
+      "id": "freeplay",
+      "name": "FreePlay",
+      "url": "https://github.com/ChurchApps/FreePlay",
+      "commit": "f4e66d47dc66aaef9c7cee4132d59dfbeba5dc63",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "install": {
+        "tool": "yarn",
+        "version": "4.15.0",
+        "args": ["install", "--immutable", "--mode=skip-build"]
+      },
+      "stack": "Expo TV and React Navigation with native remote focus and local media downloads.",
+      "why": "The initial catalog exposes stable, focus-specific test IDs on the original TV controls."
     }
   ]
 }

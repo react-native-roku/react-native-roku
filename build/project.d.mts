@@ -22,6 +22,8 @@ export interface RokuProjectConfig {
   version?: string;
   entryMode?: "component" | "registry" | "mount";
   bundler?: "esbuild" | "metro";
+  /** Public names available to import from @env, read from the app's dotenv file. */
+  dotenvImports?: string[];
   /**
    * Run the React Compiler over the app's own source in esbuild builds.
    * Defaults to true; set false to opt out. Metro apps use their Babel config.

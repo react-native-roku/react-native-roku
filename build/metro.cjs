@@ -7,8 +7,13 @@ const { hasSpatialLab, spatialLabEntry } = require("./labSpatialNavigation.mjs")
 const { appPlatformFileOrder, resolveRokuRelative } = require("./resolution.mjs");
 const { nativewindLeaf } = require("./nativewind.mjs");
 const { reactNavigationLeaf } = require("./reactNavigation.mjs");
-const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
 const { reactResolver } = require("./rendererReact.mjs");
+const {
+  appDotenvImports,
+  envConfigSpecifier,
+  writeDotenvImportsModule,
+  writeEnvConfigModule,
+} = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
 const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
@@ -33,6 +38,9 @@ exports.withRoku = function withRoku(
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   const resolveReact = reactResolver(root);
+  const dotenvNames = appDotenvImports(root);
+  // Metro's initial file map must contain generated modules before resolution starts.
+  const dotenvModule = dotenvNames.length ? writeDotenvImportsModule(root, dotenvNames) : undefined;
   const fileOrder = appPlatformFileOrder(root);
   const videoEntry = installedVideoEntry(root);
   const spatialLab = hasSpatialLab(root);
@@ -81,6 +89,8 @@ exports.withRoku = function withRoku(
             return { type: "sourceFile", filePath: routerNavigation };
           if (name === envConfigSpecifier)
             return { type: "sourceFile", filePath: writeEnvConfigModule(root) };
+          if (name === "@env" && dotenvModule)
+            return { type: "sourceFile", filePath: writeDotenvImportsModule(root, dotenvNames) };
           if (name === "react" || name.startsWith("react/"))
             return {
               type: "sourceFile",

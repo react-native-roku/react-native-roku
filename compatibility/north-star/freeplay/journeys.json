@@ -1,0 +1,21 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "provider-card-to-sidebar": {
+      "description": "From the SignPresenter provider card, move to Lessons.church. Press Left to open the app's sidebar and focus Settings.",
+      "start": "providers-card-signpresenter-focused",
+      "startTimeoutMs": 30000,
+      "steps": [
+        {
+          "key": "Right",
+          "expect": "providers-card-lessonschurch-focused"
+        },
+        {
+          "key": "Left",
+          "from": "providers-card-lessonschurch-focused",
+          "expect": "nav-item-settings"
+        }
+      ]
+    }
+  }
+}
