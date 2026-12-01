@@ -28,5 +28,9 @@ export { ErrorBoundary, ExpoRoot, Slot, Stack, Tabs } from "./navigators";
 export { DarkTheme, DefaultTheme, ThemeProvider, useTheme } from "./expoRouterTheme";
 export type { Theme } from "./expoRouterTheme";
 export { useRoute } from "./reactNavigationFacade";
-export { useRoutePath, useScrollToTop } from "./expoRouterReactNavigation";
+export {
+  useNavigationContainerRef,
+  useRoutePath,
+  useScrollToTop,
+} from "./expoRouterReactNavigation";
 export { Badge, Icon, Label, VectorIcon } from "./expoRouterNativeTabs";

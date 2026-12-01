@@ -50,6 +50,10 @@ function createRouter(resolve: () => RouterLike) {
   });
 }
 export const router = createRouter(required);
+/** The store of the router provider that is mounted now, if one is. */
+export function activeStore(): RouterLike | undefined {
+  return registrations[registrations.length - 1]?.store;
+}
 export function RokuRouterProvider({
   store,
   children,

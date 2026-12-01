@@ -110,6 +110,74 @@ it("route files read the route, the theme and the path through expo-router/react
   expect(app.errors).toEqual([]);
 });
 
+it("useNavigationContainerRef reports the root state and current route, and fires state when a screen opens", async () => {
+  const seen: Array<{ ready: boolean; route?: string; names?: readonly string[] }> = [];
+  let states = 0;
+  let ref: ReturnType<typeof rn.useNavigationContainerRef> | undefined;
+  const Home = () => {
+    ref = main.useNavigationContainerRef();
+    const again = main.useNavigationContainerRef();
+    seen.push({ ready: again.isReady(), route: again.getCurrentRoute()?.name });
+    return createElement(
+      View,
+      {},
+      button("open", { onPress: () => ref?.navigate("/detail") }),
+      button("close", { onPress: () => ref?.goBack() }),
+    );
+  };
+  const app = await open({
+    "./_layout.tsx": { default: () => createElement(Stack) },
+    "./index.tsx": { default: Home },
+    "./detail.tsx": { default: page(button("detail-here")) },
+  });
+  expect(ref).toBeDefined();
+  expect(ref?.isReady()).toBe(true);
+  expect(seen[0]).toEqual({ ready: true, route: "index" });
+  const before = ref?.getRootState();
+  expect(before?.routes.map((route) => route.name)).toEqual(["index"]);
+  // Reading twice gives the same object until the navigator changes.
+  expect(ref?.getRootState()).toBe(before);
+  const stop = ref?.addListener("state", () => {
+    states++;
+  });
+  await app.press("open");
+  expect(app.focusable("detail-here")).toBe(true);
+  expect(states).toBeGreaterThan(0);
+  expect(ref?.getRootState()).not.toBe(before);
+  expect(ref?.getCurrentRoute()?.name).toBe("detail");
+  expect(ref?.canGoBack()).toBe(true);
+  stop?.();
+  const after = states;
+  await app.back();
+  expect(states).toBe(after);
+  // Events other than "state" never fire and can still be removed.
+  ref?.addListener("options", () => undefined)();
+  expect(app.errors).toEqual([]);
+});
+
+it("a container ref made outside a component does nothing before routes are mounted", () => {
+  const ref = rn.createNavigationContainerRef();
+  expect(ref.isReady()).toBe(false);
+  expect(ref.getRootState()).toBeUndefined();
+  expect(ref.getCurrentRoute()).toBeUndefined();
+  expect(ref.canGoBack()).toBe(false);
+  expect(() => ref.navigate("/x")).not.toThrow();
+  expect(ref.addListener("state", () => undefined)()).toBeUndefined();
+});
+
+it("useHeaderHeight is 0 because no native header is drawn", async () => {
+  const heights: number[] = [];
+  const Page = () => {
+    heights.push(rn.useHeaderHeight());
+    return createElement(View, {});
+  };
+  await open({
+    "./_layout.tsx": { default: () => createElement(Stack) },
+    "./index.tsx": { default: Page },
+  });
+  expect(heights[0]).toBe(0);
+});
+
 it("a theme falls back to the light default outside any provider", () => {
   expect(rn.DefaultTheme.colors.primary).toBe("rgb(0, 122, 255)");
 });

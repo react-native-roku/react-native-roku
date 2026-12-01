@@ -4,7 +4,7 @@
 // library (themes, `NavigationContainer`, the actions) is still the real one. Plain
 // React Navigation apps never see this file.
 import { useContext, useMemo, useRef, useSyncExternalStore } from "react";
-import { NavigationStore, type NavRoute, type NavState } from "./NavigationStore";
+import { NavigationStore, type NavRoute, type NavState, type RouterLike } from "./NavigationStore";
 import { ScreenContext, useStore } from "./routerContext";
 
 export { useFocusEffect, useIsFocused, useNavigation } from "./routerContext";
@@ -81,4 +81,29 @@ export function useNavigationState<T>(selector: (state: FacadeState) => T): T {
   return selector(
     state ?? { key: "", type: "stack", stale: false, index: 0, routeNames: [], routes: [] },
   );
+}
+
+const routes = new WeakMap<NavRoute, FacadeRoute>();
+const facadeRoute = (route: NavRoute): FacadeRoute => {
+  let found = routes.get(route);
+  if (!found) {
+    found = { key: route.key, name: route.node.name, params: route.params };
+    routes.set(route, found);
+  }
+  return found;
+};
+/** The state of the root navigator in React Navigation's shape. It is the same object
+ * until the root navigator changes, so callers can compare two reads by identity.
+ * Only a file-based router has one. */
+export function readRootState(store: RouterLike): FacadeState | undefined {
+  if (!(store instanceof NavigationStore)) return undefined;
+  const state = store.getNavigatorState(store.rootKey);
+  return state ? describe(store, store.rootKey, state) : undefined;
+}
+/** The deepest route that is in front, as `getCurrentRoute` of a container reports it. */
+export function readCurrentRoute(store: RouterLike): FacadeRoute | undefined {
+  if (!(store instanceof NavigationStore)) return undefined;
+  const path = store.focusedPath();
+  const leaf = path[path.length - 1];
+  return leaf ? facadeRoute(leaf) : undefined;
 }

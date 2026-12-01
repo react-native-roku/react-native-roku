@@ -4,7 +4,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { NativeSystemState } from "./NativeSystemState";
 import { AccessibilityInfo, Appearance, AppState } from "./environment";
 import { createNativeRoot } from "./createNativeRoot";
-import { SafeAreaProvider, SafeAreaView, useSafeAreaFrame } from "./safeArea";
+import { SafeAreaListener, SafeAreaProvider, SafeAreaView, useSafeAreaFrame } from "./safeArea";
 import { View } from "./primitives";
 
 const text = {
@@ -70,6 +70,42 @@ describe("host system facts and safe-area geometry", () => {
     expect(system.listenerCount).toBe(0);
     system.publish({ appState: "active" });
     expect(events).toHaveLength(7);
+  });
+
+  it("SafeAreaListener reports the insets and frame after it mounts, and again when they change", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+    const reports: unknown[] = [];
+    const draw = (top: number) =>
+      createElement(
+        SafeAreaProvider,
+        {
+          initialMetrics: {
+            insets: { top, right: 0, bottom: 0, left: 0 },
+            frame: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        },
+        createElement(
+          SafeAreaListener,
+          { onChange: (metrics: unknown) => reports.push(metrics) },
+          createElement(View, { style: { width: 20, height: 10 } }),
+        ),
+      );
+    root.render(draw(12));
+    await root.whenCommitted();
+    expect(reports).toEqual([
+      {
+        insets: { top: 12, right: 0, bottom: 0, left: 0 },
+        frame: { x: 0, y: 0, width: 800, height: 600 },
+      },
+    ]);
+    root.render(draw(12));
+    await root.whenCommitted();
+    expect(reports).toHaveLength(1);
+    root.render(draw(20));
+    await root.whenCommitted();
+    expect(reports).toHaveLength(2);
+    expect((reports[1] as { insets: { top: number } }).insets.top).toBe(20);
   });
 
   it("adds only selected safe-area edges to existing padding and keeps decoration bounds independent", async () => {

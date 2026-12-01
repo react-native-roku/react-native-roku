@@ -408,6 +408,34 @@ export const Image = Object.assign(ImageComponent, {
     if (headers && Object.keys(headers).length) ignoredHeaders();
     return answerSize(loadSize(url), url, success, failure);
   },
+  /** `Image.loadAsync` of expo-image: loads the image on the device and answers with a source
+   * that holds its size (a reference to a decoded image on other platforms). Passing the
+   * answer back as `source` draws the same image. It rejects when the source has no URI or
+   * when no screen is mounted yet. */
+  async loadAsync(
+    source: ImageSourcePropType | undefined,
+    _options?: unknown,
+  ): Promise<{
+    readonly uri: string;
+    readonly width: number;
+    readonly height: number;
+    readonly scale: number;
+    readonly mediaType: null;
+    readonly isAnimated: false;
+  }> {
+    const chosen = pick(source);
+    if (chosen == null || typeof chosen.uri !== "string")
+      throw new RokuHostError("C08_IMAGE_ASSET", "Image.loadAsync needs a source with a URI");
+    const { width, height } = await loadSize(chosen.uri);
+    return {
+      uri: chosen.uri,
+      width,
+      height,
+      scale: chosen.scale ?? 1,
+      mediaType: null,
+      isAnimated: false,
+    };
+  },
   /** True when every image loaded on the device; false when one failed or no screen is mounted. */
   prefetch,
   prefetchWithMetadata: (url: string, _queryRootName?: string, _rootTag?: number) => prefetch(url),
