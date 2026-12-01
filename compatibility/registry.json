@@ -533,6 +533,53 @@
       "scope": "SvgXml, SvgUri, SvgCss, SvgCssUri, LocalSvg and WithLocalSvg draw an empty view of the given size with one development warning each; an SVG document that arrives as text or a file at run time is not rasterized."
     }
   },
+  "nativeLibrarySupport": {
+    "@sentry/react-native": {
+      "source": "src/services/sentryCrash.ts",
+      "supported": "The SDK sends JavaScript events through its fetch transport.",
+      "limitations": "Native crash capture is unavailable. nativeCrash emits a development warning."
+    },
+    "expo-audio": {
+      "source": "src/services/expoAudioPlayer.ts",
+      "supported": "ExpoAudio plays audio and playlists through Roku media nodes.",
+      "limitations": "Microphone recording, audio sampling and variable-speed playback are unavailable."
+    },
+    "expo-av": {
+      "source": "src/services/expoAVSound.ts",
+      "supported": "ExponentAV plays Sound and Video through Roku media nodes.",
+      "limitations": "Audio recording and input selection are unavailable."
+    },
+    "expo-blur": {
+      "source": "src/services/expoBlurView.ts",
+      "supported": "BlurView renders the Expo web fallback tint and its children.",
+      "limitations": "Backdrop blur is unavailable."
+    },
+    "expo-file-system": {
+      "source": "src/services/expoFileAccess.ts",
+      "supported": "The Roku file task reads package files and reads and writes cache and temporary files asynchronously.",
+      "limitations": "A persistent documents directory and arbitrary device paths are unavailable."
+    },
+    "expo-updates": {
+      "source": "src/services/expoUpdatesNative.ts",
+      "supported": "ExpoUpdates returns the SDK's disabled, no-update result.",
+      "limitations": "Roku channel updates cannot be installed through Expo."
+    },
+    "react-native-iap": {
+      "source": "src/services/rokuIap.ts",
+      "supported": "The Roku package entry reads catalog and purchase receipts from a guarded ChannelStore fake server.",
+      "limitations": "Live purchases are unavailable."
+    },
+    "react-native-purchases": {
+      "source": "src/services/purchasesModule.ts",
+      "supported": "RNPurchases maps the guarded ChannelStore test catalog and receipts to offerings and entitlements.",
+      "limitations": "Live billing and RevenueCat account synchronization are unavailable."
+    },
+    "react-native-track-player": {
+      "source": "src/media/trackPlayerModule.ts",
+      "supported": "TrackPlayerModule plays and advances a queue using Roku audio observations.",
+      "limitations": "Background playback services and lock-screen controls are unavailable."
+    }
+  },
   "modules": {
     "react-native": {
       "adapter": "react-native-roku/react-native",
@@ -1381,7 +1428,7 @@
           "status": "partial"
         },
         "NativeModules": {
-          "members": ["RokuCapabilities"],
+          "members": ["RNPurchases", "RokuCapabilities", "TrackPlayerModule"],
           "props": [],
           "openProps": false,
           "status": "partial"

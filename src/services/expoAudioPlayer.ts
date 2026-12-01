@@ -11,7 +11,8 @@ export function decoderLoaded(value: AudioSnapshot) {
     value.state !== "error" &&
     !value.errorCode &&
     !value.errorMessage &&
-    (value.state === "playing" ||
+    (value.ready === true ||
+      value.state === "playing" ||
       value.state === "paused" ||
       value.state === "finished" ||
       value.duration !== undefined)

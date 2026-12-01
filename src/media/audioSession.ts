@@ -4,6 +4,8 @@ export type AudioState =
   "none" | "buffering" | "playing" | "paused" | "stopped" | "finished" | "error";
 export interface AudioSnapshot {
   readonly state: AudioState;
+  /** Native SoundEffect loadStatus can report ready before playback starts. */
+  readonly ready?: boolean;
   readonly position?: number;
   readonly duration?: number;
   /** Decoder-reported format, independent of the requested stream container. */

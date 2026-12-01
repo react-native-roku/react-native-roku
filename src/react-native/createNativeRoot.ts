@@ -216,6 +216,15 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     videoCommand(id, fields) {
       mediaCommand("video", id, fields);
     },
+    soundEffectCommand(id, field) {
+      const ref = committed.placements.get(id)?.handle.nativeRef;
+      if (lifetime.retired || !ref || ref.type !== "soundEffect")
+        throw new RokuHostError("C31_AUDIO_RETIRED", "The SoundEffect surface is not mounted");
+      port.batch(() => {
+        if ("control" in field) port.set(ref, "control", field.control);
+        else port.set(ref, "volume", field.volume);
+      });
+    },
     audioCommand(id, fields) {
       mediaCommand("audio", id, fields);
     },
