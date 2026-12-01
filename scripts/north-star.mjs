@@ -357,7 +357,7 @@ export async function main(argv = process.argv.slice(2)) {
             root,
           ]);
           console.log(JSON.stringify({ app: app.id, commit: app.commit, render: result }));
-          if (result.status !== "ok" || result.rejections?.length) failed++;
+          if (result.status !== "ok" || result.rejections > 0) failed++;
         }
         if (name === "build") {
           const result = buildApp(app, root);
@@ -367,6 +367,7 @@ export async function main(argv = process.argv.slice(2)) {
           if (!result.ok) {
             console.log(result.output);
             failed++;
+            break;
           }
         }
       } catch (error) {
