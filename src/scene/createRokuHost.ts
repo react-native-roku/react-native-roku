@@ -274,16 +274,22 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   });
   const onKeyEvent = (event: Readonly<Record<string, unknown>>) => {
     if (disposed) return;
-    keys.handle(
-      String(event.key),
-      event.press === true,
-      (intent) => {
-        const handled = application?.remote(intent) ?? false;
-        if (!handled && intent.key === "back" && intent.phase === "down") requestExit();
-        return handled;
-      },
-      routeOf(event),
-    );
+    // A handler of the app that throws must not escape to the firmware, which prints
+    // the message alone and gives the app no further keys; report it with its stack.
+    try {
+      keys.handle(
+        String(event.key),
+        event.press === true,
+        (intent) => {
+          const handled = application?.remote(intent) ?? false;
+          if (!handled && intent.key === "back" && intent.phase === "down") requestExit();
+          return handled;
+        },
+        routeOf(event),
+      );
+    } catch (error) {
+      report(error, "input");
+    }
   };
   if (router) {
     // The router sends every key through its keyEvent field, as KeyHandler does

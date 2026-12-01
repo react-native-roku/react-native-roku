@@ -385,6 +385,23 @@ it("lifecycle publication resets repeated key phases and completes native acknow
   expect(sdk.completeResume).toHaveBeenCalledOnce();
 });
 
+it("a key handler that throws is reported as an input error with its stack, and later keys still arrive", async () => {
+  const state = boot(Promise.resolve(), { remote: () => true });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const key = sdk.keyHandlers[0].onKeyEvent;
+  state.remote.mockImplementationOnce(() => {
+    throw new TypeError("right operand of 'in' is not an object");
+  });
+  expect(() => key({ key: "right", press: true })).not.toThrow();
+  expect(state.error).toHaveBeenCalledOnce();
+  const [error, phase] = state.error.mock.calls[0];
+  expect(phase).toBe("input");
+  expect(error.message).toBe("right operand of 'in' is not an object");
+  expect(error.stack).toContain("TypeError");
+  key({ key: "right", press: false });
+  expect(state.remote).toHaveBeenCalledTimes(2);
+});
+
 it("handled Back stays in the app, unhandled Back down exits, and retired keys do nothing", async () => {
   const state = boot(Promise.resolve(), { remote: () => true });
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
