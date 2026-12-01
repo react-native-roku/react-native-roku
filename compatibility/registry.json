@@ -568,8 +568,18 @@
           "members": [
             "addEventListener",
             "announceForAccessibility",
+            "announceForAccessibilityWithOptions",
+            "getRecommendedTimeoutMillis",
+            "isAccessibilityServiceEnabled",
+            "isBoldTextEnabled",
+            "isDarkerSystemColorsEnabled",
+            "isGrayscaleEnabled",
+            "isHighTextContrastEnabled",
+            "isInvertColorsEnabled",
             "isReduceMotionEnabled",
+            "isReduceTransparencyEnabled",
             "isScreenReaderEnabled",
+            "prefersCrossFadeTransitions",
             "sendAccessibilityEvent",
             "setAccessibilityFocus"
           ],
@@ -641,6 +651,7 @@
             "onFocusCapture",
             "onLayout",
             "pointerEvents",
+            "ref",
             "role",
             "size",
             "style",
@@ -650,7 +661,7 @@
           "status": "partial"
         },
         "Alert": {
-          "members": ["alert"],
+          "members": ["alert", "prompt"],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -658,8 +669,11 @@
         "Animated": {
           "members": [
             "Color",
+            "Event",
             "FlatList",
             "Image",
+            "Interpolation",
+            "Node",
             "ScrollView",
             "SectionList",
             "Text",
@@ -671,16 +685,20 @@
             "createAnimatedComponent",
             "decay",
             "delay",
+            "diffClamp",
             "divide",
             "event",
+            "forkEvent",
             "loop",
+            "modulo",
             "multiply",
             "parallel",
             "sequence",
             "spring",
             "stagger",
             "subtract",
-            "timing"
+            "timing",
+            "unforkEvent"
           ],
           "props": [],
           "openProps": false,
@@ -693,13 +711,34 @@
           "status": "partial"
         },
         "AppRegistry": {
-          "members": ["getAppKeys", "getRunnable", "registerComponent", "unregisterComponent"],
+          "members": [
+            "cancelHeadlessTask",
+            "getAppKeys",
+            "getRegistry",
+            "getRunnable",
+            "getSectionKeys",
+            "getSections",
+            "registerCancellableHeadlessTask",
+            "registerComponent",
+            "registerConfig",
+            "registerHeadlessTask",
+            "registerRunnable",
+            "registerSection",
+            "runApplication",
+            "setComponentProviderInstrumentationHook",
+            "setRootViewStyleProvider",
+            "setSurfaceProps",
+            "setWrapperComponentProvider",
+            "startHeadlessTask",
+            "unmountApplicationComponentAtRootTag",
+            "unregisterComponent"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "AppState": {
-          "members": ["addEventListener", "currentState"],
+          "members": ["addEventListener", "currentState", "isAvailable"],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -798,7 +837,7 @@
           "limitations": "No-op. No developer menu on a Roku; addMenuItem, onFastRefresh and reload do nothing and no menu handler runs."
         },
         "Dimensions": {
-          "members": ["addEventListener", "get"],
+          "members": ["addEventListener", "get", "set"],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -939,8 +978,12 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onMomentumScrollBegin",
+            "onMomentumScrollEnd",
             "onRefresh",
             "onScroll",
+            "onScrollBeginDrag",
+            "onScrollEndDrag",
             "onScrollToIndexFailed",
             "onStartReached",
             "onStartReachedThreshold",
@@ -1186,7 +1229,14 @@
           "limitations": "No-op. Draws nothing and warns once with C32_PLATFORM_API; Roku shows its own keyboard dialog for TextInput."
         },
         "InteractionManager": {
-          "members": ["clearInteractionHandle", "createInteractionHandle", "runAfterInteractions"],
+          "members": [
+            "Events",
+            "addListener",
+            "clearInteractionHandle",
+            "createInteractionHandle",
+            "runAfterInteractions",
+            "setDeadline"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -1287,13 +1337,34 @@
           "limitations": "No-op. Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values."
         },
         "Linking": {
-          "members": ["addEventListener", "canOpenURL", "getInitialURL", "openSettings", "openURL"],
+          "members": [
+            "addEventListener",
+            "addListener",
+            "canOpenURL",
+            "emit",
+            "getInitialURL",
+            "listenerCount",
+            "openSettings",
+            "openURL",
+            "removeAllListeners",
+            "sendIntent"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
         "LogBox": {
-          "members": ["ignoreAllLogs", "ignoreLogs", "install", "uninstall"],
+          "members": [
+            "addConsoleLog",
+            "addException",
+            "addLog",
+            "clearAllLogs",
+            "ignoreAllLogs",
+            "ignoreLogs",
+            "install",
+            "isInstalled",
+            "uninstall"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -1415,7 +1486,13 @@
           "limitations": "check resolves false, request resolves \"denied\" and requestMultiple resolves {}, as React Native does off Android, with one C32_PLATFORM_API warning. The constants are React Native's."
         },
         "PixelRatio": {
-          "members": ["get", "getFontScale", "getPixelSizeForLayoutSize", "roundToNearestPixel"],
+          "members": [
+            "get",
+            "getFontScale",
+            "getPixelSizeForLayoutSize",
+            "roundToNearestPixel",
+            "startDetecting"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -1425,6 +1502,7 @@
             "OS",
             "Version",
             "constants",
+            "isDisableAnimations",
             "isPad",
             "isTV",
             "isTVOS",
@@ -1644,7 +1722,7 @@
           "status": "partial"
         },
         "ScrollView": {
-          "members": [],
+          "members": ["Context"],
           "props": [
             "accessibilityElementsHidden",
             "accessibilityHint",
@@ -1782,8 +1860,12 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onMomentumScrollBegin",
+            "onMomentumScrollEnd",
             "onRefresh",
             "onScroll",
+            "onScrollBeginDrag",
+            "onScrollEndDrag",
             "onScrollToIndexFailed",
             "onStartReached",
             "onStartReachedThreshold",
@@ -1859,7 +1941,8 @@
             "compose",
             "create",
             "flatten",
-            "hairlineWidth"
+            "hairlineWidth",
+            "setStyleAttributePreprocessor"
           ],
           "props": [],
           "openProps": false,
@@ -2479,7 +2562,32 @@
           "limitations": "A focusable ScrollView: while focused, the D-pad scrolls it pageSize points (half the visible length by default) per press along its axis and consumes the key; at either end the key goes to focus. scrollDuration, snapToStart and snapToEnd are accepted and not used. Host-tested only; not run on a device."
         },
         "UIManager": {
-          "members": ["dispatchViewManagerCommand", "getViewManagerConfig"],
+          "members": [
+            "blur",
+            "clearJSResponder",
+            "configureNextLayoutAnimation",
+            "createView",
+            "dispatchViewManagerCommand",
+            "findSubviewIn",
+            "focus",
+            "getConstants",
+            "getConstantsForViewManager",
+            "getDefaultEventTypes",
+            "getViewManagerConfig",
+            "hasViewManagerConfig",
+            "lazilyLoadView",
+            "manageChildren",
+            "measure",
+            "measureInWindow",
+            "measureLayout",
+            "measureLayoutRelativeToParent",
+            "sendAccessibilityEvent",
+            "setChildren",
+            "setJSResponder",
+            "setLayoutAnimationEnabledExperimental",
+            "updateView",
+            "viewIsDescendantOf"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -2722,7 +2830,7 @@
           "limitations": "Removed from React Native in 0.68 (deprecated-react-native-prop-types keeps them). Exported so libraries such as react-native-snap-carousel import; the validators accept every value, with one C32_PLATFORM_API warning."
         },
         "VirtualizedList": {
-          "members": [],
+          "members": ["contextType", "getDerivedStateFromProps"],
           "props": [
             "ItemSeparatorComponent",
             "ListEmptyComponent",
@@ -2793,8 +2901,12 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onMomentumScrollBegin",
+            "onMomentumScrollEnd",
             "onRefresh",
             "onScroll",
+            "onScrollBeginDrag",
+            "onScrollEndDrag",
             "onScrollToIndexFailed",
             "onStartReached",
             "onStartReachedThreshold",
@@ -2890,8 +3002,12 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onMomentumScrollBegin",
+            "onMomentumScrollEnd",
             "onRefresh",
             "onScroll",
+            "onScrollBeginDrag",
+            "onScrollEndDrag",
             "onScrollToIndexFailed",
             "onStartReached",
             "onStartReachedThreshold",
@@ -7839,8 +7955,12 @@
             "onFocusCapture",
             "onLayout",
             "onLoad",
+            "onMomentumScrollBegin",
+            "onMomentumScrollEnd",
             "onRefresh",
             "onScroll",
+            "onScrollBeginDrag",
+            "onScrollEndDrag",
             "onScrollToIndexFailed",
             "onStartReached",
             "onStartReachedThreshold",
@@ -7948,8 +8068,12 @@
             "onFocusCapture",
             "onLayout",
             "onLoad",
+            "onMomentumScrollBegin",
+            "onMomentumScrollEnd",
             "onRefresh",
             "onScroll",
+            "onScrollBeginDrag",
+            "onScrollEndDrag",
             "onScrollToIndexFailed",
             "onStartReached",
             "onStartReachedThreshold",
@@ -8897,8 +9021,12 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onMomentumScrollBegin",
+            "onMomentumScrollEnd",
             "onRefresh",
             "onScroll",
+            "onScrollBeginDrag",
+            "onScrollEndDrag",
             "onScrollToIndexFailed",
             "onStartReached",
             "onStartReachedThreshold",
@@ -9147,7 +9275,7 @@
           "limitations": "Renders its child; touch gestures never fire on a TV remote."
         },
         "ScrollView": {
-          "members": [],
+          "members": ["Context"],
           "props": [
             "accessibilityElementsHidden",
             "accessibilityHint",
