@@ -65,7 +65,7 @@ renderer files match the tarball. For physical-device workloads, see the
 ## Library scan
 
 `pnpm scan:libraries` builds a tiny app for each of about 140 popular React Native
-libraries and records whether it builds for Roku. See [library scan](library-scan.md).
+libraries and records whether it builds for Roku. See [library scan](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/library-scan.md).
 
 ## Compatibility register
 
