@@ -2,7 +2,16 @@ import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
 import type { TextRasterRequest, TextRasterSpec, TextDrawCommand } from "./textRaster.types";
-export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
+/** Preserve an em on either side for glyph overhang beyond the measured advance.
+ * The blur's own inset is added by the bitmap builder. Keep alignment in the
+ * original Yoga box even when the bitmap no longer fills it. */
+export function textRasterFrame(width: number, advance: number, size: number, align: unknown) {
+  const extent = Math.min(width, Math.ceil(Math.max(0, advance) + 2 * size));
+  const spare = width - extent;
+  return { width: extent, offsetX: align === "right" ? spare : align === "center" ? spare / 2 : 0 };
+}
+
+export function textRasterSpec(request: TextRasterRequest, compact = false): TextRasterSpec {
   const { style, layout, metrics } = request,
     spacing = Number(style.letterSpacing ?? 0),
     size = Number(style.fontSize ?? 14);
@@ -30,7 +39,12 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
     );
   const radius = Math.min(32, requestedRadius);
   const inset = Math.ceil(radius * 1.5 + Math.max(Math.abs(sx), Math.abs(sy)) + 2);
-  const logicalWidth = Math.max(1, Math.ceil(request.width) + inset * 2),
+  // Negative tracking can reverse advances and draw outside the measured line.
+  const frame =
+    compact && spacing >= 0
+      ? textRasterFrame(request.width, layout.width, size, style.textAlign)
+      : { width: request.width, offsetX: 0 };
+  const logicalWidth = Math.max(1, Math.ceil(frame.width) + inset * 2),
     logicalHeight = Math.max(1, Math.ceil(request.height) + inset * 2);
   if (logicalWidth > 2048 || logicalHeight > 2048)
     degraded(
@@ -63,9 +77,9 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
     const x =
         inset +
         (align === "center"
-          ? (request.width - width) / 2
+          ? (frame.width - width) / 2
           : align === "right"
-            ? request.width - width
+            ? frame.width - width
             : 0),
       y = inset + index * lineHeight;
     // Tracked runs admit Latin and punctuation and independent rating stars. A
@@ -116,6 +130,7 @@ export function textRasterSpec(request: TextRasterRequest): TextRasterSpec {
   }
   return {
     width: Math.ceil(logicalWidth * scale),
+    ...(frame.offsetX && { offsetX: frame.offsetX }),
     height: Math.ceil(logicalHeight * scale),
     inset,
     scale,

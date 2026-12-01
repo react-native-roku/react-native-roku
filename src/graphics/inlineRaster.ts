@@ -1,10 +1,10 @@
 import type { InlineRasterRequest, TextRasterSpec } from "./textRaster.types";
-import { textRasterSpec } from "./textRasterGeometry";
+import { textRasterSpec, textRasterFrame } from "./textRasterGeometry";
 import { layoutText } from "../layout/textLayout";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 /** Fitting single-line spans use their own fonts on one common bitmap scale. */
-export function inlineRasterSpecs(request: InlineRasterRequest): TextRasterSpec[] {
+export function inlineRasterSpecs(request: InlineRasterRequest, compact = false): TextRasterSpec[] {
   if (!request.runs.length || request.runs.length > 64)
     throw new RokuHostError("C04_INLINE_RUNS", "Mixed text requires 1–64 runs");
   const runs = request.runs.map((run) => ({
@@ -19,16 +19,26 @@ export function inlineRasterSpecs(request: InlineRasterRequest): TextRasterSpec[
   );
   if (Math.fround(total) > Math.fround(request.width))
     throw new RokuHostError("C04_INLINE_WRAP", "Mixed raster text must fit one line");
+  const align = runs[0].style.textAlign;
+  const frame =
+    compact && runs.every((run) => Number(run.style.letterSpacing ?? 0) >= 0)
+      ? textRasterFrame(
+          request.width,
+          total,
+          Math.max(...runs.map((run) => Number(run.style.fontSize ?? 14))),
+          align,
+        )
+      : { width: request.width, offsetX: 0 };
   const specs = runs.map((run) =>
     textRasterSpec({
       ...run,
       style: { ...run.style, textAlign: "left" },
-      width: request.width,
+      width: frame.width,
       height: request.height,
       layout: {
         text: run.text,
         lines: [run.text],
-        width: request.width,
+        width: frame.width,
         height: request.height,
       },
     }),
@@ -47,16 +57,12 @@ export function inlineRasterSpecs(request: InlineRasterRequest): TextRasterSpec[
       "C04_INLINE_RASTER",
       "Mixed tracking requires a common bitmap scale and no shadow",
     );
-  const align = runs[0].style.textAlign;
   let left =
-    align === "center"
-      ? (request.width - total) / 2
-      : align === "right"
-        ? request.width - total
-        : 0;
+    align === "center" ? (frame.width - total) / 2 : align === "right" ? frame.width - total : 0;
   return specs.map((spec, index) => {
     const result = {
       ...spec,
+      ...(frame.offsetX && { offsetX: frame.offsetX }),
       commands: spec.commands.map((command) => ({
         ...command,
         x: command.x + left * spec.scale,

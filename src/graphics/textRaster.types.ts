@@ -12,6 +12,8 @@ export interface TextRasterImage {
   readonly width: number;
   readonly height: number;
   readonly inset: number;
+  /** Logical distance from the layout box origin to the cropped text box. */
+  readonly offsetX?: number;
 }
 export interface TextRasterLease {
   readonly image: TextRasterImage;
@@ -50,6 +52,8 @@ export interface TextRasterSpec {
   readonly width: number;
   readonly height: number;
   readonly inset: number;
+  /** Logical distance from the layout box origin to the cropped text box. */
+  readonly offsetX?: number;
   readonly scale: number;
   readonly fontFamily: string;
   readonly fontSize: number;

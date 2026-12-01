@@ -213,13 +213,14 @@ export function acquireTextRaster(
     native.width = lease.image.width;
     native.height = lease.image.height;
     const translation = native.translation as number[];
-    native.translation = [translation[0] - lease.image.inset, translation[1] - lease.image.inset];
-    if (native.scaleRotateCenter)
-      native.scaleRotateCenter = (native.scaleRotateCenter as number[]).map(
-        (value) => value + lease.image.inset,
-      );
-    if (native.clippingRect)
-      native.clippingRect = [lease.image.inset, lease.image.inset, rect.width, rect.height];
+    const left = lease.image.inset - (lease.image.offsetX ?? 0);
+    const top = lease.image.inset;
+    native.translation = [translation[0] - left, translation[1] - top];
+    if (native.scaleRotateCenter) {
+      const [x, y] = native.scaleRotateCenter as number[];
+      native.scaleRotateCenter = [x + left, y + top];
+    }
+    if (native.clippingRect) native.clippingRect = [left, top, rect.width, rect.height];
   });
 }
 
