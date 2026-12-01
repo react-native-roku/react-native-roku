@@ -557,6 +557,90 @@ answering a sign-in for the person would be wrong. Show the address or a QR code
 for a phone instead, and sign in with a device code flow. The Android Custom Tabs helpers resolve empty, and
 `maybeCompleteAuthSession` fails as it does on Android and iOS.
 
+## Expo modules and native module shims
+
+`expo-modules-core` and the same names from `expo` (Expo SDK 57 and later
+re-export them) resolve to `react-native-roku/expo-modules-core`. The adapter is
+the JavaScript half of Expo's native module system: `CodedError`,
+`UnavailabilityError`, `Platform` (`OS` is `"roku"`), `EventEmitter`, `NativeModule`,
+`SharedObject`, `SharedRef`, `useReleasingSharedObject`, `createPermissionHook`,
+`PermissionStatus`, `uuid` (v4 from the device's secure random bytes, and v5),
+`registerWebModule` and the rest of the package's exports.
+
+Expo's packages are JavaScript around one native module, so each package's own code
+runs against a stand-in for that module. `requireNativeModule(name)` gives the
+module's answer for a platform without the feature, with one `C03_NATIVE_MODULE`
+warning in development:
+
+- availability questions (`isAvailableAsync`, `hasHardwareAsync`, `isEnrolledAsync`)
+  resolve `false`, and permissions resolve `denied` with `canAskAgain: false`;
+- an action whose result the app would act on rejects with `ERR_UNAVAILABLE`: a
+  position (`expo-location`), a push token or a scheduled notification
+  (`expo-notifications`), a recording or a sound (`expo-av`, `expo-audio`), an
+  opened database (`expo-sqlite`) and any write or read of file content
+  (`expo-file-system`). `expo-local-authentication`'s `authenticateAsync` resolves
+  `{ success: false, error: "not_available" }`, never success;
+- nothing can be picked (`expo-image-picker` resolves `canceled`), the orientation
+  is landscape and cannot be locked (`expo-screen-orientation`), and `expo-updates`
+  answers as its web version does: disabled, with no update to fetch;
+- `requireNativeView` draws its children (`expo-blur`'s `BlurView`, the camera
+  view, the Apple button) with one `C03_NATIVE_COMPONENT` warning, like
+  `requireNativeComponent`;
+- `requireOptionalNativeModule` is `null`, so a package's own fallback runs
+  (`expo-apple-authentication`, `expo-file-system/legacy`), except for
+  `expo-haptics`, whose calls resolve and do nothing.
+
+`expo-audio` has real classes (the package patches `AudioPlayer.prototype` as it
+loads) but its player never loads or plays: `isLoaded` and `playing` stay `false`.
+An imperative player cannot own the mounted `SceneGraphAudio` element Roku needs,
+and a made-up playback state would be wrong. `expo-file-system` maps its
+directories to Roku's file systems (`pkg:/` for the bundle, `cachefs:/` for the
+cache) and finds nothing there; Roku has no file bridge a JavaScript package can
+use. `expo/devtools` gives an unconnected client, `expo/internal/install-global`
+defines a lazy global, and two `expo-router/build/global-state` files exist so
+`@sentry/react-native` loads and skips route naming.
+
+## React Native's private imports
+
+Libraries import a few files under `react-native/Libraries/` that React Native does
+not export. The build maps each to a file of this package and fails on any other.
+The mapped paths are `Utilities/codegenNativeComponent`, `Utilities/codegenNativeCommands`,
+`Utilities/binaryToBase64`, `Utilities/PolyfillFunctions`, `Utilities/Platform`,
+`ReactNative/requireNativeComponent`, `NativeComponent/NativeComponentRegistry`,
+`NativeComponent/ViewConfigIgnore`, `vendor/emitter/EventEmitter`, `Core/ExceptionsManager`,
+`Core/Devtools/parseErrorStack`, `Core/Devtools/symbolicateStackTrace`,
+`Core/Devtools/getDevServer`, `BatchedBridge/BatchedBridge`, `Promise`,
+`Image/resolveAssetSource`, `StyleSheet/processColor`, `StyleSheet/flattenStyle`,
+`Components/View/ViewNativeComponent` and `Text/TextNativeComponent`, and
+`react-native/package.json`, which reports the React Native release whose API this
+package follows (`0.86.x`). A native component lookup draws children, an exception
+reaching `ExceptionsManager.handleException` goes to `console.error`, and there is
+no symbolication server or dev server.
+
+## Random values and uuid
+
+`react-native-get-random-values` resolves to `react-native-roku/get-random-values`.
+Importing it installs `crypto.getRandomValues` and `crypto.randomUUID`, which `uuid`
+and `nanoid` call. The bytes are the same ones `expo-crypto` returns: the Roku
+runtime's `crypto.getRandomBytes`, OpenSSL's `RAND_bytes` on the device. No call ever
+uses `Math.random`, and a host that cannot supply the bytes throws, because a repeated
+UUID or a guessable token would make an app act wrongly. A `crypto.getRandomValues`
+the host already has is kept. Like the package, it accepts integer typed arrays of up
+to 65536 bytes.
+
+## Storage through react-native-mmkv
+
+`react-native-mmkv` resolves to `react-native-roku/mmkv`: version 3's `new MMKV()`
+and version 4's `createMMKV()`, with `getString`, `getNumber`, `getBoolean`,
+`getBuffer`, `set`, `remove` (and version 3's `delete`), `contains`, `getAllKeys`,
+`clearAll`, listeners and the hooks (`useMMKV`, `useMMKVString`, `useMMKVNumber`,
+`useMMKVBoolean`, `useMMKVBuffer`, `useMMKVObject`, `useMMKVListener`, `useMMKVKeys`).
+Data is kept in the channel's device registry, read and written synchronously.
+The registry is small (about 32 KB for a channel), so a write it refuses throws
+from `set`; a flush that fails later is reported and the next write throws
+`C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
+An `encryptionKey` is accepted with one warning and `isEncrypted` stays `false`.
+
 ## Expo device, application and localization
 
 `expo-device`, `expo-application` and `expo-localization` read the same device

@@ -43,7 +43,18 @@
       "expo-application": ["./dist/types/services/expoApplication.d.ts"],
       "expo-localization": ["./dist/types/services/expoLocalization.d.ts"],
       "expo": ["./dist/types/services/expoCore.d.ts"],
-      "expo-video": ["./dist/types/media/expoVideo.d.ts"]
+      "expo-video": ["./dist/types/media/expoVideo.d.ts"],
+      "expo-modules-core": ["./dist/types/services/expoModulesCore.d.ts"],
+      "expo-router/build/global-state/getRouteInfoFromState": [
+        "./dist/types/navigation/expoRouterGlobalState.d.ts"
+      ],
+      "expo-router/build/global-state/internalNavigationEvents": [
+        "./dist/types/navigation/expoRouterGlobalState.d.ts"
+      ],
+      "expo/devtools": ["./dist/types/services/expoDevtools.d.ts"],
+      "expo/internal/install-global": ["./dist/types/services/expoInstallGlobal.d.ts"],
+      "react-native-get-random-values": ["./dist/types/services/getRandomValues.d.ts"],
+      "react-native-mmkv": ["./dist/types/services/mmkv.d.ts"]
     }
   }
 }

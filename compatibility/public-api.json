@@ -494,6 +494,42 @@
       "audience": "build",
       "contract": "docs/getting-started.md",
       "summary": "Image asset packaging for custom pipelines."
+    },
+    "./expo-modules-core": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-modules-core and the same names from expo: Expo's errors, events, shared objects and uuid, with native modules answering as on a platform without the feature."
+    },
+    "./expo-devtools": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo/devtools: an unconnected dev tools client."
+    },
+    "./expo-install-global": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo/internal/install-global: defines a lazy global."
+    },
+    "./expo-router-global-state": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for two expo-router/build/global-state files that @sentry/react-native reads."
+    },
+    "./get-random-values": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-get-random-values: importing installs crypto.getRandomValues from the device's secure random bytes."
+    },
+    "./mmkv": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-mmkv, kept in the device registry."
     }
   }
 }

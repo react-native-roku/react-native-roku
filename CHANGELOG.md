@@ -20,6 +20,29 @@ unless a line says so.
 
 ### Added
 
+- Library compatibility for Expo modules and native module shims. An
+  `expo-modules-core` adapter (also the names `expo` re-exports) with
+  `requireNativeModule` giving each Expo module's answer for a platform without
+  the feature instead of throwing, `requireNativeView` drawing children, and the
+  errors, `Platform`, shared objects, permission hooks and `uuid`. The packages
+  `expo-camera`, `expo-location`, `expo-haptics`, `expo-notifications`,
+  `expo-screen-orientation`, `expo-image-picker`, `expo-audio`, `expo-blur`,
+  `expo-local-authentication`, `expo-apple-authentication`, `expo-av`,
+  `expo-file-system`, `expo-updates`, `expo-auth-session` and `expo-sqlite` now
+  build and import, and run their own JavaScript. `expo/devtools` and
+  `expo/internal/install-global` are covered.
+- Private React Native imports: `binaryToBase64`, `NativeComponentRegistry`,
+  `ViewConfigIgnore`, `vendor/emitter/EventEmitter`, `Core/ExceptionsManager`,
+  `Core/Devtools/*`, `BatchedBridge`, `Promise`, `PolyfillFunctions` and
+  `react-native/package.json` (for Firebase, mmkv, slider, notifee, PostHog,
+  Datadog and Sentry).
+- A `react-native-mmkv` adapter over the device registry, and a
+  `react-native-get-random-values` adapter that installs `crypto.getRandomValues`
+  from the device's secure random bytes (`uuid` works). `expo-constants` exports
+  `ExecutionEnvironment`. `react-native-sound` loads.
+- `DeviceStorage.sync`: synchronous reads and writes of the device registry for
+  libraries with a synchronous API.
+
 - Failure policy (Rule 1). A React Native app that uses something a Roku cannot
   do now gets the closest reasonable behavior and one development warning per
   kind instead of an exception; production builds are silent. See

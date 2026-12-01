@@ -1,42 +1,16 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { AppRegistry } from "../application/AppRegistry";
-import { RokuHostError } from "../scene/sceneGraph.types";
+import type { EventSubscription } from "./expoModulesCore";
+
+export * from "./expoModulesCore";
 
 /**
- * The parts of the `expo` package that app code imports on its own:
- * `registerRootComponent`, the event hooks used with `expo-video` and other
- * modules, and a JavaScript `EventEmitter`. Expo's native module system does
- * not exist on Roku: `requireNativeModule` throws.
+ * The `expo` package: everything `expo-modules-core` has (see
+ * `expoModulesCore.ts`), plus `registerRootComponent`, `isRunningInExpoGo` and the
+ * event hooks used with `expo-video` and other modules.
  */
 
 type Listener = (...args: any[]) => void;
-export interface EventSubscription {
-  remove(): void;
-}
-
-/** Expo's event emitter, in JavaScript. */
-export class EventEmitter<Events extends Record<string, Listener> = Record<string, Listener>> {
-  readonly #listeners = new Map<keyof Events, Set<Listener>>();
-  addListener<Name extends keyof Events>(name: Name, listener: Events[Name]): EventSubscription {
-    let set = this.#listeners.get(name);
-    if (!set) this.#listeners.set(name, (set = new Set()));
-    set.add(listener);
-    return { remove: () => this.removeListener(name, listener) };
-  }
-  removeListener<Name extends keyof Events>(name: Name, listener: Events[Name]): void {
-    this.#listeners.get(name)?.delete(listener);
-  }
-  removeAllListeners(name: keyof Events): void {
-    this.#listeners.delete(name);
-  }
-  emit<Name extends keyof Events>(name: Name, ...args: Parameters<Events[Name]>): void {
-    for (const listener of [...(this.#listeners.get(name) ?? [])]) listener(...args);
-  }
-  listenerCount(name: keyof Events): number {
-    return this.#listeners.get(name)?.size ?? 0;
-  }
-}
-
 interface Emitter {
   addListener(name: string, listener: Listener): EventSubscription;
 }
@@ -74,12 +48,3 @@ export function registerRootComponent(component: ComponentType<any>): void {
 }
 
 export const isRunningInExpoGo = (): boolean => false;
-
-/** Expo native modules do not exist on Roku. */
-export function requireNativeModule(name: string): never {
-  throw new RokuHostError(
-    "C03_NATIVE_MODULE",
-    `No Expo native module ${name} is installed in the Roku host`,
-  );
-}
-export const requireOptionalNativeModule = (_name: string): null => null;
