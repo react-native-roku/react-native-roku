@@ -116,6 +116,8 @@
       "types": "./dist/types/animation/worklets.d.ts",
       "default": "./src/animation/worklets.ts"
     },
+    "./reanimated/package.json": "./src/animation/reanimatedPackage.json",
+    "./worklets/package.json": "./src/animation/workletsPackage.json",
     "./image": {
       "types": "./dist/types/react-native/image.d.ts",
       "default": "./src/react-native/image.ts"

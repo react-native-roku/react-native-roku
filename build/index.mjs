@@ -14,8 +14,17 @@ export const adapterModules = Object.freeze(
     ).map(([name, module]) => [name, module.adapter]),
   ),
 );
+/**
+ * Subpaths of an adapted package that hold data and no code. Libraries read the
+ * version in `react-native-reanimated/package.json` to detect Reanimated.
+ */
+export const adapterSubpaths = Object.freeze({
+  "react-native-reanimated/package.json": "react-native-roku/reanimated/package.json",
+  "react-native-worklets/package.json": "react-native-roku/worklets/package.json",
+});
 export function resolveAdapter(specifier) {
-  return adapterModules[specifier] ? require.resolve(adapterModules[specifier]) : null;
+  const adapter = adapterModules[specifier] ?? adapterSubpaths[specifier];
+  return adapter ? require.resolve(adapter) : null;
 }
 /**
  * The adapted package a subpath import belongs to (`react-native-screens` for

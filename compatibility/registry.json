@@ -116,12 +116,16 @@
       "scope": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification."
     },
     "react-native-reanimated-subset": {
-      "tests": ["src/animation/animation.test.ts", "src/animation/easing.test.ts"],
-      "scope": "JavaScript-host animation subset; no native UI worklet thread."
+      "tests": [
+        "src/animation/animation.test.ts",
+        "src/animation/easing.test.ts",
+        "src/animation/reanimatedLibraries.test.ts"
+      ],
+      "scope": "JavaScript-host animation subset; no native UI worklet thread. withSpring, withDecay (clamp stops at the bound; no rubber band), useAnimatedReaction, useAnimatedProps, useAnimatedScrollHandler, interpolateColor and Extrapolation cover what moti, the carousel, bottom sheet and keyboard controller import."
     },
     "react-native-worklets-subset": {
-      "tests": ["src/animation/animation.test.ts"],
-      "scope": "Functions execute on the JavaScript host; not upstream UI-thread worklets."
+      "tests": ["src/animation/animation.test.ts", "src/animation/reanimatedLibraries.test.ts"],
+      "scope": "Functions execute on the JavaScript host; not upstream UI-thread worklets. runOnUI, scheduleOnUI and worklet runtimes run their work one turn later on the one runtime."
     },
     "react-native-safe-area-context-subset": {
       "tests": ["src/react-native/systemAndInsets.test.ts"],
@@ -3059,7 +3063,25 @@
           "openProps": false,
           "status": "partial"
         },
+        "clamp": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "configureReanimatedLogger": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "createAnimatedComponent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createWorkletRuntime": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -3102,9 +3124,87 @@
           "openProps": false,
           "status": "partial"
         },
+        "enableLayoutAnimations": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "executeOnUIRuntimeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Extrapolate": {
+          "members": ["CLAMP", "EXTEND", "IDENTITY"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Extrapolation": {
+          "members": ["CLAMP", "EXTEND", "IDENTITY"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "GentleSpringConfig": {
+          "members": ["damping", "mass", "stiffness"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "GentleSpringConfigWithDuration": {
+          "members": ["dampingRatio", "duration"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "interpolate": {
           "members": [],
           "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "interpolateColor": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isConfigured": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isReanimated3": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isSharedValue": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isWorkletFunction": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "KeyboardState": {
+          "members": ["CLOSED", "CLOSING", "OPEN", "OPENING", "UNKNOWN"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "LayoutAnimationConfig": {
+          "members": [],
+          "props": ["children"],
           "openProps": false,
           "status": "partial"
         },
@@ -3114,7 +3214,153 @@
           "openProps": false,
           "status": "partial"
         },
+        "makeShareableCloneRecursive": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "measure": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Reanimated3DefaultSpringConfig": {
+          "members": ["damping", "mass", "stiffness"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ReanimatedLogLevel": {
+          "members": ["error", "warn"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "reanimatedVersion": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ReducedMotionConfig": {
+          "members": [],
+          "props": ["mode"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ReduceMotion": {
+          "members": ["Always", "Never", "System"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnJS": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnUI": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "scrollTo": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "SnappySpringConfig": {
+          "members": ["damping", "mass", "overshootClamping", "stiffness"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAnimatedKeyboard": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAnimatedProps": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAnimatedReaction": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "useAnimatedRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useAnimatedScrollHandler": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -3139,12 +3385,42 @@
           "openProps": false,
           "status": "partial"
         },
+        "useFrameCallback": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useHandler": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useReducedMotion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "useSharedValue": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"]
+        },
+        "WigglySpringConfig": {
+          "members": ["damping", "mass", "stiffness"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "withDecay": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         },
         "withDelay": {
           "members": [],
@@ -3159,6 +3435,12 @@
           "status": "partial"
         },
         "withSequence": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "withSpring": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -3184,7 +3466,175 @@
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
+        "abortWorkletRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "callMicrotasks": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createSerializable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createShareable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createSynchronizable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createWorkletRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "executeOnUIRuntimeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getCurrentThreadId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getRuntimeKind": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isBundleModeEnabled": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isRNRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isSerializableRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isShareable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isShareableRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isSynchronizable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isUIRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isWorkerRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isWorkletFunction": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isWorkletRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "makeShareable": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "makeShareableCloneOnUIRecursive": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "makeShareableCloneRecursive": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "runOnJS": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRNSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntimeAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntimeAsyncWithId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntimeSync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "runOnRuntimeSyncWithId": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -3196,8 +3646,20 @@
           "openProps": false,
           "status": "partial"
         },
+        "runOnUIAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "runOnUISync": {
           "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "RuntimeKind": {
+          "members": ["ReactNative", "UI", "Worker"],
           "props": [],
           "openProps": false,
           "status": "partial"
@@ -3208,6 +3670,43 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"]
+        },
+        "scheduleOnRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "scheduleOnRuntimeWithId": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "scheduleOnUI": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "toggleSlowAnimationsOnUIRuntime": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "UIRuntimeId": {
+          "members": [
+            "toExponential",
+            "toFixed",
+            "toLocaleString",
+            "toPrecision",
+            "toString",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     },

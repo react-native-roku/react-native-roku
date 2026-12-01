@@ -6,6 +6,7 @@ import {
   useRef,
   useSyncExternalStore,
   type ComponentType,
+  type ReactNode,
 } from "react";
 import { View, Text } from "../react-native/primitives";
 import { Image } from "../react-native/image";
@@ -139,7 +140,11 @@ export function withRepeat(
 /** The spring Reanimated 4 uses when no configuration is given (it settles in about 550 ms). */
 export const GentleSpringConfig = Object.freeze({ damping: 120, mass: 4, stiffness: 900 });
 export const GentleSpringConfigWithDuration = Object.freeze({ duration: 550, dampingRatio: 1 });
-export const Reanimated3DefaultSpringConfig = Object.freeze({ damping: 10, mass: 1, stiffness: 100 });
+export const Reanimated3DefaultSpringConfig = Object.freeze({
+  damping: 10,
+  mass: 1,
+  stiffness: 100,
+});
 export const WigglySpringConfig = Object.freeze({ damping: 90, mass: 4, stiffness: 900 });
 export const SnappySpringConfig = Object.freeze({
   damping: 110,
@@ -278,6 +283,230 @@ export function useAnimatedStyle<T extends object>(
 ): T {
   return useReactive(updater);
 }
+/** Like `useAnimatedStyle`, for the props of an animated component (`animatedProps`). */
+export function useAnimatedProps<T extends object>(
+  updater: () => T,
+  _dependencies?: readonly unknown[] | null,
+  _adapters?: unknown,
+): T {
+  return useReactive(updater);
+}
+/**
+ * Runs `react` with what `prepare` returns, once when the component mounts
+ * (the previous result is `null`) and again each time a shared value that
+ * `prepare` read changes and its result is different. Reactions run right
+ * after the change, on the JavaScript runtime.
+ */
+export function useAnimatedReaction<T>(
+  prepare: () => T,
+  react: (prepared: T, previous: T | null) => void,
+  dependencies?: readonly unknown[],
+): void {
+  const latest = useRef({ prepare, react });
+  latest.current = { prepare, react };
+  const rerun = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    let previous: T | null = null,
+      first = true,
+      running = false,
+      again = false,
+      stopped = false;
+    const releases = new Map<MutableValue<unknown>, () => void>();
+    const run = () => {
+      if (stopped) return;
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      try {
+        let passes = 0;
+        do {
+          again = false;
+          const next = collectValues(latest.current.prepare);
+          for (const [dependency, release] of releases)
+            if (!next.dependencies.has(dependency)) {
+              release();
+              releases.delete(dependency);
+            }
+          for (const dependency of next.dependencies)
+            if (!releases.has(dependency)) releases.set(dependency, dependency.subscribe(run));
+          if (first || !Object.is(next.value, previous)) {
+            const before = first ? null : previous;
+            first = false;
+            previous = next.value;
+            latest.current.react(next.value, before);
+          }
+          if (++passes > 100)
+            throw new RokuHostError("C06_ANIMATION_CYCLE", "Animated reactions cannot stabilize");
+        } while (again && !stopped);
+      } finally {
+        running = false;
+      }
+    };
+    rerun.current = run;
+    run();
+    return () => {
+      stopped = true;
+      rerun.current = undefined;
+      for (const release of releases.values()) release();
+      releases.clear();
+    };
+  }, []);
+  // A changed dependency list asks the reaction to look again.
+  useLayoutEffect(() => rerun.current?.(), dependencies ?? []);
+}
+/** A scroll handler's phases, as `useAnimatedScrollHandler` takes them. */
+type ScrollPhases = {
+  onScroll?: (event: any, context?: object) => void;
+  onBeginDrag?: (event: any, context?: object) => void;
+  onEndDrag?: (event: any, context?: object) => void;
+  onMomentumBegin?: (event: any, context?: object) => void;
+  onMomentumEnd?: (event: any, context?: object) => void;
+};
+const scrollPhases = Symbol("rokuScrollPhases");
+/**
+ * A scroll handler for an animated `ScrollView` or `FlatList`: give it `onScroll`
+ * as a function, or an object with `onScroll`, `onBeginDrag`, `onEndDrag`,
+ * `onMomentumBegin` and `onMomentumEnd`. Each receives the scroll event's
+ * `contentOffset`, `contentSize` and `layoutMeasurement`.
+ */
+export function useAnimatedScrollHandler(
+  handlers: ScrollPhases | ScrollPhases["onScroll"],
+  _dependencies?: readonly unknown[],
+): (event: unknown) => void {
+  const latest = useRef(handlers);
+  latest.current = handlers;
+  return useMemo(() => {
+    const phase = (name: keyof ScrollPhases) => (event: unknown) => {
+      const current = latest.current,
+        handler =
+          typeof current === "function"
+            ? name === "onScroll"
+              ? current
+              : undefined
+            : current?.[name];
+      const payload =
+        event && typeof event === "object" && "nativeEvent" in event
+          ? (event as { nativeEvent: unknown }).nativeEvent
+          : event;
+      handler?.(payload, {});
+    };
+    const onScroll = phase("onScroll") as ((event: unknown) => void) & {
+      [scrollPhases]?: Record<string, (event: unknown) => void>;
+    };
+    onScroll[scrollPhases] = {
+      onScrollBeginDrag: phase("onBeginDrag"),
+      onScrollEndDrag: phase("onEndDrag"),
+      onMomentumScrollBegin: phase("onMomentumBegin"),
+      onMomentumScrollEnd: phase("onMomentumEnd"),
+    };
+    return onScroll;
+  }, []);
+}
+/** What custom event hooks (`useEvent`) ask of their handler list; nothing is compiled on Roku. */
+export function useHandler(
+  _handlers: unknown,
+  _dependencies?: readonly unknown[],
+): { context: object; doDependenciesDiffer: boolean; useWeb: boolean } {
+  return useMemo(() => ({ context: {}, doDependenciesDiffer: false, useWeb: true }), []);
+}
+export type FrameInfo = {
+  timestamp: number;
+  timeSincePreviousFrame: number | null;
+  timeSinceFirstFrame: number;
+};
+/** Calls `callback` every animation frame while active, until the component unmounts. */
+export function useFrameCallback(callback: (frame: FrameInfo) => void, autostart = true) {
+  const latest = useRef(callback);
+  latest.current = callback;
+  return useMemo(() => {
+    let handle: unknown,
+      active = false,
+      first = 0,
+      previous: number | null = null;
+    const tick = () => {
+      const timestamp = animationClock.now();
+      if (!first) first = timestamp;
+      latest.current({
+        timestamp,
+        timeSincePreviousFrame: previous === null ? null : timestamp - previous,
+        timeSinceFirstFrame: timestamp - first,
+      });
+      previous = timestamp;
+      if (active) handle = animationClock.request(tick);
+    };
+    const control = {
+      callbackId: 0,
+      get isActive() {
+        return active;
+      },
+      setActive(next: boolean) {
+        if (next === active) return;
+        active = next;
+        if (next) {
+          first = 0;
+          previous = null;
+          handle = animationClock.request(tick);
+        } else if (handle != null) animationClock.cancel(handle);
+      },
+    };
+    if (autostart) control.setActive(true);
+    return control;
+  }, []);
+}
+export const ReduceMotion = Object.freeze({
+  System: "system",
+  Always: "always",
+  Never: "never",
+} as const);
+export type ReduceMotion = (typeof ReduceMotion)[keyof typeof ReduceMotion];
+/** Roku has no reduce-motion setting. */
+export function useReducedMotion(): boolean {
+  return false;
+}
+export function ReducedMotionConfig(_props: { mode?: ReduceMotion }): null {
+  return null;
+}
+export const KeyboardState = Object.freeze({
+  UNKNOWN: 0,
+  OPENING: 1,
+  OPEN: 2,
+  CLOSING: 3,
+  CLOSED: 4,
+} as const);
+/** Roku's keyboard is a system dialog that does not move the app, so the height stays 0. */
+export function useAnimatedKeyboard(_options?: unknown): {
+  height: MutableValue<number>;
+  state: MutableValue<number>;
+} {
+  return useMemo(
+    () => ({ height: makeMutable(0), state: makeMutable<number>(KeyboardState.CLOSED) }),
+    [],
+  );
+}
+export function LayoutAnimationConfig(props: { children?: ReactNode }): ReactNode {
+  return props.children ?? null;
+}
+export const ReanimatedLogLevel = Object.freeze({ warn: 1, error: 2 } as const);
+export function configureReanimatedLogger(_config?: unknown): void {}
+export function enableLayoutAnimations(_enabled?: boolean, _isWeb?: boolean): void {}
+export function isConfigured(): boolean {
+  return false;
+}
+export function isReanimated3(): boolean {
+  return true;
+}
+export const reanimatedVersion = "4.5.3";
+export function isSharedValue(value: unknown): value is SharedValue<unknown> {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "addListener" in value &&
+    "modify" in value &&
+    "get" in value
+  );
+}
 export function useDerivedValue<T extends Animatable>(
   updater: () => T | Animation,
   _dependencies?: readonly unknown[],
@@ -299,12 +528,34 @@ function isTimingTarget(value: Animatable | Animation): Animatable {
   }
   return value as Animatable;
 }
+const layoutProps = [
+  "entering",
+  "exiting",
+  "layout",
+  "sharedTransitionTag",
+  "sharedTransitionStyle",
+];
+/** The host props of an animated component: `animatedProps` and a scroll handler's phases applied, layout animation props dropped (nothing animates a layout change). */
+function animatedHostProps(props: Record<string, unknown>): Record<string, unknown> {
+  const phases = (props.onScroll as { [scrollPhases]?: Record<string, unknown> } | undefined)?.[
+    scrollPhases
+  ];
+  if (!phases && !("animatedProps" in props) && !layoutProps.some((name) => name in props))
+    return props;
+  const { animatedProps, ...rest } = props;
+  for (const name of layoutProps) delete rest[name];
+  const merged = { ...phases, ...rest, ...(animatedProps as object | undefined) };
+  return merged;
+}
 export function createAnimatedComponent<P extends object>(
   Component: ComponentType<P>,
 ): ComponentType<P> {
   // Animated styles subscribe through their hook; preserve refs and primitive identity here.
   const AnimatedComponent = forwardRef<unknown, P>((props, ref) =>
-    createElement(styleComponent(Component), { ...props, ref } as P),
+    createElement(styleComponent(Component), {
+      ...animatedHostProps(props as Record<string, unknown>),
+      ref,
+    } as P),
   );
   AnimatedComponent.displayName = `RokuAnimated(${Component.displayName ?? Component.name ?? "Component"})`;
   return AnimatedComponent as unknown as ComponentType<P>;
@@ -399,6 +650,66 @@ export function interpolate(
     ((value - input[segment]) / (input[segment + 1] - input[segment])) *
       (output[segment + 1] - output[segment])
   );
+}
+export const Extrapolation = Object.freeze({
+  IDENTITY: "identity",
+  CLAMP: "clamp",
+  EXTEND: "extend",
+} as const);
+export type ExtrapolationType = "identity" | "clamp" | "extend" | undefined;
+/** @deprecated Reanimated renamed it `Extrapolation`. */
+export const Extrapolate = Extrapolation;
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+/**
+ * A color between the `output` colors, as an `rgba()` string. The channels
+ * are mixed in RGB whichever `colorSpace` is asked for; the value is clamped
+ * to the range, as Reanimated does.
+ */
+export function interpolateColor(
+  value: number,
+  input: readonly number[],
+  output: readonly string[],
+  _colorSpace: "RGB" | "HSV" | "LAB" = "RGB",
+  _options?: unknown,
+): string {
+  const channels = output.map((color) => {
+    const argb = Number(rokuColor(color)) >>> 0;
+    return [(argb >>> 24) & 255, (argb >>> 16) & 255, (argb >>> 8) & 255, (argb & 255) / 255];
+  });
+  const [r, g, b, a] = [0, 1, 2, 3].map((channel) =>
+    interpolate(
+      value,
+      input,
+      channels.map((entry) => entry[channel]),
+      "clamp",
+    ),
+  );
+  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${Math.round(a * 1000) / 1000})`;
+}
+/** Scrolls an animated scroll view to a position, as the view's own `scrollTo` does. */
+export function scrollTo(
+  ref: { current?: unknown } | (() => unknown),
+  x: number,
+  y: number,
+  animated: boolean,
+): void {
+  const target = typeof ref === "function" ? ref() : ref.current;
+  const scroll = (target as { scrollTo?: (options: object) => void } | null | undefined)?.scrollTo;
+  if (typeof scroll !== "function") {
+    degraded(
+      "C06_COMMAND",
+      "scrollTo found no scroll view behind the ref, so it does nothing.",
+      "C06_COMMAND:scrollTo",
+    );
+    return;
+  }
+  scroll.call(target, { x, y, animated });
+}
+/** The view's position is not read back synchronously on Roku, so `measure` answers `null`, as Reanimated does for a view it cannot measure. */
+export function measure(_ref: unknown): null {
+  return null;
 }
 export default Object.freeze({
   createAnimatedComponent,
