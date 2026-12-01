@@ -10,3 +10,5 @@ transport. Each passing step moves focus to the next control. A failure
 displays the observed error and stops the journey.
 
 The tone is a 330 Hz sine at 2% amplitude, encoded as mono MP3 at 44.1 kHz.
+
+From the installed consumer directory, run `node /path/to/react-native-roku/benchmarks/media-services/host-journey.mjs` after building. It mounts the production frontend and runs the same seven focus transitions as the device queue. The host supplies an in-memory cache volume, reads the packaged ChannelStore XML receipts, and simulates decoder observations after native play, pause and seek commands. `--fault=no-progress` and `--fault=no-receipt` verify that the app stops on the failed check. Hardware playback and the actual ChannelStore fake server remain device qualifications.

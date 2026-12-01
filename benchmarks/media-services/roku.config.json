@@ -23,8 +23,6 @@
         }
       }
     },
-    "variants": [
-      "tabular-nums"
-    ]
+    "variants": ["tabular-nums"]
   }
 }
