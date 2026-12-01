@@ -110,3 +110,33 @@ it("gives a lane that is mounted again the identities its old self had", async (
   }
   expect(f.rasters.live).toBe(0);
 });
+
+it("tells a lane its rectangle when something that came moved it, and only then", async () => {
+  const f = screenFixture();
+  const told: string[] = [];
+  const onLaneLayout = (lane: number, layout: { x: number; y: number }) =>
+    told.push(`${lane}@${layout.y}`);
+  try {
+    const props: ScreenProps = { ...big, lanes: 4, onLaneLayout };
+    await f.render(props);
+    expect(told.length).toBe(4);
+    told.length = 0;
+    // After every lane: nothing that was laid out is anywhere else.
+    const after = { ...props, promo: { at: 4, tiles: 3, title: "Promo" } };
+    await f.render(after);
+    expect(told).toEqual([]);
+    await matchesFresh(f, { ...after, onLaneLayout: undefined }, "after the lanes");
+    // Among them: the lanes below it are told where they are now, the ones above are not.
+    const among = { ...props, promo: { at: 2, tiles: 3, title: "Promo" } };
+    await f.render(among);
+    expect(told).toEqual(["2@916", "3@1208"]);
+    await matchesFresh(f, { ...among, onLaneLayout: undefined }, "among the lanes");
+    // And back: they are told again.
+    told.length = 0;
+    await f.render(props);
+    expect(told.length).toBe(2);
+    await matchesFresh(f, { ...props, onLaneLayout: undefined }, "removed");
+  } finally {
+    f.dispose();
+  }
+});

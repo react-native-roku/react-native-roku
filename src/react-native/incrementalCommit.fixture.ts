@@ -38,6 +38,8 @@ export interface ScreenProps {
   readonly glow: boolean;
   /** Radius of every card's rounded corners. */
   readonly radius?: number;
+  /** Told each lane's rectangle, as the lanes report their layout. */
+  readonly onLaneLayout?: (lane: number, layout: { x: number; y: number }) => void;
   /** A lane of plain tiles that comes among the others, before the lane at `at`. */
   readonly promo?: {
     readonly at: number;
@@ -80,6 +82,16 @@ export function Screen(props: ScreenProps): ReactNode {
           key: lane,
           nativeID: `lane-${lane}`,
           scrollTranslation: [props.scroll?.[lane] ?? 0, 0],
+          ...(props.onLaneLayout
+            ? {
+                onLayout: (event: unknown) =>
+                  props.onLaneLayout!(
+                    lane,
+                    (event as { nativeEvent: { layout: { x: number; y: number } } }).nativeEvent
+                      .layout,
+                  ),
+              }
+            : {}),
           style: { flexDirection: "row", height: 280, marginBottom: 12 },
         },
         ...cards,
