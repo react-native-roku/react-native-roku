@@ -106,7 +106,7 @@ export function useLocale(): { readonly direction: "ltr" } {
 function passThrough(name: string) {
   const Component = ({ children }: { readonly children?: ReactNode }) => {
     degraded(
-      "C09_ROUTER_SURFACE",
+      "C32_PLATFORM_API",
       `${name} from expo-router/react-navigation only draws its children; ExpoRoot already provides the navigation container`,
       `react-navigation-${name}`,
     );

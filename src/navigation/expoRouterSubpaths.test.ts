@@ -209,3 +209,21 @@ it("NativeTabs mirrors the expo-router/unstable-native-tabs exports", () => {
   expect(NativeTabs.BottomAccessory.usePlacement()).toBe("regular");
   expect(Text).toBeDefined();
 });
+
+it("NavigationContainer from expo-router/react-navigation draws its children and warns once", async () => {
+  const app = await open({
+    "./_layout.tsx": {
+      default: () =>
+        createElement(
+          rn.NavigationContainer,
+          {},
+          createElement(rn.NavigationIndependentTree, {}, createElement(Stack)),
+        ),
+    },
+    "./index.tsx": { default: page(button("home")) },
+  });
+  expect(app.focusable("home")).toBe(true);
+  expect(warnings.count("C32_PLATFORM_API")).toBe(2);
+  expect(warnings.all().filter((line) => line.includes("NavigationContainer"))).toHaveLength(1);
+  expect(app.errors).toEqual([]);
+});

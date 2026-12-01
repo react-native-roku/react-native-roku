@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 82 partial, 15 no-op, 3 unsupported)
-- [Libraries](#libraries): 47
+- [Libraries](#libraries): 52
 
 ## React Native exports
 
@@ -943,14 +943,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-router` 57.0.12
 
-- Status: **works, with limits** (2 supported, 18 partial)
+- Status: **works, with limits** (2 supported, 29 partial)
 - On a Roku: pending; host tests only.
 - File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. No native header, transitions, gestures, prefetch, typed routes, API routes, web output, relative hrefs, Drawer or custom navigators. In an Expo Router build the app's own @react-navigation/native imports of useIsFocused, useNavigation, useFocusEffect, useRoute and useNavigationState answer from this router; everything else from that package is the real library. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.
 - Tests: [RouterStore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/RouterStore.test.ts), [routeTree.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/routeTree.test.ts), [NavigationStore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/NavigationStore.test.ts), [expoRouter.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouter.test.ts), [expoRouterApi.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterApi.test.ts), [routerExample.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/routerExample.test.ts), and 4 more
 - Supported APIs (2): `useFocusEffect`, `useIsFocused`
   - `useFocusEffect`: Runs on focus and cleans up on blur and unmount without rendering the screen again; pass a memoized function. A hand-built RouterStore has no screens and runs the effect on mount.
   - `useIsFocused`: True only for the screen in front of its navigator, inside navigators that are themselves in front. Not exported by Expo Router itself; in an Expo Router build the hook imported from @react-navigation/native by the app's own files is this one.
-- Partial APIs (18): `ErrorBoundary`, `ExpoRoot`, `Link`, `Redirect`, `RokuRouterProvider`, `Slot`, `SplashScreen`, `Stack`, `Tabs`, `router`, `useGlobalSearchParams`, `useLocalSearchParams`, `useNavigation`, `usePathname`, `useRootNavigation`, `useRootNavigationState`, `useRouter`, `useSegments`
+- Partial APIs (29): `Badge`, `DarkTheme`, `DefaultTheme`, `ErrorBoundary`, `ExpoRoot`, `Icon`, `Label`, `Link`, `Redirect`, `RokuRouterProvider`, `Slot`, `SplashScreen`, `Stack`, `Tabs`, `ThemeProvider`, `VectorIcon`, `router`, `useGlobalSearchParams`, `useLocalSearchParams`, `useNavigation`, `usePathname`, `useRootNavigation`, `useRootNavigationState`, `useRoute`, `useRoutePath`, `useRouter`, `useScrollToTop`, `useSegments`, `useTheme`
   - `ErrorBoundary`: The default fallback shows the error message and a retry control. A route file's own ErrorBoundary export catches what that route throws.
   - `ExpoRoot`: Takes a require.context-shaped context (the build makes one from the app folder); `location` opens the first route. Launch URLs from Linking open a route when the host supplies them.
   - `Link`: A focusable Pressable around the text, or the child with asChild. Absolute hrefs only; prefetch, withAnchor and relativeToDirectory are ignored.
@@ -977,6 +977,22 @@ General limits of the React Native adapter: React Native host subset; native foc
 - An event bus that never emits: this router dispatches no actions through Expo Router's bus.
 - Tests: [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
 - Partial APIs (2): `getRouteInfoFromState`, `internalNavigationEvents`
+
+### `expo-router/react-navigation` 57.0.12
+
+- Status: **works, with limits** (27 partial)
+- On a Roku: pending; host tests only.
+- The hooks (useNavigation, useRoute, useNavigationState, useIsFocused, useFocusEffect), themes, link helpers, action creators and a few elements answer from this package's router. There is no React Navigation behind it: createNavigatorFactory, BaseNavigationContainer, createStaticNavigation and the navigators' own helpers are not provided, NavigationContainer and NavigationIndependentTree draw their children, and navigation.dispatch carries out back, pop, pop to top, jump to and path-based actions only. useScrollToTop does nothing.
+- Tests: [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts)
+- Partial APIs (27): `Background`, `CommonActions`, `DarkTheme`, `DefaultTheme`, `Link`, `NavigationContainer`, `NavigationIndependentTree`, `PlatformPressable`, `StackActions`, `TabActions`, `Text`, `ThemeProvider`, `createNavigationContainerRef`, `useBuildAction`, `useBuildHref`, `useFocusEffect`, `useIsFocused`, `useLinkBuilder`, `useLinkProps`, `useLinkTo`, `useLocale`, `useNavigation`, `useNavigationState`, `useRoute`, `useRoutePath`, `useScrollToTop`, `useTheme`
+
+### `expo-router/unstable-native-tabs` 57.0.12
+
+- Status: **works, with limits** (6 partial)
+- On a Roku: pending; host tests only.
+- NativeTabs draws this package's Tabs: a trigger gives its route, Label text, an Icon given as src (an image source or a VectorIcon) and a Badge. Icons given only as sf, xcasset, drawable or md draw nothing, and options that change the platform's own tab bar (blurEffect, minimizeBehavior, indicatorColor and others) are ignored; each kind warns once in development. Routes with no trigger still get a tab, and BottomAccessory draws nothing.
+- Tests: [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts)
+- Partial APIs (6): `Badge`, `Icon`, `Label`, `NativeTabTrigger`, `NativeTabs`, `VectorIcon`
 
 ### `expo-secure-store` 57.0.4
 
@@ -1072,6 +1088,22 @@ General limits of the React Native adapter: React Native host subset; native foc
   - `RotationGestureHandler`: Renders its child; touch gestures never fire on a TV remote.
   - `TapGestureHandler`: Renders its child; touch gestures never fire on a TV remote.
 
+### `react-native-gesture-handler/ReanimatedSwipeable` 3.5.0
+
+- Status: **works, with limits** (4 partial)
+- On a Roku: pending; host tests only.
+- A remote cannot swipe: the row draws its children and no action panels, and close, openLeft, openRight and reset do nothing. One development warning.
+- Tests: [gestureHandlerSwipeable.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/gestureHandlerSwipeable.test.ts)
+- Partial APIs (4): `ReanimatedSwipeable`, `SwipeDirection`, `Swipeable`, `default`
+
+### `react-native-gesture-handler/Swipeable` 3.5.0
+
+- Status: **works, with limits** (4 partial)
+- On a Roku: pending; host tests only.
+- The older Swipeable of react-native-gesture-handler: the same row as ReanimatedSwipeable, with no swipe.
+- Tests: [gestureHandlerSwipeable.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/gestureHandlerSwipeable.test.ts)
+- Partial APIs (4): `ReanimatedSwipeable`, `SwipeDirection`, `Swipeable`, `default`
+
 ### `react-native-get-random-values` 2.1.0
 
 - Status: **works, with limits** (2 partial)
@@ -1089,6 +1121,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Supported APIs (11): `ActiveInputState`, `CastState`, `MediaHlsSegmentFormat`, `MediaHlsVideoSegmentFormat`, `MediaPlayerIdleReason`, `MediaPlayerState`, `MediaQueueType`, `MediaRepeatMode`, `MediaStreamType`, `PlayServicesState`, `StandbyState`
 - Partial APIs (15): `CastChannel`, `CastContext`, `CastSession`, `DiscoveryManager`, `RemoteMediaClient`, `SessionManager`, `default`, `useCastChannel`, `useCastDevice`, `useCastSession`, `useCastState`, `useDevices`, `useMediaStatus`, `useRemoteMediaClient`, `useStreamPosition`
 - Unsupported APIs (1): `CastButton`. Using one throws an error that says what to use on Roku.
+
+### `react-native-keyevent` 0.3.2
+
+- Status: **works, with limits** (8 partial)
+- On a Roku: pending; host tests only.
+- Key events are made from the Roku remote: up, down, left, right, Select, Back, play/pause, rewind, fast forward and Options (as Menu) with Android key codes. A first press goes to onKeyDown and each repeat to onKeyMultiple; the remote has no character keys, so pressedKey is Android's empty character. One listener per kind; a listener never consumes a key.
+- Tests: [keyEvent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/keyEvent.test.ts)
+- Partial APIs (8): `default`, `keyCodes`, `onKeyDownListener`, `onKeyMultipleListener`, `onKeyUpListener`, `removeKeyDownListener`, `removeKeyMultipleListener`, `removeKeyUpListener`
 
 ### `react-native-linear-gradient` 2.8.3
 

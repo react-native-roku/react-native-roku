@@ -72,7 +72,13 @@ Libraries with no Roku equivalent (`react-native-webview`, `react-native-maps`,
 view with the given style, no success callback for something that did not
 happen, the not-available answer from hooks, and a rejection where a made-up
 answer would send the app the wrong way (a map snapshot, a Cast action). So does
-`LayoutAnimation.configureNext`, which applies the next layout at once. See
+`LayoutAnimation.configureNext`, which applies the next layout at once. So do the
+Expo Router and gesture-handler subpaths: `NativeTabs` ignores options that only
+change the platform's own tab bar and draws no icon for `sf`, `xcasset`, `drawable`
+or `md` icons, `NavigationContainer` from `expo-router/react-navigation` draws its
+children, `Swipeable` and `ReanimatedSwipeable` draw their children without swipe
+actions, and a `react-native-keyevent` listener set before any app is mounted
+receives no keys, each with one warning. See
 [compatibility](compatibility.md#libraries-with-no-roku-equivalent).
 
 Where this table cites a React Native file, it describes what that file does

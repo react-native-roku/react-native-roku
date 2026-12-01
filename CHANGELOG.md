@@ -59,6 +59,22 @@ unless a line says so.
   Datadog and Sentry), and `Components/TextInput/TextInputState` (for `@expo/ui`):
   `currentlyFocusedInput`, `focusTextInput` and `blurTextInput` act on the
   TextInput whose keyboard dialog is open.
+- North-star app gaps closed in code (see `compatibility/north-star/REPORT.md`):
+  `expo-router/react-navigation` and `expo-router/unstable-native-tabs` (NativeTabs
+  draws Tabs, with one warning for platform-only options); a `react-native-keyevent`
+  adapter that delivers Android-style key events from the remote; the
+  `ReanimatedSwipeable` and `Swipeable` subpaths of `react-native-gesture-handler`;
+  `expo-router` also exports the themes, `useRoute`, `useRoutePath`, `useScrollToTop`
+  and the tab primitives. `navigation.dispatch` carries out jump-to and path actions.
+- The build takes the `.native` (then `.android`) files of `react-native-drawer-layout`
+  and `@react-navigation/drawer`'s `.native` `addCancelListener`, so a React
+  Navigation drawer renders and Back closes it. The global platform file order is
+  unchanged.
+- A `react-native-roku` install now brings `@roku-sdk/tooling`, `@roku-sdk/dev-tools`,
+  `@roku-sdk/rsg-ts` and `@expo-google-fonts/inter` as dependencies, and the build uses
+  them when the app does not list them, so adding Roku needs no other `package.json` edit.
+- Expo Router route discovery skips `__tests__` and `__mocks__` folders, `*.test.*`
+  and `*.spec.*` files, `+middleware` and `+native-intent`.
 - A `react-native-mmkv` adapter over the device registry, and a
   `react-native-get-random-values` adapter that installs `crypto.getRandomValues`
   from the device's secure random bytes (`uuid` works). `expo-constants` exports

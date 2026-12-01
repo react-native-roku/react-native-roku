@@ -81,7 +81,7 @@ function listen(kind: Kind, listener: Listener<never>): void {
     });
   } catch {
     degraded(
-      "C07_INPUT_HOST",
+      "C32_PLATFORM_API",
       "react-native-keyevent listeners need a mounted Roku app to read the remote; no key will be delivered to this listener",
       "keyevent-host",
     );
