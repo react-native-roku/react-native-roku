@@ -98,12 +98,13 @@ def check_entry(item, entries, stack=False):
             isinstance(item[k], str) and item[k] for k in ("rnr", "app", "journeysFile")
         ) and isinstance(item["names"], list) and item["names"] and all(valid_id(n) for n in item["names"]),
                 f"{label}: specify the journey names, files and passRate")
-        if "journeysSha256" in item:
-            require(isinstance(item["journeysSha256"], str)
-                    and re.fullmatch(r"[0-9a-f]{64}", item["journeysSha256"]),
-                    f"{label}: journeysSha256 must be a lowercase SHA-256 digest")
+        for field in ("journeysSha256", "appConfigSha256"):
+            if field in item:
+                require(isinstance(item[field], str) and re.fullmatch(r"[0-9a-f]{64}", item[field]),
+                        f"{label}: {field} must be a lowercase SHA-256 digest")
     else:
-        require("journeysSha256" not in item, f"{label}: journeysSha256 requires a journey")
+        require("journeysSha256" not in item and "appConfigSha256" not in item,
+                f"{label}: config and journey hashes require a journey")
         gates = {"focusRate", *SESSION_GATES}
         if baseline:
             gates.update(PAIRED_GATES)
@@ -150,7 +151,13 @@ def verify_launch_files(item):
             and isinstance(document.get("journeys"), dict), f"{item['id']}: invalid journey document")
     for name in item["names"]:
         require(isinstance(document["journeys"].get(name), dict), f"{item['id']}: missing journey {name!r}")
-    return contents, checksum
+    config = None
+    if "appConfigSha256" in item:
+        config = (Path(item["rnr"]) / item["app"] / "roku.config.json").read_bytes()
+        require(hashlib.sha256(config).hexdigest() == item["appConfigSha256"],
+                f"{item['id']}: app config digest changed")
+        require(isinstance(json.loads(config), dict), f"{item['id']}: invalid Roku app config")
+    return contents, checksum, config
 
 
 def schedule(item):
@@ -386,13 +393,21 @@ def chunk(data, entries, folder, device, *, only=None, seconds=2700, now=time.mo
                  "switches": alias["switches"], "started": time.time()}
             launch = alias
             if journey is not None:
-                contents, checksum = journey
+                contents, checksum, config = journey
                 # The runner reads these verified bytes, even if the source changes
                 # between preflight and its later invocation of lab:device.
                 snapshot = plan_dir / (checksum + ".journeys.json")
                 atomic(snapshot, contents)
                 launch = dict(alias, journeysFile=str(snapshot.resolve()))
                 r.update(journeysFile=str(snapshot.resolve()), journeysSha256=checksum)
+                if config is not None:
+                    # With a prebuilt ZIP the lab reads its focus-observation mode from the app config.
+                    app = plan_dir / alias["appConfigSha256"]
+                    app.mkdir(exist_ok=True)
+                    atomic(app / "roku.config.json", config)
+                    launch["app"] = str(app.resolve())
+                    r.update(appConfig=str((app / "roku.config.json").resolve()),
+                             appConfigSha256=alias["appConfigSha256"])
             atomic(pending, json.dumps(r))
             interrupted = False
             try:
