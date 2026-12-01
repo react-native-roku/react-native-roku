@@ -1,0 +1,648 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { createRequire } from "node:module";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
+import { runInNewContext } from "node:vm";
+import { rokuPlugin } from "./esbuild.mjs";
+import { packageRoot } from "./index.mjs";
+import { prepareRokuProject } from "./project.mjs";
+import {
+  browserRemap,
+  entryByPreference,
+  exportsNeedPreference,
+  preferredEntryFile,
+  resolveExports,
+  splitSpecifier,
+} from "./packageResolution.mjs";
+import { nodeBuiltinName, nodeShimFile, standInFile } from "./nodeBuiltins.mjs";
+import { hasFlowPragma, stripFlow } from "./flowStrip.mjs";
+import { iconFontAssets, iconFontsIn, iconSetNamesImported } from "./iconFonts.mjs";
+const require = createRequire(import.meta.url);
+const { withRoku } = require("./metro.cjs");
+const { packageRokuMetroAsset } = require("./assets.cjs");
+
+function fixture(files) {
+  const root = realpathSync(mkdtempSync(resolve(tmpdir(), "roku-library-resolution-")));
+  for (const [path, contents] of Object.entries(files)) {
+    const target = resolve(root, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, contents);
+  }
+  return root;
+}
+/** Bundles `entry` like the Roku frontend does and runs it; returns what it exported and warned. */
+async function run(files, entry = 'export * from "./entry.js";', { dev = true } = {}) {
+  const root = fixture({
+    "package.json": '{"name":"app"}',
+    // The JSX runtime the Roku build always resolves from the app.
+    "node_modules/react/package.json": '{"name":"react","main":"index.js"}',
+    "node_modules/react/index.js": "module.exports = {};",
+    "node_modules/react/jsx-runtime.js":
+      "exports.jsx = exports.jsxs = (type, props) => ({ type, props });exports.Fragment = 'fragment';",
+    ...files,
+  });
+  try {
+    const result = await build({
+      stdin: { contents: entry, resolveDir: root, loader: "js" },
+      absWorkingDir: root,
+      bundle: true,
+      write: false,
+      format: "iife",
+      globalName: "app",
+      platform: "neutral",
+      jsx: "automatic",
+      define: { __DEV__: String(dev) },
+      plugins: [rokuPlugin({ root })],
+      logLevel: "silent",
+      metafile: true,
+    });
+    const warnings = [];
+    const context = {
+      URL,
+      URLSearchParams,
+      console: { warn: (...args) => warnings.push(args.join(" ")) },
+    };
+    runInNewContext(`${result.outputFiles[0].text};globalThis.result = app;`, context);
+    return { exports: context.result, warnings, inputs: Object.keys(result.metafile.inputs) };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+const pkg = (name, manifest, files) => ({
+  [`node_modules/${name}/package.json`]: JSON.stringify({ name, ...manifest }),
+  ...Object.fromEntries(
+    Object.entries(files).map(([path, contents]) => [`node_modules/${name}/${path}`, contents]),
+  ),
+});
+
+test("package exports are read in React Native order: react-native, browser, then the rest", () => {
+  const exports = {
+    ".": {
+      types: "./index.d.ts",
+      browser: { import: "./browser.mjs", default: "./browser.cjs" },
+      "react-native": { import: "./native.mjs", default: "./native.cjs" },
+      import: "./esm.mjs",
+      default: "./index.cjs",
+    },
+    "./only-browser": { browser: "./b.js", default: "./d.js" },
+    "./plain": { import: "./p.mjs", require: "./p.cjs" },
+    "./features/*": { browser: "./web/*.js", "react-native": "./rn/*.js", default: "./node/*.js" },
+  };
+  assert.equal(entryByPreference(exports, ".", "import"), "./native.mjs");
+  assert.equal(entryByPreference(exports, ".", "require"), "./native.cjs");
+  assert.equal(entryByPreference(exports, "./only-browser"), "./b.js");
+  assert.equal(entryByPreference(exports, "./plain", "require"), "./p.cjs");
+  assert.equal(entryByPreference(exports, "./features/a"), "./rn/a.js");
+  assert.equal(entryByPreference(exports, "./missing"), undefined);
+  // Without a react-native entry the browser entry is next, then the ordinary ones.
+  assert.equal(entryByPreference({ browser: "./b.js", default: "./d.js" }, "."), "./b.js");
+  assert.equal(entryByPreference({ import: "./i.js", default: "./d.js" }, "."), "./i.js");
+  assert.ok(exportsNeedPreference(exports));
+  assert.ok(!exportsNeedPreference({ browser: "./b.js", default: "./d.js" }));
+  assert.deepEqual(
+    [...resolveExports({ ".": "./i.js" }, ".", new Set()).used],
+    [],
+    "a plain string uses no condition",
+  );
+  assert.deepEqual(splitSpecifier("@a/b/c/d"), { name: "@a/b", subpath: "./c/d" });
+  assert.deepEqual(splitSpecifier("lib"), { name: "lib", subpath: "." });
+});
+
+test("an installed package that lists browser before react-native still gets the react-native file", () => {
+  const root = fixture({
+    ...pkg(
+      "list",
+      {
+        exports: {
+          "./react-native": {
+            browser: "./web.mjs",
+            "react-native": "./native.mjs",
+            default: "./web.mjs",
+          },
+          ".": { browser: "./web.mjs", default: "./node.mjs" },
+        },
+      },
+      { "web.mjs": "", "native.mjs": "", "node.mjs": "" },
+    ),
+  });
+  try {
+    assert.equal(
+      preferredEntryFile("list/react-native", root),
+      resolve(root, "node_modules/list/native.mjs"),
+    );
+    assert.equal(preferredEntryFile("list", root), resolve(root, "node_modules/list/web.mjs"));
+    assert.equal(preferredEntryFile("not-installed", root), undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("esbuild: axios-style packages take the react-native build, not the Node one", async () => {
+  const { exports } = await run(
+    {
+      ...pkg(
+        "http-client",
+        {
+          main: "./node.cjs",
+          module: "./index.js",
+          exports: {
+            ".": {
+              browser: { require: "./browser.cjs", default: "./index.js" },
+              "react-native": { require: "./rn.cjs", default: "./rn.js" },
+              default: { require: "./node.cjs", default: "./index.js" },
+            },
+          },
+        },
+        {
+          "rn.js": 'export const which = "react-native";',
+          "index.js": 'import "events";import "http";export const which = "node-or-browser";',
+          "node.cjs": 'require("http");exports.which = "node";',
+        },
+      ),
+      "entry.js": 'export {which} from "http-client";',
+    },
+    'export * from "./entry.js";',
+  );
+  assert.equal(exports.which, "react-native");
+});
+
+test("esbuild: package fields are read react-native, browser, module, main", async () => {
+  const fields = {
+    "react-native": "rn.js",
+    browser: "browser.js",
+    module: "module.js",
+    main: "main.js",
+  };
+  const files = Object.fromEntries(
+    Object.keys(fields).map((name) => [fields[name], `export const which = "${name}";`]),
+  );
+  for (const omit of [
+    [],
+    ["react-native"],
+    ["react-native", "browser"],
+    ["react-native", "browser", "module"],
+  ]) {
+    const manifest = Object.fromEntries(
+      Object.entries(fields).filter(([name]) => !omit.includes(name)),
+    );
+    const { exports } = await run({
+      ...pkg("fields", manifest, files),
+      "entry.js": 'export {which} from "fields";',
+    });
+    assert.equal(exports.which, Object.keys(manifest)[0]);
+  }
+});
+
+test("esbuild: a package's browser path map swaps files and false means an empty module", async () => {
+  const { exports, warnings } = await run({
+    ...pkg(
+      "mapped",
+      {
+        main: "index.js",
+        browser: {
+          "./lib/transport.node.js": "./lib/transport.js",
+          "./lib/gone": false,
+          fs: false,
+          ws: "./lib/socket.js",
+        },
+      },
+      {
+        "index.js":
+          'import {transport} from "./lib/transport.node.js";import gone from "./lib/gone.js";import fs from "fs";import ws from "ws";export const out = {transport, gone: typeof gone, fs: typeof fs, ws};',
+        "lib/transport.node.js": 'export const transport = "node";',
+        "lib/transport.js": 'export const transport = "browser";',
+        "lib/gone.js": 'throw new Error("must not load");',
+        "lib/socket.js": 'export default "browser-socket";',
+      },
+    ),
+    "entry.js": 'export {out} from "mapped";',
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(exports.out)), {
+    transport: "browser",
+    gone: "object",
+    fs: "object",
+    ws: "browser-socket",
+  });
+  assert.deepEqual(warnings, [], "a package that disables fs itself needs no warning");
+});
+
+test("browserRemap reads the react-native map before the browser map", () => {
+  const root = fixture({
+    ...pkg(
+      "uuid-like",
+      { "react-native": { "./lib/rng.js": "./lib/rng-rn.js" }, browser: { "./lib/rng.js": false } },
+      { "lib/rng.js": "" },
+    ),
+  });
+  try {
+    const directory = resolve(root, "node_modules/uuid-like/lib");
+    assert.deepEqual(browserRemap("./rng", directory), {
+      path: resolve(root, "node_modules/uuid-like/lib/rng-rn.js"),
+    });
+    assert.equal(browserRemap("./other", directory), undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("esbuild: Node modules never fail the build; small ones are real, the rest warn once when used", async () => {
+  const { exports, warnings } = await run({
+    "entry.js": `
+      import EventEmitter, { EventEmitter as Named } from "events";
+      import { promisify, format, inherits } from "node:util";
+      import assert from "assert";
+      import { join, basename } from "path";
+      import { parse } from "url";
+      import fs, { readFileSync } from "fs";
+      import { createServer } from "node:http";
+      import zlib from "zlib";
+      const emitter = new EventEmitter();
+      const seen = [];
+      emitter.once("x", (a) => seen.push(a));
+      emitter.on("x", (a) => seen.push(a + 1));
+      emitter.emit("x", 1);
+      emitter.emit("x", 5);
+      let thrown = "";
+      try { assert.strictEqual(1, 2); } catch (error) { thrown = error.name; }
+      assert.deepStrictEqual({ a: [1] }, { a: [1] });
+      class Server extends zlib.Gzip {}
+      export const out = {
+        same: EventEmitter === Named,
+        seen,
+        formatted: format("%s is %d", "n", 4),
+        promisified: typeof promisify((callback) => callback(null, 1)),
+        joined: join("/a", "b", "../c"),
+        base: basename("/x/y.txt", ".txt"),
+        host: parse("http://example.com:81/a?b=1").hostname,
+        thrown,
+        read: typeof readFileSync,
+        called: readFileSync("x"),
+        fsDefault: typeof fs,
+        server: createServer(() => {}),
+        extended: new Server() instanceof Server,
+      };
+      export const before = warnings();
+      function warnings() { return 0; }
+    `.replace("export const before = warnings();\n      function warnings() { return 0; }", ""),
+  });
+  const out = JSON.parse(JSON.stringify(exports.out));
+  assert.equal(out.same, true);
+  assert.deepEqual(out.seen, [1, 2, 6]);
+  assert.equal(out.formatted, "n is 4");
+  assert.equal(out.joined, "/a/c");
+  assert.equal(out.base, "y");
+  assert.equal(out.host, "example.com");
+  assert.equal(out.thrown, "AssertionError");
+  assert.equal(out.read, "function");
+  assert.equal(out.called, undefined);
+  assert.equal(out.extended, true);
+  // One warning per module, with the code, however often it is used.
+  assert.equal(warnings.filter((text) => text.includes('"fs"')).length, 1);
+  assert.equal(warnings.filter((text) => text.includes('"http"')).length, 1);
+  assert.equal(warnings.filter((text) => text.includes('"zlib"')).length, 1);
+  assert.ok(warnings.every((text) => text.startsWith("C40_NODE_BUILTIN ")));
+});
+
+test("esbuild: production builds are silent, and a package of the same name beats the shim", async () => {
+  const silent = await run(
+    { "entry.js": 'import fs from "fs";export const out = fs.readFileSync("a") === undefined;' },
+    'export * from "./entry.js";',
+    { dev: false },
+  );
+  assert.equal(silent.exports.out, true);
+  assert.deepEqual(silent.warnings, []);
+  const installed = await run({
+    ...pkg(
+      "events",
+      { main: "index.js" },
+      { "index.js": 'module.exports = "the app\'s own events";' },
+    ),
+    "entry.js": 'import events from "events";export const out = events;',
+  });
+  assert.equal(installed.exports.out, "the app's own events");
+  assert.deepEqual(installed.warnings, []);
+});
+
+test("esbuild: react-dom is a stand-in for the calls libraries make", async () => {
+  const { exports, warnings } = await run({
+    ...pkg("react-dom", { main: "index.js" }, { "index.js": 'throw new Error("a DOM renderer");' }),
+    "entry.js": `
+      import { flushSync, createPortal } from "react-dom";
+      import * as ReactDOM from "react-dom";
+      let ran = 0;
+      flushSync(() => { ran++; });
+      ReactDOM.flushSync(() => { ran++; });
+      export const out = { ran, portal: createPortal("child", {}) };
+    `,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(exports.out)), { ran: 2, portal: "child" });
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /^C40_NODE_BUILTIN .*createPortal/);
+  assert.ok(standInFile("react-dom"));
+  assert.equal(standInFile("react"), null);
+});
+
+test("esbuild: .js files with JSX, and Flow files with a @flow pragma, build", async () => {
+  const { exports, inputs } = await run({
+    ...pkg(
+      "flowy",
+      { main: "index.js" },
+      {
+        "index.js": `/**
+ * @flow strict
+ */
+import type {Node} from 'react';
+import {type Props, makeLabel} from './label';
+export type Local = {| +a: ?string |};
+export default function Label({name}: Props): Node {
+  const value = (name: any);
+  return <span title={value}>{makeLabel<string>(name)}</span>;
+}`,
+        "label.js": `// @flow
+export type Props = {name: string};
+export function makeLabel<T>(value: T): T { return value; }`,
+      },
+    ),
+    "entry.js": `import Label from "flowy";
+export const jsx = <b>{1}</b>;
+export const type = typeof Label;`,
+  });
+  assert.equal(exports.type, "function");
+  assert.equal(exports.jsx.type, "b");
+  assert.ok(inputs.some((path) => path.endsWith("flowy/label.js")));
+});
+
+test("Flow stripping handles the syntax libraries publish and leaves other files alone", () => {
+  assert.ok(hasFlowPragma("/**\n * @flow strict-local\n */\nconst a = 1;"));
+  assert.ok(hasFlowPragma("// @flow\nconst a = 1;"));
+  assert.ok(!hasFlowPragma("// @noflow\nconst a = 1;"));
+  assert.ok(!hasFlowPragma("const a = 1; // @flow later in the file"));
+  const code = stripFlow(
+    `// @flow
+import typeof T from './t';
+import {type A, B} from './b';
+export type {A};
+opaque type ID = string;
+declare var __DEV__: boolean;
+class K<T: Object> extends B<A> implements I { +x: number = 1; y: string; declare z: number; m(a?: number = 2): ?T { return (a: any); } }
+export const f = async <T>(v: T): Promise<T> => v;
+function g(x: number): boolean %checks { return !!x; }`,
+    "/x/y.js",
+  );
+  const text = code.split("//# sourceMappingURL")[0];
+  assert.doesNotMatch(
+    text,
+    /typeof T|type A|opaque|declare|implements|%checks|: number|Promise<|<T/,
+  );
+  assert.match(text, /import \{ B \} from/);
+  assert.match(text, /x = 1/);
+  assert.match(text, /return a;/);
+  assert.doesNotMatch(text, /\by;|\bz;/);
+  assert.throws(() => stripFlow("// @flow\nenum E {A, B}", "/x/e.js"), /Flow enums/);
+});
+
+test("Node module and stand-in names", () => {
+  assert.equal(nodeBuiltinName("node:fs"), "fs");
+  assert.equal(nodeBuiltinName("fs/promises"), "fs/promises");
+  assert.equal(nodeBuiltinName("zustand"), null);
+  assert.equal(nodeBuiltinName("react-dom"), null);
+  assert.match(nodeShimFile("events"), /src[/\\]node[/\\]events\.cjs$/);
+  assert.equal(nodeShimFile("fs"), null);
+});
+
+test("icon sets name the font a bundle needs, and only the sets in the bundle", () => {
+  const expo = `import createIconSet from './createIconSet';
+import font from './vendor/Fonts/Ionicons.ttf';
+import glyphMap from './glyphmaps/Ionicons.json';
+export default createIconSet(glyphMap, 'ionicons', font);`;
+  const vectorIcons = `import createIconSet from './lib/create-icon-set';
+const iconSet = createIconSet(glyphMap, 'Ionicons', 'Ionicons.ttf');`;
+  const compiled = `const font_1 = require("./vendor/Fonts/Feather.ttf");
+exports.default = (0, createIconSet_1.default)(glyphMap, 'feather', font_1);`;
+  const root = fixture({
+    "node_modules/@expo/vector-icons/build/Ionicons.js": expo,
+    "node_modules/@expo/vector-icons/build/Feather.js": compiled,
+    "node_modules/@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf": "ionicons",
+    "node_modules/@expo/vector-icons/build/vendor/Fonts/Feather.ttf": "feather",
+    "node_modules/react-native-vector-icons/Ionicons.js": vectorIcons,
+    "node_modules/react-native-vector-icons/Fonts/Ionicons.ttf": "Ionicons",
+    "node_modules/other/Icons.js": expo,
+  });
+  try {
+    const at = (path) => resolve(root, "node_modules", path);
+    const packageDirectory = at("@expo/vector-icons");
+    assert.deepEqual(
+      iconFontsIn(expo, at("@expo/vector-icons/build/Ionicons.js"), packageDirectory),
+      [{ family: "ionicons", file: at("@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf") }],
+    );
+    const files = [
+      at("@expo/vector-icons/build/Ionicons.js"),
+      at("@expo/vector-icons/build/Feather.js"),
+      at("react-native-vector-icons/Ionicons.js"),
+      at("other/Icons.js"),
+      at("@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf"),
+    ];
+    assert.deepEqual(Object.keys(iconFontAssets(files)).sort(), [
+      "Ionicons",
+      "feather",
+      "ionicons",
+    ]);
+    // A bundler that cannot drop unused sets packages the ones the app imports.
+    assert.deepEqual(Object.keys(iconFontAssets(files, { only: new Set(["Feather"]) })), [
+      "feather",
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  assert.deepEqual(
+    [
+      ...iconSetNamesImported(
+        `import {Ionicons, MaterialIcons as MI} from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/build/Feather";
+const Fa = require("react-native-vector-icons/FontAwesome");
+import {Other} from "somewhere-else";`,
+      ),
+    ].sort(),
+    ["Feather", "FontAwesome", "Ionicons", "MaterialIcons"],
+  );
+});
+
+test("esbuild: a .ttf import is a small description of the file", async () => {
+  const { exports } = await run({
+    "fonts/Face.ttf": "not really a font",
+    "entry.js": 'import font from "./fonts/Face.ttf";export const out = font;',
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(exports.out)), { uri: "fonts/Face.ttf", type: "ttf" });
+});
+
+test("Metro: Roku reads react-native then browser conditions, and answers Node modules", () => {
+  const root = fixture({
+    ...pkg(
+      "list",
+      {
+        exports: {
+          ".": { browser: "./web.js", "react-native": "./native.js", default: "./web.js" },
+        },
+      },
+      { "web.js": "", "native.js": "" },
+    ),
+    ...pkg("events", { main: "index.js" }, { "index.js": "" }),
+  });
+  try {
+    const calls = [];
+    const config = withRoku(
+      {
+        projectRoot: root,
+        resolver: {
+          unstable_conditionsByPlatform: { ios: ["react-native"], web: ["browser"] },
+          resolveRequest: (_context, name, platform) => {
+            calls.push({ name, platform });
+            if (name === "events") return { type: "sourceFile", filePath: "the-installed-events" };
+            throw new Error(`Unable to resolve ${name}`);
+          },
+        },
+      },
+      { root },
+    );
+    assert.deepEqual(config.resolver.unstable_conditionsByPlatform, {
+      ios: ["react-native"],
+      web: ["browser"],
+      roku: ["react-native", "browser"],
+    });
+    const context = { originModulePath: resolve(root, "App.js") };
+    const resolveRequest = config.resolver.resolveRequest;
+    assert.equal(
+      resolveRequest(context, "list", "roku").filePath,
+      resolve(root, "node_modules/list/native.js"),
+    );
+    // An installed package of a Node module's name wins; others get a shim or an empty module.
+    assert.equal(resolveRequest(context, "events", "roku").filePath, "the-installed-events");
+    assert.match(
+      resolveRequest(context, "node:events", "roku").filePath,
+      /src[/\\]node[/\\]events\.cjs$/,
+    );
+    assert.match(resolveRequest(context, "util", "roku").filePath, /src[/\\]node[/\\]util\.cjs$/);
+    const empty = resolveRequest(context, "node:zlib", "roku").filePath;
+    assert.equal(empty, resolve(root, ".roku/node-builtins/zlib.js"));
+    assert.match(readFileSync(empty, "utf8"), /emptyModule\.cjs"\)\("zlib"\)/);
+    assert.match(
+      resolveRequest(context, "react-dom", "roku").filePath,
+      /src[/\\]node[/\\]react-dom\.cjs$/,
+    );
+    // Other platforms are untouched.
+    assert.throws(() => resolveRequest(context, "util", "android"), /Unable to resolve util/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("Metro: font files become a description, and image preparation is unchanged", async () => {
+  const root = fixture({ "assets/Face.ttf": "not really a font" });
+  try {
+    const options = { root, generatedDirectory: resolve(root, ".roku/generated") };
+    const prepared = await packageRokuMetroAsset(
+      {
+        name: "Face",
+        type: "ttf",
+        files: [resolve(root, "assets/Face.ttf")],
+        scales: [1],
+        httpServerLocation: "/assets/assets",
+      },
+      options,
+    );
+    assert.deepEqual(prepared.rokuSource, { font: true, uri: "assets/Face.ttf", type: "ttf" });
+    await assert.rejects(
+      packageRokuMetroAsset(
+        { name: "x", type: "gif", files: [resolve(root, "assets/Face.ttf")], scales: [1] },
+        options,
+      ),
+      /Unsupported Roku raster asset/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a build packages the icon fonts its bundle uses, and roku.config.json fonts win by name", async (t) => {
+  const parent = resolve(packageRoot, ".local");
+  mkdirSync(parent, { recursive: true });
+  const root = mkdtempSync(resolve(parent, "icon-fonts-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (path, text) => {
+    mkdirSync(resolve(root, path, ".."), { recursive: true });
+    writeFileSync(resolve(root, path), text);
+  };
+  const set = (name, family) =>
+    write(
+      `node_modules/@expo/vector-icons/build/${name}.js`,
+      `import createIconSet from "./createIconSet";
+import font from "./vendor/Fonts/${name}.ttf";
+const glyphMap = { home: 1 };
+export default createIconSet(glyphMap, "${family}", font);`,
+    );
+  write(
+    "node_modules/@expo/vector-icons/package.json",
+    '{"name":"@expo/vector-icons","sideEffects":false,"main":"build/Icons.js"}',
+  );
+  write(
+    "node_modules/@expo/vector-icons/build/createIconSet.js",
+    `import { Text } from "react-native";
+import { createElement } from "react";
+export default (glyphMap, fontFamily, font) => (props) =>
+  createElement(Text, { style: { fontFamily } }, String.fromCodePoint(glyphMap[props.name]));`,
+  );
+  write(
+    "node_modules/@expo/vector-icons/build/Icons.js",
+    `export { default as Ionicons } from "./Ionicons";
+export { default as Feather } from "./Feather";
+export { default as Entypo } from "./Entypo";`,
+  );
+  set("Ionicons", "ionicons");
+  set("Feather", "feather");
+  set("Entypo", "entypo");
+  for (const name of ["Ionicons", "Feather", "Entypo"])
+    write(`node_modules/@expo/vector-icons/build/vendor/Fonts/${name}.ttf`, name + " bytes");
+  write("assets/Mine.ttf", "my own bytes");
+  write(
+    "roku.config.json",
+    JSON.stringify({
+      name: "IconApp",
+      entry: "src/App.tsx",
+      fonts: {
+        defaultFamily: "Mine",
+        assets: { Mine: "./assets/Mine.ttf", feather: "./assets/Mine.ttf" },
+      },
+    }),
+  );
+  write(
+    "src/App.tsx",
+    `import { Ionicons, Feather } from "@expo/vector-icons";
+export default function App() { return <><Ionicons name="home" /><Feather name="home" /></>; }`,
+  );
+  const result = await prepareRokuProject(root);
+  // Ionicons is used and packaged; Entypo is in the package but unused, so it is left out;
+  // Feather's family is already named in roku.config.json, which wins.
+  assert.deepEqual(Object.keys(result.fonts.assets).sort(), ["Mine", "feather", "ionicons"]);
+  assert.equal(readFileSync(result.fonts.assets.ionicons, "utf8"), "Ionicons bytes");
+  assert.equal(readFileSync(result.fonts.assets.feather, "utf8"), "my own bytes");
+  const source = readFileSync(resolve(result.generated, "fontAssets.ts"), "utf8");
+  assert.match(source, /"ionicons":font\d/);
+});
+
+test("esbuild: a .native file beats the plain file, and .roku beats both", async () => {
+  const files = {
+    "node_modules/drawer/package.json": '{"name":"drawer","main":"index.js"}',
+    "node_modules/drawer/index.js": 'export {which} from "./Drawer";export {other} from "./Other";',
+    "node_modules/drawer/Drawer.js": 'export const which = "web";',
+    "node_modules/drawer/Drawer.native.js": 'export const which = "native";',
+    "node_modules/drawer/Other.js": 'export const other = "plain";',
+    "node_modules/drawer/Other.native.js": 'export const other = "native";',
+    "node_modules/drawer/Other.roku.js": 'export const other = "roku";',
+  };
+  const { exports } = await run({ ...files, "entry.js": 'export * from "drawer";' });
+  assert.equal(exports.which, "native");
+  assert.equal(exports.other, "roku");
+});

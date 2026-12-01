@@ -357,7 +357,7 @@
       "tv": 1,
       "downloads": 7220369,
       "packages": ["@legendapp/list"],
-      "imports": "import { LegendList } from \"@legendapp/list\";",
+      "imports": "import { LegendList } from \"@legendapp/list/react-native\";",
       "body": "",
       "jsx": "<LegendList data={[1, 2, 3]} renderItem={({ item }) => <Text>{item}</Text>} keyExtractor={(i) => String(i)} />",
       "versions": {
@@ -1554,7 +1554,7 @@
       "tv": 1,
       "downloads": 1224034,
       "packages": ["tamagui", "@tamagui/config"],
-      "imports": "import { TamaguiProvider, createTamagui, Button } from \"tamagui\";\nimport { defaultConfig } from \"@tamagui/config/v4\";",
+      "imports": "import { TamaguiProvider, createTamagui, Button } from \"tamagui\";\nimport { defaultConfig } from \"@tamagui/config/v6\";",
       "body": "const config = createTamagui(defaultConfig);",
       "jsx": "<TamaguiProvider config={config}><Button>Press</Button></TamaguiProvider>",
       "versions": {
