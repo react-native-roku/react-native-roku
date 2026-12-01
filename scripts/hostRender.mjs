@@ -1,16 +1,35 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseRenderOutput, sanitize } from "./libraryScan.mjs";
 
-export async function buildRenderHarness(consumer, harnessFile) {
+export async function buildRenderHarness(consumer, harnessFile, northStar) {
   const { build } = createRequire(resolve(consumer, "node_modules/react-native-roku/package.json"))(
     "esbuild",
   );
   mkdirSync(dirname(harnessFile), { recursive: true });
   await build({
+    ...(northStar
+      ? {
+          inject: [resolve(dirname(fileURLToPath(import.meta.url)), "hostJourney.mjs")],
+          alias: {
+            "north-star-packaged-fonts": resolve(consumer, ".roku/src/generated/fontAssets.ts"),
+          },
+          plugins: [
+            {
+              name: "packaged-font-uri",
+              setup(builder) {
+                builder.onLoad({ filter: /\.(?:otf|ttf)$/i }, ({ path }) => ({
+                  contents: "export default " + JSON.stringify("pkg:/fonts/" + basename(path)),
+                  loader: "js",
+                }));
+              },
+            },
+          ],
+        }
+      : {}),
     stdin: {
       contents: readFileSync(
         resolve(dirname(fileURLToPath(import.meta.url)), "library-scan-harness.mjs"),
@@ -27,7 +46,16 @@ export async function buildRenderHarness(consumer, harnessFile) {
     target: "node24",
     jsx: "automatic",
     logLevel: "silent",
-    define: { global: "globalThis", __DEV__: "false" },
+    define: {
+      global: "globalThis",
+      __DEV__: "false",
+      ...(northStar
+        ? {
+            __NORTH_STAR_CONFIG__: JSON.stringify(northStar.config),
+            __NORTH_STAR_JOURNEYS__: JSON.stringify(northStar.journeys ?? null),
+          }
+        : {}),
+    },
     // A bundled CommonJS dependency may call require; give the ES module one.
     banner: {
       js: 'import { createRequire as __createRequire } from "node:module";const require = __createRequire(import.meta.url);',
@@ -84,6 +112,7 @@ export function renderApplication(directory, build, roots, renderTimeoutMs = 60_
   const sanitized = (value) => sanitize(value ?? "", roots).slice(0, 300);
   return {
     status: result.status,
+    ...(result.journeys ? { journeys: result.journeys } : {}),
     ...(result.status === "throws" || result.status === "timeout"
       ? {
           message: sanitized(

@@ -1,0 +1,95 @@
+// Injected only into the north-star harness. A scan of an older runtime keeps
+// using its own RecordingSceneGraph without depending on the focus model.
+import { RoutedSceneGraph } from "../src/testing/FocusRouterModel.ts";
+import { RokuKeySession } from "../src/services/RokuKeySession.ts";
+import { routeOf } from "../src/scene/focusRouterEvent.ts";
+import { FontResources } from "../src/layout/FontResources.ts";
+import { fontAssets } from "north-star-packaged-fonts";
+import { runJourneys, validateJourneys, planJourneys } from "./lab/journeys.mjs";
+import { labFocusSelector } from "./lab/ecp.mjs";
+
+const deviceKeys = {
+  Up: "up",
+  Down: "down",
+  Left: "left",
+  Right: "right",
+  Select: "OK",
+  Back: "back",
+  Play: "play",
+  Rev: "rewind",
+  Fwd: "fastforward",
+  Info: "options",
+};
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// The SDK host supplies viewport, fonts and labFocus when mounting the frontend.
+// Give that same frontend its packaged resources on the recording host.
+export function createNorthStarScenario(config, document) {
+  let mounted,
+    observation,
+    exited = false;
+  const keys = new RokuKeySession();
+  const dispatch = (event) =>
+    keys.handle(
+      event.key,
+      event.press,
+      (intent) => {
+        const handled = mounted.remote(intent);
+        if (!handled && intent.key === "back" && intent.phase === "down") exited = true;
+        return handled;
+      },
+      routeOf(event),
+    );
+  const scene = new RoutedSceneGraph(dispatch);
+  if (config.focusEngine !== true) scene.publishFocusTable = undefined;
+  else scene.router.focusLost();
+  const resources = new FontResources(scene, {}, { ...config.fonts, assets: fontAssets });
+  const driver = {
+    now: Date.now,
+    sleep,
+    async focus() {
+      scene.router.flush();
+      const native = scene.router.physical?.fields.id ?? null;
+      if (exited) return null;
+      return config.labFocus ? labFocusSelector(config.labFocus, native, observation) : native;
+    },
+    async key(name) {
+      const key = deviceKeys[name];
+      for (const press of [true, false]) {
+        if (config.focusEngine === true) {
+          scene.router.press(key, press);
+          scene.router.flush();
+        } else dispatch({ key, press });
+        await sleep(1);
+      }
+    },
+  };
+  return {
+    scene,
+    options: {
+      labFocus: config.labFocus,
+      viewport: config.viewport,
+      requestExit() {
+        exited = true;
+      },
+    },
+    fontAsset: (style) => resources.fontAsset(style),
+    log(tag, payload) {
+      if (tag === "RNR_LAB_FOCUS") {
+        try {
+          observation = JSON.parse(payload);
+        } catch {
+          observation = undefined;
+        }
+      }
+    },
+    async run(app) {
+      mounted = app;
+      if (!document) return;
+      validateJourneys(document);
+      const deadline = Date.now() + 2500;
+      while (!(await driver.focus()) && Date.now() < deadline) await sleep(25);
+      return runJourneys(document, planJourneys(document), driver);
+    },
+  };
+}
