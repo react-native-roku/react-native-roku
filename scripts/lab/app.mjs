@@ -119,6 +119,18 @@ export function ensureAppLinks(appDir, root = repositoryRoot, { copy = false } =
   if (copy) {
     rmSync(join(modules, "react-native-roku"), { recursive: true, force: true });
     copyPackage(root, join(modules, "react-native-roku"));
+    // The generated entry (.roku/src/generated/application-entry.ts) imports
+    // `react-native-roku/*`. A file inside this checkout belongs to the checkout's own
+    // package ("react-native-roku"), so esbuild resolves such an import to the checkout's
+    // src through the package's self-reference, not to the copy in node_modules, and the
+    // bundle holds two copies of the renderer ("RN primitives must render inside a Roku
+    // native root"). The project build writes this package.json itself, but only after
+    // the frontend bundle, so the first build in a clean tree needs it written first.
+    mkdirSync(join(appDir, ".roku"), { recursive: true });
+    writeFileSync(
+      join(appDir, ".roku/package.json"),
+      JSON.stringify({ name: "roku-generated-host", private: true, type: "module" }),
+    );
   } else link(root, join(modules, "react-native-roku"));
   return created;
 }
