@@ -515,6 +515,10 @@
     "react-native-nitro-modules-subset": {
       "tests": ["src/interop/nitroModules.test.ts"],
       "scope": "createHybridObject gives a stand-in for a native Nitro object, with one development warning; a method called on it does nothing, except on objects that do cryptography or hold secrets, which throw C32_NITRO_UNAVAILABLE; getHostComponent draws its children."
+    },
+    "react-native-svg-css-subset": {
+      "tests": ["src/vector/svgCss.test.ts"],
+      "scope": "SvgXml, SvgUri, SvgCss, SvgCssUri, LocalSvg and WithLocalSvg draw an empty view of the given size with one development warning each; an SVG document that arrives as text or a file at run time is not rasterized."
     }
   },
   "modules": {
@@ -3106,6 +3110,30 @@
             "width"
           ],
           "openProps": false,
+          "status": "partial"
+        },
+        "SvgCss": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "SvgCssUri": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "SvgUri": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "SvgXml": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
           "status": "partial"
         },
         "Symbol": {
@@ -12930,6 +12958,52 @@
           ],
           "props": [],
           "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-svg/css": {
+      "adapter": "react-native-roku/svg-css",
+      "source": "src/vector/svgCss.ts",
+      "version": "15.16.2",
+      "limitations": "Roku draws vector shapes from rasters made at build time, so an SVG document given as text or by address is not drawn: an empty view of the given size, with one warning.",
+      "contracts": ["react-native-svg-css-subset"],
+      "device": "pending",
+      "exports": {
+        "LocalSvg": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "SvgCss": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "SvgCssUri": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "SvgUri": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "SvgXml": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "WithLocalSvg": {
+          "members": [],
+          "props": ["height", "style", "width"],
+          "openProps": true,
           "status": "partial"
         }
       }

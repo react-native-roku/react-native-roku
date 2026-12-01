@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 48 libraries verified on a Roku Ultra (Roku OS 16). Library status: 34 work with limits, 13 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 49 libraries verified on a Roku Ultra (Roku OS 16). Library status: 35 work with limits, 13 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -48,7 +48,7 @@ unclassified ███████████░░░░░░░░░ 1814  
 
 Members (the methods and values of APIs such as `Platform` or `Animated`): 278 of 426 classified.
 
-**Libraries: 48** (26 verified on a Roku, 22 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+**Libraries: 49** (26 verified on a Roku, 23 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
 | Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -96,7 +96,8 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 278 o
 | `react-native-safe-area-context`                          | 5.8.1   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-screens`                                    | 4.30.1  | partly unavailable | 25 partial, 1 unsupported                        | pending (host tests only)                                                                                                            |
 | `react-native-share`                                      | 12.3.1  | partly unavailable | 2 supported, 1 partial, 4 unsupported            | pending (host tests only)                                                                                                            |
-| `react-native-svg`                                        | 15.15.5 | works, with limits | 24 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-svg`                                        | 15.15.5 | works, with limits | 28 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-svg/css`                                    | 15.16.2 | works, with limits | 6 partial                                        | pending (host tests only)                                                                                                            |
 | `react-native-video`                                      | 6.20.0  | works, with limits | 6 supported, 2 partial                           | pending (host tests only)                                                                                                            |
 | `react-native-webview`                                    | 14.0.1  | unavailable        | 2 unsupported                                    | pending (host tests only)                                                                                                            |
 | `react-native-worklets`                                   | 0.11.3  | works, with limits | 39 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |

@@ -9,6 +9,7 @@ import { svgShapeKey } from "./svgKey.mjs";
 import { DynamicSvg } from "./dynamicSvg";
 
 export * from "./svgElements";
+export { SvgCss, SvgCssUri, SvgUri, SvgXml } from "./svgCss";
 import { shapes, type ShapeProps, type SvgProps } from "./svgElements";
 
 export function rectilinearPath(

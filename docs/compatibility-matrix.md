@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 48
+- [Libraries](#libraries): 49
 
 ## React Native exports
 
@@ -1184,11 +1184,19 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `react-native-svg` 15.15.5
 
-- Status: **works, with limits** (24 partial)
+- Status: **works, with limits** (28 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification.
 - Tests: [svg.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/vector/svg.test.ts), [svgPath.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/vector/svgPath.test.ts)
-- Partial APIs (24): `Circle`, `ClipPath`, `Defs`, `Ellipse`, `G`, `Image`, `Line`, `LinearGradient`, `Mask`, `Path`, `Pattern`, `Polygon`, `Polyline`, `RadialGradient`, `Rect`, `Stop`, `Svg`, `Symbol`, `TSpan`, `Text`, `Use`, `default`, `rectilinearPath`, `shapes`
+- Partial APIs (28): `Circle`, `ClipPath`, `Defs`, `Ellipse`, `G`, `Image`, `Line`, `LinearGradient`, `Mask`, `Path`, `Pattern`, `Polygon`, `Polyline`, `RadialGradient`, `Rect`, `Stop`, `Svg`, `SvgCss`, `SvgCssUri`, `SvgUri`, `SvgXml`, `Symbol`, `TSpan`, `Text`, `Use`, `default`, `rectilinearPath`, `shapes`
+
+### `react-native-svg/css` 15.16.2
+
+- Status: **works, with limits** (6 partial)
+- On a Roku: pending; host tests only.
+- Roku draws vector shapes from rasters made at build time, so an SVG document given as text or by address is not drawn: an empty view of the given size, with one warning.
+- Tests: [svgCss.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/vector/svgCss.test.ts)
+- Partial APIs (6): `LocalSvg`, `SvgCss`, `SvgCssUri`, `SvgUri`, `SvgXml`, `WithLocalSvg`
 
 ### `react-native-video` 6.20.0
 
