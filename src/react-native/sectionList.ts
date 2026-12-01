@@ -114,6 +114,10 @@ export interface SectionListHandle {
     viewPosition?: number;
   }): void;
   recordInteraction(): void;
+  getScrollResponder(): ScrollViewHandle | null;
+  getScrollableNode(): number | null;
+  flashScrollIndicators(): void;
+  setNativeProps(props: Readonly<Record<string, unknown>>): void;
   getNativeScrollRef(): ScrollViewHandle | null;
 }
 
@@ -382,6 +386,10 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
       },
       recordInteraction: () => list.current?.recordInteraction(),
       getNativeScrollRef: () => list.current?.getNativeScrollRef() ?? null,
+      getScrollResponder: () => list.current?.getScrollResponder() ?? null,
+      getScrollableNode: () => list.current?.getScrollableNode() ?? null,
+      flashScrollIndicators: () => list.current?.flashScrollIndicators(),
+      setNativeProps: (values) => list.current?.setNativeProps(values),
     }),
     [sections, rows, firstRow, hasHeader],
   );

@@ -20,6 +20,11 @@ export const TVMenuControl = Object.freeze({
 
 /** Roku has no in-app LogBox overlay; log filtering belongs to the host console. */
 export const LogBox = Object.freeze({
+  addConsoleLog: noop as (level: "warn" | "error", ...args: unknown[]) => void,
+  addException: noop as (error: unknown) => void,
+  addLog: noop as (log: unknown) => void,
+  clearAllLogs: noop,
+  isInstalled: () => false,
   ignoreLogs: noop as (patterns: ReadonlyArray<string | RegExp>) => void,
   ignoreAllLogs: noop as (ignore?: boolean) => void,
   install: noop,

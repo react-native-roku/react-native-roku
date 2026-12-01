@@ -1,5 +1,6 @@
 import { degraded } from "../host/degrade";
 import {
+  createContext,
   createElement,
   forwardRef,
   useMemo,
@@ -67,7 +68,16 @@ function VirtualizedListInner<T, D>(
   return createElement(FlatList<T>, { ...rest, ref, data: items, getItemLayout: layout });
 }
 
-export const VirtualizedList = forwardRef(VirtualizedListInner) as <T = unknown, D = unknown>(
+const VirtualizedListComponent = forwardRef(VirtualizedListInner) as <T = unknown, D = unknown>(
   props: VirtualizedListProps<T, D> & RefAttributes<VirtualizedListHandle>,
 ) => ReactElement;
+export const VirtualizedList = Object.assign(VirtualizedListComponent, {
+  contextType: createContext(null),
+  getDerivedStateFromProps(_props: unknown, _previous: unknown): never {
+    throw new RokuHostError(
+      "C05_LIST_INTERNAL_STATE",
+      "React Native class window state is incompatible with the Roku list renderer.",
+    );
+  },
+});
 (VirtualizedList as { displayName?: string }).displayName = "RokuVirtualizedList";

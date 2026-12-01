@@ -128,3 +128,38 @@ it("attachNativeEvent returns a detach that does nothing and warns once", () => 
   expect(value.__getValue()).toBe(0);
   expect(warnings.count("C06_ANIMATED_EVENT")).toBe(1);
 });
+it("preserves numeric derivations, interpolation type and mapped event fork lifetimes", () => {
+  const input = new Animated.Value(-2);
+  expect(input).toBeInstanceOf(Animated.Node);
+  expect(Animated.modulo(input, 5).__getValue()).toBe(3);
+  const interp = input.interpolate({ inputRange: [-2, 2], outputRange: [0, 8] });
+  expect(interp).toBeInstanceOf(Animated.Interpolation);
+  expect(interp.__getValue()).toBe(0);
+  input.setValue(2);
+  expect(interp.__getValue()).toBe(8);
+  const clamped = Animated.diffClamp(input, 0, 5);
+  expect(clamped.__getValue()).toBe(2);
+  input.setValue(12);
+  expect(clamped.__getValue()).toBe(5);
+  input.setValue(10);
+  expect(clamped.__getValue()).toBe(3);
+  const order: string[] = [],
+    first = () => order.push("source"),
+    listener = () => order.push("fork");
+  const event = new Animated.Event([{ nativeEvent: { value: input } }], {
+    listener: first,
+    useNativeDriver: true,
+  });
+  expect(Animated.forkEvent(event, listener)).toBe(event);
+  event.__getHandler()({ nativeEvent: { value: 6 } });
+  expect(input.__getValue()).toBe(6);
+  expect(order).toEqual(["source", "fork"]);
+  Animated.unforkEvent(event, listener);
+  event.__getHandler()({ nativeEvent: { value: 7 } });
+  expect(order).toEqual(["source", "fork", "source"]);
+  expect(Animated.forkEvent(null, listener)).toBe(listener);
+  const both = Animated.forkEvent(first, listener);
+  if (typeof both !== "function") throw Error("Expected JS listener");
+  both();
+  expect(order.slice(-2)).toEqual(["source", "fork"]);
+});

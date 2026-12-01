@@ -1,3 +1,7 @@
+import { EventEmitter } from "./nativeModules";
+const events = new EventEmitter();
+const clock = () => performance.now();
+let deadline = 0;
 type Task = (() => void) | { gen(): Promise<unknown> };
 let sequence = 0,
   timer: ReturnType<typeof setTimeout> | undefined,
@@ -19,6 +23,7 @@ function schedule() {
 async function flush() {
   if (interactions.size) return;
   flushing = true;
+  const start = clock();
   try {
     while (!interactions.size && queue.length) {
       const next = queue.shift()!;
@@ -30,6 +35,7 @@ async function flush() {
       } catch (error) {
         next.reject(error);
       }
+      if (deadline > 0 && clock() - start >= deadline) break;
     }
   } finally {
     flushing = false;
@@ -38,13 +44,24 @@ async function flush() {
 }
 /** Real deferred JS work with explicit interaction leases and cancellation. */
 export const InteractionManager = Object.freeze({
+  Events: Object.freeze({
+    interactionStart: "interactionStart",
+    interactionComplete: "interactionComplete",
+  } as const),
+  addListener(type: string, listener: (...args: unknown[]) => unknown, context?: unknown) {
+    return events.addListener(type, (...values: unknown[]) => listener.apply(context, values));
+  },
+  setDeadline(value: number) {
+    deadline = value;
+  },
   createInteractionHandle(): number {
     const handle = ++sequence;
     interactions.add(handle);
+    if (interactions.size === 1) events.emit("interactionStart");
     return handle;
   },
   clearInteractionHandle(handle: number): void {
-    interactions.delete(handle);
+    if (interactions.delete(handle) && interactions.size === 0) events.emit("interactionComplete");
     schedule();
   },
   runAfterInteractions(task?: Task) {

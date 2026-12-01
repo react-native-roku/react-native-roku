@@ -45,19 +45,24 @@ class AnimatedNode<T extends number | string = number> {
   interpolate(config: InterpolationConfig<number>): AnimatedNode<number>;
   interpolate(config: InterpolationConfig<string>): AnimatedNode<string>;
   interpolate(config: InterpolationConfig): AnimatedNode<number | string> {
+    return new AnimatedInterpolation(this, config);
+  }
+  __getValue(): T {
+    return this.read();
+  }
+}
+class AnimatedInterpolation extends AnimatedNode<number | string> {
+  constructor(parent: AnimatedNode<number | string>, config: InterpolationConfig) {
     const map = createInterpolation(config);
-    return new AnimatedNode(() => {
-      const input = this.read();
-      if (typeof input !== "number")
+    super(() => {
+      const value = parent.read();
+      if (typeof value !== "number")
         throw new RokuHostError(
           "C06_INTERPOLATE",
           "Cannot interpolate an input which is not a number",
         );
-      return map(input);
-    }, [this as AnimatedNode<number | string>]);
-  }
-  __getValue(): T {
-    return this.read();
+      return map(value);
+    }, [parent]);
   }
 }
 export class Value extends AnimatedNode {
@@ -591,7 +596,9 @@ const binary = (
     () => operation(read(left), read(right)),
     [left, right].filter((value): value is AnimatedNode => value instanceof AnimatedNode),
   );
-function event(mapping: unknown[], options: { listener?: (...args: unknown[]) => void } = {}) {
+type EventListener = (...values: unknown[]) => void;
+type EventOptions = { listener?: EventListener; useNativeDriver?: boolean };
+function event(mapping: readonly unknown[], options: EventOptions = {}) {
   const assign = (map: unknown, value: unknown): void => {
     if (map instanceof Value) {
       if (typeof value !== "number")
@@ -605,6 +612,54 @@ function event(mapping: unknown[], options: { listener?: (...args: unknown[]) =>
     mapping.forEach((map, index) => assign(map, values[index]));
     options.listener?.(...values);
   };
+}
+class AnimatedEvent {
+  readonly __isNative = false;
+  private readonly listeners = new Set<EventListener>();
+  private readonly handler: EventListener;
+  constructor(mapping: readonly unknown[], options: EventOptions = {}) {
+    const dispatch = event(mapping, options);
+    this.handler = (...values) => {
+      dispatch(...values);
+      for (const listener of [...this.listeners]) listener(...values);
+    };
+    if (options.useNativeDriver)
+      degraded("C06_ANIMATED_EVENT", "Roku maps Animated events in JavaScript.");
+  }
+  __getHandler() {
+    return this.handler;
+  }
+  __addListener(listener: EventListener) {
+    this.listeners.add(listener);
+  }
+  __removeListener(listener: EventListener) {
+    this.listeners.delete(listener);
+  }
+}
+function forkEvent(
+  source: EventListener | AnimatedEvent | null | undefined,
+  listener: EventListener,
+) {
+  if (!source) return listener;
+  if (source instanceof AnimatedEvent) {
+    source.__addListener(listener);
+    return source;
+  }
+  return (...values: unknown[]) => {
+    source(...values);
+    listener(...values);
+  };
+}
+function diffClamp(node: AnimatedNode, min: number, max: number) {
+  let previous = node.read(),
+    result = previous;
+  return new AnimatedNode(() => {
+    const value = node.read();
+    const delta = value - previous;
+    previous = value;
+    result = Math.min(max, Math.max(min, result + delta));
+    return result;
+  }, [node]);
 }
 /** React Native feeds an Animated value from a view's scroll or other event on the native
  * thread, with no JavaScript in between. Roku has no such thread, so the values it maps stay
@@ -622,6 +677,16 @@ function attachNativeEvent(
   return { detach() {} };
 }
 export const Animated = Object.freeze({
+  Node: AnimatedNode,
+  Interpolation: AnimatedInterpolation,
+  Event: AnimatedEvent,
+  forkEvent,
+  unforkEvent(source: EventListener | AnimatedEvent | null | undefined, listener: EventListener) {
+    if (source instanceof AnimatedEvent) source.__removeListener(listener);
+  },
+  modulo: (a: AnimatedNode, modulus: number) =>
+    binary(a, modulus, (value, mod) => ((value % mod) + mod) % mod),
+  diffClamp,
   Value,
   ValueXY,
   Color,
