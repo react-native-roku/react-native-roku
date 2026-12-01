@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  type Ref,
 } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { degraded } from "../host/degrade";
@@ -448,14 +449,21 @@ export const Image = Object.assign(ImageComponent, {
   clearMemoryCache: async (): Promise<boolean> => false,
   clearDiskCache: async (): Promise<boolean> => false,
 });
-export const ImageBackground = forwardRef<NativeViewHandle, ImageProps>((props, ref) =>
+export const ImageBackground = forwardRef<
+  NativeViewHandle,
+  ImageProps & {
+    readonly imageRef?: Ref<NativeViewHandle>;
+    readonly imageStyle?: ImageProps["style"];
+  }
+>(({ imageRef, imageStyle, ...props }, ref) =>
   createElement(
     View,
     { style: props.style, ref },
     createElement(Image, {
       ...props,
       children: undefined,
-      style: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+      ref: imageRef,
+      style: [{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }, imageStyle],
     }),
     props.children,
   ),

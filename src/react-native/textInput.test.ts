@@ -1,3 +1,4 @@
+import { NativeInput } from "./NativeInput";
 import { createElement, createRef } from "react";
 import { expect, it } from "vitest";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
@@ -202,4 +203,166 @@ it("keeps one public ref, reads current text and retires keyboard requests on ba
   expect(scene.nodes.size).toBe(1);
   expect(scene.listenerCount).toBe(0);
   expect(system.listenerCount).toBe(0);
+});
+
+it("honors editing gates, input-mode precedence and observed editor completion", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeTextInputHandle>();
+  const domains: string[] = [],
+    ended: string[] = [];
+  let finish!: (value: string | null) => void;
+  const root = createNativeRoot(scene, {
+    viewport: { width: 640, height: 360 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 80 }) },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "fixture",
+      randomBytes: (size) => new Uint8Array(size),
+      textEntry: {
+        open(request) {
+          domains.push(request.domain ?? "");
+          return {
+            result: new Promise<string | null>((done) => {
+              finish = done;
+            }),
+            close() {},
+          };
+        },
+      },
+    },
+  });
+  async function render(props: Record<string, unknown>) {
+    root.render(
+      createElement(TextInput, {
+        ref,
+        defaultValue: "initial",
+        onEndEditing: (event) => ended.push(event.nativeEvent.text),
+        ...props,
+      }),
+    );
+    await root.whenCommitted();
+  }
+  try {
+    for (const props of [
+      { readOnly: true, editable: true },
+      { showSoftInputOnFocus: false },
+      { inputMode: "none" },
+    ]) {
+      await render(props);
+      ref.current!.focus();
+      expect(domains).toEqual([]);
+    }
+    await render({
+      readOnly: false,
+      editable: false,
+      inputMode: "email",
+      keyboardType: "number-pad",
+    });
+    ref.current!.focus();
+    expect(domains).toEqual(["email"]);
+    finish("final");
+    await Promise.resolve();
+    await root.whenCommitted();
+    expect(ended).toEqual(["final"]);
+    await render({ inputMode: "tel" });
+    ref.current!.focus();
+    expect(domains.at(-1)).toBe("numeric");
+    ref.current!.blur();
+    expect(ended).toEqual(["final", "final"]);
+    finish("stale");
+    await Promise.resolve();
+    expect(ended).toEqual(["final", "final"]);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("distinguishes remote press events and dialog facts from mobile keyboard properties", async () => {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const requests: unknown[] = [],
+    seen: string[] = [];
+  let finish!: (text: string | null) => void;
+  const root = createNativeRoot(scene, {
+    input,
+    viewport: { width: 300, height: 120 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 15, width: (text: string) => text.length * 6 }),
+    },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "fixture",
+      randomBytes: (n) => new Uint8Array(n),
+      textEntry: {
+        open(request) {
+          requests.push(request);
+          return {
+            result: new Promise<string | null>((done) => {
+              finish = done;
+            }),
+            close() {},
+          };
+        },
+      },
+    },
+  });
+  const ref = createRef<NativeTextInputHandle>();
+  const mobile: Record<string, unknown> = {
+    blurOnSubmit: false,
+    enterKeyHint: "search",
+    forwardedRef: () => seen.push("forwardedRef"),
+    hasTVPreferredFocus: true,
+    numberOfLines: 4,
+    rows: 3,
+    onContentSizeChange: () => seen.push("contentSize"),
+    onKeyPress: () => seen.push("key"),
+    onScroll: () => seen.push("scroll"),
+    rejectResponderTermination: true,
+    removeClippedSubviews: true,
+    returnKeyType: "search",
+    scrollEnabled: false,
+    selection: { start: 1, end: 2 },
+    submitBehavior: "newline",
+    textAlign: "right",
+  };
+  async function run(props: Record<string, unknown>) {
+    root.render(
+      createElement(TextInput, {
+        ...props,
+        ref,
+        nativeID: "editor",
+        value: "sample",
+        multiline: true,
+        onPressIn: () => seen.push("in"),
+        onPressOut: () => seen.push("out"),
+        onPress: () => seen.push("press"),
+        onSubmitEditing: () => seen.push("submit"),
+        onEndEditing: () => seen.push("end"),
+      }),
+    );
+    await root.whenCommitted();
+    root.flush();
+    input.observeFocus("editor", true);
+    await root.whenCommitted();
+    const fields = scene.snapshot();
+    const start = requests.length;
+    input.dispatch({ key: "select", phase: "down" });
+    input.dispatch({ key: "select", phase: "up" });
+    expect(ref.current!.isFocused()).toBe(true);
+    expect(requests.length).toBe(start + 1);
+    finish("sample");
+    await Promise.resolve();
+    await root.whenCommitted();
+    expect(seen.splice(0)).toEqual(["in", "out", "press", "submit", "end"]);
+    return { fields, request: requests.at(-1) };
+  }
+  try {
+    const baseline = await run({});
+    for (const [key, value] of Object.entries(mobile))
+      expect(await run({ [key]: value }), key).toEqual(baseline);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
 });

@@ -230,7 +230,11 @@ it("turns a View child of TouchableWithoutFeedback into the pressable without ad
     expect(plainNode.fields.focusable).toBeUndefined();
 
     await f.render(
-      h(TouchableWithoutFeedback, { onPress: press, accessibilityLabel: "Open card" }, card),
+      h(
+        TouchableWithoutFeedback,
+        { onPress: press, accessibilityLabel: "Open card", ...{ style: { width: 2, height: 3 } } },
+        card,
+      ),
     );
     expect(f.scene.nodes.size).toBe(plainNodes);
     const node = f.node("card");

@@ -78,7 +78,7 @@ function fixture() {
     input.dispose();
     expect(scene.nodes.size).toBe(1);
   };
-  return { ref, root, render, mounted, dispose };
+  return { scene, ref, root, render, mounted, dispose };
 }
 
 describe("VirtualizedList", () => {
@@ -191,4 +191,33 @@ describe("VirtualizedList", () => {
       }
     }
   });
+});
+
+it("uses the first viewability pair with original collection items and omits a mobile pull control", async () => {
+  const f = fixture(),
+    first = vi.fn(),
+    later = vi.fn(),
+    onRefresh = vi.fn();
+  try {
+    await f.render({
+      data: table(5),
+      refreshing: true,
+      onRefresh,
+      refreshControl: createElement(Pressable, { nativeID: "pull" }),
+      ...{
+        viewabilityConfigCallbackPairs: [
+          { viewabilityConfig: { itemVisiblePercentThreshold: 50 }, onViewableItemsChanged: first },
+          { onViewableItemsChanged: later },
+        ],
+      },
+    });
+    expect(
+      first.mock.calls.flatMap(([info]) => info.viewableItems).map((token) => token.item.id),
+    ).toContain("r0");
+    expect(later).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect([...f.scene.nodes.values()].some((node) => node.fields.id === "pull")).toBe(false);
+  } finally {
+    f.dispose();
+  }
 });

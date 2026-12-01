@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   type ReactNode,
+  type ComponentPropsWithoutRef,
 } from "react";
 import { useNativeHost } from "./nativeHostContext";
 import { View } from "./primitives";
@@ -58,16 +59,12 @@ export function useSafeAreaFrame(): Frame {
 }
 export const SafeAreaView = forwardRef<
   NativeViewHandle,
-  {
-    readonly children?: ReactNode;
-    readonly style?: NativeStyle;
-    readonly edges?: readonly (keyof Insets)[];
-  }
->((props, ref) => {
+  ComponentPropsWithoutRef<typeof View> & { readonly edges?: readonly (keyof Insets)[] }
+>(({ style: authoredStyle, edges, children, ...viewProps }, ref) => {
   const insets = useSafeAreaInsets(),
-    style = flattenStyle(props.style) ?? {},
+    style = flattenStyle(authoredStyle) ?? {},
     padding: Record<string, number> = {};
-  for (const edge of props.edges ?? ["top", "right", "bottom", "left"]) {
+  for (const edge of edges ?? ["top", "right", "bottom", "left"]) {
     if (!insets[edge]) continue;
     const name = `padding${edge[0].toUpperCase()}${edge.slice(1)}`;
     const current =
@@ -79,7 +76,7 @@ export const SafeAreaView = forwardRef<
       throw new RokuHostError("C03_SAFE_AREA", "Nonzero insets require numeric padding");
     padding[name] = current + insets[edge];
   }
-  return createElement(View, { ref, style: [style, padding] }, props.children);
+  return createElement(View, { ...viewProps, ref, style: [style, padding] }, children);
 });
 SafeAreaView.displayName = "RokuSafeAreaView";
 

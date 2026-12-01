@@ -2,7 +2,7 @@ import { createElement, forwardRef, useEffect, useImperativeHandle, useRef } fro
 import type { TVEvent } from "./NativeInput";
 import type { NativeFocusEvent } from "./focusEvents";
 import { useNativeHost } from "./nativeHostContext";
-import { Pressable } from "./primitives";
+import { Pressable, type NativePressableProps } from "./primitives";
 import {
   ScrollView,
   type ScrollEvent,
@@ -20,18 +20,35 @@ export interface TVTextScrollViewProps extends Omit<ScrollViewProps, "onFocus" |
   /** Accepted; the scroller always reaches the end before focus leaves it. */
   readonly snapToEnd?: boolean;
   readonly hasTVPreferredFocus?: boolean;
+  /** react-native-tvos forces this scroller to be selectable and keeps every child mounted. */
+  readonly isTVSelectable?: boolean;
+  readonly removeClippedSubviews?: boolean;
+  /** The plain Roku scroll view keeps the current offset as content changes. */
+  readonly maintainVisibleContentPosition?: {
+    readonly minIndexForVisible: number;
+    readonly autoscrollToTopThreshold?: number;
+  };
+  /** Native scroll animation completion is not exposed by the Roku scroll port. */
+  readonly onScrollAnimationEnd?: () => void;
+  readonly onPressIn?: NativePressableProps["onPressIn"];
+  readonly onPressOut?: NativePressableProps["onPressOut"];
   readonly onFocus?: (event: { readonly eventType: "focus"; readonly target: unknown }) => void;
   readonly onBlur?: (event: { readonly eventType: "blur"; readonly target: unknown }) => void;
 }
 
-const ownProps = [
-  "scrollDuration",
-  "pageSize",
-  "snapToStart",
-  "snapToEnd",
+// The outer Pressable is the remote target. Accessibility, identity and its
+// events describe that target. Scrolling and content sizing belong to the inner ScrollView.
+const focusProps = new Set([
   "hasTVPreferredFocus",
   "onFocus",
   "onBlur",
+  "onFocusCapture",
+  "onBlurCapture",
+  "onPressIn",
+  "onPressOut",
+  "onLayout",
+  "pointerEvents",
+  "role",
   "style",
   "nativeID",
   "testID",
@@ -41,10 +58,9 @@ const ownProps = [
   "nextFocusLeft",
   "nextFocusRight",
   "accessible",
-  "accessibilityLabel",
-  "accessibilityRole",
-] as const;
-
+  "importantForAccessibility",
+]);
+const pagingProps = new Set(["scrollDuration", "pageSize", "snapToStart", "snapToEnd"]);
 /**
  * react-native-tvos's scroller for text. It is one focus target; while it has
  * focus the D-pad scrolls it a page at a time (Up and Down, or Left and Right
@@ -114,23 +130,15 @@ export const TVTextScrollView = forwardRef<ScrollViewHandle, TVTextScrollViewPro
     }, [host]);
     const forwarded: Record<string, unknown> = {};
     const own: Record<string, unknown> = {};
-    for (const [name, value] of Object.entries(props))
-      (ownProps.includes(name as (typeof ownProps)[number]) ? own : forwarded)[name] = value;
+    for (const [name, value] of Object.entries(props)) {
+      if (focusProps.has(name) || name.startsWith("accessibility") || name.startsWith("aria-"))
+        own[name] = value;
+      else if (!pagingProps.has(name)) forwarded[name] = value;
+    }
     return createElement(
       Pressable,
       {
-        style: own.style as never,
-        nativeID: own.nativeID as string | undefined,
-        testID: own.testID as string | undefined,
-        focusable: own.focusable as boolean | undefined,
-        hasTVPreferredFocus: own.hasTVPreferredFocus as boolean | undefined,
-        nextFocusUp: own.nextFocusUp as number | undefined,
-        nextFocusDown: own.nextFocusDown as number | undefined,
-        nextFocusLeft: own.nextFocusLeft as number | undefined,
-        nextFocusRight: own.nextFocusRight as number | undefined,
-        accessible: own.accessible as boolean | undefined,
-        accessibilityLabel: own.accessibilityLabel as string | undefined,
-        accessibilityRole: own.accessibilityRole as string | undefined,
+        ...own,
         onFocus(event: NativeFocusEvent) {
           focused.current = true;
           latest.current.onFocus?.({ eventType: "focus", target: event.target });

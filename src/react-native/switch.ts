@@ -15,24 +15,16 @@ export interface SwitchChangeEvent {
   };
 }
 
-export interface SwitchProps extends Pick<
+export interface SwitchProps extends Omit<
   NativePressableProps,
-  | "disabled"
-  | "hasTVPreferredFocus"
-  | "nextFocusUp"
-  | "nextFocusDown"
-  | "nextFocusLeft"
-  | "nextFocusRight"
-  | "testID"
-  | "nativeID"
-  | "accessible"
-  | "accessibilityLabel"
-  | "accessibilityHint"
-  | "accessibilityState"
-  | "aria-label"
-  | "aria-disabled"
-  | "importantForAccessibility"
+  "style" | "children" | "onPress" | "onLongPress" | "delayLongPress"
 > {
+  readonly children?: import("react").ReactNode;
+  /** Deprecated RN names. Upstream derives native colors only from the modern props. */
+  readonly onTintColor?: Color;
+  readonly tintColor?: Color;
+  readonly thumbTintColor?: Color;
+  readonly removeClippedSubviews?: boolean;
   /** Whether the switch is on. The switch is controlled: it shows this value. */
   readonly value?: boolean | null;
   /** Called with the new value when the user presses Select. */
@@ -84,7 +76,7 @@ export const Switch = forwardRef<NativeViewHandle, SwitchProps>((props, ref) => 
       ...rest,
       ref,
       disabled,
-      accessibilityRole: "switch",
+      accessibilityRole: props.accessibilityRole ?? "switch",
       accessibilityState: { ...props.accessibilityState, checked: on, disabled },
       onPress: (event: PressEvent) => {
         const next = !on;

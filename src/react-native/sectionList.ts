@@ -69,7 +69,6 @@ export interface SectionListProps<ItemT, SectionT = DefaultSectionT> extends Omi
   | "numColumns"
   | "columnWrapperStyle"
   | "onViewableItemsChanged"
-  | "initialScrollIndex"
 > {
   readonly sections: readonly SectionListData<ItemT, SectionT>[];
   /** Default renderer for items of sections without their own `renderItem`. */
@@ -93,6 +92,15 @@ export interface SectionListProps<ItemT, SectionT = DefaultSectionT> extends Omi
         viewableItems: SectionViewToken<ItemT, SectionT>[];
         changed: SectionViewToken<ItemT, SectionT>[];
       }) => void)
+    | null;
+  readonly viewabilityConfigCallbackPairs?:
+    | readonly {
+        readonly viewabilityConfig?: FlatListProps<unknown>["viewabilityConfig"];
+        readonly onViewableItemsChanged?: SectionListProps<
+          ItemT,
+          SectionT
+        >["onViewableItemsChanged"];
+      }[]
     | null;
   /** Accepted for upstream compatibility. Headers do not stick on Roku. */
   readonly stickySectionHeadersEnabled?: boolean;
@@ -250,7 +258,8 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
     SectionSeparatorComponent,
     keyExtractor,
     getItemLayout,
-    onViewableItemsChanged,
+    onViewableItemsChanged: onViewable,
+    viewabilityConfigCallbackPairs: pairs,
     stickySectionHeadersEnabled: _sticky,
     refreshing: _refreshing,
     onRefresh: _onRefresh,
@@ -345,6 +354,12 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
         : undefined,
     [getItemLayout, sections, rows],
   );
+  if (pairs && pairs.length > 1)
+    degraded(
+      "C05_LIST_VIEWABILITY_PAIRS",
+      "SectionList tracks only the first viewability configuration and callback pair.",
+    );
+  const onViewableItemsChanged = pairs?.[0]?.onViewableItemsChanged ?? onViewable;
   const viewable = useCallback(
     (info: ViewabilityInfo<Row<ItemT, SectionT>>) => {
       const convert = (
@@ -406,6 +421,7 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
     keyExtractor: rowKey,
     renderItem: renderRow,
     getItemLayout: layout,
+    viewabilityConfig: pairs?.[0]?.viewabilityConfig ?? rest.viewabilityConfig,
     onViewableItemsChanged: onViewableItemsChanged ? viewable : undefined,
   });
 }

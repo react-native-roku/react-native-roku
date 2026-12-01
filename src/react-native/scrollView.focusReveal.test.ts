@@ -1,10 +1,12 @@
-import { createElement, createRef } from "react";
+import { createElement, createRef, type ElementType } from "react";
 import { describe, expect, it } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Pressable, View } from "./primitives";
 import { ScrollView, type ScrollEvent, type ScrollViewHandle } from "./scrollView";
 import { FlatList } from "./flatList";
+import { VirtualizedList } from "./virtualizedList";
+import { SectionList } from "./sectionList";
 import type { NativeFocusEvent } from "./focusEvents";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
@@ -159,25 +161,40 @@ describe("scrolling focused descendants into view", () => {
       expect(last(page)).toBe(300);
     }));
 
-  it("scrolls a horizontal FlatList to a focused item", () =>
-    withRoot(async (root, input) => {
-      const offsets: number[] = [];
-      root.render(
-        createElement(FlatList<{ id: string }>, {
-          horizontal: true,
-          style: { width: 300, height: 100 },
-          data: Array.from({ length: 12 }, (_, index) => ({ id: `item-${index}` })),
-          keyExtractor: (item) => item.id,
-          onScroll: (event) => offsets.push(event.nativeEvent.contentOffset.x),
-          renderItem: ({ item }) =>
-            createElement(Pressable, { nativeID: item.id, style: { width: 100, height: 100 } }),
-        }),
-      );
-      await settle(root);
-      for (const index of [1, 2, 3, 4]) {
-        input.observeFocus(`item-${index}`, true);
+  it.each(
+    [FlatList, VirtualizedList, SectionList].flatMap((component) =>
+      [true, false].map((scrollEnabled) => ({ component, scrollEnabled })),
+    ),
+  )(
+    "applies scrollEnabled=$scrollEnabled to the visible rows in $component.displayName",
+    ({ component, scrollEnabled }) =>
+      withRoot(async (root, input) => {
+        const offsets: number[] = [];
+        const data = Array.from({ length: 12 }, (_, index) => ({ id: `item-${index}` }));
+        root.render(
+          createElement(component as ElementType, {
+            horizontal: true,
+            scrollEnabled,
+            style: { width: 300, height: 100 },
+            ...(component === SectionList ? { sections: [{ data }] } : { data }),
+            ...(component === VirtualizedList
+              ? {
+                  getItem: (rows: typeof data, index: number) => rows[index],
+                  getItemCount: (rows: typeof data) => rows.length,
+                }
+              : {}),
+            keyExtractor: (item: { id: string }) => item.id,
+            onScroll: (event: ScrollEvent) => offsets.push(event.nativeEvent.contentOffset.x),
+            renderItem: ({ item }: { item: { id: string } }) =>
+              createElement(Pressable, { nativeID: item.id, style: { width: 100, height: 100 } }),
+          }),
+        );
         await settle(root);
-      }
-      expect(last(offsets)).toBe(200);
-    }));
+        for (const index of [1, 2, 3, 4]) {
+          input.observeFocus(`item-${index}`, true);
+          await settle(root);
+        }
+        expect(last(offsets) ?? 0).toBe(scrollEnabled ? 200 : 0);
+      }),
+  );
 });

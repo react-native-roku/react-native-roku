@@ -178,3 +178,30 @@ it("catches moves only with somewhere to send them, including destinations set t
     f.close();
   }
 });
+
+it("removes a disabled guide and its descendants from directional navigation, then restores them", async () => {
+  const f = fixture(),
+    target = createRef<NativeViewHandle>();
+  const draw = (enabled: boolean) =>
+    f.render([
+      tile("origin", 20, 20),
+      createElement(
+        TVFocusGuideView,
+        { key: "guide", enabled, destinations: [target], style: box(100, 0, 60, 360) },
+        tile("child", 0, 20),
+      ),
+      tile("near", 200, 20),
+      tile("target", 400, 300, { ref: target }),
+    ]);
+  try {
+    await draw(false);
+    await f.focus("origin");
+    expect(f.press("right").requested).toEqual(["near"]);
+    await f.focus("near");
+    await draw(true);
+    await f.focus("origin");
+    expect(f.press("right").requested).toEqual(["target"]);
+  } finally {
+    f.close();
+  }
+});

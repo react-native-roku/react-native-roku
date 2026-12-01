@@ -21,6 +21,7 @@ type Destination =
 export interface TVFocusGuideViewProps extends NativeElementProps {
   readonly children?: ReactNode;
   /** Where focus entering the guide goes; the first mounted, focusable one wins. */
+  readonly enabled?: boolean;
   readonly destinations?: readonly Destination[];
   /** Focus entering the guide returns to the descendant that last had it. */
   readonly autoFocus?: boolean;
@@ -77,7 +78,7 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
     });
     useLayoutEffect(() => {
       const id = view.current?.nativeID;
-      if (!id || !host.registerFocusGuide) return;
+      if (!id || props.enabled === false || !host.registerFocusGuide) return;
       return host.registerFocusGuide(id, {
         destinations: () =>
           (assigned.current ?? latest.current.destinations ?? [])
@@ -89,7 +90,7 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
         trapped: (direction) => latest.current[traps[direction]] === true,
         lastFocused: () => lastFocused.current,
       });
-    }, [host]);
+    }, [host, props.enabled]);
     useImperativeHandle(forwardedRef, () =>
       Object.assign(view.current!, {
         setDestinations(destinations: readonly Destination[]) {
@@ -99,6 +100,7 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
       }),
     );
     const {
+      enabled,
       destinations: _destinations,
       autoFocus: _autoFocus,
       trapFocusUp: _up,
@@ -108,7 +110,12 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
       safePadding: _padding,
       ...rest
     } = props;
-    return createElement(View, { ...rest, ref: view, onFocusCapture: trackFocus });
+    return createElement(View, {
+      ...rest,
+      ref: view,
+      onFocusCapture: trackFocus,
+      style: enabled === false ? [rest.style, { display: "none" }] : rest.style,
+    });
   },
 );
 TVFocusGuideView.displayName = "TVFocusGuideView";
