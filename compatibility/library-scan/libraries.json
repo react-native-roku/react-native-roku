@@ -1,0 +1,2103 @@
+{
+  "schema": "react-native-roku-library-scan-libraries/v1",
+  "source": {
+    "name": "npm registry downloads API (last-month point query)",
+    "url": "https://api.npmjs.org/downloads/point/last-month/<package>",
+    "date": "2026-11-30",
+    "period": "2026-10-31 to 2026-11-29",
+    "selection": "About 130 widely used React Native libraries chosen from a 200-name candidate pool; weighted toward TV and media apps (tv: 2 = used by most TV/media apps, 1 = common in them, 0 = general)."
+  },
+  "libraries": [
+    {
+      "name": "@react-navigation/native",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 30838021,
+      "packages": ["@react-navigation/native"],
+      "imports": "import { NavigationContainer, useNavigation, useFocusEffect } from \"@react-navigation/native\";",
+      "body": "console.log(useNavigation, useFocusEffect);",
+      "jsx": "<NavigationContainer><Text>home</Text></NavigationContainer>",
+      "versions": {
+        "@react-navigation/native": "7.5.2"
+      }
+    },
+    {
+      "name": "@react-navigation/native-stack",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 23328191,
+      "packages": ["@react-navigation/native-stack", "@react-navigation/native"],
+      "imports": "import { NavigationContainer } from \"@react-navigation/native\";\nimport { createNativeStackNavigator } from \"@react-navigation/native-stack\";",
+      "body": "const Stack = createNativeStackNavigator();\n  const Home = () => <Text>home</Text>;",
+      "jsx": "<NavigationContainer><Stack.Navigator><Stack.Screen name=\"Home\" component={Home} /></Stack.Navigator></NavigationContainer>",
+      "versions": {
+        "@react-navigation/native-stack": "7.21.1",
+        "@react-navigation/native": "7.5.2"
+      }
+    },
+    {
+      "name": "@react-navigation/stack",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 4226538,
+      "packages": ["@react-navigation/stack", "@react-navigation/native"],
+      "imports": "import { NavigationContainer } from \"@react-navigation/native\";\nimport { createStackNavigator } from \"@react-navigation/stack\";",
+      "body": "const Stack = createStackNavigator();\n  const Home = () => <Text>home</Text>;",
+      "jsx": "<NavigationContainer><Stack.Navigator><Stack.Screen name=\"Home\" component={Home} /></Stack.Navigator></NavigationContainer>",
+      "versions": {
+        "@react-navigation/stack": "7.12.2",
+        "@react-navigation/native": "7.5.2"
+      }
+    },
+    {
+      "name": "@react-navigation/bottom-tabs",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 22888444,
+      "packages": ["@react-navigation/bottom-tabs", "@react-navigation/native"],
+      "imports": "import { NavigationContainer } from \"@react-navigation/native\";\nimport { createBottomTabNavigator } from \"@react-navigation/bottom-tabs\";",
+      "body": "const Tab = createBottomTabNavigator();\n  const Home = () => <Text>home</Text>;",
+      "jsx": "<NavigationContainer><Tab.Navigator><Tab.Screen name=\"Home\" component={Home} /></Tab.Navigator></NavigationContainer>",
+      "versions": {
+        "@react-navigation/bottom-tabs": "7.22.0",
+        "@react-navigation/native": "7.5.2"
+      }
+    },
+    {
+      "name": "@react-navigation/drawer",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 3110544,
+      "packages": ["@react-navigation/drawer", "@react-navigation/native"],
+      "imports": "import { NavigationContainer } from \"@react-navigation/native\";\nimport { createDrawerNavigator } from \"@react-navigation/drawer\";",
+      "body": "const Drawer = createDrawerNavigator();\n  const Home = () => <Text>home</Text>;",
+      "jsx": "<NavigationContainer><Drawer.Navigator><Drawer.Screen name=\"Home\" component={Home} /></Drawer.Navigator></NavigationContainer>",
+      "versions": {
+        "@react-navigation/drawer": "7.14.5",
+        "@react-navigation/native": "7.5.2"
+      }
+    },
+    {
+      "name": "@react-navigation/material-top-tabs",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 1938747,
+      "packages": [
+        "@react-navigation/material-top-tabs",
+        "@react-navigation/native",
+        "react-native-tab-view",
+        "react-native-pager-view"
+      ],
+      "imports": "import { NavigationContainer } from \"@react-navigation/native\";\nimport { createMaterialTopTabNavigator } from \"@react-navigation/material-top-tabs\";",
+      "body": "const Tab = createMaterialTopTabNavigator();\n  const Home = () => <Text>home</Text>;",
+      "jsx": "<NavigationContainer><Tab.Navigator><Tab.Screen name=\"Home\" component={Home} /></Tab.Navigator></NavigationContainer>",
+      "versions": {
+        "@react-navigation/material-top-tabs": "7.8.2",
+        "@react-navigation/native": "7.5.2",
+        "react-native-tab-view": "4.3.5",
+        "react-native-pager-view": "10.0.3"
+      }
+    },
+    {
+      "name": "expo-router",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 49625703,
+      "packages": ["expo-router"],
+      "imports": "import { Stack, Link, useRouter } from \"expo-router\";",
+      "body": "const router = useRouter();\n  console.log(Stack, router);",
+      "jsx": "<Link href=\"/about\">About</Link>",
+      "versions": {
+        "expo-router": "58.0.33"
+      }
+    },
+    {
+      "name": "react-native-screens",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 63473042,
+      "packages": ["react-native-screens"],
+      "imports": "import { enableScreens, Screen, ScreenContainer } from \"react-native-screens\";",
+      "body": "enableScreens(true);\n  console.log(Screen, ScreenContainer);",
+      "jsx": "",
+      "versions": {
+        "react-native-screens": "4.30.1"
+      }
+    },
+    {
+      "name": "react-native-safe-area-context",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 68865640,
+      "packages": ["react-native-safe-area-context"],
+      "imports": "import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from \"react-native-safe-area-context\";",
+      "body": "const insets = useSafeAreaInsets();\n  console.log(insets, SafeAreaView);",
+      "jsx": "<SafeAreaProvider><Text>safe</Text></SafeAreaProvider>",
+      "versions": {
+        "react-native-safe-area-context": "5.11.1"
+      }
+    },
+    {
+      "name": "react-native-gesture-handler",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 58881795,
+      "packages": ["react-native-gesture-handler"],
+      "imports": "import { GestureHandlerRootView, Gesture, GestureDetector } from \"react-native-gesture-handler\";",
+      "body": "const tap = Gesture.Tap().onEnd(() => {});",
+      "jsx": "<GestureHandlerRootView><GestureDetector gesture={tap}><View /></GestureDetector></GestureHandlerRootView>",
+      "versions": {
+        "react-native-gesture-handler": "3.5.0"
+      }
+    },
+    {
+      "name": "react-native-pager-view",
+      "category": "Navigation",
+      "tv": 1,
+      "downloads": 7353221,
+      "packages": ["react-native-pager-view"],
+      "imports": "import PagerView from \"react-native-pager-view\";",
+      "body": "",
+      "jsx": "<PagerView style={{ flex: 1 }} initialPage={0}><View key=\"1\"><Text>1</Text></View></PagerView>",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "A paged horizontal list with TV focus."
+      },
+      "versions": {
+        "react-native-pager-view": "10.0.3"
+      }
+    },
+    {
+      "name": "react-tv-space-navigation",
+      "category": "Navigation",
+      "tv": 2,
+      "downloads": 12848,
+      "packages": ["react-tv-space-navigation"],
+      "imports": "import { SpatialNavigationRoot, SpatialNavigationNode, DefaultFocus, SpatialNavigationFocusableView } from \"react-tv-space-navigation\";",
+      "body": "console.log(DefaultFocus, SpatialNavigationNode);",
+      "jsx": "<SpatialNavigationRoot isActive><SpatialNavigationFocusableView onSelect={() => {}}>{({ isFocused }) => <Text>{String(isFocused)}</Text>}</SpatialNavigationFocusableView></SpatialNavigationRoot>",
+      "versions": {
+        "react-tv-space-navigation": "6.0.0-beta1"
+      }
+    },
+    {
+      "name": "react-native-reanimated",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 59849067,
+      "packages": ["react-native-reanimated"],
+      "imports": "import Animated, { useSharedValue, useAnimatedStyle, withTiming } from \"react-native-reanimated\";",
+      "body": "const x = useSharedValue(0);\n  const style = useAnimatedStyle(() => ({ opacity: withTiming(x.value) }));",
+      "jsx": "<Animated.View style={style} />",
+      "versions": {
+        "react-native-reanimated": "4.8.0"
+      }
+    },
+    {
+      "name": "react-native-worklets",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 57290170,
+      "packages": ["react-native-worklets"],
+      "imports": "import { runOnUI, createWorkletRuntime } from \"react-native-worklets\";",
+      "body": "console.log(runOnUI, createWorkletRuntime);",
+      "jsx": "",
+      "versions": {
+        "react-native-worklets": "0.14.0"
+      }
+    },
+    {
+      "name": "lottie-react-native",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 8248449,
+      "packages": ["lottie-react-native"],
+      "imports": "import LottieView from \"lottie-react-native\";",
+      "body": "",
+      "jsx": "<LottieView source={{ v: \"5.7.0\", layers: [] }} autoPlay loop style={{ width: 100, height: 100 }} />",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no Lottie player; pre-render the animation to frames or SVG."
+      },
+      "versions": {
+        "lottie-react-native": "7.5.1"
+      }
+    },
+    {
+      "name": "moti",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 1465700,
+      "packages": ["moti", "react-native-reanimated"],
+      "imports": "import { MotiView } from \"moti\";",
+      "body": "",
+      "jsx": "<MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }} />",
+      "versions": {
+        "moti": "0.30.0",
+        "react-native-reanimated": "4.8.0"
+      }
+    },
+    {
+      "name": "@shopify/react-native-skia",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 9852895,
+      "packages": ["@shopify/react-native-skia"],
+      "imports": "import { Canvas, Circle } from \"@shopify/react-native-skia\";",
+      "body": "",
+      "jsx": "<Canvas style={{ width: 100, height: 100 }}><Circle cx={50} cy={50} r={40} color=\"red\" /></Canvas>",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no Skia; use the SVG, gradient and image adapters."
+      },
+      "versions": {
+        "@shopify/react-native-skia": "2.14.0"
+      }
+    },
+    {
+      "name": "react-native-reanimated-carousel",
+      "category": "Animation and graphics",
+      "tv": 2,
+      "downloads": 3178145,
+      "packages": [
+        "react-native-reanimated-carousel",
+        "react-native-reanimated",
+        "react-native-gesture-handler"
+      ],
+      "imports": "import Carousel from \"react-native-reanimated-carousel\";",
+      "body": "",
+      "jsx": "<Carousel width={300} height={200} data={[1, 2, 3]} renderItem={({ item }) => <Text>{item}</Text>} />",
+      "versions": {
+        "react-native-reanimated-carousel": "5.2.2",
+        "react-native-reanimated": "4.8.0",
+        "react-native-gesture-handler": "3.5.0"
+      }
+    },
+    {
+      "name": "react-native-svg",
+      "category": "Animation and graphics",
+      "tv": 1,
+      "downloads": 55131681,
+      "packages": ["react-native-svg"],
+      "imports": "import Svg, { Circle, Rect } from \"react-native-svg\";",
+      "body": "",
+      "jsx": "<Svg width={100} height={100}><Circle cx={50} cy={50} r={40} fill=\"red\" /><Rect x={0} y={0} width={10} height={10} /></Svg>",
+      "versions": {
+        "react-native-svg": "15.16.2"
+      }
+    },
+    {
+      "name": "react-native-linear-gradient",
+      "category": "Animation and graphics",
+      "tv": 2,
+      "downloads": 3853587,
+      "packages": ["react-native-linear-gradient"],
+      "imports": "import LinearGradient from \"react-native-linear-gradient\";",
+      "body": "",
+      "jsx": "<LinearGradient colors={[\"#4c669f\", \"#3b5998\"]} style={{ height: 50 }}><Text>gradient</Text></LinearGradient>",
+      "versions": {
+        "react-native-linear-gradient": "2.8.3"
+      }
+    },
+    {
+      "name": "expo-linear-gradient",
+      "category": "Animation and graphics",
+      "tv": 2,
+      "downloads": 23176002,
+      "packages": ["expo-linear-gradient"],
+      "imports": "import { LinearGradient } from \"expo-linear-gradient\";",
+      "body": "",
+      "jsx": "<LinearGradient colors={[\"#4c669f\", \"#3b5998\"]} style={{ height: 50 }}><Text>gradient</Text></LinearGradient>",
+      "versions": {
+        "expo-linear-gradient": "58.0.4"
+      }
+    },
+    {
+      "name": "@react-spring/native",
+      "category": "Animation and graphics",
+      "tv": 0,
+      "downloads": 3545911,
+      "packages": ["@react-spring/native"],
+      "imports": "import { animated, useSpring } from \"@react-spring/native\";",
+      "body": "const styles = useSpring({ from: { opacity: 0 }, to: { opacity: 1 } });",
+      "jsx": "<animated.View style={styles} />",
+      "versions": {
+        "@react-spring/native": "10.1.2"
+      }
+    },
+    {
+      "name": "@shopify/flash-list",
+      "category": "Lists and carousels",
+      "tv": 2,
+      "downloads": 13965104,
+      "packages": ["@shopify/flash-list"],
+      "imports": "import { FlashList } from \"@shopify/flash-list\";",
+      "body": "",
+      "jsx": "<FlashList data={[1, 2, 3]} renderItem={({ item }) => <Text>{item}</Text>} estimatedItemSize={50} />",
+      "versions": {
+        "@shopify/flash-list": "2.3.3"
+      }
+    },
+    {
+      "name": "recyclerlistview",
+      "category": "Lists and carousels",
+      "tv": 1,
+      "downloads": 3633561,
+      "packages": ["recyclerlistview"],
+      "imports": "import { RecyclerListView, DataProvider, LayoutProvider } from \"recyclerlistview\";",
+      "body": "const dp = new DataProvider((a, b) => a !== b).cloneWithRows([1, 2, 3]);\n  const lp = new LayoutProvider(() => 0, (_t, dim) => { dim.width = 100; dim.height = 50; });",
+      "jsx": "<RecyclerListView dataProvider={dp} layoutProvider={lp} rowRenderer={(_t, d) => <Text>{d}</Text>} />",
+      "versions": {
+        "recyclerlistview": "4.2.3"
+      }
+    },
+    {
+      "name": "@legendapp/list",
+      "category": "Lists and carousels",
+      "tv": 1,
+      "downloads": 7220369,
+      "packages": ["@legendapp/list"],
+      "imports": "import { LegendList } from \"@legendapp/list\";",
+      "body": "",
+      "jsx": "<LegendList data={[1, 2, 3]} renderItem={({ item }) => <Text>{item}</Text>} keyExtractor={(i) => String(i)} />",
+      "versions": {
+        "@legendapp/list": "3.9.2"
+      }
+    },
+    {
+      "name": "react-native-super-grid",
+      "category": "Lists and carousels",
+      "tv": 2,
+      "downloads": 209548,
+      "packages": ["react-native-super-grid"],
+      "imports": "import { FlatGrid } from \"react-native-super-grid\";",
+      "body": "",
+      "jsx": "<FlatGrid itemDimension={130} data={[1, 2, 3]} renderItem={({ item }) => <Text>{item}</Text>} />",
+      "versions": {
+        "react-native-super-grid": "6.0.2"
+      }
+    },
+    {
+      "name": "react-native-snap-carousel",
+      "category": "Lists and carousels",
+      "tv": 2,
+      "downloads": 519711,
+      "packages": ["react-native-snap-carousel"],
+      "imports": "import Carousel from \"react-native-snap-carousel\";",
+      "body": "",
+      "jsx": "<Carousel data={[1, 2, 3]} renderItem={({ item }) => <Text>{item}</Text>} sliderWidth={300} itemWidth={200} />",
+      "versions": {
+        "react-native-snap-carousel": "3.9.1"
+      }
+    },
+    {
+      "name": "react-native-fast-image",
+      "category": "Images",
+      "tv": 2,
+      "downloads": 604664,
+      "packages": ["react-native-fast-image"],
+      "imports": "import FastImage from \"react-native-fast-image\";",
+      "body": "",
+      "jsx": "<FastImage style={{ width: 100, height: 100 }} source={{ uri: \"https://example.com/a.png\", priority: FastImage.priority.normal }} resizeMode={FastImage.resizeMode.cover} />",
+      "versions": {
+        "react-native-fast-image": "10.11.0"
+      }
+    },
+    {
+      "name": "@d11/react-native-fast-image",
+      "category": "Images",
+      "tv": 2,
+      "downloads": 748451,
+      "packages": ["@d11/react-native-fast-image"],
+      "imports": "import FastImage from \"@d11/react-native-fast-image\";",
+      "body": "",
+      "jsx": "<FastImage style={{ width: 100, height: 100 }} source={{ uri: \"https://example.com/a.png\" }} resizeMode={FastImage.resizeMode.cover} />",
+      "versions": {
+        "@d11/react-native-fast-image": "8.13.0"
+      }
+    },
+    {
+      "name": "expo-image",
+      "category": "Images",
+      "tv": 2,
+      "downloads": 31318976,
+      "packages": ["expo-image"],
+      "imports": "import { Image } from \"expo-image\";",
+      "body": "",
+      "jsx": "<Image source=\"https://example.com/a.png\" style={{ width: 100, height: 100 }} contentFit=\"cover\" transition={200} />",
+      "versions": {
+        "expo-image": "58.0.19"
+      }
+    },
+    {
+      "name": "expo-blur",
+      "category": "Images",
+      "tv": 1,
+      "downloads": 21277537,
+      "packages": ["expo-blur"],
+      "imports": "import { BlurView } from \"expo-blur\";",
+      "body": "",
+      "jsx": "<BlurView intensity={50} style={{ height: 50 }} />",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Roku cannot blur live content; the stub can draw a translucent view."
+      },
+      "versions": {
+        "expo-blur": "58.0.6"
+      }
+    },
+    {
+      "name": "react-native-qrcode-svg",
+      "category": "Images",
+      "tv": 1,
+      "downloads": 6783296,
+      "packages": ["react-native-qrcode-svg", "react-native-svg"],
+      "imports": "import QRCode from \"react-native-qrcode-svg\";",
+      "body": "",
+      "jsx": "<QRCode value=\"https://example.com\" size={120} />",
+      "versions": {
+        "react-native-qrcode-svg": "6.3.56",
+        "react-native-svg": "15.16.2"
+      }
+    },
+    {
+      "name": "expo-image-picker",
+      "category": "Images",
+      "tv": 0,
+      "downloads": 36097063,
+      "packages": ["expo-image-picker"],
+      "imports": "import * as ImagePicker from \"expo-image-picker\";",
+      "body": "const pick = () => ImagePicker.launchImageLibraryAsync({ mediaTypes: [\"images\"], quality: 1 });\n  console.log(pick);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no photo library or camera."
+      },
+      "versions": {
+        "expo-image-picker": "58.0.10"
+      }
+    },
+    {
+      "name": "react-native-video",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 2650196,
+      "packages": ["react-native-video"],
+      "imports": "import Video from \"react-native-video\";",
+      "body": "",
+      "jsx": "<Video source={{ uri: \"https://example.com/a.m3u8\" }} style={{ width: 300, height: 170 }} resizeMode=\"contain\" controls paused={false} onError={() => {}} />",
+      "versions": {
+        "react-native-video": "6.20.0"
+      }
+    },
+    {
+      "name": "expo-video",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 16581619,
+      "packages": ["expo-video"],
+      "imports": "import { useVideoPlayer, VideoView } from \"expo-video\";",
+      "body": "const player = useVideoPlayer(\"https://example.com/a.m3u8\", (p) => { p.loop = true; p.play(); });",
+      "jsx": "<VideoView player={player} style={{ width: 300, height: 170 }} />",
+      "versions": {
+        "expo-video": "58.0.14"
+      }
+    },
+    {
+      "name": "expo-av",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 2102552,
+      "packages": ["expo-av"],
+      "imports": "import { Video, Audio, ResizeMode } from \"expo-av\";",
+      "body": "const load = () => Audio.Sound.createAsync({ uri: \"https://example.com/a.mp3\" });\n  console.log(load);",
+      "jsx": "<Video source={{ uri: \"https://example.com/a.mp4\" }} resizeMode={ResizeMode.CONTAIN} useNativeControls />",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Roku's Video and Audio nodes cover playback; recording does not exist."
+      },
+      "versions": {
+        "expo-av": "16.0.8"
+      }
+    },
+    {
+      "name": "expo-audio",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 21302176,
+      "packages": ["expo-audio"],
+      "imports": "import { useAudioPlayer } from \"expo-audio\";",
+      "body": "const player = useAudioPlayer({ uri: \"https://example.com/a.mp3\" });\n  console.log(player);",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Roku's Audio node covers playback."
+      },
+      "versions": {
+        "expo-audio": "58.0.12"
+      }
+    },
+    {
+      "name": "react-native-track-player",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 318005,
+      "packages": ["react-native-track-player"],
+      "imports": "import TrackPlayer, { Capability, usePlaybackState } from \"react-native-track-player\";",
+      "body": "const state = usePlaybackState();\n  const setup = async () => { await TrackPlayer.setupPlayer(); await TrackPlayer.add({ id: \"1\", url: \"https://example.com/a.mp3\", title: \"t\", artist: \"a\" }); };\n  console.log(state, setup, Capability);",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Roku's Audio node can play queued tracks."
+      },
+      "versions": {
+        "react-native-track-player": "4.1.2"
+      }
+    },
+    {
+      "name": "react-native-sound",
+      "category": "Video and audio",
+      "tv": 1,
+      "downloads": 695690,
+      "packages": ["react-native-sound"],
+      "imports": "import Sound from \"react-native-sound\";",
+      "body": "const play = () => { const s = new Sound(\"a.mp3\", Sound.MAIN_BUNDLE, () => s.play()); };\n  console.log(play);",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Roku's Audio node covers short sounds."
+      },
+      "versions": {
+        "react-native-sound": "0.13.0"
+      }
+    },
+    {
+      "name": "react-native-youtube-iframe",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 947674,
+      "packages": ["react-native-youtube-iframe", "react-native-webview"],
+      "imports": "import YoutubePlayer from \"react-native-youtube-iframe\";",
+      "body": "",
+      "jsx": "<YoutubePlayer height={200} play={false} videoId=\"iee2TATGMyI\" />",
+      "roku": {
+        "roku": "none",
+        "alternative": "Needs a web view; play the stream with react-native-video."
+      },
+      "versions": {
+        "react-native-youtube-iframe": "2.4.1",
+        "react-native-webview": "14.0.1"
+      }
+    },
+    {
+      "name": "@react-native-community/slider",
+      "category": "Video and audio",
+      "tv": 1,
+      "downloads": 7889385,
+      "packages": ["@react-native-community/slider"],
+      "imports": "import Slider from \"@react-native-community/slider\";",
+      "body": "",
+      "jsx": "<Slider style={{ width: 200, height: 40 }} minimumValue={0} maximumValue={1} />",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "A focusable slider drawn from Views."
+      },
+      "versions": {
+        "@react-native-community/slider": "5.2.2"
+      }
+    },
+    {
+      "name": "react-native-google-cast",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 354787,
+      "packages": ["react-native-google-cast"],
+      "imports": "import { CastButton, useRemoteMediaClient } from \"react-native-google-cast\";",
+      "body": "const client = useRemoteMediaClient();\n  console.log(client);",
+      "jsx": "<CastButton style={{ width: 24, height: 24 }} />",
+      "roku": {
+        "roku": "none",
+        "alternative": "A Roku is a cast target, not a sender; use Roku's own ECP/DIAL instead."
+      },
+      "versions": {
+        "react-native-google-cast": "4.9.1"
+      }
+    },
+    {
+      "name": "expo-keep-awake",
+      "category": "Video and audio",
+      "tv": 2,
+      "downloads": 67911183,
+      "packages": ["expo-keep-awake"],
+      "imports": "import { useKeepAwake } from \"expo-keep-awake\";",
+      "body": "useKeepAwake();",
+      "jsx": "",
+      "versions": {
+        "expo-keep-awake": "58.0.4"
+      }
+    },
+    {
+      "name": "expo-screen-orientation",
+      "category": "Video and audio",
+      "tv": 1,
+      "downloads": 6795863,
+      "packages": ["expo-screen-orientation"],
+      "imports": "import * as ScreenOrientation from \"expo-screen-orientation\";",
+      "body": "const lock = () => ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);\n  console.log(lock);",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "A TV does not rotate; no-op."
+      },
+      "versions": {
+        "expo-screen-orientation": "58.0.4"
+      }
+    },
+    {
+      "name": "react-native-orientation-locker",
+      "category": "Video and audio",
+      "tv": 1,
+      "downloads": 629828,
+      "packages": ["react-native-orientation-locker"],
+      "imports": "import Orientation from \"react-native-orientation-locker\";",
+      "body": "Orientation.lockToLandscape();",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "A TV does not rotate; no-op."
+      },
+      "versions": {
+        "react-native-orientation-locker": "1.7.0"
+      }
+    },
+    {
+      "name": "@react-native-async-storage/async-storage",
+      "category": "Storage",
+      "tv": 2,
+      "downloads": 44946437,
+      "packages": ["@react-native-async-storage/async-storage"],
+      "imports": "import AsyncStorage from \"@react-native-async-storage/async-storage\";",
+      "body": "const save = async () => { await AsyncStorage.setItem(\"k\", \"v\"); return AsyncStorage.getItem(\"k\"); };\n  console.log(save);",
+      "jsx": "",
+      "versions": {
+        "@react-native-async-storage/async-storage": "3.1.1"
+      }
+    },
+    {
+      "name": "react-native-mmkv",
+      "category": "Storage",
+      "tv": 2,
+      "downloads": 9992121,
+      "packages": ["react-native-mmkv"],
+      "imports": "import { MMKV } from \"react-native-mmkv\";",
+      "body": "const storage = new MMKV();\n  storage.set(\"user.name\", \"Marc\");",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Back it with the registry like AsyncStorage."
+      },
+      "versions": {
+        "react-native-mmkv": "4.3.2"
+      }
+    },
+    {
+      "name": "expo-secure-store",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 48717522,
+      "packages": ["expo-secure-store"],
+      "imports": "import * as SecureStore from \"expo-secure-store\";",
+      "body": "const save = () => SecureStore.setItemAsync(\"token\", \"abc\");\n  console.log(save);",
+      "jsx": "",
+      "versions": {
+        "expo-secure-store": "58.0.3"
+      }
+    },
+    {
+      "name": "react-native-keychain",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 2765090,
+      "packages": ["react-native-keychain"],
+      "imports": "import * as Keychain from \"react-native-keychain\";",
+      "body": "const save = () => Keychain.setGenericPassword(\"user\", \"pass\");\n  console.log(save);",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Back it with expo-secure-store's Roku adapter."
+      },
+      "versions": {
+        "react-native-keychain": "11.0.0"
+      }
+    },
+    {
+      "name": "react-native-encrypted-storage",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 267412,
+      "packages": ["react-native-encrypted-storage"],
+      "imports": "import EncryptedStorage from \"react-native-encrypted-storage\";",
+      "body": "const save = () => EncryptedStorage.setItem(\"k\", \"v\");\n  console.log(save);",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Back it with expo-secure-store's Roku adapter."
+      },
+      "versions": {
+        "react-native-encrypted-storage": "4.0.3"
+      }
+    },
+    {
+      "name": "expo-file-system",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 70235279,
+      "packages": ["expo-file-system"],
+      "imports": "import * as FileSystem from \"expo-file-system\";",
+      "body": "const read = () => FileSystem.readAsStringAsync(FileSystem.documentDirectory + \"a.txt\");\n  console.log(read);",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Roku has pkg:/, tmp:/, cachefs:/ and common:/ volumes."
+      },
+      "versions": {
+        "expo-file-system": "58.0.15"
+      }
+    },
+    {
+      "name": "react-native-fs",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 2595865,
+      "packages": ["react-native-fs"],
+      "imports": "import RNFS from \"react-native-fs\";",
+      "body": "const read = () => RNFS.readFile(RNFS.DocumentDirectoryPath + \"/a.txt\", \"utf8\");\n  console.log(read);",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Roku has pkg:/, tmp:/, cachefs:/ and common:/ volumes."
+      },
+      "versions": {
+        "react-native-fs": "2.20.0"
+      }
+    },
+    {
+      "name": "expo-sqlite",
+      "category": "Storage",
+      "tv": 1,
+      "downloads": 12706711,
+      "packages": ["expo-sqlite"],
+      "imports": "import * as SQLite from \"expo-sqlite\";",
+      "body": "const open = () => SQLite.openDatabaseAsync(\"a.db\");\n  console.log(open);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no SQLite; use AsyncStorage (registry) or a JavaScript store."
+      },
+      "versions": {
+        "expo-sqlite": "58.0.18"
+      }
+    },
+    {
+      "name": "@nozbe/watermelondb",
+      "category": "Storage",
+      "tv": 0,
+      "downloads": 533821,
+      "packages": ["@nozbe/watermelondb"],
+      "imports": "import { Database } from \"@nozbe/watermelondb\";\nimport SQLiteAdapter from \"@nozbe/watermelondb/adapters/sqlite\";",
+      "body": "const adapter = new SQLiteAdapter({ schema: { version: 1, tables: [] } });\n  const db = new Database({ adapter, modelClasses: [] });\n  console.log(db);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no SQLite; WatermelonDB's LokiJS adapter is JavaScript."
+      },
+      "versions": {
+        "@nozbe/watermelondb": "0.28.0"
+      }
+    },
+    {
+      "name": "@tanstack/react-query",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 2,
+      "downloads": 360402909,
+      "packages": ["@tanstack/react-query"],
+      "imports": "import { QueryClient, QueryClientProvider, useQuery } from \"@tanstack/react-query\";",
+      "body": "const client = new QueryClient();\n  const Inner = () => { const q = useQuery({ queryKey: [\"a\"], queryFn: () => fetch(\"https://example.com/a\").then((r) => r.json()) }); return <Text>{String(q.status)}</Text>; };",
+      "jsx": "<QueryClientProvider client={client}><Inner /></QueryClientProvider>",
+      "versions": {
+        "@tanstack/react-query": "5.108.4"
+      }
+    },
+    {
+      "name": "axios",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 2,
+      "downloads": 594700232,
+      "packages": ["axios"],
+      "imports": "import axios from \"axios\";",
+      "body": "const load = () => axios.get(\"https://example.com/a\", { params: { id: 1 } });\n  console.log(load);",
+      "jsx": "",
+      "versions": {
+        "axios": "1.21.1"
+      }
+    },
+    {
+      "name": "swr",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 110935979,
+      "packages": ["swr"],
+      "imports": "import useSWR from \"swr\";",
+      "body": "const { data } = useSWR(\"https://example.com/a\", (u) => fetch(u).then((r) => r.json()));\n  console.log(data);",
+      "jsx": "",
+      "versions": {
+        "swr": "2.5.1"
+      }
+    },
+    {
+      "name": "@apollo/client",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 34360082,
+      "packages": ["@apollo/client", "graphql"],
+      "imports": "import { ApolloClient, InMemoryCache, gql } from \"@apollo/client\";\nimport { ApolloProvider, useQuery } from \"@apollo/client/react\";",
+      "body": "const client = new ApolloClient({ uri: \"https://example.com/graphql\", cache: new InMemoryCache() });\n  const Q = gql`{ a }`;\n  console.log(useQuery);",
+      "jsx": "<ApolloProvider client={client}><Text>apollo</Text></ApolloProvider>",
+      "versions": {
+        "@apollo/client": "4.3.8",
+        "graphql": "17.1.0"
+      }
+    },
+    {
+      "name": "socket.io-client",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 89513929,
+      "packages": ["socket.io-client"],
+      "imports": "import { io } from \"socket.io-client\";",
+      "body": "const socket = io(\"https://example.com\");\n  socket.on(\"connect\", () => {});",
+      "jsx": "",
+      "versions": {
+        "socket.io-client": "4.8.4"
+      }
+    },
+    {
+      "name": "react-native-url-polyfill",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 26589159,
+      "packages": ["react-native-url-polyfill"],
+      "imports": "import \"react-native-url-polyfill/auto\";",
+      "body": "console.log(new URL(\"https://example.com/a?b=1\").searchParams.get(\"b\"));",
+      "jsx": "",
+      "versions": {
+        "react-native-url-polyfill": "4.0.0"
+      }
+    },
+    {
+      "name": "react-native-get-random-values",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 1,
+      "downloads": 13762120,
+      "packages": ["react-native-get-random-values"],
+      "imports": "import \"react-native-get-random-values\";",
+      "body": "console.log(globalThis.crypto && typeof globalThis.crypto.getRandomValues);",
+      "jsx": "",
+      "versions": {
+        "react-native-get-random-values": "2.1.0"
+      }
+    },
+    {
+      "name": "zod",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 1905804077,
+      "packages": ["zod"],
+      "imports": "import { z } from \"zod\";",
+      "body": "const schema = z.object({ name: z.string() });\n  console.log(schema.safeParse({ name: \"a\" }));",
+      "jsx": "",
+      "versions": {
+        "zod": "4.6.7"
+      }
+    },
+    {
+      "name": "dayjs",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 459495403,
+      "packages": ["dayjs"],
+      "imports": "import dayjs from \"dayjs\";",
+      "body": "console.log(dayjs().add(1, \"day\").format(\"YYYY-MM-DD\"));",
+      "jsx": "",
+      "versions": {
+        "dayjs": "1.11.23"
+      }
+    },
+    {
+      "name": "lodash",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 843615470,
+      "packages": ["lodash"],
+      "imports": "import debounce from \"lodash/debounce\";\nimport { groupBy } from \"lodash\";",
+      "body": "console.log(debounce(() => {}, 100), groupBy([1, 2], String));",
+      "jsx": "",
+      "versions": {
+        "lodash": "4.18.1"
+      }
+    },
+    {
+      "name": "uuid",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 1622487817,
+      "packages": ["uuid", "react-native-get-random-values"],
+      "imports": "import \"react-native-get-random-values\";\nimport { v4 as uuidv4 } from \"uuid\";",
+      "body": "console.log(uuidv4());",
+      "jsx": "",
+      "versions": {
+        "uuid": "14.0.3",
+        "react-native-get-random-values": "2.1.0"
+      }
+    },
+    {
+      "name": "react-hook-form",
+      "category": "Networking and data (pure JavaScript)",
+      "tv": 0,
+      "downloads": 264753951,
+      "packages": ["react-hook-form"],
+      "imports": "import { useForm, Controller } from \"react-hook-form\";",
+      "body": "const { control, handleSubmit } = useForm({ defaultValues: { name: \"\" } });\n  console.log(handleSubmit, Controller);",
+      "jsx": "<Controller control={control} name=\"name\" render={({ field }) => <Text>{field.value}</Text>} />",
+      "versions": {
+        "react-hook-form": "7.92.0"
+      }
+    },
+    {
+      "name": "@reduxjs/toolkit",
+      "category": "State",
+      "tv": 1,
+      "downloads": 206094750,
+      "packages": ["@reduxjs/toolkit"],
+      "imports": "import { configureStore, createSlice } from \"@reduxjs/toolkit\";",
+      "body": "const slice = createSlice({ name: \"c\", initialState: 0, reducers: { inc: (s) => s + 1 } });\n  const store = configureStore({ reducer: { c: slice.reducer } });\n  console.log(store.getState());",
+      "jsx": "",
+      "versions": {
+        "@reduxjs/toolkit": "2.16.0"
+      }
+    },
+    {
+      "name": "react-redux",
+      "category": "State",
+      "tv": 1,
+      "downloads": 248206594,
+      "packages": ["react-redux", "redux"],
+      "imports": "import { Provider, useSelector } from \"react-redux\";\nimport { createStore } from \"redux\";",
+      "body": "const store = createStore((s = 0) => s);\n  console.log(useSelector);",
+      "jsx": "<Provider store={store}><Text>redux</Text></Provider>",
+      "versions": {
+        "react-redux": "9.3.1",
+        "redux": "5.0.1"
+      }
+    },
+    {
+      "name": "zustand",
+      "category": "State",
+      "tv": 1,
+      "downloads": 385757445,
+      "packages": ["zustand"],
+      "imports": "import { create } from \"zustand\";",
+      "body": "const useStore = create((set) => ({ n: 0, inc: () => set((s) => ({ n: s.n + 1 })) }));\n  const n = useStore((s) => s.n);",
+      "jsx": "<Text>{n}</Text>",
+      "versions": {
+        "zustand": "5.1.0"
+      }
+    },
+    {
+      "name": "jotai",
+      "category": "State",
+      "tv": 0,
+      "downloads": 41678735,
+      "packages": ["jotai"],
+      "imports": "import { atom, useAtom } from \"jotai\";",
+      "body": "const countAtom = atom(0);\n  const [count] = useAtom(countAtom);",
+      "jsx": "<Text>{count}</Text>",
+      "versions": {
+        "jotai": "3.0.2"
+      }
+    },
+    {
+      "name": "mobx-react-lite",
+      "category": "State",
+      "tv": 0,
+      "downloads": 16257849,
+      "packages": ["mobx-react-lite", "mobx"],
+      "imports": "import { observer } from \"mobx-react-lite\";\nimport { makeAutoObservable } from \"mobx\";",
+      "body": "class S { n = 0; constructor() { makeAutoObservable(this); } }\n  const s = new S();\n  const V = observer(() => <Text>{s.n}</Text>);",
+      "jsx": "<V />",
+      "versions": {
+        "mobx-react-lite": "5.1.4",
+        "mobx": "7.1.8"
+      }
+    },
+    {
+      "name": "valtio",
+      "category": "State",
+      "tv": 0,
+      "downloads": 12947172,
+      "packages": ["valtio"],
+      "imports": "import { proxy, useSnapshot } from \"valtio\";",
+      "body": "const state = proxy({ n: 0 });\n  const snap = useSnapshot(state);",
+      "jsx": "<Text>{snap.n}</Text>",
+      "versions": {
+        "valtio": "2.3.2"
+      }
+    },
+    {
+      "name": "xstate",
+      "category": "State",
+      "tv": 0,
+      "downloads": 35105017,
+      "packages": ["xstate", "@xstate/react"],
+      "imports": "import { createMachine } from \"xstate\";\nimport { useMachine } from \"@xstate/react\";",
+      "body": "const m = createMachine({ initial: \"a\", states: { a: {} } });\n  const [state] = useMachine(m);",
+      "jsx": "<Text>{String(state.value)}</Text>",
+      "versions": {
+        "xstate": "5.33.4",
+        "@xstate/react": "6.1.0"
+      }
+    },
+    {
+      "name": "i18next",
+      "category": "Internationalization",
+      "tv": 1,
+      "downloads": 147506691,
+      "packages": ["i18next"],
+      "imports": "import i18n from \"i18next\";",
+      "body": "i18n.init({ lng: \"en\", resources: { en: { translation: { hi: \"Hello\" } } } });\n  console.log(i18n.t(\"hi\"));",
+      "jsx": "",
+      "versions": {
+        "i18next": "27.2.10"
+      }
+    },
+    {
+      "name": "react-i18next",
+      "category": "Internationalization",
+      "tv": 1,
+      "downloads": 109565293,
+      "packages": ["react-i18next", "i18next"],
+      "imports": "import i18n from \"i18next\";\nimport { initReactI18next, useTranslation } from \"react-i18next\";",
+      "body": "i18n.use(initReactI18next).init({ lng: \"en\", resources: { en: { translation: { hi: \"Hello\" } } } });\n  const { t } = useTranslation();",
+      "jsx": "<Text>{t(\"hi\")}</Text>",
+      "versions": {
+        "react-i18next": "18.0.3",
+        "i18next": "27.2.10"
+      }
+    },
+    {
+      "name": "react-native-localize",
+      "category": "Internationalization",
+      "tv": 1,
+      "downloads": 3234583,
+      "packages": ["react-native-localize"],
+      "imports": "import * as RNLocalize from \"react-native-localize\";",
+      "body": "console.log(RNLocalize.getLocales(), RNLocalize.getTimeZone());",
+      "jsx": "",
+      "versions": {
+        "react-native-localize": "3.8.0"
+      }
+    },
+    {
+      "name": "expo-localization",
+      "category": "Internationalization",
+      "tv": 1,
+      "downloads": 22764256,
+      "packages": ["expo-localization"],
+      "imports": "import { getLocales, useLocales } from \"expo-localization\";",
+      "body": "const locales = useLocales();\n  console.log(getLocales(), locales);",
+      "jsx": "",
+      "versions": {
+        "expo-localization": "58.0.5"
+      }
+    },
+    {
+      "name": "react-native-device-info",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 7196581,
+      "packages": ["react-native-device-info"],
+      "imports": "import DeviceInfo from \"react-native-device-info\";",
+      "body": "console.log(DeviceInfo.getVersion(), DeviceInfo.getModel());",
+      "jsx": "",
+      "versions": {
+        "react-native-device-info": "15.0.2"
+      }
+    },
+    {
+      "name": "expo-device",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 30397241,
+      "packages": ["expo-device"],
+      "imports": "import * as Device from \"expo-device\";",
+      "body": "console.log(Device.modelName, Device.osName);",
+      "jsx": "",
+      "versions": {
+        "expo-device": "58.0.5"
+      }
+    },
+    {
+      "name": "expo-application",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 46874839,
+      "packages": ["expo-application"],
+      "imports": "import * as Application from \"expo-application\";",
+      "body": "console.log(Application.nativeApplicationVersion);",
+      "jsx": "",
+      "versions": {
+        "expo-application": "58.1.2"
+      }
+    },
+    {
+      "name": "expo-constants",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 75867343,
+      "packages": ["expo-constants"],
+      "imports": "import Constants from \"expo-constants\";",
+      "body": "console.log(Constants.expoConfig, Constants.deviceName);",
+      "jsx": "",
+      "versions": {
+        "expo-constants": "58.0.16"
+      }
+    },
+    {
+      "name": "@react-native-community/netinfo",
+      "category": "Device and system",
+      "tv": 2,
+      "downloads": 18840799,
+      "packages": ["@react-native-community/netinfo"],
+      "imports": "import NetInfo, { useNetInfo } from \"@react-native-community/netinfo\";",
+      "body": "const net = useNetInfo();\n  NetInfo.fetch().then((s) => console.log(s.isConnected, net));",
+      "jsx": "",
+      "versions": {
+        "@react-native-community/netinfo": "12.0.1"
+      }
+    },
+    {
+      "name": "react-native-permissions",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 4013644,
+      "packages": ["react-native-permissions"],
+      "imports": "import { check, request, PERMISSIONS, RESULTS } from \"react-native-permissions\";",
+      "body": "const ask = () => request(PERMISSIONS.ANDROID.CAMERA);\n  console.log(check, ask, RESULTS);",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Roku has no runtime permissions; report granted."
+      },
+      "versions": {
+        "react-native-permissions": "5.7.0"
+      }
+    },
+    {
+      "name": "expo-haptics",
+      "category": "Device and system",
+      "tv": 0,
+      "downloads": 34032211,
+      "packages": ["expo-haptics"],
+      "imports": "import * as Haptics from \"expo-haptics\";",
+      "body": "const buzz = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);\n  console.log(buzz);",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "A Roku remote has no haptics; no-op."
+      },
+      "versions": {
+        "expo-haptics": "58.0.8"
+      }
+    },
+    {
+      "name": "react-native-bootsplash",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 1216198,
+      "packages": ["react-native-bootsplash"],
+      "imports": "import BootSplash from \"react-native-bootsplash\";",
+      "body": "BootSplash.hide({ fade: true });",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Roku shows the manifest splash; no-op."
+      },
+      "versions": {
+        "react-native-bootsplash": "7.4.0"
+      }
+    },
+    {
+      "name": "expo-splash-screen",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 46315624,
+      "packages": ["expo-splash-screen"],
+      "imports": "import * as SplashScreen from \"expo-splash-screen\";",
+      "body": "SplashScreen.preventAutoHideAsync();\n  const hide = () => SplashScreen.hideAsync();\n  console.log(hide);",
+      "jsx": "",
+      "versions": {
+        "expo-splash-screen": "58.0.15"
+      }
+    },
+    {
+      "name": "react-native-splash-screen",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 308842,
+      "packages": ["react-native-splash-screen"],
+      "imports": "import SplashScreen from \"react-native-splash-screen\";",
+      "body": "SplashScreen.hide();",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Roku shows the manifest splash; no-op."
+      },
+      "versions": {
+        "react-native-splash-screen": "3.3.0"
+      }
+    },
+    {
+      "name": "expo-updates",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 32771249,
+      "packages": ["expo-updates"],
+      "imports": "import * as Updates from \"expo-updates\";",
+      "body": "const check = () => Updates.checkForUpdateAsync();\n  console.log(check, Updates.isEnabled);",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Channels update through the store; report no update."
+      },
+      "versions": {
+        "expo-updates": "58.0.23"
+      }
+    },
+    {
+      "name": "react-native-share",
+      "category": "Device and system",
+      "tv": 0,
+      "downloads": 4169827,
+      "packages": ["react-native-share"],
+      "imports": "import Share from \"react-native-share\";",
+      "body": "const go = () => Share.open({ message: \"hi\", url: \"https://example.com\" });\n  console.log(go);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no share sheet."
+      },
+      "versions": {
+        "react-native-share": "12.3.1"
+      }
+    },
+    {
+      "name": "@react-native-clipboard/clipboard",
+      "category": "Device and system",
+      "tv": 0,
+      "downloads": 3802455,
+      "packages": ["@react-native-clipboard/clipboard"],
+      "imports": "import Clipboard from \"@react-native-clipboard/clipboard\";",
+      "body": "Clipboard.setString(\"hello\");",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Roku has no clipboard; keep the value in memory."
+      },
+      "versions": {
+        "@react-native-clipboard/clipboard": "1.17.1"
+      }
+    },
+    {
+      "name": "react-native-config",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 1708412,
+      "packages": ["react-native-config"],
+      "imports": "import Config from \"react-native-config\";",
+      "body": "console.log(Config.API_URL);",
+      "jsx": "",
+      "versions": {
+        "react-native-config": "1.7.2"
+      }
+    },
+    {
+      "name": "react-native-quick-crypto",
+      "category": "Device and system",
+      "tv": 1,
+      "downloads": 2164556,
+      "packages": ["react-native-quick-crypto"],
+      "imports": "import QuickCrypto from \"react-native-quick-crypto\";",
+      "body": "console.log(QuickCrypto.createHash(\"sha256\").update(\"a\").digest(\"hex\"));",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Back it with expo-crypto's Roku adapter (roEVPDigest and friends)."
+      },
+      "versions": {
+        "react-native-quick-crypto": "1.1.10"
+      }
+    },
+    {
+      "name": "expo",
+      "category": "Expo modules",
+      "tv": 2,
+      "downloads": 71132030,
+      "packages": ["expo"],
+      "imports": "import { registerRootComponent } from \"expo\";",
+      "body": "console.log(registerRootComponent);",
+      "jsx": "",
+      "versions": {
+        "expo": "58.1.0"
+      }
+    },
+    {
+      "name": "expo-status-bar",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 56408298,
+      "packages": ["expo-status-bar"],
+      "imports": "import { StatusBar } from \"expo-status-bar\";",
+      "body": "",
+      "jsx": "<StatusBar style=\"auto\" />",
+      "versions": {
+        "expo-status-bar": "58.0.5"
+      }
+    },
+    {
+      "name": "expo-linking",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 57604473,
+      "packages": ["expo-linking"],
+      "imports": "import * as Linking from \"expo-linking\";",
+      "body": "console.log(Linking.createURL(\"path\"));",
+      "jsx": "",
+      "versions": {
+        "expo-linking": "58.0.17"
+      }
+    },
+    {
+      "name": "expo-web-browser",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 43170663,
+      "packages": ["expo-web-browser"],
+      "imports": "import * as WebBrowser from \"expo-web-browser\";",
+      "body": "const open = () => WebBrowser.openBrowserAsync(\"https://example.com\");\n  console.log(open);",
+      "jsx": "",
+      "versions": {
+        "expo-web-browser": "58.1.0"
+      }
+    },
+    {
+      "name": "expo-asset",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 70617446,
+      "packages": ["expo-asset"],
+      "imports": "import { Asset } from \"expo-asset\";",
+      "body": "const load = () => Asset.fromModule(1).downloadAsync();\n  console.log(load);",
+      "jsx": "",
+      "versions": {
+        "expo-asset": "58.0.21"
+      }
+    },
+    {
+      "name": "expo-font",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 69432299,
+      "packages": ["expo-font"],
+      "imports": "import { useFonts } from \"expo-font\";",
+      "body": "const [loaded] = useFonts({ Custom: \"https://example.com/a.ttf\" });\n  console.log(loaded);",
+      "jsx": "",
+      "versions": {
+        "expo-font": "58.0.12"
+      }
+    },
+    {
+      "name": "expo-crypto",
+      "category": "Expo modules",
+      "tv": 1,
+      "downloads": 38331054,
+      "packages": ["expo-crypto"],
+      "imports": "import * as Crypto from \"expo-crypto\";",
+      "body": "const hash = () => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, \"a\");\n  console.log(hash);",
+      "jsx": "",
+      "versions": {
+        "expo-crypto": "58.0.9"
+      }
+    },
+    {
+      "name": "expo-camera",
+      "category": "Expo modules",
+      "tv": 0,
+      "downloads": 19380891,
+      "packages": ["expo-camera"],
+      "imports": "import { CameraView, useCameraPermissions } from \"expo-camera\";",
+      "body": "const [perm] = useCameraPermissions();\n  console.log(perm);",
+      "jsx": "<CameraView style={{ flex: 1 }} facing=\"back\" />",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no camera."
+      },
+      "versions": {
+        "expo-camera": "58.0.14"
+      }
+    },
+    {
+      "name": "react-native-webview",
+      "category": "WebView, maps and location",
+      "tv": 1,
+      "downloads": 35057721,
+      "packages": ["react-native-webview"],
+      "imports": "import { WebView } from \"react-native-webview\";",
+      "body": "",
+      "jsx": "<WebView source={{ uri: \"https://example.com\" }} style={{ flex: 1 }} />",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no web view; render the content natively or link out of the app."
+      },
+      "versions": {
+        "react-native-webview": "14.0.1"
+      }
+    },
+    {
+      "name": "react-native-maps",
+      "category": "WebView, maps and location",
+      "tv": 0,
+      "downloads": 7364540,
+      "packages": ["react-native-maps"],
+      "imports": "import MapView, { Marker } from \"react-native-maps\";",
+      "body": "",
+      "jsx": "<MapView style={{ flex: 1 }} initialRegion={{ latitude: 37.78, longitude: -122.43, latitudeDelta: 0.09, longitudeDelta: 0.04 }}><Marker coordinate={{ latitude: 37.78, longitude: -122.43 }} /></MapView>",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no map view; draw a static map image or SVG."
+      },
+      "versions": {
+        "react-native-maps": "1.29.11"
+      }
+    },
+    {
+      "name": "expo-location",
+      "category": "WebView, maps and location",
+      "tv": 0,
+      "downloads": 17202726,
+      "packages": ["expo-location"],
+      "imports": "import * as Location from \"expo-location\";",
+      "body": "const where = () => Location.getCurrentPositionAsync({});\n  console.log(where);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no GPS; use the server's IP geolocation."
+      },
+      "versions": {
+        "expo-location": "58.0.23"
+      }
+    },
+    {
+      "name": "react-native-paper",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 2553728,
+      "packages": ["react-native-paper"],
+      "imports": "import { PaperProvider, Button, Card } from \"react-native-paper\";",
+      "body": "",
+      "jsx": "<PaperProvider><Card><Button mode=\"contained\" onPress={() => {}}>Press</Button></Card></PaperProvider>",
+      "versions": {
+        "react-native-paper": "5.15.5"
+      }
+    },
+    {
+      "name": "@rneui/themed",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 255887,
+      "packages": ["@rneui/themed", "@rneui/base"],
+      "imports": "import { ThemeProvider, Button } from \"@rneui/themed\";",
+      "body": "",
+      "jsx": "<ThemeProvider><Button title=\"Press\" /></ThemeProvider>",
+      "versions": {
+        "@rneui/themed": "5.0.0",
+        "@rneui/base": "5.0.0"
+      }
+    },
+    {
+      "name": "@gluestack-ui/themed",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 173391,
+      "packages": ["@gluestack-ui/themed", "@gluestack-style/react", "@gluestack-ui/config"],
+      "imports": "import { GluestackUIProvider, Button, ButtonText } from \"@gluestack-ui/themed\";\nimport { config } from \"@gluestack-ui/config\";",
+      "body": "",
+      "jsx": "<GluestackUIProvider config={config}><Button><ButtonText>Press</ButtonText></Button></GluestackUIProvider>",
+      "versions": {
+        "@gluestack-ui/themed": "1.1.73",
+        "@gluestack-style/react": "1.0.57",
+        "@gluestack-ui/config": "1.1.20"
+      }
+    },
+    {
+      "name": "tamagui",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 1224034,
+      "packages": ["tamagui", "@tamagui/config"],
+      "imports": "import { TamaguiProvider, createTamagui, Button } from \"tamagui\";\nimport { defaultConfig } from \"@tamagui/config/v4\";",
+      "body": "const config = createTamagui(defaultConfig);",
+      "jsx": "<TamaguiProvider config={config}><Button>Press</Button></TamaguiProvider>",
+      "versions": {
+        "tamagui": "3.3.3",
+        "@tamagui/config": "3.3.3"
+      }
+    },
+    {
+      "name": "nativewind",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 11080751,
+      "packages": ["nativewind", "tailwindcss"],
+      "imports": "import { styled } from \"nativewind\";",
+      "body": "const Box = styled(View);",
+      "jsx": "<Box className=\"p-4\"><Text className=\"text-lg\">hi</Text></Box>",
+      "versions": {
+        "nativewind": "4.2.7",
+        "tailwindcss": "4.3.5"
+      }
+    },
+    {
+      "name": "@shopify/restyle",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 920600,
+      "packages": ["@shopify/restyle"],
+      "imports": "import { createTheme, ThemeProvider, createBox, createText } from \"@shopify/restyle\";",
+      "body": "const theme = createTheme({ colors: { main: \"red\" }, spacing: { m: 8 }, breakpoints: {} });\n  const Box = createBox();\n  const T = createText();",
+      "jsx": "<ThemeProvider theme={theme}><Box><T>hi</T></Box></ThemeProvider>",
+      "versions": {
+        "@shopify/restyle": "2.4.5"
+      }
+    },
+    {
+      "name": "styled-components",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 59459101,
+      "packages": ["styled-components"],
+      "imports": "import styled from \"styled-components/native\";",
+      "body": "const Title = styled.Text`font-size: 20px; color: red;`;",
+      "jsx": "<Title>hi</Title>",
+      "versions": {
+        "styled-components": "6.7.0"
+      }
+    },
+    {
+      "name": "react-native-vector-icons",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 2913552,
+      "packages": ["react-native-vector-icons"],
+      "imports": "import Icon from \"react-native-vector-icons/Ionicons\";",
+      "body": "",
+      "jsx": "<Icon name=\"home\" size={30} color=\"#900\" />",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Needs the icon font files packaged as Roku fonts."
+      },
+      "versions": {
+        "react-native-vector-icons": "10.3.0"
+      }
+    },
+    {
+      "name": "@expo/vector-icons",
+      "category": "UI kits and components",
+      "tv": 1,
+      "downloads": 32807670,
+      "packages": ["@expo/vector-icons"],
+      "imports": "import { Ionicons } from \"@expo/vector-icons\";",
+      "body": "",
+      "jsx": "<Ionicons name=\"home\" size={30} color=\"#900\" />",
+      "versions": {
+        "@expo/vector-icons": "15.1.1"
+      }
+    },
+    {
+      "name": "@gorhom/bottom-sheet",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 15840860,
+      "packages": [
+        "@gorhom/bottom-sheet",
+        "react-native-reanimated",
+        "react-native-gesture-handler"
+      ],
+      "imports": "import BottomSheet from \"@gorhom/bottom-sheet\";",
+      "body": "",
+      "jsx": "<BottomSheet snapPoints={[\"25%\", \"50%\"]}><Text>sheet</Text></BottomSheet>",
+      "versions": {
+        "@gorhom/bottom-sheet": "5.2.14",
+        "react-native-reanimated": "4.8.0",
+        "react-native-gesture-handler": "3.5.0"
+      }
+    },
+    {
+      "name": "react-native-toast-message",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 3736389,
+      "packages": ["react-native-toast-message"],
+      "imports": "import Toast from \"react-native-toast-message\";",
+      "body": "const show = () => Toast.show({ type: \"success\", text1: \"Hello\" });\n  console.log(show);",
+      "jsx": "<Toast />",
+      "versions": {
+        "react-native-toast-message": "2.5.2"
+      }
+    },
+    {
+      "name": "@react-native-picker/picker",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 4603272,
+      "packages": ["@react-native-picker/picker"],
+      "imports": "import { Picker } from \"@react-native-picker/picker\";",
+      "body": "",
+      "jsx": "<Picker selectedValue=\"a\" onValueChange={() => {}}><Picker.Item label=\"A\" value=\"a\" /></Picker>",
+      "roku": {
+        "roku": "none",
+        "alternative": "Use a focusable list or modal."
+      },
+      "versions": {
+        "@react-native-picker/picker": "2.13.1"
+      }
+    },
+    {
+      "name": "@react-native-community/datetimepicker",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 17508981,
+      "packages": ["@react-native-community/datetimepicker"],
+      "imports": "import DateTimePicker from \"@react-native-community/datetimepicker\";",
+      "body": "",
+      "jsx": "<DateTimePicker value={new Date()} mode=\"date\" />",
+      "roku": {
+        "roku": "none",
+        "alternative": "Use a focusable list or modal."
+      },
+      "versions": {
+        "@react-native-community/datetimepicker": "9.3.0"
+      }
+    },
+    {
+      "name": "@react-native-masked-view/masked-view",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 40994710,
+      "packages": ["@react-native-masked-view/masked-view"],
+      "imports": "import MaskedView from \"@react-native-masked-view/masked-view\";",
+      "body": "",
+      "jsx": "<MaskedView maskElement={<View />}><View /></MaskedView>",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Map to rnr's mask clipping."
+      },
+      "versions": {
+        "@react-native-masked-view/masked-view": "0.3.2"
+      }
+    },
+    {
+      "name": "react-native-keyboard-controller",
+      "category": "UI kits and components",
+      "tv": 0,
+      "downloads": 19803609,
+      "packages": ["react-native-keyboard-controller"],
+      "imports": "import { KeyboardProvider, KeyboardAvoidingView } from \"react-native-keyboard-controller\";",
+      "body": "",
+      "jsx": "<KeyboardProvider><KeyboardAvoidingView><Text>kb</Text></KeyboardAvoidingView></KeyboardProvider>",
+      "roku": {
+        "roku": "stub",
+        "alternative": "The Roku keyboard dialog is owned by the OS."
+      },
+      "versions": {
+        "react-native-keyboard-controller": "1.24.0"
+      }
+    },
+    {
+      "name": "expo-notifications",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 0,
+      "downloads": 40340192,
+      "packages": ["expo-notifications"],
+      "imports": "import * as Notifications from \"expo-notifications\";",
+      "body": "Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: false, shouldSetBadge: false }) });\n  const token = () => Notifications.getExpoPushTokenAsync();\n  console.log(token);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no push notifications; poll or use in-app messages."
+      },
+      "versions": {
+        "expo-notifications": "58.1.10"
+      }
+    },
+    {
+      "name": "@notifee/react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 0,
+      "downloads": 2124355,
+      "packages": ["@notifee/react-native"],
+      "imports": "import notifee from \"@notifee/react-native\";",
+      "body": "const show = () => notifee.displayNotification({ title: \"t\", body: \"b\" });\n  console.log(show);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no notification center."
+      },
+      "versions": {
+        "@notifee/react-native": "9.1.8"
+      }
+    },
+    {
+      "name": "@react-native-firebase/app",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 9945039,
+      "packages": ["@react-native-firebase/app"],
+      "imports": "import firebase from \"@react-native-firebase/app\";",
+      "body": "console.log(firebase.app().name);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Use the Firebase JavaScript SDK or its REST API on Roku."
+      },
+      "versions": {
+        "@react-native-firebase/app": "27.2.0"
+      }
+    },
+    {
+      "name": "@react-native-firebase/messaging",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 0,
+      "downloads": 5590416,
+      "packages": ["@react-native-firebase/messaging", "@react-native-firebase/app"],
+      "imports": "import messaging from \"@react-native-firebase/messaging\";",
+      "body": "const token = () => messaging().getToken();\n  console.log(token);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no push notifications."
+      },
+      "versions": {
+        "@react-native-firebase/messaging": "27.2.0",
+        "@react-native-firebase/app": "27.2.0"
+      }
+    },
+    {
+      "name": "@react-native-firebase/analytics",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 5332988,
+      "packages": ["@react-native-firebase/analytics", "@react-native-firebase/app"],
+      "imports": "import analytics from \"@react-native-firebase/analytics\";",
+      "body": "const log = () => analytics().logEvent(\"play\", { id: 1 });\n  console.log(log);",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Send events through the Firebase JS or Measurement Protocol API, or no-op."
+      },
+      "versions": {
+        "@react-native-firebase/analytics": "27.2.0",
+        "@react-native-firebase/app": "27.2.0"
+      }
+    },
+    {
+      "name": "@react-native-firebase/crashlytics",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 3136805,
+      "packages": ["@react-native-firebase/crashlytics", "@react-native-firebase/app"],
+      "imports": "import crashlytics from \"@react-native-firebase/crashlytics\";",
+      "body": "crashlytics().log(\"start\");",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "No Roku SDK; report errors through a JavaScript SDK or no-op."
+      },
+      "versions": {
+        "@react-native-firebase/crashlytics": "27.2.0",
+        "@react-native-firebase/app": "27.2.0"
+      }
+    },
+    {
+      "name": "@sentry/react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 2,
+      "downloads": 23024706,
+      "packages": ["@sentry/react-native"],
+      "imports": "import * as Sentry from \"@sentry/react-native\";",
+      "body": "Sentry.init({ dsn: \"https://examplePublicKey@o0.ingest.sentry.io/0\" });\n  console.log(Sentry.wrap);",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Use @sentry/browser or no-op; the React Native SDK needs native code."
+      },
+      "versions": {
+        "@sentry/react-native": "8.37.0"
+      }
+    },
+    {
+      "name": "@segment/analytics-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 1384348,
+      "packages": [
+        "@segment/analytics-react-native",
+        "@segment/sovran-react-native",
+        "react-native-get-random-values"
+      ],
+      "imports": "import { createClient } from \"@segment/analytics-react-native\";",
+      "body": "const segment = createClient({ writeKey: \"KEY\", trackAppLifecycleEvents: true });\n  console.log(segment);",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Its JavaScript core can run with a storage adapter; the native pieces can be stubbed."
+      },
+      "versions": {
+        "@segment/analytics-react-native": "2.24.2",
+        "@segment/sovran-react-native": "1.1.5",
+        "react-native-get-random-values": "2.1.0"
+      }
+    },
+    {
+      "name": "@amplitude/analytics-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 1388517,
+      "packages": [
+        "@amplitude/analytics-react-native",
+        "@react-native-async-storage/async-storage"
+      ],
+      "imports": "import { init, track } from \"@amplitude/analytics-react-native\";",
+      "body": "init(\"KEY\");\n  track(\"Play\");",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Mostly JavaScript over AsyncStorage."
+      },
+      "versions": {
+        "@amplitude/analytics-react-native": "1.14.1",
+        "@react-native-async-storage/async-storage": "3.1.1"
+      }
+    },
+    {
+      "name": "mixpanel-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 1454566,
+      "packages": ["mixpanel-react-native"],
+      "imports": "import { Mixpanel } from \"mixpanel-react-native\";",
+      "body": "const mp = new Mixpanel(\"TOKEN\", true);\n  mp.init();",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Use the HTTP API or no-op."
+      },
+      "versions": {
+        "mixpanel-react-native": "4.1.0"
+      }
+    },
+    {
+      "name": "@datadog/mobile-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 3778864,
+      "packages": ["@datadog/mobile-react-native"],
+      "imports": "import { DdSdkReactNative, DdSdkReactNativeConfiguration } from \"@datadog/mobile-react-native\";",
+      "body": "const config = new DdSdkReactNativeConfiguration(\"CLIENT\", \"prod\", \"APP\", true, true, true);\n  const start = () => DdSdkReactNative.initialize(config);\n  console.log(start);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "No Roku SDK; use the Datadog browser logs API over HTTP."
+      },
+      "versions": {
+        "@datadog/mobile-react-native": "3.13.0"
+      }
+    },
+    {
+      "name": "posthog-react-native",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 1,
+      "downloads": 10936176,
+      "packages": ["posthog-react-native"],
+      "imports": "import PostHog, { PostHogProvider } from \"posthog-react-native\";",
+      "body": "const ph = new PostHog(\"KEY\", { host: \"https://us.i.posthog.com\" });\n  console.log(ph);",
+      "jsx": "<PostHogProvider apiKey=\"KEY\"><Text>ph</Text></PostHogProvider>",
+      "versions": {
+        "posthog-react-native": "4.88.1"
+      }
+    },
+    {
+      "name": "react-native-onesignal",
+      "category": "Notifications, crash reporting and analytics",
+      "tv": 0,
+      "downloads": 1090758,
+      "packages": ["react-native-onesignal"],
+      "imports": "import { OneSignal } from \"react-native-onesignal\";",
+      "body": "OneSignal.initialize(\"APP_ID\");",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no push notifications."
+      },
+      "versions": {
+        "react-native-onesignal": "5.6.0"
+      }
+    },
+    {
+      "name": "react-native-iap",
+      "category": "In-app purchases",
+      "tv": 2,
+      "downloads": 725619,
+      "packages": ["react-native-iap"],
+      "imports": "import { useIAP, initConnection, getProducts } from \"react-native-iap\";",
+      "body": "console.log(useIAP, initConnection, getProducts);",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Roku Pay is the store API on Roku."
+      },
+      "versions": {
+        "react-native-iap": "17.6.1"
+      }
+    },
+    {
+      "name": "react-native-purchases",
+      "category": "In-app purchases",
+      "tv": 2,
+      "downloads": 5341265,
+      "packages": ["react-native-purchases"],
+      "imports": "import Purchases from \"react-native-purchases\";",
+      "body": "Purchases.configure({ apiKey: \"KEY\" });",
+      "jsx": "",
+      "roku": {
+        "roku": "adapter",
+        "alternative": "Roku Pay is the store API on Roku."
+      },
+      "versions": {
+        "react-native-purchases": "12.0.0"
+      }
+    },
+    {
+      "name": "expo-auth-session",
+      "category": "Authentication",
+      "tv": 1,
+      "downloads": 13889877,
+      "packages": ["expo-auth-session"],
+      "imports": "import * as AuthSession from \"expo-auth-session\";",
+      "body": "const [request] = AuthSession.useAuthRequest({ clientId: \"id\", redirectUri: AuthSession.makeRedirectUri(), scopes: [\"openid\"] }, { authorizationEndpoint: \"https://example.com/auth\" });\n  console.log(request);",
+      "jsx": "",
+      "roku": {
+        "roku": "stub",
+        "alternative": "Browser redirects do not exist on Roku; use a device-code flow."
+      },
+      "versions": {
+        "expo-auth-session": "58.0.20"
+      }
+    },
+    {
+      "name": "react-native-app-auth",
+      "category": "Authentication",
+      "tv": 1,
+      "downloads": 965589,
+      "packages": ["react-native-app-auth"],
+      "imports": "import { authorize } from \"react-native-app-auth\";",
+      "body": "const login = () => authorize({ issuer: \"https://example.com\", clientId: \"id\", redirectUrl: \"app://cb\", scopes: [\"openid\"] });\n  console.log(login);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "No browser on Roku; use a device-code flow."
+      },
+      "versions": {
+        "react-native-app-auth": "9.1.0"
+      }
+    },
+    {
+      "name": "@react-native-google-signin/google-signin",
+      "category": "Authentication",
+      "tv": 0,
+      "downloads": 7541509,
+      "packages": ["@react-native-google-signin/google-signin"],
+      "imports": "import { GoogleSignin } from \"@react-native-google-signin/google-signin\";",
+      "body": "GoogleSignin.configure({ webClientId: \"id\" });",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Use a device-code sign-in flow on the TV."
+      },
+      "versions": {
+        "@react-native-google-signin/google-signin": "17.0.0"
+      }
+    },
+    {
+      "name": "expo-apple-authentication",
+      "category": "Authentication",
+      "tv": 0,
+      "downloads": 14955566,
+      "packages": ["expo-apple-authentication"],
+      "imports": "import * as AppleAuthentication from \"expo-apple-authentication\";",
+      "body": "console.log(AppleAuthentication.signInAsync);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "No Apple sign-in on Roku; use a device-code flow."
+      },
+      "versions": {
+        "expo-apple-authentication": "58.0.3"
+      }
+    },
+    {
+      "name": "expo-local-authentication",
+      "category": "Authentication",
+      "tv": 0,
+      "downloads": 12573926,
+      "packages": ["expo-local-authentication"],
+      "imports": "import * as LocalAuthentication from \"expo-local-authentication\";",
+      "body": "const go = () => LocalAuthentication.authenticateAsync();\n  console.log(go);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Roku has no biometrics."
+      },
+      "versions": {
+        "expo-local-authentication": "58.0.3"
+      }
+    },
+    {
+      "name": "@react-native-firebase/auth",
+      "category": "Authentication",
+      "tv": 1,
+      "downloads": 2205785,
+      "packages": ["@react-native-firebase/auth", "@react-native-firebase/app"],
+      "imports": "import auth from \"@react-native-firebase/auth\";",
+      "body": "const go = () => auth().signInAnonymously();\n  console.log(go);",
+      "jsx": "",
+      "roku": {
+        "roku": "none",
+        "alternative": "Use the Firebase JS SDK; browser sign-in does not exist on Roku (use a device-code flow)."
+      },
+      "versions": {
+        "@react-native-firebase/auth": "27.2.0",
+        "@react-native-firebase/app": "27.2.0"
+      }
+    }
+  ]
+}

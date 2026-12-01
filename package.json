@@ -323,6 +323,7 @@
     "lab:dev": "node scripts/lab-dev.mjs",
     "test:host-performance": "node scripts/host-performance.mjs",
     "test:parity": "node scripts/qualify-core-ui.mjs",
+    "scan:libraries": "node scripts/library-scan.mjs",
     "prepack": "node scripts/release.mjs --prepack",
     "postpack": "node scripts/release.mjs --postpack"
   },
