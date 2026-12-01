@@ -152,7 +152,7 @@
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "expo-linking-subset": {
-      "tests": ["src/services/webRuntime.test.ts"],
+      "tests": ["src/services/webRuntime.test.ts", "src/services/expoLinking.test.ts"],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "expo-status-bar-subset": {
@@ -164,7 +164,7 @@
       "scope": "Registry-backed adapter; hardware storage protection is not certified."
     },
     "expo-crypto-subset": {
-      "tests": ["src/services/webRuntime.test.ts"],
+      "tests": ["src/services/webRuntime.test.ts", "src/services/cryptoDigest.test.ts"],
       "scope": "Implemented adapter subset; native execution and services remain device-pending."
     },
     "accessibility-label-relationships": {
@@ -4363,7 +4363,31 @@
       "contracts": ["expo-linking-subset"],
       "device": "pending",
       "exports": {
+        "addEventListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "canOpenURL": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "clearInitialURL": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "collectManifestSchemes": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createURL": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -4375,7 +4399,61 @@
           "openProps": false,
           "status": "partial"
         },
+        "getLinkingURL": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "hasConstantsManifest": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "hasCustomScheme": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "openSettings": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "openURL": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "parse": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "parseInitialURLAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "resolveScheme": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "sendIntent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "unwrapDevLaunchURL": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -4847,6 +4925,30 @@
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
+        "CryptoDigestAlgorithm": {
+          "members": ["MD2", "MD4", "MD5", "SHA1", "SHA256", "SHA384", "SHA512"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "CryptoEncoding": {
+          "members": ["BASE64", "HEX"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "digest": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "digestStringAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "getRandomBytes": {
           "members": [],
           "props": [],
@@ -4855,6 +4957,12 @@
           "deviceJourneys": ["adapter-tour"]
         },
         "getRandomBytesAsync": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "getRandomValues": {
           "members": [],
           "props": [],
           "openProps": false,
