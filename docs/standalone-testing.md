@@ -18,16 +18,17 @@ one catches problems the layers above it cannot see, and none of them stands
 in for the ones below it. Durations were measured on an Apple M2 laptop with a
 warm pnpm store; hosted CI runners are usually slower.
 
-| Layer                             | Command                                | Typical time              | Runs in             |
-| --------------------------------- | -------------------------------------- | ------------------------- | ------------------- |
-| Unit host tests                   | `pnpm test:coverage` (or `pnpm test`)  | 10 s                      | every push          |
-| Build tests                       | `node --test build/…` (or `pnpm test`) | 6 s                       | every push          |
-| Fast check: the above plus checks | `pnpm check:fast`                      | 35–60 s                   | every push          |
-| Packed consumer and browser lanes | `pnpm check`                           | tens of minutes           | nightly             |
-| Parity with React Native Web      | `pnpm test:parity`                     | 35 s                      | nightly             |
-| Host performance trend            | `node scripts/host-performance.mjs …`  | 45 s, or 70 s with a base | nightly             |
-| Device smoke                      | `pnpm test:device-smoke --zip=…`       | about 1–2 min (estimate)  | nightly, lab runner |
-| Device campaigns                  | `node benchmarks/navigation/lab.mjs …` | minutes to hours          | by hand             |
+| Layer                             | Command                                | Typical time                                                                                          | Runs in             |
+| --------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------- |
+| Unit host tests                   | `pnpm test:coverage` (or `pnpm test`)  | 10 s                                                                                                  | every push          |
+| Build tests                       | `node --test build/…` (or `pnpm test`) | 6 s                                                                                                   | every push          |
+| Fast check: the above plus checks | `pnpm check:fast`                      | 35–60 s                                                                                               | every push          |
+| Packed consumer and browser lanes | `pnpm check`                           | tens of minutes                                                                                       | nightly             |
+| Parity with React Native Web      | `pnpm test:parity`                     | 35 s                                                                                                  | nightly             |
+| Host performance trend            | `node scripts/host-performance.mjs …`  | 45 s, or 70 s with a base                                                                             | nightly             |
+| Device smoke                      | `pnpm test:device-smoke --zip=…`       | about 1–2 min (estimate)                                                                              | nightly, lab runner |
+| Device lab journeys               | `pnpm lab:device --app=…`              | see the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) | by hand             |
+| Device campaigns                  | `node benchmarks/navigation/lab.mjs …` | minutes to hours                                                                                      | by hand             |
 
 ### Unit host tests
 
@@ -206,6 +207,23 @@ with the package CLI (as in [getting started](getting-started.md)), then runs
 the smoke. Set the `ROKU_HOST` and `ROKU_DEV_PASSWORD` secrets, and optionally
 the `ROKU_LEASE_DIR`, `ROKU_SMOKE_REFERENCE` and `ROKU_ROLLBACK_ZIP` repository
 variables (paths on the lab machine). A manual run can save a new reference.
+
+### Device lab journeys
+
+`pnpm lab:device --app=examples/tv-reference` builds an app from this checkout,
+sideloads it with the same lifecycle as the smoke (`scripts/lib/deviceSession.mjs`:
+lease, console, sideload, launch, restore), and runs journeys: key sequences with the
+control that must have focus after each key. It reads the focused control from
+`query/app-ui` before every key and refuses to press anything when focus is not where
+the journey says, measures the time from each key to its focus change and writes a
+JSON report, a text report and the console. The [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) describes the
+journey format, the report and how to compare two runs.
+
+- **Proves:** the reference app's real screens move focus to the intended control, in
+  the measured time, on that device, without console errors.
+- **Does not prove:** pixels (use the smoke's screenshot), memory, long sessions or
+  firmware other than the one the report names. Times come from polling ECP and are
+  upper bounds with a resolution of tens of milliseconds.
 
 ### Device campaigns
 
