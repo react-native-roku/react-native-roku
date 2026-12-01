@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:f
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { createDeviceSession } from "./lib/deviceSession.mjs";
+import { createDeviceSession, sessionDefaults } from "./lib/deviceSession.mjs";
 import { holdDeviceLock } from "../benchmarks/navigation/deviceLock.mjs";
 import { buildApp, describeBuild, repositoryRoot, resolveApp } from "./lab/app.mjs";
 import { createFocusReader } from "./lab/ecp.mjs";
@@ -224,6 +224,8 @@ const usage = `Usage: ROKU_HOST=... ROKU_DEV_PASSWORD=... pnpm lab:device [optio
                          (default .local/lab-device/<time>)
   --rollback=PATH        ZIP currently installed on the device; reinstalled afterwards
   --poll-ms=N            Pause between focus polls (default ${labDefaults.pollMs})
+  --timeout-ms=N         How long the sideload and the first React commit may take
+                         (default ${sessionDefaults.timeoutMs}); a large app needs more
   --dry-run              Build and check the journeys; do not touch the device
   --fail-on-regression   Exit 1 when --compare finds a slower step
 
@@ -246,6 +248,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
       output: { type: "string" },
       rollback: { type: "string" },
       "poll-ms": { type: "string" },
+      "timeout-ms": { type: "string" },
       "dry-run": { type: "boolean" },
       "fail-on-regression": { type: "boolean" },
       help: { type: "boolean" },
@@ -267,6 +270,12 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     console.error("--poll-ms must be a non-negative number");
     return 2;
   }
+  const timeoutMs =
+    values["timeout-ms"] === undefined ? sessionDefaults.timeoutMs : Number(values["timeout-ms"]);
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    console.error("--timeout-ms must be a positive number");
+    return 2;
+  }
   let outcome;
   try {
     outcome = await runLabDevice({
@@ -282,6 +291,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
       host: env.ROKU_HOST,
       password: env.ROKU_DEV_PASSWORD,
       pollMs,
+      timeoutMs,
       dryRun: values["dry-run"],
     });
   } catch (error) {
