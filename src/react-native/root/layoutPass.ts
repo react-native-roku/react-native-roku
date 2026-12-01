@@ -107,10 +107,24 @@ function shownNow(element: SceneTreeElement): boolean {
  * stays hidden: a root that this commit shows is planned from what changed in it.
  */
 function insidePreserved(walk: PlacementWalk, node: SceneTreeElement): boolean {
-  for (const [root, kept] of walk.preserved ?? [])
+  const { preserved } = walk;
+  if (!preserved) return false;
+  // Most nodes asked about (every node of a page that was removed) are in none of them.
+  let inside = hiddenInside.get(preserved);
+  if (!inside) {
+    inside = new Set();
+    for (const kept of preserved.values())
+      if (kept.hidden) for (const element of kept.fields.keys()) inside.add(element);
+    hiddenInside.set(preserved, inside);
+  }
+  if (!inside.has(node)) return false;
+  for (const [root, kept] of preserved)
     if (kept.hidden && kept.fields.has(node) && !shownNow(root)) return true;
   return false;
 }
+
+/** The elements below the hidden roots of a walk's kept subtrees, by the map that holds them. */
+const hiddenInside = new WeakMap<object, Set<SceneTreeElement>>();
 
 /** Inputs of a sparse walk after an in-place layout update. */
 export interface IncrementalLayout {
