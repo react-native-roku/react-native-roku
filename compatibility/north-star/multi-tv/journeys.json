@@ -3,14 +3,14 @@
   "journeys": {
     "explore": {
       "description": "Move around the first screen with arrow keys only and record the control that has focus after each key (no Select, no Back)",
-      "start": { "pattern": "." },
+      "start": { "pattern": "^(?!roku-error)." },
       "steps": [
-        { "key": "Right", "expect": { "pattern": "." }, "label": "right" },
-        { "key": "Right", "expect": { "pattern": "." }, "label": "right" },
-        { "key": "Down", "expect": { "pattern": "." }, "label": "down" },
-        { "key": "Down", "expect": { "pattern": "." }, "label": "down" },
-        { "key": "Left", "expect": { "pattern": "." }, "label": "left" },
-        { "key": "Up", "expect": { "pattern": "." }, "label": "up" }
+        { "key": "Right", "expect": { "pattern": "^(?!roku-error)." }, "label": "right" },
+        { "key": "Right", "expect": { "pattern": "^(?!roku-error)." }, "label": "right" },
+        { "key": "Down", "expect": { "pattern": "^(?!roku-error)." }, "label": "down" },
+        { "key": "Down", "expect": { "pattern": "^(?!roku-error)." }, "label": "down" },
+        { "key": "Left", "expect": { "pattern": "^(?!roku-error)." }, "label": "left" },
+        { "key": "Up", "expect": { "pattern": "^(?!roku-error)." }, "label": "up" }
       ]
     }
   }

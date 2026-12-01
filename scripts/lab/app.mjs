@@ -31,13 +31,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 /**
- * An app outside this checkout's examples (a north-star app: see
- * compatibility/north-star/apps.json). It has its own installed node_modules, which
- * the lab must never replace with links, and its journeys live beside the app list
- * because the app itself stays unmodified.
+ * A north-star app (see compatibility/north-star/apps.json): one that lives outside
+ * this checkout, or in a `.local/north-star-apps` folder. It has its own installed
+ * node_modules, which the lab must never replace with links, and its journeys live
+ * beside the app list because the app itself stays unmodified. Anything else, such as
+ * an example or a copy of one made in a scratch folder, gets the checkout's links.
  */
-export const isExternalApp = (dir, root = repositoryRoot) =>
-  !resolve(dir).startsWith(join(root, "examples") + sep);
+export const isExternalApp = (dir, root = repositoryRoot) => {
+  const path = resolve(dir);
+  const inside = path.startsWith(resolve(root) + sep);
+  return !inside || path.includes(`${sep}.local${sep}north-star-apps${sep}`);
+};
 
 /** The journeys file kept in compatibility/north-star for an app directory, or null. */
 export function northStarJourneys(dir, root = repositoryRoot) {

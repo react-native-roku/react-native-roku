@@ -240,6 +240,36 @@ export function overlayRnr(app, root, archive, log = console.log) {
  */
 export const probes = {
   "ttf-empty": { loader: ['".ttf": "empty"'], gap: "A: no esbuild loader for .ttf files" },
+  "native-first": {
+    edit: [
+      {
+        file: "build/resolution.mjs",
+        from: "return resolveSourceVariants(base, rokuSourceVariants);",
+        to: 'return resolveSourceVariants(base, /react-native-drawer-layout/.test(base) ? [".roku", ".tv", ".native", ""] : rokuSourceVariants);',
+      },
+    ],
+    gap: "A: a .native file loses to the plain (web) file; the probe applies .native-first to react-native-drawer-layout only",
+  },
+  "android-first-app": {
+    edit: [
+      {
+        file: "build/resolution.mjs",
+        from: "return resolveSourceVariants(base, rokuSourceVariants);",
+        to: 'return resolveSourceVariants(base, base.includes("node_modules") ? rokuSourceVariants : [".roku", ".tv", ".native", ".android", ""]);',
+      },
+    ],
+    gap: "A: app files X.ts (web) beside X.android.ts: Roku picks the web file",
+  },
+  "require-condition": {
+    edit: [
+      {
+        file: "build/esbuild.mjs",
+        from: '["roku", "import", "default"]',
+        to: '["roku", "default"]',
+      },
+    ],
+    gap: 'A: require() resolves through the "import" condition, so a CJS caller gets a namespace object',
+  },
   "js-jsx": { loader: ['".js": "jsx"'], gap: "A: JSX syntax in .js files of dependencies" },
 };
 
@@ -248,18 +278,25 @@ export function applyProbes(app, root, names, log = console.log) {
   const unknown = names.filter((name) => !probes[name]);
   if (unknown.length)
     throw Error(`unknown probe ${unknown.join(", ")} (known: ${Object.keys(probes).join(", ")})`);
-  const file = join(
-    paths(app, root).appDirectory,
-    "node_modules/react-native-roku/build/project.mjs",
-  );
-  const anchor = 'nodePaths: [resolve(root, "node_modules")],';
-  const source = readFileSync(file, "utf8");
-  if (!source.includes(anchor)) throw Error(`${file} has no esbuild options anchor for probes`);
-  const entries = names.flatMap((name) => probes[name].loader);
-  writeFileSync(
-    file,
-    source.replace(anchor, `${anchor}\n        loader: { ${entries.join(", ")} },`),
-  );
+  const overlay = join(paths(app, root).appDirectory, "node_modules/react-native-roku");
+  const edit = (relative, change) => {
+    const target = join(overlay, relative);
+    const text = readFileSync(target, "utf8");
+    const next = change(text);
+    if (next === null) throw Error(`${target} does not have the text a probe changes`);
+    writeFileSync(target, next);
+  };
+  for (const { file, from, to } of names.flatMap((name) => probes[name].edit ?? []))
+    edit(file, (text) => (text.includes(from) ? text.replace(from, to) : null));
+  const loaders = names.flatMap((name) => probes[name].loader ?? []);
+  if (loaders.length) {
+    const anchor = 'nodePaths: [resolve(root, "node_modules")],';
+    edit("build/project.mjs", (text) =>
+      text.includes(anchor)
+        ? text.replace(anchor, `${anchor}\n        loader: { ${loaders.join(", ")} },`)
+        : null,
+    );
+  }
   log(`probe ${app.id}: ${names.map((name) => `${name} (${probes[name].gap})`).join("; ")}`);
 }
 
