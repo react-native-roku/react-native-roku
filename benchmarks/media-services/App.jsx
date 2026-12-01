@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, Text, View } from "react-native";
 import { File, Paths } from "expo-file-system";
+import { deleteAsync } from "expo-file-system/legacy";
 import { Audio } from "expo-av";
 import { createAudioPlayer } from "expo-audio";
 import TrackPlayer, { State } from "react-native-track-player";
@@ -28,7 +29,7 @@ const steps = [
     try {
       await f.write("Roku services");
       assert(await f.text() === "Roku services","File contents differ");
-    } finally {await f.delete();}
+    } finally {await deleteAsync(f.uri, { idempotent: true });}
   }],
   ["audio", async () => {
     const p = createAudioPlayer({uri:tone}, {updateInterval:100});
