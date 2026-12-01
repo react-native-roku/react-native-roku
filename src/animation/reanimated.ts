@@ -13,7 +13,9 @@ import { ScrollView } from "../react-native/scrollView";
 import { styleComponent } from "../react-native/styleInterop";
 import { createDerivedMapper } from "./derivedValue";
 import { degraded } from "../host/degrade";
+import { rokuColor } from "../react-native/styleSheet";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { animationClock } from "./clock";
 import {
   collectValues,
   makeMutable,
@@ -24,6 +26,17 @@ import {
 } from "./sharedValue";
 export { makeMutable };
 export type { SharedValue };
+// Work "on the UI thread" runs on the one JavaScript runtime, a turn later.
+export {
+  createWorkletRuntime,
+  executeOnUIRuntimeSync,
+  isWorkletFunction,
+  makeShareableCloneRecursive,
+  runOnJS,
+  runOnRuntime,
+  runOnUI,
+} from "./worklets";
+export type { WorkletRuntime } from "./worklets";
 
 type EasingFunction = (value: number) => number;
 function bezier(x1: number, y1: number, x2: number, y2: number): EasingFunction {
@@ -122,6 +135,123 @@ export function withRepeat(
   if (!Number.isInteger(count))
     throw new RokuHostError("C06_ANIMATION_REPEAT", "Repetition count must be an integer");
   return { kind: "repeat", animation, count, reverse, callback };
+}
+/** The spring Reanimated 4 uses when no configuration is given (it settles in about 550 ms). */
+export const GentleSpringConfig = Object.freeze({ damping: 120, mass: 4, stiffness: 900 });
+export const GentleSpringConfigWithDuration = Object.freeze({ duration: 550, dampingRatio: 1 });
+export const Reanimated3DefaultSpringConfig = Object.freeze({ damping: 10, mass: 1, stiffness: 100 });
+export const WigglySpringConfig = Object.freeze({ damping: 90, mass: 4, stiffness: 900 });
+export const SnappySpringConfig = Object.freeze({
+  damping: 110,
+  mass: 4,
+  stiffness: 900,
+  overshootClamping: true,
+});
+export type WithSpringConfig = {
+  damping?: number;
+  mass?: number;
+  stiffness?: number;
+  /** How long the spring takes to settle, in milliseconds (with `dampingRatio`). */
+  duration?: number;
+  dampingRatio?: number;
+  velocity?: number;
+  overshootClamping?: boolean;
+  restDisplacementThreshold?: number;
+  restSpeedThreshold?: number;
+  energyThreshold?: number;
+  clamp?: unknown;
+  reduceMotion?: unknown;
+};
+/**
+ * A spring toward `to`. With `duration` or `dampingRatio` the spring is sized to
+ * settle in about that long (the way Reanimated 4 does by default); otherwise
+ * `mass`, `stiffness` and `damping` apply directly. The motion is the closed form
+ * damped spring the `Animated.spring` adapter uses, so the timing is close to
+ * Reanimated's but not identical.
+ */
+export function withSpring(
+  to: number,
+  config: WithSpringConfig = {},
+  callback?: (finished: boolean, current: Animatable) => void,
+): Animation {
+  const byDuration = !!(config.duration || config.dampingRatio);
+  let { mass, stiffness, damping } = { ...GentleSpringConfig, ...config } as Required<
+    Pick<WithSpringConfig, "mass" | "stiffness" | "damping">
+  >;
+  if (byDuration) {
+    const ratio = config.dampingRatio ?? GentleSpringConfigWithDuration.dampingRatio,
+      seconds = (config.duration ?? GentleSpringConfigWithDuration.duration) / 1000;
+    mass = config.mass ?? GentleSpringConfig.mass;
+    if (!(seconds > 0) || !(ratio > 0)) return withTiming(to, { duration: 0 }, callback);
+    // Reaching 0.1% of the distance takes ln(1000) / (ratio * natural frequency).
+    const omega = Math.log(1000) / (ratio * seconds * 0.84);
+    stiffness = mass * omega * omega;
+    damping = 2 * ratio * Math.sqrt(stiffness * mass);
+  }
+  if (![mass, stiffness, damping].every((value) => Number.isFinite(value) && value > 0))
+    return withTiming(to, { duration: 0 }, callback);
+  return {
+    kind: "spring",
+    to,
+    stiffness,
+    damping,
+    mass,
+    velocity: config.velocity ?? 0,
+    overshootClamping: config.overshootClamping ?? false,
+    restDisplacementThreshold: config.restDisplacementThreshold ?? 0.01,
+    restSpeedThreshold: config.restSpeedThreshold ?? 2,
+    callback,
+  };
+}
+/** How quickly Reanimated's decay slows: its deceleration is scaled by this. */
+const DECAY_SLOPE_FACTOR = 0.1;
+export type WithDecayConfig = {
+  /** Initial speed in units per second (a pan gesture's `velocityX`). */
+  velocity?: number;
+  /** How slowly the speed fades, per millisecond; 0.998 by default. */
+  deceleration?: number;
+  velocityFactor?: number;
+  /** The value stops at these bounds. */
+  clamp?: readonly [min: number, max: number];
+  rubberBandEffect?: boolean;
+  rubberBandFactor?: number;
+  reduceMotion?: unknown;
+};
+/**
+ * Moves the value from its current position at `velocity` and slows it down
+ * exponentially, as Reanimated's `withDecay` does (the flick of a pan gesture).
+ * It stops when the motion falls under a tenth of a unit per frame or the value
+ * reaches `clamp`. A rubber band past the bounds is not drawn; the value stops
+ * at the bound.
+ */
+export function withDecay(
+  config: WithDecayConfig = {},
+  callback?: (finished: boolean, current: Animatable) => void,
+): Animation {
+  const velocity = config.velocity ?? 0,
+    deceleration = config.deceleration ?? 0.998,
+    factor = config.velocityFactor ?? 1;
+  if (!Number.isFinite(velocity) || !(factor > 0) || !(deceleration < 1))
+    throw new RokuHostError(
+      "C06_ANIMATION_VALUE",
+      "withDecay needs a finite velocity, a positive velocityFactor and a deceleration below 1",
+    );
+  if (config.clamp && (config.clamp.length !== 2 || !(config.clamp[0] <= config.clamp[1])))
+    throw new RokuHostError("C06_ANIMATION_VALUE", "withDecay clamp must be [min, max]");
+  if (config.rubberBandEffect)
+    degraded(
+      "C06_ANIMATION_VALUE",
+      "withDecay's rubberBandEffect is not drawn; the value stops at the clamp bound.",
+      "C06_ANIMATION_VALUE:rubberBandEffect",
+    );
+  return {
+    kind: "decay",
+    // The adapter's decay counts units per millisecond.
+    velocity: (velocity * factor) / 1000,
+    deceleration: 1 - (1 - deceleration) * DECAY_SLOPE_FACTOR,
+    ...(config.clamp ? { clamp: config.clamp } : {}),
+    callback,
+  };
 }
 export function cancelAnimation(value: SharedValue<unknown>): void {
   (value as MutableValue<unknown>).cancel();

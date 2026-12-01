@@ -90,7 +90,18 @@ export function decayStep(animation: DecayAnimation, start: unknown): Step {
       return last;
     },
     sample(elapsed: number) {
-      const value = from + reach * (1 - Math.exp(-rate * elapsed));
+      let value = from + reach * (1 - Math.exp(-rate * elapsed));
+      const bounds = animation.clamp;
+      if (bounds) {
+        // Reaching a bound ends the motion there, in the direction it was going.
+        if (animation.velocity < 0 && value <= bounds[0]) {
+          value = bounds[0];
+          step.settled = true;
+        } else if (animation.velocity > 0 && value >= bounds[1]) {
+          value = bounds[1];
+          step.settled = true;
+        }
+      }
       // The first sample is the starting value; only later frames can settle.
       if (elapsed > 0 && Math.abs(last - value) < DECAY_STOP_DISTANCE) step.settled = true;
       last = value;
