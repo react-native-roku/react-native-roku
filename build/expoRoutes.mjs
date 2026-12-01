@@ -13,6 +13,15 @@ const defaultDirectories = ["app", "src/app"];
  * and never the ones written for another platform. */
 const preferred = ["roku", "tv", "native", ""];
 const foreign = new Set(["web", "ios", "android"]);
+/** Folders that hold tests and mocks. Expo Router's own context does not exclude them
+ * (its apps keep tests elsewhere), but a TV build must not bundle a test file as a
+ * route: it imports test libraries, and its screen can never be opened. */
+const nonRouteDirectories = new Set(["__tests__", "__mocks__"]);
+/** `player.test.tsx`, `player.spec.ts`, `player.test.native.tsx`. */
+const testFile = /\.(?:test|spec)(?:\.|$)/;
+/** Expo Router's special files that are not screens: top-level `+html` and
+ * `+native-intent`, and `+api` and `+middleware` anywhere. */
+const specialFile = /^(?:\+html|\+native-intent|.*\+api|.*\+middleware)$/;
 
 /** The routes folder: the configured one, or `app` or `src/app` as Expo Router finds it. */
 export function findRoutesDirectory(root, configured) {
@@ -42,11 +51,11 @@ export function discoverRouteFiles(directory) {
       if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
       const path = resolve(current, entry.name);
       if (entry.isDirectory()) {
-        visit(path);
+        if (!nonRouteDirectories.has(entry.name)) visit(path);
         continue;
       }
       const extension = sourceExtensions.find((value) => entry.name.endsWith(value));
-      if (!extension || entry.name.endsWith(".d.ts")) continue;
+      if (!extension || entry.name.endsWith(".d.ts") || testFile.test(entry.name)) continue;
       let stem = entry.name.slice(0, -extension.length),
         variant = "";
       const dot = stem.lastIndexOf(".");
@@ -58,7 +67,7 @@ export function discoverRouteFiles(directory) {
           stem = stem.slice(0, dot);
         }
       }
-      if (stem === "+html" || stem.endsWith("+api")) continue;
+      if (specialFile.test(stem)) continue;
       const key = `./${relative(directory, resolve(current, stem + extension))
         .split(sep)
         .join("/")}`;
