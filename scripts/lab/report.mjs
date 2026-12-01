@@ -20,8 +20,7 @@ export function journeySummary(result) {
 
 /**
  * Build the report document.
- * `trace` is optional. Whatever produced it (the temporary bundle patch today,
- * the renderer's own tracing later) hands over the same shape:
+ * Optional trace providers share this normalized window format.
  *   { schema: traceSchema, source, windows: [{ journey, step, iteration, key, commits, structuralCommits, passes, solveMs, planMs, commitMs }], notes: [] }
  */
 export function buildReport({
@@ -146,7 +145,7 @@ export function renderText(report, comparison) {
   const build = report.build ?? {};
   lines.push(`Lab device report: ${report.app?.name ?? "app"} (${report.status})`);
   lines.push(
-    `  build ${build.zipSha256?.slice(0, 12) ?? "?"}${build.commit ? `, commit ${build.commit.slice(0, 9)}${build.dirty ? "+changes" : ""}` : ""}${build.traced ? ", traced (bundle patch)" : ""}`,
+    `  build ${build.zipSha256?.slice(0, 12) ?? "?"}${build.commit ? `, commit ${build.commit.slice(0, 9)}${build.dirty ? "+changes" : ""}` : ""}${build.traced ? ", traced" : ""}`,
   );
   if (report.device)
     lines.push(

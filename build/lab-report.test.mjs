@@ -7,14 +7,8 @@ import {
   renderText,
   traceSchema,
 } from "../scripts/lab/report.mjs";
-import {
-  hooks,
-  parseTraceLines,
-  patchBundleSource,
-  traceWindows,
-} from "../scripts/lab/traceAdapter.mjs";
+import { parseTraceLines, traceWindows } from "../scripts/lab/traceAdapter.mjs";
 import { createLineKeeper, redactConsoleLine } from "../scripts/lab/timedConsole.mjs";
-import { minified, readable } from "./lab-sample-bundle.mjs";
 
 const result = (name, steps, extra = {}) => ({
   name,
@@ -139,43 +133,6 @@ test("the text report lines up steps, the comparison and the trace", () => {
   assert.doesNotMatch(renderText(now, null), /vs previous/);
 });
 
-test("trace hooks apply once each, in readable and in minified output, and a missing optional hook is reported, not fatal", () => {
-  for (const [shape, bundle] of [
-    ["minified", minified],
-    ["readable", readable],
-  ]) {
-    const patched = patchBundleSource(bundle);
-    assert.deepEqual(
-      patched.applied,
-      hooks.map(({ name }) => name),
-      shape,
-    );
-    assert.match(patched.text, /console\.log\("RNR_K " \+ (?:oe|event)\.key/, shape);
-    assert.match(
-      patched.text,
-      /"RNR_T " \+ "react-commit-end s=" \+ \(\w+ && \w+\.structural\)/,
-      shape,
-    );
-    assert.match(patched.text, /"prepared-p" \+ globalThis\.__rnrPass/, shape);
-    assert.match(
-      patched.text,
-      /"planned-p" \+ globalThis\.__rnrPass \+ " rasters=" \+ \w+\.rasters\.length/,
-      shape,
-    );
-  }
-  const partial = patchBundleSource(
-    minified.replace("var lt=()=>{if(Ue.stableGeometry)", "var lt=()=>{if(Ue.other)"),
-  );
-  assert.deepEqual(partial.missing, ["plan"]);
-  assert.ok(partial.applied.includes("key"));
-
-  assert.throws(
-    () => patchBundleSource(minified.replace("press===true", "press===1")),
-    /trace hook "key" matched 0 places/,
-  );
-  assert.throws(() => patchBundleSource(minified + "\n" + minified), /matched 2 places/);
-});
-
 test("trace lines become per-key windows of commits and native passes", () => {
   const base = 1700000000000;
   const T = (name, at) => `[TS]: RNR_T ${name} ${base + at}`;
@@ -186,6 +143,9 @@ test("trace lines become per-key windows of commits and native passes", () => {
     T("react-commit-end s=true n=40", 1030),
     T("pass-1 changes=40", 1031),
     T("prepared-p1", 1032),
+    `RNR_COST font ${base + 1030} ${base + 1050}`,
+    `RNR_COST font ${base + 1040} ${base + 1070}`,
+    `RNR_COST raster ${base + 1900} ${base + 2050}`,
     T("solved-p1", 1050),
     T("planned-p1 rasters=2 local=false", 1060),
     T("react-commit-start", 1100),
@@ -210,6 +170,8 @@ test("trace lines become per-key windows of commits and native passes", () => {
   );
   assert.equal(back.commits, 1);
   assert.equal(back.step, "back");
+  assert.deepEqual(open.costMs, { font: 40, raster: 100 });
+  assert.deepEqual(back.costMs, { raster: 50 });
 
   const short = traceWindows(events, [{ journey: "j", step: "s", iteration: 1, key: "Select" }]);
   assert.match(short.notes[0], /2 key events on the device for 1 key presses sent/);

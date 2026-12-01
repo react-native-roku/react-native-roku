@@ -176,7 +176,7 @@ function git(args, cwd) {
 /** Build the channel ZIP with the package CLI. Returns the ZIP and what it was built from. */
 export async function buildApp(
   app,
-  { profile = "production", root = repositoryRoot, log = () => {} } = {},
+  { profile = "production", root = repositoryRoot, log = () => {}, trace = false } = {},
 ) {
   if (app.external) {
     if (!existsSync(join(app.dir, "node_modules/react-native-roku/bin/react-native-roku.mjs")))
@@ -194,7 +194,7 @@ export async function buildApp(
   const result = spawnSync(process.execPath, [cli, "build", `--profile=${profile}`], {
     cwd: app.dir,
     encoding: "utf8",
-    env: { ...process.env, ROKU_JSON: "1" },
+    env: { ...process.env, ROKU_JSON: "1", ...(trace ? { RNR_PERF_TRACE: "1" } : {}) },
     maxBuffer: 64 << 20,
   });
   if (result.status !== 0)

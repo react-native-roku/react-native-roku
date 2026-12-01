@@ -13,8 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main, readPreviousReport, runLabDevice } from "../scripts/lab-device.mjs";
-import { hooks } from "../scripts/lab/traceAdapter.mjs";
-import { minified } from "./lab-sample-bundle.mjs";
+import { traceMarkers } from "../scripts/lab/traceAdapter.mjs";
 import { md5, PASSWORD, startFakeRoku } from "./lab-fake-roku.mjs";
 
 const graph = {
@@ -70,7 +69,11 @@ function workspace(t, { traced = false, journeys = document } = {}) {
     execFileSync("zip", ["-qr", "-X", zip, "."], { cwd: dir });
     return zip;
   };
-  const channel = make("channel", "Lab Fixture", minified);
+  const channel = make(
+    "channel",
+    "Lab Fixture",
+    traced ? JSON.stringify(traceMarkers) : "// ordinary program",
+  );
   const rollback = make("rollback", "Lab Starter", "// starter\n");
   return {
     root,
@@ -186,15 +189,15 @@ test("a journey that cannot reach its focus fails the run, presses nothing more 
   );
 });
 
-test("--trace patches the bundle and the report carries per-key commit windows", async (t) => {
-  const files = workspace(t);
+test("--trace uses the prebuilt ZIP and the report carries per-key commit windows", async (t) => {
+  const files = workspace(t, { traced: true });
   let step = 0;
   const roku = await startFakeRoku({
     graph,
     titles: files.titles,
     fallbackTitle: "Lab Fixture",
     onAcceptedKey: ({ key, writeConsole }) => {
-      // What the patched bundle logs: the key, then a commit and a native pass.
+      // What the renderer logs: the key, then a commit and a native pass.
       const at = Date.now();
       writeConsole(`RNR_K ${key === "Select" ? "OK" : key.toLowerCase()} true ${at}`);
       writeConsole(`RNR_T react-commit-start ${at + 2}`);
@@ -208,10 +211,7 @@ test("--trace patches the bundle and the report carries per-key commit windows",
   const { report } = outcome;
   assert.equal(report.status, "passed", report.failures.join("; "));
   assert.equal(report.build.traced, true);
-  assert.deepEqual(
-    report.build.traceHooks.applied,
-    hooks.map(({ name }) => name),
-  );
+  assert.equal(md5(readFileSync(files.channel)), roku.state.installed.md5);
   assert.deepEqual(
     report.journeys.map((journey) => [journey.name, journey.setup]),
     [
@@ -223,8 +223,18 @@ test("--trace patches the bundle and the report carries per-key commit windows",
   assert.equal(report.trace.windows.length, 7);
   const open = report.trace.windows.find((window) => window.step === "open");
   assert.deepEqual([open.commits, open.structuralCommits, open.passes, open.solveMs], [1, 1, 1, 5]);
-  assert.match(readFileSync(join(files.root, "out/report.txt"), "utf8"), /Trace \(bundle-patch/);
-  assert.ok(!existsSync(join(files.root, "out/channel-traced.zip")), "the patched copy is removed");
+  assert.match(
+    readFileSync(join(files.root, "out/report.txt"), "utf8"),
+    /Trace \(built-in renderer/,
+  );
+  await assert.rejects(
+    run(files, roku, {
+      zip: files.rollback,
+      output: join(files.root, "invalid-trace"),
+      trace: true,
+    }),
+    /RNR_PERF_TRACE/,
+  );
 });
 
 test("--compare reports slower and faster steps against an earlier report", async (t) => {

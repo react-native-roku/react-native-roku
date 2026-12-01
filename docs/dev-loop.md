@@ -176,14 +176,11 @@ only when its median grew by both 25% and 40 ms, so noise does not raise alarms;
 the same journeys on the same device and firmware, and repeat a surprising result.
 It does not show when a frame was drawn, only when the tree said focus had moved.
 
-`--trace` adds, for each key, how many React commits and native layout passes the
-renderer made before the next key, and how long they took. It does so by patching the
-built bundle (a **temporary adapter**, `scripts/lab/traceAdapter.mjs`) so a traced
-build is not the shipped build: compare traced runs with traced runs. The report reads
-a normalized trace (`react-native-roku-lab-trace/v1`), so built-in tracing can replace
-the adapter without changing the report. If the renderer's compiled code changes, a
-hook may stop matching; the report lists the hooks that applied, and the run fails
-only if the key or commit hook is missing.
+`--trace` compiles instrumentation into the renderer. With `--zip`, provide a ZIP built
+with `perfTrace: true` or `RNR_PERF_TRACE=1`. The report counts React commits and layout
+passes after each key. Its `costMs` field reports raster and font waits, Yoga execution,
+synchronous key handling and lazy Metro factory execution. Overlapping intervals within
+a category count once. Compare traced runs with other traced runs on the same firmware.
 
 ### Rules for a shared device
 

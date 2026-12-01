@@ -237,7 +237,11 @@ export function readRokuConfig(root = process.cwd()) {
   }
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new RokuUserError(`${path} must contain a JSON object.`);
-  const performance = performanceOptions({ ...environmentPerformanceOptions(), ...value });
+  const performance = performanceOptions({
+    ...environmentPerformanceOptions(),
+    ...value,
+    ...(process.env.RNR_PERF_TRACE === "1" ? { perfTrace: true } : {}),
+  });
   const name = value.name;
   if (name === undefined)
     throw new RokuUserError(

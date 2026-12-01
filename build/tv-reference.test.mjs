@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { packageRoot } from "./index.mjs";
 import { buildApp, resolveApp } from "../scripts/lab/app.mjs";
 import { loadJourneys } from "../scripts/lab-device.mjs";
-import { patchChannelZip } from "../scripts/lab/traceAdapter.mjs";
+import { verifyTracedZip } from "../scripts/lab/traceAdapter.mjs";
 
 const source = join(packageRoot, "examples/tv-reference");
 
@@ -142,12 +142,11 @@ test(
     });
     for (const marker of ["detail:play", "RNR_HOST_READY", "RNR_TV_WAVE"])
       assert.ok(program.includes(marker), `the program contains ${marker}`);
-    // The temporary trace adapter still matches this production bundle, and the patched program parses.
-    const traced = join(root, "traced.zip");
-    const { applied } = patchChannelZip(built.zip, traced, { workDirectory: root });
-    for (const name of ["key", "commit-end"]) assert.ok(applied.includes(name), name);
+    assert.throws(() => verifyTracedZip(built.zip), /RNR_PERF_TRACE/);
+    const traced = await buildApp(app, { profile: "production", root: packageRoot, trace: true });
+    verifyTracedZip(traced.zip);
     new Script(
-      execFileSync("unzip", ["-p", traced, "source/compiled/index.js"], {
+      execFileSync("unzip", ["-p", traced.zip, "source/compiled/index.js"], {
         encoding: "utf8",
         maxBuffer: 64 << 20,
       }),
