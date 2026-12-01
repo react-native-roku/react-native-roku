@@ -52,6 +52,7 @@ it("forwards catalog, real returned test receipt and restored entitlements to bo
       { productId: "pro", transactionId: "fake-001" },
     ]);
     expect(NativeModules.RNPurchases).toBe(rc);
+    expect((NativeModules as Record<string, unknown>).RorkSandbox).toBeNull();
     rc.setupPurchases("test-only", "fixture-user");
     await expect(rc.isConfigured()).resolves.toBe(true);
     await expect(rc.getOfferings()).resolves.toMatchObject({
