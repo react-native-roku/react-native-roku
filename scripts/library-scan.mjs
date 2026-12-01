@@ -246,7 +246,9 @@ if (provenance && !commit) {
     commit = JSON.parse(provenance).commit ?? null;
   } catch {}
 }
-const adapted = new Set(Object.keys(registry.modules));
+// The Roku esbuild plugin replaces these without a registry adapter.
+const pluginHandled = new Set(["react-native-config"]);
+const adapted = new Set([...Object.keys(registry.modules), ...pluginHandled]);
 
 // ------------------------------------------------------------------ one library
 const slug = (name) => name.replace(/^@/, "").replace(/[/@]/g, "__");
