@@ -131,6 +131,19 @@ then checks that focus did not move. `from` names the control expected before a 
 when the previous `expect` was a pattern; `timeoutMs` and `settleMs` adjust one step.
 Steps with the same `label` are summarized together.
 
+For apps that mount a loading screen before their focus targets, set
+`startTimeoutMs` on the journey. The runner waits for its starting control or
+a required setup journey's starting control before sending any key.
+
+A playback journey can send Select or Play from an exact named control and use
+`"expect": { "playback": "advancing" }`. The lab first checks that ECP reports a
+closed player and verifies the opener still has focus. It then requires the dev
+channel to stay active, an error-free play state and at least one second of
+position advance. The next Back rechecks those facts before sending the key.
+After Home focus returns, a standalone `{ "playback": "closed" }` step confirms
+that the stream stopped. HDCP errors, including error 020, fail the journey.
+The JSON report records the sampled states and positions.
+
 The reference app's journeys:
 
 | Journey        | Does                                                                                          |

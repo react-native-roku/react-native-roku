@@ -25,6 +25,7 @@ export async function startFakeRoku({
   // Called with each key the channel accepts; may write console lines.
   onAcceptedKey = () => {},
   focusQueryDelayMs = 0,
+  mediaPlayer = () => '<player state="close" error="false"/>',
   // The title of an installed archive that is not in `titles` (a patched copy of the channel).
   fallbackTitle = "Unknown",
 }) {
@@ -96,7 +97,7 @@ export async function startFakeRoku({
           "<model-name>Roku Ultra</model-name><software-version>15.0.4</software-version>" +
           "<developer-enabled>true</developer-enabled></device-info>",
       );
-    if (path === "/query/media-player") return send('<player state="close" error="false"/>');
+    if (path === "/query/media-player") return send(mediaPlayer(state));
     if (path === "/query/active-app")
       return send(
         state.active === "dev"

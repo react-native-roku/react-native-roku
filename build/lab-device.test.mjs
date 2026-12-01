@@ -301,3 +301,47 @@ test("the command line asks for the device settings and refuses bad options befo
     console.error = original;
   }
 });
+
+test("the lab reads advancing ECP media over loopback, returns to its exact opener, and records closed playback", async (t) => {
+  const files = workspace(t);
+  const journeysFile = join(files.root, "movie.json");
+  writeFileSync(
+    journeysFile,
+    JSON.stringify({
+      schema: document.schema,
+      journeys: {
+        resume: {
+          start: "card",
+          steps: [
+            { key: "Select", expect: { playback: "advancing" }, timeoutMs: 3500 },
+            { key: "Back", expect: "card", timeoutMs: 3500 },
+            { playback: "closed" },
+          ],
+        },
+      },
+    }),
+  );
+  let began;
+  const roku = await startFakeRoku({
+    graph: {
+      start: "card",
+      moves: { card: { Select: ["video", 10] }, video: { Back: ["card", 10] } },
+    },
+    titles: files.titles,
+    installedZip: readFileSync(files.rollback),
+    onAcceptedKey: ({ key }) => {
+      began = key === "Select" ? Date.now() : null;
+    },
+    mediaPlayer: () =>
+      began
+        ? `<player state="play" error="false"><position>${Date.now() - began + 600000} ms</position></player>`
+        : '<player state="close" error="false"/>',
+  });
+  t.after(() => roku.close());
+  const { report } = await run(files, roku, { journeysFile, rollback: files.rollback });
+  assert.equal(report.status, "passed", JSON.stringify(report.failures));
+  const [open, back, closed] = report.journeys[0].detail;
+  assert.ok(open.playback.last.positionSeconds >= open.playback.first.positionSeconds + 1);
+  assert.equal(back.observed, "card");
+  assert.equal(closed.playback.last.state, "close");
+});
