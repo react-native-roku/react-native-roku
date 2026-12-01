@@ -8,7 +8,7 @@ import { preferredEntryFile } from "./packageResolution.mjs";
 const overrides = {
   "react-native-iap": [
     "rokuIap",
-    "initConnection, endConnection, fetchProducts, getAvailablePurchases, restorePurchases, requestPurchase, finishTransaction, purchaseUpdatedListener, purchaseErrorListener, useIAP",
+    "initConnection, endConnection, fetchProducts, getAvailablePurchases, getActiveSubscriptions, hasActiveSubscriptions, restorePurchases, requestPurchase, finishTransaction, purchaseUpdatedListener, purchaseErrorListener, useIAP",
   ],
   "@sentry/react-native": ["sentryCrash", "nativeCrash"],
 };

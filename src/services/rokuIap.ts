@@ -62,6 +62,36 @@ export async function fetchProducts({
 export async function getAvailablePurchases() {
   return receiptRows(await testStore("restore")).map(purchase);
 }
+export async function getActiveSubscriptions(ids?: string[] | null) {
+  const items = receiptRows(await testStore("restore"));
+  const now = Date.now();
+  const valid = new Map<string, TestStoreItem>();
+  for (const row of items) {
+    if (
+      row.fixture.type !== "subs" ||
+      !row.expirationDate ||
+      Date.parse(row.expirationDate) <= now ||
+      !Number.isFinite(Date.parse(row.expirationDate)) ||
+      (ids?.length && !ids.includes(row.code))
+    )
+      continue;
+    const previous = valid.get(row.code);
+    if (!previous || Date.parse(row.expirationDate) > Date.parse(previous.expirationDate!))
+      valid.set(row.code, row);
+  }
+  return [...valid.values()].map((row) => ({
+    isActive: true,
+    productId: row.code,
+    transactionId: row.purchaseId,
+    transactionDate: transactionTime(row),
+    purchaseToken: null,
+    storeId: "roku-test",
+    expirationDate: row.expirationDate,
+  }));
+}
+export async function hasActiveSubscriptions(ids?: string[] | null) {
+  return (await getActiveSubscriptions(ids)).length > 0;
+}
 export async function restorePurchases() {
   await getAvailablePurchases();
 }
@@ -105,6 +135,9 @@ export function useIAP(options: Options = {}) {
     [products, setProducts] = useState<Product[]>([]),
     [subscriptions, setSubscriptions] = useState<Product[]>([]),
     [availablePurchases, setPurchases] = useState<Purchase[]>([]);
+  const [activeSubscriptions, setActive] = useState<
+    Awaited<ReturnType<typeof getActiveSubscriptions>>
+  >([]);
   const callbacks = useRef(options);
   callbacks.current = options;
   useEffect(() => {
@@ -127,6 +160,18 @@ export function useIAP(options: Options = {}) {
   }, []);
   return {
     connected,
+    activeSubscriptions,
+    getActiveSubscriptions: async (ids?: string[] | null) => {
+      const rows = await getActiveSubscriptions(ids);
+      setActive(rows);
+      return rows;
+    },
+    hasActiveSubscriptions,
+    reconnect: async () => {
+      const ok = await initConnection();
+      setConnected(ok);
+      return ok;
+    },
     products,
     subscriptions,
     availablePurchases,
