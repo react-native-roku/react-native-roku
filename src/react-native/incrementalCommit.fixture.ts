@@ -315,8 +315,15 @@ export function recordingRasters(deferred = false) {
   let sequence = 0;
   /** With `deferred`, bitmaps resolve only when the test says so. */
   const waiting: Array<() => void> = [];
-  const ready = (): Promise<void> =>
-    deferred ? new Promise((resolve) => waiting.push(resolve)) : Promise.resolve();
+  const requests: Array<() => void> = [];
+  const ready = (): Promise<void> => {
+    if (!deferred) return Promise.resolve();
+    for (const notify of requests.splice(0)) notify();
+    return new Promise((resolve) => waiting.push(resolve));
+  };
+  const resolvePending = () => {
+    for (const resolve of waiting.splice(0)) resolve();
+  };
   const leases = new Map<string, { released: boolean; key: string }>();
   const releases = { count: 0, double: 0 };
   /** Texts whose bitmap cannot be drawn. */
@@ -364,8 +371,17 @@ export function recordingRasters(deferred = false) {
     provider,
     failing,
     /** Resolve every bitmap that was asked for and is still waiting. */
-    resolve() {
-      for (const resolve of waiting.splice(0)) resolve();
+    resolve: resolvePending,
+    /** Hold bitmaps until resume and signal when the renderer requests the first. */
+    pause() {
+      deferred = true;
+      return waiting.length
+        ? Promise.resolve()
+        : new Promise<void>((notify) => requests.push(notify));
+    },
+    resume() {
+      deferred = false;
+      resolvePending();
     },
     get pending() {
       return waiting.length;
