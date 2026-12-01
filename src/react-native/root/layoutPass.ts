@@ -80,6 +80,17 @@ function linearTransform(style: LayoutStyle): string {
   );
 }
 
+/** The paint below a node, which is drawn to its size: backgrounds, borders, resources and clips. */
+function paintBelow(node: SceneTreeElement, found: Set<SceneTreeElement>): void {
+  for (const child of node.children) {
+    if (child.kind !== "element") continue;
+    const layout = child.props.layout;
+    if (!layout?.decoration && !layout?.resource && !layout?.paintWrapper) continue;
+    found.add(child);
+    paintBelow(child, found);
+  }
+}
+
 /** Subtrees smaller than this are planned again rather than kept when only shown. */
 const minimumKeptSubtree = 16;
 
@@ -417,7 +428,13 @@ export class LayoutPass {
     // a text bitmap whose text changed is restyled (see restyledNodes).
     for (const element of new Set([...restyled, ...changes])) {
       const snapshot = previous.snapshots.get(element);
-      if (!snapshot) continue;
+      if (!snapshot) {
+        // Paint is drawn to its own props (a thickness, a radius) as well as its parent's size.
+        const layout = element.props.layout;
+        if (layout?.decoration || layout?.resource || layout?.paintWrapper)
+          changedBases.add(element);
+        continue;
+      }
       const label = element.type === "label";
       const measured = label || isRasterText(element);
       if (!restyled.has(element)) {
@@ -453,11 +470,14 @@ export class LayoutPass {
       rectangles = changed;
       for (const [key, rect] of moved) {
         const element = key as SceneTreeElement;
-        // A moved container would also move its decorations and the
-        // world bounds of its subtree. Only leaves change in place.
-        if (!changed.has(element) || element.children.some(isElement)) return undefined;
+        const before = changed.get(element);
+        if (!before) return undefined;
         changed.set(element, rect);
         changedBases.add(element);
+        // What is drawn to its size (a background, a border, a clip) is planned again; what is
+        // inside it only moves with it, as the walk finds when it plans the container.
+        if (before.width !== rect.width || before.height !== rect.height)
+          paintBelow(element, changedBases);
       }
     }
     const paint = this.structure?.edited.size ? this.paintEdit(previous) : undefined;
