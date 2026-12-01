@@ -71,3 +71,19 @@ it("supplies missing interval/microtask APIs and cancels an interval from inside
   expect(vi.getTimerCount()).toBe(0);
   expect(performance.now()).toBe(100);
 });
+
+it("supplies setImmediate and clearImmediate, as React Native does, and clears an optional handle", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("setImmediate", undefined);
+  vi.stubGlobal("clearImmediate", undefined);
+  installNativeAnimationFrames();
+  const order: unknown[] = [];
+  setImmediate((a: unknown, b: unknown) => order.push(a, b), "x", "y");
+  const cleared = setImmediate(() => order.push("cleared"));
+  clearImmediate(cleared);
+  clearImmediate(undefined);
+  expect(order).toEqual([]);
+  vi.runAllTimers();
+  expect(order).toEqual(["x", "y"]);
+  expect(() => setImmediate(undefined as never)).toThrow("callback");
+});
