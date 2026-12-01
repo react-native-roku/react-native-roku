@@ -204,7 +204,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     );
     write(
       registry,
-      'export function registerAsset(data){const source=data.rokuSource;if(!source||!/^pkg:\\/images\\/asset-[a-f0-9]{24}\\.(png|jpe?g)$/.test(source.uri))throw Error("Unprepared Roku raster asset");return source;}\n',
+      'export function registerAsset(data){const source=data.rokuSource;if(source&&source.font===true&&typeof source.uri==="string")return{uri:source.uri,type:source.type};if(!source||!/^pkg:\\/images\\/asset-[a-f0-9]{24}\\.(png|jpe?g)$/.test(source.uri))throw Error("Unprepared Roku raster asset");return source;}\n',
     );
     return { assetPlugins: [plugin], assetRegistryPath: registry };
   }
@@ -271,6 +271,17 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
 /** Metro assetPlugin: choose the first adequate density, or the largest. */
 exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, options) {
   const normalized = settings(options);
+  // A font file is not packaged here: the build packages the fonts icon libraries use
+  // (build/iconFonts.mjs). The module describes the file, as the esbuild loader does.
+  if (/^(?:ttf|otf)$/i.test(data.type) && Array.isArray(data.files) && data.files.length)
+    return {
+      ...data,
+      rokuSource: {
+        font: true,
+        uri: slash(relative(normalized.root, data.files[0])),
+        type: data.type.toLowerCase(),
+      },
+    };
   if (
     !Array.isArray(data.files) ||
     !data.files.length ||

@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
 const extensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json"];
-export const rokuSourceVariants = Object.freeze([".roku", ".tv", ""]);
+export const rokuSourceVariants = Object.freeze([".roku", ".tv", ".native", ""]);
 /** The first existing `base` file (or directory index), trying each variant, e.g. `Foo.roku.tsx`. */
 export function resolveSourceVariants(base, variants) {
   const extension = extname(base);

@@ -27,6 +27,7 @@ import { RokuUserError } from "./errors.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
 import { createSdkTransformCache } from "./sdkTransformCache.mjs";
 import { openBuildCache } from "./buildCache.mjs";
+import { iconFontAssets, iconSetNamesImported } from "./iconFonts.mjs";
 import { readAppModules } from "./appModules.mjs";
 import { readPlatformFallback } from "./platformFallback.mjs";
 import {
@@ -445,6 +446,30 @@ export function generateSdkEntry({
     mainSource: rokuMainSource(scene),
   };
 }
+/** The icon fonts the bundle used, minus any family roku.config.json already names. */
+function iconFontsToPackage(metafile, usedSources, root, config) {
+  if (!metafile) return {};
+  const files = [...usedSources].map((path) => resolve(root, path));
+  // Metro includes every module a package requires, so it packages only the sets the
+  // app's own files import. esbuild drops the sets nothing uses.
+  let only;
+  if (config.bundler === "metro") {
+    only = new Set();
+    for (const file of files) {
+      if (file.split(/[\\/]/).includes("node_modules") || !/\.[cm]?[jt]sx?$/.test(file)) continue;
+      try {
+        for (const name of iconSetNamesImported(readFileSync(file, "utf8"))) only.add(name);
+      } catch {}
+    }
+  }
+  const named = new Set([
+    ...Object.keys(config.fonts.assets),
+    ...Object.keys(config.fonts.families ?? {}),
+  ]);
+  return Object.fromEntries(
+    Object.entries(iconFontAssets(files, { only })).filter(([family]) => !named.has(family)),
+  );
+}
 export async function prepareRokuProject(
   root = process.cwd(),
   { outputDirectory, frontend = true, profile = "production", refresh } = {},
@@ -459,7 +484,7 @@ export async function prepareRokuProject(
     );
   mkdirSync(generated, { recursive: true });
   prepareNativeComponents(generated);
-  const preparedFonts = prepareRokuFontAssets({
+  let preparedFonts = prepareRokuFontAssets({
     assets: Object.fromEntries(
       Object.entries(config.fonts.assets).map(([family, specifier]) => [
         family,
@@ -470,18 +495,21 @@ export async function prepareRokuProject(
     families: config.fonts.families,
     outputDirectory: resolve(generated, "fonts"),
   });
-  const assets = Object.entries(preparedFonts.assets);
-  const fontImports = [];
-  for (const [index, [, path]] of assets.entries()) {
-    fontImports.push(
-      `import font${index} from ${JSON.stringify("./" + relative(generated, path).split("\\").join("/"))};`,
+  const writeFontAssets = () => {
+    const assets = Object.entries(preparedFonts.assets);
+    const fontImports = [];
+    for (const [index, [, path]] of assets.entries()) {
+      fontImports.push(
+        `import font${index} from ${JSON.stringify("./" + relative(generated, path).split("\\").join("/"))};`,
+      );
+    }
+    write(
+      resolve(generated, "fontAssets.ts"),
+      fontImports.join("\n") +
+        `\nexport const fontAssets={${assets.map(([family], index) => `${JSON.stringify(family)}:font${index}`).join(",")}};\n`,
     );
-  }
-  write(
-    resolve(generated, "fontAssets.ts"),
-    fontImports.join("\n") +
-      `\nexport const fontAssets={${assets.map(([family], index) => `${JSON.stringify(family)}:font${index}`).join(",")}};\n`,
-  );
+  };
+  writeFontAssets();
   const key = JSON.stringify(config.name);
   let entryFile = resolve(root, config.entry),
     routerNavigation;
@@ -587,6 +615,23 @@ export async function prepareRokuProject(
         .map(([path]) => path),
     ),
   );
+  // Icon fonts (@expo/vector-icons, react-native-vector-icons) the bundle reached are
+  // packaged beside the fonts roku.config.json names, which win by name.
+  const iconFonts = iconFontsToPackage(imageMetafile, usedImageSources, root, config);
+  if (Object.keys(iconFonts).length) {
+    const icons = prepareRokuFontAssets({
+      assets: iconFonts,
+      variants: [],
+      families: {},
+      outputDirectory: resolve(generated, "fonts-icons"),
+    });
+    preparedFonts = {
+      ...preparedFonts,
+      assets: { ...preparedFonts.assets, ...icons.assets },
+      faces: [...preparedFonts.faces, ...icons.faces],
+    };
+    writeFontAssets();
+  }
   const imageAssets = images.writeSdkModule(resolve(generated, "imageAssets.ts"), usedImageSources);
   write(
     resolve(generated, "application.d.mts"),

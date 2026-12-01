@@ -1,5 +1,5 @@
 const { createRequire } = require("node:module");
-const { resolve } = require("node:path");
+const { dirname, resolve } = require("node:path");
 const { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } = require("./index.mjs");
 const { resolvePrivateImport } = require("./privateImports.mjs");
 const { resolveRokuRelative } = require("./resolution.mjs");
@@ -9,6 +9,13 @@ const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
 const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
+const { preferredEntryFile, preferredConditions } = require("./packageResolution.mjs");
+const {
+  nodeBuiltinName,
+  nodeShimFile,
+  standInFile,
+  writeEmptyModule,
+} = require("./nodeBuiltins.mjs");
 exports.withRokuBabelTransformer = require("./metroTransformer.cjs").withRokuBabelTransformer;
 /** Target-scoped Metro resolver integration. SDK packaging/HMR is a separate stage. */
 exports.withRoku = function withRoku(
@@ -27,6 +34,17 @@ exports.withRoku = function withRoku(
     resolver: {
       ...config.resolver,
       platforms: [...new Set([...(config.resolver?.platforms ?? []), "roku"])],
+      // Package `exports` conditions for Roku: react-native, then browser, as the build's
+      // other bundler does. Metro reads object-form `react-native` and `browser` maps itself.
+      unstable_conditionsByPlatform: {
+        ...config.resolver?.unstable_conditionsByPlatform,
+        roku: [
+          ...new Set([
+            ...(config.resolver?.unstable_conditionsByPlatform?.roku ?? []),
+            ...preferredConditions,
+          ]),
+        ],
+      },
       resolveRequest(context, name, platform) {
         if (platform === "roku") {
           // The app's own Roku version of a package (roku.config.json "modules").
@@ -58,6 +76,29 @@ exports.withRoku = function withRoku(
           if (leaf) return { type: "sourceFile", filePath: leaf };
           const selected = resolveRokuRelative(context.originModulePath, name);
           if (selected) return { type: "sourceFile", filePath: selected };
+          if (!/^(?:\.|\/|#|[A-Za-z]:[\\/])/.test(name)) {
+            // react-dom needs a DOM: a small stand-in replaces it, installed or not.
+            const standIn = standInFile(name);
+            if (standIn) return { type: "sourceFile", filePath: standIn };
+            const builtin = nodeBuiltinName(name);
+            if (builtin) {
+              // An installed package of that name wins; otherwise a bundled shim or an
+              // empty module that says so once in development.
+              if (!name.startsWith("node:"))
+                try {
+                  return resolveFor(context, name, platform);
+                } catch {}
+              const shim = nodeShimFile(builtin);
+              return { type: "sourceFile", filePath: shim ?? writeEmptyModule(root, builtin) };
+            }
+            // react-native before browser, even when a package lists browser first.
+            const preferred = preferredEntryFile(
+              name,
+              dirname(context.originModulePath),
+              "require",
+            );
+            if (preferred) return { type: "sourceFile", filePath: preferred };
+          }
         }
         if (platform !== "roku" || !fallbackPlatforms.length)
           return resolveFor(context, name, platform);

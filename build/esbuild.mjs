@@ -8,7 +8,7 @@ import {
 } from "./platformFallback.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import {
   adaptedPackageOf,
   adaptedSubpathMessage,
@@ -26,6 +26,21 @@ import {
 } from "./nativewind.mjs";
 import { reactNavigationLeaf } from "./reactNavigation.mjs";
 import { isRouterNavigationImport } from "./expoRoutes.mjs";
+import {
+  browserRemap,
+  preferredEntryFile,
+  rokuConditions,
+  rokuMainFields,
+} from "./packageResolution.mjs";
+import {
+  emptyModuleSource,
+  nodeBuiltinName,
+  nodeShimDirectory,
+  nodeShimFile,
+  standInFile,
+} from "./nodeBuiltins.mjs";
+import { hasFlowPragma, stripFlowCached } from "./flowStrip.mjs";
+import { openBuildCache } from "./buildCache.mjs";
 
 /** Frontend-only platform resolution. Keep SDK anchor code in its own SDK stage. */
 export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNavigation } = {}) {
@@ -38,8 +53,51 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
     setup(builder) {
       const builtinResolution = {};
       builder.onStart(() => fallbackReporter.reset());
-      builder.initialOptions.mainFields ??= ["module", "main"];
-      builder.initialOptions.conditions ??= ["roku", "import", "default"];
+      // React Native's order: a package's react-native entry, then browser, then the ordinary
+      // ones (build/packageResolution.mjs). esbuild reads `browser` path maps (`"fs": false`).
+      builder.initialOptions.mainFields ??= [...rokuMainFields];
+      builder.initialOptions.conditions ??= [...rokuConditions];
+      // React Native libraries put JSX in .js files; Metro's Babel preset reads it there.
+      builder.initialOptions.loader = { ".js": "jsx", ...builder.initialOptions.loader };
+      const flowCache = openBuildCache(root, "flow-strip");
+      builder.onEnd(() => {
+        flowCache.prune();
+      });
+      // Flow-typed files (a @flow pragma) are stripped with Babel; no other file is touched.
+      builder.onLoad({ filter: /\.js$/, namespace: "file" }, (args) => {
+        if (args.path.includes(`${sep}react-native-roku${sep}`)) return undefined;
+        const source = readFileSync(args.path, "utf8");
+        if (!hasFlowPragma(source)) return undefined;
+        try {
+          return { loader: "jsx", contents: stripFlowCached(source, args.path, flowCache) };
+        } catch (error) {
+          return {
+            errors: [
+              {
+                text: `Cannot strip Flow types from ${relative(root, args.path)}: ${error.message}`,
+              },
+            ],
+          };
+        }
+      });
+      // Font files: the module is a small description, and the build packages the fonts
+      // that icon libraries load (build/iconFonts.mjs).
+      builder.onLoad({ filter: /\.(?:ttf|otf)$/i, namespace: "file" }, (args) => ({
+        loader: "json",
+        contents: JSON.stringify({
+          uri: relative(root, args.path).split(sep).join("/"),
+          type: args.path.slice(-3).toLowerCase(),
+        }),
+      }));
+      builder.onLoad({ filter: /.*/, namespace: "roku-disabled" }, () => ({
+        loader: "js",
+        contents: "module.exports = {};\n",
+      }));
+      builder.onLoad({ filter: /.*/, namespace: "roku-node-builtin" }, (args) => ({
+        loader: "js",
+        contents: emptyModuleSource(args.path),
+        resolveDir: nodeShimDirectory,
+      }));
       builder.onLoad(
         { filter: /@formatjs[/\\]intl-collator[/\\](?:index|polyfill(?:-force)?)\.js$/ },
         (args) => ({
@@ -137,6 +195,59 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
               },
             ],
           };
+        // A package's own path map (`browser` or `react-native` object): another file, or
+        // false for an empty module. esbuild applies these to its browser platform only.
+        if (args.resolveDir && (args.namespace === "file" || args.namespace === "")) {
+          const mapped = browserRemap(args.path, args.resolveDir);
+          if (mapped?.disabled)
+            return { path: `${args.resolveDir}\0${args.path}`, namespace: "roku-disabled" };
+          if (mapped) {
+            const resolved = await builder.resolve(mapped.path, {
+              kind: args.kind,
+              importer: args.importer,
+              resolveDir: args.resolveDir,
+              pluginData: builtinResolution,
+            });
+            if (!resolved.errors.length) return { ...resolved, pluginData: args.pluginData };
+          }
+        }
+        const bare =
+          args.resolveDir &&
+          (args.namespace === "file" || args.namespace === "") &&
+          !/^(?:\.|\/|#|[A-Za-z]:[\\/])/.test(args.path);
+        if (bare) {
+          const standIn = standInFile(args.path);
+          if (standIn) return { path: standIn };
+          const builtin = nodeBuiltinName(args.path);
+          if (builtin) {
+            // An installed package of the same name (or a browser path map) wins.
+            if (!args.path.startsWith("node:")) {
+              const installed = await builder.resolve(args.path, {
+                kind: args.kind,
+                importer: args.importer,
+                resolveDir: args.resolveDir,
+                pluginData: builtinResolution,
+              });
+              if (!installed.errors.length) return { ...installed, pluginData: args.pluginData };
+            }
+            const shim = nodeShimFile(builtin);
+            return shim ? { path: shim } : { path: builtin, namespace: "roku-node-builtin" };
+          }
+          // react-native before browser, even when a package lists browser first.
+          const preferred = preferredEntryFile(
+            args.path,
+            args.resolveDir,
+            args.kind === "require-call" ? "require" : "import",
+          );
+          if (preferred) {
+            const resolved = await builder.resolve(preferred, {
+              kind: args.kind,
+              resolveDir: dirname(preferred),
+              pluginData: builtinResolution,
+            });
+            if (!resolved.errors.length) return { ...resolved, pluginData: args.pluginData };
+          }
+        }
         if (args.importer) {
           const selected = resolveRokuRelative(args.importer, args.path);
           if (selected) {
