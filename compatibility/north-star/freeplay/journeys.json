@@ -1,26 +1,19 @@
 {
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
-    "catalog-card-return": {
-      "description": "Move from one catalog card to its neighbor and return to the first card.",
-      "start": {
-        "pattern": "^providers-card-"
-      },
+    "provider-card-to-sidebar": {
+      "description": "From the SignPresenter provider card, move to Lessons.church. Press Left to open the app's sidebar and focus Settings.",
+      "start": "providers-card-signpresenter-focused",
+      "startTimeoutMs": 30000,
       "steps": [
         {
           "key": "Right",
-          "expect": {
-            "relative": "changed"
-          }
+          "expect": "providers-card-lessonschurch-focused"
         },
         {
           "key": "Left",
-          "from": {
-            "pattern": "^providers-card-"
-          },
-          "expect": {
-            "relative": "start"
-          }
+          "from": "providers-card-lessonschurch-focused",
+          "expect": "nav-item-settings"
         }
       ]
     }
