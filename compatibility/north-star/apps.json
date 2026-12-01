@@ -44,7 +44,7 @@
       "install": {
         "tool": "yarn",
         "version": "3.5.1",
-        "args": ["install", "--mode=skip-build"]
+        "args": ["install", "--immutable", "--mode=skip-build"]
       },
       "stack": "Expo SDK 53, React Navigation 6 (bottom tabs + native stack), react-native-tvos 0.79, emotion, lucide icons, virtualized spatial grids",
       "why": "The example app of the most used spatial-navigation library for TV: virtualized grids, carousels with variable sizes, asynchronous content and a side menu. It is the list- and focus-heavy case (a library demo, not a product, and it carries no commercial branding)."
@@ -126,16 +126,9 @@
       "licenseFile": "LICENSE",
       "appDir": ".",
       "install": {
-        "tool": "npm",
-        "args": [
-          "install",
-          "--ignore-scripts",
-          "--no-audit",
-          "--no-fund",
-          "--legacy-peer-deps",
-          "--no-save",
-          "--no-package-lock"
-        ]
+        "tool": "yarn",
+        "version": "4.13.0",
+        "args": ["install", "--immutable", "--mode=skip-build"]
       },
       "stack": "Expo TV with react-tv-space-navigation, bilingual reciter cards and audio.",
       "why": "Exercises application-managed remote focus, RTL navigation and an offline startup."

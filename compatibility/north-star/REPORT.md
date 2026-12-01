@@ -11,6 +11,27 @@ Measured on 2026-11-30 against `1d40a72` (integration/0.86.0-rc.1) plus this
 branch's one-line `nodePaths` fix, on a Roku Ultra (firmware 16.0.4). Device runs
 went through the lab (`pnpm lab:device`, focus-checked key presses only).
 
+## Host results on 2026-12-01
+
+The pinned production applications run with empty storage, an offline transport
+and approximate font metrics. The recording host dispatches key-down and key-up
+through each mounted application's remote-input port and checks the resulting
+focus after every key. The earlier 1/3 result below came from a Roku.
+
+| App              | Framework in ZIP | Nodes on host | Focus journey                                                                                                                               |
+| ---------------- | ---------------- | ------------: | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| TomoTV           | `a1d1bc9`        |            50 | The offline first launch stays on the account picker. The existing Home journey needs an authenticated demo server and stops before Select. |
+| Amazon Multi-TV  | `a1d1bc9`        |            72 | Home → Explore → Home through the vertical drawer.                                                                                          |
+| Hoppix TV        | `1799b28`        |         1,055 | Right changes the active spatial item. Left restores its original identity while the inactive menu retains a selection.                     |
+| Marquee          | `a1d1bc9`        |           198 | Open the first poster, confirm the detail control and return to the same poster.                                                            |
+| WeatherTV        | `a1d1bc9`        |           221 | Open a movie detail, confirm the named action and return to the movie card.                                                                 |
+| tvOS Search Demo | `a1d1bc9`        |           152 | Move from Poster to Portrait and back to Poster.                                                                                            |
+
+The two spatial apps use the app-scoped platform file order from their tracked
+Roku configs. Hoppix also enables the `spatial-navigation` lab focus source.
+Its build reports the JS animation driver fallback. These host journeys
+record neither device latency nor device certification.
+
 ## Result at a glance
 
 | App                                                                                           | License | Stack                                      | Build at base                                               | With known-gap probes                       | On a Roku                                                                                       |
