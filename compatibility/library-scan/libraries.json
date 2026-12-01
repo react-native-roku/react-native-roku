@@ -709,10 +709,6 @@
       "imports": "import * as SecureStore from \"expo-secure-store\";",
       "body": "const save = () => SecureStore.setItemAsync(\"token\", \"abc\");\n  console.log(save);",
       "jsx": "",
-      "roku": {
-        "roku": "adapter",
-        "alternative": "Adapter exists."
-      },
       "versions": {
         "expo-secure-store": "58.0.3"
       }
@@ -864,7 +860,7 @@
       "tv": 1,
       "downloads": 34360082,
       "packages": ["@apollo/client", "graphql"],
-      "imports": "import { ApolloClient, InMemoryCache, ApolloProvider, gql, useQuery } from \"@apollo/client\";",
+      "imports": "import { ApolloClient, InMemoryCache, gql } from \"@apollo/client\";\nimport { ApolloProvider, useQuery } from \"@apollo/client/react\";",
       "body": "const client = new ApolloClient({ uri: \"https://example.com/graphql\", cache: new InMemoryCache() });\n  const Q = gql`{ a }`;\n  console.log(useQuery);",
       "jsx": "<ApolloProvider client={client}><Text>apollo</Text></ApolloProvider>",
       "versions": {

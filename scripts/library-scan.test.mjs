@@ -123,6 +123,7 @@ test("inspectPackage finds platform-only files, native names and native code", (
     "src/index.js": 'import "./Both";\nimport "./OnlyIos";\nexport const m = NativeModules.RNLib;',
     "src/Both.js": "export {};",
     "src/Both.ios.js": "export {};",
+    "src/WebOnly.web.js": "export {};",
     "src/OnlyIos.ios.js": "export {};",
     "src/OnlyIos.android.js": "export {};",
     "src/spec.js":
@@ -134,8 +135,12 @@ test("inspectPackage finds platform-only files, native names and native code", (
     const found = inspectPackage(root);
     assert.equal(found.version, "2.3.4");
     assert.equal(found.hasNativeCode, true);
-    assert.deepEqual(found.platformOnlyFiles, ["src/OnlyIos.android.js", "src/OnlyIos.ios.js"]);
-    assert.equal(found.platformFiles.length, 3);
+    assert.deepEqual(found.platformOnlyFiles, [
+      "src/OnlyIos.android.js",
+      "src/OnlyIos.ios.js",
+      "src/WebOnly.web.js",
+    ]);
+    assert.equal(found.platformFiles.length, 4);
     assert.deepEqual(found.nativeModules, ["RNLib", "RNLibSpec"]);
     assert.deepEqual(found.nativeComponents, ["RNLibView"]);
     assert.equal(found.reactNativeEntry, true);
@@ -303,10 +308,19 @@ test("classification of failed builds", () => {
     ],
     [['Expected "from" but found "{"'], {}, "fails-other", "syntax"],
     [['No matching export in "x.js" for import "Y"'], {}, "fails-other", "missing-export"],
+    [
+      [
+        'No matching export in "node_modules/react-native-roku/src/services/expoCore.ts" for import "Platform"',
+      ],
+      {},
+      "fails-other",
+      "adapter-export-missing",
+    ],
+    [['Could not resolve "lib-under-test"'], {}, "fails-resolution", "package-entry"],
     [["Something unexpected happened somewhere"], {}, "fails-other", "build-error"],
   ];
   for (const [errors, extra, expectedClass, code] of cases) {
-    const verdict = classify(failed(errors, extra));
+    const verdict = classify({ ...failed(errors, extra), name: "lib-under-test" });
     assert.deepEqual([verdict.class, verdict.reasonCode], [expectedClass, code], errors[0]);
   }
 });
@@ -376,6 +390,8 @@ test("suggested fixes follow the outlook, then the failure", () => {
   assert.equal(suggestFix(make("fails-resolution", "unresolved-module")).fix, "investigate");
   assert.equal(suggestFix(make("fails-resolution", "node-builtin")).fix, "build-support");
   assert.equal(suggestFix(make("fails-other", "syntax")).fix, "build-support");
+  assert.equal(suggestFix(make("fails-other", "adapter-export-missing")).fix, "adapter-needed");
+  assert.equal(suggestFix(make("fails-resolution", "package-entry")).fix, "build-support");
   assert.equal(suggestFix(make("fails-other", "install-failed")).fix, "investigate");
 });
 

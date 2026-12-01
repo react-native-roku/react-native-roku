@@ -67,8 +67,9 @@ const skippedDirectories = new Set([
   "tests",
   ".git",
 ]);
-const platformSuffix = /^(.*)\.(ios|android|native)\.([cm]?[jt]sx?)$/;
-const portableSuffixes = ["", ".roku", ".tv", ".web", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"];
+const platformSuffix = /^(.*)\.(ios|android|native|web)\.([cm]?[jt]sx?)$/;
+// The Roku build tries .roku, then .tv, then the plain file; .web and .native are not tried.
+const portableSuffixes = ["", ".roku", ".tv"];
 
 function walk(root, visit, budget = { files: 4000 }) {
   const stack = [root];
@@ -438,7 +439,15 @@ const isBuiltin = (specifier) =>
  * }
  */
 export function classify(observation) {
-  const { adapter, install, build, inspection, importTime = [], bundledPackage } = observation;
+  const {
+    name,
+    adapter,
+    install,
+    build,
+    inspection,
+    importTime = [],
+    bundledPackage,
+  } = observation;
   if (install && install.ok === false)
     return {
       class: "fails-other",
@@ -480,6 +489,15 @@ export function classify(observation) {
           reasonCode: "node-builtin",
           reason: `bundled a Node entry that needs ${[...new Set(builtins.map((item) => item.specifier))].slice(0, 4).join(", ")}${inspection?.reactNativeEntry || inspection?.browserEntry ? " (the package has a react-native or browser entry the bundle does not take)" : ""}`,
         };
+      const own =
+        name &&
+        real.find((item) => item.specifier === name || item.specifier.startsWith(`${name}/`));
+      if (own)
+        return {
+          class: "fails-resolution",
+          reasonCode: "package-entry",
+          reason: `${own.specifier} has no entry the Roku build takes${inspection?.reactNativeEntry || inspection?.browserEntry ? " (it publishes a react-native or browser entry only)" : ""}`,
+        };
       const relative = real.find((item) => item.specifier.startsWith("."));
       if (relative && inspection?.platformOnlyFiles?.length)
         return {
@@ -495,6 +513,19 @@ export function classify(observation) {
       };
     }
     const first = entries[0]?.text ?? build?.error?.message ?? "unknown error";
+    const gap = entries
+      .map((item) =>
+        item.text.match(
+          /No matching export in "[^"]*node_modules\/react-native-roku\/src\/[^"]+" for import "([^"]+)"/,
+        ),
+      )
+      .find(Boolean);
+    if (gap)
+      return {
+        class: "fails-other",
+        reasonCode: "adapter-export-missing",
+        reason: `an rnr adapter does not export ${gap[1]}`,
+      };
     return {
       class: "fails-other",
       reasonCode: /Expected|Unexpected|syntax|Transforming|Invalid/.test(first)
@@ -559,6 +590,13 @@ export function suggestFix(result, outlook) {
     return {
       fix: "adapter-needed",
       note: alternative.trim() || "Roku has a platform feature; write an adapter.",
+    };
+  if (result.reasonCode === "adapter-export-missing")
+    return { fix: "adapter-needed", note: `${result.reason}; add it to the adapter.` };
+  if (result.reasonCode === "package-entry")
+    return {
+      fix: "build-support",
+      note: "Resolve the react-native or browser condition, or add a Roku module map.",
     };
   if (state === "builds-degraded")
     return {
