@@ -136,6 +136,25 @@
           "label": "return-to-demo"
         }
       ]
+    },
+    "entry-focus-round-trip": {
+      "description": "On an untouched install, move from Demo to Add Account and back. On a restored catalog, move between the first two library cards and return to the original card. The destination must be a known neighbor and the final identity must equal the observed start.",
+      "start": [":rp4:", ":rp8:"],
+      "steps": [
+        {
+          "key": "Right",
+          "expect": [":rp5:", ":rp9:"],
+          "label": "next-control"
+        },
+        {
+          "key": "Left",
+          "expect": {
+            "relative": "start"
+          },
+          "label": "return-to-entry"
+        }
+      ],
+      "startTimeoutMs": 30000
     }
   }
 }
