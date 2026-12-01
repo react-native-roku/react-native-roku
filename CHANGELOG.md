@@ -298,6 +298,13 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
 - `examples/tv-reference`, a realistic offline app, and a device lab on it
   (`pnpm lab:dev`, `pnpm lab:device`, `scripts/lab`, `scripts/lib/deviceSession.mjs`)
   with the loops written up in `docs/dev-loop.md`.
+- `pnpm scan:libraries` (`docs/library-scan.md`, `scripts/library-scan*.mjs`,
+  the library list in `compatibility/library-scan/`): a repeatable scan of
+  popular React Native libraries that packs a checkout, builds each library for
+  Roku and reports which import and bundle, which adapters they rely on and
+  which adapter exports or package entries the build cannot take. The scan data
+  stays out of the npm package. The recorded result is of an earlier commit
+  (c92afe6), not this version.
 - `docs/roku-certification.md`, an audit of Roku's channel certification
   criteria against what rnr does for an app, and `scripts/certify-check.mjs
 CHANNEL.zip`, a static check of a built channel ZIP (manifest, images, package
