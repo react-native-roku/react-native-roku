@@ -796,8 +796,15 @@ function commitEdits(
   ) as ElementNode[];
   const made = new Set<ElementNode>();
   const inserted: ElementNode[] = [];
+  const editedSet = new Set(edited);
   for (const parent of edited) {
-    if (!root.realized.has(parent)) return undefined;
+    if (!root.realized.has(parent)) {
+      // It came in a commit still in flight, below something that is created with it.
+      let top = parent;
+      while (top.parent && !root.realized.has(top.parent)) top = top.parent;
+      if (top.parent && editedSet.has(top.parent)) continue;
+      return undefined;
+    }
     for (const child of parent.children) {
       if (child.kind !== "element" || root.realized.has(child)) continue;
       inserted.push(child);
@@ -854,6 +861,8 @@ function commitEdits(
       applyActivationFields(port, node, ref, fields);
     };
     for (const parent of edited) {
+      // Created with what it is below.
+      if (!root.realized.has(parent)) continue;
       const parentRef = root.realized.get(parent)!;
       const children = nativeChildren(parent);
       for (const child of children) if (!root.realized.has(child)) create(child);

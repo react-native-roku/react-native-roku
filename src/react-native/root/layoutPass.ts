@@ -324,7 +324,12 @@ export class LayoutPass {
       )
     )
       return undefined;
+    // What came in this commit, or in one still in flight, is planned whole, changed or not.
+    const came = this.structure?.edited.size
+      ? new Set(this.structureEdit(previous)?.inserted)
+      : undefined;
     for (const node of changes) {
+      if (came?.has(node)) continue;
       // A node inside a kept hidden subtree was not laid out: plan it in full.
       if (previous.preserved && insidePreserved(previous, node)) return undefined;
       const context = previous.parents.get(node);
@@ -374,11 +379,18 @@ export class LayoutPass {
     };
     const parents: SceneTreeElement[] = [];
     const inserted: SceneTreeElement[] = [];
+    const insertedSet = new Set<SceneTreeElement>();
     let paintOnly = true;
+    const unknown: SceneTreeElement[] = [];
     for (const parent of structure.edited) {
       // What is under a removed or never mounted element is not part of the screen.
       if (!mounted(parent)) continue;
-      if (!previous.parents.has(parent) || insidePreserved(previous, parent)) return undefined;
+      // An element that came in a commit still in flight is planned whole, with what came below it.
+      if (!previous.parents.has(parent)) {
+        unknown.push(parent);
+        continue;
+      }
+      if (insidePreserved(previous, parent)) return undefined;
       parents.push(parent);
       for (const child of parent.children) {
         if (child.kind !== "element" || previous.parents.has(child)) continue;
@@ -387,9 +399,11 @@ export class LayoutPass {
           // A relation or a modal reaches across the screen.
           if (hasCrossReferences(node)) return undefined;
           inserted.push(node);
+          insertedSet.add(node);
         }
       }
     }
+    for (const parent of unknown) if (!insertedSet.has(parent)) return undefined;
     const removed: SceneTreeElement[] = [];
     for (const root of structure.removed) {
       if (root.parent !== undefined) return undefined;
