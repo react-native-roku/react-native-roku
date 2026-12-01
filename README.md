@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 82 partial, 15 no-op, 3 throw a clear error), 26 of 33 libraries verified on a Roku Ultra (Roku OS 16). Library status: 24 work with limits, 9 are partly unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 82 partial, 15 no-op, 3 throw a clear error), 26 of 40 libraries verified on a Roku Ultra (Roku OS 16). Library status: 25 work with limits, 14 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -48,7 +48,7 @@ unclassified ███████████░░░░░░░░░ 1814  
 
 Members (the methods and values of APIs such as `Platform` or `Animated`): 278 of 426 classified.
 
-**Libraries: 33** (26 verified on a Roku, 7 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+**Libraries: 40** (26 verified on a Roku, 14 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
 | Library                                     | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | ------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -57,6 +57,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 278 o
 | `@react-native-async-storage/async-storage` | 2.2.0   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-community/netinfo`           | 12.0.1  | works, with limits | 3 supported, 6 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@shopify/flash-list`                       | 2.3.2   | works, with limits | 1 supported, 5 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `@shopify/react-native-skia`                | 2.14.0  | partly unavailable | 18 supported, 20 partial, 80 unsupported         | pending (host tests only)                                                                                                            |
 | `expo`                                      | 58.1.0  | partly unavailable | 5 partial, 2 unsupported                         | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-application`                          | 58.1.2  | partly unavailable | 1 supported, 5 partial, 5 unsupported            | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-asset`                                | 57.0.10 | works, with limits | 2 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
@@ -78,14 +79,20 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 278 o
 | `react-native-device-info`                  | 15.0.2  | partly unavailable | 27 partial, 103 unsupported                      | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-fast-image`                   | 10.11.0 | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-gesture-handler`              | 3.5.0   | works, with limits | 30 partial                                       | pending (host tests only)                                                                                                            |
+| `react-native-google-cast`                  | 4.9.1   | partly unavailable | 11 supported, 15 partial, 1 unsupported          | pending (host tests only)                                                                                                            |
 | `react-native-linear-gradient`              | 2.8.3   | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-localize`                     | 3.8.0   | partly unavailable | 13 partial, 1 unsupported                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
-| `react-native-reanimated`                   | 4.5.3   | works, with limits | 16 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-maps`                         | 1.29.11 | partly unavailable | 3 supported, 1 partial, 27 unsupported           | pending (host tests only)                                                                                                            |
+| `react-native-pager-view`                   | 10.0.3  | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-reanimated`                   | 4.5.3   | works, with limits | 54 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-safe-area-context`            | 5.8.1   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-screens`                      | 4.30.1  | partly unavailable | 25 partial, 1 unsupported                        | pending (host tests only)                                                                                                            |
+| `react-native-share`                        | 12.3.1  | partly unavailable | 2 supported, 1 partial, 4 unsupported            | pending (host tests only)                                                                                                            |
 | `react-native-svg`                          | 15.15.5 | works, with limits | 24 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-video`                        | 6.20.0  | works, with limits | 6 supported, 2 partial                           | pending (host tests only)                                                                                                            |
-| `react-native-worklets`                     | 0.11.3  | works, with limits | 4 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-webview`                      | 14.0.1  | unavailable        | 2 unsupported                                    | pending (host tests only)                                                                                                            |
+| `react-native-worklets`                     | 0.11.3  | works, with limits | 39 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-youtube-iframe`               | 2.4.1   | partly unavailable | 3 supported, 1 unsupported                       | pending (host tests only)                                                                                                            |
 
 Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@next audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
 <!-- compatibility:end -->

@@ -183,6 +183,48 @@
       "contract": "docs/getting-started.md",
       "summary": "Alias target for react-native-worklets: a partial subset of a third-party API."
     },
+    "./webview": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-webview: draws an empty view with the given style; nothing loads."
+    },
+    "./maps": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-maps: draws an empty view; markers and overlays draw nothing."
+    },
+    "./google-cast": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-google-cast: no devices, no session; every answer is not available."
+    },
+    "./youtube-iframe": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-youtube-iframe: an empty view of the given size; the player never becomes ready."
+    },
+    "./skia": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for @shopify/react-native-skia: Canvas draws an empty view and drawing components draw nothing."
+    },
+    "./share": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-share: there is no share sheet, so open reports that the person did not share."
+    },
+    "./pager-view": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-pager-view: draws the current page; setPage changes it at once."
+    },
     "./reanimated/package.json": {
       "stability": "experimental",
       "audience": "application",
