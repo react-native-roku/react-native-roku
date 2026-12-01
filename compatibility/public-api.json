@@ -591,6 +591,12 @@
       "contract": "docs/compatibility.md",
       "summary": "Alias target for expo-router/react-navigation: the hooks, themes and action creators Expo Router re-exports from React Navigation, answered by this package's router."
     },
+    "./expo-router-head": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Native Expo Router head metadata renders nothing. Its provider preserves children."
+    },
     "./expo-router-native-tabs": {
       "stability": "experimental",
       "audience": "application",

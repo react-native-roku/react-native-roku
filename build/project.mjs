@@ -430,7 +430,7 @@ export function generateSdkEntry({
     ? `import {staticAssets} from ${JSON.stringify(staticAssetsModule)};\n`
     : "";
   const assetValidation = staticAssetsModule
-    ? 'if(staticAssets.some(asset=>!asset.uri.startsWith("pkg:/images/")))throw Error("Invalid packaged image URI");'
+    ? 'if(staticAssets.some(asset=>!asset.uri.startsWith("pkg:/images/")&&!asset.uri.startsWith("pkg:/sounds/")))throw Error("Invalid packaged asset URI");'
     : "";
   write(
     resolve(directory, "RokuAnchor.ts"),

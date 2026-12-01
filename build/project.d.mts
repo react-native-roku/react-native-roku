@@ -123,7 +123,7 @@ export declare function prepareRokuProject(
   generated: string;
   profile: RokuBuildProfile;
   fonts: ReturnType<typeof import("./fontVariants.mjs").prepareRokuFontAssets>;
-  imageAssets: Record<string, import("./assets.cjs").RokuImageAssetRecord>;
+  imageAssets: Record<string, import("./assets.cjs").RokuAssetRecord>;
   imageDirectory: string;
   refreshGraph?: import("./metroRefresh.mjs").RokuMetroRefreshGraph;
   native: { anchor: string; scene: string; entry: string; mainSource: string };

@@ -250,6 +250,10 @@
       "types": "./dist/types/navigation/expoRouterReactNavigation.d.ts",
       "default": "./src/navigation/expoRouterReactNavigation.ts"
     },
+    "./expo-router-head": {
+      "types": "./dist/types/navigation/expoRouterHead.d.ts",
+      "default": "./src/navigation/expoRouterHead.ts"
+    },
     "./expo-router-native-tabs": {
       "types": "./dist/types/navigation/expoRouterNativeTabs.d.ts",
       "default": "./src/navigation/expoRouterNativeTabs.ts"

@@ -73,16 +73,9 @@
       "licenseFile": "LICENSE",
       "appDir": ".",
       "install": {
-        "tool": "npm",
-        "args": [
-          "install",
-          "--ignore-scripts",
-          "--no-audit",
-          "--no-fund",
-          "--legacy-peer-deps",
-          "--no-save",
-          "--no-package-lock"
-        ]
+        "tool": "yarn",
+        "version": "4.6.0",
+        "args": ["install", "--immutable", "--mode=skip-build"]
       },
       "stack": "Expo Router and react-native-tvos, with vector icons and an offline game board.",
       "why": "Its opponent menu and accessible board exercise directional focus without a network service."

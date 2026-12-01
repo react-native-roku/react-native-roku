@@ -42,7 +42,7 @@ export declare function buildRokuMetroModules(options: {
     height?: number;
     [property: string]: unknown;
   }>;
-  imageAssets?: Record<string, import("./assets.cjs").RokuImageAssetRecord>;
+  imageAssets?: Record<string, import("./assets.cjs").RokuAssetRecord>;
   imagePreparationPasses?: number;
   refreshGraph?: import("./metroRefresh.mjs").RokuMetroRefreshGraph;
   metafile: import("esbuild").Metafile;

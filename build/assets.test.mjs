@@ -341,3 +341,49 @@ test("esbuild resolves the original embedded value to its packaged Poster and re
     rmSync(generatedDirectory, { recursive: true, force: true });
   }
 });
+
+test("both bundlers give WAV imports an immutable native sound URI and stage the original bytes for the SDK", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-wave-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const generatedDirectory = resolve(root, "generated");
+  const wav = Buffer.from(
+    "524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000",
+    "hex",
+  );
+  const asset = resolve(root, "tap.wav");
+  writeFileSync(asset, wav);
+  const name = "asset-" + createHash("sha256").update(wav).digest("hex").slice(0, 24) + ".wav";
+  const expected = { uri: "pkg:/sounds/" + name, type: "wav" };
+  const options = { root, generatedDirectory };
+  const compiler = createRokuImageAssets(options);
+  const result = await build({
+    stdin: { contents: 'export default require("./tap.wav");', resolveDir: root },
+    plugins: [compiler.esbuildPlugin()],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "neutral",
+  });
+  const esbuildAsset = await import(
+    "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].contents).toString("base64")
+  );
+  assert.deepEqual(esbuildAsset.default, expected);
+  const descriptor = { type: "wav", name: "tap", scales: [1], files: [asset] };
+  const metroAsset = await packageRokuMetroAsset(descriptor, options);
+  const { registerAsset } = await import(
+    pathToFileURL(compiler.metroConfiguration().assetRegistryPath)
+  );
+  assert.deepEqual(registerAsset(metroAsset), expected);
+  assert.throws(() =>
+    registerAsset({ rokuSource: { ...expected, uri: "https://example.invalid/tap.wav" } }),
+  );
+  rmSync(resolve(generatedDirectory, "asset-metadata"), { recursive: true });
+  await compiler.restoreMetroAssets([metroAsset]);
+  const module = resolve(generatedDirectory, "resources.ts");
+  assert.deepEqual(
+    [...compiler.writeSdkModule(module)],
+    [[name, { source: "tap.wav", type: "wav" }]],
+  );
+  assert.match(readFileSync(module, "utf8"), /import sound0 from ".*\.wav";/);
+  assert.deepEqual(readFileSync(resolve(generatedDirectory, "assets", name)), wav);
+});
