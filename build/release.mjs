@@ -190,7 +190,8 @@ export function releaseLine(version) {
 /** The React Native minor that `compatibility/registry.json` reviews, such as `0.86`. */
 export function reviewedReactNativeLine(root) {
   const registry = JSON.parse(readFileSync(resolve(root, "compatibility/registry.json"), "utf8"));
-  return /^(\d+\.\d+)\./.exec(registry.modules?.["react-native"]?.version ?? "")?.[1] ?? null;
+  const core = registry.modules?.["react-native"];
+  return /^(\d+\.\d+)\./.exec(core?.reactNativeVersion ?? core?.version ?? "")?.[1] ?? null;
 }
 
 /**

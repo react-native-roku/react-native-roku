@@ -88,6 +88,11 @@ register with the real TypeScript exports. A new export starts as
 `review-required`; write its behavior, failure and cleanup tests before changing
 that status.
 
+For `react-native`, consumers compare `version` with the package installed
+under that import name. It matches `reactNativeTvosVersion`, the reviewed TV
+fork. `reactNativeVersion` identifies the reviewed upstream React Native
+release. `check:rn-surface` validates both pins against the extracted surfaces.
+
 ```sh
 pnpm compatibility:refresh
 pnpm check:compatibility
