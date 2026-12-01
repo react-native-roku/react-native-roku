@@ -1592,7 +1592,7 @@
       "downloads": 920600,
       "packages": ["@shopify/restyle"],
       "imports": "import { createTheme, ThemeProvider, createBox, createText } from \"@shopify/restyle\";",
-      "body": "const theme = createTheme({ colors: { main: \"red\" }, spacing: { m: 8 }, breakpoints: {} });\n  const Box = createBox();\n  const T = createText();",
+      "body": "const theme = createTheme({ colors: { main: \"red\" }, spacing: { m: 8 }, breakpoints: {}, textVariants: { defaults: {} } });\n  const Box = createBox();\n  const T = createText();",
       "jsx": "<ThemeProvider theme={theme}><Box><T>hi</T></Box></ThemeProvider>",
       "versions": {
         "@shopify/restyle": "2.4.5"
