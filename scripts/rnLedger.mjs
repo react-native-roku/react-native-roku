@@ -252,6 +252,7 @@ export function checkLedger({
   registryModule,
   strict = false,
   requireExports = false,
+  requiredPropComponents = [],
 }) {
   const problems = [];
   const expected = new Set();
@@ -290,7 +291,12 @@ export function checkLedger({
     for (const journey of entry.deviceJourneys ?? [])
       if (reviewedDeviceJourneys && !reviewedDeviceJourneys[journey])
         problems.push(`${id}: unknown device journey ${journey}`);
-    if ((strict || (requireExports && level === "export")) && entry.status === "unclassified")
+    if (
+      (strict ||
+        (requireExports && level === "export") ||
+        (level === "props" && requiredPropComponents.includes(id.split(".")[0]))) &&
+      entry.status === "unclassified"
+    )
       problems.push(`${id}: unclassified`);
   }
   for (const id of expected)

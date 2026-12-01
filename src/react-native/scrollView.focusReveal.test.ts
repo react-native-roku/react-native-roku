@@ -159,25 +159,29 @@ describe("scrolling focused descendants into view", () => {
       expect(last(page)).toBe(300);
     }));
 
-  it("scrolls a horizontal FlatList to a focused item", () =>
-    withRoot(async (root, input) => {
-      const offsets: number[] = [];
-      root.render(
-        createElement(FlatList<{ id: string }>, {
-          horizontal: true,
-          style: { width: 300, height: 100 },
-          data: Array.from({ length: 12 }, (_, index) => ({ id: `item-${index}` })),
-          keyExtractor: (item) => item.id,
-          onScroll: (event) => offsets.push(event.nativeEvent.contentOffset.x),
-          renderItem: ({ item }) =>
-            createElement(Pressable, { nativeID: item.id, style: { width: 100, height: 100 } }),
-        }),
-      );
-      await settle(root);
-      for (const index of [1, 2, 3, 4]) {
-        input.observeFocus(`item-${index}`, true);
+  it.each([true, false])(
+    "reveals a focused FlatList item when scrollEnabled is %s",
+    (scrollEnabled) =>
+      withRoot(async (root, input) => {
+        const offsets: number[] = [];
+        root.render(
+          createElement(FlatList<{ id: string }>, {
+            horizontal: true,
+            scrollEnabled,
+            style: { width: 300, height: 100 },
+            data: Array.from({ length: 12 }, (_, index) => ({ id: `item-${index}` })),
+            keyExtractor: (item) => item.id,
+            onScroll: (event) => offsets.push(event.nativeEvent.contentOffset.x),
+            renderItem: ({ item }) =>
+              createElement(Pressable, { nativeID: item.id, style: { width: 100, height: 100 } }),
+          }),
+        );
         await settle(root);
-      }
-      expect(last(offsets)).toBe(200);
-    }));
+        for (const index of [1, 2, 3, 4]) {
+          input.observeFocus(`item-${index}`, true);
+          await settle(root);
+        }
+        expect(last(offsets) ?? 0).toBe(scrollEnabled ? 200 : 0);
+      }),
+  );
 });

@@ -4,8 +4,8 @@
 // against its generated surface.json: no missing or unknown item, every named
 // test exists, every unsupported item names an error code that src raises.
 // An unclassified export fails the check: every export of React Native's
-// surface has a status. Props and members are still a report: it passes and
-// prints counts by status. `--strict` also fails on any unclassified prop or
+// surface has a status. The six reviewed 0.86 core components also require
+// a classification for every prop. Other items print counts by status. `--strict` also fails on any unclassified prop or
 // member; that becomes the gate once the ledger is complete, component by
 // component.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -63,6 +63,8 @@ for (const minor of minors) {
         : undefined,
     strict,
     requireExports: true,
+    requiredPropComponents:
+      minor === "0.86" ? ["View", "Text", "Image", "Pressable", "ScrollView", "FlatList"] : [],
   });
   for (const problem of result.problems) problems.push(`${minor}: ${problem}`);
   report.push({ minor, reactNative: surface.header.reactNative.version, counts: result.counts });

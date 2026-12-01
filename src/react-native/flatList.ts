@@ -111,6 +111,7 @@ export interface FlatListProps<T> extends NativeElementProps {
   }) => void;
   readonly maintainVisibleContentPosition?: { minIndexForVisible?: number };
   readonly horizontal?: boolean;
+  readonly scrollEnabled?: boolean;
   /** Vertical rows of equal-height items; geometry and scroll indices address rows. */
   readonly numColumns?: number;
   readonly columnWrapperStyle?: NativeStyle;

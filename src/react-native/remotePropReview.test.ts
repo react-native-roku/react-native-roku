@@ -8,8 +8,14 @@ import { NativeInput } from "./NativeInput";
 
 const read = (relative: string) =>
   JSON.parse(readFileSync(new URL(relative, import.meta.url), "utf8"));
-const review: { components: string[]; callbacks: string[]; settings: Record<string, unknown> } =
-  read("../../scripts/fixtures/remote-prop-review.json");
+interface ReviewGroup {
+  components: string[];
+  callbacks: string[];
+  settings: Record<string, unknown>;
+}
+const review: ReviewGroup & { groups: ReviewGroup[] } = read(
+  "../../scripts/fixtures/remote-prop-review.json",
+);
 const surface = read("../../compatibility/react-native/0.86/surface.json").exports;
 const size = { width: 120, height: 40 };
 const picture = { uri: "pkg:/images/poster.png", width: 20, height: 20 };
@@ -99,13 +105,16 @@ describe.each(review.components)("%s platform-only input and drawing props", (na
       await render({});
       const original = scene.snapshot();
       expect(scene.nodes.size).toBeGreaterThan(1);
+      const groups = [review, ...review.groups.filter((group) => group.components.includes(name))];
+      const callbacks = new Set(groups.flatMap((group) => group.callbacks));
+      const settings = Object.assign({}, ...groups.map((group) => group.settings));
       const names = Object.keys(surface[name].props).filter(
-        (key) => review.callbacks.includes(key) || Object.hasOwn(review.settings, key),
+        (key) => callbacks.has(key) || Object.hasOwn(settings, key),
       );
       expect(names.length).toBeGreaterThan(0);
       for (const key of names) {
         const handler = vi.fn();
-        await render({ [key]: review.callbacks.includes(key) ? handler : review.settings[key] });
+        await render({ [key]: callbacks.has(key) ? handler : settings[key] });
         expect(scene.snapshot(), key).toEqual(original);
         press.mockClear();
         input.dispatch({ key: "select", phase: "down" });

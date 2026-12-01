@@ -557,6 +557,8 @@ test("checkLedger finds missing and unknown items, absent tests and unsupported 
   assert.deepEqual(run(null, { strict: true }).length, 4);
   // The gate: an unclassified export fails, an unclassified prop or member does not.
   assert.deepEqual(run(null, { requireExports: true }), ["Alert: unclassified"]);
+  const propErrors = run(null, { requiredPropComponents: ["View"] });
+  assert.ok(propErrors.length > 0 && propErrors.every((error) => error.startsWith("View.props.")));
   assert.deepEqual(
     run(
       (value) =>
