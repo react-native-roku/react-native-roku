@@ -74,7 +74,7 @@ lines instead of minors.
 
 1. When `react-native@<minor>.0` and `react-native-tvos@<minor>.x-0` are published, run
    `pnpm compat:surface`, `pnpm compat:diff <old> <new>` and
-   `pnpm compat:ledger <new> --from <old>` (see [surface inventory](rn-surface.md)).
+   `pnpm compat:ledger <new> --from <old>` (see [surface inventory](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/rn-surface.md)).
 2. The diff names which classified ledger entries RN removed or changed. Decide
    each: adapt, keep as `partial` with a limitation, or mark `unsupported`.
 3. Branch `release/<new>` from `main`, bump `compatibility/registry.json`

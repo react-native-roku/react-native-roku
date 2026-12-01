@@ -404,6 +404,7 @@
     "docs/api-stability.md",
     "docs/failure-policy.md",
     "docs/roadmap.md",
+    "docs/versioning.md",
     "docs/tv-focus-performance.md",
     "docs/upgrading.md",
     "tsconfig.consumer.json",
