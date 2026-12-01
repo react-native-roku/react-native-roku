@@ -2,6 +2,7 @@ import type { NestedMaskSpace } from "../../layout/affine";
 import type { LayoutRect, LayoutStyle } from "../../layout/flexLayout";
 import { inlineTextRuns } from "../../layout/inlineText";
 import { layoutText } from "../../layout/textLayout";
+import { degraded } from "../../host/degrade";
 import { roundedMask } from "../../graphics/surfaces";
 import type { TextRasterLease } from "../../graphics/textRaster.types";
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
@@ -233,11 +234,13 @@ export function acquireMask(
   nested?: NestedMaskSpace,
 ): Promise<void> {
   const provider = options.textRaster;
-  if (!provider?.acquirePixels)
-    throw new RokuHostError(
+  if (!provider?.acquirePixels) {
+    degraded(
       "C03_ROUNDED_CLIP",
-      "Rounded clipping requires a native bitmap provider",
+      "Rounded clipping needs a native bitmap provider, which this root lacks; children are not clipped to the rounded corners.",
     );
+    return Promise.resolve();
+  }
   const mask = roundedMask(radiusStyle, rect.width, rect.height);
   return provider.acquirePixels(mask).then((lease) => {
     if (!pass.accept(entry, lease)) return;

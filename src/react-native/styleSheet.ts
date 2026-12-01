@@ -1,6 +1,7 @@
 /// <reference path="../types/normalize-colors.d.ts" />
 /// <reference path="../types/normalize-colors.d.ts" />
 import type { LayoutStyle } from "../layout/flexLayout";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import normalizeColor from "@react-native/normalize-colors";
 
@@ -41,14 +42,23 @@ export const StyleSheet = {
   hairlineWidth: 1,
 };
 
+function describeColor(value: unknown): string {
+  return typeof value === "string" || typeof value === "number"
+    ? String(value)
+    : `of type ${typeof value}`;
+}
+
 export function rokuColor(value: unknown): string {
   if (typeof value === "string" && /^0x[\da-f]{8}$/i.test(value)) return value;
   const normalized =
     typeof value === "string" || typeof value === "number" ? normalizeColor(value) : null;
-  if (normalized == null)
-    throw new RokuHostError(
+  if (normalized == null) {
+    // React Native skips a color it cannot parse, so the property is unset.
+    degraded(
       "C05_COLOR",
-      `Color ${String(value)} requires an implemented color adapter`,
+      `Color ${describeColor(value)} is not a color Roku can parse; it is drawn as transparent.`,
     );
+    return "0x00000000";
+  }
   return `0x${(normalized >>> 0).toString(16).padStart(8, "0").toUpperCase()}`;
 }

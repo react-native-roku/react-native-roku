@@ -195,7 +195,7 @@ describe("Alert", () => {
     }
   });
 
-  it("rejects more than three buttons and non-string titles", () => {
+  it("shows the first three of more buttons and rejects non-string titles", () => {
     expect(() =>
       Alert.alert("Too many", undefined, [
         { text: "1" },
@@ -203,7 +203,7 @@ describe("Alert", () => {
         { text: "3" },
         { text: "4" },
       ]),
-    ).toThrow(/C03_ALERT.*at most 3/);
+    ).not.toThrow();
     expect(() => Alert.alert(5 as never)).toThrow(/C03_ALERT/);
   });
 });

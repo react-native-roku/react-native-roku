@@ -67,16 +67,14 @@ it("shows the error screen for a failure in the native commit too", async () => 
     webRuntime: "host",
     createContent: () => ({
       element: createElement(View, {
-        style: { width: 20, height: 20, borderRadius: 8, backgroundColor: "red" },
+        style: { width: 20, height: 20, borderWidth: -1, backgroundColor: "red" },
       }),
     }),
   });
   try {
     await settle(app);
-    expect(f.errors.some((error) => /^uncaught: .*C03_ROUNDED_SURFACE/.test(error))).toBe(true);
-    expect(f.texts()).toEqual(
-      expect.arrayContaining(["Something went wrong", "Error C03_ROUNDED_SURFACE"]),
-    );
+    expect(f.errors.some((error) => /^uncaught: .*C03_BORDER/.test(error))).toBe(true);
+    expect(f.texts()).toEqual(expect.arrayContaining(["Something went wrong", "Error C03_BORDER"]));
   } finally {
     await app.dispose();
   }

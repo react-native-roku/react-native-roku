@@ -1,3 +1,4 @@
+import { degraded } from "../../host/degrade";
 import type { LayoutStyle } from "../../layout/flexLayout";
 import { RokuHostError } from "../../scene/sceneGraph.types";
 import { flattenStyle, type NativeStyle } from "../styleSheet";
@@ -112,10 +113,17 @@ export class NativeOverrides {
           ) {
             presentation.pointerEvents = String(field);
             baseline.pointerEvents = this.declaredPresentation.get(id)?.pointerEvents;
-          } else
+          } else if (["opacity", "width", "height", "pointerEvents"].includes(name))
+            // A style Roku applies, given a value it cannot: an invalid argument.
             throw new RokuHostError(
               "C03_IMPERATIVE_PROPS",
               `Imperative style ${name} needs a renderer binding`,
+            );
+          else
+            degraded(
+              "C03_IMPERATIVE_PROPS",
+              `setNativeProps style ${name} has no renderer binding on Roku; it is ignored. Put it in the style prop instead.`,
+              `C03_IMPERATIVE_PROPS:style:${name}`,
             );
         }
         continue;
@@ -126,11 +134,14 @@ export class NativeOverrides {
         nextFocusDown: "down",
         nextFocusLeft: "left",
       }[key] as FocusDirection | undefined;
-      if (!direction)
-        throw new RokuHostError(
+      if (!direction) {
+        degraded(
           "C03_IMPERATIVE_PROPS",
-          `Imperative prop ${key} needs a renderer binding`,
+          `setNativeProps prop ${key} has no renderer binding on Roku; it is ignored. Pass it as a prop instead.`,
+          `C03_IMPERATIVE_PROPS:prop:${key}`,
         );
+        continue;
+      }
       if (
         value !== null &&
         (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0)

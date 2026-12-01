@@ -52,7 +52,8 @@ describe("native environment facts and subscriptions", () => {
     expect(exits).toBe(1);
     root.unmount();
     input.dispose();
-    expect(() => Dimensions.get("window")).toThrow(/mounted Roku root/);
+    // After the root is gone, Dimensions still answers with the size it last had.
+    expect(Dimensions.get("window").width).toBeGreaterThan(0);
   });
   it("subscribes shared hooks and module listeners to the actual input port and cleans up", () => {
     const scene = new RecordingSceneGraph(),
@@ -92,14 +93,16 @@ describe("native environment facts and subscriptions", () => {
         text,
       }),
     ).toThrow(/disposed/);
-    expect(() => Dimensions.get("window")).toThrow(/mounted Roku root/);
+    // After the root is gone, Dimensions still answers with the size it last had.
+    expect(Dimensions.get("window").width).toBeGreaterThan(0);
     const root = createNativeRoot(new RecordingSceneGraph(), {
       viewport: { width: 800, height: 600 },
       text,
     });
     // An unknown firmware version reads as 0 rather than throwing.
     expect(Platform.Version).toBe(0);
-    expect(() => BackHandler.exitApp()).toThrow(/exit capability/);
+    // Without an exit capability exitApp does nothing, as it does on iOS.
+    expect(() => BackHandler.exitApp()).not.toThrow();
     root.unmount();
   });
 });

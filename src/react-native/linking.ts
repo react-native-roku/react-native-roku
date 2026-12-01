@@ -1,4 +1,4 @@
-import { RokuHostError } from "../scene/sceneGraph.types";
+import { degraded } from "../host/degrade";
 import { canOpenURL, getInitialURL, openURL } from "../services/expoLinking";
 
 export interface LinkingSubscription {
@@ -21,14 +21,17 @@ export const Linking = Object.freeze({
   getInitialURL: (): Promise<string | null> => getInitialURL(),
   addEventListener(type: "url", handler: (event: { url: string }) => void): LinkingSubscription {
     if (type !== "url")
-      throw new RokuHostError("C09_LINKING_EVENT", `Unknown linking event ${String(type)}`);
+      degraded(
+        "C09_LINKING_EVENT",
+        `Linking event ${String(type)} does not exist on Roku; the handler is never called.`,
+      );
     void handler;
     return { remove: () => undefined };
   },
-  openSettings: async (): Promise<never> => {
-    throw new RokuHostError(
+  openSettings: async (): Promise<void> => {
+    degraded(
       "C09_EXTERNAL_URL",
-      "Roku apps cannot open the system settings from a channel",
+      "Roku apps cannot open the system settings from a channel; openSettings opens nothing.",
     );
   },
 });

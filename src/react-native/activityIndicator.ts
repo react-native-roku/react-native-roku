@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { createElement, useLayoutEffect } from "react";
 import { View, type NativeElementProps } from "./primitives";
 import Animated, {
@@ -7,7 +8,6 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "../animation/reanimated";
-import { RokuHostError } from "../scene/sceneGraph.types";
 import { styleComponent } from "./styleInterop";
 export interface ActivityIndicatorProps extends NativeElementProps {
   readonly animating?: boolean;
@@ -24,9 +24,15 @@ export function ActivityIndicator({
   style,
   ...props
 }: ActivityIndicatorProps) {
-  const extent = typeof size === "number" ? size : size === "large" ? 36 : 20;
-  if (!Number.isFinite(extent) || extent <= 0 || extent > 512)
-    throw new RokuHostError("C03_SPINNER_SIZE", "ActivityIndicator size must be within (0,512]");
+  const requested = typeof size === "number" ? size : size === "large" ? 36 : 20;
+  // React Native draws any size it is given. Roku's spinner is a rotated View
+  // within (0, 512], so a size outside that is kept inside it.
+  const extent = Number.isFinite(requested) ? Math.min(512, Math.max(1, requested)) : 20;
+  if (extent !== requested)
+    degraded(
+      "C03_SPINNER_SIZE",
+      `ActivityIndicator size ${String(requested)} is outside (0, 512]; the spinner is drawn at ${extent}.`,
+    );
   const phase = useSharedValue(0);
   useLayoutEffect(() => {
     if (animating)

@@ -14,6 +14,7 @@
   "exclude": [
     "src/scene/Sdk*.ts",
     "src/scene/createRokuHost.ts",
+    "src/host/degrade.fixture.ts",
     "src/**/*.test.ts",
     "src/**/*.test.tsx"
   ]

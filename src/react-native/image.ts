@@ -7,6 +7,7 @@ import {
   useRef,
 } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { degraded } from "../host/degrade";
 import {
   generatedSceneFields,
   plainImageLayout,
@@ -16,7 +17,7 @@ import { background, useElement, View, type NativeElementProps } from "./primiti
 import { currentImageProbe } from "./imageProbe";
 import { rokuColor, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
-import { hasRoundedCorners, uniformBorder } from "../graphics/surfaces";
+import { hasRoundedCorners, insetBorder } from "../graphics/surfaces";
 import type { NativeViewHandle } from "./nativeViewHandle";
 
 export interface ImageSource {
@@ -120,11 +121,16 @@ export function registerPackagedImage(source: string, target: string): string {
 }
 const noAssetId =
   "Image sources require a resolved URI; numeric Metro asset IDs are not valid in the Roku bundle";
+function unresolvedAsset(): null {
+  // React Native draws nothing for a source it cannot resolve.
+  degraded("C08_IMAGE_ASSET", `${noAssetId}; nothing is drawn for this image.`);
+  return null;
+}
 function single(source: ImageSource | string | number | null | undefined): ImageSource | null {
   if (source == null) return null;
   if (typeof source === "string") return { uri: source };
   if (typeof source === "object" && !Array.isArray(source)) return source;
-  throw new RokuHostError("C08_IMAGE_ASSET", noAssetId);
+  return unresolvedAsset();
 }
 /** A list picks the entry whose pixel count is closest to the view, or the first without a view size. */
 function pick(
@@ -144,15 +150,17 @@ function pick(
     ) ?? null
   );
 }
+function ignoredHeaders(): void {
+  degraded(
+    "C08_IMAGE_HEADERS",
+    "The Roku Poster cannot send request headers; the image is requested without them and may fail to load.",
+  );
+}
 function uri(source: ImageSourcePropType | undefined, style?: Parameters<typeof pick>[1]): string {
   const chosen = pick(source, style);
   if (chosen == null) return "";
-  if (typeof chosen.uri !== "string") throw new RokuHostError("C08_IMAGE_ASSET", noAssetId);
-  if (chosen.headers && Object.keys(chosen.headers).length)
-    throw new RokuHostError(
-      "C08_IMAGE_HEADERS",
-      "Authenticated image headers require the native networking adapter",
-    );
+  if (typeof chosen.uri !== "string") return unresolvedAsset() ?? "";
+  if (chosen.headers && Object.keys(chosen.headers).length) ignoredHeaders();
   return packagedImages.get(chosen.uri) ?? chosen.uri;
 }
 function imageError(message: string): ImageErrorEvent {
@@ -246,22 +254,22 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
     ),
     tint = props.tintColor ?? element.style.tintColor;
   const rounded = hasRoundedCorners(element.style),
-    border = rounded ? uniformBorder(element.style) : 0;
+    border = rounded ? insetBorder(element.style) : 0;
   if (props.transition)
-    throw new RokuHostError(
+    degraded(
       "C08_IMAGE_TRANSITION",
-      "Image transitions are owned by the shared artwork animation executor",
+      "Image transition is not drawn; the image appears without a fade.",
     );
   if (
     props.contentPosition != null &&
     props.contentPosition !== "center" &&
     props.contentPosition !== "50% 50%"
   )
-    throw new RokuHostError(
+    degraded(
       "C08_IMAGE_POSITION",
-      "Noncentral image positioning requires native bitmap geometry",
+      "Only centered image positioning is drawn; the image is centered instead.",
     );
-  const fit =
+  const requestedFit =
     props.contentFit ??
     (props.resizeMode === "stretch"
       ? "fill"
@@ -269,7 +277,13 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
         props.resizeMode === "center" || props.resizeMode === "repeat"
         ? "none"
         : (props.resizeMode ?? "cover"));
-  if (!(fit in modes)) throw new RokuHostError("C08_IMAGE_FIT", `Image fit ${fit} is unavailable`);
+  // React Native treats an unknown resizeMode as its default, "cover".
+  if (!(requestedFit in modes))
+    degraded(
+      "C08_IMAGE_FIT",
+      `Image fit "${String(requestedFit)}" is not available; the image is drawn with "cover".`,
+    );
+  const fit = requestedFit in modes ? requestedFit : "cover";
   const resourceKey = JSON.stringify([props.recyclingKey ?? "", source]);
   const live = useRef(false);
   useLayoutEffect(() => {
@@ -367,7 +381,7 @@ function resolveAssetSource(
 function resolveAssetSource(source: ImageSourcePropType | undefined) {
   const chosen = pick(source);
   if (chosen == null) return null;
-  if (typeof chosen.uri !== "string") throw new RokuHostError("C08_IMAGE_ASSET", noAssetId);
+  if (typeof chosen.uri !== "string") return unresolvedAsset() as never;
   return {
     uri: packagedImages.get(chosen.uri) ?? chosen.uri,
     width: chosen.width ?? 0,
@@ -384,23 +398,15 @@ export const Image = Object.assign(ImageComponent, {
   ): Promise<ImageSize> | void {
     return answerSize(loadSize(url), url, success, failure);
   },
-  /** Roku cannot send request headers, so a non-empty `headers` fails; without headers it is `getSize`. */
+  /** Roku cannot send request headers, so `headers` are ignored with one development warning; it is `getSize`. */
   getSizeWithHeaders(
     url: string,
     headers?: Readonly<Record<string, string>>,
     success?: SizeSuccess,
     failure?: (error: unknown) => void,
   ): Promise<ImageSize> | void {
-    const promise =
-      headers && Object.keys(headers).length
-        ? Promise.reject(
-            new RokuHostError(
-              "C08_IMAGE_HEADERS",
-              "Authenticated image headers require the native networking adapter",
-            ),
-          )
-        : loadSize(url);
-    return answerSize(promise, url, success, failure);
+    if (headers && Object.keys(headers).length) ignoredHeaders();
+    return answerSize(loadSize(url), url, success, failure);
   },
   /** True when every image loaded on the device; false when one failed or no screen is mounted. */
   prefetch,

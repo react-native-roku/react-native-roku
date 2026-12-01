@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type RefAttributes,
 } from "react";
-import { RokuHostError } from "../scene/sceneGraph.types";
+import { degraded } from "../host/degrade";
 import { FlatList, type FlatListHandle, type FlatListProps } from "./flatList";
 
 /**
@@ -91,9 +91,9 @@ function FlashListInner<TItem>(
   ref: React.ForwardedRef<FlashListRef<TItem>>,
 ) {
   if (props.masonry)
-    throw new RokuHostError(
+    degraded(
       "C03_FLASH_LIST",
-      "FlashList's masonry layout is not available on Roku; lay the columns out with FlatList's numColumns",
+      "FlashList's masonry layout is not available on Roku; the items are laid out in a grid of numColumns columns with rows of equal height.",
     );
   const {
     data,

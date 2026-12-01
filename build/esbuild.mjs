@@ -10,6 +10,7 @@ import {
   resolveRuntime,
 } from "./index.mjs";
 import { prepareIntlDataModules } from "./intl.mjs";
+import { resolvePrivateImport } from "./privateImports.mjs";
 import { envConfigPath, envConfigSource, envConfigSpecifier } from "./envConfig.mjs";
 import {
   nativewindLeaf,
@@ -97,6 +98,10 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory } = {}) {
           nativewindLeaf(args.path, args.importer, require) ??
           reactNavigationLeaf(args.path, args.importer);
         if (leaf) return { path: leaf };
+        if (args.path.startsWith("react-native/")) {
+          const privateAdapter = resolvePrivateImport(args.path);
+          if (privateAdapter) return { path: privateAdapter };
+        }
         if (args.path.startsWith("react-native/"))
           return {
             errors: [

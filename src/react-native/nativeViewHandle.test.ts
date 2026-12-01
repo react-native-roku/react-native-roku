@@ -78,9 +78,10 @@ it("object accessibility focus honors hidden ancestry, replacement and retiremen
     expect(
       [...scene.nodes.values()].find((node) => node.fields.id === "same")?.fields.gainFocus,
     ).toBe(true);
-    expect(() => AccessibilityInfo.sendAccessibilityEvent(ref.current!, "click" as never)).toThrow(
-      "Only the focus accessibility event is supported",
-    );
+    // Events other than focus do nothing.
+    const quiet = scene.operations.length;
+    AccessibilityInfo.sendAccessibilityEvent(ref.current!, "click" as never);
+    expect(scene.operations.length).toBe(quiet);
     expect(presses).toBe(0);
     const retained = ref.current!;
     root.unmount();

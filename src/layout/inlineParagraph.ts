@@ -1,5 +1,6 @@
 import type { InlineTextRun } from "./inlineText";
-import { layoutText, type TextMetricProvider } from "./textLayout";
+import { degraded } from "../host/degrade";
+import { layoutText, usableNumberOfLines, type TextMetricProvider } from "./textLayout";
 import {
   breakParagraph,
   graphemeBoundaries,
@@ -28,8 +29,7 @@ export function layoutInlineParagraph(
     throw new RokuHostError("C04_INLINE_RUNS", "Mixed text supports at most 64 runs");
   if (maximumWidth < 0 || Number.isNaN(maximumWidth))
     throw new RokuHostError("C04_TEXT_METRICS", "Mixed text requires a valid width");
-  if (!Number.isInteger(numberOfLines) || numberOfLines < 0)
-    throw new RokuHostError("C04_TEXT_LINES", "numberOfLines must be a nonnegative integer");
+  numberOfLines = usableNumberOfLines(numberOfLines);
   if (!source.length) return { lines: [], width: 0, height: 0, truncated: false };
   const runs = source.map((run) => {
     if (
@@ -37,9 +37,9 @@ export function layoutInlineParagraph(
       run.style.textShadowColor != null ||
       run.style.textShadowRadius != null
     )
-      throw new RokuHostError(
+      degraded(
         "C04_INLINE_RASTER",
-        "Tracked or shadowed mixed text requires the multi-run raster adapter",
+        "Tracked or shadowed mixed text needs the multi-run raster adapter, which is not installed; its runs are drawn without letter spacing or shadow.",
       );
     const metrics = provider.metrics(run.style);
     return { ...run, text: layoutText(run.text, run.style, metrics).text };

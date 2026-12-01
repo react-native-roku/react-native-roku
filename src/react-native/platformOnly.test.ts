@@ -1,9 +1,11 @@
 import { createElement } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as ReactNative from "./index";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
+import { NativeInput } from "./NativeInput";
 import { View } from "./primitives";
 
 const text = {
@@ -22,80 +24,76 @@ const failsWith = (code: string, work: () => unknown, mention?: string) => {
   if (mention) expect((error as RokuHostError).message).toContain(mention);
 };
 
-/** Android- and iOS-only APIs: importing works, using one throws C32_PLATFORM_API. */
+/**
+ * Android- and iOS-only APIs import on Roku and do not crash the app: they give
+ * what React Native gives a platform without them, and warn once with
+ * C32_PLATFORM_API. Only an API whose made-up answer would be wrong still throws.
+ */
 const R = ReactNative as unknown as Record<string, any>;
-const modules: Record<string, string[]> = {
-  PermissionsAndroid: [
-    "check",
-    "checkPermission",
-    "request",
-    "requestMultiple",
-    "requestPermission",
-  ],
-  ToastAndroid: ["show", "showWithGravity", "showWithGravityAndOffset"],
-  ActionSheetIOS: [
-    "dismissActionSheet",
-    "showActionSheetWithOptions",
-    "showShareActionSheetWithOptions",
-  ],
-  Settings: ["clearWatch", "get", "set", "watchKeys"],
-  Clipboard: ["getString", "setString"],
-  Networking: ["abortRequest", "addListener", "clearCookies", "sendRequest"],
-  PushNotificationIOS: [
-    "addEventListener",
-    "requestPermissions",
-    "getInitialNotification",
-    "setApplicationIconBadgeNumber",
-    "removeEventListener",
-  ],
-  unstable_VirtualColumnGenerator: ["next"],
-  TouchableNativeFeedback: [
-    "Ripple",
-    "SelectableBackground",
-    "SelectableBackgroundBorderless",
-    "canUseNativeForeground",
-  ],
-};
-const components = [
-  "DrawerLayoutAndroid",
-  "ProgressBarAndroid",
-  "TouchableNativeFeedback",
-  "InputAccessoryView",
-  "unstable_NativeView",
-  "unstable_NativeText",
-  "unstable_TextAncestorContext",
-  "unstable_VirtualView",
-  "unstable_VirtualColumn",
-  "unstable_VirtualRow",
-];
-const functions = [
-  "usePressability",
-  "unstable_createVirtualCollectionView",
-  "unstable_getScrollParent",
-];
+const warnings = developmentWarnings();
 
-describe("Android and iOS only APIs", () => {
-  it("import without throwing, and are the exports of the adapter", () => {
+async function rendered(element: unknown) {
+  const scene = new RecordingSceneGraph(),
+    root = createNativeRoot(scene, {
+      text,
+      input: new NativeInput(),
+      viewport: { width: 800, height: 600 },
+    });
+  try {
+    root.render(element as never);
+    await root.whenCommitted();
+    return [...scene.nodes.values()];
+  } finally {
+    root.unmount();
+  }
+}
+
+describe("Android and iOS only APIs import", () => {
+  it("every one of them is exported", () => {
     for (const name of [
-      ...Object.keys(modules),
-      ...components,
-      ...functions,
+      "PermissionsAndroid",
+      "ToastAndroid",
+      "ActionSheetIOS",
+      "Settings",
+      "Clipboard",
+      "Networking",
+      "PushNotificationIOS",
+      "DrawerLayoutAndroid",
+      "ProgressBarAndroid",
+      "TouchableNativeFeedback",
+      "InputAccessoryView",
       "Touchable",
-      "unstable_VirtualArray",
       "DynamicColorIOS",
+      "unstable_NativeView",
+      "unstable_NativeText",
+      "unstable_TextAncestorContext",
+      "unstable_VirtualView",
+      "unstable_VirtualColumn",
+      "unstable_VirtualRow",
+      "unstable_VirtualColumnGenerator",
+      "unstable_VirtualArray",
+      "unstable_createVirtualCollectionView",
+      "unstable_getScrollParent",
+      "usePressability",
     ])
       expect(R[name], name).toBeDefined();
   });
+});
 
-  it.each(Object.entries(modules))(
-    "%s: every method throws C32_PLATFORM_API naming it",
-    (name, methods) => {
-      for (const method of methods)
-        failsWith("C32_PLATFORM_API", () => R[name][method](), `${name}.${method}`);
-    },
-  );
+describe("modules answer as React Native does on a platform without them", () => {
+  it("PermissionsAndroid: check is false, request is denied, requestMultiple is empty", async () => {
+    const P = R.PermissionsAndroid;
+    await expect(P.check(P.PERMISSIONS.CAMERA)).resolves.toBe(false);
+    await expect(P.checkPermission(P.PERMISSIONS.CAMERA)).resolves.toBe(false);
+    await expect(P.request(P.PERMISSIONS.CAMERA)).resolves.toBe("denied");
+    await expect(P.request(P.PERMISSIONS.CAMERA)).resolves.toBe(P.RESULTS.DENIED);
+    await expect(P.requestPermission(P.PERMISSIONS.CAMERA)).resolves.toBe(false);
+    await expect(P.requestMultiple([P.PERMISSIONS.CAMERA])).resolves.toEqual({});
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+    expect(warnings.all()[0]).toContain("PermissionsAndroid");
+  });
 
-  it("keep the constants that guards read, so reading them does not throw", () => {
+  it("keeps the constants that guards read", () => {
     expect(R.ToastAndroid.SHORT).toBe(0);
     expect(R.ToastAndroid.LONG).toBe(1);
     expect(R.PermissionsAndroid.RESULTS).toEqual({
@@ -104,81 +102,206 @@ describe("Android and iOS only APIs", () => {
       NEVER_ASK_AGAIN: "never_ask_again",
     });
     expect(R.PermissionsAndroid.PERMISSIONS.CAMERA).toBe("android.permission.CAMERA");
-    expect(R.PermissionsAndroid.PERMISSIONS.ADD_VOICEMAIL).toBe(
-      "com.android.voicemail.permission.ADD_VOICEMAIL",
-    );
     expect(Object.keys(R.PermissionsAndroid.PERMISSIONS).length).toBeGreaterThan(40);
     expect(R.PushNotificationIOS.FetchResult.NoData).toBe("UIBackgroundFetchResultNoData");
+    expect(warnings.count("C32_PLATFORM_API")).toBe(0);
   });
 
-  it("explain what to use on Roku", () => {
-    failsWith("C32_PLATFORM_API", () => R.Settings.get("a"), "AsyncStorage");
+  it("ToastAndroid, ActionSheetIOS and Settings.set do nothing", () => {
+    expect(R.ToastAndroid.show("hi", R.ToastAndroid.SHORT)).toBeUndefined();
+    expect(R.ToastAndroid.showWithGravity("hi", 0, R.ToastAndroid.TOP)).toBeUndefined();
+    expect(R.ToastAndroid.showWithGravityAndOffset("hi", 0, 0, 0, 0)).toBeUndefined();
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+    const chosen = vi.fn();
+    expect(R.ActionSheetIOS.showActionSheetWithOptions({ options: ["a"] }, chosen)).toBeUndefined();
+    expect(R.ActionSheetIOS.showShareActionSheetWithOptions({}, vi.fn(), vi.fn())).toBeUndefined();
+    expect(R.ActionSheetIOS.dismissActionSheet()).toBeUndefined();
+    expect(chosen).not.toHaveBeenCalled();
+    expect(R.Settings.set({ a: 1 })).toBeUndefined();
+    expect(R.Settings.clearWatch(1)).toBeUndefined();
+    // One warning for each of the three APIs.
+    expect(warnings.count("C32_PLATFORM_API")).toBe(3);
+  });
+
+  it("Settings reads nothing, as it does on Android", () => {
+    expect(R.Settings.get("a")).toBeNull();
+    expect(R.Settings.watchKeys(["a"], () => {})).toBe(-1);
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+  });
+
+  it("Clipboard is always empty and drops copies", async () => {
+    await expect(R.Clipboard.getString()).resolves.toBe("");
+    expect(R.Clipboard.setString("x")).toBeUndefined();
+    await expect(R.Clipboard.getString()).resolves.toBe("");
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+  });
+
+  it("Networking ignores listeners, aborts and cookies, but cannot send a request", () => {
+    expect(R.Networking.abortRequest(1)).toBeUndefined();
+    expect(() => R.Networking.addListener("x", () => {}).remove()).not.toThrow();
+    const done = vi.fn();
+    R.Networking.clearCookies(done);
+    expect(done).toHaveBeenCalledWith(false);
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
     failsWith("C32_PLATFORM_API", () => R.Networking.sendRequest(), "fetch");
-    failsWith("C32_PLATFORM_API", () => R.ToastAndroid.show("hi", R.ToastAndroid.SHORT), "Alert");
-    failsWith(
-      "C32_PLATFORM_API",
-      () => R.ActionSheetIOS.showActionSheetWithOptions({}, () => {}),
-      "Modal",
+  });
+
+  it("PushNotificationIOS has no permissions, notifications or initial notification", async () => {
+    const P = R.PushNotificationIOS;
+    await expect(P.requestPermissions()).resolves.toEqual({
+      alert: false,
+      badge: false,
+      sound: false,
+    });
+    await expect(P.getInitialNotification()).resolves.toBeNull();
+    const badge = vi.fn(),
+      delivered = vi.fn();
+    P.getApplicationIconBadgeNumber(badge);
+    P.getDeliveredNotifications(delivered);
+    expect(badge).toHaveBeenCalledWith(0);
+    expect(delivered).toHaveBeenCalledWith([]);
+    expect(P.addEventListener("notification", () => {})).toBeUndefined();
+    expect(P.setApplicationIconBadgeNumber(3)).toBeUndefined();
+    const notification = new P({});
+    expect(notification.getData()).toEqual({});
+    expect(notification.getAlert()).toBeNull();
+    expect(notification.finish("x")).toBeUndefined();
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+  });
+
+  it("the Touchable mixin is empty and draws no debug view", () => {
+    expect(R.Touchable.Mixin).toEqual({});
+    expect(R.Touchable.renderDebugView()).toBeNull();
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+  });
+
+  it("unstable_getScrollParent finds none and unstable_VirtualArray reads its input", () => {
+    expect(R.unstable_getScrollParent({})).toBeNull();
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+    const array = new R.unstable_VirtualArray([4, 5]);
+    expect([array.size, array.at(1)]).toEqual([2, 5]);
+  });
+
+  it("only APIs whose made-up answer would be wrong still throw", () => {
+    failsWith("C32_PLATFORM_API", () => R.Networking.sendRequest(), "Networking.sendRequest");
+    failsWith("C32_PLATFORM_API", () => R.usePressability(), "Pressable");
+    failsWith("C32_PLATFORM_API", () => R.unstable_createVirtualCollectionView(), "FlatList");
+    failsWith("C32_PLATFORM_API", () => R.unstable_VirtualColumnGenerator.next(), "FlatList");
+  });
+});
+
+describe("components draw their children, or nothing", () => {
+  it("DrawerLayoutAndroid draws its children and warns once", async () => {
+    const nodes = await rendered(
+      createElement(
+        View,
+        null,
+        createElement(
+          R.DrawerLayoutAndroid,
+          { nativeID: "drawer" },
+          createElement(View, { nativeID: "content" }),
+        ),
+        createElement(R.DrawerLayoutAndroid, null),
+      ),
     );
-    failsWith(
-      "C32_PLATFORM_API",
-      () => R.PermissionsAndroid.request("x"),
-      "no runtime permissions",
+    expect(nodes.some((node) => node.fields.id === "content")).toBe(true);
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+  });
+
+  it("ProgressBarAndroid is a spinner, or nothing when determinate", async () => {
+    const spinner = await rendered(createElement(R.ProgressBarAndroid, {}));
+    const bar = await rendered(createElement(R.ProgressBarAndroid, { indeterminate: false }));
+    expect(spinner.length).toBeGreaterThan(bar.length);
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+  });
+
+  it("InputAccessoryView draws nothing", async () => {
+    const nodes = await rendered(
+      createElement(R.InputAccessoryView, null, createElement(View, { nativeID: "bar" })),
     );
+    expect(nodes.some((node) => node.fields.id === "bar")).toBe(false);
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
   });
 
-  it("components throw when rendered or when a static helper is called", () => {
-    for (const name of components) failsWith("C32_PLATFORM_API", () => R[name]({}), name);
-    failsWith("C32_PLATFORM_API", () => R.ProgressBarAndroid({}), "ActivityIndicator");
+  it("TouchableNativeFeedback acts as TouchableOpacity", async () => {
+    const T = R.TouchableNativeFeedback;
+    const nodes = await rendered(
+      createElement(
+        T,
+        { background: T.Ripple("#fff", false), useForeground: true, nativeID: "press" },
+        createElement(View, { nativeID: "inside" }),
+      ),
+    );
+    expect(nodes.some((node) => node.fields.id === "inside")).toBe(true);
+    expect(T.canUseNativeForeground()).toBe(false);
+    expect(T.SelectableBackground()).toEqual({
+      type: "ThemeAttrAndroid",
+      attribute: "selectableItemBackground",
+    });
+    expect(T.Ripple("#fff", true, 3)).toMatchObject({ type: "RippleAndroid", borderless: true });
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
   });
 
-  it("a component fails the render that mounts it", async () => {
-    const scene = new RecordingSceneGraph(),
-      root = createNativeRoot(scene, { text, viewport: { width: 800, height: 600 } });
-    try {
-      let thrown: unknown;
-      try {
-        root.render(createElement(View, {}, createElement(R.DrawerLayoutAndroid, {})));
-        await root.whenCommitted();
-        root.flush();
-      } catch (error) {
-        thrown = error;
-      }
-      expect(String(thrown)).toContain("C32_PLATFORM_API");
-    } finally {
-      root.unmount();
-    }
+  it("unstable_NativeView, unstable_NativeText and the ancestor context are the View, Text and context Text uses", () => {
+    expect(R.unstable_NativeView).toBe(ReactNative.View);
+    expect(R.unstable_NativeText).toBe(ReactNative.Text);
+    expect(R.unstable_TextAncestorContext._currentValue ?? false).toBe(false);
   });
 
-  it("functions, the class and the Touchable mixin throw when used", () => {
-    for (const name of functions) failsWith("C32_PLATFORM_API", () => R[name](), name);
-    failsWith("C32_PLATFORM_API", () => new R.unstable_VirtualArray([1]), "unstable_VirtualArray");
-    failsWith("C32_PLATFORM_API", () => new R.PushNotificationIOS({}), "PushNotificationIOS");
-    failsWith("C32_PLATFORM_API", () => R.Touchable.Mixin, "Pressable");
-    failsWith("C32_PLATFORM_API", () => R.Touchable.renderDebugView(), "Pressable");
+  it("the experimental virtual containers draw their children", async () => {
+    const nodes = await rendered(
+      createElement(
+        R.unstable_VirtualRow,
+        null,
+        createElement(View, { nativeID: "a" }),
+        createElement(R.unstable_VirtualColumn, null, createElement(View, { nativeID: "b" })),
+        createElement(R.unstable_VirtualView, null, createElement(View, { nativeID: "c" })),
+      ),
+    );
+    for (const id of ["a", "b", "c"])
+      expect(nodes.some((node) => node.fields.id === id)).toBe(true);
+    expect(warnings.count("C32_PLATFORM_API")).toBe(3);
   });
+});
 
-  it("DynamicColorIOS keeps PlatformColor's contract", () => {
-    failsWith("C05_PLATFORM_COLOR", () => R.DynamicColorIOS({ light: "#fff", dark: "#000" }));
-    failsWith("C05_PLATFORM_COLOR", () => R.PlatformColor("label"));
-  });
-
-  it("NativeDialogManagerAndroid is null, as it is on iOS", () => {
-    expect(R.NativeDialogManagerAndroid).toBeNull();
+describe("platform colors", () => {
+  it("DynamicColorIOS gives its light color and PlatformColor draws as transparent, each with one warning", () => {
+    expect(R.DynamicColorIOS({ light: "#fff", dark: "#000" })).toBe("#fff");
+    expect(R.DynamicColorIOS({ light: "#eee", dark: "#111" })).toBe("#eee");
+    expect(R.PlatformColor("label")).toBe("transparent");
+    expect(R.PlatformColor("systemRed")).toBe("transparent");
+    expect(warnings.count("C05_PLATFORM_COLOR")).toBe(2);
   });
 });
 
 describe("native module registration", () => {
-  it("imports, and using it throws the native module or component codes", () => {
-    failsWith("C03_NATIVE_COMPONENT", () => R.codegenNativeComponent("Thing"), "view manager");
-    failsWith("C03_NATIVE_COMPONENT", () => R.codegenNativeCommands({ supportedCommands: [] }));
-    failsWith("C03_NATIVE_MODULE", () => R.registerCallableModule("Module", {}), "native caller");
-    for (const method of [
-      "get",
-      "getWithFallback_DEPRECATED",
-      "setRuntimeConfigProvider",
-      "unstable_hasStaticViewConfig",
-    ])
-      failsWith("C03_NATIVE_COMPONENT", () => R.NativeComponentRegistry[method]("Thing"));
+  it("draws the children of a native component and drops commands, with warnings naming them", async () => {
+    const Thing = R.codegenNativeComponent("Thing");
+    const nodes = await rendered(
+      createElement(Thing, null, createElement(View, { nativeID: "child" })),
+    );
+    expect(nodes.some((node) => node.fields.id === "child")).toBe(true);
+    const commands = R.codegenNativeCommands({ supportedCommands: ["reload", "goBack"] });
+    expect(commands.reload()).toBeUndefined();
+    expect(commands.goBack()).toBeUndefined();
+    expect(warnings.count("C03_NATIVE_COMPONENT")).toBe(3);
+    expect(R.registerCallableModule("Module", {})).toBeUndefined();
+    expect(R.registerCallableModule("Other", {})).toBeUndefined();
+    expect(warnings.count("C03_NATIVE_MODULE")).toBe(1);
+    for (const method of ["get", "getWithFallback_DEPRECATED"])
+      expect(typeof R.NativeComponentRegistry[method]("Thing")).toBe("object");
+    expect(R.NativeComponentRegistry.setRuntimeConfigProvider(() => ({}))).toBeUndefined();
+    expect(R.NativeComponentRegistry.unstable_hasStaticViewConfig("Thing")).toBe(false);
+  });
+
+  it("drops a view manager command", () => {
+    expect(R.UIManager.dispatchViewManagerCommand(1, "reload", [])).toBeUndefined();
+    expect(warnings.count("C03_NATIVE_MANAGER")).toBe(1);
+  });
+});
+
+describe("NativeDialogManagerAndroid", () => {
+  it("is null, as it is on iOS", () => {
+    expect(R.NativeDialogManagerAndroid).toBeNull();
   });
 });

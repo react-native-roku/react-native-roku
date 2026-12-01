@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Image } from "../react-native/image";
+import { RokuHostError } from "../scene/sceneGraph.types";
 
 /**
  * `expo-asset` on Roku. A Roku channel's images and fonts are packaged with it,
@@ -60,6 +61,12 @@ export class Asset {
   /** The asset of an imported file (`require("./image.png")`). */
   static fromModule(virtualAssetModule: ModuleSource): Asset {
     const resolved = Image.resolveAssetSource(virtualAssetModule as Exclude<ModuleSource, number>);
+    // An asset that did not resolve is a bundling mistake, and an Asset needs its address.
+    if (resolved == null)
+      throw new RokuHostError(
+        "C08_IMAGE_ASSET",
+        "Image sources require a resolved URI; numeric Metro asset IDs are not valid in the Roku bundle",
+      );
     return new Asset({
       ...nameAndType(resolved.uri),
       uri: resolved.uri,

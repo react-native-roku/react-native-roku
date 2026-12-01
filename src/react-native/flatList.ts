@@ -33,6 +33,7 @@ import {
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { InteractionManager } from "./interactionManager";
 import { useEdgeReached } from "./flatListEdges";
@@ -403,21 +404,26 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       "C05_LIST_BATCH",
       "Collection batches require a positive integer limit and a finite nonnegative timer delay",
     );
-  const initialIndex = useRef(props.initialScrollIndex ?? 0).current;
-  const initialPending = useRef(initialIndex !== 0);
-  if (!Number.isSafeInteger(initialIndex) || initialIndex < 0)
+  const requestedIndex = useRef(props.initialScrollIndex ?? 0).current;
+  if (!Number.isSafeInteger(requestedIndex) || requestedIndex < 0)
     throw new RokuHostError(
       "C05_LIST_INDEX",
       "An initial collection index must be a nonnegative integer",
     );
-  if (
-    initialPending.current &&
-    (!props.getItemLayout || (props.data.length > 0 && initialIndex >= props.data.length))
-  )
-    throw new RokuHostError(
+  // Without declared geometry (getItemLayout) the offset of the index is not
+  // known before its rows are drawn, so the list starts at the top, as React
+  // Native's does until it can measure.
+  const initialUsable =
+    requestedIndex === 0 ||
+    (props.getItemLayout != null &&
+      (props.data.length === 0 || requestedIndex < props.data.length));
+  if (!initialUsable)
+    degraded(
       "C05_LIST_INITIAL_LAYOUT",
-      "An initial collection index requires declared geometry and an in-range item",
+      "initialScrollIndex needs getItemLayout and an index inside data; the list starts at the top.",
     );
+  const initialIndex = initialUsable ? requestedIndex : 0;
+  const initialPending = useRef(initialIndex !== 0);
   const anchorMinimum = props.maintainVisibleContentPosition?.minIndexForVisible ?? 0;
   if (!Number.isSafeInteger(anchorMinimum) || anchorMinimum < 0)
     throw new RokuHostError(
@@ -605,11 +611,13 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
   }, []);
   const scrollToOffset = useCallback(
     (options: { offset: number; animated?: boolean }, preserveAnchorWindow = false) => {
-      if (!Number.isFinite(options.offset) || options.offset < 0)
-        throw new RokuHostError(
+      if (!(options.offset >= 0)) {
+        degraded(
           "C05_SCROLL_OFFSET",
-          "Collection offsets must be finite and nonnegative",
+          `Scroll offset ${String(options.offset)} is negative or not a number; the list scrolls to its start.`,
         );
+        options = { ...options, offset: 0 };
+      }
       pendingAnchor.current = null;
       initialPending.current = false;
       endGeneration.current++;
@@ -991,6 +999,11 @@ const FlatListRows = forwardRef(FlatListWindow) as <T>(
  * while virtualization, separators, layout and scroll commands address rows. */
 function FlatListInner<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<FlatListHandle>) {
   const columns = props.numColumns ?? 1;
+  if ((props as { inverted?: boolean | null }).inverted === true)
+    degraded(
+      "C05_LIST_INVERTED",
+      "FlatList does not draw inverted lists; the rows are drawn in their normal order. Reverse the data to show the newest last.",
+    );
   const mountedColumns = useRef(props.numColumns).current;
   const mountedHorizontal = useRef(props.horizontal === true).current;
   if (mountedHorizontal !== (props.horizontal === true))

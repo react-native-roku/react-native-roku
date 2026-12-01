@@ -88,7 +88,7 @@ it("draws a FlashList through FlatList's window, with FlashList's renderItem and
   }
 });
 
-it("refuses FlashList's masonry layout with what to use instead", async () => {
+it("draws FlashList's masonry layout as a grid instead of throwing", async () => {
   const app = mount();
   try {
     let failure: unknown;
@@ -104,7 +104,7 @@ it("refuses FlashList's masonry layout with what to use instead", async () => {
     } catch (error) {
       failure = error;
     }
-    expect(String(failure)).toMatch(/C03_FLASH_LIST.*numColumns/);
+    expect(failure).toBeUndefined();
   } finally {
     app.root.unmount();
     app.input.dispose();

@@ -164,7 +164,7 @@ describe("VirtualizedList", () => {
     }
   });
 
-  it("forwards onEndReached and rejects an inverted list or a bad count", async () => {
+  it("forwards onEndReached and draws an inverted list in its normal order", async () => {
     const f = fixture(),
       onEndReached = vi.fn();
     try {
@@ -182,7 +182,7 @@ describe("VirtualizedList", () => {
             } as never),
           ),
         ),
-      ).toThrow(/C05_LIST_INVERTED/);
+      ).not.toThrow();
     } finally {
       try {
         f.dispose();

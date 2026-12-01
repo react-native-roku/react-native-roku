@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 export type AppStateStatus = "active" | "inactive" | "background";
@@ -88,12 +89,13 @@ export class NativeSystemState {
     return this.known(this.snapshot.screenReader, "screen reader");
   }
   announceForAccessibility(message: string, options?: { queue?: boolean }): void {
+    // React Native speaks nothing when no screen reader is listening.
     if (!this.announce)
-      throw new RokuHostError(
+      degraded(
         "C25_ANNOUNCE",
-        "The host has no accessibility announcement capability",
+        "The host has no accessibility announcement capability; the announcement is not spoken.",
       );
-    this.announce(message, options);
+    else this.announce(message, options);
   }
   publishMemoryWarning(): void {
     this.emit({ type: "memoryWarning", value: undefined });

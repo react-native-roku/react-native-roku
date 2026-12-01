@@ -53,12 +53,10 @@ it.each([
   expect(scene.nodes.size).toBe(1);
 });
 
-it("rejects an unknown ellipsizeMode while rendering", () => {
+it("renders an unknown ellipsizeMode as tail", () => {
   const scene = new RecordingSceneGraph(),
     root = createNativeRoot(scene, { viewport: { width: 300, height: 200 }, text });
-  expect(() => root.render(h(Text, { ellipsizeMode: "start" as Mode }, "value"))).toThrow(
-    "C04_TEXT_ELLIPSIS",
-  );
+  expect(() => root.render(h(Text, { ellipsizeMode: "start" as Mode }, "value"))).not.toThrow();
   root.unmount();
   expect(scene.nodes.size).toBe(1);
 });

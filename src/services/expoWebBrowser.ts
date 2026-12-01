@@ -1,8 +1,10 @@
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 /**
- * `expo-web-browser` on Roku. A Roku has no web browser, so opening a page or an
- * auth session rejects with what to do instead; importing the module and the
+ * `expo-web-browser` on Roku. A Roku has no web browser, so opening a page
+ * resolves as cancelled with one development warning, and an auth session
+ * rejects with what to do instead; importing the module and the
  * calls that only prepare a browser succeed, so the rest of the app runs.
  */
 export const WebBrowserResultType = Object.freeze({
@@ -38,15 +40,19 @@ const noBrowser = (what: string) =>
     `A Roku has no web browser, so ${what} is not possible. Show the address (or a QR code) for a phone instead; to sign in, use a device code flow.`,
   );
 
-/** Rejects: a Roku has no web browser. */
+/** Resolves as cancelled, the result when the person closes the browser at once; a Roku has no web browser. */
 export async function openBrowserAsync(
   _url: string,
   _browserParams?: WebBrowserOpenOptions,
 ): Promise<WebBrowserResult> {
-  throw noBrowser("opening a web page");
+  degraded(
+    "C21_WEB_BROWSER",
+    "A Roku has no web browser, so openBrowserAsync opens nothing and resolves as cancelled. Show the address (or a QR code) for a phone instead.",
+  );
+  return { type: WebBrowserResultType.CANCEL };
 }
 
-/** Rejects: a Roku has no web browser to sign in with. */
+/** Rejects: signing in needs a browser, and answering for the person would be wrong. Use a device code flow. */
 export async function openAuthSessionAsync(
   _url: string,
   _redirectUrl?: string | null,

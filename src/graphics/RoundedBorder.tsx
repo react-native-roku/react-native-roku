@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { createElement, useId, useState } from "react";
 import { BitmapLayer } from "./BitmapLayer";
 import { surfaceRadii } from "./surfaces";
@@ -40,9 +41,10 @@ export function roundedBorderPixels(style: LayoutStyle, width: number, height: n
     .filter((_, index) => borders[index] > 0)
     .map((edge) => String(style[`border${edge}Color`] ?? style.borderColor ?? "black"));
   if (new Set(colors.map(rokuColor)).size > 1)
-    throw new RokuHostError(
+    degraded(
       "C03_ROUNDED_BORDER",
-      "Multicolor asymmetric rounded borders need a paint adapter",
+      "A rounded border with sides of different colors is drawn in the color of its first side.",
+      "C03_ROUNDED_BORDER:colors",
     );
   const radii = surfaceRadii(style, width, height),
     [top, right, bottom, left] = borders;

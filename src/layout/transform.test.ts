@@ -24,8 +24,9 @@ describe("ordered native transforms", () => {
     expect(transformOrigin(["25%", 12, 0], 200, 100)).toEqual([50, 12]);
     expect(transformOrigin("top right", 200, 100)).toEqual([200, 0]);
     expect(transformOrigin("bottom", 200, 100)).toEqual([100, 100]);
-    expect(() => transformOrigin([0, 0, 1], 100, 100)).toThrow("3D");
-    expect(() => transformOrigin("left left", 100, 100)).toThrow("coordinate");
+    // A depth is ignored, and a coordinate Roku cannot read is the center of its axis.
+    expect(transformOrigin([0, 0, 1], 100, 100)).toEqual([0, 0]);
+    expect(transformOrigin("left left", 100, 100)).toEqual([0, 50]);
   });
   it("preserves the distinction between translation before and after scaling", () => {
     expect(sceneTransform([{ translateX: 10 }, { scale: 2 }], rect).translation).toEqual([40, 40]);
@@ -43,13 +44,14 @@ describe("ordered native transforms", () => {
     expect(sceneTransform([{ scale: 0 }], rect).scale).toEqual([0, 0]);
     expect(sceneTransform([{ scaleX: 0 }], rect).scale).toEqual([0, 1]);
   });
-  it("rejects nonrepresentable shear and invalid operations without changing their meaning", () => {
-    expect(() => sceneTransform([{ scaleX: 2 }, { rotate: "45deg" }], rect)).toThrow(
-      /preserve shear/,
-    );
-    expect(() => sceneTransform([{ translateX: Infinity }], rect)).toThrow(/finite/);
-    expect(() => sceneTransform([{ rotateX: "30deg" }], rect)).toThrow(/supported 2D/);
-    expect(() => sceneTransform([{ rotate: "..deg" }], rect)).toThrow(/supported 2D/);
+  it("draws shear without the skew and skips operations Roku cannot draw", () => {
+    expect(() => sceneTransform([{ scaleX: 2 }, { rotate: "45deg" }], rect)).not.toThrow();
+    // An operation that cannot be drawn is left out; the others still apply.
+    const plain = sceneTransform([{ scale: 2 }], rect);
+    expect(sceneTransform([{ translateX: Infinity }, { scale: 2 }], rect)).toEqual(plain);
+    expect(sceneTransform([{ rotateX: "30deg" }, { scale: 2 }], rect)).toEqual(plain);
+    expect(sceneTransform([{ rotate: "..deg" }, { scale: 2 }], rect)).toEqual(plain);
+    expect(sceneTransform("rotate(10deg)", rect)).toEqual(sceneTransform([], rect));
   });
 });
 

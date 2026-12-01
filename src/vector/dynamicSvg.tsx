@@ -1,5 +1,6 @@
 import { createElement, useMemo, useState, type ReactNode } from "react";
 import { Text, type useElement } from "../react-native/primitives";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { BitmapLayer } from "../graphics/BitmapLayer";
 import { shapes, type Shape, type SvgProps } from "./svgElements";
@@ -11,16 +12,26 @@ type Draw =
   { kind: "paint"; paint: VectorPaint } | { kind: "text"; props: Attributes; text: string };
 const number = (value: unknown, fallback = 0) => {
   const parsed = value === undefined ? fallback : Number(value);
-  if (!Number.isFinite(parsed) || Math.abs(parsed) > 1e7)
-    throw new RokuHostError("C09_SVG_NUMBER", "SVG requires finite coordinates");
+  if (!Number.isFinite(parsed) || Math.abs(parsed) > 1e7) {
+    degraded(
+      "C09_SVG_NUMBER",
+      `An SVG coordinate ${String(value)} is not a finite number below 1e7; ${fallback} is used instead.`,
+    );
+    return fallback;
+  }
   return parsed;
+};
+/** react-native-svg draws what it can and leaves out the rest; so does this. */
+const skipped = (tag: string, why: string, code: string): Draw[] => {
+  degraded(code, `SVG ${tag} ${why}; it is left out of the drawing.`, `${code}:${tag}`);
+  return [];
 };
 function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
   return nodes.flatMap(([tag, attributes]): Draw[] => {
     if (attributes.transform || attributes.clipPath || attributes.mask)
-      throw new RokuHostError(
+      degraded(
         "C09_SVG_TRANSFORM",
-        "Dynamic vector transforms and masks need a graphics adapter",
+        "Dynamic vector transforms, clip paths and masks need a graphics adapter; the shape is drawn without them.",
       );
     const props: Attributes = {
       ...inherited,
@@ -34,20 +45,26 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
     }
     if (tag === "text") {
       if (typeof attributes.children !== "string" && typeof attributes.children !== "number")
-        throw new RokuHostError("C09_SVG_TEXT", "Dynamic SVG text requires a plain text run");
+        return skipped(tag, "text with anything but a plain string is not drawn", "C09_SVG_TEXT");
       return [{ kind: "text", props, text: String(attributes.children) }];
     }
     let paths: Point[][];
-    if (tag === "path") paths = svgPath(String(props.d ?? ""));
-    else if (tag === "rect") {
+    if (tag === "path") {
+      try {
+        paths = svgPath(String(props.d ?? ""));
+      } catch (error) {
+        if (!(error instanceof RokuHostError)) throw error;
+        return skipped(tag, `has path data Roku cannot read (${error.message})`, "C09_SVG_PATH");
+      }
+    } else if (tag === "rect") {
       const x = number(props.x),
         y = number(props.y),
         w = number(props.width),
         h = number(props.height);
       if (props.rx || props.ry)
-        throw new RokuHostError(
+        degraded(
           "C09_SVG_RECT",
-          "Rounded dynamic SVG rectangles need a path adapter",
+          "Rounded dynamic SVG rectangles need a path adapter; the rectangle is drawn with square corners.",
         );
       paths = [
         [
@@ -80,7 +97,7 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
             ] as Point,
         ),
       ];
-    } else throw new RokuHostError("C09_SVG_SHAPE", `Dynamic SVG ${tag} is not admitted`);
+    } else return skipped(tag, "is not a shape Roku draws", "C09_SVG_SHAPE");
     return [
       {
         kind: "paint",

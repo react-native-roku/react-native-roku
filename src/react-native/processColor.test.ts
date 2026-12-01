@@ -23,8 +23,8 @@ describe("processColor", () => {
     expect(processColor("not-a-color")).toBeUndefined();
   });
 
-  it("explains that platform colors do not exist on Roku", () => {
-    expect(() => PlatformColor("systemRed")).toThrow(/C05_PLATFORM_COLOR.*do not exist/);
-    expect(() => processColor({ semantic: ["label"] } as never)).toThrow(/C05_PLATFORM_COLOR/);
+  it("draws platform colors, which do not exist on Roku, as transparent", () => {
+    expect(PlatformColor("systemRed")).toBe("transparent");
+    expect(processColor({ semantic: ["label"] } as never)).toBeUndefined();
   });
 });

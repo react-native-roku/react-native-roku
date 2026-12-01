@@ -36,8 +36,11 @@ release.
 
 The promise covers the documented subset of each export, not every property of
 the upstream API it mirrors. Where an adapter marks an operation as
-unsupported, it keeps failing explicitly; making it work is not a breaking
-change. A bug fix that makes the package match its documentation or React
+unsupported, it keeps failing only where a made-up answer would make the app act
+wrongly (see the [failure policy](failure-policy.md)); every other unsupported
+or approximate feature degrades with one development warning, and making it
+work more fully is not a breaking change. Replacing a thrown error with a
+fallback is not a breaking change either. A bug fix that makes the package match its documentation or React
 Native's behavior more closely is not a breaking change either, and the
 changelog lists it.
 

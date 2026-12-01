@@ -113,6 +113,8 @@ describe("native primitive conformance (host evidence)", () => {
     expect(() => ref.current!.setNativeProps({ style: { opacity: NaN } })).toThrow(
       "renderer binding",
     );
+    // A style Roku does not bind is ignored.
+    expect(() => ref.current!.setNativeProps({ style: { backgroundColor: "red" } })).not.toThrow();
     root.unmount();
     expect(scene.nodes.size).toBe(1);
   });
@@ -457,7 +459,8 @@ describe("native primitive conformance (host evidence)", () => {
     });
     expect(rokuColor("rgba(255, 0, 128, 0.5)")).toBe("0xFF008080");
     expect(rokuColor("#abcd")).toBe("0xAABBCCDD");
-    expect(() => rokuColor("var(--unresolved-color)")).toThrow(/C05_COLOR/);
+    // A color Roku cannot parse draws as transparent.
+    expect(rokuColor("var(--unresolved-color)")).toBe("0x00000000");
   });
 
   it("styles Pressable from observed native focus and preserves one activation across repeats", async () => {

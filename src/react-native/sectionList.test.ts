@@ -409,7 +409,7 @@ describe("SectionList", () => {
     }
   });
 
-  it("accepts sticky headers and refresh props, and rejects an inverted list", async () => {
+  it("accepts sticky headers and refresh props, and draws an inverted list in its normal order", async () => {
     const f = fixture();
     try {
       await f.render({
@@ -427,7 +427,7 @@ describe("SectionList", () => {
             } as never),
           ),
         ),
-      ).toThrow(/C05_LIST_INVERTED/);
+      ).not.toThrow();
     } finally {
       try {
         f.dispose();

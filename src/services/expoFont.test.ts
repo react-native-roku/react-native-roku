@@ -34,11 +34,8 @@ describe("expo-font on Roku", () => {
       expect(Font.isLoading("Inter")).toBe(false);
       await Font.loadAsync({ Inter: 1, "Inter-Bold": { uri: "x.ttf" } });
       await Font.loadAsync("Inter");
-      const missing = Font.loadAsync({ Inter: 1, Missing: 2, Other: 3 });
-      await expect(missing).rejects.toThrow("C04_FONT_ASSET");
-      await expect(missing).rejects.toThrow(
-        /"Missing", "Other" are not in roku\.config\.json "fonts"/,
-      );
+      // A font the build did not package still loads; text in it draws in the default font.
+      await expect(Font.loadAsync({ Inter: 1, Missing: 2, Other: 3 })).resolves.toBeUndefined();
       expect(Font.getLoadedFonts()).toEqual(
         ["Anything", "Inter", "Inter-Bold"].filter(Font.isLoaded),
       );
@@ -76,16 +73,11 @@ describe("expo-font on Roku", () => {
       root.render(createElement(App, { fonts: { Inter: 1 } }));
       await settle(root);
       expect(labels()).toEqual(["loaded true null"]);
-      // A bare root rethrows; the application host shows it on the error screen.
-      try {
-        root.render(createElement(App, { fonts: { Inter: 1, Display: 2 } }));
-        await settle(root);
-      } catch (error) {
-        errors.push(error as Error);
-      }
-      expect(errors.map(String).join("\n")).toMatch(
-        /C04_FONT_ASSET.*"Display" is not in roku\.config\.json/,
-      );
+      // A font the build did not package does not stop the screen from rendering.
+      root.render(createElement(App, { fonts: { Inter: 1, Display: 2 } }));
+      await settle(root);
+      expect(errors).toEqual([]);
+      expect(labels()).toEqual(["loaded true null"]);
     } finally {
       root.unmount();
     }

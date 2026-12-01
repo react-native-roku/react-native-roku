@@ -38,10 +38,10 @@ it("expo-keep-awake succeeds and says it is not available on Roku", async () => 
   }
 });
 
-it("expo-web-browser rejects opening a page or a sign-in with what to do instead", async () => {
-  await expect(WebBrowser.openBrowserAsync("https://example.com")).rejects.toThrow(
-    /C21_WEB_BROWSER.*no web browser.*phone/,
-  );
+it("expo-web-browser resolves opening a page as cancelled and rejects a sign-in with what to do instead", async () => {
+  await expect(WebBrowser.openBrowserAsync("https://example.com")).resolves.toEqual({
+    type: "cancel",
+  });
   await expect(
     WebBrowser.openAuthSessionAsync("https://example.com/auth", "app://done"),
   ).rejects.toThrow(/device code flow/);

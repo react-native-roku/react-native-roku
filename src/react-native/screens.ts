@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import {
   Children,
   createContext,
@@ -10,7 +11,6 @@ import {
   type ReactNode,
 } from "react";
 import { Animated } from "../animation/legacyAnimated";
-import { RokuHostError } from "../scene/sceneGraph.types";
 import { BackHandler } from "./environment";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { View, type NativeElementProps as ViewProps } from "./primitives";
@@ -242,11 +242,13 @@ export const ScreenStackHeaderRightView = emptyHeaderPart;
 export const ScreenStackHeaderBackButtonImage = emptyHeaderPart;
 export const ScreenStackHeaderSearchBarView = emptyHeaderPart;
 
-export function SearchBar(): never {
-  throw new RokuHostError(
+/** react-native-screens draws nothing where a platform has no native search bar. */
+export function SearchBar(): null {
+  degraded(
     "C09_SCREENS_SEARCH_BAR",
-    "A native search bar is not available on Roku; build one from TextInput",
+    "A native search bar is not available on Roku, so SearchBar draws nothing; build one from TextInput.",
   );
+  return null;
 }
 export const isSearchBarAvailableForCurrentPlatform = false;
 

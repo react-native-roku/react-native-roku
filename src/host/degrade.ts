@@ -1,0 +1,37 @@
+declare const __DEV__: boolean;
+
+/**
+ * Rule 1 (docs/failure-policy.md): a feature that only changes appearance, or
+ * that React Native apps use in ways Roku can only approximate, does the
+ * closest reasonable thing instead of throwing. The first time each kind
+ * happens in a development build, this says so once. Production builds are
+ * silent: `__DEV__` is false there, so the reporting code and its strings are
+ * left out of the bundle.
+ *
+ * `code` is the error code the same case used to throw and is the first
+ * console argument, as in the other RNR_ warnings. `did` says what
+ * react-native-roku drew or returned instead. `kind` separates several
+ * fallbacks that share a code (for example one per unsupported value).
+ */
+export function degraded(code: string, did: string, kind: string = code): void {
+  warnOnce(kind, code, did);
+}
+
+/** One development warning per `key`, silent in production. `degraded` with the arguments in the other order. */
+export function warnOnce(key: string, code: string, message: string): void {
+  if (typeof __DEV__ !== "undefined" && __DEV__) report(key, code, message);
+}
+
+const reported = new Set<string>();
+
+function report(key: string, code: string, message: string): void {
+  if (reported.has(key)) return;
+  reported.add(key);
+  console.warn(code, message);
+}
+
+/** Forget which kinds were reported. Tests use this; applications do not. */
+export function resetDegradedForTests(): void {
+  reported.clear();
+}
+export { resetDegradedForTests as resetDevWarnings };

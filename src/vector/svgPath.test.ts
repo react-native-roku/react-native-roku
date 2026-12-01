@@ -58,7 +58,8 @@ it("paints an asymmetric rounded border without filling its interior or square c
   expect(alpha(10, 5)).toBe(0);
   expect(alpha(10, 15)).toBe(0);
   expect(alpha(0, 0)).toBe(0);
+  // Sides of different colors draw in the color of the first side that has width.
   expect(() =>
     roundedBorderPixels({ borderWidth: 2, borderLeftColor: "blue", borderColor: "red" }, 20, 16),
-  ).toThrow(/Multicolor/);
+  ).not.toThrow();
 });

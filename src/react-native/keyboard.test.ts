@@ -184,9 +184,8 @@ it("fences an old dialog's hide across replacement and retires keyboard ownershi
     expect(hides).toBe(0);
     Keyboard.dismiss();
     expect(f.sessions[2].closes).toBe(1);
-    expect(() => Keyboard.addListener("keyboardDidFlip" as never, () => {})).toThrow(
-      /C07_KEYBOARD_EVENT/,
-    );
+    // An event Roku never emits gets a subscription that never fires.
+    expect(() => Keyboard.addListener("keyboardDidFlip" as never, () => {}).remove()).not.toThrow();
   } finally {
     subscription.remove();
     f.root.unmount();

@@ -177,15 +177,17 @@ describe("application web API compatibility", () => {
 it("retains Request security policies across cloning and rejects unsupported policies before dispatch", async () => {
   const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "ok" }));
   const fetch = createPortableFetch(transport);
-  for (const init of [
-    { redirect: "error" },
-    { redirect: "manual" },
-    { credentials: "include" },
-  ] as RequestInit[]) {
+  for (const init of [{ redirect: "error" }, { redirect: "manual" }] as RequestInit[]) {
     const request = new PortableRequest("https://fixture.invalid/api", init);
     await expect(fetch(request.clone() as unknown as Request)).rejects.toThrow();
   }
   expect(transport).not.toHaveBeenCalled();
+  // Credentials "include" has no cookie jar to use: the request goes out without cookies.
+  await expect(
+    fetch(new PortableRequest("https://fixture.invalid/api", { credentials: "include" }) as never),
+  ).resolves.toHaveProperty("status", 200);
+  expect(transport).toHaveBeenCalledOnce();
+  transport.mockClear();
   const strict = new PortableRequest("https://fixture.invalid/api", { redirect: "error" });
   expect(new PortableRequest(strict).clone()).toMatchObject({
     redirect: "error",

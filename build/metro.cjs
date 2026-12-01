@@ -1,6 +1,7 @@
 const { createRequire } = require("node:module");
 const { resolve } = require("node:path");
 const { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } = require("./index.mjs");
+const { resolvePrivateImport } = require("./privateImports.mjs");
 const { resolveRokuRelative } = require("./resolution.mjs");
 const { nativewindLeaf } = require("./nativewind.mjs");
 const { reactNavigationLeaf } = require("./reactNavigation.mjs");
@@ -31,6 +32,8 @@ exports.withRoku = function withRoku(config, { root = config.projectRoot ?? proc
               type: "sourceFile",
               filePath: nativeRequire.resolve(name),
             };
+          const privateAdapter = name.startsWith("react-native/") && resolvePrivateImport(name);
+          if (privateAdapter) return { type: "sourceFile", filePath: privateAdapter };
           if (name.startsWith("react-native/") || name.startsWith("@roku-sdk/"))
             throw Error(`Unadapted native import in Roku frontend: ${name}`);
           const adapted = adaptedPackageOf(name);

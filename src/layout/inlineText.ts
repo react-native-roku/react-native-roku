@@ -1,6 +1,7 @@
 import type { SceneTreeElement } from "../renderer/SceneRoot";
 import type { LayoutStyle } from "./flexLayout";
 import { layoutText, type TextMetricProvider } from "./textLayout";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 export interface InlineTextRun {
   readonly text: string;
@@ -42,14 +43,15 @@ export function measureInlineText(
         run.style.textShadowColor != null ||
         run.style.textShadowRadius != null)
     )
-      throw new RokuHostError(
+      degraded(
         "C04_INLINE_RASTER",
-        "Tracked or shadowed mixed text requires the multi-run raster adapter",
+        "Tracked or shadowed mixed text needs the multi-run raster adapter, which is not installed; its runs are drawn without letter spacing or shadow.",
       );
     if (run.text.includes("\n"))
-      throw new RokuHostError(
+      degraded(
         "C04_INLINE_WRAP",
-        "Multiline mixed text requires inline line shaping",
+        "Mixed text on a single line has no line shaping; it is drawn on one line.",
+        "C04_INLINE_WRAP:newline",
       );
     const metrics = text.metrics(run.style);
     width += raster
@@ -63,6 +65,10 @@ export function measureInlineText(
     maximumWidth != null &&
     Math.fround(width) > Math.fround(maximumWidth)
   )
-    throw new RokuHostError("C04_INLINE_WRAP", "Wrapped mixed text requires inline line shaping");
+    degraded(
+      "C04_INLINE_WRAP",
+      "Mixed text wider than its box has no line shaping; it is drawn on one line and clipped to the box.",
+      "C04_INLINE_WRAP:wide",
+    );
   return { width: Math.min(width, maximumWidth ?? Infinity), height };
 }

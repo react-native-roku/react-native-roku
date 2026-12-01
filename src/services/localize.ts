@@ -1,5 +1,5 @@
+import { degraded } from "../host/degrade";
 import { nativeDeviceDescription, nativeTimeZone } from "../react-native/environment";
-import { RokuHostError } from "../scene/sceneGraph.types";
 
 /**
  * `react-native-localize` on Roku, from the device's `currentLocale` (such as
@@ -145,11 +145,13 @@ export function findBestLanguageTag<T extends string>(
   return partial ? { languageTag: partial, isRTL: current.isRTL } : undefined;
 }
 
-/** Roku has no per-app language settings screen. */
+/** Roku has no per-app language settings screen, so this resolves and opens nothing. */
 export function openAppLanguageSettings(): Promise<void> {
-  return Promise.reject(
-    new RokuHostError("C03_LOCALIZE_SETTINGS", "Roku has no per-app language settings"),
+  degraded(
+    "C03_LOCALIZE_SETTINGS",
+    "Roku has no per-app language settings; openAppLanguageSettings opens nothing.",
   );
+  return Promise.resolve();
 }
 
 const Localize = Object.freeze({

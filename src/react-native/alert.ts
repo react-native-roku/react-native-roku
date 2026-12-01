@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   pendingAlerts,
@@ -20,16 +21,17 @@ function alert(
 ): void {
   if (typeof title !== "string")
     throw new RokuHostError("C03_ALERT", "An alert title must be a string");
+  // Android's alert dialog also shows three buttons at most.
   if (buttons && buttons.length > maximumButtons)
-    throw new RokuHostError(
+    degraded(
       "C03_ALERT",
-      `A Roku alert shows at most ${maximumButtons} buttons; received ${buttons.length}`,
+      `A Roku alert shows at most ${maximumButtons} buttons; the first ${maximumButtons} of ${buttons.length} are shown.`,
     );
   const request: AlertRequest = {
     id: ++sequence,
     title,
     message: message || undefined,
-    buttons: buttons?.length ? buttons : [{ text: "OK" }],
+    buttons: buttons?.length ? buttons.slice(0, maximumButtons) : [{ text: "OK" }],
     options,
   };
   useAlertDialog(AlertDialog);

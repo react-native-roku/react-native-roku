@@ -14,12 +14,12 @@ A library's status is read from the mix of its APIs: **works** when every API is
 
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
-- [React Native exports](#react-native-exports): 104 (4 supported, 63 partial, 7 no-op, 30 unsupported)
+- [React Native exports](#react-native-exports): 104 (4 supported, 81 partial, 15 no-op, 4 unsupported)
 - [Libraries](#libraries): 33
 
 ## React Native exports
 
-Core status: **partly unavailable** (4 supported, 63 partial, 7 no-op, 30 unsupported).
+Core status: **partly unavailable** (4 supported, 81 partial, 15 no-op, 4 unsupported).
 
 General limits of the React Native adapter: React Native host subset; native focus/metrics/services require device qualification. AppRegistry registration only.
 
@@ -32,11 +32,10 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `ActionSheetIOS`
 
-- Status: **unsupported: throws when used** (object)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Build the choices with Modal and Pressable.
+- Status: **no-op: accepted and ignored** (object)
+- Methods do nothing and warn once with C32_PLATFORM_API; no option is chosen. Android has no module to call either. An option dialog like Alert is a follow-up.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Members unsupported (3): `dismissActionSheet`, `showActionSheetWithOptions`, `showShareActionSheetWithOptions` (C32_PLATFORM_API)
+- Members no-op (3): `dismissActionSheet`, `showActionSheetWithOptions`, `showShareActionSheetWithOptions`
 
 ### `ActivityIndicator`
 
@@ -102,11 +101,10 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `Clipboard`
 
-- Status: **unsupported: throws when used** (object)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Roku has no clipboard.
+- Status: **no-op: accepted and ignored** (object)
+- Roku has no clipboard: getString resolves an empty string and setString drops the text, with one C32_PLATFORM_API warning.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Members unsupported (2): `getString`, `setString` (C32_PLATFORM_API)
+- Members no-op (2): `getString`, `setString`
 
 ### `DevMenu`
 
@@ -145,18 +143,16 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `DrawerLayoutAndroid`
 
-- Status: **unsupported: throws when used** (component)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Build the drawer with View, Pressable and TVFocusGuideView.
+- Status: **partial: works with limits** (component)
+- Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Props unsupported (131): `accessibilityActions`, `accessibilityElementsHidden`, `accessibilityHint`, `accessibilityIgnoresInvertColors`, `accessibilityLabel`, `accessibilityLabelledBy`, `accessibilityLanguage`, `accessibilityLargeContentTitle`, `accessibilityLiveRegion`, `accessibilityRespondsToUserInteraction`, `accessibilityRole`, `accessibilityShowsLargeContentViewer`, `accessibilityState`, `accessibilityValue`, `accessibilityViewIsModal`, `accessible`, `aria-busy`, `aria-checked`, `aria-disabled`, `aria-expanded`, `aria-hidden`, `aria-label`, `aria-labelledby`, `aria-live`, `aria-modal`, and 106 more (C32_PLATFORM_API)
-- Instance members unsupported (10): `blur`, `closeDrawer`, `focus`, `measure`, `measureInWindow`, `measureLayout`, `openDrawer`, `render`, `requestTVFocus`, `setNativeProps` (C32_PLATFORM_API)
+- Props supported or partial (131): `accessibilityActions`, `accessibilityElementsHidden`, `accessibilityHint`, `accessibilityIgnoresInvertColors`, `accessibilityLabel`, `accessibilityLabelledBy`, `accessibilityLanguage`, `accessibilityLargeContentTitle`, `accessibilityLiveRegion`, `accessibilityRespondsToUserInteraction`, `accessibilityRole`, `accessibilityShowsLargeContentViewer`, `accessibilityState`, `accessibilityValue`, `accessibilityViewIsModal`, `accessible`, `aria-busy`, `aria-checked`, `aria-disabled`, `aria-expanded`, `aria-hidden`, `aria-label`, `aria-labelledby`, `aria-live`, `aria-modal`, `aria-selected`, `aria-valuemax`, `aria-valuemin`, `aria-valuenow`, `aria-valuetext`, `children`, `collapsable`, `collapsableChildren`, `drawerBackgroundColor`, `drawerLockMode`, `drawerPosition`, `drawerWidth`, `experimental_accessibilityOrder`, `focusable`, `hasTVPreferredFocus`, `hitSlop`, `id`, `importantForAccessibility`, `keyboardDismissMode`, `nativeBackgroundAndroid`, `nativeForegroundAndroid`, `nativeID`, `needsOffscreenAlphaCompositing`, `nextFocusDown`, `nextFocusForward`, `nextFocusLeft`, `nextFocusRight`, `nextFocusUp`, `onAccessibilityAction`, `onAccessibilityEscape`, `onAccessibilityTap`, `onBlur`, `onBlurCapture`, `onClick`, `onClickCapture`, `onDrawerClose`, `onDrawerOpen`, `onDrawerSlide`, `onDrawerStateChanged`, `onFocus`, `onFocusCapture`, `onGotPointerCapture`, `onGotPointerCaptureCapture`, `onKeyDown`, `onKeyDownCapture`, `onKeyUp`, `onKeyUpCapture`, `onLayout`, `onLostPointerCapture`, `onLostPointerCaptureCapture`, `onMagicTap`, `onMouseEnter`, `onMouseLeave`, `onMoveShouldSetResponder`, `onMoveShouldSetResponderCapture`, `onPointerCancel`, `onPointerCancelCapture`, `onPointerDown`, `onPointerDownCapture`, `onPointerEnter`, `onPointerEnterCapture`, `onPointerLeave`, `onPointerLeaveCapture`, `onPointerMove`, `onPointerMoveCapture`, `onPointerOut`, `onPointerOutCapture`, `onPointerOver`, `onPointerOverCapture`, `onPointerUp`, `onPointerUpCapture`, `onPressIn`, `onPressOut`, `onResponderEnd`, `onResponderGrant`, `onResponderMove`, `onResponderReject`, `onResponderRelease`, `onResponderStart`, `onResponderTerminate`, `onResponderTerminationRequest`, `onStartShouldSetResponder`, `onStartShouldSetResponderCapture`, `onTouchCancel`, `onTouchCancelCapture`, `onTouchEnd`, `onTouchEndCapture`, `onTouchMove`, `onTouchMoveCapture`, `onTouchStart`, `onTouchStartCapture`, `pointerEvents`, `removeClippedSubviews`, `renderNavigationView`, `renderToHardwareTextureAndroid`, `role`, `screenReaderFocusable`, `scrollSnapAlign`, `scrollSnapOffset`, `shouldRasterizeIOS`, `statusBarBackgroundColor`, `style`, `tabIndex`, `testID`, `tvFocusable`, `tvParallaxProperties`
+- Instance members supported or partial (10): `blur`, `closeDrawer`, `focus`, `measure`, `measureInWindow`, `measureLayout`, `openDrawer`, `render`, `requestTVFocus`, `setNativeProps`
 
 ### `DynamicColorIOS`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C05_PLATFORM_COLOR`.
-- Use instead: Use a color string or number.
+- Status: **partial: works with limits** (function)
+- Gives its light color, with one C05_PLATFORM_COLOR warning; there is no dark variant.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `Easing`
@@ -212,11 +208,10 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `InputAccessoryView`
 
-- Status: **unsupported: throws when used** (component)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Roku shows its own keyboard dialog for TextInput; there is nothing to add.
+- Status: **no-op: accepted and ignored** (component)
+- Draws nothing and warns once with C32_PLATFORM_API; Roku shows its own keyboard dialog for TextInput.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Props unsupported (4): `backgroundColor`, `children`, `nativeID`, `style` (C32_PLATFORM_API)
+- Props no-op (4): `backgroundColor`, `children`, `nativeID`, `style`
 
 ### `InteractionManager`
 
@@ -283,11 +278,10 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `NativeComponentRegistry`
 
-- Status: **unsupported: throws when used** (namespace)
-- Fails with `C03_NATIVE_COMPONENT`.
-- Use instead: A library that needs this must have a Roku version of its own: a .roku.tsx file next to the importing file, or "modules" in roku.config.json.
+- Status: **partial: works with limits** (namespace)
+- get and getWithFallback_DEPRECATED give a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it; setRuntimeConfigProvider does nothing and unstable_hasStaticViewConfig is false.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Members unsupported (4): `get`, `getWithFallback_DEPRECATED`, `setRuntimeConfigProvider`, `unstable_hasStaticViewConfig` (C03_NATIVE_COMPONENT)
+- Members supported or partial (4): `get`, `getWithFallback_DEPRECATED`, `setRuntimeConfigProvider`, `unstable_hasStaticViewConfig`
 
 ### `NativeDialogManagerAndroid`
 
@@ -309,11 +303,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `Networking`
 
-- Status: **unsupported: throws when used** (object)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use fetch.
+- Status: **partial: works with limits** (object)
+- abortRequest, addListener and clearCookies are inert and warn once with C32_PLATFORM_API; sendRequest still throws C32_PLATFORM_API, because a request through it would never answer. Use fetch.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Members unsupported (4): `abortRequest`, `addListener`, `clearCookies`, `sendRequest` (C32_PLATFORM_API)
+- Members supported or partial (3): `abortRequest`, `addListener`, `clearCookies`
+- Members unsupported (1): `sendRequest` (C32_PLATFORM_API)
 
 ### `PanResponder`
 
@@ -323,12 +317,10 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `PermissionsAndroid`
 
-- Status: **unsupported: throws when used** (object)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Roku has no runtime permissions; there is nothing to ask for.
+- Status: **partial: works with limits** (object)
+- check resolves false, request resolves "denied" and requestMultiple resolves {}, as React Native does off Android, with one C32_PLATFORM_API warning. The constants are React Native's.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Members supported or partial (2): `PERMISSIONS`, `RESULTS`
-- Members unsupported (5): `check`, `checkPermission`, `request`, `requestMultiple`, `requestPermission` (C32_PLATFORM_API)
+- Members supported or partial (7): `PERMISSIONS`, `RESULTS`, `check`, `checkPermission`, `request`, `requestMultiple`, `requestPermission`
 
 ### `PixelRatio`
 
@@ -348,10 +340,9 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `PlatformColor`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C05_PLATFORM_COLOR`.
-- Use instead: Use a color string or number.
-- Tests: [processColor.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/processColor.test.ts)
+- Status: **partial: works with limits** (function)
+- Draws as transparent with one C05_PLATFORM_COLOR warning; processColor gives undefined for it.
+- Tests: [processColor.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/processColor.test.ts), [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `Pressable`
 
@@ -364,22 +355,20 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `ProgressBarAndroid`
 
-- Status: **unsupported: throws when used** (component)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use ActivityIndicator.
+- Status: **partial: works with limits** (component)
+- A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Props unsupported (124): `accessibilityActions`, `accessibilityElementsHidden`, `accessibilityHint`, `accessibilityIgnoresInvertColors`, `accessibilityLabel`, `accessibilityLabelledBy`, `accessibilityLanguage`, `accessibilityLargeContentTitle`, `accessibilityLiveRegion`, `accessibilityRespondsToUserInteraction`, `accessibilityRole`, `accessibilityShowsLargeContentViewer`, `accessibilityState`, `accessibilityValue`, `accessibilityViewIsModal`, `accessible`, `animating`, `aria-busy`, `aria-checked`, `aria-disabled`, `aria-expanded`, `aria-hidden`, `aria-label`, `aria-labelledby`, `aria-live`, and 99 more (C32_PLATFORM_API)
-- Instance members unsupported (1): `requestTVFocus` (C32_PLATFORM_API)
+- Props supported or partial (124): `accessibilityActions`, `accessibilityElementsHidden`, `accessibilityHint`, `accessibilityIgnoresInvertColors`, `accessibilityLabel`, `accessibilityLabelledBy`, `accessibilityLanguage`, `accessibilityLargeContentTitle`, `accessibilityLiveRegion`, `accessibilityRespondsToUserInteraction`, `accessibilityRole`, `accessibilityShowsLargeContentViewer`, `accessibilityState`, `accessibilityValue`, `accessibilityViewIsModal`, `accessible`, `animating`, `aria-busy`, `aria-checked`, `aria-disabled`, `aria-expanded`, `aria-hidden`, `aria-label`, `aria-labelledby`, `aria-live`, `aria-modal`, `aria-selected`, `aria-valuemax`, `aria-valuemin`, `aria-valuenow`, `aria-valuetext`, `children`, `collapsable`, `collapsableChildren`, `color`, `experimental_accessibilityOrder`, `focusable`, `hasTVPreferredFocus`, `hitSlop`, `id`, `importantForAccessibility`, `indeterminate`, `nativeBackgroundAndroid`, `nativeForegroundAndroid`, `nativeID`, `needsOffscreenAlphaCompositing`, `nextFocusDown`, `nextFocusForward`, `nextFocusLeft`, `nextFocusRight`, `nextFocusUp`, `onAccessibilityAction`, `onAccessibilityEscape`, `onAccessibilityTap`, `onBlur`, `onBlurCapture`, `onClick`, `onClickCapture`, `onFocus`, `onFocusCapture`, `onGotPointerCapture`, `onGotPointerCaptureCapture`, `onKeyDown`, `onKeyDownCapture`, `onKeyUp`, `onKeyUpCapture`, `onLayout`, `onLostPointerCapture`, `onLostPointerCaptureCapture`, `onMagicTap`, `onMouseEnter`, `onMouseLeave`, `onMoveShouldSetResponder`, `onMoveShouldSetResponderCapture`, `onPointerCancel`, `onPointerCancelCapture`, `onPointerDown`, `onPointerDownCapture`, `onPointerEnter`, `onPointerEnterCapture`, `onPointerLeave`, `onPointerLeaveCapture`, `onPointerMove`, `onPointerMoveCapture`, `onPointerOut`, `onPointerOutCapture`, `onPointerOver`, `onPointerOverCapture`, `onPointerUp`, `onPointerUpCapture`, `onPressIn`, `onPressOut`, `onResponderEnd`, `onResponderGrant`, `onResponderMove`, `onResponderReject`, `onResponderRelease`, `onResponderStart`, `onResponderTerminate`, `onResponderTerminationRequest`, `onStartShouldSetResponder`, `onStartShouldSetResponderCapture`, `onTouchCancel`, `onTouchCancelCapture`, `onTouchEnd`, `onTouchEndCapture`, `onTouchMove`, `onTouchMoveCapture`, `onTouchStart`, `onTouchStartCapture`, `pointerEvents`, `removeClippedSubviews`, `renderToHardwareTextureAndroid`, `role`, `screenReaderFocusable`, `scrollSnapAlign`, `scrollSnapOffset`, `shouldRasterizeIOS`, `style`, `styleAttr`, `tabIndex`, `testID`, `tvFocusable`, `tvParallaxProperties`
+- Instance members supported or partial (1): `requestTVFocus`
 
 ### `PushNotificationIOS`
 
-- Status: **unsupported: throws when used** (class)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Roku channels have no push notifications.
+- Status: **no-op: accepted and ignored** (class)
+- Every permission is false, the initial notification is null and every other method does nothing, with one C32_PLATFORM_API warning. Roku channels have no push notifications.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 - Members supported or partial (1): `FetchResult`
-- Members unsupported (17): `abandonPermissions`, `addEventListener`, `cancelAllLocalNotifications`, `cancelLocalNotifications`, `checkPermissions`, `getApplicationIconBadgeNumber`, `getAuthorizationStatus`, `getDeliveredNotifications`, `getInitialNotification`, `getScheduledLocalNotifications`, `presentLocalNotification`, `removeAllDeliveredNotifications`, `removeDeliveredNotifications`, `removeEventListener`, `requestPermissions`, `scheduleLocalNotification`, `setApplicationIconBadgeNumber` (C32_PLATFORM_API)
-- Instance members unsupported (9): `finish`, `getAlert`, `getBadgeCount`, `getCategory`, `getContentAvailable`, `getData`, `getMessage`, `getSound`, `getThreadID` (C32_PLATFORM_API)
+- Members no-op (17): `abandonPermissions`, `addEventListener`, `cancelAllLocalNotifications`, `cancelLocalNotifications`, `checkPermissions`, `getApplicationIconBadgeNumber`, `getAuthorizationStatus`, `getDeliveredNotifications`, `getInitialNotification`, `getScheduledLocalNotifications`, `presentLocalNotification`, `removeAllDeliveredNotifications`, `removeDeliveredNotifications`, `removeEventListener`, `requestPermissions`, `scheduleLocalNotification`, `setApplicationIconBadgeNumber`
+- Instance members no-op (9): `finish`, `getAlert`, `getBadgeCount`, `getCategory`, `getContentAvailable`, `getData`, `getMessage`, `getSound`, `getThreadID`
 
 ### `ReactNativeVersion`
 
@@ -434,11 +423,10 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `Settings`
 
-- Status: **unsupported: throws when used** (object)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use AsyncStorage.
+- Status: **no-op: accepted and ignored** (object)
+- get gives null, set and clearWatch do nothing and watchKeys gives -1, as React Native's Settings does on Android, with one C32_PLATFORM_API warning. Use AsyncStorage.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Members unsupported (4): `clearWatch`, `get`, `set`, `watchKeys` (C32_PLATFORM_API)
+- Members no-op (4): `clearWatch`, `get`, `set`, `watchKeys`
 
 ### `Share`
 
@@ -531,20 +519,18 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `ToastAndroid`
 
-- Status: **unsupported: throws when used** (object)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Show the message with Alert, or draw it yourself.
+- Status: **no-op: accepted and ignored** (object)
+- show, showWithGravity and showWithGravityAndOffset show nothing and warn once with C32_PLATFORM_API, as on iOS. A toast overlay is a follow-up. The constants are React Native's.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 - Members supported or partial (5): `BOTTOM`, `CENTER`, `LONG`, `SHORT`, `TOP`
-- Members unsupported (3): `show`, `showWithGravity`, `showWithGravityAndOffset` (C32_PLATFORM_API)
+- Members no-op (3): `show`, `showWithGravity`, `showWithGravityAndOffset`
 
 ### `Touchable`
 
-- Status: **unsupported: throws when used** (object)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use Pressable.
+- Status: **no-op: accepted and ignored** (object)
+- Mixin is empty and renderDebugView draws nothing, with one C32_PLATFORM_API warning; React Native removed it in 0.88.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Members unsupported (2): `Mixin`, `renderDebugView` (C32_PLATFORM_API)
+- Members no-op (2): `Mixin`, `renderDebugView`
 
 ### `TouchableHighlight`
 
@@ -556,13 +542,12 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `TouchableNativeFeedback`
 
-- Status: **unsupported: throws when used** (component)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use Pressable or TouchableOpacity.
+- Status: **partial: works with limits** (component)
+- Acts as TouchableOpacity (focus dims it) without the Android ripple; background and useForeground are ignored. The statics return React Native's Android values and canUseNativeForeground is false. One C32_PLATFORM_API warning.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Props unsupported (64): `accessibilityActions`, `accessibilityElementsHidden`, `accessibilityHint`, `accessibilityIgnoresInvertColors`, `accessibilityLabel`, `accessibilityLabelledBy`, `accessibilityLanguage`, `accessibilityLargeContentTitle`, `accessibilityLiveRegion`, `accessibilityRespondsToUserInteraction`, `accessibilityRole`, `accessibilityShowsLargeContentViewer`, `accessibilityState`, `accessibilityValue`, `accessibilityViewIsModal`, `accessible`, `aria-busy`, `aria-checked`, `aria-disabled`, `aria-expanded`, `aria-hidden`, `aria-label`, `aria-labelledby`, `aria-live`, `aria-modal`, and 39 more (C32_PLATFORM_API)
-- Members unsupported (4): `Ripple`, `SelectableBackground`, `SelectableBackgroundBorderless`, `canUseNativeForeground` (C32_PLATFORM_API)
-- Instance members unsupported (5): `componentDidMount`, `componentDidUpdate`, `componentWillUnmount`, `render`, `state` (C32_PLATFORM_API)
+- Props supported or partial (64): `accessibilityActions`, `accessibilityElementsHidden`, `accessibilityHint`, `accessibilityIgnoresInvertColors`, `accessibilityLabel`, `accessibilityLabelledBy`, `accessibilityLanguage`, `accessibilityLargeContentTitle`, `accessibilityLiveRegion`, `accessibilityRespondsToUserInteraction`, `accessibilityRole`, `accessibilityShowsLargeContentViewer`, `accessibilityState`, `accessibilityValue`, `accessibilityViewIsModal`, `accessible`, `aria-busy`, `aria-checked`, `aria-disabled`, `aria-expanded`, `aria-hidden`, `aria-label`, `aria-labelledby`, `aria-live`, `aria-modal`, `aria-selected`, `aria-valuemax`, `aria-valuemin`, `aria-valuenow`, `aria-valuetext`, `background`, `children`, `delayLongPress`, `delayPressIn`, `delayPressOut`, `disabled`, `focusable`, `hasTVPreferredFocus`, `hitSlop`, `id`, `importantForAccessibility`, `nativeID`, `nextFocusDown`, `nextFocusForward`, `nextFocusLeft`, `nextFocusRight`, `nextFocusUp`, `onAccessibilityAction`, `onBlur`, `onFocus`, `onLayout`, `onLongPress`, `onPress`, `onPressIn`, `onPressOut`, `pressRetentionOffset`, `rejectResponderTermination`, `role`, `screenReaderFocusable`, `style`, `testID`, `touchSoundDisabled`, `tvParallaxProperties`, `useForeground`
+- Members supported or partial (4): `Ripple`, `SelectableBackground`, `SelectableBackgroundBorderless`, `canUseNativeForeground`
+- Instance members supported or partial (5): `componentDidMount`, `componentDidUpdate`, `componentWillUnmount`, `render`, `state`
 
 ### `TouchableOpacity`
 
@@ -641,16 +626,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `codegenNativeCommands`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C03_NATIVE_COMPONENT`.
-- Use instead: A library that needs this must have a Roku version of its own: a .roku.tsx file next to the importing file, or "modules" in roku.config.json.
+- Status: **partial: works with limits** (function)
+- Gives commands that do nothing, with one C03_NATIVE_COMPONENT warning per command.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `codegenNativeComponent`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C03_NATIVE_COMPONENT`.
-- Use instead: A library that needs this must have a Roku version of its own: a .roku.tsx file next to the importing file, or "modules" in roku.config.json.
+- Status: **partial: works with limits** (function)
+- Gives a component that draws its children, with one C03_NATIVE_COMPONENT warning naming it.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `experimental_LayoutConformance`
@@ -672,9 +655,8 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `registerCallableModule`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C03_NATIVE_MODULE`.
-- Use instead: A library that needs this must have a Roku version of its own: a .roku.tsx file next to the importing file, or "modules" in roku.config.json.
+- Status: **no-op: accepted and ignored** (function)
+- Nothing on Roku calls a registered JavaScript module, so registering one does nothing and warns once with C03_NATIVE_MODULE.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `requireNativeComponent`
@@ -692,38 +674,33 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `unstable_NativeText`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use Text.
+- Status: **partial: works with limits** (function)
+- The Text Roku draws, as an alias.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `unstable_NativeView`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use View.
+- Status: **partial: works with limits** (function)
+- The View Roku draws, as an alias.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `unstable_TextAncestorContext`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Nothing reads it on Roku; remove it.
+- Status: **partial: works with limits** (function)
+- The context Text provides to nested Text.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `unstable_VirtualArray`
 
-- Status: **unsupported: throws when used** (class)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use an array and FlatList.
+- Status: **partial: works with limits** (class)
+- A read-only view of an array-like with at and size.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Instance members unsupported (2): `at`, `size` (C32_PLATFORM_API)
+- Instance members supported or partial (2): `at`, `size`
 
 ### `unstable_VirtualColumn`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use FlatList.
+- Status: **partial: works with limits** (function)
+- Draws its children in a View, with one C32_PLATFORM_API warning. Use FlatList for long content.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `unstable_VirtualColumnGenerator`
@@ -732,20 +709,19 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Fails with `C32_PLATFORM_API`.
 - Use instead: Use FlatList.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
-- Members unsupported (2): `initial`, `next` (C32_PLATFORM_API)
+- Members supported or partial (1): `initial`
+- Members unsupported (1): `next` (C32_PLATFORM_API)
 
 ### `unstable_VirtualRow`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use a horizontal FlatList.
+- Status: **partial: works with limits** (function)
+- Draws its children in a row View, with one C32_PLATFORM_API warning. Use a horizontal FlatList.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `unstable_VirtualView`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use FlatList for long content.
+- Status: **partial: works with limits** (function)
+- Draws its children in a View, with one C32_PLATFORM_API warning. Use FlatList for long content.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `unstable_batchedUpdates`
@@ -762,9 +738,8 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `unstable_getScrollParent`
 
-- Status: **unsupported: throws when used** (function)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Keep a ref to the ScrollView.
+- Status: **partial: works with limits** (function)
+- Finds no scroll parent and gives null, with one C32_PLATFORM_API warning.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `useAnimatedColor`
@@ -815,7 +790,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (1 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.
+- Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers are dropped like Image's, and the caches belong to Roku.
 - Tests: [nativeLibraryAliases.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/nativeLibraryAliases.test.ts), [image.api.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/image.api.test.ts)
 - Partial APIs (1): `default`
 
@@ -840,7 +815,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (1 supported, 5 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- FlashList 2 needs React Native's new architecture; this draws it with the windowed FlatList. Recycling hints (drawDistance, getItemType, overrideItemLayout, recycle pools) are ignored, masonry throws, and the benchmark helpers and some ref methods are not provided.
+- FlashList 2 needs React Native's new architecture; this draws it with the windowed FlatList. Recycling hints (drawDistance, getItemType, overrideItemLayout, recycle pools) are ignored, masonry draws a grid with one development warning, and the benchmark helpers and some ref methods are not provided.
 - Tests: [shopifyFlashList.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/shopifyFlashList.test.ts)
 - Supported APIs (1): `RenderTargetOptions`
 - Partial APIs (5): `AnimatedFlashList`, `FlashList`, `useLayoutState`, `useMappingHelper`, `useRecyclingState`
@@ -858,7 +833,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **partly unavailable** (1 supported, 5 partial, 5 unsupported)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded adapter contract: the channel's title, ID and manifest version are real; install times and referrer reject.
+- Bounded adapter contract: the channel's title, ID and manifest version are real; install times reject and the Android-only referrer and ID are empty strings.
 - Tests: [expoModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModules.test.ts)
 - Supported APIs (1): `ApplicationReleaseType`
 - Partial APIs (5): `applicationId`, `applicationName`, `getApplicationReleaseTypeAsync`, `nativeApplicationVersion`, `nativeBuildVersion`
@@ -868,7 +843,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (2 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- A channel's assets are packaged with it: every asset is already downloaded and downloadAsync fetches nothing; numeric Metro asset IDs fail as Image's do.
+- A channel's assets are packaged with it: every asset is already downloaded and downloadAsync fetches nothing; numeric Metro asset IDs draw nothing in Image and make fromModule throw.
 - Tests: [expoAsset.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoAsset.test.ts)
 - Partial APIs (2): `Asset`, `useAssets`
 
@@ -902,7 +877,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **partly unavailable** (4 supported, 4 partial, 1 unsupported)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded adapter contract: fonts are packaged at build time from roku.config.json "fonts"; useFonts and loadAsync check that each family was packaged and do not read the font files; unloading keeps them; renderToImageAsync rejects.
+- Bounded adapter contract: fonts are packaged at build time from roku.config.json "fonts"; useFonts and loadAsync say once in development when a family was not packaged, still succeed, and do not read the font files; unloading keeps them; renderToImageAsync rejects.
 - Tests: [expoFont.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoFont.test.ts)
 - Supported APIs (4): `FontDisplay`, `isLoading`, `unloadAllAsync`, `unloadAsync`
 - Partial APIs (4): `getLoadedFonts`, `isLoaded`, `loadAsync`, `useFonts`
@@ -995,7 +970,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **partly unavailable** (4 supported, 5 partial, 2 unsupported)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- A Roku has no web browser: openBrowserAsync and openAuthSessionAsync reject with C21_WEB_BROWSER; use a device code flow to sign in.
+- A Roku has no web browser: openBrowserAsync resolves cancel with one development warning and openAuthSessionAsync rejects with C21_WEB_BROWSER; use a device code flow to sign in.
 - Tests: [expoKeepAwake.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoKeepAwake.test.ts)
 - Supported APIs (4): `WebBrowserPresentationStyle`, `WebBrowserResultType`, `dismissAuthSession`, `maybeCompleteAuthSession`
 - Partial APIs (5): `coolDownAsync`, `dismissBrowser`, `getCustomTabsSupportingBrowsersAsync`, `mayInitWithUrlAsync`, `warmUpAsync`
@@ -1014,7 +989,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (1 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers fail like Image, and the caches belong to Roku.
+- Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers are dropped like Image's, and the caches belong to Roku.
 - Tests: [nativeLibraryAliases.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/nativeLibraryAliases.test.ts), [image.api.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/image.api.test.ts)
 - Partial APIs (1): `default`
 

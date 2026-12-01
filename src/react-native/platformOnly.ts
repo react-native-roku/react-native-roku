@@ -1,17 +1,35 @@
+import { createElement, type ReactNode } from "react";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { ActivityIndicator } from "./activityIndicator";
+import { Text, TextAncestor, View } from "./primitives";
+import { TouchableOpacity } from "./touchables";
 
 /**
  * React Native APIs that belong to another platform (Android, iOS) or to React
- * Native's own internals, with no Roku equivalent. Cross-platform code imports
- * them and calls them behind `Platform.OS` checks, so every one of them can be
- * imported on Roku. Using one fails with `C32_PLATFORM_API`: calling a method,
- * reading a member that is not a constant, rendering the component or
- * constructing the class. The message names the API and says what to use on
- * Roku, if anything. Returning a made-up result would hide that the app's
- * Android or iOS behavior did not happen.
+ * Native's own internals. Cross-platform code imports them and usually calls
+ * them behind `Platform.OS` checks, so every one of them imports on Roku, and
+ * using one does not crash the app (docs/failure-policy.md, Rule 1).
+ *
+ * There are three tiers. Where Roku has an equivalent, the API maps to it
+ * (`TouchableNativeFeedback` acts as `TouchableOpacity`). Otherwise it does
+ * what React Native itself does on a platform that lacks the API (a component
+ * draws nothing or its children, a module resolves its "not available" answer)
+ * and says so once in development with `C32_PLATFORM_API`. Only an API whose
+ * made-up answer would make the app act wrongly still throws.
  */
 export const PLATFORM_API_ERROR = "C32_PLATFORM_API";
 
+/** The one development warning for an API, with what to use on Roku. */
+function notOnRoku(name: string, advice: string): void {
+  degraded(
+    PLATFORM_API_ERROR,
+    `${name} is not available on Roku, so it does what React Native does on a platform without it. ${advice} Guard calls with Platform.OS.`,
+    `${PLATFORM_API_ERROR}:${name}`,
+  );
+}
+
+/** A made-up answer would make the app act wrongly, so using this still throws. */
 function unavailable(name: string, advice: string): never {
   throw new RokuHostError(
     PLATFORM_API_ERROR,
@@ -20,35 +38,6 @@ function unavailable(name: string, advice: string): never {
 }
 
 type Failing = (...args: never[]) => never;
-
-/** A frozen object whose methods throw; `constants` are plain values. */
-function platformModule<const M extends readonly string[], const C extends object = {}>(
-  name: string,
-  advice: string,
-  methods: M,
-  constants?: C,
-): Readonly<{ [K in M[number]]: Failing } & C> {
-  const entries: Array<[string, unknown]> = methods.map((method) => [
-    method,
-    (..._args: never[]): never => unavailable(`${name}.${method}`, advice),
-  ]);
-  return Object.freeze(Object.assign(Object.fromEntries(entries), constants)) as never;
-}
-
-/** A component that throws when React renders it; `statics` throw when called. */
-function platformComponent<const S extends readonly string[] = readonly []>(
-  name: string,
-  advice: string,
-  statics?: S,
-) {
-  const component = (_props?: Record<string, unknown>): never => unavailable(name, advice);
-  Object.defineProperty(component, "displayName", { value: name });
-  for (const member of statics ?? [])
-    Object.defineProperty(component, member, {
-      value: (..._args: never[]): never => unavailable(`${name}.${member}`, advice),
-    });
-  return component as typeof component & { readonly [K in S[number]]: Failing };
-}
 
 const PERMISSIONS = Object.freeze({
   READ_CALENDAR: "android.permission.READ_CALENDAR",
@@ -96,186 +85,326 @@ const PERMISSIONS = Object.freeze({
   NEARBY_WIFI_DEVICES: "android.permission.NEARBY_WIFI_DEVICES",
 });
 
-export const PermissionsAndroid = platformModule(
-  "PermissionsAndroid",
-  "Roku has no runtime permissions, so there is nothing to ask for.",
-  ["check", "checkPermission", "request", "requestMultiple", "requestPermission"],
-  {
-    PERMISSIONS,
-    RESULTS: Object.freeze({
-      DENIED: "denied",
-      GRANTED: "granted",
-      NEVER_ASK_AGAIN: "never_ask_again",
-    } as const),
+const none = { alert: false, badge: false, sound: false } as const;
+
+/**
+ * React Native's PermissionsAndroid on a platform that is not Android (see
+ * Libraries/PermissionsAndroid/PermissionsAndroid.js): `check` resolves false,
+ * `request` resolves "denied", `requestMultiple` resolves `{}`; each also warns.
+ */
+export const PermissionsAndroid = Object.freeze({
+  PERMISSIONS,
+  RESULTS: Object.freeze({
+    DENIED: "denied",
+    GRANTED: "granted",
+    NEVER_ASK_AGAIN: "never_ask_again",
+  } as const),
+  check: (_permission?: string): Promise<boolean> => {
+    notOnRoku("PermissionsAndroid", "Roku has no runtime permissions, so nothing is granted.");
+    return Promise.resolve(false);
   },
-);
-
-export const ToastAndroid = platformModule(
-  "ToastAndroid",
-  "Show the message with Alert or draw it yourself.",
-  ["show", "showWithGravity", "showWithGravityAndOffset"],
-  { SHORT: 0, LONG: 1, TOP: 49, BOTTOM: 81, CENTER: 17 },
-);
-
-export const ActionSheetIOS = platformModule(
-  "ActionSheetIOS",
-  "Build the choices with Modal and Pressable.",
-  ["dismissActionSheet", "showActionSheetWithOptions", "showShareActionSheetWithOptions"],
-);
-
-export const Settings = platformModule(
-  "Settings",
-  "Use AsyncStorage for settings that must survive a restart.",
-  ["clearWatch", "get", "set", "watchKeys"],
-);
-
-export const Clipboard = platformModule("Clipboard", "Roku has no clipboard.", [
-  "getString",
-  "setString",
-]);
-
-export const Networking = platformModule(
-  "Networking",
-  "It is React Native's internal RCTNetworking; use fetch.",
-  ["abortRequest", "addListener", "clearCookies", "sendRequest"],
-);
-
-/** Removed from React Native's public types in 0.88; its mixin needs Android or iOS touch handling. */
-export const Touchable = Object.freeze({
-  get Mixin(): never {
-    return unavailable("Touchable.Mixin", "Use Pressable.");
+  checkPermission: (_permission?: string): Promise<boolean> => {
+    notOnRoku("PermissionsAndroid", "Roku has no runtime permissions, so nothing is granted.");
+    return Promise.resolve(false);
   },
-  renderDebugView: ((): never =>
-    unavailable("Touchable.renderDebugView", "Use Pressable.")) as Failing,
+  request: (_permission?: string, _rationale?: unknown): Promise<"denied"> => {
+    notOnRoku("PermissionsAndroid", "Roku has no runtime permissions, so every request is denied.");
+    return Promise.resolve("denied");
+  },
+  requestPermission: (_permission?: string, _rationale?: unknown): Promise<boolean> => {
+    notOnRoku("PermissionsAndroid", "Roku has no runtime permissions, so every request is denied.");
+    return Promise.resolve(false);
+  },
+  requestMultiple: (_permissions?: readonly string[]): Promise<Record<string, never>> => {
+    notOnRoku("PermissionsAndroid", "Roku has no runtime permissions, so every request is denied.");
+    return Promise.resolve({});
+  },
 });
 
-export const DrawerLayoutAndroid = platformComponent(
-  "DrawerLayoutAndroid",
-  "Build the drawer with View, Pressable and TVFocusGuideView.",
-);
-export const ProgressBarAndroid = platformComponent("ProgressBarAndroid", "Use ActivityIndicator.");
-export const TouchableNativeFeedback = platformComponent(
-  "TouchableNativeFeedback",
-  "Use Pressable or TouchableOpacity.",
-  ["Ripple", "SelectableBackground", "SelectableBackgroundBorderless", "canUseNativeForeground"],
-);
-export const InputAccessoryView = platformComponent(
-  "InputAccessoryView",
-  "Roku shows its own full-screen keyboard dialog for TextInput.",
-);
+/** React Native's ToastAndroid on iOS warns once that it is not supported and shows nothing. */
+const toast = (..._args: unknown[]): void =>
+  notOnRoku("ToastAndroid", "No toast is shown; show the message with Alert or draw it yourself.");
+export const ToastAndroid = Object.freeze({
+  SHORT: 0,
+  LONG: 1,
+  TOP: 49,
+  BOTTOM: 81,
+  CENTER: 17,
+  show: toast,
+  showWithGravity: toast,
+  showWithGravityAndOffset: toast,
+});
 
-const pushAdvice = "Roku channels have no push notifications.";
-const pushStatics = [
-  "abandonPermissions",
-  "addEventListener",
-  "cancelAllLocalNotifications",
-  "cancelLocalNotifications",
-  "checkPermissions",
-  "getApplicationIconBadgeNumber",
-  "getAuthorizationStatus",
-  "getDeliveredNotifications",
-  "getInitialNotification",
-  "getScheduledLocalNotifications",
-  "presentLocalNotification",
-  "removeAllDeliveredNotifications",
-  "removeDeliveredNotifications",
-  "removeEventListener",
-  "requestPermissions",
-  "scheduleLocalNotification",
-  "setApplicationIconBadgeNumber",
-] as const;
-class PushNotificationIOSNotification {
-  constructor(_notification?: object) {
-    unavailable("PushNotificationIOS", pushAdvice);
-  }
-  finish(_fetchResult?: string): never {
-    return unavailable("PushNotificationIOS.finish", pushAdvice);
-  }
-  getAlert(): never {
-    return unavailable("PushNotificationIOS.getAlert", pushAdvice);
-  }
-  getBadgeCount(): never {
-    return unavailable("PushNotificationIOS.getBadgeCount", pushAdvice);
-  }
-  getCategory(): never {
-    return unavailable("PushNotificationIOS.getCategory", pushAdvice);
-  }
-  getContentAvailable(): never {
-    return unavailable("PushNotificationIOS.getContentAvailable", pushAdvice);
-  }
-  getData(): never {
-    return unavailable("PushNotificationIOS.getData", pushAdvice);
-  }
-  getMessage(): never {
-    return unavailable("PushNotificationIOS.getMessage", pushAdvice);
-  }
-  getSound(): never {
-    return unavailable("PushNotificationIOS.getSound", pushAdvice);
-  }
-  getThreadID(): never {
-    return unavailable("PushNotificationIOS.getThreadID", pushAdvice);
-  }
-}
-export const PushNotificationIOS = Object.assign(
-  PushNotificationIOSNotification,
-  platformModule("PushNotificationIOS", pushAdvice, pushStatics, {
-    FetchResult: Object.freeze({
-      NewData: "UIBackgroundFetchResultNewData",
-      NoData: "UIBackgroundFetchResultNoData",
-      ResultFailed: "UIBackgroundFetchResultFailed",
-    } as const),
-  }),
-);
-
-/** Dynamic colors are an iOS feature; the contract is the one PlatformColor already has. */
-export function DynamicColorIOS(_tuple?: { light: unknown; dark: unknown }): never {
-  throw new RokuHostError(
-    "C05_PLATFORM_COLOR",
-    "DynamicColorIOS is not available on Roku: platform colors do not exist here. Use a color string or number",
+const sheet = (..._args: unknown[]): void =>
+  notOnRoku(
+    "ActionSheetIOS",
+    "No sheet is shown, and no option is chosen. Build the choices with Modal and Pressable.",
   );
+/** On Android ActionSheetIOS has no native module, so a call can only do nothing. */
+export const ActionSheetIOS = Object.freeze({
+  dismissActionSheet: sheet,
+  showActionSheetWithOptions: sheet,
+  showShareActionSheetWithOptions: sheet,
+});
+
+/**
+ * React Native's Settings on Android (Libraries/Settings/Settings.js):
+ * `get` gives null, `set` and `clearWatch` do nothing, `watchKeys` gives -1.
+ */
+export const Settings = Object.freeze({
+  get: (_key?: string): null => (
+    notOnRoku("Settings", "Use AsyncStorage for settings that must survive a restart."),
+    null
+  ),
+  set: (_settings?: object): void =>
+    notOnRoku("Settings", "Use AsyncStorage for settings that must survive a restart."),
+  watchKeys: (_keys?: unknown, _callback?: unknown): number => (
+    notOnRoku("Settings", "Use AsyncStorage for settings that must survive a restart."),
+    -1
+  ),
+  clearWatch: (_watchId?: number): void =>
+    notOnRoku("Settings", "Use AsyncStorage for settings that must survive a restart."),
+});
+
+/** Roku has no clipboard: nothing was ever copied, and a copy is dropped. */
+export const Clipboard = Object.freeze({
+  getString: (): Promise<string> => {
+    notOnRoku("Clipboard", "Roku has no clipboard, so it is always empty.");
+    return Promise.resolve("");
+  },
+  setString: (_content?: string): void =>
+    notOnRoku("Clipboard", "Roku has no clipboard, so the text is not copied."),
+});
+
+/**
+ * React Native's internal RCTNetworking. Nothing an app does depends on its
+ * listeners, aborts or cookies; sending a request through it would never
+ * answer, so `sendRequest` still throws. Use fetch.
+ */
+export const Networking = Object.freeze({
+  abortRequest: (_requestId?: number): void =>
+    notOnRoku("Networking", "It is internal to React Native; use fetch."),
+  addListener: (_event?: string, _callback?: unknown) => {
+    notOnRoku("Networking", "It is internal to React Native; use fetch.");
+    return { remove: () => undefined };
+  },
+  clearCookies: (callback?: (cleared: boolean) => void): void => {
+    notOnRoku("Networking", "Roku keeps no cookies; use fetch.");
+    callback?.(false);
+  },
+  sendRequest: ((..._args: unknown[]) =>
+    unavailable("Networking.sendRequest", "It is internal to React Native; use fetch.")) as Failing,
+});
+
+/** Removed from React Native's public types in 0.88. Its mixin is an empty one, and nothing is drawn for debugging. */
+export const Touchable = Object.freeze({
+  get Mixin(): Readonly<Record<string, never>> {
+    notOnRoku("Touchable", "Touchable.Mixin was removed from React Native; use Pressable.");
+    return Object.freeze({});
+  },
+  renderDebugView: (_options?: unknown): null => null,
+});
+
+/**
+ * DrawerLayoutAndroid on iOS is React Native's UnimplementedView: it draws its
+ * children in a plain View and no drawer. A Roku drawer is a follow-up.
+ */
+export function DrawerLayoutAndroid(props: {
+  readonly children?: ReactNode;
+  readonly style?: object;
+}) {
+  notOnRoku(
+    "DrawerLayoutAndroid",
+    "The drawer is not drawn; its children are. Build a drawer with View, Pressable and TVFocusGuideView.",
+  );
+  return createElement(View, { style: props.style as never }, props.children);
+}
+DrawerLayoutAndroid.displayName = "DrawerLayoutAndroid";
+
+/**
+ * An indeterminate bar is a spinner on Roku; a determinate one, which has
+ * nothing to draw it with, shows nothing (React Native draws nothing for it
+ * where it is not Android).
+ */
+export function ProgressBarAndroid(props: {
+  readonly indeterminate?: boolean;
+  readonly color?: string;
+  readonly style?: object;
+}) {
+  notOnRoku(
+    "ProgressBarAndroid",
+    "It is drawn as an ActivityIndicator when indeterminate and not at all otherwise; use ActivityIndicator.",
+  );
+  return props.indeterminate === false
+    ? null
+    : createElement(ActivityIndicator, { color: props.color, style: props.style as never });
+}
+ProgressBarAndroid.displayName = "ProgressBarAndroid";
+
+/**
+ * Tier 1: acts as TouchableOpacity, the closest Roku feedback, instead of the
+ * Android ripple. `background` and `useForeground` only choose the ripple, so
+ * they are dropped. The statics return what React Native's Android returns, so
+ * `background={TouchableNativeFeedback.Ripple(...)}` keeps working.
+ */
+function TouchableNativeFeedbackComponent(props: Record<string, unknown>) {
+  const { background: _background, useForeground: _foreground, ...rest } = props;
+  notOnRoku(
+    "TouchableNativeFeedback",
+    "It is drawn as a TouchableOpacity (focus dims it) without the ripple.",
+  );
+  return createElement(TouchableOpacity, rest as never);
+}
+export const TouchableNativeFeedback = Object.assign(TouchableNativeFeedbackComponent, {
+  displayName: "TouchableNativeFeedback",
+  SelectableBackground: (_rippleRadius?: number | null) => ({
+    type: "ThemeAttrAndroid",
+    attribute: "selectableItemBackground",
+  }),
+  SelectableBackgroundBorderless: (_rippleRadius?: number | null) => ({
+    type: "ThemeAttrAndroid",
+    attribute: "selectableItemBackgroundBorderless",
+  }),
+  Ripple: (color: string, borderless: boolean, rippleRadius?: number | null) => ({
+    type: "RippleAndroid",
+    color,
+    borderless,
+    rippleRadius,
+  }),
+  canUseNativeForeground: (): boolean => false,
+});
+
+/** React Native's InputAccessoryView draws nothing off iOS and warns. Roku shows its own full-screen keyboard dialog for TextInput. */
+export function InputAccessoryView(_props: {
+  readonly children?: ReactNode;
+  readonly nativeID?: string;
+}): null {
+  notOnRoku(
+    "InputAccessoryView",
+    "Nothing is drawn; Roku shows its own keyboard dialog for TextInput.",
+  );
+  return null;
+}
+InputAccessoryView.displayName = "InputAccessoryView";
+
+const pushAdvice = "Roku channels have no push notifications, so nothing is delivered.";
+const push = (..._args: unknown[]): void => notOnRoku("PushNotificationIOS", pushAdvice);
+const answer =
+  <T>(value: T) =>
+  (callback?: (value: T) => void): void => {
+    notOnRoku("PushNotificationIOS", pushAdvice);
+    callback?.(value);
+  };
+/** A notification nobody delivered: every accessor is empty. */
+class PushNotificationIOSNotification {
+  constructor(_notification?: object) {}
+  finish(_fetchResult?: string): void {}
+  getAlert = (): null => null;
+  getBadgeCount = (): null => null;
+  getCategory = (): null => null;
+  getContentAvailable = (): null => null;
+  getData = (): Record<string, never> => ({});
+  getMessage = (): null => null;
+  getSound = (): null => null;
+  getThreadID = (): null => null;
+}
+export const PushNotificationIOS = Object.assign(PushNotificationIOSNotification, {
+  FetchResult: Object.freeze({
+    NewData: "UIBackgroundFetchResultNewData",
+    NoData: "UIBackgroundFetchResultNoData",
+    ResultFailed: "UIBackgroundFetchResultFailed",
+  } as const),
+  abandonPermissions: push,
+  addEventListener: push,
+  cancelAllLocalNotifications: push,
+  cancelLocalNotifications: push,
+  checkPermissions: answer(none),
+  getApplicationIconBadgeNumber: answer(0),
+  getAuthorizationStatus: answer(0),
+  getDeliveredNotifications: answer<unknown[]>([]),
+  getInitialNotification: (): Promise<null> => {
+    notOnRoku("PushNotificationIOS", pushAdvice);
+    return Promise.resolve(null);
+  },
+  getScheduledLocalNotifications: answer<unknown[]>([]),
+  presentLocalNotification: push,
+  removeAllDeliveredNotifications: push,
+  removeDeliveredNotifications: push,
+  removeEventListener: push,
+  requestPermissions: (_permissions?: object): Promise<typeof none> => {
+    notOnRoku("PushNotificationIOS", pushAdvice);
+    return Promise.resolve(none);
+  },
+  scheduleLocalNotification: push,
+  setApplicationIconBadgeNumber: push,
+});
+
+/**
+ * Dynamic colors are an iOS feature. Roku draws the `light` color, the one a
+ * platform without dynamic colors would use when the scheme is not known.
+ */
+export function DynamicColorIOS(tuple?: { light: unknown; dark: unknown }): unknown {
+  degraded(
+    "C05_PLATFORM_COLOR",
+    "DynamicColorIOS is not available on Roku; its light color is used.",
+    "C05_PLATFORM_COLOR:DynamicColorIOS",
+  );
+  return tuple?.light;
 }
 
-/** The internal hook behind Pressable. */
+/** The internal hook behind Pressable. A hook that returned no handlers would leave the caller unpressable, so it throws. */
 export const usePressability: Failing = (): never =>
   unavailable("usePressability", "It is internal to React Native; use Pressable.");
 
+/** `unstable_NativeView` and `unstable_NativeText` are React Native's own host components, which View and Text wrap. */
+export const unstable_NativeView = View;
+export const unstable_NativeText = Text;
+/** Whether the Text being drawn is inside another Text; the same context Text provides. */
+export const unstable_TextAncestorContext = TextAncestor;
+
+/** Experimental virtualized containers: their children are drawn in a View; use FlatList for long content. */
+const container = (name: string, direction: "column" | "row") => {
+  const component = (props: { readonly children?: ReactNode; readonly style?: object }) => {
+    notOnRoku(
+      name,
+      "It is experimental in React Native; its children are drawn in a View. Use FlatList for long content.",
+    );
+    return createElement(
+      View,
+      { style: [{ flexDirection: direction }, props.style] as never },
+      props.children,
+    );
+  };
+  Object.defineProperty(component, "displayName", { value: name });
+  return component;
+};
+export const unstable_VirtualView = container("unstable_VirtualView", "column");
+export const unstable_VirtualColumn = container("unstable_VirtualColumn", "column");
+export const unstable_VirtualRow = container("unstable_VirtualRow", "row");
+
 const internal = (use: string) => `It is unstable and internal to React Native. ${use}`;
-export const unstable_NativeView = platformComponent("unstable_NativeView", internal("Use View."));
-export const unstable_NativeText = platformComponent("unstable_NativeText", internal("Use Text."));
-export const unstable_TextAncestorContext = platformComponent(
-  "unstable_TextAncestorContext",
-  internal("Nothing reads it on Roku."),
-);
-export const unstable_VirtualView = platformComponent(
-  "unstable_VirtualView",
-  internal("Use FlatList for long content."),
-);
-export const unstable_VirtualColumn = platformComponent(
-  "unstable_VirtualColumn",
-  internal("Use FlatList."),
-);
-export const unstable_VirtualRow = platformComponent(
-  "unstable_VirtualRow",
-  internal("Use a horizontal FlatList."),
-);
-export const unstable_VirtualColumnGenerator = platformModule(
-  "unstable_VirtualColumnGenerator",
-  internal("Use FlatList."),
-  ["next"],
-  { initial: Object.freeze({ itemCount: 0 }) },
-);
+export const unstable_VirtualColumnGenerator = Object.freeze({
+  initial: Object.freeze({ itemCount: 0 }),
+  next: ((..._args: never[]) =>
+    unavailable("unstable_VirtualColumnGenerator.next", internal("Use FlatList."))) as Failing,
+});
+/** A read-only view of an array-like, with `at` and `size`. */
 export class unstable_VirtualArray {
-  constructor(_input?: ArrayLike<unknown>) {
-    unavailable("unstable_VirtualArray", internal("Use an array and FlatList."));
+  readonly #items: ArrayLike<unknown>;
+  constructor(input: ArrayLike<unknown> = []) {
+    this.#items = input;
   }
-  at(_index: number): never {
-    return unavailable("unstable_VirtualArray.at", "");
+  at(index: number): unknown {
+    return this.#items[index];
   }
-  get size(): never {
-    return unavailable("unstable_VirtualArray.size", "");
+  get size(): number {
+    return this.#items.length;
   }
 }
 export const unstable_createVirtualCollectionView: Failing = (): never =>
   unavailable("unstable_createVirtualCollectionView", internal("Use FlatList."));
-export const unstable_getScrollParent: Failing = (): never =>
-  unavailable("unstable_getScrollParent", internal("Keep a ref to the ScrollView."));
+/** No scroll parent is found: React Native gives null when a node has none. */
+export const unstable_getScrollParent = (_node?: unknown): null => {
+  notOnRoku("unstable_getScrollParent", internal("Keep a ref to the ScrollView."));
+  return null;
+};

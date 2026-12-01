@@ -14,7 +14,14 @@ geometry/raster adapters, navigation, device services, network/web primitives,
 and SceneGraph video execution. Reanimated/worklets and Expo adapters implement
 bounded subsets. Worklets run on the JavaScript host; this is not the upstream
 native UI thread architecture. Private React Native imports are unsupported.
-Unsupported operations should fail explicitly instead of implying success.
+An established React Native app that adds Roku should just work, so react-native-roku
+follows Rule 1 of the [failure policy](failure-policy.md): it never crashes on
+something React Native apps normally do. A cosmetic or approximate feature does
+the closest reasonable thing and says so once in development (one `console.warn`
+per kind, with the error code; production builds are silent). It throws only
+where continuing would be wrong: data loss, security, impossible or misleading
+semantics, or a programmer error that React Native itself throws for. The
+policy lists every error code and the decision for it.
 
 Host tests prove JavaScript contracts and cleanup through a recording or Canvas
 SceneGraph. They cannot prove firmware rendering, measured native font parity,
@@ -342,25 +349,26 @@ TV behavior that Roku does not have.
   `isTesting`, `reactNativeVersion` (0.86.2) and `osVersion` when known.
   `Platform.OS` stays `"roku"`, and `select` has no iOS or Android fallback.
 - `processColor` returns the same signed `0xAARRGGBB` number as React Native on
-  Android, and `undefined` for an unparseable string. `PlatformColor` is exported
-  only so imports resolve; it throws `C05_PLATFORM_COLOR` because Roku has no
-  platform colors, and the registry marks it unsupported.
+  Android, and `undefined` for an unparseable string. Roku has no platform colors:
+  `PlatformColor` draws as transparent and `DynamicColorIOS` gives its light
+  color, each with one `C05_PLATFORM_COLOR` warning in development.
 - `Button` supports `title`, `onPress`, `color` (the button background, as on
   Android), `disabled`, `accessibilityLabel`, `testID`, `hasTVPreferredFocus`,
   `nextFocusUp/Down/Left/Right` and `touchSoundDisabled` (ignored). The title is
   shown as given, and a white ring marks the focused button.
 - `useAnimatedValue(initial, config?)` returns one `Animated.Value` per component.
-- `Linking` cannot leave the channel. `openURL` and `openSettings` reject,
-  `canOpenURL` resolves `false`, `getInitialURL` resolves `null`, and the `url`
-  subscription never fires. Only the `url` event type is accepted.
+- `Linking` cannot leave the channel. `openURL` rejects, `openSettings`
+  resolves and opens nothing, `canOpenURL` resolves `false`, `getInitialURL`
+  resolves `null`, and the `url` subscription never fires (another event type
+  gives a subscription that never fires, with one warning).
 - `Alert.alert(title, message?, buttons?, options?)` shows a focusable dialog
   through `Modal`. `mountApplication` renders its host beside the app, so roots
   created some other way show no alerts. Alerts show one at a time in order. With no buttons it shows OK. The first non-cancel
   button (or the one marked `isPreferred`) takes focus. Back presses the
   `style: "cancel"` button; without one it dismisses only when
   `options.cancelable` is true (then `options.onDismiss` runs), and otherwise it
-  is consumed and the alert stays. More than three buttons throws
-  `C03_ALERT` instead of silently dropping choices. `Alert.prompt` and
+  is consumed and the alert stays. Only the first
+  three buttons show, as on Android, with one `C03_ALERT` warning. `Alert.prompt` and
   `userInterfaceStyle` are not implemented. Pending alerts are dropped when the
   application is disposed.
 
@@ -395,25 +403,26 @@ on a Roku. Three kinds:
   `experimental_LayoutConformance` renders its children. `DevMenu`, `DevSettings` and
   `Systrace` do nothing (`Systrace.isEnabled()` is `false`).
   `NativeDialogManagerAndroid` is `null`, as on iOS.
-- **Not on Roku (`unsupported`).** Importing works; using one throws a
-  `RokuHostError` with `C32_PLATFORM_API`, whose message names the API and says
-  what to use on Roku. Methods throw when called, components when rendered, the
-  class when constructed; constants such as `ToastAndroid.SHORT` and
-  `PermissionsAndroid.PERMISSIONS` can be read. The APIs are `PermissionsAndroid`,
-  `ToastAndroid` (use `Alert`), `ActionSheetIOS`, `DrawerLayoutAndroid`,
-  `ProgressBarAndroid` (use `ActivityIndicator`), `TouchableNativeFeedback`,
-  `InputAccessoryView`, `PushNotificationIOS`, `Settings` (use `AsyncStorage`),
-  `Clipboard`, `Networking` (use `fetch`), `Touchable` and `usePressability`
-  (use `Pressable`), and the unstable internals `unstable_NativeView`,
-  `unstable_NativeText`, `unstable_TextAncestorContext`, `unstable_VirtualView`,
-  `unstable_VirtualColumn`, `unstable_VirtualRow`, `unstable_VirtualColumnGenerator`,
-  `unstable_VirtualArray`, `unstable_createVirtualCollectionView` and
-  `unstable_getScrollParent`. `DynamicColorIOS` throws `C05_PLATFORM_COLOR`, like
-  `PlatformColor`. `codegenNativeComponent`, `codegenNativeCommands` and
-  `NativeComponentRegistry` throw `C03_NATIVE_COMPONENT`, and
-  `registerCallableModule` throws `C03_NATIVE_MODULE`, like `requireNativeComponent`.
-  Guard these with `Platform.OS`; the adapter never returns a made-up result
-  for them, because that would hide that the Android or iOS behavior did not happen.
+- **Not on Roku (Android, iOS and internal APIs).** Importing works, and using
+  one does not crash the app. Where Roku has an equivalent it is used:
+  `TouchableNativeFeedback` acts as `TouchableOpacity`. Otherwise the API gives
+  what React Native gives a platform without it, and warns once with
+  `C32_PLATFORM_API`: `PermissionsAndroid.check` resolves `false` and `request`
+  resolves `"denied"`, `ToastAndroid`, `ActionSheetIOS` and `PushNotificationIOS`
+  do nothing, `Settings.get` gives `null`, `Clipboard` is empty,
+  `DrawerLayoutAndroid` and the `unstable_Virtual*` containers draw their
+  children, `ProgressBarAndroid` is a spinner, `InputAccessoryView` draws
+  nothing, `unstable_NativeView` and `unstable_NativeText` are `View` and `Text`.
+  `DynamicColorIOS` and `PlatformColor` are described above. `codegenNativeComponent`,
+  `requireNativeComponent` and `NativeComponentRegistry` give a component that
+  draws its children, and `codegenNativeCommands` gives commands that do
+  nothing, each with one `C03_NATIVE_COMPONENT` warning that names the
+  component; `registerCallableModule` does nothing. Only an API whose made-up
+  answer would make the app act wrongly still throws `C32_PLATFORM_API`:
+  `Networking.sendRequest`, `usePressability`, `unstable_VirtualColumnGenerator`
+  and `unstable_createVirtualCollectionView`. The table in the
+  [failure policy](failure-policy.md#android-and-ios-only-apis) lists each API's
+  answer.
 
 ## Video through react-native-video
 
@@ -452,8 +461,8 @@ right) and `angleCenter` become start and end points.
 `nativeEvent.width` and `height` of the decoded bitmap, `onError` takes no
 argument, `FastImage.preload` loads each image on the device, and
 `clearMemoryCache` and `clearDiskCache` resolve without doing anything because
-Roku owns its cache. `priority` and `cache` are ignored; `headers` fail as they
-do for `Image`.
+Roku owns its cache. `priority` and `cache` are ignored; `headers` are dropped as
+they are for `Image`.
 
 On a Roku Ultra, a `FastImage` with `resizeMode={FastImage.resizeMode.cover}`
 drew a 756 by 413 PNG and reported that size, and a `LinearGradient` with
@@ -493,14 +502,14 @@ startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 its fonts when it is built, from `roku.config.json` `"fonts"`, so nothing loads
 at run time:
 
-| expo-font                                    | On Roku                                                                                                                                                                  |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `useFonts`, `loadAsync`                      | `[true, null]` and a resolved promise when every name is a packaged face (`fonts.assets`) or family (`fonts.families`). The font files they name are not read.           |
-| A name the build did not package             | `C04_FONT_ASSET` naming the fonts and the `fonts.assets` change. `useFonts` throws during render, so the error screen shows it instead of a blank `if (!loaded)` screen. |
-| `isLoaded`                                   | Whether the name is packaged; `false` before the app's root mounts.                                                                                                      |
-| `isLoading`, `unloadAsync`, `unloadAllAsync` | `false`, and resolved promises: packaged fonts stay with the channel.                                                                                                    |
-| `getLoadedFonts`                             | The packaged names the app asked for.                                                                                                                                    |
-| `renderToImageAsync`                         | Rejects (`C21_FONT_IMAGE`).                                                                                                                                              |
+| expo-font                                    | On Roku                                                                                                                                                        |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useFonts`, `loadAsync`                      | `[true, null]` and a resolved promise when every name is a packaged face (`fonts.assets`) or family (`fonts.families`). The font files they name are not read. |
+| A name the build did not package             | One `C04_FONT_ASSET` warning in development naming the fonts and the `fonts.assets` change. Loading still succeeds and text draws in the default font.         |
+| `isLoaded`                                   | Whether the name is packaged; `false` before the app's root mounts.                                                                                            |
+| `isLoading`, `unloadAsync`, `unloadAllAsync` | `false`, and resolved promises: packaged fonts stay with the channel.                                                                                          |
+| `getLoadedFonts`                             | The packaged names the app asked for.                                                                                                                          |
+| `renderToImageAsync`                         | Rejects (`C21_FONT_IMAGE`).                                                                                                                                    |
 
 On a Roku Ultra the adapter tour's `useFonts` check passed for the starter's
 packaged Inter family and a face (on the unreleased branch; rc.4 has no
@@ -529,7 +538,7 @@ yet by jumping to their estimated offset and retrying, as FlashList does;
 `scrollToOffset`, `scrollToItem`, `scrollToEnd`, `scrollToTop` and
 `recordInteraction` work. `estimatedItemSize`, `drawDistance`, `getItemType`,
 `overrideItemLayout` and the recycle pool settings are accepted and ignored;
-`masonry` throws (`C03_FLASH_LIST`). `AnimatedFlashList`, `useRecyclingState`,
+`masonry` draws a grid with one `C03_FLASH_LIST` warning. `AnimatedFlashList`, `useRecyclingState`,
 `useLayoutState` and `useMappingHelper` are provided; the benchmark helpers
 are not. On a Roku Ultra the adapter tour's horizontal FlashList drew its tiles
 and called `onLoad` (unreleased branch).
@@ -542,9 +551,10 @@ plays. `useKeepAwake`, `activateKeepAwakeAsync` and `deactivateKeepAwake`
 succeed and do nothing, and `isAvailableAsync` resolves `false`.
 
 `expo-web-browser` resolves to `react-native-roku/expo-web-browser`. A Roku has
-no web browser: `openBrowserAsync` and `openAuthSessionAsync` reject with
-`C21_WEB_BROWSER`. Show the address or a QR code for a phone instead, and sign
-in with a device code flow. The Android Custom Tabs helpers resolve empty, and
+no web browser: `openBrowserAsync` resolves `{ type: "cancel" }` with one `C21_WEB_BROWSER`
+warning, and `openAuthSessionAsync` rejects with `C21_WEB_BROWSER`, because
+answering a sign-in for the person would be wrong. Show the address or a QR code
+for a phone instead, and sign in with a device code flow. The Android Custom Tabs helpers resolve empty, and
 `maybeCompleteAuthSession` fails as it does on Android and iOS.
 
 ## Expo device, application and localization
@@ -556,8 +566,9 @@ native root exists. `expo-device` reports `deviceType: DeviceType.TV`, the
 model name and number, `Roku OS` and its version; memory, year class and CPU
 facts are `null` and `getUptimeAsync` rejects with `C03_EXPO_DEVICE`.
 `expo-application` reports the channel's title, ID (`dev` when sideloaded) and
-`major.minor.build` version; install times and the referrer reject with
-`C03_EXPO_APPLICATION`. `expo-localization` returns one locale (with currency,
+`major.minor.build` version; install times reject with
+`C03_EXPO_APPLICATION`, and `getAndroidId` and the install referrer are empty
+strings, as outside Android. `expo-localization` returns one locale (with currency,
 separators, text direction, measurement system and temperature unit) and one
 Gregorian calendar in the device's time zone.
 
@@ -571,8 +582,8 @@ device reported. `findBestLanguageTag` matches a full tag first, then the
 language alone. `getCurrencies`, `getNumberFormatSettings`, `uses24HourClock`,
 `usesMetricSystem` and `getTemperatureUnit` come from a small country and
 language table; a country it does not list has no currency. `getCalendar` is
-`gregorian`, and `openAppLanguageSettings` rejects with
-`C03_LOCALIZE_SETTINGS`.
+`gregorian`, and `openAppLanguageSettings` resolves
+and opens nothing.
 
 ## Build settings through react-native-config
 
@@ -594,8 +605,8 @@ podspec) that has no Roku adapter gets a warning from `build` and `run`:
 
 ```text
 Warning: react-native-splash-screen (imported by src/App.tsx) contains Android or iOS code,
-which Roku cannot load. Code that calls it throws C03_NATIVE_COMPONENT or C03_NATIVE_MODULE
-on the device. On Roku use nothing: Roku shows roku.config.json's background color while it
+which Roku cannot load. Code that calls it gets a native component that draws only its children (C03_NATIVE_COMPONENT)
+or a module that throws on the device (C03_NATIVE_MODULE). On Roku use nothing: Roku shows roku.config.json's background color while it
 starts, for example in a .roku.tsx file next to the importing file.
 ```
 
@@ -887,7 +898,8 @@ one/two/three-column and horizontal lists, while the SDK/Canvas horizontal
 fixture checks wrapper padding and actual background pixels.
 
 `initialScrollIndex` applies once per mounted list and requires `getItemLayout`
-for a nonzero index. It waits for viewport/header measurement and includes the
+for a nonzero index (without it, or past the data, the list starts at the top
+with one `C05_LIST_INITIAL_LAYOUT` warning). It waits for viewport/header measurement and includes the
 leading content inset. When an initially empty list receives data, it waits for
 the new committed content extent before submitting that request. Removal or
 arrival of a header uses current geometry. Explicit scroll commands supersede a pending initial
@@ -1063,8 +1075,9 @@ Poster reports for the decoded bitmap) and `onError` receives
 existing callers. Sources may be a `{ uri }` object, a list (the entry whose
 size is nearest the view, or the first when the view has no size), a string or
 the `{ uri, width, height }` object a `require` of a packaged image becomes. A
-bare numeric asset ID is rejected with `C08_IMAGE_ASSET`, and a source with
-`headers` with `C08_IMAGE_HEADERS`, because the Poster cannot send headers.
+bare numeric asset ID draws nothing (`C08_IMAGE_ASSET` warning, as React Native
+draws nothing for an unknown asset), and a source with `headers` loads without
+them (`C08_IMAGE_HEADERS` warning), because the Poster cannot send headers.
 
 `Image.getSize`, `getSizeWithHeaders` and `prefetch` load the image through a
 Poster that is attached with zero opacity and removed afterwards, and wait for
@@ -1266,7 +1279,7 @@ What does not, or differs:
   JavaScript header (`headerShown: false` hides it). The JavaScript stack
   animates with `Animated`. Touch gesture handlers render their child and
   never fire; `ScreenStackHeaderConfig` renders nothing and the search bar
-  (`SearchBar`) throws `C09_SCREENS_SEARCH_BAR`.
+  (`SearchBar`) draws nothing (`C09_SCREENS_SEARCH_BAR` warning).
 - `react-native-gesture-handler` offers the handler components,
   `GestureDetector` and `Gesture`, the buttons, the root view, the constants,
   its drop-in `ScrollView`, `FlatList`, `Switch`, `TextInput` and Touchables
@@ -1341,8 +1354,8 @@ observed (`appState`, `colorScheme`, `reduceMotion`, `screenReader`,
 `timeZone`) with `publish`; `getSnapshot`, `subscribe` and `getColorScheme` read
 them. Nothing is inferred: a fact the host never published reads as unknown, and
 `isReduceMotionEnabled` and `isScreenReaderEnabled` reject instead of guessing.
-`announceForAccessibility` throws `C25_ANNOUNCE` when the host has no
-announcement capability. Applications normally use the React Native APIs; the
+`announceForAccessibility` speaks nothing (`C25_ANNOUNCE` warning) when the host
+has no announcement capability. Applications normally use the React Native APIs; the
 class matters to a custom launcher or a test that supplies its own facts.
 
 ## Device credential serialization
@@ -1387,8 +1400,8 @@ defensive check. Manual/opaque redirect handling remains unsupported.
 The pinned SDK port refuses error mode independently before constructing a
 native request. Its missing redirect fields cannot be enabled through a
 capability declaration. `Request` construction and cloning retain policy, and
-URL fragments are removed before dispatch. Embedded URL credentials and ambient
-credential inclusion are rejected before dispatch. Host text-HTTP conformance
+URL fragments are removed before dispatch. Embedded URL credentials are rejected before dispatch, and
+`credentials: "include"` goes out without cookies (one `C22_FETCH_COOKIES` warning). Host text-HTTP conformance
 can exercise this portable layer without changing those firmware restrictions.
 Final redirected URLs cannot be attested through the current firmware response
 interface. These limits must be resolved or explicitly satisfied by a verified
@@ -1584,8 +1597,8 @@ another role is set. `disabled` also marks the text as disabled for
 accessibility. Roku draws no focus highlight for text, so change its style from
 `onFocus`/`onBlur` or wrap it in a Pressable when it needs a visible focus
 state. Nested text has no native node of its own, so `onPress` on a `Text`
-inside another `Text` fails with an explanation; put the handler on the outer
-`Text` instead. Adding or removing both handlers replaces the native text node,
+inside another `Text` is ignored with one `C07_TEXT_PRESS` warning; put the
+handler on the outer `Text` instead. Adding or removing both handlers replaces the native text node,
 as in React Native.
 
 ### Touchables
@@ -1637,7 +1650,8 @@ for TV-scale lists but it is not lazy: change `extraData` when a mutable
 collection changes in place, and use FlatList over an array when `getItem` is
 expensive for thousands of items. `getItemLayout` receives your original `data`.
 `inverted`, `numColumns`, `stickyHeaderIndices` and `CellRendererComponent`
-are not supported (`inverted: true` throws).
+are not supported (`inverted: true` draws the rows in their normal order with
+one `C05_LIST_INVERTED` warning).
 
 ### SectionList
 
@@ -1661,7 +1675,7 @@ section. `getItemLayout(sections, index)` counts a header and a footer slot for
 every section, as upstream, whether or not they render.
 
 `stickySectionHeadersEnabled` is accepted but headers do not stick. `inverted: true`
-throws; `refreshing` and `onRefresh` are accepted and ignored; `numColumns` and
+draws the rows in their normal order with one warning; `refreshing` and `onRefresh` are accepted and ignored; `numColumns` and
 `initialScrollIndex` are not accepted.
 
 ## Windowed collections
