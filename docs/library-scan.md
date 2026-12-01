@@ -38,6 +38,10 @@ cohort once (its own store, `store-metro`, deleted at the end like the other) an
 plan on about 20 minutes and 1.5 GiB for 30 libraries. `--resume`, `--max-minutes`, `--min-free-gib`
 and `--archive` apply to both kinds of run; their records are kept apart.
 
+Several scans can share one package store: `--store=DIR` (or `RNR_SCAN_STORE`) points at it. A shared
+store is never pruned or deleted by the scan, so it keeps growing; delete it yourself when the work is
+done, and give a Metro run its own, since its tool cohort is large.
+
 `--rnr` packs that checkout, so to scan a merged integration run the scan from any checkout of this
 script against a detached worktree of it: `node scripts/library-scan.mjs --rnr=/path/to/worktree`.
 

@@ -60,6 +60,8 @@ const usage = `Usage: pnpm scan:libraries [options]
   --render-timeout=SECONDS  Time limit for each render run (default 60)
   --timeout=SECONDS  Build time limit per library (default 240, Metro 480)
   --keep             Keep each scratch consumer (default: delete after recording the result)
+  --store=DIR        Use a package store shared with other scans or checkouts (also RNR_SCAN_STORE).
+                     A shared store is never pruned or deleted by the scan; keep Metro apart
   --keep-store       Keep the package store and base install (default: prune after each library)
   --store-limit-mib=N  Start the store over when it is larger than this after a prune (default 1100)
   --report-only      Rebuild REPORT.md from an existing results.json
@@ -93,6 +95,7 @@ for (const value of args) {
       "timeout",
       "keep",
       "keep-store",
+      "store",
       "store-limit-mib",
       "report-only",
       "refresh-data",
@@ -253,7 +256,14 @@ if (flag("refresh-data")) {
 
 // ------------------------------------------------------------------- the target
 mkdirSync(work, { recursive: true });
-const store = resolve(work, metroRun ? "store-metro" : "store");
+// A store given with --store or RNR_SCAN_STORE is shared, so several scans reuse each other's
+// downloads. It is content addressed and also holds what other scans put there, so this scan
+// neither prunes nor deletes it.
+const sharedStore = option("store") ?? process.env.RNR_SCAN_STORE;
+const store = sharedStore
+  ? resolve(sharedStore)
+  : resolve(work, metroRun ? "store-metro" : "store");
+const ownStore = !sharedStore;
 const archives = resolve(work, "archives");
 mkdirSync(archives, { recursive: true });
 
@@ -451,6 +461,7 @@ function ensureBaseline() {
   for (const item of baseline.warnings ?? []) baselineWarnings.add(`${item.code}\n${item.message}`);
 }
 function pruneStore() {
+  if (!ownStore) return directorySize(store);
   run("pnpm", ["store", "prune", `--store-dir=${store}`], { cwd: keeper, timeout: 120_000 });
   const bytes = directorySize(store);
   // Prune keeps what the keeper links. If the store still grew past the limit, start over.
@@ -914,7 +925,8 @@ const comparisonLabels = compareTo && labelsFor(compareTo.meta, meta);
 const summary = writeOutputs(meta, results, comparison, comparisonLabels);
 mergeCompanion(comparison, comparisonLabels);
 if (!flag("keep-store") && (complete || stoppedFor === null))
-  for (const path of [store, keeper]) rmSync(path, { recursive: true, force: true });
+  for (const path of ownStore ? [store, keeper] : [keeper])
+    rmSync(path, { recursive: true, force: true });
 console.log(
   `\n${results.length}/${selected.length} libraries in ${(seconds / 60).toFixed(1)} min; store ${meta.disk.storeMiB} MiB (largest after a prune ${meta.disk.peakStoreMiB} MiB), largest consumer ${meta.disk.largestConsumerMiB} MiB, ${freeGiB(work).toFixed(1)} GiB free`,
 );
