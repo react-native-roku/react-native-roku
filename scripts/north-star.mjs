@@ -67,7 +67,7 @@ export function loadApps(file = join(dataDirectory, "apps.json")) {
 }
 
 /** The command that installs an app's dependencies, with every lifecycle script off. */
-export function installCommand(app) {
+export function installCommand(app, root = defaultAppsRoot()) {
   const { tool, version, args } = app.install;
   if (tool === "npm")
     return { command: "npm", args: [...args], env: { npm_config_ignore_scripts: "true" } };
@@ -77,9 +77,12 @@ export function installCommand(app) {
       args: [`yarn@${version}`, ...args],
       env: {
         COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
+        COREPACK_ENABLE_AUTO_PIN: "0",
         YARN_ENABLE_SCRIPTS: "false",
         YARN_ENABLE_TELEMETRY: "0",
-        YARN_ENABLE_IMMUTABLE_INSTALLS: "false",
+        YARN_ENABLE_IMMUTABLE_INSTALLS: "true",
+        YARN_ENABLE_GLOBAL_CACHE: "true",
+        YARN_INSTALL_STATE_PATH: join(root, "_yarn-install-state", app.id + ".gz"),
       },
     };
   throw Error(`${app.id}: unknown install tool ${tool}`);
@@ -143,7 +146,9 @@ export function fetchApp(app, root, log = console.log) {
 export function installApp(app, root, minFree, log = console.log) {
   requireDisk(minFree);
   const { checkout } = paths(app, root);
-  const plan = installCommand(app);
+  const plan = installCommand(app, root);
+  if (plan.env.YARN_INSTALL_STATE_PATH)
+    mkdirSync(dirname(plan.env.YARN_INSTALL_STATE_PATH), { recursive: true });
   log(`install ${app.id}: ${plan.command} ${plan.args.join(" ")}`);
   const result = run(plan.command, plan.args, {
     cwd: checkout,
