@@ -72,10 +72,12 @@
   siblings, and written as the nodes that came and went. Every clean subtree
   keeps its Yoga results and its plan and moves with what is around it; only
   what is new, what moved or changed size and the path above them is planned.
-  A commit that moves, hides or reorders existing elements, or whose
-  retained parts came out another size, still plans in full. A text or style
-  change that resizes or moves a container is planned the same way, as it
-  already was for a leaf.
+  A screen shown or hidden in the same commit (opening a title, going back) is
+  kept as it was while the rest plans from what changed. A commit that moves or
+  reorders existing elements, changes a `zIndex`, shows or hides a screen that
+  changed, or whose retained parts came out another size, still plans in full.
+  A text or style change that resizes or moves a container is planned the same
+  way, as it already was for a leaf.
 - A text bitmap or mask that stopped showing no longer sends `null` for its
   `uri`, `loadDisplayMode`, `maskUri`, `maskSize`, `maskOffset` or `text`,
   which the device rejects as `Transaction error TypeMismatch ... propName=uri`;
