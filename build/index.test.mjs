@@ -10,8 +10,9 @@ import {
   runtimeInputs,
 } from "./index.mjs";
 test("public adapter manifest resolves every supported integration", () => {
-  assert.equal(Object.keys(adapterModules).length, 55);
+  assert.equal(Object.keys(adapterModules).length, 56);
   for (const name of [
+    "expo-router/head",
     "expo-router/react-navigation",
     "expo-router/unstable-native-tabs",
     "react-native-keyevent",

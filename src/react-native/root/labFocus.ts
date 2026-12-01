@@ -1,6 +1,7 @@
 import type { NativePlacement } from "../nativeHostContext";
 
-export type LabFocusMode = "native" | "selected-button";
+import { activeSpatialIDs } from "./spatialActive";
+export type LabFocusMode = "native" | "selected-button" | "spatial-navigation";
 
 /** A lab build reports the RN identity and a stable selector from the committed tree. */
 export function observeLabFocus(
@@ -18,6 +19,13 @@ export function observeLabFocus(
   if (mode === "native") {
     const p = nativeFocus && placements.get(nativeFocus);
     if (p && visible(p)) active = [nativeFocus, p];
+  } else if (mode === "spatial-navigation") {
+    for (const id of activeSpatialIDs()) {
+      const p = placements.get(id);
+      if (!p || !visible(p)) continue;
+      if (active) return null;
+      active = [id, p];
+    }
   } else {
     // Spatial navigation exposes its logical focus as the selected accessible button.
     // A selected tab or two simultaneously selected roots cannot establish that focus.

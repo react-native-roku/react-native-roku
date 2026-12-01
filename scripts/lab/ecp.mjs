@@ -36,6 +36,20 @@ export function parseFocusedControl(xml) {
   return found;
 }
 
+/** Resolve the same launch-local observation on both ECP and the recording host. */
+export function labFocusSelector(mode, native, observation) {
+  const { mode: source, focus } = observation ?? {};
+  if (
+    native?.startsWith("roku-error") ||
+    source !== mode ||
+    !focus ||
+    typeof focus.selector !== "string"
+  )
+    return null;
+  if (mode === "native" && (!native || native !== focus.id)) return null;
+  return focus.selector || null;
+}
+
 /** A prebuilt channel must supply its own fresh observation, from the current launch. */
 export function createFocusReader(client, { mode, observation, launched } = {}) {
   return async () => {
@@ -48,10 +62,7 @@ export function createFocusReader(client, { mode, observation, launched } = {}) 
     );
     if (!record) return null;
     try {
-      const { mode: source, focus } = JSON.parse(record.text.split("RNR_LAB_FOCUS ").at(-1));
-      if (source !== mode || !focus || typeof focus.selector !== "string") return null;
-      if (mode === "native" && (!native || focus.id !== native)) return null;
-      return focus.selector || null;
+      return labFocusSelector(mode, native, JSON.parse(record.text.split("RNR_LAB_FOCUS ").at(-1)));
     } catch {
       return null;
     }

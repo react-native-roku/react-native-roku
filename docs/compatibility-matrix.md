@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 54
+- [Libraries](#libraries): 55
 
 ## React Native exports
 
@@ -971,6 +971,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - An event bus that never emits: this router dispatches no actions through Expo Router's bus.
 - Tests: [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
 - Partial APIs (2): `getRouteInfoFromState`, `internalNavigationEvents`
+
+### `expo-router/head` 4.0.17
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- Head ignores document title and meta elements on Roku. Its Provider preserves children.
+- Tests: [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts)
+- Partial APIs (1): `default`
 
 ### `expo-router/react-navigation` 57.0.12
 

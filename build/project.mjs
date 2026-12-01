@@ -280,8 +280,11 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "launchCompleteBeacon" must be a boolean (true or false); got ${show(value.launchCompleteBeacon)}.`,
     );
-  if (value.labFocus !== undefined && !["native", "selected-button"].includes(value.labFocus))
-    throw Error(`${path}: "labFocus" must be "native" or "selected-button".`);
+  if (
+    value.labFocus !== undefined &&
+    !["native", "selected-button", "spatial-navigation"].includes(value.labFocus)
+  )
+    throw Error(`${path}: "labFocus" must be "native", "selected-button" or "spatial-navigation".`);
   if (
     value.maxImageDimension !== undefined &&
     (!Number.isSafeInteger(value.maxImageDimension) || value.maxImageDimension < 1)
@@ -447,7 +450,7 @@ export function generateSdkEntry({
     ? `import {staticAssets} from ${JSON.stringify(staticAssetsModule)};\n`
     : "";
   const assetValidation = staticAssetsModule
-    ? 'if(staticAssets.some(asset=>!asset.uri.startsWith("pkg:/images/")))throw Error("Invalid packaged image URI");'
+    ? 'if(staticAssets.some(asset=>!asset.uri.startsWith("pkg:/images/")&&!asset.uri.startsWith("pkg:/sounds/")))throw Error("Invalid packaged asset URI");'
     : "";
   write(
     resolve(directory, "RokuAnchor.ts"),
@@ -671,7 +674,9 @@ export async function prepareRokuProject(
     };
     writeFontAssets();
   }
-  const imageAssets = images.writeSdkModule(resolve(generated, "imageAssets.ts"), usedImageSources);
+  const resources = images.writeSdkModule(resolve(generated, "imageAssets.ts"), usedImageSources, {
+    includeSounds: true,
+  });
   write(
     resolve(generated, "application.d.mts"),
     'import type {RokuHostContext,MountedRokuApplication} from "react-native-roku/host";export declare function mountApplication(context:RokuHostContext):MountedRokuApplication;\n',
@@ -744,7 +749,8 @@ export async function prepareRokuProject(
     native,
     profile: compilation.name,
     fonts: preparedFonts,
-    imageAssets: Object.fromEntries(imageAssets),
+    imageAssets: Object.fromEntries([...resources].filter(([, record]) => record.type !== "wav")),
+    soundAssets: Object.fromEntries([...resources].filter(([, record]) => record.type === "wav")),
     imageDirectory,
     warnings: [
       ...(reactWarning ? [reactWarning] : []),
@@ -881,7 +887,11 @@ export async function buildRokuPreview(
     refresh,
   });
   const { config, generated } = result;
-  for (const name of Object.keys(result.imageAssets)) {
+  const resourceNames = [
+    ...Object.keys(result.imageAssets),
+    ...Object.keys(result.soundAssets),
+  ].sort();
+  for (const name of resourceNames) {
     const target = resolve(outputDirectory, "assets", name);
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(resolve(result.imageDirectory, "assets", name), target);
@@ -917,12 +927,10 @@ export async function buildRokuPreview(
           name,
           digest(readFileSync(path)),
         ]),
-        images: Object.keys(result.imageAssets)
-          .sort()
-          .map((name) => [
-            name,
-            digest(readFileSync(resolve(result.imageDirectory, "assets", name))),
-          ]),
+        images: resourceNames.map((name) => [
+          name,
+          digest(readFileSync(resolve(result.imageDirectory, "assets", name))),
+        ]),
       }),
     );
     refresh.session.stage({

@@ -43,7 +43,7 @@ function settings(options) {
     maxImageDimension,
   };
 }
-function recordImage(generatedDirectory, record) {
+function recordAsset(generatedDirectory, record) {
   write(
     resolve(
       generatedDirectory,
@@ -52,6 +52,17 @@ function recordImage(generatedDirectory, record) {
     ),
     JSON.stringify(record) + "\n",
   );
+}
+
+/** The Roku SDK copies wave resources into pkg:/sounds by filename. Name by content
+ * so two packages can both import tap.wav with different samples. */
+function packageWave(file, root, generatedDirectory) {
+  const bytes = readFileSync(file);
+  const name = `asset-${sha(bytes).slice(0, 24)}.wav`;
+  const output = resolve(generatedDirectory, "assets", name);
+  if (!existsSync(output) || !readFileSync(output).equals(bytes)) write(output, bytes);
+  recordAsset(generatedDirectory, { name, source: slash(relative(root, file)), type: "wav" });
+  return { uri: `pkg:/sounds/${name}`, type: "wav" };
 }
 
 /** Shared raster preparation for esbuild, Metro workers and cache-hit builds. */
@@ -93,7 +104,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     // Source dimensions belong to RN layout, even when the channel stores fewer pixels.
     const output = resolve(generatedDirectory, "assets", name);
     if (!existsSync(output) || !readFileSync(output).equals(raster)) write(output, raster);
-    recordImage(generatedDirectory, { name, source, width, height });
+    recordAsset(generatedDirectory, { name, source, width, height });
     return { uri: `pkg:/images/${name}`, width, height };
   }
   async function prepareEmbeddedSource(path, original, { inline = false } = {}) {
@@ -185,7 +196,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
       "\n";
     return original.slice(0, insert) + prefix + original.slice(insert);
   }
-  function inventory(used) {
+  function resourceInventory(used) {
     const assets = new Map();
     if (!existsSync(metadataDirectory)) return assets;
     for (const name of readdirSync(metadataDirectory).sort()) {
@@ -196,11 +207,18 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
       if (!old || record.source < old.source)
         assets.set(record.name, {
           source: record.source,
-          width: record.width,
-          height: record.height,
+          ...(record.type === "wav"
+            ? { type: "wav" }
+            : { width: record.width, height: record.height }),
         });
     }
     return new Map([...assets].sort(([a], [b]) => a.localeCompare(b)));
+  }
+  function imagesOnly(resources) {
+    return new Map([...resources].filter(([, record]) => record.type !== "wav"));
+  }
+  function inventory(used) {
+    return imagesOnly(resourceInventory(used));
   }
   async function restoreMetroAssets(descriptors) {
     if (!Array.isArray(descriptors))
@@ -228,12 +246,12 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     );
     write(
       registry,
-      'export function registerAsset(data){const source=data.rokuSource;if(source&&source.font===true&&typeof source.uri==="string")return{uri:source.uri,type:source.type};if(!source||!/^pkg:\\/images\\/asset-[a-f0-9]{24}\\.(png|jpe?g)$/.test(source.uri))throw Error("Unprepared Roku raster asset");return source;}\n',
+      'export function registerAsset(data){const source=data.rokuSource;if(source&&source.font===true&&typeof source.uri==="string")return{uri:source.uri,type:source.type};if(source?.type==="wav"&&/^pkg:\\/sounds\\/asset-[a-f0-9]{24}\\.wav$/.test(source.uri))return source;if(!source||!/^pkg:\\/images\\/asset-[a-f0-9]{24}\\.(png|jpe?g)$/.test(source.uri))throw Error("Unprepared Roku raster asset");return source;}\n',
     );
     return { assetPlugins: [plugin], assetRegistryPath: registry };
   }
-  function writeSdkModule(path, used) {
-    const assets = inventory(used);
+  function writeSdkModule(path, used, { includeSounds = false } = {}) {
+    const assets = resourceInventory(used);
     write(
       path,
       [...assets.keys()]
@@ -241,12 +259,15 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
           const specifier = slash(
             relative(dirname(path), resolve(generatedDirectory, "assets", name)),
           );
-          return `import * as image${i} from ${JSON.stringify(specifier.startsWith(".") ? specifier : "./" + specifier)};`;
+          const from = JSON.stringify(specifier.startsWith(".") ? specifier : "./" + specifier);
+          return name.endsWith(".wav")
+            ? `import sound${i} from ${from};`
+            : `import * as image${i} from ${from};`;
         })
         .join("\n") +
-        `\nexport const staticAssets:readonly {readonly uri:string}[]=[${[...assets.keys()].map((_, i) => `image${i}`).join(",")}];\n`,
+        `\nexport const staticAssets:readonly {readonly uri:string}[]=[${[...assets.keys()].map((name, i) => (name.endsWith(".wav") ? `{uri:sound${i}}` : `image${i}`)).join(",")}];\n`,
     );
-    return assets;
+    return includeSounds ? assets : imagesOnly(assets);
   }
   function esbuildPlugin() {
     return {
@@ -258,6 +279,10 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
           if (args.importer.startsWith(embedded) && args.path === "react-native-roku/image")
             return { path: createRequire(resolve(root, "package.json")).resolve(args.path) };
         });
+        builder.onLoad({ filter: /\.wav$/i }, ({ path }) => ({
+          loader: "json",
+          contents: JSON.stringify(packageWave(path, root, generatedDirectory)),
+        }));
         builder.onLoad({ filter: /\.(png|jpe?g|webp)$/i }, async ({ path }) => ({
           loader: "json",
           contents: JSON.stringify(
@@ -295,6 +320,11 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
 /** Metro assetPlugin: choose the first adequate density, or the largest. */
 exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, options) {
   const normalized = settings(options);
+  if (data.type?.toLowerCase() === "wav" && data.files?.length === 1)
+    return {
+      ...data,
+      rokuSource: packageWave(data.files[0], normalized.root, normalized.generatedDirectory),
+    };
   // A font file is not packaged here: the build packages the fonts icon libraries use
   // (build/iconFonts.mjs). The module describes the file, as the esbuild loader does.
   if (/^(?:ttf|otf)$/i.test(data.type) && Array.isArray(data.files) && data.files.length)
@@ -336,7 +366,7 @@ exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, optio
   // the selected packaged raster with every physical member so SDK emission
   // filtering retains the group even when no 1x source exists.
   for (const path of data.files)
-    recordImage(normalized.generatedDirectory, {
+    recordAsset(normalized.generatedDirectory, {
       name: source.uri.split("/").at(-1),
       source: slash(relative(normalized.root, path)),
       width: source.width,

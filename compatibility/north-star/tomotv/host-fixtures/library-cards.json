@@ -1,0 +1,123 @@
+{
+  "schema": "react-native-roku-host-storage/v1",
+  "entries": [
+    {
+      "section": "secure",
+      "key": "jellyfin_server_url",
+      "value": "http://tomo-fixture.invalid"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_api_key",
+      "value": "offline-fixture"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_user_id",
+      "value": "fixture-user"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_device_id",
+      "value": "fixture-device"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_server_name",
+      "value": "Test library"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_user_name",
+      "value": "Fixture"
+    }
+  ],
+  "http": {
+    "origin": "http://tomo-fixture.invalid",
+    "routes": {
+      "/UserViews": {
+        "Items": [
+          {
+            "Id": "collection-0",
+            "Name": "Movies",
+            "Type": "CollectionFolder",
+            "CollectionType": "movies",
+            "IsFolder": true,
+            "UserData": {}
+          },
+          {
+            "Id": "collection-1",
+            "Name": "Shows",
+            "Type": "CollectionFolder",
+            "CollectionType": "tvshows",
+            "IsFolder": true,
+            "UserData": {}
+          },
+          {
+            "Id": "collection-2",
+            "Name": "Music",
+            "Type": "CollectionFolder",
+            "CollectionType": "music",
+            "IsFolder": true,
+            "UserData": {}
+          }
+        ],
+        "TotalRecordCount": 3
+      },
+      "/Items": {
+        "Items": [],
+        "TotalRecordCount": 0
+      },
+      "/Items/Latest": [],
+      "/UserItems/Resume": {
+        "Items": [],
+        "TotalRecordCount": 0
+      },
+      "/Items/collection-0": {
+        "Id": "collection-0",
+        "Name": "Movies",
+        "Type": "CollectionFolder",
+        "CollectionType": "movies",
+        "IsFolder": true,
+        "UserData": {}
+      },
+      "/DisplayPreferences/collection-0": {}
+    }
+  },
+  "journeys": {
+    "catalog-folder": {
+      "description": "Traverse the two library cards, open the selected folder, then return to the same card.",
+      "start": {
+        "pattern": "."
+      },
+      "steps": [
+        {
+          "wait": 1200,
+          "expect": ":rp4:"
+        },
+        {
+          "key": "Right",
+          "from": ":rp4:",
+          "expect": ":rp5:"
+        },
+        {
+          "key": "Left",
+          "from": ":rp5:",
+          "expect": ":rp4:"
+        },
+        {
+          "key": "Select",
+          "from": ":rp4:",
+          "expect": ":rp9:",
+          "timeoutMs": 3000
+        },
+        {
+          "key": "Back",
+          "expect": ":rp4:",
+          "timeoutMs": 4000,
+          "from": ":rp9:"
+        }
+      ]
+    }
+  }
+}

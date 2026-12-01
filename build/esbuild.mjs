@@ -1,5 +1,6 @@
 import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
 import { appModules } from "./appModules.mjs";
+import { hasSpatialLab, spatialLabEntry } from "./labSpatialNavigation.mjs";
 import { appPlatformFileOrder, resolveRokuRelative } from "./resolution.mjs";
 import {
   appFallbackPlatforms,
@@ -59,6 +60,7 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
   const ownModules = appModules(root);
   const fileOrder = appPlatformFileOrder(root);
   const videoEntry = installedVideoEntry(root);
+  const spatialLab = hasSpatialLab(root);
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
   return {
@@ -233,6 +235,16 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           return { path: videoEntry };
         const sdk = storeAndCrashEntry(args.path, args.importer, root);
         if (sdk) return { path: sdk };
+        if (spatialLab && args.path === "react-tv-space-navigation") {
+          const actual = await builder.resolve(args.path, {
+            resolveDir: args.resolveDir,
+            kind: args.kind,
+            importer: args.importer,
+            pluginData: builtinResolution,
+          });
+          if (actual.errors.length || !actual.path) return actual;
+          return { path: spatialLabEntry(root, actual.path) };
+        }
         const adapter = resolveAdapter(args.path);
         if (adapter) return { path: adapter };
         // An Expo Router app's own files get the router's navigation hooks.

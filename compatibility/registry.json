@@ -13454,6 +13454,22 @@
         }
       }
     },
+    "expo-router/head": {
+      "adapter": "react-native-roku/expo-router-head",
+      "source": "src/navigation/expoRouterHead.ts",
+      "version": "4.0.17",
+      "limitations": "Head ignores document title and meta elements on Roku. Its Provider preserves children.",
+      "contracts": ["expo-router-subpaths-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": ["Provider"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
     "expo-router/react-navigation": {
       "adapter": "react-native-roku/expo-router-react-navigation",
       "source": "src/navigation/expoRouterReactNavigation.ts",

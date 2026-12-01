@@ -29,3 +29,34 @@ with `labFocus` enabled in its Roku config. When the card data is dynamic,
 `{"relative":"changed"}` after a direction requires a different focused control.
 `{"relative":"start"}` requires returning to the control observed at the start
 of this iteration. A Select precondition always requires an explicit name.
+
+Run `pnpm north-star journey --app=<id>` after the production build to replay the
+registered keys on its recording host. A fresh mount receives the configured
+viewport, packaged font faces and remote key events. The result lists the
+starting and observed selector for each step. A failed starting condition stops
+the journey before any key is sent. The host uses approximate font metrics, an
+offline transport and empty persistent storage, which can leave a server-backed
+app on its setup screen.
+
+Set `labFocus` in the app's Roku config to observe semantic selectors. The
+`native` mode matches the committed control with the native focus report.
+`selected-button` reads the single visibly selected accessible button.
+`spatial-navigation` observes the focus and active-root state delivered by
+react-tv-space-navigation to its public focusable view. Use the last mode when
+inactive roots keep their own selected item. Omitting the setting preserves
+the default native-ID device reader.
+
+For a journey that needs previously cached data, add a host storage fixture in
+`<id>/host-fixtures/<name>.json` and pass `--host-fixture=<name>` to a single
+app's `render` or `journey` command. The output names the fixture. The default
+starts with empty storage. A fixture lists the device-service section and key
+for each stored value. Use `value` for a raw string or `json` for serialized
+application data. Inside JSON, `{"$mountTimeMs":true}` records the mount time
+for a freshness timestamp. The fixture applies only to that host process.
+
+Use `--journey=<name>` with a single app to replay a named journey. Repeat the
+option to select several. For TomoTV's first launch, run
+`pnpm north-star journey --app=tomotv --journey=welcome-add-account`.
+Its Home journeys require a separately authenticated demo profile.
+
+The recording host can serve a fixture's `http.origin` and `http.routes` as JSON responses to GET requests. Other routes, origins and methods fail locally. A fixture can also define journeys specific to its initial state. Run TomoTV's library navigation with three local catalog folders using `pnpm north-star journey --app=tomotv --host-fixture=library-cards --journey=catalog-folder`. The production app runs unchanged, uses its normal Jellyfin requests, opens the first folder and returns to the same library card.

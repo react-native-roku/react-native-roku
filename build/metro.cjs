@@ -3,6 +3,7 @@ const { createRequire } = require("node:module");
 const { dirname, resolve } = require("node:path");
 const { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } = require("./index.mjs");
 const { resolvePrivateImport } = require("./privateImports.mjs");
+const { hasSpatialLab, spatialLabEntry } = require("./labSpatialNavigation.mjs");
 const { appPlatformFileOrder, resolveRokuRelative } = require("./resolution.mjs");
 const { nativewindLeaf } = require("./nativewind.mjs");
 const { reactNavigationLeaf } = require("./reactNavigation.mjs");
@@ -32,6 +33,7 @@ exports.withRoku = function withRoku(
   const ownModules = appModules(root);
   const fileOrder = appPlatformFileOrder(root);
   const videoEntry = installedVideoEntry(root);
+  const spatialLab = hasSpatialLab(root);
   const previous = config.resolver?.resolveRequest;
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
@@ -62,6 +64,12 @@ exports.withRoku = function withRoku(
             return { type: "sourceFile", filePath: videoEntry };
           const sdk = storeAndCrashEntry(name, context.originModulePath, root);
           if (sdk) return { type: "sourceFile", filePath: sdk };
+          if (spatialLab && name === "react-tv-space-navigation") {
+            const actual = resolveFor(context, name, platform);
+            return actual.type === "sourceFile"
+              ? { type: "sourceFile", filePath: spatialLabEntry(root, actual.filePath) }
+              : actual;
+          }
           const adapter = resolveAdapter(name);
           if (adapter) return { type: "sourceFile", filePath: adapter };
           if (

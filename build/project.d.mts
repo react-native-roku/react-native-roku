@@ -39,7 +39,7 @@ export interface RokuProjectConfig {
    */
   focusEngine?: boolean;
   /** Publish focus selectors for lab journeys, using native focus or a single selected button. */
-  labFocus?: "native" | "selected-button";
+  labFocus?: "native" | "selected-button" | "spatial-navigation";
   /** Named performance experiments available in this runtime. */
   experiments?: readonly string[];
   /** Emit renderer category timings to the console. */
@@ -130,6 +130,7 @@ export declare function prepareRokuProject(
   profile: RokuBuildProfile;
   fonts: ReturnType<typeof import("./fontVariants.mjs").prepareRokuFontAssets>;
   imageAssets: Record<string, import("./assets.cjs").RokuImageAssetRecord>;
+  soundAssets: Record<string, { source: string; type: "wav" }>;
   imageDirectory: string;
   refreshGraph?: import("./metroRefresh.mjs").RokuMetroRefreshGraph;
   native: { anchor: string; scene: string; entry: string; mainSource: string };

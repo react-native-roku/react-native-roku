@@ -7,6 +7,7 @@ import { rokuPlugin } from "./esbuild.mjs";
 // Apps import these subpaths of adapted packages. Each has its own adapter, so
 // the "adapter covers only the package itself" error does not apply.
 const subpaths = {
+  "expo-router/head": "expoRouterHead.ts",
   "expo-router/react-navigation": "expoRouterReactNavigation.ts",
   "expo-router/unstable-native-tabs": "expoRouterNativeTabs.ts",
   "react-native-keyevent": "keyEvent.ts",
@@ -25,11 +26,12 @@ test("an app that imports those subpaths builds", async () => {
   const result = await build({
     stdin: {
       contents: [
+        'import Head from "expo-router/head";',
         'import { useRoute, useTheme } from "expo-router/react-navigation";',
         'import { NativeTabs } from "expo-router/unstable-native-tabs";',
         'import KeyEvent from "react-native-keyevent";',
         'import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";',
-        "export default [useRoute, useTheme, NativeTabs, KeyEvent, Swipeable];",
+        "export default [Head, useRoute, useTheme, NativeTabs, KeyEvent, Swipeable];",
       ].join("\n"),
       resolveDir: packageRoot,
     },

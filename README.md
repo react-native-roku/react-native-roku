@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 54 libraries verified on a Roku Ultra (Roku OS 16). Library status: 40 work with limits, 13 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 55 libraries verified on a Roku Ultra (Roku OS 16). Library status: 41 work with limits, 13 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -48,7 +48,7 @@ unclassified ░░░░░░░░░░░░░░░░░░░░    0  
 
 Members (the methods and values of APIs such as `Platform` or `Animated`): 426 of 426 classified.
 
-**Libraries: 54** (26 verified on a Roku, 28 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+**Libraries: 55** (26 verified on a Roku, 29 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
 | Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -74,6 +74,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 426 o
 | `expo-router`                                             | 57.0.12 | works, with limits | 2 supported, 30 partial                          | pending (host tests only)                                                                                                            |
 | `expo-router/build/global-state/getRouteInfoFromState`    | 57.0.12 | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-router/build/global-state/internalNavigationEvents` | 57.0.12 | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
+| `expo-router/head`                                        | 4.0.17  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-router/react-navigation`                            | 57.0.12 | works, with limits | 29 partial                                       | pending (host tests only)                                                                                                            |
 | `expo-router/unstable-native-tabs`                        | 57.0.12 | works, with limits | 6 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-secure-store`                                       | 57.0.4  | works, with limits | 4 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |

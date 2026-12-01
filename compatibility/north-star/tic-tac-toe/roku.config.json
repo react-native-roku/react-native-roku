@@ -2,5 +2,12 @@
   "name": "TicTacToe",
   "displayName": "Tic Tac Toe",
   "entry": "expo-router/entry",
-  "labFocus": "native"
+  "labFocus": "native",
+  "fonts": {
+    "assets": {
+      "SpaceMono": "./assets/fonts/SpaceMono-Regular.ttf",
+      "FeatherBold": "./assets/fonts/Feather-Bold.ttf",
+      "DinNextRounded": "./assets/fonts/DIN-Next-Rounded.ttf"
+    }
+  }
 }

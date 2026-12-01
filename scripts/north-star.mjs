@@ -7,6 +7,7 @@
 //   pnpm north-star overlay [--app=ID]   put this checkout's packed react-native-roku in its node_modules
 //   pnpm north-star build   [--app=ID]   build the Roku channel and record the result
 //   pnpm north-star render  [--app=ID]   mount the production bundle on RecordingSceneGraph
+//   pnpm north-star journey [--app=ID]   replay focus-checked journeys on the installed production bundle
 //   pnpm north-star all     [--app=ID]   fetch, install, overlay, build and render
 //
 // Downloaded code is untrusted. Run builds and renders under OS network isolation.
@@ -15,6 +16,7 @@
 // Options: --probe=ttf-empty,js-jsx (overlay: apply known workarounds to the overlay's copy,
 // see `probes`), --root=DIR (default: .local/north-star-apps of the main checkout), --min-free-gib=N (default 29).
 import { execFileSync, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -25,7 +27,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -131,7 +133,8 @@ export function fetchApp(app, root, log = console.log) {
     .filter(
       (line) =>
         line &&
-        !/ roku\.config\.json$/.test(line) &&
+        line !==
+          `?? ${relative(checkout, join(paths(app, root).appDirectory, "roku.config.json"))}` &&
         !/^\?\? (?:.*\/)?(?:node_modules|\.roku|dist)\/?$/.test(line),
     );
   return { head, modified: dirty };
@@ -316,6 +319,7 @@ export async function main(argv = process.argv.slice(2)) {
     overlay: ["overlay"],
     build: ["build"],
     render: ["render"],
+    journey: ["journey"],
     all: ["fetch", "install", "overlay", "build", "render"],
   };
   if (!steps[step]) {
@@ -328,6 +332,22 @@ export async function main(argv = process.argv.slice(2)) {
     );
     return step === "help" ? 0 : 2;
   }
+  const journeyNames = argv
+    .filter((arg) => arg.startsWith("--journey="))
+    .map((arg) => arg.slice("--journey=".length));
+  if (
+    journeyNames.length &&
+    (step !== "journey" || !option("app", argv) || journeyNames.some((name) => !name))
+  )
+    throw Error("--journey needs one app and a named host journey");
+  const hostFixture = option("host-fixture", argv);
+  if (
+    hostFixture !== undefined &&
+    (!/^[a-z0-9-]+$/.test(hostFixture) ||
+      !["render", "journey"].includes(step) ||
+      !option("app", argv))
+  )
+    throw Error("--host-fixture needs one app, a render or journey, and a fixture name");
   const root = resolve(option("root", argv) ?? defaultAppsRoot());
   const minFree = Number(option("min-free-gib", argv) ?? 29);
   const only = option("app", argv);
@@ -344,20 +364,69 @@ export async function main(argv = process.argv.slice(2)) {
           overlayRnr(app, root, (archive ??= packRnr(repositoryRoot, root)));
           applyProbes(app, root, (option("probe", argv) ?? "").split(",").filter(Boolean));
         }
-        if (name === "render") {
+        if (name === "render" || name === "journey") {
           const { buildRenderHarness, renderApplication } = await import("./hostRender.mjs");
           const { appDirectory } = paths(app, root);
           const application = join(appDirectory, ".roku/src/generated/application.mjs");
           if (!existsSync(application))
             throw Error("No production bundle to render; build the app first");
-          const harness = join(appDirectory, ".roku/north-star-host.mjs");
-          await buildRenderHarness(appDirectory, harness);
-          const result = renderApplication(appDirectory, { application, harness }, [
-            appDirectory,
-            root,
-          ]);
-          console.log(JSON.stringify({ app: app.id, commit: app.commit, render: result }));
-          if (result.status !== "ok" || result.rejections > 0) failed++;
+          const harness = join(appDirectory, ".roku", `north-star-host-${randomUUID()}.mjs`);
+          const { readRokuConfig } = await import("../build/project.mjs");
+          const config = readRokuConfig(appDirectory);
+          const hostStorage = hostFixture
+            ? JSON.parse(
+                readFileSync(
+                  join(dataDirectory, app.id, "host-fixtures", hostFixture + ".json"),
+                  "utf8",
+                ),
+              )
+            : undefined;
+          const journeys =
+            name === "journey"
+              ? JSON.parse(readFileSync(join(dataDirectory, app.id, "journeys.json"), "utf8"))
+              : undefined;
+          if (journeys && hostStorage?.journeys) {
+            for (const [id, definition] of Object.entries(hostStorage.journeys)) {
+              if (Object.hasOwn(journeys.journeys, id))
+                throw Error(`Duplicate host fixture journey: ${id}`);
+              journeys.journeys[id] = definition;
+            }
+          }
+          let result;
+          try {
+            await buildRenderHarness(appDirectory, harness, {
+              config: {
+                ...(journeyNames.length ? { journeyNames } : {}),
+                ...(hostStorage ? { hostStorage } : {}),
+                viewport: config.viewport,
+                fonts: config.fonts,
+                labFocus: config.labFocus,
+                focusEngine: config.focusEngine,
+              },
+              journeys,
+            });
+            result = renderApplication(appDirectory, { application, harness }, [
+              appDirectory,
+              root,
+            ]);
+          } finally {
+            rmSync(harness, { force: true });
+          }
+          console.log(
+            JSON.stringify({
+              app: app.id,
+              commit: app.commit,
+              ...(hostFixture ? { hostFixture } : {}),
+              render: result,
+            }),
+          );
+          if (
+            result.status !== "ok" ||
+            result.rejections > 0 ||
+            (journeys &&
+              (!result.journeys?.length || result.journeys.some((j) => j.status !== "passed")))
+          )
+            failed++;
         }
         if (name === "build") {
           const result = buildApp(app, root);

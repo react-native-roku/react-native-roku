@@ -12,6 +12,10 @@
 import { RecordingSceneGraph } from "react-native-roku/testing";
 import { NativeSystemState } from "react-native-roku/system";
 
+const scenario =
+  typeof createNorthStarScenario === "undefined"
+    ? undefined
+    : createNorthStarScenario(__NORTH_STAR_CONFIG__, __NORTH_STAR_JOURNEYS__);
 const MARKER = "@@LIBRARY_SCAN_RENDER@@";
 const argument = (name) =>
   process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -41,7 +45,8 @@ const keep = (error, kind) => {
   });
 };
 for (const name of ["log", "info", "debug"])
-  console[name] = () => {
+  console[name] = (...values) => {
+    scenario?.log(...values);
     consoleCounts.log += 1;
   };
 console.warn = (...values) => {
@@ -96,7 +101,7 @@ const fakeTextRaster = {
   },
   dispose() {},
 };
-const sections = new Map();
+const sections = scenario?.storage ?? new Map();
 const section = (name) => {
   let values = sections.get(name);
   if (!values) sections.set(name, (values = new Map()));
@@ -129,7 +134,7 @@ const report = { status: "throws", nodes: 0, appText: false };
 let scene;
 try {
   if (!application) throw Error("no --application");
-  scene = new RecordingSceneGraph();
+  scene = scenario?.scene ?? new RecordingSceneGraph();
   const { mountApplication } = await import(application);
   const mounted = mountApplication({
     scene,
@@ -139,6 +144,7 @@ try {
     services: fakeServices,
     text: {
       prepare() {},
+      ...(scenario ? { fontAsset: scenario.fontAsset } : {}),
       metrics: () => ({ lineHeight: 24, width: (value) => String(value).length * 10 }),
     },
     // No network: a library that fetches while loading gets a failed request, as offline.
@@ -146,6 +152,7 @@ try {
       throw new TypeError("network unavailable in the scan");
     },
     requestExit() {},
+    ...scenario?.options,
     onError(error, kind) {
       if (kind === "uncaught") keep(error, "render");
       else consoleCounts.caught = (consoleCounts.caught ?? 0) + 1;
@@ -170,6 +177,13 @@ try {
     keep(Error("the app committed no native node"), "empty");
     report.status = "throws";
   }
+  try {
+    if (scenario && report.status === "ok") report.journeys = await scenario.run(mounted);
+  } catch (error) {
+    keep(error, "journey");
+    report.status = "throws";
+  }
+  if (errors.length && report.status === "ok") report.status = "throws";
   try {
     await mounted.dispose();
   } catch {}
