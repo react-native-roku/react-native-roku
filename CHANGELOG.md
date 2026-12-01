@@ -29,6 +29,33 @@ deprecated once this one is published. See [versioning](docs/versioning.md).
 Everything since 1.0.0-rc.5 is below. No device run was made for this version
 unless a line says so.
 
+### Fixed by the library scan's render step
+
+- `expo-linking` has `createURL`, `parse` and the rest of its functions, and
+  `expo-crypto` has `getRandomValues`, `digest` and `digestStringAsync` (SHA-1 and
+  SHA-256; another algorithm rejects), so `expo-auth-session` renders.
+- A derived value that builds a fresh object each render no longer loops:
+  `react-native-reanimated-carousel` hit React error 185.
+- Reanimated: `Animated.addWhitelistedUIProps`, the layout animation builders
+  (`FadeIn`, `SlideInLeft`, `LinearTransition`, `Keyframe`, and so on, as
+  no-ops), `Animated.FlatList`, and a `useEvent` handler that
+  `react-native-keyboard-controller` can register. `Animated.FlatList` and
+  `Animated.SectionList` also exist on React Native's `Animated`, which
+  `react-native-tab-view` needs.
+- Native module stand-ins answer what `@react-native-clipboard/clipboard` and
+  `react-native-bootsplash` await; `NativeEventEmitter` has `listenerCount` and
+  `removeAllListeners`.
+- `usePressability` returns handlers instead of throwing (tamagui).
+- `ViewPropTypes` and the other prop type objects removed in React Native 0.68
+  are exported, with validators that accept every value.
+- A `react-native-nitro-modules` adapter: `createHybridObject` gives a stand-in,
+  and a method called on a cryptographic object throws instead of returning a
+  made-up result.
+- A `react-native-svg/css` adapter (`SvgXml`, `SvgUri`, `LocalSvg` and the rest
+  draw an empty view).
+- A negative `gap` is treated as 0, and a text raster over 2048 px is drawn from
+  a smaller bitmap, each with one development warning instead of throwing.
+
 ### Added
 
 - Reanimated and worklets cover more of what other libraries import: `withSpring`,
