@@ -1,8 +1,5 @@
 sub init()
-    m.store = m.top.findNode("store")
-    m.store.observeField("catalog", "catalogResult")
-    m.store.observeField("purchases", "purchasesResult")
-    m.store.observeField("orderStatus", "orderResult")
+    m.top.functionName = "submit"
 end sub
 
 sub refuse(reason as string)
@@ -13,7 +10,11 @@ end sub
 ' Never change fakeServer and never dispatch a command to a production store.
 sub submit()
     req = parseJson(m.top.request)
-    if req = invalid then return
+    if type(req) <> "roAssociativeArray"
+        refuse("Invalid ChannelStore test request")
+        return
+    end if
+    m.store = m.top.findNode("store")
     if m.store.fakeServer <> true
         refuse("Roku ChannelStore fake server is disabled")
         return
@@ -26,7 +27,7 @@ sub submit()
         end if
     end for
     cfg = parseJson(readAsciiFile("pkg:/csfake/rnr-test-store.json"))
-    if cfg = invalid
+    if type(cfg) <> "roAssociativeArray"
         refuse("Invalid Roku ChannelStore test manifest")
         return
     end if
@@ -36,6 +37,20 @@ sub submit()
     end if
     m.products = cfg.products
     m.operation = req.op
+    resultFields = {catalog: "catalog", restore: "purchases", purchase: "orderStatus"}
+    port = createObject("roMessagePort")
+    if GetInterface(req.op, "ifString") = invalid
+        refuse("Missing ChannelStore test operation")
+        return
+    end if
+    if not resultFields.doesExist(req.op)
+        refuse("Unknown ChannelStore test operation")
+        return
+    end if
+    if not m.store.observeField(resultFields[req.op], port)
+        refuse("Cannot observe ChannelStore test result")
+        return
+    end if
     if req.op = "catalog"
         m.store.command = "getCatalog"
     else if req.op = "restore"
@@ -59,19 +74,10 @@ sub submit()
             return
         end if
         m.store.command = "doOrder"
-    else
-        refuse("Unknown ChannelStore test operation")
     end if
-end sub
-
-sub catalogResult()
-    if m.operation = "catalog" then emitResult(m.store.catalog)
-end sub
-sub purchasesResult()
-    if m.operation = "restore" then emitResult(m.store.purchases)
-end sub
-sub orderResult()
-    if m.operation = "purchase" then emitResult(m.store.orderStatus)
+    ' The host stops this per-request Task on disposal or request timeout.
+    event = wait(0, port)
+    emitResult(event.getData())
 end sub
 
 sub emitResult(result as dynamic)
