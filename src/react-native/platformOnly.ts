@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from "react";
+import { createElement, useMemo, useRef, type ReactNode } from "react";
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { ActivityIndicator } from "./activityIndicator";
@@ -352,9 +352,74 @@ export function DynamicColorIOS(tuple?: { light: unknown; dark: unknown }): unkn
   return tuple?.light;
 }
 
-/** The internal hook behind Pressable. A hook that returned no handlers would leave the caller unpressable, so it throws. */
-export const usePressability: Failing = (): never =>
-  unavailable("usePressability", "It is internal to React Native; use Pressable.");
+/** What React Native's internal pressability hook takes. */
+export interface PressabilityConfig {
+  disabled?: boolean | null;
+  onBlur?: ((event: unknown) => void) | null;
+  onFocus?: ((event: unknown) => void) | null;
+  onLongPress?: ((event: unknown) => void) | null;
+  onPress?: ((event: unknown) => void) | null;
+  onPressIn?: ((event: unknown) => void) | null;
+  onPressOut?: ((event: unknown) => void) | null;
+  [key: string]: unknown;
+}
+export interface PressabilityEventHandlers {
+  onBlur: (event: unknown) => void;
+  onFocus: (event: unknown) => void;
+  onClick: (event: unknown) => void;
+  onResponderGrant: (event: unknown) => boolean | void;
+  onResponderMove: (event: unknown) => void;
+  onResponderRelease: (event: unknown) => void;
+  onResponderTerminate: (event: unknown) => void;
+  onResponderTerminationRequest: () => boolean;
+  onStartShouldSetResponder: () => boolean;
+}
+
+/**
+ * The internal hook behind Pressable (tamagui calls it). Its handlers call the
+ * config's callbacks (`onFocus`, `onBlur`, `onPressIn`, `onPress`, `onPressOut`)
+ * when they are called, but a Roku View is never sent touches or clicks, so on
+ * its own the hook leaves a View unpressable. Say so once and point to Pressable,
+ * which Roku does activate with the remote's select key.
+ */
+export function usePressability(config?: PressabilityConfig | null): PressabilityEventHandlers {
+  notOnRoku(
+    "usePressability",
+    "It is internal to React Native: its handlers call the press callbacks, but a View is not pressed on Roku. Use Pressable.",
+  );
+  const latest = useRef(config);
+  latest.current = config;
+  return useMemo(() => {
+    const call =
+      (name: "onBlur" | "onFocus" | "onPressIn" | "onPress" | "onPressOut" | "onLongPress") =>
+      (event: unknown) => {
+        const current = latest.current;
+        if (current && !(name !== "onBlur" && name !== "onFocus" && current.disabled))
+          current[name]?.(event);
+      };
+    const press = call("onPress");
+    return {
+      onBlur: call("onBlur"),
+      onFocus: call("onFocus"),
+      onClick: (event) => {
+        call("onPressIn")(event);
+        press(event);
+        call("onPressOut")(event);
+      },
+      onResponderGrant: (event) => {
+        call("onPressIn")(event);
+      },
+      onResponderMove: () => {},
+      onResponderRelease: (event) => {
+        press(event);
+        call("onPressOut")(event);
+      },
+      onResponderTerminate: call("onPressOut"),
+      onResponderTerminationRequest: () => true,
+      onStartShouldSetResponder: () => !latest.current?.disabled,
+    };
+  }, []);
+}
 
 /** `unstable_NativeView` and `unstable_NativeText` are React Native's own host components, which View and Text wrap. */
 export const unstable_NativeView = View;

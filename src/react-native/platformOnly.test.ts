@@ -182,9 +182,42 @@ describe("modules answer as React Native does on a platform without them", () =>
     expect([array.size, array.at(1)]).toEqual([2, 5]);
   });
 
+  it("usePressability gives handlers that call the config's callbacks, and warns once that a View is not pressed", async () => {
+    const calls: string[] = [];
+    let handlers: Record<string, (event?: unknown) => unknown> | undefined;
+    let disabled = false;
+    function Consumer() {
+      handlers = R.usePressability({
+        disabled,
+        onFocus: () => calls.push("focus"),
+        onBlur: () => calls.push("blur"),
+        onPressIn: () => calls.push("in"),
+        onPress: () => calls.push("press"),
+        onPressOut: () => calls.push("out"),
+      });
+      return createElement(View, handlers as never);
+    }
+    const nodes = await rendered(createElement(Consumer));
+    expect(nodes.length).toBeGreaterThan(0);
+    handlers!.onFocus!();
+    handlers!.onClick!({});
+    handlers!.onResponderGrant!({});
+    handlers!.onResponderRelease!({});
+    handlers!.onBlur!();
+    expect(calls).toEqual(["focus", "in", "press", "out", "in", "press", "out", "blur"]);
+    expect(handlers!.onStartShouldSetResponder!()).toBe(true);
+    disabled = true;
+    calls.length = 0;
+    await rendered(createElement(Consumer));
+    handlers!.onClick!({});
+    expect(calls).toEqual([]);
+    expect(handlers!.onStartShouldSetResponder!()).toBe(false);
+    expect(R.usePressability).toBeTypeOf("function");
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+  });
+
   it("only APIs whose made-up answer would be wrong still throw", () => {
     failsWith("C32_PLATFORM_API", () => R.Networking.sendRequest(), "Networking.sendRequest");
-    failsWith("C32_PLATFORM_API", () => R.usePressability(), "Pressable");
     failsWith("C32_PLATFORM_API", () => R.unstable_createVirtualCollectionView(), "FlatList");
     failsWith("C32_PLATFORM_API", () => R.unstable_VirtualColumnGenerator.next(), "FlatList");
   });

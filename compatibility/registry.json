@@ -2544,8 +2544,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported",
-          "limitations": "Throws C32_PLATFORM_API: Internal to React Native; use Pressable. Importing it works; using it throws because a made-up answer would make the app act wrongly."
+          "status": "partial",
+          "limitations": "Gives handlers that call the config's press callbacks, with one C32_PLATFORM_API warning. A Roku View is never pressed, so use Pressable."
         },
         "useTVEventHandler": {
           "members": [],

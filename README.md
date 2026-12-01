@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 82 partial, 15 no-op, 3 throw a clear error), 26 of 47 libraries verified on a Roku Ultra (Roku OS 16). Library status: 33 work with limits, 13 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 47 libraries verified on a Roku Ultra (Roku OS 16). Library status: 33 work with limits, 13 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -33,9 +33,9 @@ Generated from [`compatibility/registry.json`](compatibility/registry.json) and 
 
 ```text
 supported    █░░░░░░░░░░░░░░░░░░░    4
-partial      ████████████████░░░░   82  works, with limits
+partial      ████████████████░░░░   83  works, with limits
 no-op        ███░░░░░░░░░░░░░░░░░   15  accepted and ignored
-unsupported  █░░░░░░░░░░░░░░░░░░░    3  throws a clear error when used
+unsupported  █░░░░░░░░░░░░░░░░░░░    2  throws a clear error when used
 unclassified ░░░░░░░░░░░░░░░░░░░░    0
 ```
 
@@ -52,7 +52,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 278 o
 
 | Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `react-native` (core)                                     | 0.86.2  | partly unavailable | 4 supported, 82 partial, 15 no-op, 3 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
+| `react-native` (core)                                     | 0.86.2  | partly unavailable | 4 supported, 83 partial, 15 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
 | `@d11/react-native-fast-image`                            | 8.13.0  | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-async-storage/async-storage`               | 2.2.0   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-community/netinfo`                         | 12.0.1  | works, with limits | 3 supported, 6 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
@@ -62,13 +62,13 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 278 o
 | `expo-application`                                        | 58.1.2  | partly unavailable | 1 supported, 5 partial, 5 unsupported            | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-asset`                                              | 57.0.10 | works, with limits | 2 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-constants`                                          | 57.0.20 | works, with limits | 3 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
-| `expo-crypto`                                             | 57.0.3  | works, with limits | 3 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-crypto`                                             | 57.0.3  | works, with limits | 8 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-device`                                             | 58.0.5  | partly unavailable | 1 supported, 16 partial, 9 unsupported           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-font`                                               | 57.0.1  | partly unavailable | 4 supported, 4 partial, 1 unsupported            | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-image`                                              | 57.0.2  | works, with limits | 3 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-keep-awake`                                         | 57.0.1  | works, with limits | 2 supported, 6 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-linear-gradient`                                    | 57.0.1  | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
-| `expo-linking`                                            | 57.0.5  | works, with limits | 5 partial                                        | pending (host tests only)                                                                                                            |
+| `expo-linking`                                            | 57.0.5  | works, with limits | 18 partial                                       | pending (host tests only)                                                                                                            |
 | `expo-localization`                                       | 58.0.5  | works, with limits | 2 supported, 4 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-modules-core`                                       | 58.2.0  | works, with limits | 24 partial                                       | pending (host tests only)                                                                                                            |
 | `expo-router`                                             | 57.0.12 | works, with limits | 2 supported, 18 partial                          | pending (host tests only)                                                                                                            |
@@ -91,7 +91,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 278 o
 | `react-native-maps`                                       | 1.29.11 | partly unavailable | 3 supported, 1 partial, 27 unsupported           | pending (host tests only)                                                                                                            |
 | `react-native-mmkv`                                       | 4.3.2   | works, with limits | 13 partial                                       | pending (host tests only)                                                                                                            |
 | `react-native-pager-view`                                 | 10.0.3  | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
-| `react-native-reanimated`                                 | 4.5.3   | works, with limits | 54 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-reanimated`                                 | 4.5.3   | works, with limits | 145 partial                                      | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-safe-area-context`                          | 5.8.1   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-screens`                                    | 4.30.1  | partly unavailable | 25 partial, 1 unsupported                        | pending (host tests only)                                                                                                            |
 | `react-native-share`                                      | 12.3.1  | partly unavailable | 2 supported, 1 partial, 4 unsupported            | pending (host tests only)                                                                                                            |

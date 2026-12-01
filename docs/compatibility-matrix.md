@@ -14,12 +14,12 @@ A library's status is read from the mix of its APIs: **works** when every API is
 
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
-- [React Native exports](#react-native-exports): 104 (4 supported, 82 partial, 15 no-op, 3 unsupported)
+- [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
 - [Libraries](#libraries): 47
 
 ## React Native exports
 
-Core status: **partly unavailable** (4 supported, 82 partial, 15 no-op, 3 unsupported).
+Core status: **partly unavailable** (4 supported, 83 partial, 15 no-op, 2 unsupported).
 
 General limits of the React Native adapter: React Native host subset; native focus/metrics/services require device qualification. AppRegistry registration only.
 
@@ -767,9 +767,8 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `usePressability`
 
-- Status: **unsupported: throws when used** (hook)
-- Fails with `C32_PLATFORM_API`.
-- Use instead: Use Pressable.
+- Status: **partial: works with limits** (hook)
+- Gives handlers that call the config's onFocus, onBlur, onPressIn, onPress and onPressOut, with one C32_PLATFORM_API warning. A Roku View is never sent touches or clicks, so a View that spreads them is not pressable; use Pressable.
 - Tests: [platformOnly.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformOnly.test.ts)
 
 ### `useTVEventHandler`
@@ -865,11 +864,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-crypto` 57.0.3
 
-- Status: **works, with limits** (3 partial)
+- Status: **works, with limits** (8 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
-- Tests: [webRuntime.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/webRuntime.test.ts)
-- Partial APIs (3): `getRandomBytes`, `getRandomBytesAsync`, `randomUUID`
+- Tests: [webRuntime.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/webRuntime.test.ts), [cryptoDigest.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/cryptoDigest.test.ts)
+- Partial APIs (8): `CryptoDigestAlgorithm`, `CryptoEncoding`, `digest`, `digestStringAsync`, `getRandomBytes`, `getRandomBytesAsync`, `getRandomValues`, `randomUUID`
 
 ### `expo-device` 58.0.5
 
@@ -918,11 +917,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-linking` 57.0.5
 
-- Status: **works, with limits** (5 partial)
+- Status: **works, with limits** (18 partial)
 - On a Roku: pending; host tests only.
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
-- Tests: [webRuntime.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/webRuntime.test.ts)
-- Partial APIs (5): `canOpenURL`, `getInitialURL`, `openURL`, `useLinkingURL`, `useURL`
+- Tests: [webRuntime.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/webRuntime.test.ts), [expoLinking.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoLinking.test.ts)
+- Partial APIs (18): `addEventListener`, `canOpenURL`, `clearInitialURL`, `collectManifestSchemes`, `createURL`, `getInitialURL`, `getLinkingURL`, `hasConstantsManifest`, `hasCustomScheme`, `openSettings`, `openURL`, `parse`, `parseInitialURLAsync`, `resolveScheme`, `sendIntent`, `unwrapDevLaunchURL`, `useLinkingURL`, `useURL`
 
 ### `expo-localization` 58.0.5
 
@@ -1135,11 +1134,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `react-native-reanimated` 4.5.3
 
-- Status: **works, with limits** (54 partial)
+- Status: **works, with limits** (145 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - JavaScript-host animation subset; no native UI worklet thread.
 - Tests: [animation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/animation.test.ts), [easing.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/easing.test.ts), [reanimatedLibraries.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/reanimatedLibraries.test.ts)
-- Partial APIs (54): `Easing`, `Extrapolate`, `Extrapolation`, `GentleSpringConfig`, `GentleSpringConfigWithDuration`, `KeyboardState`, `LayoutAnimationConfig`, `Reanimated3DefaultSpringConfig`, `ReanimatedLogLevel`, `ReduceMotion`, `ReducedMotionConfig`, `SnappySpringConfig`, `WigglySpringConfig`, `cancelAnimation`, `clamp`, `configureReanimatedLogger`, `createAnimatedComponent`, `createWorkletRuntime`, `default`, `dispatchCommand`, `enableLayoutAnimations`, `executeOnUIRuntimeSync`, `interpolate`, `interpolateColor`, `isConfigured`, `isReanimated3`, `isSharedValue`, `isWorkletFunction`, `makeMutable`, `makeShareableCloneRecursive`, `measure`, `reanimatedVersion`, `runOnJS`, `runOnRuntime`, `runOnUI`, `scrollTo`, `useAnimatedKeyboard`, `useAnimatedProps`, `useAnimatedReaction`, `useAnimatedRef`, `useAnimatedScrollHandler`, `useAnimatedStyle`, `useDerivedValue`, `useEvent`, `useFrameCallback`, `useHandler`, `useReducedMotion`, `useSharedValue`, `withDecay`, `withDelay`, `withRepeat`, `withSequence`, `withSpring`, `withTiming`
+- Partial APIs (145): `BaseAnimationBuilder`, `BounceIn`, `BounceInDown`, `BounceInLeft`, `BounceInRight`, `BounceInUp`, `BounceOut`, `BounceOutDown`, `BounceOutLeft`, `BounceOutRight`, `BounceOutUp`, `ComplexAnimationBuilder`, `CurvedTransition`, `Easing`, `EntryExitTransition`, `Extrapolate`, `Extrapolation`, `FadeIn`, `FadeInDown`, `FadeInLeft`, `FadeInRight`, `FadeInUp`, `FadeOut`, `FadeOutDown`, `FadeOutLeft`, `FadeOutRight`, `FadeOutUp`, `FadingTransition`, `FlipInEasyX`, `FlipInEasyY`, `FlipInXDown`, `FlipInXUp`, `FlipInYLeft`, `FlipInYRight`, `FlipOutEasyX`, `FlipOutEasyY`, `FlipOutXDown`, `FlipOutXUp`, `FlipOutYLeft`, `FlipOutYRight`, `GentleSpringConfig`, `GentleSpringConfigWithDuration`, `JumpingTransition`, `KeyboardState`, `Keyframe`, `Layout`, `LayoutAnimationConfig`, `LightSpeedInLeft`, `LightSpeedInRight`, `LightSpeedOutLeft`, `LightSpeedOutRight`, `LinearTransition`, `PinwheelIn`, `PinwheelOut`, `Reanimated3DefaultSpringConfig`, `ReanimatedLogLevel`, `ReduceMotion`, `ReducedMotionConfig`, `RollInLeft`, `RollInRight`, `RollOutLeft`, `RollOutRight`, `RotateInDownLeft`, `RotateInDownRight`, `RotateInUpLeft`, `RotateInUpRight`, `RotateOutDownLeft`, `RotateOutDownRight`, `RotateOutUpLeft`, `RotateOutUpRight`, `SequencedTransition`, `SharedTransition`, `SlideInDown`, `SlideInLeft`, `SlideInRight`, `SlideInUp`, `SlideOutDown`, `SlideOutLeft`, `SlideOutRight`, `SlideOutUp`, `SnappySpringConfig`, `StretchInX`, `StretchInY`, `StretchOutX`, `StretchOutY`, `WigglySpringConfig`, `ZoomIn`, `ZoomInDown`, `ZoomInEasyDown`, `ZoomInEasyUp`, `ZoomInLeft`, `ZoomInRight`, `ZoomInRotate`, `ZoomInUp`, `ZoomOut`, `ZoomOutDown`, `ZoomOutEasyDown`, `ZoomOutEasyUp`, `ZoomOutLeft`, `ZoomOutRight`, `ZoomOutRotate`, `ZoomOutUp`, `addWhitelistedNativeProps`, `addWhitelistedUIProps`, `cancelAnimation`, `clamp`, `configureReanimatedLogger`, `createAnimatedComponent`, `createWorkletRuntime`, `default`, `dispatchCommand`, `enableLayoutAnimations`, `executeOnUIRuntimeSync`, `interpolate`, `interpolateColor`, `isConfigured`, `isReanimated3`, `isSharedValue`, `isWorkletFunction`, `makeMutable`, `makeShareableCloneRecursive`, `measure`, `reanimatedVersion`, `runOnJS`, `runOnRuntime`, `runOnUI`, `scrollTo`, `useAnimatedKeyboard`, `useAnimatedProps`, `useAnimatedReaction`, `useAnimatedRef`, `useAnimatedScrollHandler`, `useAnimatedStyle`, `useDerivedValue`, `useEvent`, `useFrameCallback`, `useHandler`, `useReducedMotion`, `useSharedValue`, `withDecay`, `withDelay`, `withRepeat`, `withSequence`, `withSpring`, `withTiming`
 
 ### `react-native-safe-area-context` 5.8.1
 
