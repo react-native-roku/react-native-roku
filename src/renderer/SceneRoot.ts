@@ -198,6 +198,7 @@ const HOST_TYPES = new Set([
   "font",
   "video",
   "audio",
+  "soundEffect",
   "contentNode",
   "effect",
   "maskGroup",
@@ -535,7 +536,9 @@ function updateFields(
   const inputs = { ...authored, ...layoutFields };
   const rawLabel =
     child.type === "label" && child.children.length > 0 && !("text" in (layoutFields ?? {}));
-  const hasVisibility = !["font", "contentNode", "effect", "audio"].includes(child.type);
+  const hasVisibility = !["font", "contentNode", "effect", "audio", "soundEffect"].includes(
+    child.type,
+  );
   // Only fold visibility into the raw input when it needs no reference resolution.
   const simpleVisibility = inputs.visible == null || typeof inputs.visible !== "object";
   const reuse = !rawLabel && simpleVisibility && (!("id" in inputs) || !("type" in inputs));
@@ -854,7 +857,7 @@ function commitEdits(
   port.batch(() => {
     for (const node of gone) {
       const ref = root.realized.get(node);
-      if (ref && (node.type === "video" || node.type === "audio"))
+      if (ref && (node.type === "video" || node.type === "audio" || node.type === "soundEffect"))
         removals.push(() => port.set(ref, "control", "stop"));
     }
     for (const node of gone) {
@@ -1040,7 +1043,10 @@ function commitTree(
     // Stop decoders before removing any ancestor (ports may retire descendants
     // immediately). A write requests release; it is not a stop acknowledgement.
     for (const [node, ref] of root.realized)
-      if (!realized.has(node) && (node.type === "video" || node.type === "audio"))
+      if (
+        !realized.has(node) &&
+        (node.type === "video" || node.type === "audio" || node.type === "soundEffect")
+      )
         port.set(ref, "control", "stop");
     for (const [node, ref] of root.realized) {
       if (realized.has(node)) continue;

@@ -1,3 +1,4 @@
+import { warnOnce } from "./devWarning";
 import {
   createContext,
   createElement,
@@ -604,18 +605,15 @@ function PressableTextLeaf({ type, id, nativeTag, text, layout, children }: Pres
   });
 }
 
-let warnedDeprecatedPresentation = false;
 /** The Pressable's presentation prop, accepting the deprecated spelling. */
 function presentationProp(props: PressableProps): TVFocusPresentation | undefined {
   const deprecated = props.unstable_tvFocusPresentation;
-  if (deprecated !== undefined && !warnedDeprecatedPresentation) {
-    warnedDeprecatedPresentation = true;
-    if (typeof __DEV__ !== "undefined" && __DEV__)
-      console.warn(
-        "RNR_TV_FOCUS_PRESENTATION",
-        "unstable_tvFocusPresentation is deprecated; pass the same value as tvFocusPresentation.",
-      );
-  }
+  if (deprecated !== undefined && typeof __DEV__ !== "undefined" && __DEV__)
+    warnOnce(
+      "pressable.deprecatedFocusPresentation",
+      "RNR_TV_FOCUS_PRESENTATION",
+      "unstable_tvFocusPresentation is deprecated; pass the same value as tvFocusPresentation.",
+    );
   return props.tvFocusPresentation ?? deprecated;
 }
 
