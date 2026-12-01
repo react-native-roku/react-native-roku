@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- A commit that shows or hides a screen that also changed (a card's focus ring as
+  Back returns to Home, or something that changed while the screen was covered) is
+  planned from what changed in it instead of in full. On a Roku with the Player Home
+  screen this removed a second full layout and plan from each Back (5 passes became 3) and cut about 100 ms of walking the removed page; Back itself is about 0.1 s
+  faster, and the 0.5 s Yoga layout of the screen that comes back remains.
+- A request for focus that waits for a commit is sent in that commit's native
+  batch, after what the control needs is written and before the control that had
+  focus is removed. Only the newest of several waiting requests is sent.
+
 ## [0.86.0-rc.1] - 2026-11-30
 
 ### Versioning
