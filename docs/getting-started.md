@@ -747,7 +747,8 @@ component, is built in component mode. Pass `--entry=<file>` or
 
 - writes `roku.config.json`,
 - adds `react-native-roku`, the Roku SDK packages, `esbuild` and the Inter font
-  to `package.json`, with `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
+  to `package.json` (the SDK packages and the font are also dependencies of
+  `react-native-roku`, so the build finds them without these entries), with `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
   scripts,
 - adds `.roku/` and `dist/roku-app*.zip` to `.gitignore`.
 - in a pnpm project, allows the install scripts of the Roku tooling and

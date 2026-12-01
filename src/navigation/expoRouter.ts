@@ -23,3 +23,10 @@ export {
 } from "./routerContext";
 export type { ExpoRootProps, RouteContext, StackProps, TabBarProps, TabsProps } from "./navigators";
 export { ErrorBoundary, ExpoRoot, Slot, Stack, Tabs } from "./navigators";
+// Expo Router 57 also exports these from its main entry: themes, the route of the
+// calling screen, and the tab primitives that `expo-router/unstable-native-tabs` uses.
+export { DarkTheme, DefaultTheme, ThemeProvider, useTheme } from "./expoRouterTheme";
+export type { Theme } from "./expoRouterTheme";
+export { useRoute } from "./reactNavigationFacade";
+export { useRoutePath, useScrollToTop } from "./expoRouterReactNavigation";
+export { Badge, Icon, Label, VectorIcon } from "./expoRouterNativeTabs";

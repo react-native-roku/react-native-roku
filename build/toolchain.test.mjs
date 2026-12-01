@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { installedPackage } from "./environment.mjs";
+import { packageRoot } from "./index.mjs";
+import { prepareRokuProject, resolveProjectFont } from "./project.mjs";
+import { locateSdk } from "./sdkTransformCache.mjs";
+import toolchain from "./toolchain.cjs";
+
+// An application that adds only react-native-roku: no @roku-sdk packages and no font
+// package of its own. The build takes them from react-native-roku's own install.
+function bareApplication(t) {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-bare-app-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(resolve(root, "package.json"), '{"name":"bare","private":true}');
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({ name: "Bare", entry: "App.tsx" }),
+  );
+  return root;
+}
+const own = (name) => resolve(packageRoot, "node_modules", name);
+
+test("react-native-roku declares the SDK stage packages as its own dependencies", () => {
+  const { dependencies } = JSON.parse(readFileSync(resolve(packageRoot, "package.json"), "utf8"));
+  for (const name of [
+    "@roku-sdk/rsg-ts",
+    "@roku-sdk/tooling",
+    "@roku-sdk/dev-tools",
+    "@expo-google-fonts/inter",
+  ])
+    assert.ok(dependencies[name], name);
+});
+
+test("an application without the SDK packages gets react-native-roku's copies", (t) => {
+  const root = bareApplication(t);
+  for (const name of ["@roku-sdk/tooling", "@roku-sdk/rsg-ts", "@expo-google-fonts/inter"])
+    assert.equal(
+      realpathSync(toolchain.toolchainDirectory(root, name)),
+      realpathSync(own(name)),
+      name,
+    );
+  assert.equal(installedPackage(root, "@roku-sdk/tooling").name, "@roku-sdk/tooling");
+  assert.match(
+    resolveProjectFont(root, "@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"),
+    /Inter_400Regular\.ttf$/,
+  );
+  assert.equal(typeof toolchain.toolchainRequire(root, "@roku-sdk/tooling")("sharp"), "function");
+  // Packages that are not part of the toolchain are not found this way.
+  assert.throws(() => installedPackage(root, "left-pad-not-here"), /not installed|Cannot locate/);
+});
+
+test("the application's own copy wins over react-native-roku's", (t) => {
+  const root = bareApplication(t);
+  const mine = resolve(root, "node_modules/@roku-sdk/tooling");
+  mkdirSync(mine, { recursive: true });
+  writeFileSync(resolve(mine, "package.json"), '{"name":"@roku-sdk/tooling","version":"9.9.9"}');
+  assert.equal(installedPackage(root, "@roku-sdk/tooling").version, "9.9.9");
+  assert.equal(
+    realpathSync(toolchain.toolchainDirectory(root, "@roku-sdk/tooling")),
+    realpathSync(mine),
+  );
+});
+
+test("the generated host links only what the application lacks", (t) => {
+  const root = bareApplication(t);
+  const mine = resolve(root, "node_modules/@roku-sdk/rsg-ts");
+  mkdirSync(mine, { recursive: true });
+  writeFileSync(resolve(mine, "package.json"), '{"name":"@roku-sdk/rsg-ts","version":"9.9.9"}');
+  const host = resolve(root, ".roku");
+  const linked = toolchain.linkToolchain(root, host);
+  assert.ok(linked.includes("@roku-sdk/tooling"));
+  assert.ok(linked.includes("@roku-sdk/interfaces"));
+  assert.ok(linked.includes("@expo-google-fonts/inter"));
+  assert.ok(!linked.includes("@roku-sdk/rsg-ts"), "the application's rsg-ts stays its own");
+  assert.ok(lstatSync(resolve(host, "node_modules/@roku-sdk/tooling")).isSymbolicLink());
+  assert.equal(
+    JSON.parse(readFileSync(resolve(host, "node_modules/@roku-sdk/tooling/package.json"))).name,
+    "@roku-sdk/tooling",
+  );
+  assert.ok(!existsSync(resolve(host, "node_modules/@roku-sdk/rsg-ts")));
+  // Running again replaces the links without failing.
+  assert.deepEqual(toolchain.linkToolchain(root, host), linked);
+  // An application that has everything gets no links.
+  const full = mkdtempSync(resolve(tmpdir(), "roku-full-app-"));
+  t.after(() => rmSync(full, { recursive: true, force: true }));
+  writeFileSync(resolve(full, "package.json"), "{}");
+  mkdirSync(resolve(full, "node_modules"), { recursive: true });
+  for (const scope of ["@roku-sdk", "@expo-google-fonts"])
+    mkdirSync(resolve(full, "node_modules", scope), { recursive: true });
+  for (const name of [...linked, "@roku-sdk/rsg-ts"]) {
+    mkdirSync(resolve(full, "node_modules", name), { recursive: true });
+    writeFileSync(resolve(full, "node_modules", name, "package.json"), JSON.stringify({ name }));
+  }
+  assert.deepEqual(toolchain.linkToolchain(full, resolve(full, ".roku")), []);
+});
+
+test("preparing a project in an application without the SDK packages makes the SDK stage resolvable", async (t) => {
+  const root = bareApplication(t);
+  const result = await prepareRokuProject(root, { frontend: false });
+  const host = result.directory;
+  // The tsconfig extends @roku-sdk/rsg-ts, found through the host's node_modules.
+  const tsconfig = JSON.parse(readFileSync(resolve(host, "tsconfig.json"), "utf8"));
+  assert.equal(tsconfig.extends, "@roku-sdk/rsg-ts/tsconfig.json");
+  assert.ok(existsSync(resolve(host, "node_modules", tsconfig.extends)));
+  for (const name of ["tooling", "rsg-ts", "interfaces", "solid"])
+    assert.ok(existsSync(resolve(host, "node_modules/@roku-sdk", name, "package.json")), name);
+  assert.ok(existsSync(resolve(host, "node_modules/@roku-sdk/tooling/bin/rk.mjs")));
+  // The default Inter face was packaged from react-native-roku's own copy.
+  assert.ok(Object.keys(result.fonts.assets).length > 0);
+  // The transform cache belongs to the application, not to the generated host.
+  const located = locateSdk(join(host, "src/generated"));
+  assert.equal(located.project, root);
+});

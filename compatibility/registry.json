@@ -511,6 +511,18 @@
     "react-native-mmkv-subset": {
       "tests": ["src/services/mmkv.test.ts", "src/services/RegistryStorage.test.ts"],
       "scope": "Typed get/set/remove/clearAll/getAllKeys, persistence across restart, instance isolation, listeners and hooks, refused and failed writes throw, read-only instances, encryptionKey accepted as plain text."
+    },
+    "expo-router-subpaths-subset": {
+      "tests": ["src/navigation/expoRouterSubpaths.test.ts"],
+      "scope": "Route files read their route, theme, path and links through expo-router/react-navigation, dispatch back, pop, jump-to and path actions, and NativeTabs draws one tab per trigger with its label, image or VectorIcon, badge and hidden state, warning once for platform-only options. Host tests with a recording SceneGraph; no device run."
+    },
+    "react-native-keyevent-subset": {
+      "tests": ["src/react-native/keyEvent.test.ts"],
+      "scope": "Key down, key up and repeat events made from the Roku remote's key events with Android key codes; one listener per kind, replaced and removed as the library does; keys are never consumed. Host tests; no device run."
+    },
+    "react-native-gesture-handler-swipeable-subset": {
+      "tests": ["src/react-native/gestureHandlerSwipeable.test.ts"],
+      "scope": "A swipeable row draws its children and no action panels, warns once, and its methods do nothing. Host tests; no device run."
     }
   },
   "modules": {
@@ -3871,6 +3883,24 @@
       "contracts": ["expo-router-subset", "expo-router-file-routes", "expo-splash-screen-subset"],
       "device": "pending",
       "exports": {
+        "Badge": {
+          "members": [],
+          "props": ["children", "hidden", "selectedBackgroundColor"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "DarkTheme": {
+          "members": ["colors", "dark", "fonts"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "DefaultTheme": {
+          "members": ["colors", "dark", "fonts"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "ErrorBoundary": {
           "members": [],
           "props": ["error", "retry"],
@@ -3884,6 +3914,18 @@
           "openProps": false,
           "status": "partial",
           "limitations": "Takes a require.context-shaped context (the build makes one from the app folder); `location` opens the first route. Launch URLs from Linking open a route when the host supplies them."
+        },
+        "Icon": {
+          "members": [],
+          "props": ["drawable", "md", "selectedColor", "sf", "src", "xcasset"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Label": {
+          "members": [],
+          "props": ["children", "hidden", "selectedStyle"],
+          "openProps": false,
+          "status": "partial"
         },
         "Link": {
           "members": [],
@@ -3962,6 +4004,12 @@
           "status": "partial",
           "limitations": "Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams, listeners and getId. Tabs.Protected works the same way and hides the tabs."
         },
+        "ThemeProvider": {
+          "members": [],
+          "props": ["children", "value"],
+          "openProps": false,
+          "status": "partial"
+        },
         "useFocusEffect": {
           "members": [],
           "props": [],
@@ -4016,7 +4064,25 @@
           "status": "partial",
           "limitations": "Reports the focused route's key only."
         },
+        "useRoute": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useRoutePath": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "useRouter": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useScrollToTop": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -4025,6 +4091,18 @@
         "useSegments": {
           "members": [],
           "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useTheme": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "VectorIcon": {
+          "members": [],
+          "props": ["color", "family", "name", "size"],
           "openProps": false,
           "status": "partial"
         }
@@ -10390,6 +10468,437 @@
         },
         "useMMKVString": {
           "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo-router/react-navigation": {
+      "adapter": "react-native-roku/expo-router-react-navigation",
+      "source": "src/navigation/expoRouterReactNavigation.ts",
+      "version": "57.0.12",
+      "limitations": "The hooks (useNavigation, useRoute, useNavigationState, useIsFocused, useFocusEffect), themes, link helpers, action creators and a few elements answer from this package's router. There is no React Navigation behind it: createNavigatorFactory, BaseNavigationContainer, createStaticNavigation and the navigators' own helpers are not provided, NavigationContainer and NavigationIndependentTree draw their children, and navigation.dispatch carries out back, pop, pop to top, jump to and path-based actions only. useScrollToTop does nothing.",
+      "contracts": ["expo-router-subpaths-subset"],
+      "device": "pending",
+      "exports": {
+        "Background": {
+          "members": [],
+          "props": [],
+          "openProps": true,
+          "status": "partial"
+        },
+        "CommonActions": {
+          "members": ["goBack", "navigate", "reset", "setParams"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "createNavigationContainerRef": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "DarkTheme": {
+          "members": ["colors", "dark", "fonts"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "DefaultTheme": {
+          "members": ["colors", "dark", "fonts"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Link": {
+          "members": [],
+          "props": ["children", "href", "params", "screen"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "NavigationContainer": {
+          "members": [],
+          "props": ["children"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "NavigationIndependentTree": {
+          "members": [],
+          "props": ["children"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "PlatformPressable": {
+          "members": [],
+          "props": [
+            "accessibilityElementsHidden",
+            "accessibilityHint",
+            "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
+            "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
+            "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
+            "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
+            "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "children",
+            "className",
+            "delayLongPress",
+            "disabled",
+            "focusable",
+            "hasTVPreferredFocus",
+            "importantForAccessibility",
+            "key",
+            "nativeID",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "onLongPress",
+            "onPress",
+            "onPressIn",
+            "onPressOut",
+            "pointerEvents",
+            "ref",
+            "role",
+            "style",
+            "testID",
+            "tvFocusPresentation",
+            "unstable_tvFocusPresentation"
+          ],
+          "openProps": false,
+          "status": "partial"
+        },
+        "StackActions": {
+          "members": ["pop", "popTo", "popToTop", "push", "replace"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "TabActions": {
+          "members": ["jumpTo"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Text": {
+          "members": [],
+          "props": [],
+          "openProps": true,
+          "status": "partial"
+        },
+        "ThemeProvider": {
+          "members": [],
+          "props": ["children", "value"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useBuildAction": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useBuildHref": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useFocusEffect": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useIsFocused": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useLinkBuilder": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useLinkProps": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useLinkTo": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useLocale": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useNavigation": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useNavigationState": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useRoute": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useRoutePath": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useScrollToTop": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useTheme": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo-router/unstable-native-tabs": {
+      "adapter": "react-native-roku/expo-router-native-tabs",
+      "source": "src/navigation/expoRouterNativeTabs.ts",
+      "version": "57.0.12",
+      "limitations": "NativeTabs draws this package's Tabs: a trigger gives its route, Label text, an Icon given as src (an image source or a VectorIcon) and a Badge. Icons given only as sf, xcasset, drawable or md draw nothing, and options that change the platform's own tab bar (blurEffect, minimizeBehavior, indicatorColor and others) are ignored; each kind warns once in development. Routes with no trigger still get a tab, and BottomAccessory draws nothing.",
+      "contracts": ["expo-router-subpaths-subset"],
+      "device": "pending",
+      "exports": {
+        "Badge": {
+          "members": [],
+          "props": ["children", "hidden", "selectedBackgroundColor"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Icon": {
+          "members": [],
+          "props": ["drawable", "md", "selectedColor", "sf", "src", "xcasset"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Label": {
+          "members": [],
+          "props": ["children", "hidden", "selectedStyle"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "NativeTabs": {
+          "members": ["BottomAccessory", "Trigger"],
+          "props": [
+            "backBehavior",
+            "backgroundColor",
+            "children",
+            "iconColor",
+            "labelStyle",
+            "tintColor"
+          ],
+          "openProps": true,
+          "status": "partial"
+        },
+        "NativeTabTrigger": {
+          "members": ["Badge", "Icon", "Label", "VectorIcon"],
+          "props": ["children", "hidden", "name"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "VectorIcon": {
+          "members": [],
+          "props": ["color", "family", "name", "size"],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-keyevent": {
+      "adapter": "react-native-roku/keyevent",
+      "source": "src/react-native/keyEvent.ts",
+      "version": "0.3.2",
+      "limitations": "Key events are made from the Roku remote: up, down, left, right, Select, Back, play/pause, rewind, fast forward and Options (as Menu) with Android key codes. A first press goes to onKeyDown and each repeat to onKeyMultiple; the remote has no character keys, so pressedKey is Android's empty character. One listener per kind; a listener never consumes a key.",
+      "contracts": ["react-native-keyevent-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [
+            "onKeyDownListener",
+            "onKeyMultipleListener",
+            "onKeyUpListener",
+            "removeKeyDownListener",
+            "removeKeyMultipleListener",
+            "removeKeyUpListener"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "keyCodes": {
+          "members": [
+            "back",
+            "down",
+            "fastForward",
+            "left",
+            "options",
+            "playPause",
+            "rewind",
+            "right",
+            "select",
+            "up"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "onKeyDownListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "onKeyMultipleListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "onKeyUpListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "removeKeyDownListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "removeKeyMultipleListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "removeKeyUpListener": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-gesture-handler/ReanimatedSwipeable": {
+      "adapter": "react-native-roku/gesture-handler-swipeable",
+      "source": "src/react-native/gestureHandlerSwipeable.ts",
+      "version": "3.5.0",
+      "limitations": "A remote cannot swipe: the row draws its children and no action panels, and close, openLeft, openRight and reset do nothing. One development warning.",
+      "contracts": ["react-native-gesture-handler-swipeable-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ReanimatedSwipeable": {
+          "members": [],
+          "props": ["key", "ref"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "Swipeable": {
+          "members": [],
+          "props": ["key", "ref"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "SwipeDirection": {
+          "members": ["LEFT", "RIGHT"],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-gesture-handler/Swipeable": {
+      "adapter": "react-native-roku/gesture-handler-swipeable",
+      "source": "src/react-native/gestureHandlerSwipeable.ts",
+      "version": "3.5.0",
+      "limitations": "The older Swipeable of react-native-gesture-handler: the same row as ReanimatedSwipeable, with no swipe.",
+      "contracts": ["react-native-gesture-handler-swipeable-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "ReanimatedSwipeable": {
+          "members": [],
+          "props": ["key", "ref"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "Swipeable": {
+          "members": [],
+          "props": ["key", "ref"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "SwipeDirection": {
+          "members": ["LEFT", "RIGHT"],
           "props": [],
           "openProps": false,
           "status": "partial"

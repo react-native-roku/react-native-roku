@@ -1,4 +1,17 @@
+import { createElement, createRef } from "react";
 import { expect, it, vi } from "vitest";
+import { createNativeRoot } from "../createNativeRoot";
+import { TextInput, type NativeTextInputHandle } from "../textInput";
+import { RecordingSceneGraph } from "../../testing/RecordingSceneGraph";
+import TextInputState, {
+  blurTextInput,
+  currentlyFocusedField,
+  currentlyFocusedInput,
+  focusTextInput,
+  isTextInput,
+  registerInput,
+  unregisterInput,
+} from "./TextInputState";
 import binaryToBase64 from "./binaryToBase64";
 import EventEmitter from "./EventEmitter";
 import ExceptionsManager, { handleException } from "./ExceptionsManager";
@@ -81,4 +94,53 @@ it("polyfillGlobal defines a global from a getter on first read", () => {
 it("react-native/package.json names the release whose API Roku follows", () => {
   expect(version).toMatch(/^0\.86\.\d+/);
   expect(reactNativePackage).toEqual({ name: "react-native", version });
+});
+
+it("TextInputState follows the mounted TextInput that has focus", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeTextInputHandle>();
+  let closes = 0;
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+    },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "fixture",
+      randomBytes: (length) => new Uint8Array(length),
+      textEntry: {
+        open: () => ({
+          result: new Promise<string | null>(() => {}),
+          close() {
+            closes++;
+          },
+        }),
+      },
+    },
+  });
+  try {
+    root.render(createElement(TextInput, { ref, defaultValue: "x" }));
+    await root.whenCommitted();
+    expect(TextInputState.currentlyFocusedInput()).toBeNull();
+    expect(isTextInput(ref.current)).toBe(true);
+    expect(isTextInput({})).toBe(false);
+    expect(isTextInput(null)).toBe(false);
+    focusTextInput(ref.current);
+    expect(currentlyFocusedInput()).toBe(ref.current);
+    expect(currentlyFocusedField()).toBe(ref.current);
+    blurTextInput(ref.current);
+    expect(closes).toBe(1);
+    expect(currentlyFocusedInput()).toBeNull();
+    // Missing inputs and registration calls are harmless.
+    expect(() => {
+      focusTextInput(null);
+      blurTextInput(undefined);
+      registerInput({});
+      unregisterInput({});
+    }).not.toThrow();
+  } finally {
+    root.unmount();
+  }
 });

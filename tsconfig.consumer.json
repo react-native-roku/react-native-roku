@@ -52,6 +52,15 @@
       "expo": ["./dist/types/services/expoCore.d.ts"],
       "expo-video": ["./dist/types/media/expoVideo.d.ts"],
       "expo-modules-core": ["./dist/types/services/expoModulesCore.d.ts"],
+      "expo-router/react-navigation": ["./dist/types/navigation/expoRouterReactNavigation.d.ts"],
+      "expo-router/unstable-native-tabs": ["./dist/types/navigation/expoRouterNativeTabs.d.ts"],
+      "react-native-keyevent": ["./dist/types/react-native/keyEvent.d.ts"],
+      "react-native-gesture-handler/ReanimatedSwipeable": [
+        "./dist/types/react-native/gestureHandlerSwipeable.d.ts"
+      ],
+      "react-native-gesture-handler/Swipeable": [
+        "./dist/types/react-native/gestureHandlerSwipeable.d.ts"
+      ],
       "expo-router/build/global-state/getRouteInfoFromState": [
         "./dist/types/navigation/expoRouterGlobalState.d.ts"
       ],

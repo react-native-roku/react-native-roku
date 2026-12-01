@@ -346,6 +346,15 @@ true from an observer marks the key handled, which stops focus movement and
 the default Back. A focus request or a lost foreground cancels a gesture with
 the event `cancel`.
 
+`react-native-keyevent` (read by react-tv-space-navigation and the Amazon multi-TV
+sample) gets Android-style events made from the same keys: `onKeyDownListener` and
+`onKeyUpListener` receive `{ keyCode, action, pressedKey }` (action 0 down, 1 up),
+and each repeat of a held key goes to `onKeyMultipleListener` with `repeatcount`. The
+codes are DPAD up 19, down 20, left 21, right 22, center 23 (Select), BACK 4,
+MEDIA_PLAY_PAUSE 85, MEDIA_REWIND 89, MEDIA_FAST_FORWARD 90 and MENU 82 (Options).
+As in the library there is one listener per kind and the `remove*` functions drop
+it. A listener only observes: the key still moves focus and still triggers Back.
+
 ## Everyday React Native APIs
 
 These small `react-native` APIs exist so ordinary app code runs unmodified. They
@@ -630,8 +639,9 @@ The mapped paths are `Utilities/codegenNativeComponent`, `Utilities/codegenNativ
 `Core/Devtools/parseErrorStack`, `Core/Devtools/symbolicateStackTrace`,
 `Core/Devtools/getDevServer`, `BatchedBridge/BatchedBridge`, `Promise`,
 `Image/resolveAssetSource`, `StyleSheet/processColor`, `StyleSheet/flattenStyle`,
-`Components/View/ViewNativeComponent` and `Text/TextNativeComponent`, and
-`react-native/package.json`, which reports the React Native release whose API this
+`Components/View/ViewNativeComponent`, `Text/TextNativeComponent` and
+`Components/TextInput/TextInputState` (the focused input is the TextInput whose keyboard
+dialog is open), and `react-native/package.json`, which reports the React Native release whose API this
 package follows (`0.86.x`). A native component lookup draws children, an exception
 reaching `ExceptionsManager.handleException` goes to `console.error`, and there is
 no symbolication server or dev server.
@@ -723,6 +733,12 @@ never changes an app that already has Roku or native files.
   package entry (`"main": "src/index"`) or a folder's `index` file. The build
   warns once per package, naming the first file it chose. With esbuild, a
   `.native` file is now used when there is no plain file.
+- One package is the exception for now: inside `react-native-drawer-layout` a
+  `.native` file beats the plain one, then `.android` does (its web `Drawer`
+  calls `addEventListener` on a view, and its plain `GestureHandler` does
+  nothing). `@react-navigation/drawer` takes its `.native` `addCancelListener`,
+  so Back closes the drawer. The general order above is unchanged; whether
+  `.native` should outrank the plain file everywhere is still the owner's decision.
 - To opt out or override: add the Roku file yourself (`Foo.roku.js` next to it);
   map the import in `roku.config.json` `"modules"`; or set `"platformFallback"`
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
@@ -756,6 +772,12 @@ does, so a library that works in a React Native app resolves without changes.
   build can assume a DOM, and a React Native one never does. Adapters and aliases
   in `compatibility/registry.json` and the `modules` in `roku.config.json` still
   win over all of this.
+- **SDK packages.** `@roku-sdk/tooling`, `@roku-sdk/dev-tools`, `@roku-sdk/rsg-ts`
+  and the default Inter font (`@expo-google-fonts/inter`) are dependencies of
+  `react-native-roku`. An app that lists none of them still builds: the build uses
+  the app's own copy when there is one, otherwise the copy `react-native-roku`
+  installed, and links the ones the app lacks into the generated host under `.roku`
+  for the SDK stage. `@types/react` and `@types/node` still come from the app.
 - **Path maps.** An object-form `react-native` or `browser` field swaps one file
   for another inside the package (`"./lib/node.js": "./lib/browser.js"`), and
   `false` makes an empty module. esbuild applies them to every package, as Metro does.
@@ -1500,7 +1522,10 @@ first renders. With no `src/App.tsx` and no `"entry"`, an app that has an `app`
 folder is built this way; `"entry": "expo-router/entry"` asks for it when
 `src/App.tsx` also exists. A file named `home.roku.tsx` (or `.tv.tsx`, then
 `.native.tsx`) stands in for `home.tsx`; files for web, iOS or Android only
-(`.web`, `.ios`, `.android`), `+api` and `+html` files are not routes. The
+(`.web`, `.ios`, `.android`), `+api`, `+html`, `+middleware` and `+native-intent`
+files, `.d.ts` files, `__tests__` and `__mocks__` folders and `*.test.*` and `*.spec.*`
+files are not routes (Expo Router's own context would load a test file; a TV build
+must not bundle one). The
 routes are listed when a build or a `dev` session starts: restart `dev` after
 adding or removing a route file. An app that builds its own root with
 `ExpoRoot context={require.context(...)}` gets a context from its bundler;
@@ -1569,6 +1594,33 @@ What does not, or differs:
   context and the redirect module, and that route's React Navigation imports
   resolve to it. The Metro build has not been run on the host or a device.
 
+### Expo Router subpaths
+
+`expo-router/react-navigation` resolves to the router's own answers for the
+names Expo Router re-exports from React Navigation: `useNavigation`, `useRoute`,
+`useNavigationState`, `useIsFocused`, `useFocusEffect`, the themes (`DefaultTheme`,
+`DarkTheme`, `ThemeProvider`, `useTheme`), `useRoutePath`, `useScrollToTop` (does
+nothing), `useLinkTo`, `useLinkBuilder`, `useLinkProps`, `useLocale`, the action
+creators `CommonActions`, `StackActions` and `TabActions`, `createNavigationContainerRef`,
+and the `Text`, `Background` and `PlatformPressable` elements. `NavigationContainer`
+and `NavigationIndependentTree` draw their children (with one warning), because
+`ExpoRoot` already provides the container. There is no React Navigation behind
+it, so `createNavigatorFactory`, `BaseNavigationContainer` and `createStaticNavigation`
+are not provided. `navigation.dispatch` carries out go back, pop, pop to top,
+jump to, and actions made from a path (`useLinkBuilder().buildAction`).
+`expo-router` itself also exports the themes, `useRoute`, `useRoutePath`,
+`useScrollToTop`, and the tab primitives `Label`, `Icon`, `Badge` and `VectorIcon`.
+
+`expo-router/unstable-native-tabs` draws `NativeTabs` through this package's `Tabs`.
+A `NativeTabs.Trigger` names a route; its `Label` gives the text, its `Icon` an image
+source, a `{ default, selected }` pair or a `VectorIcon` through `src`, its `Badge`
+the badge, and `hidden` removes the tab from the bar. `tintColor`, `iconColor`,
+`labelStyle` and `backgroundColor` become the bar's colors. Options that only change
+the platform's own bar (`blurEffect`, `minimizeBehavior`, `indicatorColor`,
+`rippleColor`, `role` and the others) are ignored with one `C32_PLATFORM_API`
+warning, as are icons given only as `sf`, `xcasset`, `drawable` or `md` (pass `src`).
+Routes without a trigger still get a tab, and `BottomAccessory` draws nothing.
+
 ## React Navigation
 
 `@react-navigation/native` 7.5.2 with `@react-navigation/native-stack` 7.21.1
@@ -1627,10 +1679,13 @@ What does not, or differs:
   (React Native's own), `createNativeWrapper`, and a `Swipeable` and
   `DrawerLayout` that render their main content and never open. Other names,
   such as the newer hooks, fail the build.
-- A subpath of an adapted package (`react-native-screens/native-stack`,
-  `react-native-gesture-handler/ReanimatedSwipeable`, `expo/fetch`) fails the
-  build with a message naming the package, because the adapter replaces only
-  the package itself and the subpath would load its native code.
+- `react-native-gesture-handler/ReanimatedSwipeable` and `/Swipeable` draw their
+  children and no action panels, warn once (`C32_PLATFORM_API`), and their
+  `close`, `openLeft`, `openRight` and `reset` do nothing.
+- Any other subpath of an adapted package (`react-native-screens/native-stack`,
+  `expo/fetch`) fails the build with a message naming the package, because the
+  adapter replaces only the package itself and the subpath would load its native
+  code.
 - `ScreenStack` keeps every screen mounted with its state as screens are pushed
   and popped. Screens whose activity is an animated value (the JavaScript
   stack's cards) listen to it, so a card shows as soon as the card above starts
@@ -1648,8 +1703,9 @@ What does not, or differs:
   new screen's top-left control gets it, and the opener gets it back. Use
   `hasTVPreferredFocus` or `requestTVFocus()` in `useFocusEffect` to choose
   another control.
-- The drawer navigator needs `react-native-reanimated`'s native engine and has
-  not been tried.
+- `@react-navigation/drawer` with `react-native-drawer-layout` renders on the host
+  runtime (the drawer and its screens, through the Reanimated and gesture-handler
+  adapters); it has not been tried on a device. Nothing can swipe it open.
 
 The Roku build takes the React Native variants of three files in
 `@react-navigation/native` (`useBackButton`, `useDocumentTitle` and

@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { build } from "esbuild";
+import { packageRoot, resolveAdapter } from "./index.mjs";
+import { rokuPlugin } from "./esbuild.mjs";
+
+// Apps import these subpaths of adapted packages. Each has its own adapter, so
+// the "adapter covers only the package itself" error does not apply.
+const subpaths = {
+  "expo-router/react-navigation": "expoRouterReactNavigation.ts",
+  "expo-router/unstable-native-tabs": "expoRouterNativeTabs.ts",
+  "react-native-keyevent": "keyEvent.ts",
+  "react-native-gesture-handler/ReanimatedSwipeable": "gestureHandlerSwipeable.ts",
+  "react-native-gesture-handler/Swipeable": "gestureHandlerSwipeable.ts",
+};
+
+test("subpaths and packages that apps import resolve to their adapters", () => {
+  for (const [name, file] of Object.entries(subpaths)) {
+    const path = resolveAdapter(name);
+    assert.ok(path?.endsWith(file), `${name} -> ${path}`);
+  }
+});
+
+test("an app that imports those subpaths builds", async () => {
+  const result = await build({
+    stdin: {
+      contents: [
+        'import { useRoute, useTheme } from "expo-router/react-navigation";',
+        'import { NativeTabs } from "expo-router/unstable-native-tabs";',
+        'import KeyEvent from "react-native-keyevent";',
+        'import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";',
+        "export default [useRoute, useTheme, NativeTabs, KeyEvent, Swipeable];",
+      ].join("\n"),
+      resolveDir: packageRoot,
+    },
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "neutral",
+    logLevel: "silent",
+    metafile: true,
+    plugins: [rokuPlugin({ root: packageRoot })],
+  });
+  const inputs = Object.keys(result.metafile.inputs);
+  for (const file of new Set(Object.values(subpaths)))
+    assert.ok(
+      inputs.some((path) => path.endsWith(file)),
+      file,
+    );
+});

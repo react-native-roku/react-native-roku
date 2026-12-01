@@ -164,14 +164,8 @@ interface ContainerProps {
   readonly children?: ReactNode;
   readonly [prop: string]: unknown;
 }
-/** A remote cannot swipe: the row renders without its swipe actions. */
-export const Swipeable = forwardRef<
-  { close(): void; openLeft(): void; openRight(): void; reset(): void },
-  ContainerProps
->(function Swipeable({ children }, ref) {
-  useImperativeHandle(ref, () => ({ close() {}, openLeft() {}, openRight() {}, reset() {} }));
-  return createElement(Fragment, null, children as ReactNode);
-});
+/** A remote cannot swipe: the row renders without its swipe actions, with one development warning. */
+export { Swipeable } from "./gestureHandlerSwipeable";
 /** A drawer that cannot be swiped open: only the main content renders. */
 export const DrawerLayout = forwardRef<{ openDrawer(): void; closeDrawer(): void }, ContainerProps>(
   function DrawerLayout({ children }, ref) {

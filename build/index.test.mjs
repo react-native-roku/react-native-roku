@@ -10,7 +10,15 @@ import {
   runtimeInputs,
 } from "./index.mjs";
 test("public adapter manifest resolves every supported integration", () => {
-  assert.equal(Object.keys(adapterModules).length, 48);
+  assert.ok(Object.keys(adapterModules).length >= 53);
+  for (const name of [
+    "expo-router/react-navigation",
+    "expo-router/unstable-native-tabs",
+    "react-native-keyevent",
+    "react-native-gesture-handler/ReanimatedSwipeable",
+    "react-native-gesture-handler/Swipeable",
+  ])
+    assert.ok(adapterModules[name], name);
   assert.ok(adapterModules["react-native-video"]);
   for (const name of Object.keys(adapterModules)) assert.ok(resolveAdapter(name));
   assert.equal(resolveAdapter("unsupported-native-module"), null);

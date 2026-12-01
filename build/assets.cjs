@@ -10,6 +10,7 @@ const {
   writeFileSync,
 } = require("node:fs");
 const { dirname, relative, resolve, sep } = require("node:path");
+const { toolchainRequire } = require("./toolchain.cjs");
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const slash = (path) => path.split(sep).join("/");
@@ -49,9 +50,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
   const metadataDirectory = resolve(generatedDirectory, "asset-metadata");
   if (options.reset) rmSync(metadataDirectory, { recursive: true, force: true });
   function rasterTool() {
-    return (sharp ??= createRequire(resolve(root, "node_modules/@roku-sdk/tooling/package.json"))(
-      "sharp",
-    ));
+    return (sharp ??= toolchainRequire(root, "@roku-sdk/tooling")("sharp"));
   }
   async function packageImage(content, source, extension) {
     extension = extension.toLowerCase();

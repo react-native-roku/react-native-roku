@@ -63,6 +63,43 @@ test("route files are listed as a require.context lists them, with the Roku vari
   assert.equal(file("./about.tsx"), resolve(root, "app/about.native.tsx"));
 });
 
+test("tests, mocks, API routes and Expo Router's special files are not routes", (t) => {
+  const root = project(t, {
+    "app/_layout.tsx": "",
+    "app/index.tsx": "",
+    "app/player.tsx": "",
+    "app/player.menuPop.test.tsx": "",
+    "app/player.spec.ts": "",
+    "app/player.test.roku.tsx": "",
+    "app/__tests__/player.test.tsx": "",
+    "app/__tests__/helpers.ts": "",
+    "app/(tabs)/__mocks__/data.ts": "",
+    "app/(tabs)/home.tsx": "",
+    "app/(tabs)/home.test.tsx": "",
+    "app/hello+api.ts": "",
+    "app/api/users+api.tsx": "",
+    "app/+middleware.ts": "",
+    "app/+native-intent.ts": "",
+    "app/+html.tsx": "",
+    "app/+not-found.tsx": "",
+    "app/types.d.ts": "",
+    "app/contest.tsx": "",
+    "app/specs.tsx": "",
+  });
+  assert.deepEqual(
+    discoverRouteFiles(resolve(root, "app")).map(({ key }) => key),
+    [
+      "./(tabs)/home.tsx",
+      "./+not-found.tsx",
+      "./_layout.tsx",
+      "./contest.tsx",
+      "./index.tsx",
+      "./player.tsx",
+      "./specs.tsx",
+    ],
+  );
+});
+
 test("the routes folder is app, then src/app, or the configured one", (t) => {
   const root = project(t, { "src/app/index.tsx": "", "routes/index.tsx": "" });
   assert.equal(findRoutesDirectory(root), resolve(root, "src/app"));

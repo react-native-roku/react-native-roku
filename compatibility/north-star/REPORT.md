@@ -146,3 +146,66 @@ roku-dev recover
 Apps are large (about 1 GB installed each); the script refuses to install below 29 GiB
 free and the clones live in the main checkout's gitignored `.local/north-star-apps`.
 Install and overlay each app only while it is being built, then delete its `node_modules`.
+
+## After round 2
+
+Code-only work on branch `compat/north-star-gaps` (from `c81a94e`). None of the three apps was
+installed or rebuilt: the disk could not hold about 1 GB per app and the device was in use. So
+nothing below is an app result. Each item is closed in code with a host or build test; whether
+an app then gets further is for the next run (commands at the end).
+
+### Closed in code
+
+| Gap                                                   | What changed                                                                                                                                                                                                                                                                                                                                     | Evidence                                                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| A7 SDK stage packages at the app root                 | `@roku-sdk/tooling`, `dev-tools`, `rsg-ts` and `@expo-google-fonts/inter` are now dependencies of `react-native-roku` (were dev dependencies). The build uses the app's copy, else react-native-roku's own, for `rk.mjs`, `sharp`, fonts and doctor, and links the missing `@roku-sdk/*` into the generated host's `node_modules` under `.roku`. | `build/toolchain.test.mjs` (a fixture app with no SDK packages); a real SDK run reached type checking |
+| A8 test files scanned as routes                       | Route discovery skips `__tests__` and `__mocks__` folders, `*.test.*`, `*.spec.*`, `+middleware` and `+native-intent` (`+api`, `+html`, `.d.ts` already were). Expo Router's own context does not exclude tests; a TV build must not bundle one.                                                                                                 | `build/expoRoutes.test.mjs`                                                                           |
+| B1 `expo-router/react-navigation` (28 files)          | Adapter with the hooks, themes, link helpers, action creators and a few elements, answered by this package's router. `expo-router` itself now also exports themes, `useRoute`, `useRoutePath`, `useScrollToTop`, `Label`, `Icon`, `Badge`, `VectorIcon`.                                                                                         | `src/navigation/expoRouterSubpaths.test.ts`, `build/subpathAdapters.test.mjs`                         |
+| B1 `expo-router/unstable-native-tabs`                 | `NativeTabs` and `NativeTabs.Trigger` (Label, Icon `src`, Badge, `hidden`) draw this package's `Tabs`; platform-only options and `sf`/`drawable`/`md` icons are ignored with one warning each kind.                                                                                                                                              | same                                                                                                  |
+| B2 private `TextInput/TextInputState`                 | Maps onto the TextInput that has its keyboard open: `currentlyFocusedInput`, `currentlyFocusedField`, `focusTextInput`, `blurTextInput`, `isTextInput`, `registerInput`, `unregisterInput`.                                                                                                                                                      | `src/react-native/privateImports/privateImports.test.ts`, `build/privateImports.test.mjs`             |
+| B3 `react-native-keyevent`                            | Adapter: down and up as `{ keyCode, action, pressedKey }` with Android key codes, each repeat of a held key as `onKeyMultiple` (`repeatcount`), one listener per kind, `remove*` functions, never consumes a key.                                                                                                                                | `src/react-native/keyEvent.test.ts`                                                                   |
+| C2 `react-native-gesture-handler/ReanimatedSwipeable` | The subpath and `/Swipeable` draw their children and no panels, warn once; `close`, `openLeft`, `openRight`, `reset` do nothing.                                                                                                                                                                                                                 | `src/react-native/gestureHandlerSwipeable.test.ts`                                                    |
+| A3 / B4 drawer layout (web `Drawer.js` chosen)        | Inside `react-native-drawer-layout`, `.native` then `.android` files win (esbuild and Metro); `@react-navigation/drawer` takes its `.native` `addCancelListener`. The global platform file order is unchanged. Checked with the real `react-native-drawer-layout@4.2.13` and `@react-navigation/drawer@7.14.5`: both render on the host runtime. | `build/drawerLayout.test.mjs`, `build/metro.test.mjs`; the real packages were checked by hand, once   |
+
+### Still open
+
+- **A4, `.android` loses to the plain (web) file in app code.** hoppix-tv's
+  `RemoteControlManager.ts` (web, uses `window`) still wins over `.android.ts`. This is an
+  owner decision about the platform file order and was not changed.
+- **hoppix-tv `Minified React error #321`** on the first focus move is still untraced. The
+  next step is a development-profile build for the readable message.
+- **Not seen yet:** what each app hits after these gaps. tomotv in particular had only its
+  first blockers listed; its later imports are unknown until a build runs. Every device run
+  still ended on the error screen, so there are no journeys with exact control names yet.
+- **Apps that pass focus to the remote themselves** (react-tv-space-navigation) now receive
+  keys through `react-native-keyevent`, but rnr's own focus engine also moves focus on the
+  same keys. Whether that double handling matters is for a device run to show.
+- **`@types/react` and `@types/node`** still come from the app (the generated tsconfig lists
+  them in `types`). TypeScript apps normally have both.
+- A full SDK build of a fixture app was not completed here: the worktree has no built
+  declarations, so the SDK type check stops on a type error in react-native-roku's own
+  source (`src/graphics/RoundedBorder.tsx`), with or without the SDK packages at the app root.
+  A packed build has declarations.
+- `pnpm-lock.yaml` was edited by hand to move the four packages to `dependencies`; confirm
+  with `pnpm install --lockfile-only` online.
+- `scripts/north-star.mjs` still symlinks `@roku-sdk` and `@expo-google-fonts` into each
+  overlay. That is no longer needed; drop it on the first run to prove the new path.
+
+### Re-running when disk allows
+
+Each install needs about 1 GB and the script refuses below 29 GiB free, so free at least
+that before running:
+
+```sh
+df -h /                                 # at least 29 GiB free
+pnpm north-star all                     # fetch, install (scripts off), overlay, build all three
+pnpm north-star overlay --app=tomotv && pnpm north-star build --app=tomotv   # one app at a time
+# only through the lab and the device lock:
+heavy --roku ns-tomotv -- pnpm lab:device --app=<apps dir>/tomotv \
+  --journey=explore --rollback="$(cat <player>/.local/roku-dev-builds/best.txt)"
+roku-dev recover
+```
+
+Delete each app's `node_modules` after its build. No probe is needed any more for `.ttf`,
+JSX in `.js`, the require condition or `native-first`; the `android-first-app` probe still
+shows what follows the open `.android` question.

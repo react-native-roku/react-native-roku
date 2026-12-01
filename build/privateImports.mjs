@@ -32,6 +32,7 @@ const adapters = Object.freeze({
   "react-native/Libraries/Promise": "Promise.ts",
   "react-native/Libraries/Utilities/PolyfillFunctions": "PolyfillFunctions.ts",
   "react-native/package.json": "reactNativePackage.ts",
+  "react-native/Libraries/Components/TextInput/TextInputState": "TextInputState.ts",
 });
 
 export const privateImportAdapters = adapters;

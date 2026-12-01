@@ -1,9 +1,8 @@
-import { createRequire } from "node:module";
+import toolchain from "./toolchain.cjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 export async function buildSurfaceAssets(root, generated) {
-  const require = createRequire(resolve(root, "node_modules/@roku-sdk/tooling/package.json")),
-    sharp = require("sharp");
+  const sharp = toolchain.toolchainRequire(root, "@roku-sdk/tooling")("sharp");
   mkdirSync(resolve(generated, "surfaces"), { recursive: true });
   const centers = [
     [256, 256],

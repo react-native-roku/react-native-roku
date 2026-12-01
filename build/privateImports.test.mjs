@@ -52,6 +52,7 @@ test("libraries that read React Native's other internals build against Roku's ve
     "react-native/Libraries/Promise",
     "react-native/Libraries/Utilities/PolyfillFunctions",
     "react-native/package.json",
+    "react-native/Libraries/Components/TextInput/TextInputState",
   ];
   const result = await build({
     stdin: {
@@ -76,6 +77,7 @@ test("libraries that read React Native's other internals build against Roku's ve
     "ExceptionsManager.ts",
     "parseErrorStack.ts",
     "reactNativePackage.ts",
+    "TextInputState.ts",
   ])
     assert.ok(
       inputs.some((path) => path.endsWith("privateImports/" + file)),
