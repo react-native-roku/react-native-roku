@@ -69,7 +69,7 @@ script against a detached worktree of it: `node scripts/library-scan.mjs --rnr=/
 After a library builds, the scan loads the frontend build's own output, `application.mjs` (the
 production profile: the bytes the SDK stage takes to the device), and mounts it as the device host
 does: `mountApplication` with a `RecordingSceneGraph` (the host test runtime that the host tests
-use), a fixed text metric, a viewport of 1280 by 720 and a web transport that always fails. It waits
+use), a fixed text metric, a viewport of 1280 by 720 and a web transport that always fails. It also gives the root the two ports a Roku host has and the host test runtime lacks, as in-memory fakes: a bitmap resource port (`textRaster.acquirePixels`, which runs the library's own rasteriser, so `react-native-svg` and `react-native-qrcode-svg` are judged on their code) and device services with a synchronous store (`react-native-mmkv`) and random bytes. The fakes keep no file, so the sandbox below is unchanged. It waits
 for the first commit, lets effects and timers run for 250 ms, and checks that at least one native
 node was committed and that nothing threw. The harness (`scripts/library-scan-harness.mjs`) is
 bundled with the scanned runtime's own test host, so the render reflects the runtime under test.

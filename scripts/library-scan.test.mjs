@@ -934,6 +934,22 @@ test("the render harness reports ok, throws, timeout and degradation warnings", 
       renderThrows: `export function mountApplication(context) { ${draw}
         context.onError(new Error("render boom"), "uncaught");
         return { whenCommitted: async () => {}, dispose: async () => {} }; }`,
+      // The host ports a Roku has: a bitmap resource port that runs the library's rasteriser and
+      // a synchronous in-memory store, so svg, qrcode-svg and mmkv are judged on their own code.
+      ports: `export function mountApplication(context) { ${draw}
+        const fail = (error) => context.onError(error, "uncaught");
+        let rasterised = 0;
+        context.textRaster.acquirePixels({ key: "k", width: 2, height: 2, pixels: () => { rasterised++; return new Uint8Array(16); } })
+          .then((lease) => { if (!lease.image.uri || rasterised !== 1) fail(new Error("no pixels drawn")); lease.release(); }, fail);
+        context.textRaster.acquirePixels({ key: "short", width: 2, height: 2, pixels: new Uint8Array(3) })
+          .then(() => fail(new Error("a short bitmap was accepted")), () => {});
+        const store = context.services.storage;
+        store.sync.write("s", "a", "1").then(() => store.read("s", "a")).then((value) => {
+          if (value !== "1" || store.sync.read("s", "a") !== "1" || store.sync.keys("s").join() !== "a") fail(new Error("store lost a value"));
+          return store.sync.write("s", "a", null);
+        }).then(() => { if (store.sync.read("s", "a") !== null) fail(new Error("store kept a deleted value")); }, fail);
+        if (context.services.randomUUID().length !== 36 || context.services.randomBytes(8).length !== 8) fail(new Error("no random"));
+        return { whenCommitted: async () => {}, dispose: async () => {} }; }`,
       empty: `export function mountApplication() { return { whenCommitted: async () => {}, dispose: async () => {} }; }`,
       never: `export function mountApplication() { return { whenCommitted: () => new Promise(() => {}), dispose: async () => {} }; }`,
       spins: `export function mountApplication() { for (;;); }`,
@@ -969,6 +985,8 @@ test("the render harness reports ok, throws, timeout and degradation warnings", 
       "C03_NATIVE_COMPONENT",
       "RNR_NATIVE_MODULE_UNAVAILABLE",
     ]);
+    const ports = run("ports").report;
+    assert.equal(ports.status, "ok", JSON.stringify(ports.error));
     const thrown = run("importThrows").report;
     assert.equal(thrown.status, "throws");
     assert.match(thrown.error.message, /reading 'foo'/);
