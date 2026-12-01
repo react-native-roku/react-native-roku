@@ -85,7 +85,11 @@ describe("TurboModuleRegistry", () => {
   });
 
   it("keeps Roku's own modules ahead of stubs", () => {
-    expect(Object.keys(NativeModules)).toEqual(["RokuCapabilities"]);
+    expect(Object.keys(NativeModules).sort()).toEqual([
+      "RNPurchases",
+      "RokuCapabilities",
+      "TrackPlayerModule",
+    ]);
     // Before a root is mounted a library still gets something it can import.
     expect(TurboModuleRegistry.getEnforcing("RokuCapabilities")).toBeTypeOf("object");
     const capabilities = { probe: async () => ({}) };

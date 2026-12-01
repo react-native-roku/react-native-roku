@@ -1016,3 +1016,46 @@ test("the render harness reports ok, throws, timeout and degradation warnings", 
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("bounded native implementations keep the historical class and describe supported and missing operations", () => {
+  const registry = JSON.parse(
+    readFileSync(new URL("../compatibility/registry.json", import.meta.url)),
+  );
+  for (const entry of Object.values(registry.nativeLibrarySupport)) {
+    assert.ok(readFileSync(new URL("../" + entry.source, import.meta.url)).length);
+    assert.ok(entry.supported && entry.limitations);
+  }
+  const original = {
+    name: "expo-av",
+    build: { ok: true, nativeLibraries: [{ name: "expo-av" }] },
+    importTime: [{ kind: "requireNativeModule", name: "ExponentAV", strong: true, guarded: false }],
+    fallbacks: { expoNativeModule: true },
+  };
+  const before = classify(original);
+  const after = classify({
+    ...original,
+    nativeLibrarySupport: registry.nativeLibrarySupport["expo-av"],
+  });
+  assert.equal(before.class, "builds-degraded");
+  assert.equal(before.class, after.class);
+  assert.equal(before.reasonCode, "native-stubbed-at-import");
+  assert.equal(after.reasonCode, "native-partially-adapted");
+  assert.match(after.reason, /plays Sound and Video/);
+  assert.match(suggestFix(after, { roku: "adapter" }).note, /recording and input selection/);
+  assert.equal(
+    classify({
+      ...original,
+      nativeLibrarySupport: registry.nativeLibrarySupport["expo-av"],
+      fallbacks: {},
+    }).class,
+    "fails-resolution",
+  );
+  assert.equal(
+    classify({
+      ...original,
+      nativeLibrarySupport: registry.nativeLibrarySupport["expo-av"],
+      install: { ok: false, error: "offline" },
+    }).class,
+    "fails-other",
+  );
+});

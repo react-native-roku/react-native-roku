@@ -1,0 +1,135 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
+import { resetDevWarnings } from "../host/degrade";
+import { NativeSystemState } from "../react-native/NativeSystemState";
+import type { DeviceServices } from "./DeviceServices";
+import * as iap from "./rokuIap";
+import { purchasesModule as rc } from "./purchasesModule";
+import { nativeCrash } from "./sentryCrash";
+const product = {
+  code: "pro",
+  name: "Pro",
+  cost: "$2.99",
+  fixture: { type: "in-app", currency: "USD", price: 2.99, entitlement: "premium" },
+};
+const receipt = { ...product, purchaseId: "fake-001", purchaseDate: "2025-01-01T00:00:00Z" };
+let clear: (() => void) | undefined;
+function mount(store?: DeviceServices["testChannelStore"]) {
+  clear = bindNativeEnvironment({
+    viewport: { width: 640, height: 360 },
+    system: new NativeSystemState(),
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomBytes: (n) => new Uint8Array(n),
+      randomUUID: () => "fixture",
+      testChannelStore: store,
+    },
+  });
+}
+afterEach(() => {
+  clear?.();
+  clear = undefined;
+  resetDevWarnings();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+it("forwards catalog, real returned test receipt and restored entitlements to both package contracts", async () => {
+  const handler = vi.fn(async (req: { op: string }) =>
+    req.op === "catalog" ? [product] : [receipt],
+  );
+  mount({ request: handler });
+  await expect(iap.initConnection()).resolves.toBe(true);
+  await expect(iap.fetchProducts({ skus: ["pro"] })).resolves.toMatchObject([
+    { id: "pro", price: 2.99 },
+  ]);
+  const event = vi.fn(),
+    sub = iap.purchaseUpdatedListener(event);
+  try {
+    const order = await iap.requestPurchase({ request: { roku: { sku: "pro" } } });
+    expect(order.transactionId).toBe("fake-001");
+    expect(event).toHaveBeenCalledWith(order);
+    await expect(iap.getAvailablePurchases()).resolves.toMatchObject([
+      { productId: "pro", transactionId: "fake-001" },
+    ]);
+    expect(NativeModules.RNPurchases).toBe(rc);
+    expect((NativeModules as Record<string, unknown>).RorkSandbox).toBeNull();
+    rc.setupPurchases("test-only", "fixture-user");
+    await expect(rc.isConfigured()).resolves.toBe(true);
+    await expect(rc.getOfferings()).resolves.toMatchObject({
+      current: { availablePackages: [{ identifier: "pro", product: { currencyCode: "USD" } }] },
+    });
+    await expect(rc.purchaseProduct("pro")).resolves.toMatchObject({
+      customerInfo: {
+        entitlements: { active: { premium: { isSandbox: true, productIdentifier: "pro" } } },
+      },
+      transaction: { transactionIdentifier: "fake-001" },
+    });
+  } finally {
+    sub.remove();
+  }
+});
+it("rejects attempts outside test mode and calls the native crash warning once", async () => {
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  mount();
+  await expect(iap.requestPurchase({ request: { apple: { sku: "pro" } } })).rejects.toThrow(
+    /test mode/,
+  );
+  await expect(rc.purchaseProduct("pro")).rejects.toThrow(/test mode/);
+  expect((NativeModules as Record<string, unknown>).RNSentry).toBeNull();
+  nativeCrash();
+  nativeCrash();
+  expect(warn.mock.calls.map((args) => args[0])).toEqual([
+    "RNR_TEST_STORE",
+    "RNR_SENTRY_NATIVE_CRASH",
+  ]);
+});
+it("does not grant a mismatched receipt or expired entitlement", async () => {
+  mount({
+    request: async ({ op }) =>
+      op === "purchase"
+        ? [{ ...receipt, code: "unrequested" }]
+        : [{ ...receipt, expirationDate: "2025-02-01T00:00:00Z" }],
+  });
+  await expect(rc.purchaseProduct("pro")).rejects.toThrow(/no test receipt/);
+  await expect(rc.restorePurchases()).resolves.toMatchObject({
+    entitlements: { active: {}, all: { premium: { isActive: false } } },
+  });
+});
+
+it("keeps a shared entitlement active when another SKU expires and deduplicates the new order against restore", async () => {
+  const expired = {
+    ...receipt,
+    code: "old",
+    purchaseId: "old-1",
+    purchaseDate: "2025-02-01",
+    expirationDate: "2025-03-01",
+  };
+  mount({
+    request: async ({ op }) =>
+      op === "purchase" ? [{ ...receipt, purchaseDate: undefined }] : [receipt, expired],
+  });
+  const result = await rc.purchaseProduct("pro");
+  expect(result.customerInfo.entitlements.active.premium).toMatchObject({
+    productIdentifier: "pro",
+    isActive: true,
+  });
+  expect(result.customerInfo.nonSubscriptionTransactions).toHaveLength(2);
+  expect(result.customerInfo.allPurchaseDates.pro).toBe(receipt.purchaseDate);
+});
+
+it("restores only observed nonexpired test subscriptions, including SKU filtering and renewals", async () => {
+  const subs = { ...receipt, fixture: { ...product.fixture, type: "subs" } };
+  mount({
+    request: async () => [
+      { ...subs, expirationDate: "2050-01-01" },
+      { ...subs, purchaseId: "renewed", expirationDate: "2051-01-01" },
+      { ...subs, code: "expired", expirationDate: "1999-01-01" },
+      { ...subs, code: "bad", expirationDate: "bad" },
+    ],
+  });
+  await expect(iap.getActiveSubscriptions()).resolves.toMatchObject([
+    { productId: "pro", transactionId: "renewed", isActive: true },
+  ]);
+  await expect(iap.hasActiveSubscriptions(["expired"])).resolves.toBe(false);
+});

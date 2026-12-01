@@ -1,3 +1,10 @@
+import { ExpoAudioPlaylist } from "./expoAudioPlaylist";
+import { expoUpdatesNative } from "./expoUpdatesNative";
+import { asyncFileMethods, legacyFiles, fileURI, noSynchronousFileInfo } from "./expoFileAccess";
+import { nativeAudioResources } from "../react-native/environment";
+import { expoVideoCommands, expoVideoManager } from "../media/expoAVVideo";
+import { expoAVSound } from "./expoAVSound";
+import { ExpoAudioPlayer, configureAudioMode } from "./expoAudioPlayer";
 import { degraded } from "../host/degrade";
 import { NativeModule, SharedObject, UnavailabilityError } from "./expoModuleClasses";
 
@@ -74,76 +81,10 @@ function stubModule(name: string, own: Record<string, unknown> = {}): object {
 }
 
 let playerCount = 0;
-const idleStatus = (id: string) => ({
-  id,
-  currentTime: 0,
-  playbackState: "",
-  timeControlStatus: "paused",
-  reasonForWaitingToPlay: "",
-  mute: false,
-  duration: 0,
-  playing: false,
-  loop: false,
-  didJustFinish: false,
-  isBuffering: false,
-  isLoaded: false,
-  playbackRate: 1,
-  shouldCorrectPitch: true,
-});
-
-/**
- * expo-audio. The package's own code patches `AudioPlayer.prototype` and builds
- * players with `new`, so the module needs real classes. Roku plays audio only
- * through a mounted `SceneGraphAudio` element, which an imperative player
- * cannot own, so the player reports an honest idle state and never plays:
- * `isLoaded` stays false, `play()` does nothing (and says so once).
- */
+/** The upstream package extends the player, recorder and playlist prototypes at import time. */
 function audioModule(): object {
-  const describe = (member: string) => () =>
-    degraded(
-      "C32_PLATFORM_API",
-      `expo-audio's ${member} has no Roku implementation: the player never loads or plays. Use react-native-video, or the Roku audio element, for sound.`,
-      "expo-audio",
-    );
-  class AudioPlayer extends SharedObject<Record<string, (...args: any[]) => void>> {
-    id = `roku-audio-${++playerCount}`;
-    playing = false;
-    muted = false;
-    loop = false;
-    paused = true;
-    isLoaded = false;
-    isAudioSamplingSupported = false;
-    isBuffering = false;
-    currentTime = 0;
-    duration = 0;
-    volume = 1;
-    playbackRate = 1;
-    shouldCorrectPitch = true;
-    get currentStatus() {
-      return idleStatus(this.id);
-    }
-    play() {
-      describe("AudioPlayer.play")();
-    }
-    pause() {}
-    async seekTo(_seconds: number) {}
-    replace(_source: unknown) {}
-    remove() {}
-    setPlaybackRate(_rate: number, _quality?: string) {}
-    setActiveForLockScreen() {}
-    clearLockScreenControls() {}
-    updateLockScreenMetadata() {}
-    setAudioSamplingEnabled(_enabled: boolean) {}
-  }
-  class AudioPlaylist extends AudioPlayer {
-    sources: unknown[] = [];
-    currentIndex = 0;
-    add(_source: unknown) {}
-    insert(_source: unknown, _index: number) {}
-    async skipToNext() {}
-    async skipToPrevious() {}
-    async skipTo(_index: number) {}
-  }
+  const AudioPlayer = ExpoAudioPlayer;
+  const AudioPlaylist = ExpoAudioPlaylist;
   class AudioRecorder extends SharedObject<Record<string, (...args: any[]) => void>> {
     id = `roku-recorder-${++playerCount}`;
     isRecording = false;
@@ -183,8 +124,10 @@ function audioModule(): object {
     AudioPlaylist,
     AudioRecorder,
     AudioStream,
-    setIsAudioActiveAsync: resolves(undefined),
-    setAudioModeAsync: resolves(undefined),
+    async setIsAudioActiveAsync(enabled: boolean) {
+      nativeAudioResources()?.setEnabled(enabled);
+    },
+    setAudioModeAsync: configureAudioMode,
     requestRecordingPermissionsAsync: async () => denied(),
     requestNotificationPermissionsAsync: async () => denied(),
     getRecordingPermissionsAsync: async () => denied(),
@@ -211,14 +154,14 @@ function fileSystemModule(): object {
     uri: string;
     constructor(...uris: unknown[]) {
       super();
-      this.uri = uris
-        .map((part) =>
-          typeof part === "string" ? part : String((part as { uri?: string })?.uri ?? part),
-        )
-        .join("/");
+      this.uri = fileURI(...uris);
     }
-    exists = false;
-    size = 0;
+    get exists() {
+      return noSynchronousFileInfo("exists", false);
+    }
+    get size() {
+      return noSynchronousFileInfo("size", 0);
+    }
     md5 = null;
     type = null;
     modificationTime = null;
@@ -228,16 +171,14 @@ function fileSystemModule(): object {
   Object.assign(FileSystemFile.prototype, {
     validatePath() {},
     info(this: { uri: string }) {
-      return { exists: false, uri: this.uri };
+      return noSynchronousFileInfo("info", { exists: false, uri: this.uri });
     },
     canPreview: async () => false,
-    text: fail("File.text"),
+    ...asyncFileMethods,
     textSync: fail("File.textSync"),
-    base64: fail("File.base64"),
     base64Sync: fail("File.base64Sync"),
-    bytes: fail("File.bytes"),
     bytesSync: fail("File.bytesSync"),
-    write: fail("File.write"),
+    writeSync: fail("File.writeSync"),
     create: fail("File.create"),
     delete: fail("File.delete"),
     copy: fail("File.copy"),
@@ -249,22 +190,22 @@ function fileSystemModule(): object {
     uri: string;
     constructor(...uris: unknown[]) {
       super();
-      this.uri = uris
-        .map((part) =>
-          typeof part === "string" ? part : String((part as { uri?: string })?.uri ?? part),
-        )
-        .join("/");
+      this.uri = fileURI(...uris);
     }
-    exists = false;
-    size = 0;
+    get exists() {
+      return noSynchronousFileInfo("exists", false);
+    }
+    get size() {
+      return noSynchronousFileInfo("size", 0);
+    }
   }
   Object.assign(FileSystemDirectory.prototype, {
     validatePath() {},
-    listAsRecords: () => [],
+    listAsRecords: () => noSynchronousFileInfo("Directory.list", []),
     info(this: { uri: string }) {
-      return { exists: false, uri: this.uri };
+      return noSynchronousFileInfo("info", { exists: false, uri: this.uri });
     },
-    list: () => [],
+    list: () => noSynchronousFileInfo("Directory.list", []),
     create: fail("Directory.create"),
     delete: fail("Directory.delete"),
     copy: fail("Directory.copy"),
@@ -290,11 +231,11 @@ function fileSystemModule(): object {
     FileSystemWatcher,
     bundleDirectory: "pkg:/",
     cacheDirectory: "cachefs:/",
-    documentDirectory: "cachefs:/documents/",
+    documentDirectory: null,
     totalDiskSpace: 0,
     availableDiskSpace: 0,
     appleSharedContainers: {},
-    info: (uri: string) => ({ exists: false, uri }),
+    info: (uri: string) => noSynchronousFileInfo("info", { exists: false, uri }),
     canPreview: async () => false,
     preview: unavailable("expo-file-system", "preview"),
     pickFileAsync: unavailable("expo-file-system", "pickFileAsync"),
@@ -403,59 +344,22 @@ const known: Record<string, () => object> = {
     }),
   ExponentAV: () =>
     stubModule("ExponentAV", {
+      ...expoAVSound(),
+      ...expoVideoCommands,
       getAvailableInputs: resolves([]),
       ...rejectsUnavailable(
         "expo-av",
-        "loadForSound",
-        "loadForVideo",
         "prepareAudioRecorder",
         "startAudioRecording",
         "getCurrentInput",
         "setInput",
       ),
     }),
-  ExpoVideoView: () => stubModule("ExpoVideoView"),
-  ExpoUpdates: () =>
-    stubModule("ExpoUpdates", {
-      // As the web version answers: no update server to ask.
-      isEmergencyLaunch: false,
-      emergencyLaunchReason: null,
-      launchDuration: null,
-      isEmbeddedLaunch: true,
-      isEnabled: false,
-      updateId: undefined,
-      commitTime: undefined,
-      manifestString: undefined,
-      manifest: undefined,
-      localAssets: undefined,
-      isUsingEmbeddedAssets: true,
-      runtimeVersion: "",
-      checkAutomatically: "NEVER",
-      channel: "",
-      shouldDeferToNativeForAPIMethodAvailabilityInDevelopment: false,
-      initialContext: {
-        isStartupProcedureRunning: false,
-        isUpdateAvailable: false,
-        isUpdatePending: false,
-        isChecking: false,
-        isDownloading: false,
-        isRestarting: false,
-        restartCount: 0,
-        sequenceNumber: 0,
-        downloadProgress: 0,
-      },
-      reload: resolves(undefined),
-      checkForUpdateAsync: resolves({
-        isAvailable: false,
-        isRollBackToEmbedded: false,
-        reason: "noUpdateAvailableOnServer",
-      }),
-      fetchUpdateAsync: resolves({ isNew: false, isRollBackToEmbedded: false }),
-      getExtraParamsAsync: resolves({}),
-      readLogEntriesAsync: resolves([]),
-    }),
+  ExpoVideoView: () => stubModule("ExpoVideoView", expoVideoManager),
+  ExpoUpdates: () => stubModule("ExpoUpdates", expoUpdatesNative()),
   ExpoAudio: audioModule,
   FileSystem: fileSystemModule,
+  ExponentFileSystem: () => legacyFiles,
   ExpoSQLite: sqliteModule,
   // expo-notifications: no push, no schedule, nothing presented.
   ExpoNotificationPermissionsModule: () => stubModule("ExpoNotificationPermissionsModule"),
@@ -517,7 +421,7 @@ const known: Record<string, () => object> = {
 };
 
 /** Modules `requireOptionalNativeModule` returns because their packages assume them. Anything else is `null`, as Expo gives for a missing module. */
-const optional = new Set(["ExpoHaptics"]);
+const optional = new Set(["ExpoHaptics", "ExponentFileSystem"]);
 
 function instance(name: string, make: () => object): object {
   let module = instances.get(name);

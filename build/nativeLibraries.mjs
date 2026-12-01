@@ -2,6 +2,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { adapterModules } from "./index.mjs";
 
+const nativeLibrarySupport =
+  JSON.parse(readFileSync(new URL("../compatibility/registry.json", import.meta.url), "utf8"))
+    .nativeLibrarySupport ?? {};
+
 /** What to use on Roku instead of a native library that has no Roku code. */
 export const nativeLibraryAlternatives = Object.freeze({
   "react-native-encrypted-storage": "expo-secure-store",
@@ -93,6 +97,13 @@ export function findNativeLibraries(metafile, root) {
 }
 
 export function nativeLibraryWarning({ name, importer, alternative }) {
+  const partial = nativeLibrarySupport[name];
+  if (partial)
+    return [
+      name + (importer ? ` (imported by ${importer})` : "") + " includes platform-specific code.",
+      partial.supported,
+      partial.limitations,
+    ].join(" ");
   return [
     `${name}${importer ? ` (imported by ${importer})` : ""} contains Android or iOS code, which Roku cannot load.`,
     "Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing.",

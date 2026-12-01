@@ -3,6 +3,7 @@ import { useElement } from "../react-native/primitives";
 import { useNativeHost } from "../react-native/nativeHostContext";
 import type { SceneElementProps } from "../renderer/SceneRoot";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { SceneGraphSoundEffect } from "./SceneGraphSoundEffect";
 import { createAudioSession, type AudioObservation } from "./audioSession";
 import { resolveSceneMediaControl, type SceneMediaControl } from "./sceneMediaControl";
 export type { AudioObservation, AudioSnapshot, AudioState } from "./audioSession";
@@ -12,7 +13,7 @@ const RESUME_POSITION_TOLERANCE_SECONDS = 0.25;
 
 export interface SceneAudioSource {
   readonly uri: string;
-  readonly format: "mp3" | "mp4" | "flac" | "hls" | "es.aac-adts";
+  readonly format: "mp3" | "mp4" | "flac" | "hls" | "es.aac-adts" | "wav";
   readonly headers?: Readonly<Record<string, string>>;
 }
 export interface SceneGraphAudioRef {
@@ -35,13 +36,21 @@ export interface SceneGraphAudioProps {
   readonly onError?: (error: Error) => void;
 }
 
-function validateSource(source: SceneAudioSource) {
+export function validateAudioSource(source: SceneAudioSource) {
   if (!/^(https?:\/\/|pkg:\/)[^\s]+$/.test(source.uri))
     throw new RokuHostError("C31_AUDIO_URI", "Audio requires an HTTP or packaged media URI");
-  if (!["mp3", "mp4", "flac", "hls", "es.aac-adts"].includes(source.format))
+  if (!["mp3", "mp4", "flac", "hls", "es.aac-adts", "wav"].includes(source.format))
     throw new RokuHostError(
       "C31_AUDIO_FORMAT",
       "Audio requires an explicit supported stream format",
+    );
+  if (
+    source.format === "wav" &&
+    (!source.uri.startsWith("pkg:/") || Object.keys(source.headers ?? {}).length)
+  )
+    throw new RokuHostError(
+      "C31_AUDIO_URI",
+      "WAV effects require a packaged PCM sound without request headers",
     );
   return Object.entries(source.headers ?? {}).map(([key, value]) => {
     if (
@@ -186,7 +195,7 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
     useEffect(() => {
       setPaused(props.paused === true, true);
     }, [props.paused]);
-    const headers = validateSource(props.source);
+    const headers = validateAudioSource(props.source);
     const interval = props.progressUpdateInterval ?? 250;
     if (!Number.isFinite(interval) || interval < 0)
       throw new RokuHostError(
@@ -232,7 +241,14 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
 );
 
 /** Nonvisual resource. Source replacement retires the old decoder and its listeners. */
-export const SceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioProps>((props, ref) =>
-  createElement(MountedSceneGraphAudio, { ...props, ref, key: JSON.stringify(props.source) }),
+export const SceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioProps>(
+  (props, ref) => {
+    const options = { ...props, ref, key: JSON.stringify(props.source) };
+    if (props.source.format === "wav") {
+      validateAudioSource(props.source);
+      return createElement(SceneGraphSoundEffect, options);
+    }
+    return createElement(MountedSceneGraphAudio, options);
+  },
 );
 SceneGraphAudio.displayName = "RokuSceneGraphAudio";
