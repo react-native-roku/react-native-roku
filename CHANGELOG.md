@@ -56,7 +56,9 @@ unless a line says so.
   `ViewConfigIgnore`, `vendor/emitter/EventEmitter`, `Core/ExceptionsManager`,
   `Core/Devtools/*`, `BatchedBridge`, `Promise`, `PolyfillFunctions` and
   `react-native/package.json` (for Firebase, mmkv, slider, notifee, PostHog,
-  Datadog and Sentry).
+  Datadog and Sentry), and `Components/TextInput/TextInputState` (for `@expo/ui`):
+  `currentlyFocusedInput`, `focusTextInput` and `blurTextInput` act on the
+  TextInput whose keyboard dialog is open.
 - A `react-native-mmkv` adapter over the device registry, and a
   `react-native-get-random-values` adapter that installs `crypto.getRandomValues`
   from the device's secure random bytes (`uuid` works). `expo-constants` exports

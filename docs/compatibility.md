@@ -630,8 +630,9 @@ The mapped paths are `Utilities/codegenNativeComponent`, `Utilities/codegenNativ
 `Core/Devtools/parseErrorStack`, `Core/Devtools/symbolicateStackTrace`,
 `Core/Devtools/getDevServer`, `BatchedBridge/BatchedBridge`, `Promise`,
 `Image/resolveAssetSource`, `StyleSheet/processColor`, `StyleSheet/flattenStyle`,
-`Components/View/ViewNativeComponent` and `Text/TextNativeComponent`, and
-`react-native/package.json`, which reports the React Native release whose API this
+`Components/View/ViewNativeComponent`, `Text/TextNativeComponent` and
+`Components/TextInput/TextInputState` (the focused input is the TextInput whose keyboard
+dialog is open), and `react-native/package.json`, which reports the React Native release whose API this
 package follows (`0.86.x`). A native component lookup draws children, an exception
 reaching `ExceptionsManager.handleException` goes to `console.error`, and there is
 no symbolication server or dev server.
