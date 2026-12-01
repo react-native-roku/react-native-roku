@@ -1428,7 +1428,7 @@
           "status": "partial"
         },
         "NativeModules": {
-          "members": ["RokuCapabilities"],
+          "members": ["RNPurchases", "RokuCapabilities", "TrackPlayerModule"],
           "props": [],
           "openProps": false,
           "status": "partial"
