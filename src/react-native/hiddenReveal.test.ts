@@ -147,17 +147,23 @@ const Probe = () => {
   host = useNativeHost();
   return null;
 };
+/** Moving a kept screen shifts its placements by as much, which differs from a fresh sum in the last bits. */
+const rounded = <T>(value: T): T =>
+  JSON.parse(JSON.stringify(value), (_key, entry) =>
+    typeof entry === "number" ? Math.round(entry * 1e6) / 1e6 : entry,
+  );
 const placementsOf = (ids: readonly string[]) =>
   ids.map((id) => {
     const placement = host?.placement(id);
     return (
-      placement && {
+      placement &&
+      rounded({
         id,
         local: placement.local,
         global: placement.global,
         visible: placement.visible,
         accessibilityHidden: placement.accessibilityHidden,
-      }
+      })
     );
   });
 
@@ -278,6 +284,17 @@ async function fresh(props: AppProps) {
   try {
     await f.render(props);
     return visibleTree(f.scene);
+  } finally {
+    f.dispose();
+  }
+}
+
+/** The placements of a screen rendered from scratch. */
+async function freshPlacements(props: AppProps, ids: readonly string[]) {
+  const f = mount();
+  try {
+    await f.render(props);
+    return placementsOf(ids);
   } finally {
     f.dispose();
   }
@@ -848,6 +865,136 @@ it("covers a screen with a page that comes and uncovers it as the page goes, pla
   expect(costs[1].visited).toBe(costs[0].visited);
 });
 
+/** What a screen's placements and fields look like to the app, for comparing with a fresh render. */
+const revealedIds = [
+  "home",
+  "h-rows",
+  "h-row-0",
+  "h-card-0-1",
+  "h-card-1-2",
+  "h-card-1-3",
+  "h-title-1-3",
+  "h-label-2-0",
+  "h-card-2-5",
+];
+
+it("shows a screen that changed in the commit that shows it by planning what changed, not the screen", async () => {
+  const costs = [];
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows, focus: 1 });
+      await f.render({ hidden: true, rows, focus: 1, title: true });
+      // Back: the page goes, the screen is shown, and focus lands on another card in the same commit.
+      const back = await f.cost({ hidden: false, rows, focus: 8 });
+      costs.push(back);
+      expect(back.structuralEdits, `${rows} rows`).toBe(1);
+      expect(back.sparse).toBe(1);
+      expect(back.mismatched).toBe(0);
+      expect(back.nodes).toBe(0);
+      expect(back.measures).toBeLessThanOrEqual(4);
+      expect(back.acquired).toBeLessThanOrEqual(2);
+      expect(back.writes).toBeLessThanOrEqual(12);
+      const placed = placementsOf(revealedIds);
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 8 }));
+      const g = mount();
+      try {
+        await g.render({ hidden: false, rows, focus: 8 });
+        expect(placed).toEqual(placementsOf(revealedIds));
+      } finally {
+        g.dispose();
+      }
+    } finally {
+      f.dispose();
+    }
+  }
+  // Seven more rows add one visit each (the root of a row that is shown again), nothing inside.
+  expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(2 * (sizes[1] - sizes[0]));
+});
+
+it("shows a screen that changed while it was hidden by planning what changed, not the screen", async () => {
+  const costs = [];
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows, focus: 1 });
+      await f.render({ hidden: true, rows, focus: 1, title: true });
+      // Something in the covered screen changes while it is covered.
+      await f.render({ hidden: true, rows, focus: 8, title: true });
+      const back = await f.cost({ hidden: false, rows, focus: 9 });
+      costs.push(back);
+      // Planned from what changed in it since it was shown: one card then, two cards now.
+      expect(back.structuralEdits, `${rows} rows`).toBe(1);
+      expect(back.sparse).toBe(1);
+      expect(back.mismatched).toBe(0);
+      expect(back.nodes).toBe(0);
+      expect(back.measures).toBe(0);
+      expect(back.acquired).toBeLessThanOrEqual(3);
+      expect(back.visited).toBeLessThan(f.scene.nodes.size / 4);
+      const placed = placementsOf(revealedIds);
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 9 }));
+      const g = mount();
+      try {
+        await g.render({ hidden: false, rows, focus: 9 });
+        expect(placed).toEqual(placementsOf(revealedIds));
+      } finally {
+        g.dispose();
+      }
+    } finally {
+      f.dispose();
+    }
+  }
+  expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(2 * (sizes[1] - sizes[0]));
+});
+
+it("plans the commits after such a reveal from what changed in them", async () => {
+  const f = mount();
+  try {
+    await f.render({ hidden: false, rows: 4, focus: 1 });
+    await f.render({ hidden: true, rows: 4, focus: 1, title: true });
+    await f.render({ hidden: true, rows: 4, focus: 8, title: true });
+    await f.render({ hidden: false, rows: 4, focus: 9 });
+    for (const focus of [10, 11]) {
+      const next = await f.cost({ hidden: false, rows: 4, focus });
+      expect(next.sparse).toBe(1);
+      expect(next.solves).toBe(0);
+      expect(next.visited).toBeLessThanOrEqual(30);
+      expect(next.acquired).toBe(0);
+    }
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, focus: 11 }));
+    // Covered again, and shown unchanged: no work.
+    await f.render({ hidden: true, rows: 4, focus: 11, title: true });
+    const again = await f.cost({ hidden: false, rows: 4, focus: 11 });
+    expect(again.measures).toBe(0);
+    expect(again.visited).toBeLessThanOrEqual(8);
+    expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, focus: 11 }));
+  } finally {
+    f.dispose();
+  }
+});
+
+it("covers a screen that changed in the commit that covers it by planning what changed", async () => {
+  const costs = [];
+  for (const rows of sizes) {
+    const f = mount();
+    try {
+      await f.render({ hidden: false, rows, focus: 1 });
+      // A card of the screen changes (its focus ring) as the page that covers it comes.
+      const covered = await f.cost({ hidden: true, rows, focus: 8, title: true });
+      costs.push(covered);
+      expect(covered.structuralEdits, `${rows} rows`).toBe(1);
+      expect(covered.mismatched).toBe(0);
+      expect(visibleTree(f.scene)).toEqual(
+        await fresh({ hidden: true, rows, focus: 8, title: true }),
+      );
+      await f.render({ hidden: false, rows, focus: 8 });
+      expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 8 }));
+    } finally {
+      f.dispose();
+    }
+  }
+});
+
 /** A small deterministic generator, so a failing seed can be replayed. */
 function seeded(seed: number) {
   let state = seed >>> 0;
@@ -902,9 +1049,12 @@ it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 12) }, (_, ind
           }
         }
         await f.render(props);
-        expect(visibleTree(f.scene), `seed ${seed} step ${step}: ${names.join(", ")}`).toEqual(
-          await fresh(props),
-        );
+        // What the app can ask of a screen that is shown is what a fresh render gives.
+        const ids = props.hidden ? [] : props.title ? [...revealedIds, "titlepage"] : revealedIds;
+        const placed = placementsOf(ids);
+        const label = `seed ${seed} step ${step}: ${names.join(", ")}`;
+        expect(visibleTree(f.scene), label).toEqual(await fresh(props));
+        if (ids.length) expect(placed, label).toEqual(await freshPlacements(props, ids));
       }
     } finally {
       f.dispose();
