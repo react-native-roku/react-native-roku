@@ -1,4 +1,4 @@
-import { createContext, createElement } from "react";
+import { createContext, createElement, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
@@ -38,7 +38,9 @@ it("is React's memo cache inside a component, and a compiled render prop called 
   function Screen() {
     // A navigator calling the render prop inside a context consumer, where React's hook
     // dispatcher is the one that throws "Invalid hook call".
-    return createElement(Theme.Consumer, null, () => RenderMenu({ label: "plain call" }) as never);
+    return createElement(Theme.Consumer, {
+      children: () => RenderMenu({ label: "plain call" }) as ReactNode,
+    });
   }
   root.render(createElement(Screen));
   await root.whenCommitted();
@@ -46,7 +48,7 @@ it("is React's memo cache inside a component, and a compiled render prop called 
   expect(caches[0][0]).toBeDefined();
   // A component rendered as an element keeps what it stored in its cache across renders.
   const before: unknown[] = [];
-  function Memoized() {
+  function Memoized(_props: { tick?: number }) {
     const cache = c(1);
     before.push(cache[0]);
     if (cache[0] === sentinel) cache[0] = "kept";
@@ -54,7 +56,7 @@ it("is React's memo cache inside a component, and a compiled render prop called 
   }
   root.render(createElement(Memoized));
   await root.whenCommitted();
-  root.render(createElement(Memoized, { again: true } as never));
+  root.render(createElement(Memoized, { tick: 2 }));
   await root.whenCommitted();
   expect(before).toEqual([sentinel, "kept"]);
 });
