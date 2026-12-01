@@ -33,7 +33,10 @@ once and runs the six packed-consumer lanes against that tarball (see
 directory that is deleted when the lane passes and kept, with its path printed,
 when it fails. Lanes refuse to start with less than 2 GiB free; set
 `RNR_QUALIFICATION_MIN_FREE_GIB` to change that, and pass `--keep` to keep a
-passing lane's directory.
+passing lane's directory. After a successful full check, the runner also removes
+its generated `.local/package-check-<uuid>` directory. A failure prints its path
+and keeps it for inspection. Use `pnpm check --keep` to retain it on success.
+The runner preserves destinations you supply with `--archive` or `--output`.
 
 The browser lane deliberately introduces a syntax error and expects a compiler
 error before recovering, so an error in its log is not by itself a failure.

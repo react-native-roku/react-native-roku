@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
 import { prepareQualificationRun } from "./qualificationRun.mjs";
@@ -8,19 +8,8 @@ import { qualifyPackage, verifyPackedQualification } from "./qualify-package.mjs
 
 const group = process.argv[2];
 if (!["fast", "tests", "full"].includes(group)) throw Error("Choose fast, tests or full checks");
-if (group === "full") {
-  const directory = resolve(packageRoot, ".local/package-check-" + randomUUID());
-  if (!process.argv.some((arg) => arg.startsWith("--output=")))
-    process.argv.push("--output=" + resolve(directory, "evidence"));
-  if (!process.argv.some((arg) => arg.startsWith("--archive=")))
-    process.argv.push("--archive=" + resolve(directory, "runtime.tgz"));
-  if (existsSync(process.argv.find((arg) => arg.startsWith("--archive=")).slice(10)))
-    throw Error("Choose a fresh package-check archive; existing evidence is preserved");
-}
-const archive = process.argv.find((arg) => arg.startsWith("--archive="))?.slice(10);
-// Only the packed qualification installs consumers and writes large evidence.
-// Unit, build and type checks must run on any machine with a checkout.
-if (group === "full") prepareQualificationRun({ projectRoot: packageRoot, label: "package-check" });
+const archiveArg = process.argv.find((arg) => arg.startsWith("--archive="))?.slice(10);
+const outputArg = process.argv.find((arg) => arg.startsWith("--output="))?.slice(9);
 function run(program, args) {
   const result = spawnSync(program, args, { cwd: packageRoot, env: process.env, stdio: "inherit" });
   if (result.error) throw result.error;
@@ -53,10 +42,26 @@ if (group === "tests") {
   ])
     run("pnpm", [script]);
 } else {
+  if (archiveArg !== undefined && existsSync(archiveArg))
+    throw Error("Choose a fresh package-check archive; existing evidence is preserved");
+  prepareQualificationRun({ projectRoot: packageRoot, label: "package-check" });
+  let directory;
+  if (archiveArg === undefined || outputArg === undefined) {
+    const parent = resolve(packageRoot, ".local");
+    mkdirSync(parent, { recursive: true });
+    directory = resolve(parent, "package-check-" + randomUUID());
+    mkdirSync(directory);
+    console.error(`Package check directory: ${directory}`);
+    process.on("exit", (code) => {
+      if (code === 0 && !process.argv.includes("--keep")) rmSync(directory, { recursive: true });
+      else console.error(`Package check kept at ${directory}`);
+    });
+  }
+  const archive = archiveArg ?? resolve(directory, "runtime.tgz");
+  const output = outputArg ?? resolve(directory, "evidence");
   run("pnpm", ["check:fast"]);
   mkdirSync(dirname(resolve(archive)), { recursive: true });
   run("pnpm", ["pack", "--out", archive]);
-  const output = process.argv.find((arg) => arg.startsWith("--output=")).slice(9);
   const result = qualifyPackage(["--archive=" + archive, "--output=" + output]);
   verifyPackedQualification({ archive, output, manifestSha256: result.manifestSha256 });
   console.log(JSON.stringify(result));
