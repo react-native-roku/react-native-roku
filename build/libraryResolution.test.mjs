@@ -646,3 +646,25 @@ test("esbuild: a .native file beats the plain file, and .roku beats both", async
   assert.equal(exports.which, "native");
   assert.equal(exports.other, "roku");
 });
+
+test("esbuild: require() takes the require condition and import takes import", async () => {
+  const { exports } = await run({
+    ...pkg(
+      "dual",
+      {
+        exports: {
+          "./helper": { node: "./node.js", import: "./esm.mjs", default: "./cjs.js" },
+        },
+      },
+      {
+        "esm.mjs": 'export default function helper() { return "esm"; }',
+        "cjs.js": "module.exports = function helper() { return 'cjs'; };",
+        "node.js": "module.exports = function helper() { return 'node'; };",
+      },
+    ),
+    "lib.cjs": 'module.exports = require("dual/helper");',
+    "entry.js":
+      'import fromRequire from "./lib.cjs";import fromImport from "dual/helper";export const out = [fromRequire(), fromImport()];',
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(exports.out)), ["cjs", "esm"]);
+});
