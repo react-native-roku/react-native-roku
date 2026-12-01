@@ -573,6 +573,30 @@
       "contract": "docs/compatibility.md",
       "summary": "Alias target for two expo-router/build/global-state files that @sentry/react-native reads."
     },
+    "./expo-router-react-navigation": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-router/react-navigation: the hooks, themes and action creators Expo Router re-exports from React Navigation, answered by this package's router."
+    },
+    "./expo-router-native-tabs": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-router/unstable-native-tabs: NativeTabs and its Trigger draw this package's Tabs."
+    },
+    "./keyevent": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-keyevent: Android-style key events made from the Roku remote."
+    },
+    "./gesture-handler-swipeable": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-gesture-handler/ReanimatedSwipeable and /Swipeable: a row that draws its children and cannot be swiped."
+    },
     "./get-random-values": {
       "stability": "experimental",
       "audience": "application",

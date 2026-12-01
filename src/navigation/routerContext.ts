@@ -223,8 +223,21 @@ export function createNavigation(store: RouterLike, screen: ScreenIdentity | nul
     },
     getState: () => (tree && screen ? tree.getNavigatorState(screen.key) : undefined),
     dispatch: (action) => {
+      const payload = action.payload as { name?: unknown; path?: unknown } | undefined;
+      // An action built from a path (`useLinkBuilder().buildAction`) opens that path.
+      const path =
+        typeof payload?.path === "string"
+          ? payload.path
+          : typeof payload?.name === "string" && payload.name.startsWith("/")
+            ? payload.name
+            : undefined;
       if (action.type === "GO_BACK" || action.type === "POP") store.back();
       else if (action.type === "POP_TO_TOP") store.dismissAll();
+      else if (action.type === "JUMP_TO" && typeof payload?.name === "string") {
+        if (tree) tree.jumpTo(parentOf()?.key ?? tree.rootKey, payload.name);
+      } else if (path !== undefined && action.type === "NAVIGATE") store.navigate(path);
+      else if (path !== undefined && action.type === "PUSH") store.push(path);
+      else if (path !== undefined && action.type === "REPLACE") store.replace(path);
       else
         throw new RokuHostError(
           "C09_NAVIGATION_ACTION",

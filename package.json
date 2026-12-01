@@ -238,6 +238,22 @@
       "types": "./dist/types/navigation/expoRouterGlobalState.d.ts",
       "default": "./src/navigation/expoRouterGlobalState.ts"
     },
+    "./expo-router-react-navigation": {
+      "types": "./dist/types/navigation/expoRouterReactNavigation.d.ts",
+      "default": "./src/navigation/expoRouterReactNavigation.ts"
+    },
+    "./expo-router-native-tabs": {
+      "types": "./dist/types/navigation/expoRouterNativeTabs.d.ts",
+      "default": "./src/navigation/expoRouterNativeTabs.ts"
+    },
+    "./keyevent": {
+      "types": "./dist/types/react-native/keyEvent.d.ts",
+      "default": "./src/react-native/keyEvent.ts"
+    },
+    "./gesture-handler-swipeable": {
+      "types": "./dist/types/react-native/gestureHandlerSwipeable.d.ts",
+      "default": "./src/react-native/gestureHandlerSwipeable.ts"
+    },
     "./get-random-values": {
       "types": "./dist/types/services/getRandomValues.d.ts",
       "default": "./src/services/getRandomValues.ts"
