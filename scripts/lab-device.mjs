@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { createDeviceSession } from "./lib/deviceSession.mjs";
+import { holdDeviceLock } from "../benchmarks/navigation/deviceLock.mjs";
 import { buildApp, describeBuild, repositoryRoot, resolveApp } from "./lab/app.mjs";
 import { createFocusReader } from "./lab/ecp.mjs";
 import { planJourneys, runJourneys, validateJourneys } from "./lab/journeys.mjs";
@@ -228,7 +229,8 @@ const usage = `Usage: ROKU_HOST=... ROKU_DEV_PASSWORD=... pnpm lab:device [optio
 
 Environment: ROKU_HOST and ROKU_DEV_PASSWORD (the Roku's developer password). ROKU_LEASE_DIR is
 the lock directory shared by every job that uses the device (default ~/.roku-leases).
-Run it through the lab's device lock when other jobs share the Roku.`;
+RNR_DEVICE_LOCK=FILE (or a FILE named in ROKU_LEASE_DIR/external-lock) makes it wait on
+that OS lock file, which other tools that use the Roku can take as well.`;
 
 export async function main(argv = process.argv.slice(2), env = process.env) {
   const { values } = parseArgs({
@@ -294,4 +296,9 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   return 0;
 }
 
-if (import.meta.main) process.exitCode = await main();
+if (import.meta.main) {
+  // A dry run or help never touches the device, so it does not wait for the device lock.
+  const offline = process.argv.some((arg) => arg === "--dry-run" || arg === "--help");
+  const locked = offline ? undefined : await holdDeviceLock();
+  process.exitCode = locked ?? (await main());
+}

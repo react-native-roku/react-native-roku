@@ -95,12 +95,36 @@ function paintBelow(node: SceneTreeElement, found: Set<SceneTreeElement>): void 
 /** Subtrees smaller than this are planned again rather than kept when only shown. */
 const minimumKeptSubtree = 16;
 
-/** Whether the node is below the root of a hidden subtree whose plan is kept. */
+/** Whether the element and everything above it are shown by their props now. */
+function shownNow(element: SceneTreeElement): boolean {
+  for (let node: SceneTreeElement | undefined = element; node; node = node.parent)
+    if (node.hidden === true || node.props.layout?.style?.display === "none") return false;
+  return true;
+}
+
+/**
+ * Whether the node is below the root of a hidden subtree whose plan is kept, and that
+ * stays hidden: a root that this commit shows is planned from what changed in it.
+ */
 function insidePreserved(walk: PlacementWalk, node: SceneTreeElement): boolean {
-  for (const kept of walk.preserved?.values() ?? [])
-    if (kept.hidden && kept.fields.has(node)) return true;
+  const { preserved } = walk;
+  if (!preserved) return false;
+  // Most nodes asked about (every node of a page that was removed) are in none of them.
+  let inside = hiddenInside.get(preserved);
+  if (!inside) {
+    inside = new Set();
+    for (const kept of preserved.values())
+      if (kept.hidden) for (const element of kept.fields.keys()) inside.add(element);
+    hiddenInside.set(preserved, inside);
+  }
+  if (!inside.has(node)) return false;
+  for (const [root, kept] of preserved)
+    if (kept.hidden && kept.fields.has(node) && !shownNow(root)) return true;
   return false;
 }
+
+/** The elements below the hidden roots of a walk's kept subtrees, by the map that holds them. */
+const hiddenInside = new WeakMap<object, Set<SceneTreeElement>>();
 
 /** Inputs of a sparse walk after an in-place layout update. */
 export interface IncrementalLayout {
@@ -113,6 +137,11 @@ export interface IncrementalLayout {
   readonly scrollChanges: ReadonlyMap<SceneTreeElement, PlacementScroll>;
   /** Elements that came or went below elements that stay. */
   readonly edit?: StructureEdit;
+  /**
+   * What was built again below a screen this commit shows or hides that could not be kept
+   * as it was: all of it is planned, except the clean parts inside it that are kept.
+   */
+  readonly rebuilt?: ReadonlySet<SceneTreeElement>;
 }
 
 /** Geometry of one field preparation and how much of the committed walk it keeps. */
@@ -180,8 +209,12 @@ export class LayoutPass {
     readonly toggled: ReadonlySet<SceneTreeElement>;
     readonly scrollChanges: Map<SceneTreeElement, PlacementScroll>;
   };
-  /** A shown or hidden element could not be kept: the commit plans in full. */
-  private cannotKeep = false;
+  /** Above zero while building below a screen shown or hidden in a sparse commit that is planned again. */
+  private rebuilding = 0;
+  /** The elements built below such a screen, and the screen: the walk plans every one. */
+  private readonly rebuilt = new Set<SceneTreeElement>();
+  /** The roots kept below it: the walk visits each, for its own placement. */
+  private readonly keptBelow = new Set<SceneTreeElement>();
   private readonly retainedRoots = new Set<SceneTreeElement>();
 
   constructor(
@@ -604,7 +637,7 @@ export class LayoutPass {
       kept: this.kept,
     };
     // Fonts that are not ready, or text placed by its scroll, need the whole screen planned.
-    if (preparations.length || this.scrollPositionedByYoga || this.cannotKeep)
+    if (preparations.length || this.scrollPositionedByYoga)
       return {
         ...common,
         unkept: new Set<SceneTreeElement>(),
@@ -647,6 +680,13 @@ export class LayoutPass {
       if (layoutProps?.decoration || layoutProps?.resource || layoutProps?.paintWrapper)
         changedBases.add(node);
     }
+    // A screen that is shown or hidden and changed in the same commit is planned again from
+    // its root: the placements and fields of what was built there are those of the other state.
+    for (const node of this.rebuilt) {
+      changedBases.add(node);
+      paintBelow(node, changedBases);
+    }
+    for (const node of this.keptBelow) changedBases.add(node);
     const incremental: IncrementalLayout = {
       previous,
       rectangles,
@@ -654,6 +694,7 @@ export class LayoutPass {
       restyled,
       scrollChanges,
       edit,
+      ...(this.rebuilt.size ? { rebuilt: this.rebuilt } : {}),
     };
     return {
       ...common,
@@ -676,12 +717,17 @@ export class LayoutPass {
    */
   private keeps(entry: SceneTreeElement, style: LayoutStyle): boolean {
     if (this.sparse) {
+      // Below a screen that is planned again, a clean part is kept from a plan of that screen
+      // or not at all: what the committed walk has of it is the plan of the other state.
+      if (this.rebuilding > 0) {
+        const kept = this.keepsAsPlanned(entry, style);
+        if (kept) this.keptBelow.add(entry);
+        return kept;
+      }
       if (!this.sparse.toggled.has(entry)) return this.cleanSibling(entry);
-      // What is shown or hidden is kept as it was, with everything below it, or the commit plans in full.
+      // What is shown or hidden is kept as it was, with everything below it, or it is planned again.
       if (!entry.children.some(isElement)) return false;
-      const kept = this.keepsAsPlanned(entry, style);
-      if (!kept) this.cannotKeep = true;
-      return kept;
+      return this.keepsAsPlanned(entry, style);
     }
     return this.keepsAsPlanned(entry, style);
   }
@@ -756,12 +802,19 @@ export class LayoutPass {
     const preserved = this.context.committed.walk?.preserved?.get(entry);
     const source = preserved?.plannedHidden ? undefined : preserved;
     if (source) this.sources.push(source);
+    // A screen shown or hidden that was not kept is planned again, with what is kept inside it.
+    const rebuilding = !!this.sparse?.toggled.has(entry);
+    if (rebuilding) {
+      this.rebuilding++;
+      this.rebuilt.add(entry);
+    }
     try {
       return this.buildChildren(entry, baselineAlignment);
     } finally {
       if (unkept) this.unkept--;
       if (shifted) this.shifted--;
       if (source) this.sources.pop();
+      if (rebuilding) this.rebuilding--;
     }
   }
 
@@ -825,6 +878,7 @@ export class LayoutPass {
           : {}),
     };
     this.inputs.set(entry, input);
+    if (this.rebuilding > 0 && !skipped) this.rebuilt.add(entry);
     if (measuredText)
       for (const fontStyle of inline ? inlineTextRuns(entry).map((run) => run.style) : [style]) {
         const preparation = options.text.prepare(fontStyle);

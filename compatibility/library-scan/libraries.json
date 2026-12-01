@@ -1576,12 +1576,13 @@
       "tv": 1,
       "downloads": 11080751,
       "packages": ["nativewind", "tailwindcss"],
-      "imports": "import { styled } from \"nativewind\";",
-      "body": "const Box = styled(View);",
+      "hold": ["tailwindcss"],
+      "imports": "import { cssInterop, useColorScheme } from \"nativewind\";\n\nconst Box = (props: any) => <View {...props} />;\ncssInterop(Box, { className: \"style\" });",
+      "body": "const { colorScheme } = useColorScheme();\n  console.log(colorScheme);",
       "jsx": "<Box className=\"p-4\"><Text className=\"text-lg\">hi</Text></Box>",
       "versions": {
         "nativewind": "4.2.7",
-        "tailwindcss": "4.3.5"
+        "tailwindcss": "3.4.19"
       }
     },
     {
@@ -1591,7 +1592,7 @@
       "downloads": 920600,
       "packages": ["@shopify/restyle"],
       "imports": "import { createTheme, ThemeProvider, createBox, createText } from \"@shopify/restyle\";",
-      "body": "const theme = createTheme({ colors: { main: \"red\" }, spacing: { m: 8 }, breakpoints: {} });\n  const Box = createBox();\n  const T = createText();",
+      "body": "const theme = createTheme({ colors: { main: \"red\" }, spacing: { m: 8 }, breakpoints: {}, textVariants: { defaults: {} } });\n  const Box = createBox();\n  const T = createText();",
       "jsx": "<ThemeProvider theme={theme}><Box><T>hi</T></Box></ThemeProvider>",
       "versions": {
         "@shopify/restyle": "2.4.5"
@@ -1785,8 +1786,8 @@
       "tv": 1,
       "downloads": 9945039,
       "packages": ["@react-native-firebase/app"],
-      "imports": "import firebase from \"@react-native-firebase/app\";",
-      "body": "console.log(firebase.app().name);",
+      "imports": "import { getApp, getApps } from \"@react-native-firebase/app\";",
+      "body": "console.log(getApps().length);\n  const defaultApp = () => getApp();\n  console.log(defaultApp);",
       "jsx": "",
       "roku": {
         "roku": "none",
@@ -1803,8 +1804,8 @@
       "phoneOnly": true,
       "downloads": 5590416,
       "packages": ["@react-native-firebase/messaging", "@react-native-firebase/app"],
-      "imports": "import messaging from \"@react-native-firebase/messaging\";",
-      "body": "const token = () => messaging().getToken();\n  console.log(token);",
+      "imports": "import { getMessaging, getToken } from \"@react-native-firebase/messaging\";",
+      "body": "const token = () => getToken(getMessaging());\n  console.log(token);",
       "jsx": "",
       "roku": {
         "roku": "none",
@@ -1821,8 +1822,8 @@
       "tv": 1,
       "downloads": 5332988,
       "packages": ["@react-native-firebase/analytics", "@react-native-firebase/app"],
-      "imports": "import analytics from \"@react-native-firebase/analytics\";",
-      "body": "const log = () => analytics().logEvent(\"play\", { id: 1 });\n  console.log(log);",
+      "imports": "import { getAnalytics, logEvent } from \"@react-native-firebase/analytics\";",
+      "body": "const log = () => logEvent(getAnalytics(), \"play\", { id: 1 });\n  console.log(log);",
       "jsx": "",
       "roku": {
         "roku": "stub",
@@ -1839,8 +1840,8 @@
       "tv": 1,
       "downloads": 3136805,
       "packages": ["@react-native-firebase/crashlytics", "@react-native-firebase/app"],
-      "imports": "import crashlytics from \"@react-native-firebase/crashlytics\";",
-      "body": "crashlytics().log(\"start\");",
+      "imports": "import { getCrashlytics, log } from \"@react-native-firebase/crashlytics\";",
+      "body": "log(getCrashlytics(), \"start\");",
       "jsx": "",
       "roku": {
         "roku": "stub",
@@ -1935,9 +1936,9 @@
       "tv": 1,
       "downloads": 3778864,
       "packages": ["@datadog/mobile-react-native"],
-      "imports": "import { DdSdkReactNative, DdSdkReactNativeConfiguration } from \"@datadog/mobile-react-native\";",
-      "body": "const config = new DdSdkReactNativeConfiguration(\"CLIENT\", \"prod\", \"APP\", true, true, true);\n  const start = () => DdSdkReactNative.initialize(config);\n  console.log(start);",
-      "jsx": "",
+      "imports": "import { DatadogProvider, DatadogProviderConfiguration, TrackingConsent } from \"@datadog/mobile-react-native\";\n\nconst datadogConfiguration = new DatadogProviderConfiguration(\"CLIENT_TOKEN\", \"prod\", TrackingConsent.GRANTED, {\n  rumConfiguration: { applicationId: \"APPLICATION_ID\", trackInteractions: true, trackResources: true, trackErrors: true },\n});",
+      "body": "",
+      "jsx": "<DatadogProvider configuration={datadogConfiguration}><Text>datadog</Text></DatadogProvider>",
       "roku": {
         "roku": "none",
         "alternative": "No Roku SDK; use the Datadog browser logs API over HTTP."
@@ -1983,8 +1984,8 @@
       "tv": 2,
       "downloads": 725619,
       "packages": ["react-native-iap"],
-      "imports": "import { useIAP, initConnection, getProducts } from \"react-native-iap\";",
-      "body": "console.log(useIAP, initConnection, getProducts);",
+      "imports": "import { useIAP, initConnection, fetchProducts } from \"react-native-iap\";",
+      "body": "console.log(useIAP, initConnection, fetchProducts);",
       "jsx": "",
       "roku": {
         "roku": "adapter",
@@ -2000,8 +2001,8 @@
       "tv": 2,
       "downloads": 5341265,
       "packages": ["react-native-purchases"],
-      "imports": "import Purchases from \"react-native-purchases\";",
-      "body": "Purchases.configure({ apiKey: \"KEY\" });",
+      "imports": "import { Platform } from \"react-native\";\nimport Purchases from \"react-native-purchases\";",
+      "body": "React.useEffect(() => {\n    Purchases.setLogLevel(Purchases.LOG_LEVEL.DEBUG);\n    if (Platform.OS === \"ios\") Purchases.configure({ apiKey: \"public_apple_api_key\" });\n    else if (Platform.OS === \"android\") Purchases.configure({ apiKey: \"public_google_api_key\" });\n  }, []);",
       "jsx": "",
       "roku": {
         "roku": "adapter",

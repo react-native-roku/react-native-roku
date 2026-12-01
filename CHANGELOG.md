@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- A commit that shows or hides a screen that also changed (a card's focus ring as
+  Back returns to Home, or something that changed while the screen was covered) is
+  planned from what changed in it instead of in full. On a Roku with the Player Home
+  screen this removed a second full layout and plan from each Back (5 passes became 3) and cut about 100 ms of walking the removed page; Back itself is about 0.1 s
+  faster, and the 0.5 s Yoga layout of the screen that comes back remains.
+- A request for focus that waits for a commit is sent in that commit's native
+  batch, after what the control needs is written and before the control that had
+  focus is removed. Only the newest of several waiting requests is sent.
+
 ## [0.86.0-rc.1] - 2026-11-30
 
 ### Versioning
@@ -319,6 +330,19 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
   tracking, at the width and position the tracked layout measured. Lines of the
   same text that can be tracked still are. Tracking that would reverse a
   glyph's advance still fails with `C04_LETTER_SPACING`.
+- A default import of a CommonJS library that Babel or TypeScript compiled
+  (`exports.__esModule`, `exports.default`) is the library's default export in
+  the esbuild build, as it is in Metro, in an app whose `package.json` has
+  `"type": "module"` (the starter's). Before, `posthog-react-native` built and
+  then failed with `default is not a constructor`.
+- `promise/setimmediate/done`, `finally`, `es6-extensions` and
+  `rejection-tracking`, which Sentry and React Native Firebase Crashlytics
+  import, resolve to small stand-ins over the native Promise when the app has no
+  `promise` package (`done` is added to `Promise.prototype`; rejection tracking
+  does nothing and says so once in development). An installed package still wins.
+- The API inventory (`compatibility/registry.json`) no longer records
+  TypeScript's symbol ids (`__@iterator@213` is `__@iterator`), which changed with
+  unrelated edits and failed `check:compatibility` after merges.
 
 ### Performance
 
@@ -368,6 +392,13 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
 
 ### Tooling and process
 
+- The device lab can share one lock with other tools that drive the same Roku.
+  `RNR_DEVICE_LOCK=FILE` (or a path in `$ROKU_LEASE_DIR/external-lock`) makes
+  `lab:device`, `test:device-smoke` and `benchmarks/navigation/lab.mjs` wait for an OS
+  file lock (`lockf` or `flock`) on that file and hold it while they run, so a job that
+  takes the same file, and the lab, exclude each other whichever starts first; a
+  parent that already holds it sets `RNR_DEVICE_LOCK_HELD`. Without a configured lock
+  nothing changes. The per-device lease is unchanged. Tests in `build/device-lock.test.mjs`.
 - Module device records for 1.0.0-rc.5: the adapter tour, built from the
   released rc.5 archive, passed all 26 checks on a Roku Ultra, so 26 modules
   in `compatibility/registry.json` point at
@@ -391,6 +422,12 @@ compat:docs` writes them and `pnpm check:compat-readme` (part of `check:fast`)
   counts. An import-time native module or view call that the scanned runtime
   stubs is a degraded build, not a failure. `--bundler=metro --top=30` scans
   the most downloaded libraries through Metro. See `docs/library-scan.md`.
+- The library scan's render step gives the harness the bitmap and device-services
+  ports a Roku host has (so react-native-svg, qrcode-svg and mmkv are judged on
+  their own code), the scan recognises Expo's `requireNativeModule` and Nitro's
+  `createHybridObject` as stubbed when the runtime's adapters answer them, and the
+  scan apps for nativewind, react-native-iap, React Native Firebase, Datadog and
+  react-native-purchases follow each pinned version's documentation.
 - `docs/roku-certification.md`, an audit of Roku's channel certification
   criteria against what rnr does for an app, and `scripts/certify-check.mjs
 CHANNEL.zip`, a static check of a built channel ZIP (manifest, images, package

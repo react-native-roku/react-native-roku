@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
+import { holdDeviceLock } from "../benchmarks/navigation/deviceLock.mjs";
 import { createDeviceSession, escapeXml } from "./lib/deviceSession.mjs";
 
 export const defaultKeys = ["Down", "Select", "Select"];
@@ -460,4 +461,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   return report.status === "passed" ? 0 : 1;
 }
 
-if (import.meta.main) process.exitCode = await main();
+if (import.meta.main) {
+  const locked = await holdDeviceLock();
+  process.exitCode = locked ?? (await main());
+}

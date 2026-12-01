@@ -7,6 +7,18 @@ import { cacheKey, stableJson } from "./buildCache.mjs";
 export const compatibility = JSON.parse(
   readFileSync(new URL("../compatibility/registry.json", import.meta.url)),
 );
+/**
+ * TypeScript names a well-known symbol property `__@iterator@213`: the number is an internal
+ * symbol id that changes whenever the program changes (a new file, a different dependency
+ * version), so the same API reads differently after an unrelated merge. The number is dropped.
+ */
+export function stableSymbolName(name) {
+  return name.replace(/^(__@[^@]+)@\d+$/, "$1");
+}
+/** Names with their symbol ids removed, without repeats, in order. */
+export function stableSymbolNames(names) {
+  return [...new Set(names.map(stableSymbolName))];
+}
 export function discoverAdapterSurface(root, modules = compatibility.modules) {
   const entries = Object.values(modules).map((module) => resolve(root, module.source));
   const program = ts.createProgram(entries, {
@@ -33,7 +45,7 @@ export function discoverAdapterSurface(root, modules = compatibility.modules) {
       const type = checker.getTypeOfSymbolAtLocation(item, declaration);
       const members = checker
         .getPropertiesOfType(type)
-        .map((member) => member.name)
+        .map((member) => stableSymbolName(member.name))
         .filter(
           (value) =>
             !value.startsWith("__") &&
@@ -48,7 +60,8 @@ export function discoverAdapterSurface(root, modules = compatibility.modules) {
           if (parameter) {
             const propsType = checker.getTypeOfSymbolAtLocation(parameter, declaration);
             openProps ||= Boolean(propsType.getStringIndexType());
-            for (const prop of checker.getPropertiesOfType(propsType)) props.add(prop.name);
+            for (const prop of checker.getPropertiesOfType(propsType))
+              props.add(stableSymbolName(prop.name));
           }
         }
       exports[exportName] = { members, props: [...props].sort(), openProps };

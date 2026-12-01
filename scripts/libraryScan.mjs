@@ -212,12 +212,25 @@ const strongKinds = new Set([
  * What the scanned react-native-roku does with a native module or view that a library asks
  * for while it loads. Failure policy rule 1: `TurboModuleRegistry.getEnforcing` gives a warning
  * stub and `requireNativeComponent` and `codegenNativeComponent` draw their children, so those
- * calls no longer throw. Expo's `requireNativeModule` and Nitro's `createHybridObject` still do.
+ * calls no longer throw. The `expo-modules-core` adapter does the same for Expo's
+ * `requireNativeModule` (a stub for a module react-native-roku does not answer), and a
+ * `react-native-nitro-modules` adapter, when the runtime has one, for Nitro's `createHybridObject`.
  * `read(path)` returns a file of the packed runtime as text, or null. The answer comes from the
  * runtime's own files, so an older archive without the fallbacks is still scanned as it behaves.
  */
 export function detectFallbacks(read) {
   const modules = read("src/react-native/nativeModules.ts") ?? "";
+  let registry = {};
+  try {
+    registry = JSON.parse(read("compatibility/registry.json") ?? "{}").modules ?? {};
+  } catch {}
+  // The adapter's own source file, from the registry when it names one.
+  const adapterSource = (name, fallback) => read(registry[name]?.source ?? fallback) ?? "";
+  const expoAdapter = adapterSource("expo-modules-core", "src/services/expoModulesCore.ts");
+  const expoModules = read("src/services/expoNativeModules.ts") ?? "";
+  const nitroAdapter = registry["react-native-nitro-modules"]
+    ? adapterSource("react-native-nitro-modules", "")
+    : "";
   return {
     nativeModule:
       /nativeModuleStub\s*\(/.test(modules) &&
@@ -225,6 +238,15 @@ export function detectFallbacks(read) {
     nativeComponent:
       /requireNativeComponent[\s\S]{0,400}unknownNativeComponent/.test(modules) &&
       read("src/react-native/nativeComponentFallback.ts") != null,
+    // Expo: the adapter exports requireNativeModule over a table that ends in a stub.
+    expoNativeModule:
+      /export function requireNativeModule\b/.test(expoAdapter) &&
+      /\bstubModule\s*\(/.test(expoModules) &&
+      /\brequireModule\b/.test(expoAdapter),
+    // Nitro: an adapter that exports createHybridObject and answers an unknown name with a stub.
+    nitroHybridObject:
+      /createHybridObject/.test(nitroAdapter) &&
+      /\b(?:stub|degraded|warnOnce)\w*\s*\(/.test(nitroAdapter),
   };
 }
 
@@ -233,6 +255,8 @@ export function stubbedKinds(fallbacks) {
   return new Set([
     ...(fallbacks?.nativeModule ? ["getEnforcing"] : []),
     ...(fallbacks?.nativeComponent ? ["requireNativeComponent", "codegenNativeComponent"] : []),
+    ...(fallbacks?.expoNativeModule ? ["requireNativeModule"] : []),
+    ...(fallbacks?.nitroHybridObject ? ["createHybridObject"] : []),
   ]);
 }
 
@@ -1071,7 +1095,7 @@ export function renderReport({ meta, results, comparison, comparisonLabels }) {
     `- Archive SHA-256 ${meta.rnr?.archiveSha256 ?? "unknown"}`,
     ...(meta.rnr?.fallbacks
       ? [
-          `- Fallbacks in this runtime: native module stub at import ${meta.rnr.fallbacks.nativeModule ? "yes" : "no"}, native component fallback ${meta.rnr.fallbacks.nativeComponent ? "yes" : "no"} (import-time calls they answer are \`builds-degraded\`, not failures)`,
+          `- Fallbacks in this runtime: native module stub at import ${meta.rnr.fallbacks.nativeModule ? "yes" : "no"}, native component fallback ${meta.rnr.fallbacks.nativeComponent ? "yes" : "no"}, Expo native module stub ${meta.rnr.fallbacks.expoNativeModule ? "yes" : "no"}, Nitro hybrid object stub ${meta.rnr.fallbacks.nitroHybridObject ? "yes" : "no"} (import-time calls they answer are \`builds-degraded\`, not failures)`,
         ]
       : []),
     `- Scanned ${meta.scannedAt ?? "?"} with Node ${meta.node ?? "?"}; stage \`${meta.stage ?? "frontend"}\` (${meta.bundler ?? "esbuild"} bundler)`,

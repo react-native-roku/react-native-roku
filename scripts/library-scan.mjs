@@ -238,6 +238,8 @@ async function refreshData() {
     if (downloads?.downloads != null) library.downloads = downloads.downloads;
     library.versions ??= {};
     for (const name of library.packages) {
+      // A package the entry holds at a version its README asks for (a peer on an older major).
+      if (library.hold?.includes(name) && library.versions[name]) continue;
       const latest = await get(`https://registry.npmjs.org/${encoded(name)}/latest`);
       if (latest?.version) library.versions[name] = latest.version;
       else console.error(`No version for ${name}`);

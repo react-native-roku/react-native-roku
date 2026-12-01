@@ -743,7 +743,12 @@ export function planFields(
       retainedWalk = {
         plannedAt: layout.plannedAt,
         preserved: sparseWalk
-          ? mergePreserved(previous!.preserved, preservedNext, incremental?.edit?.removed)
+          ? mergePreserved(
+              previous!.preserved,
+              preservedNext,
+              incremental?.edit?.removed,
+              incremental?.rebuilt,
+            )
           : preservedNext.size
             ? preservedNext
             : undefined,
@@ -805,10 +810,13 @@ function mergePreserved(
   previous: ReadonlyMap<SceneTreeElement, PreservedSubtree> | undefined,
   next: ReadonlyMap<SceneTreeElement, PreservedSubtree>,
   removed: readonly SceneTreeElement[] | undefined,
+  /** Planned again in this walk: a plan kept of it is of the screen as it was before. */
+  rebuilt?: ReadonlySet<SceneTreeElement>,
 ): ReadonlyMap<SceneTreeElement, PreservedSubtree> | undefined {
-  if (!next.size && !removed?.length) return previous;
+  if (!next.size && !removed?.length && !rebuilt?.size) return previous;
   const merged = new Map(previous);
   for (const node of removed ?? []) merged.delete(node);
+  for (const node of rebuilt ?? []) merged.delete(node);
   for (const [root, plan] of next) merged.set(root, plan);
   return merged.size ? merged : undefined;
 }

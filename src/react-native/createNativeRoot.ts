@@ -231,6 +231,10 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         if (!lifetime.retired) focus.renderSettled();
       });
     },
+    handover(tree) {
+      const plan = plans.get(tree);
+      if (plan) focus.handover(plan);
+    },
     afterCommit(tree) {
       // The idle layouts below were planned from the previous commit.
       focus.cancelPrefetch();

@@ -12,6 +12,7 @@ import {
   parseActiveApp,
   parseMediaPlayer,
 } from "../../build/device.mjs";
+import { holdDeviceLock } from "./deviceLock.mjs";
 
 const hash = (bytes, algorithm = "sha256") => createHash(algorithm).update(bytes).digest("hex");
 
@@ -696,4 +697,8 @@ async function main() {
   }
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+  const locked = await holdDeviceLock();
+  if (locked === undefined) await main();
+  else process.exitCode = locked;
+}

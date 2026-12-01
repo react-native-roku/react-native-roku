@@ -69,7 +69,7 @@ script against a detached worktree of it: `node scripts/library-scan.mjs --rnr=/
 After a library builds, the scan loads the frontend build's own output, `application.mjs` (the
 production profile: the bytes the SDK stage takes to the device), and mounts it as the device host
 does: `mountApplication` with a `RecordingSceneGraph` (the host test runtime that the host tests
-use), a fixed text metric, a viewport of 1280 by 720 and a web transport that always fails. It waits
+use), a fixed text metric, a viewport of 1280 by 720 and a web transport that always fails. It also gives the root the two ports a Roku host has and the host test runtime lacks, as in-memory fakes: a bitmap resource port (`textRaster.acquirePixels`, which runs the library's own rasteriser, so `react-native-svg` and `react-native-qrcode-svg` are judged on their code) and device services with a synchronous store (`react-native-mmkv`) and random bytes. The fakes keep no file, so the sandbox below is unchanged. It waits
 for the first commit, lets effects and timers run for 250 ms, and checks that at least one native
 node was committed and that nothing threw. The harness (`scripts/library-scan-harness.mjs`) is
 bundled with the scanned runtime's own test host, so the render reflects the runtime under test.
@@ -106,8 +106,11 @@ view fallback when `requireNativeComponent` returns `unknownNativeComponent` and
 `nativeComponentFallback.ts` ships (`detectFallbacks`; the result is in `results.json` as
 `meta.rnr.fallbacks`). Calls the detected fallbacks answer make the library `builds-degraded` with
 reason `native-stubbed-at-import`, and the render step confirms that it loads. A scan of an older
-archive without the fallbacks reports them as failures, as before. Expo's `requireNativeModule` and
-Nitro's `createHybridObject` still throw and stay `native-at-import`.
+archive without the fallbacks reports them as failures, as before. Expo's `requireNativeModule` is
+answered the same way when the runtime's `expo-modules-core` adapter ships a stub table
+(`expoNativeModule`), and Nitro's `createHybridObject` when it has a `react-native-nitro-modules`
+adapter that stubs unknown objects (`nitroHybridObject`); without those adapters both stay
+`native-at-import`. A stubbed Expo or Nitro module is a degraded build, and the render step judges it.
 
 ## TV relevance and the headline
 
@@ -164,7 +167,8 @@ maintainer's judgment of what Roku can offer, not a measurement.
 npm's public download counts, weighted toward what TV and media apps use (`tv` 2, 1, 0) and marked
 `phoneOnly` where a TV has no use for them.
 `node scripts/library-scan.mjs --refresh-data` updates downloads and pins each package to
-the current version; review the diff, then re-scan. An entry's `imports`, `body` and `jsx`
+the current version (except a package in the entry's `hold` list, such as nativewind 4's
+Tailwind CSS 3); review the diff, then re-scan. An entry's `imports`, `body` and `jsx`
 are spliced into the generated `App.tsx`; they must use what they import, or the bundler
 drops the library and the result says `not-bundled`.
 

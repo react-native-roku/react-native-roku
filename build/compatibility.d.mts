@@ -29,6 +29,9 @@ export declare const compatibility: {
     }
   >;
 };
+/** `__@iterator@213` is `__@iterator`: the number is an internal TypeScript symbol id. */
+export declare function stableSymbolName(name: string): string;
+export declare function stableSymbolNames(names: readonly string[]): string[];
 export declare function discoverAdapterSurface(
   root: string,
   modules?: Record<string, CompatibilityModule>,

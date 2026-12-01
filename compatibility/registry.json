@@ -1417,8 +1417,8 @@
         "PlatformColor": {
           "members": [],
           "props": [
-            "__@iterator@213",
-            "__@unscopables@519",
+            "__@iterator",
+            "__@unscopables",
             "at",
             "concat",
             "copyWithin",
@@ -12140,8 +12140,8 @@
         "Skia": {
           "members": [],
           "props": [
-            "__@iterator@213",
-            "__@unscopables@519",
+            "__@iterator",
+            "__@unscopables",
             "at",
             "concat",
             "copyWithin",

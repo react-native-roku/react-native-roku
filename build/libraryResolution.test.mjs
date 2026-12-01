@@ -17,7 +17,7 @@ import {
   resolveExports,
   splitSpecifier,
 } from "./packageResolution.mjs";
-import { nodeBuiltinName, nodeShimFile, standInFile } from "./nodeBuiltins.mjs";
+import { isPromisePolyfill, nodeBuiltinName, nodeShimFile, standInFile } from "./nodeBuiltins.mjs";
 import { hasFlowPragma, stripFlow } from "./flowStrip.mjs";
 import { iconFontAssets, iconFontsIn, iconSetNamesImported } from "./iconFonts.mjs";
 const require = createRequire(import.meta.url);
@@ -326,6 +326,69 @@ test("esbuild: production builds are silent, and a package of the same name beat
   assert.deepEqual(installed.warnings, []);
 });
 
+test("esbuild: React Native's promise polyfill files are small stand-ins over the native Promise", async () => {
+  const { exports, warnings } = await run({
+    "entry.js": `
+      import "promise/setimmediate/done";
+      import "promise/setimmediate/finally";
+      import Extended from "promise/setimmediate/es6-extensions";
+      import tracking from "promise/setimmediate/rejection-tracking";
+      import * as named from "promise/setimmediate/rejection-tracking";
+      const log = [];
+      const done = Promise.resolve(3).done((value) => log.push(value));
+      tracking.enable({ allRejections: true });
+      named.enable();
+      tracking.disable();
+      export const out = {
+        sameAsGlobal: Extended === Promise,
+        finallyKind: typeof Promise.prototype.finally,
+        doneKind: typeof Promise.prototype.done,
+        doneReturns: done === undefined,
+        enableKind: typeof tracking.enable,
+      };
+      export { log };
+    `,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(exports.out)), {
+    sameAsGlobal: true,
+    finallyKind: "function",
+    doneKind: "function",
+    doneReturns: true,
+    enableKind: "function",
+  });
+  // enable and disable are no-ops with one warning, however often they are called.
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /^C40_NODE_BUILTIN .*unhandled promise rejections/);
+  assert.equal(isPromisePolyfill("promise/setimmediate/done"), true);
+  assert.equal(isPromisePolyfill("promise"), true);
+  assert.equal(isPromisePolyfill("promise-polyfill"), false);
+  assert.equal(isPromisePolyfill("react"), false);
+  // Production builds are silent.
+  const silent = await run(
+    {
+      "entry.js":
+        'import tracking from "promise/setimmediate/rejection-tracking"; tracking.enable(); export const ok = true;',
+    },
+    'export * from "./entry.js";',
+    { dev: false },
+  );
+  assert.deepEqual(silent.warnings, []);
+  // A package the app installs is used as it is.
+  const installed = await run({
+    ...pkg(
+      "promise",
+      { main: "index.js" },
+      {
+        "index.js": 'module.exports = "the app\'s own promise";',
+        "setimmediate/done.js": 'module.exports = "the app\'s own done";',
+      },
+    ),
+    "entry.js": 'import done from "promise/setimmediate/done"; export const out = done;',
+  });
+  assert.equal(installed.exports.out, "the app's own done");
+  assert.deepEqual(installed.warnings, []);
+});
+
 test("esbuild: react-dom is a stand-in for the calls libraries make", async () => {
   const { exports, warnings } = await run({
     ...pkg("react-dom", { main: "index.js" }, { "index.js": 'throw new Error("a DOM renderer");' }),
@@ -532,8 +595,20 @@ test("Metro: Roku reads react-native then browser conditions, and answers Node m
       resolveRequest(context, "react-dom", "roku").filePath,
       /src[/\\]node[/\\]react-dom\.cjs$/,
     );
+    // React Native's promise polyfill files: a stand-in file written for the build, and an
+    // installed package wins.
+    const promiseFile = resolveRequest(context, "promise/setimmediate/done", "roku").filePath;
+    assert.equal(promiseFile, resolve(root, ".roku/node-builtins/promise__setimmediate__done.js"));
+    assert.match(
+      readFileSync(promiseFile, "utf8"),
+      /promise\.cjs"\)\("promise\/setimmediate\/done"\)/,
+    );
     // Other platforms are untouched.
     assert.throws(() => resolveRequest(context, "util", "android"), /Unable to resolve util/);
+    assert.throws(
+      () => resolveRequest(context, "promise/setimmediate/done", "android"),
+      /Unable to resolve promise/,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
