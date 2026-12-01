@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { resetDegradedForTests } from "../host/degrade";
 import { normalizeAccessibility } from "./accessibility";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeSystemState } from "./NativeSystemState";
@@ -228,32 +229,93 @@ describe("committed accessibility semantics (host contracts; firmware speech pen
     }
   });
 
-  it("rejects duplicate native label identities before resolving relationships", async () => {
-    const f = fixture();
-    try {
-      await expect(
-        f.render(
+  describe("two views with one nativeID (C03_VIEW_ID)", () => {
+    const dev = globalThis as { __DEV__?: boolean };
+    const warnings: unknown[][] = [];
+    const warn = console.warn;
+    beforeEach(() => {
+      dev.__DEV__ = true;
+      resetDegradedForTests();
+      warnings.length = 0;
+      console.warn = (...args: unknown[]) => void warnings.push(args);
+    });
+    afterEach(() => {
+      console.warn = warn;
+      delete dev.__DEV__;
+      resetDegradedForTests();
+    });
+    const nodesWithId = (f: ReturnType<typeof fixture>, id: unknown) =>
+      [...f.scene.nodes.values()].filter((node) => node.fields.id === id);
+
+    it("renders both, warns once, and relations resolve to the first", async () => {
+      const f = fixture();
+      const tree = (second: string) =>
+        createElement(
+          View,
+          {},
+          createElement(Text, { nativeID: "duplicate" }, "First"),
+          createElement(Text, { nativeID: "duplicate" }, second),
+          createElement(Pressable, {
+            nativeID: "control",
+            role: "button",
+            "aria-labelledby": "duplicate",
+          }),
+        );
+      try {
+        await f.render(tree("Second"));
+        expect(nodesWithId(f, "duplicate")).toHaveLength(1);
+        expect(nodesWithId(f, "duplicate~2")).toHaveLength(1);
+        expect(f.host.placement("duplicate")?.accessibilityLabel).toBe("First");
+        expect(f.host.placement("duplicate~2")?.accessibilityLabel).toBe("Second");
+        f.focus("control");
+        expect(f.speech.at(-1)?.message).toBe("First, button");
+        // A later commit that changes the second one does not move the id or warn again.
+        await f.render(tree("Changed"));
+        expect(nodesWithId(f, "duplicate~2")).toHaveLength(1);
+        expect(f.host.placement("duplicate")?.accessibilityLabel).toBe("First");
+        expect(f.host.placement("duplicate~2")?.accessibilityLabel).toBe("Changed");
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0][0]).toBe("C03_VIEW_ID");
+        expect(String(warnings[0][1])).toContain('"duplicate"');
+      } finally {
+        f.dispose();
+      }
+    });
+
+    it("gives the id back when the first view leaves, and does not warn for unique ids", async () => {
+      const f = fixture();
+      try {
+        await f.render(
           createElement(
             View,
             {},
-            createElement(Text, { nativeID: "duplicate" }, "First"),
-            createElement(Text, { nativeID: "duplicate" }, "Second"),
-            createElement(Pressable, { nativeID: "control", "aria-labelledby": "duplicate" }),
+            createElement(Text, { key: "a", nativeID: "one" }, "A"),
+            createElement(Text, { key: "b", nativeID: "two" }, "B"),
           ),
-        ),
-      ).rejects.toThrow("Duplicate native view identity duplicate");
-      expect(f.speech).toEqual([]);
-    } finally {
-      // A failed preparation remains an error during retirement too.
-      try {
-        f.root.unmount();
-      } catch (error) {
-        expect(String(error)).toContain("Duplicate native view identity duplicate");
+        );
+        expect(warnings).toHaveLength(0);
+        expect(nodesWithId(f, "one~2")).toHaveLength(0);
+        await f.render(
+          createElement(
+            View,
+            {},
+            createElement(Text, { key: "a", nativeID: "two" }, "A"),
+            createElement(Text, { key: "b", nativeID: "two" }, "B"),
+          ),
+        );
+        expect(warnings).toHaveLength(1);
+        expect(nodesWithId(f, "two")).toHaveLength(1);
+        expect(nodesWithId(f, "two~2")).toHaveLength(1);
+        await f.render(
+          createElement(View, {}, createElement(Text, { key: "b", nativeID: "two" }, "B")),
+        );
+        expect(nodesWithId(f, "two")).toHaveLength(1);
+        expect(f.host.placement("two")?.accessibilityLabel).toBe("B");
+        expect(nodesWithId(f, "two~2")).toHaveLength(0);
+      } finally {
+        f.dispose();
       }
-      f.input.dispose();
-      expect(f.scene.nodes.size).toBe(1);
-      expect(f.scene.listenerCount).toBe(0);
-    }
+    });
   });
 
   it("normalizes ARIA token fallbacks without confusing current and selected states", () => {

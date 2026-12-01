@@ -2105,8 +2105,8 @@
       "tv": 1,
       "downloads": 2205785,
       "packages": ["@react-native-firebase/auth", "@react-native-firebase/app"],
-      "imports": "import auth from \"@react-native-firebase/auth\";",
-      "body": "const go = () => auth().signInAnonymously();\n  console.log(go);",
+      "imports": "import { getAuth, signInAnonymously } from \"@react-native-firebase/auth\";",
+      "body": "const go = () => signInAnonymously(getAuth());\n  console.log(go);",
       "jsx": "",
       "roku": {
         "roku": "none",

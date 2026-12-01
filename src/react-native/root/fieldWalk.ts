@@ -16,12 +16,7 @@ import {
   plainBackgroundLayout,
   type SceneTreeElement,
 } from "../../renderer/SceneRoot";
-import {
-  RokuHostError,
-  type SceneFields,
-  type SceneNodeRef,
-  type SceneValue,
-} from "../../scene/sceneGraph.types";
+import { type SceneFields, type SceneNodeRef, type SceneValue } from "../../scene/sceneGraph.types";
 import type { NativePlacement } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
 import {
@@ -35,8 +30,10 @@ import {
 import type { PlannedLayout } from "./layoutPass";
 import type { NativeOverrides } from "./nativeOverrides";
 import {
+  duplicateIds,
   indexPlacementParents,
   placementAncestor,
+  placementId,
   retainPlacementInputs,
   sameFieldValue,
   snapshotOf,
@@ -48,6 +45,7 @@ import {
 } from "./placementWalk";
 import { acquireMask, acquireTextRaster, type RasterPass } from "./textRasters";
 import { KeptSubtreeMismatch } from "./keptSubtree";
+import { degraded } from "../../host/degrade";
 
 export interface FieldContext {
   readonly options: NativeRootOptions;
@@ -183,7 +181,7 @@ export function planFields(
         // What left frees its identity and its bitmaps.
         for (const node of incremental.edit.removed) {
           pass.plan(node);
-          const id = node.props.layout?.id;
+          const id = placementId(node);
           if (typeof id === "string") removedIds.add(id);
         }
       }
@@ -196,7 +194,7 @@ export function planFields(
         // What came is planned whole below, changed or not; what went is not planned.
         if (came.has(node)) continue;
         const props = node.props.layout;
-        const id = props?.id;
+        const id = placementId(node);
         if (!props || id === undefined) {
           // Paint has no placement, but its fields come from its own props
           // (a border's thickness, a rounded surface's radii, a mask gate)
@@ -280,7 +278,7 @@ export function planFields(
     }
     // Paint without a placement moves with its parent's native node, but
     // views inside a mask wrapper still move with the ancestor.
-    const id = entry.props.layout?.id;
+    const id = placementId(entry);
     if (id !== undefined) {
       const placement = next.get(id) ?? originalPlacements!.get(id)!;
       next.set(id, {
@@ -621,19 +619,39 @@ export function planFields(
     fields.set(entry, native);
     if (typeof id === "string") {
       const global = affineBounds(world, rect.width, rect.height);
-      const existing = next.get(id) ?? originalPlacements?.get(id);
-      if (existing && !removedIds.has(id) && (!previous || existing.handle !== entry.handle))
-        throw new RokuHostError(
+      // React Native tolerates two views with one nativeID. The first one placed
+      // keeps the id (relations and findNodeHandle resolve to it); a later one is
+      // placed and given its SceneGraph node id under a suffixed id.
+      const taken = (key: string) => {
+        const existing = next.get(key) ?? originalPlacements?.get(key);
+        return existing && !removedIds.has(key) && (!previous || existing.handle !== entry.handle)
+          ? existing
+          : undefined;
+      };
+      const authoredId = id;
+      let placed = authoredId;
+      if (taken(authoredId)) {
+        degraded(
           "C03_VIEW_ID",
-          `Duplicate native view identity ${id}: two mounted views have nativeID "${id}". Give each view its own nativeID; it becomes the SceneGraph node's id.`,
+          `Two mounted views have nativeID "${authoredId}". React Native allows this, and so does react-native-roku: the first view keeps the id, and the others get a suffixed SceneGraph id (accessibility relations and findNodeHandle use the first). Give each view its own nativeID to avoid this.`,
         );
+        let alias = duplicateIds.get(entry);
+        if (!alias || taken(alias))
+          for (let count = 2; ; count++) {
+            alias = `${authoredId}~${count}`;
+            if (!taken(alias) && !removedIds.has(alias)) break;
+          }
+        duplicateIds.set(entry, alias!);
+        placed = alias!;
+        native.id = placed;
+      } else duplicateIds.delete(entry);
       const accessibility = props?.accessibility;
       if (accessibility && (accessibility.labelledBy.length || accessibility.describedBy.length))
-        references.push(id);
+        references.push(placed);
       if (accessibility?.modal && !hideDescendants && !entry.hidden) {
-        if (!modal || paintedAbove(paintPath, modal.paintPath)) modal = { id, paintPath };
+        if (!modal || paintedAbove(paintPath, modal.paintPath)) modal = { id: placed, paintPath };
       }
-      next.set(id, {
+      next.set(placed, {
         parentID,
         visible,
         modalBlocked: false,
@@ -662,7 +680,7 @@ export function planFields(
       // rectangle differs from the one last published.
       const callback = entry.props.layout?.onLayout;
       if (visible && typeof callback === "function")
-        callbacks.push({ id, rect, callback: callback as (event: unknown) => void });
+        callbacks.push({ id: placed, rect, callback: callback as (event: unknown) => void });
     }
     const keptHere = keptRoots.get(entry);
     if (keptHere) {
@@ -671,7 +689,7 @@ export function planFields(
         const fit = fitKept(
           entry,
           keptHere,
-          typeof id === "string" ? next.get(id) : undefined,
+          typeof id === "string" ? next.get(placementId(entry)!) : undefined,
           maskRoot,
         );
         if (fit) apply(entry, fit, false);
@@ -688,7 +706,7 @@ export function planFields(
             rect,
             hideDescendants,
             pointerChildrenHidden,
-            typeof id === "string" ? id : parentID,
+            typeof id === "string" ? placementId(entry)! : parentID,
             paintPath,
             index,
             visible,

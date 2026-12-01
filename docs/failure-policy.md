@@ -95,7 +95,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-Totals: 123 KEEP, 61 DEGRADE and 18 MIXED, 202 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+Totals: 122 KEEP, 62 DEGRADE and 18 MIXED, 202 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -105,7 +105,7 @@ Totals: 123 KEEP, 61 DEGRADE and 18 MIXED, 202 codes. Counts include a few codes
 | `C01_HOST`             | KEEP     | A primitive outside a native root is a programmer error; React Native also fails there.                                                                                                                                                                             |
 | `C03_VIEWPORT`         | KEEP     | Unknown `Dimensions` source or event and a non-positive viewport: React Native's `Dimensions` throws for the same calls, and no layout exists without a viewport.                                                                                                   |
 | `C03_VIEW_HANDLE`      | KEEP     | A handle that names no mounted view is a programmer error.                                                                                                                                                                                                          |
-| `C03_VIEW_ID`          | KEEP     | The `nativeID` is the SceneGraph node id that focus and placement use; two views with one id cannot be told apart. Needs an id-uniquifier in the field walk (a file other agents are editing); follow-up.                                                           |
+| `C03_VIEW_ID`          | DEGRADE  | Two views with one `nativeID`, as in React Native: the first one placed keeps it, so relations and `findNodeHandle` resolve to it; later ones are placed as `id~2`, `id~3`. Two `Pressable`s still throw `C07_INPUT_ID`.                                            |
 | `C03_ACCESSIBILITY`    | KEEP     | An invalid argument to the imperative accessibility API.                                                                                                                                                                                                            |
 | `C03_POINTER_EVENTS`   | KEEP     | An invalid argument to the imperative pointer-events API.                                                                                                                                                                                                           |
 | `C03_IMPERATIVE_PROPS` | MIXED    | `setNativeProps` with a style or prop Roku does not bind is ignored with a warning (DEGRADE); a value Roku cannot apply to `opacity`, `width`, `height` or `pointerEvents` still throws (invalid argument).                                                         |
