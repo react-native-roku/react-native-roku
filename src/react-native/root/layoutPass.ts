@@ -324,10 +324,10 @@ export class LayoutPass {
       )
     )
       return undefined;
-    // What came in this commit, or in one still in flight, is planned whole, changed or not.
-    const came = this.structure?.edited.size
-      ? new Set(this.structureEdit(previous)?.inserted)
-      : undefined;
+    // What came in this commit, or in one still in flight, is planned whole, changed or not;
+    // what went is not planned at all, though it changed before it went.
+    const edit = this.structure?.edited.size ? this.structureEdit(previous) : undefined;
+    const came = edit ? new Set([...edit.inserted, ...edit.removed]) : undefined;
     for (const node of changes) {
       if (came?.has(node)) continue;
       // A node inside a kept hidden subtree was not laid out: plan it in full.

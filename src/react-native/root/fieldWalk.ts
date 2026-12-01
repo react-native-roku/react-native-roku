@@ -187,7 +187,13 @@ export function planFields(
           if (typeof id === "string") removedIds.add(id);
         }
       }
+      const came = new Set([
+        ...(incremental.edit?.inserted ?? []),
+        ...(incremental.edit?.removed ?? []),
+      ]);
       for (const node of changes) {
+        // What came is planned whole below, changed or not; what went is not planned.
+        if (came.has(node)) continue;
         const props = node.props.layout;
         const id = props?.id;
         if (!props || id === undefined) {

@@ -136,7 +136,13 @@ it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 6) }, (_, inde
               break;
             case 8:
               props = props.promo
-                ? { ...props, promo: { ...props.promo, tiles: 1 + (card % 5) } }
+                ? {
+                    ...props,
+                    promo: {
+                      ...props.promo,
+                      ...(card % 2 ? { tiles: 1 + (card % 5) } : { title: pick(words) }),
+                    },
+                  }
                 : { ...props, sources: { ...props.sources, [card]: `s-${card % 3}.jpg` } };
               names.push("promo tiles or source");
               break;
