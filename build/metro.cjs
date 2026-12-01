@@ -2,7 +2,7 @@ const { createRequire } = require("node:module");
 const { dirname, resolve } = require("node:path");
 const { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } = require("./index.mjs");
 const { resolvePrivateImport } = require("./privateImports.mjs");
-const { resolveRokuRelative } = require("./resolution.mjs");
+const { appPlatformFileOrder, resolveRokuRelative } = require("./resolution.mjs");
 const { nativewindLeaf } = require("./nativewind.mjs");
 const { reactNavigationLeaf } = require("./reactNavigation.mjs");
 const { envConfigSpecifier, writeEnvConfigModule } = require("./envConfig.mjs");
@@ -25,6 +25,7 @@ exports.withRoku = function withRoku(
 ) {
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  const fileOrder = appPlatformFileOrder(root);
   const previous = config.resolver?.resolveRequest;
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
@@ -75,7 +76,7 @@ exports.withRoku = function withRoku(
             nativewindLeaf(name, context.originModulePath, nativeRequire) ??
             reactNavigationLeaf(name, context.originModulePath);
           if (leaf) return { type: "sourceFile", filePath: leaf };
-          const selected = resolveRokuRelative(context.originModulePath, name);
+          const selected = resolveRokuRelative(context.originModulePath, name, fileOrder);
           if (selected) return { type: "sourceFile", filePath: selected };
           if (!/^(?:\.|\/|#|[A-Za-z]:[\\/])/.test(name)) {
             // react-dom needs a DOM: a small stand-in replaces it, installed or not.

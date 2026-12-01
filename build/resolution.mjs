@@ -1,7 +1,44 @@
-import { existsSync, statSync } from "node:fs";
-import { dirname, extname, resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, extname, resolve, sep } from "node:path";
+import { RokuUserError } from "./errors.mjs";
 const extensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json"];
 export const rokuSourceVariants = Object.freeze([".roku", ".tv", ""]);
+const platformNames = ["roku", "tv", "native", "android", "ios", "default"];
+
+/** Validate and compile the opt-in once when creating a resolver. */
+export function readPlatformFileOrder(value, path = "roku.config.json") {
+  if (value === undefined) return undefined;
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.keys(value).some((key) => key !== "app" && key !== "dependencies")
+  )
+    throw new RokuUserError(`${path}: "platformFileOrder" accepts app and dependencies scopes.`);
+  const order = {};
+  for (const [scope, names] of Object.entries(value)) {
+    if (
+      !Array.isArray(names) ||
+      names[0] !== "roku" ||
+      names[1] !== "tv" ||
+      !names.includes("default") ||
+      new Set(names).size !== names.length ||
+      !names.every((name) => platformNames.includes(name))
+    )
+      throw new RokuUserError(
+        `${path}: platformFileOrder.${scope} must start with roku and tv, include default and use each of ${platformNames.join(", ")} at most once.`,
+      );
+    order[scope] = names.map((name) => (name === "default" ? "" : "." + name));
+  }
+  return order;
+}
+
+export function appPlatformFileOrder(root) {
+  const path = resolve(root, "roku.config.json");
+  if (!existsSync(path)) return undefined;
+  return readPlatformFileOrder(JSON.parse(readFileSync(path, "utf8")).platformFileOrder, path);
+}
+
 /** The first existing `base` file (or directory index), trying each variant, e.g. `Foo.roku.tsx`. */
 export function resolveSourceVariants(base, variants) {
   const extension = extname(base);
@@ -19,11 +56,12 @@ export function resolveSourceVariants(base, variants) {
   return null;
 }
 /** Source variants apply to portable app/package source, never unqualified native leaves. */
-export function resolveRokuSource(base) {
-  return resolveSourceVariants(base, rokuSourceVariants);
+export function resolveRokuSource(base, order) {
+  const scope = order && (base.split(sep).includes("node_modules") ? "dependencies" : "app");
+  return resolveSourceVariants(base, order?.[scope] ?? rokuSourceVariants);
 }
-export function resolveRokuRelative(importer, specifier) {
+export function resolveRokuRelative(importer, specifier, order) {
   return specifier.startsWith(".")
-    ? resolveRokuSource(resolve(dirname(importer), specifier))
+    ? resolveRokuSource(resolve(dirname(importer), specifier), order)
     : null;
 }

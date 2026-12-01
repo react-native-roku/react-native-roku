@@ -1,5 +1,6 @@
 import type { FontFamilyGroups } from "../src/layout/fontFaces.mjs";
 import type { RokuBuildProfile } from "./environment.mjs";
+type SourcePlatform = "roku" | "tv" | "native" | "android" | "ios" | "default";
 export interface RokuProjectConfig {
   name: string;
   /**
@@ -58,6 +59,8 @@ export interface RokuProjectConfig {
    * path such as "some-package" mapped to a file in the app ("./src/roku/x.ts"). */
   modules?: Record<string, string>;
   /** false, or the order in which a missing Roku file falls back to a platform file. */
+  /** Priority of sibling source files for relative imports in each scope. */
+  platformFileOrder?: Partial<Record<"app" | "dependencies", SourcePlatform[]>>;
   platformFallback?: false | Array<"android" | "ios">;
 }
 /** Where `buildRokuProject` writes the channel ZIP for a profile. */

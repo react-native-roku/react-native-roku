@@ -1,5 +1,5 @@
 import { appModules } from "./appModules.mjs";
-import { resolveRokuRelative } from "./resolution.mjs";
+import { appPlatformFileOrder, resolveRokuRelative } from "./resolution.mjs";
 import {
   appFallbackPlatforms,
   bareImportBases,
@@ -55,6 +55,7 @@ const compilerRuntime = fileURLToPath(
 export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNavigation } = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  const fileOrder = appPlatformFileOrder(root);
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
   return {
@@ -327,7 +328,7 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           }
         }
         if (args.importer) {
-          const selected = resolveRokuRelative(args.importer, args.path);
+          const selected = resolveRokuRelative(args.importer, args.path, fileOrder);
           if (selected) {
             // Preserve package sideEffects metadata when selecting a source
             // variant. Returning only a path retains every re-exported icon.
