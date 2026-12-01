@@ -11,6 +11,7 @@ const {
   prepareNativewindInputState,
 } = require("./nativewind.mjs");
 const { firebaseNativeModuleWeb, prepareFirebaseNativeModules } = require("./firebase.mjs");
+const { expoAvPlaybackFile, prepareExpoAvPlayback } = require("./expoAvPlayback.mjs");
 const { prepareReactEntry } = require("./reactProfile.cjs");
 const { createRokuImageAssets } = require("./assets.cjs");
 
@@ -66,6 +67,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
         )
       )
         src = prepareNativewindInputState(src);
+      else if (expoAvPlaybackFile.test(path)) src = prepareExpoAvPlayback(src, path);
       else if (firebaseNativeModuleWeb.test(path)) src = prepareFirebaseNativeModules(src);
       else if (
         /react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]appearance-observables\.js$/.test(
