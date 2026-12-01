@@ -1,4 +1,5 @@
 import {
+  createContext,
   createElement,
   forwardRef,
   useImperativeHandle,
@@ -71,7 +72,12 @@ const geometry = (event: unknown) =>
       };
     }
   ).nativeEvent.layout;
-export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>(
+const ScrollAxis = createContext<Readonly<{ horizontal: boolean }> | null>(null);
+const axes = {
+  vertical: Object.freeze({ horizontal: false }),
+  horizontal: Object.freeze({ horizontal: true }),
+};
+const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
   (allProps, forwardedRef) => {
     const { tvFocusScrollPlan, refreshControl: _refreshControl, ...props } = allProps;
     const host = useNativeHost(),
@@ -458,7 +464,11 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>(
             }
           },
         },
-        props.children,
+        createElement(
+          ScrollAxis.Provider,
+          { value: props.horizontal ? axes.horizontal : axes.vertical },
+          props.children,
+        ),
       ),
       vertical
         ? createElement(ScrollViewLayer, {
@@ -493,4 +503,5 @@ export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>(
     );
   },
 );
+export const ScrollView = Object.assign(ScrollViewComponent, { Context: ScrollAxis });
 ScrollView.displayName = "RokuScrollView";

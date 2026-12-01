@@ -1,5 +1,6 @@
 import { degraded } from "../host/degrade";
-import { createElement, useLayoutEffect } from "react";
+import type { NativeViewHandle } from "./nativeViewHandle";
+import { createElement, useLayoutEffect, type Ref } from "react";
 import { View, type NativeElementProps } from "./primitives";
 import Animated, {
   Easing,
@@ -10,6 +11,7 @@ import Animated, {
 } from "../animation/reanimated";
 import { styleComponent } from "./styleInterop";
 export interface ActivityIndicatorProps extends NativeElementProps {
+  readonly ref?: Ref<NativeViewHandle>;
   readonly animating?: boolean;
   readonly hidesWhenStopped?: boolean;
   readonly color?: string;

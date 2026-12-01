@@ -103,6 +103,10 @@ export interface FlatListProps<T> extends NativeElementProps {
   /** Experimental; see `ScrollView`. */
   readonly tvFocusScrollPlan?: ScrollViewProps["tvFocusScrollPlan"];
   readonly onScroll?: (event: ScrollEvent) => void;
+  readonly onScrollBeginDrag?: (event: ScrollEvent) => void;
+  readonly onScrollEndDrag?: (event: ScrollEvent) => void;
+  readonly onMomentumScrollBegin?: (event: ScrollEvent) => void;
+  readonly onMomentumScrollEnd?: (event: ScrollEvent) => void;
   readonly onContentSizeChange?: (width: number, height: number) => void;
   readonly onScrollToIndexFailed?: (info: {
     averageItemLength: number;
@@ -124,7 +128,29 @@ export interface FlatListHandle {
   }): void;
   scrollToOffset(options: { offset: number; animated?: boolean }): void;
   scrollToEnd(options?: { animated?: boolean }): void;
+  scrollToItem(options: {
+    item: unknown;
+    animated?: boolean;
+    viewPosition?: number;
+    viewOffset?: number;
+  }): void;
   getNativeScrollRef(): ScrollViewHandle | null;
+  getScrollRef(): ScrollViewHandle | null;
+  getScrollResponder(): ScrollViewHandle | null;
+  getScrollableNode(): number | null;
+  readonly state: {
+    readonly cellsAroundViewport: { readonly first: number; readonly last: number };
+  };
+  hasMore(): boolean;
+  unstable_onScroll(event: ScrollEvent): void;
+  unstable_onScrollBeginDrag(event: ScrollEvent): void;
+  unstable_onScrollEndDrag(event: ScrollEvent): void;
+  unstable_onMomentumScrollBegin(event: ScrollEvent): void;
+  unstable_onMomentumScrollEnd(event: ScrollEvent): void;
+  measureLayoutRelativeToContainingList(): void;
+  setState(...args: unknown[]): never;
+  setNativeProps(props: Readonly<Record<string, unknown>>): void;
+  flashScrollIndicators(): void;
   recordInteraction(): void;
 }
 function boundary(value?: Boundary): ReactElement | null {
@@ -825,38 +851,52 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       !initialPending.current &&
       !endJump,
   );
-  useImperativeHandle(
-    forwardedRef,
-    () => ({
+  const receiveScroll = (event: ScrollEvent) => {
+    const value = event.nativeEvent.contentOffset[axis];
+    host.runSync(() => setOffset(value));
+    observeEdges({ offset: value });
+    latest.current.onScroll?.(event);
+  };
+  useImperativeHandle(forwardedRef, () => {
+    const scrollToIndex = (options: Parameters<FlatListHandle["scrollToIndex"]>[0]) => {
+      const { layout, header, padding, viewport } = windowState.current,
+        index = Math.floor(options.index),
+        frame = layout.frames[index];
+      if (!frame || !Number.isFinite(options.index) || index !== options.index)
+        throw new RokuHostError("C05_LIST_INDEX", "Collection index is outside the current data");
+      if (index >= layout.firstUnmeasured) {
+        latest.current.onScrollToIndexFailed?.({
+          averageItemLength: layout.average,
+          index,
+          highestMeasuredFrameIndex: layout.firstUnmeasured - 1,
+        });
+        return;
+      }
+      scrollToOffset({
+        offset: Math.max(
+          0,
+          header +
+            padding +
+            frame.offset -
+            (viewport - frame.alignmentLength) *
+              Math.min(1, Math.max(0, options.viewPosition ?? 0)) -
+            (options.viewOffset ?? 0),
+        ),
+        animated: options.animated,
+      });
+    };
+    return {
       scrollToOffset,
       recordInteraction,
-      scrollToIndex(options) {
-        const { layout, header, padding, viewport } = windowState.current,
-          index = Math.floor(options.index),
-          frame = layout.frames[index];
-        if (!frame || !Number.isFinite(options.index) || index !== options.index)
-          throw new RokuHostError("C05_LIST_INDEX", "Collection index is outside the current data");
-        if (index >= layout.firstUnmeasured) {
-          latest.current.onScrollToIndexFailed?.({
-            averageItemLength: layout.average,
-            index,
-            highestMeasuredFrameIndex: layout.firstUnmeasured - 1,
-          });
-          return;
-        }
-        scrollToOffset({
-          offset: Math.max(
-            0,
-            header +
-              padding +
-              frame.offset -
-              (viewport - frame.alignmentLength) *
-                Math.min(1, Math.max(0, options.viewPosition ?? 0)) -
-              (options.viewOffset ?? 0),
-          ),
-          animated: options.animated,
-        });
+      scrollToItem({ item, ...options }) {
+        const list = latest.current;
+        const index =
+          (list.numColumns ?? 1) > 1
+            ? list.data.findIndex((row) => Array.isArray(row) && row.includes(item))
+            : list.data.indexOf(item as T);
+        if (index !== -1) scrollToIndex({ ...options, index });
       },
+      scrollToIndex,
       scrollToEnd(options) {
         const { layout, header, padding, viewport } = windowState.current;
         pendingAnchor.current = null;
@@ -873,10 +913,45 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
           scroll.current?.scrollToEnd(options);
         });
       },
+      unstable_onScroll: receiveScroll,
+      unstable_onScrollBeginDrag(event) {
+        recordInteraction();
+        latest.current.onScrollBeginDrag?.(event);
+      },
+      unstable_onScrollEndDrag(event) {
+        latest.current.onScrollEndDrag?.(event);
+      },
+      unstable_onMomentumScrollBegin(event) {
+        latest.current.onMomentumScrollBegin?.(event);
+      },
+      unstable_onMomentumScrollEnd(event) {
+        latest.current.onMomentumScrollEnd?.(event);
+      },
+      measureLayoutRelativeToContainingList() {
+        degraded(
+          "C05_LIST_WINDOW",
+          "Roku lists calculate their own viewport on layout; the nested-list measurement request is ignored.",
+        );
+      },
+      setState(..._args: unknown[]): never {
+        throw new RokuHostError(
+          "C05_LIST_INTERNAL_STATE",
+          "The window belongs to the renderer. Change list props or use a scroll method.",
+        );
+      },
       getNativeScrollRef: () => scroll.current,
-    }),
-    [scrollToOffset, recordInteraction],
-  );
+      getScrollRef: () => scroll.current,
+      getScrollResponder: () => scroll.current?.getScrollResponder() ?? null,
+      getScrollableNode: () => scroll.current?.getScrollableNode() ?? null,
+      flashScrollIndicators: () => scroll.current?.flashScrollIndicators(),
+      setNativeProps: (values) => scroll.current?.setNativeProps(values),
+      get state() {
+        const { first, last } = committedWindow.current;
+        return { cellsAroundViewport: { first, last: last - 1 } };
+      },
+      hasMore: () => committedWindow.current.last < latest.current.data.length,
+    };
+  }, [scrollToOffset, recordInteraction]);
   // Pull to refresh has no meaning with a remote: these are accepted and never
   // reach the ScrollView.
   const {
@@ -906,11 +981,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       }
       props.onLayout?.(event);
     },
-    onScroll(event) {
-      host.runSync(() => setOffset(event.nativeEvent.contentOffset[axis]));
-      observeEdges({ offset: event.nativeEvent.contentOffset[axis] });
-      props.onScroll?.(event);
-    },
+    onScroll: receiveScroll,
     onContentSizeChange(width, height) {
       contentExtent.current = horizontal ? width : height;
       observeEdges({ content: contentExtent.current });

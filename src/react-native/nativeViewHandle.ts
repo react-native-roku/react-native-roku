@@ -66,6 +66,38 @@ export function aliasNativeViewHandle<T extends NativeViewHandle>(
   return handle;
 }
 
+/** Legacy numeric UIManager operations resolve the same live ref as findNodeHandle. */
+export function viewForNativeTag(tag: number): NativeViewHandle | undefined {
+  const entry = boundTags.get(tag);
+  return entry?.lifetime.active && entry.lifetime.host.active ? entry.handle : undefined;
+}
+export function parentOfNativeTag(tag: number): NativeViewHandle | undefined {
+  const entry = boundTags.get(tag),
+    view = viewForNativeTag(tag);
+  if (!entry || !view) return undefined;
+  const id = entry.lifetime.host.placement(view.nativeID)?.parentID;
+  return id ? entry.lifetime.host.placement(id)?.view : undefined;
+}
+export function nativeTagDescendsFrom(tag: number, ancestor: number): boolean {
+  const entry = boundTags.get(tag),
+    other = boundTags.get(ancestor);
+  if (
+    !entry ||
+    !other ||
+    entry.lifetime.host !== other.lifetime.host ||
+    !viewForNativeTag(tag) ||
+    !viewForNativeTag(ancestor)
+  )
+    return false;
+  const host = entry.lifetime.host;
+  let id = host.placement(entry.handle.nativeID)?.parentID;
+  while (id) {
+    if (id === other.handle.nativeID) return true;
+    id = host.placement(id)?.parentID;
+  }
+  return false;
+}
+
 /** A native tag belongs to its mounted root, independently of global service
  * binding order. Accessibility requests also honor the committed reader fence. */
 export function requestNativeAccessibilityFocus(tag: number): void {
