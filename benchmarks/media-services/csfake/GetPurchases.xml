@@ -1,0 +1,18 @@
+<result xmlns="http://api.roku.com/products">
+  <status xmlns="">Success</status>
+  <products>
+    <product xmlns="">
+      <code>TS1</code>
+      <name>Fixture month</name>
+      <description>Local test subscription</description>
+      <cost>$1.99</cost>
+      <inStock>true</inStock>
+      <maxQty>1</maxQty>
+      <productType>Subscription</productType>
+      <qty>1</qty>
+      <purchaseDate>2026-01-01T00:00:00Z</purchaseDate>
+      <expirationDate>2099-01-01T00:00:00Z</expirationDate>
+      <purchaseId>fixture-receipt-01</purchaseId>
+    </product>
+  </products>
+</result>
