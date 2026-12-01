@@ -17,7 +17,13 @@ import ts from "typescript";
 import { buildDeclarations } from "./declarations.mjs";
 import { acceptsVersion } from "../build/environment.mjs";
 import { Parser, ParseMode, Program } from "brighterscript";
-import { packageRoot, runtimeInputs, resolveRuntime, adapterModules } from "../build/index.mjs";
+import {
+  packageRoot,
+  runtimeInputs,
+  resolveRuntime,
+  adapterModules,
+  packagedReactNativeMinor,
+} from "../build/index.mjs";
 const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json")));
 assert.equal(manifest.name, "react-native-roku");
 // Installed versions are exact; peer ranges are checked against the cohort by
@@ -31,6 +37,14 @@ for (const [name, spec] of Object.entries({
     /^(?:npm:(?:@[^/]+\/)?[^@]+@)?\d+\.\d+\.\d+(?:[-+][a-z\d.-]+)?$/i,
     `Expected a pinned registry package for ${name}`,
   );
+// The package ships the status ledger of its own React Native line, and neither
+// the generated surfaces nor the diffs (see docs/rn-surface.md).
+assert.deepEqual(
+  manifest.files.filter((entry) => entry.startsWith("compatibility/react-native")),
+  [`compatibility/react-native/${packagedReactNativeMinor()}/status.json`],
+  "package.json files must list the ledger of the React Native minor the registry pins, and nothing else of compatibility/react-native",
+);
+assert.ok(!manifest.files.includes("compatibility"), "Do not pack all of compatibility/");
 for (const key of Object.keys(manifest.exports)) resolveRuntime(key === "." ? "" : key.slice(2));
 for (const specifier of Object.values(adapterModules))
   assert.ok(specifier.startsWith("react-native-roku/"));

@@ -65,8 +65,19 @@ export function prepareNativeComponents(generatedDirectory) {
   return { components: nativeComponents, files };
 }
 
+/** The `MAJOR.MINOR` of the React Native release the registry pins for `react-native`. */
+export function packagedReactNativeMinor() {
+  const registry = JSON.parse(
+    readFileSync(new URL("../compatibility/registry.json", import.meta.url), "utf8"),
+  );
+  return /^(\d+\.\d+)\./.exec(registry.modules["react-native"].version)[1];
+}
+
 /** Installed source content, including native/build files, is a build input. */
 export function runtimeInputs() {
+  // The package ships the status ledger of its own React Native line only:
+  // not the generated surfaces, the diffs or the priorities that make it.
+  const ledger = `compatibility/react-native/${packagedReactNativeMinor()}/status.json`;
   const walk = (directory) =>
     readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
       if (entry.name.startsWith(".")) return [];
@@ -76,9 +87,11 @@ export function runtimeInputs() {
           ? []
           : walk(path);
       if (/\.(?:test|spec)\.|\.xml\.d\.ts$|\.md$/.test(path)) return [];
+      const name = relative(packageRoot, path).split(sep).join("/");
+      if (name.startsWith("compatibility/react-native/") && name !== ledger) return [];
       return [
         {
-          path: relative(packageRoot, path).split(sep).join("/"),
+          path: name,
           sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
         },
       ];

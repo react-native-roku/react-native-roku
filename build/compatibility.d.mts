@@ -33,12 +33,32 @@ export declare function discoverAdapterSurface(
   root: string,
   modules?: Record<string, CompatibilityModule>,
 ): Record<string, Record<string, { members: string[]; props: string[]; openProps: boolean }>>;
+/** One use of a registered module found by `auditCompatibility`. */
+export interface ApiUse {
+  kind: "import" | "member" | "component" | "prop" | "spread";
+  /** The registered module: `react-native` or a library in the registry. */
+  module: string;
+  /** The export used (`default` and `*` for default and namespace imports). */
+  name: string;
+  /** A member of the export (`Animated.Color`), or of a component's path (`Animated.View`). */
+  member?: string;
+  prop?: string;
+  file: string;
+  line: number;
+  /** The local file that re-exports it, when it was imported through one. */
+  via?: string;
+}
 export declare function auditCompatibility(options: {
   root: string;
   files: string[];
   libraries?: Record<string, unknown>;
   sourceOnly?: boolean;
   workspacePrefixes?: string[];
+  onUse?: (use: ApiUse) => void;
+  resolveLocal?: (
+    specifier: string,
+    fromFile: string,
+  ) => Map<string, { specifier: string; name: string }> | null | undefined;
 }): {
   schema: string;
   status: string;

@@ -28,6 +28,8 @@ export interface ScrollEvent {
 export interface ScrollViewProps extends NativeElementProps {
   readonly children?: ReactNode;
   readonly horizontal?: boolean;
+  /** Accepted and ignored: there is no pull to refresh on a TV. */
+  readonly refreshControl?: ReactNode;
   readonly contentContainerStyle?: NativeStyle;
   readonly onContentSizeChange?: (width: number, height: number) => void;
   readonly onScroll?: (event: ScrollEvent) => void;
@@ -70,7 +72,7 @@ const geometry = (event: unknown) =>
   ).nativeEvent.layout;
 export const ScrollView = forwardRef<ScrollViewHandle, ScrollViewProps>(
   (allProps, forwardedRef) => {
-    const { tvFocusScrollPlan, ...props } = allProps;
+    const { tvFocusScrollPlan, refreshControl: _refreshControl, ...props } = allProps;
     const host = useNativeHost(),
       outer = useRef<NativeViewHandle>(null),
       latest = useRef(allProps);

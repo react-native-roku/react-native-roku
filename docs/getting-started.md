@@ -653,6 +653,31 @@ with scalar children and inline scalar styles. The compiler checks the imported
 component and JSX shape before applying this reuse. It preserves evaluation of
 the current style and child expressions and honors `"use no memo"`.
 
+## Will my app work?
+
+Before you port an app, ask what it uses. `audit` reads the source (it does not
+run the app) and reports every React Native and adapted-library API it imports,
+the members it reads (`Animated.Color`, `Platform.isTV`) and the props it sets
+on their components, with the status each has on a Roku:
+
+```sh
+npx --yes react-native-roku@next audit                       # in the app's directory
+npx --yes react-native-roku@next audit apps/tv --paths=packages/ui,packages/features
+npx --yes react-native-roku@next audit --json                # for scripts
+npx --yes react-native-roku@next audit --strict              # exit 1 if it uses an unsupported API
+npx --yes react-native-roku@next audit --strict=unclassified # also exit 1 for what is not classified yet
+```
+
+The report is grouped by status. **Unsupported** items say what to use
+instead (`ToastAndroid`: use `Alert`). **Partial** items show only the limits
+that apply to what the app uses. **Unknown** items are not classified yet; that
+says nothing about whether they work. A prop given through a spread
+(`<View {...props} />`) is counted as a spread and never guessed. A local
+`index.ts` that re-exports React Native names is followed one level. Tests,
+declarations and `.android`, `.ios`, `.web` and `.native` files are skipped.
+The full list, with limits, tests and device evidence, is the
+[compatibility matrix](compatibility-matrix.md).
+
 ## Add Roku to an existing app
 
 In the root of a React Native or react-native-tvos app, run:

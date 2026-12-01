@@ -64,7 +64,7 @@ export const UIManager = Object.freeze({
   },
 });
 /** What to do about a library's Android or iOS part, which Roku cannot load. */
-const nativeLibraryAdvice =
+export const nativeLibraryAdvice =
   'It belongs to a library with Android or iOS code and no Roku adapter. Give Roku its own version: map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.';
 export function requireNativeComponent(name: string): never {
   throw new RokuHostError(

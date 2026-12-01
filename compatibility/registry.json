@@ -440,6 +440,17 @@
     "expo-asset-subset": {
       "tests": ["src/services/expoAsset.test.ts"],
       "scope": "fromModule, loadAsync and useAssets resolve imported files to their packaged addresses, already downloaded; numeric module IDs fail as Image does."
+    },
+    "platform-only-and-no-op-apis": {
+      "tests": [
+        "src/react-native/platformOnly.test.ts",
+        "src/react-native/devModules.test.ts",
+        "src/react-native/refreshControl.test.ts",
+        "src/react-native/utilities.test.ts",
+        "src/animation/animatedColor.test.ts",
+        "src/react-native/tvTextScrollView.test.ts"
+      ],
+      "scope": "Every export of React Native 0.86 the adapter did not implement is exported so the import resolves. Android, iOS and internal APIs throw C32_PLATFORM_API (or the C03 native-module, C03 native-component and C05 platform-color codes) when used, never at import; developer and layout hooks are accepted no-ops; Animated.Color and TVTextScrollView are host-tested only. See compatibility/react-native/0.86/status.json."
     }
   },
   "modules": {
@@ -468,7 +479,8 @@
         "back-subscription-lifetimes",
         "focus-observation-lifetimes",
         "accessibility-publication-lifetimes",
-        "core-ui-catalog-adoption"
+        "core-ui-catalog-adoption",
+        "platform-only-and-no-op-apis"
       ],
       "device": "pending",
       "exports": {
@@ -484,6 +496,17 @@
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "ActionSheetIOS": {
+          "members": [
+            "dismissActionSheet",
+            "showActionSheetWithOptions",
+            "showShareActionSheetWithOptions"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Build the choices with Modal and Pressable. Importing it works; using it fails."
         },
         "ActivityIndicator": {
           "members": [],
@@ -554,6 +577,7 @@
         },
         "Animated": {
           "members": [
+            "Color",
             "Image",
             "ScrollView",
             "Text",
@@ -635,17 +659,73 @@
           "openProps": false,
           "status": "partial"
         },
+        "Clipboard": {
+          "members": ["getString", "setString"],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Roku has no clipboard. Importing it works; using it fails."
+        },
+        "codegenNativeCommands": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C03_NATIVE_COMPONENT: Needs a native view manager; the Roku host has none. Importing it works; using it fails."
+        },
+        "codegenNativeComponent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C03_NATIVE_COMPONENT: Needs a native view manager; the Roku host has none. Importing it works; using it fails."
+        },
         "DeviceEventEmitter": {
           "members": ["addListener", "emit", "listenerCount", "listeners", "removeAllListeners"],
           "props": [],
           "openProps": false,
           "status": "partial"
         },
+        "DeviceInfo": {
+          "members": ["getConstants"],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "getConstants reports Dimensions only (window and screen, which are the same on a TV)."
+        },
+        "DevMenu": {
+          "members": ["show"],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "No-op. No developer menu on a Roku; show does nothing."
+        },
+        "DevSettings": {
+          "members": ["addMenuItem", "onFastRefresh", "reload"],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "No-op. No developer menu on a Roku; addMenuItem, onFastRefresh and reload do nothing and no menu handler runs."
+        },
         "Dimensions": {
           "members": ["addEventListener", "get"],
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "DrawerLayoutAndroid": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Build the drawer with View, Pressable and TVFocusGuideView. Importing it works; using it fails."
+        },
+        "DynamicColorIOS": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C05_PLATFORM_COLOR: Platform colors do not exist on Roku; same contract as PlatformColor. Importing it works; using it fails."
         },
         "Easing": {
           "members": [
@@ -670,6 +750,20 @@
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "EventEmitter": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "JavaScript event delivery only. addListener's context argument is not supported."
+        },
+        "experimental_LayoutConformance": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "No-op. Renders its children unchanged; mode is accepted and ignored because layout is one implementation."
         },
         "findNodeHandle": {
           "members": [],
@@ -748,6 +842,7 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onRefresh",
             "onScroll",
             "onScrollToIndexFailed",
             "onStartReached",
@@ -755,6 +850,8 @@
             "onViewableItemsChanged",
             "pointerEvents",
             "ref",
+            "refreshControl",
+            "refreshing",
             "removeClippedSubviews",
             "renderItem",
             "renderScrollComponent",
@@ -976,6 +1073,13 @@
           "openProps": false,
           "status": "partial"
         },
+        "InputAccessoryView": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Roku shows its own keyboard dialog for TextInput. Importing it works; using it fails."
+        },
         "InteractionManager": {
           "members": ["clearInteractionHandle", "createInteractionHandle", "runAfterInteractions"],
           "props": [],
@@ -1059,6 +1163,24 @@
           "status": "partial",
           "limitations": "Roku shows the keyboard as a full-screen dialog, so this renders a plain View and never moves its content."
         },
+        "LayoutAnimation": {
+          "members": [
+            "Presets",
+            "Properties",
+            "Types",
+            "checkConfig",
+            "configureNext",
+            "create",
+            "easeInEaseOut",
+            "linear",
+            "setEnabled",
+            "spring"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "No-op. Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously. create, Presets, Types and Properties are React Native's own values."
+        },
         "Linking": {
           "members": ["addEventListener", "canOpenURL", "getInitialURL", "openSettings", "openURL"],
           "props": [],
@@ -1121,6 +1243,32 @@
           "limitations": "Viewport portal with none, fade and slide transitions using the JavaScript animation executor; opening/closing cancellation and Back ownership are host-tested. Native presentation and animation timing remain device-pending.",
           "deviceJourneys": ["settings-modal", "catalog-long-route", "settings-typing"]
         },
+        "NativeAppEventEmitter": {
+          "members": ["addListener", "emit", "listenerCount", "listeners", "removeAllListeners"],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "The same object as DeviceEventEmitter, as in React Native; only JavaScript emits on it."
+        },
+        "NativeComponentRegistry": {
+          "members": [
+            "get",
+            "getWithFallback_DEPRECATED",
+            "setRuntimeConfigProvider",
+            "unstable_hasStaticViewConfig"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C03_NATIVE_COMPONENT: Needs native view configs; the Roku host has none. Importing it works; using it fails."
+        },
+        "NativeDialogManagerAndroid": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "No-op. Exported as null, as React Native does where Android's dialog module does not exist (iOS); there is nothing to call."
+        },
         "NativeEventEmitter": {
           "members": [],
           "props": [],
@@ -1133,11 +1281,33 @@
           "openProps": false,
           "status": "partial"
         },
+        "Networking": {
+          "members": ["abortRequest", "addListener", "clearCookies", "sendRequest"],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: It is internal to React Native; use fetch. Importing it works; using it fails."
+        },
         "PanResponder": {
           "members": ["create"],
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "PermissionsAndroid": {
+          "members": [
+            "PERMISSIONS",
+            "RESULTS",
+            "check",
+            "checkPermission",
+            "request",
+            "requestMultiple",
+            "requestPermission"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Roku has no runtime permissions. Importing it works; using it fails."
         },
         "PixelRatio": {
           "members": ["get", "getFontScale", "getPixelSizeForLayoutSize", "roundToNearestPixel"],
@@ -1287,11 +1457,73 @@
           "openProps": false,
           "status": "partial"
         },
+        "ProgressBarAndroid": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Use ActivityIndicator. Importing it works; using it fails."
+        },
+        "PushNotificationIOS": {
+          "members": [
+            "FetchResult",
+            "abandonPermissions",
+            "addEventListener",
+            "cancelAllLocalNotifications",
+            "cancelLocalNotifications",
+            "checkPermissions",
+            "getApplicationIconBadgeNumber",
+            "getAuthorizationStatus",
+            "getDeliveredNotifications",
+            "getInitialNotification",
+            "getScheduledLocalNotifications",
+            "presentLocalNotification",
+            "removeAllDeliveredNotifications",
+            "removeDeliveredNotifications",
+            "removeEventListener",
+            "requestPermissions",
+            "scheduleLocalNotification",
+            "setApplicationIconBadgeNumber"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Roku channels have no push notifications. Importing it works; using it fails."
+        },
+        "ReactNativeVersion": {
+          "members": ["getVersionString", "major", "minor", "patch", "prerelease"],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Reports the React Native release this package follows (0.86.2), the numbers of Platform.constants.reactNativeVersion, not an installed react-native."
+        },
+        "RefreshControl": {
+          "members": [],
+          "props": ["onRefresh", "refreshing"],
+          "openProps": true,
+          "status": "partial",
+          "limitations": "No-op. Renders nothing and never calls onRefresh: there is no pull to refresh with a remote."
+        },
+        "registerCallableModule": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C03_NATIVE_MODULE: Needs a native caller; the Roku host has none. Importing it works; using it fails."
+        },
         "requireNativeComponent": {
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "unsupported",
+          "limitations": "Throws C03_NATIVE_COMPONENT today: the Roku host has no native view managers. The dev/graceful-degradation branch may change this behaviour; the ledger and registry follow whichever lands. Importing it works; calling it fails."
+        },
+        "RootTagContext": {
+          "members": ["Consumer", "Provider"],
+          "props": ["children", "value"],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Always 0: a Roku host has no root tags."
         },
         "SafeAreaView": {
           "members": [],
@@ -1355,6 +1587,7 @@
             "onScroll",
             "pointerEvents",
             "ref",
+            "refreshControl",
             "role",
             "scrollEnabled",
             "scrollEventThrottle",
@@ -1445,6 +1678,7 @@
             "onViewableItemsChanged",
             "pointerEvents",
             "ref",
+            "refreshControl",
             "refreshing",
             "removeClippedSubviews",
             "renderItem",
@@ -1467,6 +1701,13 @@
           "openProps": false,
           "status": "partial",
           "limitations": "Built on FlatList: sections are flattened into header, item and footer rows. Section and item separators, section-level renderItem/keyExtractor/ItemSeparatorComponent, getItemLayout (with a header and footer slot per section) and scrollToLocation are supported. Sticky section headers (stickySectionHeadersEnabled is accepted and ignored), inverted, pull to refresh, numColumns and initialScrollIndex are not supported. Unverified on a device."
+        },
+        "Settings": {
+          "members": ["clearWatch", "get", "set", "watchKeys"],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Use AsyncStorage. Importing it works; using it fails."
         },
         "Share": {
           "members": ["share"],
@@ -1543,6 +1784,21 @@
           "openProps": false,
           "status": "partial",
           "limitations": "Focusable Pressable-based control with a fixed 64x32 square track and a focus ring; controlled by value, Select toggles it. Other View props, deprecated tint props and rounded corners are not supported. Unverified on a device."
+        },
+        "Systrace": {
+          "members": [
+            "beginAsyncEvent",
+            "beginEvent",
+            "counterEvent",
+            "endAsyncEvent",
+            "endEvent",
+            "isEnabled",
+            "setEnabled"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "No-op. Tracing is never enabled: isEnabled is false and no event is recorded."
         },
         "Text": {
           "members": [],
@@ -1695,6 +1951,29 @@
           "status": "partial",
           "deviceJourneys": ["settings-modal", "settings-typing"]
         },
+        "ToastAndroid": {
+          "members": [
+            "BOTTOM",
+            "CENTER",
+            "LONG",
+            "SHORT",
+            "TOP",
+            "show",
+            "showWithGravity",
+            "showWithGravityAndOffset"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Show the message with Alert or draw it yourself. Importing it works; using it fails."
+        },
+        "Touchable": {
+          "members": ["Mixin", "renderDebugView"],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Removed from React Native's public API in 0.88; use Pressable. Importing it works; using it fails."
+        },
         "TouchableHighlight": {
           "members": [],
           "props": [
@@ -1764,6 +2043,18 @@
           "openProps": false,
           "status": "partial",
           "limitations": "Built on Pressable. As in React Native on TV, the underlay and child activeOpacity show while focused when a press handler is set. Requires exactly one child element. Touch-only props such as hitSlop and delayPressIn are not supported. As with Pressable, disabled also removes it from focus."
+        },
+        "TouchableNativeFeedback": {
+          "members": [
+            "Ripple",
+            "SelectableBackground",
+            "SelectableBackgroundBorderless",
+            "canUseNativeForeground"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Use Pressable or TouchableOpacity. Importing it works; using it fails."
         },
         "TouchableOpacity": {
           "members": [],
@@ -1993,11 +2284,182 @@
           "openProps": false,
           "status": "partial"
         },
+        "TVTextScrollView": {
+          "members": [],
+          "props": [
+            "accessibilityElementsHidden",
+            "accessibilityHint",
+            "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
+            "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
+            "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
+            "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
+            "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "children",
+            "className",
+            "contentContainerStyle",
+            "focusable",
+            "hasTVPreferredFocus",
+            "horizontal",
+            "importantForAccessibility",
+            "key",
+            "nativeID",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
+            "onContentSizeChange",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "onScroll",
+            "pageSize",
+            "pointerEvents",
+            "ref",
+            "refreshControl",
+            "role",
+            "scrollDuration",
+            "scrollEnabled",
+            "scrollEventThrottle",
+            "showsHorizontalScrollIndicator",
+            "showsVerticalScrollIndicator",
+            "snapToEnd",
+            "snapToStart",
+            "style",
+            "testID",
+            "tvFocusScrollPlan"
+          ],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "A focusable ScrollView: while focused, the D-pad scrolls it pageSize points (half the visible length by default) per press along its axis and consumes the key; at either end the key goes to focus. scrollDuration, snapToStart and snapToEnd are accepted and not used. Host-tested only; not run on a device."
+        },
         "UIManager": {
           "members": ["dispatchViewManagerCommand", "getViewManagerConfig"],
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "unstable_batchedUpdates": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "unstable_createVirtualCollectionView": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it fails."
+        },
+        "unstable_DEFAULT_INITIAL_NUM_TO_RENDER": {
+          "members": [
+            "toExponential",
+            "toFixed",
+            "toLocaleString",
+            "toPrecision",
+            "toString",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "unstable_getScrollParent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; keep a ref to the ScrollView. Importing it works; using it fails."
+        },
+        "unstable_NativeText": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use Text. Importing it works; using it fails."
+        },
+        "unstable_NativeView": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use View. Importing it works; using it fails."
+        },
+        "unstable_TextAncestorContext": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; nothing reads it on Roku. Importing it works; using it fails."
+        },
+        "unstable_VirtualArray": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use an array and FlatList. Importing it works; using it fails."
+        },
+        "unstable_VirtualColumn": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it fails."
+        },
+        "unstable_VirtualColumnGenerator": {
+          "members": ["initial", "next"],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it fails."
+        },
+        "unstable_VirtualRow": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use a horizontal FlatList. Importing it works; using it fails."
+        },
+        "unstable_VirtualView": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Unstable and internal; use FlatList. Importing it works; using it fails."
+        },
+        "useAnimatedColor": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "One Animated.Color for the component's life. Animated.Color supports setValue, listeners, stopAnimation, resetAnimation, timing and spring; setOffset, flattenOffset, extractOffset and decay are not supported, and useNativeDriver is ignored."
         },
         "useAnimatedValue": {
           "members": [],
@@ -2005,11 +2467,25 @@
           "openProps": false,
           "status": "partial"
         },
+        "useAnimatedValueXY": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "One Animated.ValueXY for the component's life; the config argument (useNativeDriver) is accepted and ignored, the JavaScript executor always runs the animation."
+        },
         "useColorScheme": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "usePressability": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported",
+          "limitations": "Throws C32_PLATFORM_API: Internal to React Native; use Pressable. Importing it works; using it fails."
         },
         "useTVEventHandler": {
           "members": [],
@@ -2022,6 +2498,28 @@
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "UTFSequence": {
+          "members": [
+            "BOM",
+            "BULLET",
+            "BULLET_SP",
+            "MDASH",
+            "MDASH_SP",
+            "MIDDOT",
+            "MIDDOT_KATAKANA",
+            "MIDDOT_SP",
+            "NBSP",
+            "NDASH",
+            "NDASH_SP",
+            "NEWLINE",
+            "PIZZA",
+            "TRIANGLE_LEFT",
+            "TRIANGLE_RIGHT"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
         },
         "Vibration": {
           "members": ["cancel", "vibrate"],
@@ -2169,6 +2667,7 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onRefresh",
             "onScroll",
             "onScrollToIndexFailed",
             "onStartReached",
@@ -2176,6 +2675,8 @@
             "onViewableItemsChanged",
             "pointerEvents",
             "ref",
+            "refreshControl",
+            "refreshing",
             "removeClippedSubviews",
             "renderItem",
             "renderScrollComponent",
@@ -2193,6 +2694,113 @@
           "openProps": false,
           "status": "partial",
           "limitations": "Built on FlatList: getItem and getItemCount read every item whenever data, the count or extraData changes, so it is not lazy for large collections. inverted, numColumns, columnWrapperStyle, stickyHeaderIndices and CellRendererComponent are not supported. Unverified on a device."
+        },
+        "VirtualizedSectionList": {
+          "members": [],
+          "props": [
+            "ItemSeparatorComponent",
+            "ListEmptyComponent",
+            "ListFooterComponent",
+            "ListFooterComponentStyle",
+            "ListHeaderComponent",
+            "ListHeaderComponentStyle",
+            "SectionSeparatorComponent",
+            "accessibilityElementsHidden",
+            "accessibilityHint",
+            "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
+            "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
+            "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
+            "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
+            "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "children",
+            "className",
+            "contentContainerStyle",
+            "extraData",
+            "focusable",
+            "getItemLayout",
+            "horizontal",
+            "importantForAccessibility",
+            "initialNumToRender",
+            "inverted",
+            "key",
+            "keyExtractor",
+            "maintainVisibleContentPosition",
+            "maxToRenderPerBatch",
+            "nativeID",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
+            "onContentSizeChange",
+            "onEndReached",
+            "onEndReachedThreshold",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "onRefresh",
+            "onScroll",
+            "onScrollToIndexFailed",
+            "onStartReached",
+            "onStartReachedThreshold",
+            "onViewableItemsChanged",
+            "pointerEvents",
+            "ref",
+            "refreshControl",
+            "refreshing",
+            "removeClippedSubviews",
+            "renderItem",
+            "renderScrollComponent",
+            "renderSectionFooter",
+            "renderSectionHeader",
+            "role",
+            "scrollEventThrottle",
+            "sections",
+            "showsHorizontalScrollIndicator",
+            "showsVerticalScrollIndicator",
+            "stickySectionHeadersEnabled",
+            "style",
+            "testID",
+            "tvFocusScrollPlan",
+            "updateCellsBatchingPeriod",
+            "viewabilityConfig",
+            "windowSize"
+          ],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "The same component as SectionList. The getItem and getItemCount props that only VirtualizedSectionList takes are ignored; pass sections."
+        },
+        "VirtualViewMode": {
+          "members": ["Hidden", "Prerender", "Visible", "cast", "getName", "isValid", "members"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
         }
       }
     },
@@ -3978,6 +4586,7 @@
             "pointerEvents",
             "progressViewOffset",
             "ref",
+            "refreshControl",
             "refreshing",
             "removeClippedSubviews",
             "renderItem",
@@ -4086,6 +4695,7 @@
             "pointerEvents",
             "progressViewOffset",
             "ref",
+            "refreshControl",
             "refreshing",
             "removeClippedSubviews",
             "renderItem",
@@ -5019,6 +5629,7 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onRefresh",
             "onScroll",
             "onScrollToIndexFailed",
             "onStartReached",
@@ -5026,6 +5637,8 @@
             "onViewableItemsChanged",
             "pointerEvents",
             "ref",
+            "refreshControl",
+            "refreshing",
             "removeClippedSubviews",
             "renderItem",
             "renderScrollComponent",
@@ -5321,6 +5934,7 @@
             "onScroll",
             "pointerEvents",
             "ref",
+            "refreshControl",
             "role",
             "scrollEnabled",
             "scrollEventThrottle",

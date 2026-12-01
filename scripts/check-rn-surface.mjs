@@ -1,0 +1,87 @@
+// Usage: pnpm check:rn-surface [--strict]
+//
+// Checks each status ledger (compatibility/react-native/<minor>/status.json)
+// against its generated surface.json: no missing or unknown item, every named
+// test exists, every unsupported item names an error code that src raises.
+// An unclassified export fails the check: every export of React Native's
+// surface has a status. Props and members are still a report: it passes and
+// prints counts by status. `--strict` also fails on any unclassified prop or
+// member; that becomes the gate once the ledger is complete, component by
+// component.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { packageRoot } from "../build/index.mjs";
+import { compatibility } from "../build/compatibility.mjs";
+import { checkLedger, knownErrorCodes } from "./rnLedger.mjs";
+import { minorOf, statusPath, surfacePath } from "./rnSurface.mjs";
+
+const strict = process.argv.includes("--strict");
+const base = resolve(packageRoot, "compatibility/react-native");
+const read = (path) => JSON.parse(readFileSync(path, "utf8"));
+const registryModule = compatibility.modules["react-native"];
+const supportedMinor = minorOf(registryModule.version);
+const errorCodes = knownErrorCodes(packageRoot);
+const problems = [];
+const report = [];
+const minors = existsSync(base)
+  ? readdirSync(base, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && /^\d+\.\d+$/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort()
+  : [];
+// The registry pins one React Native version; its minor needs a ledger.
+if (!minors.includes(supportedMinor) || !existsSync(statusPath(packageRoot, supportedMinor)))
+  problems.push(
+    `compatibility/registry.json pins react-native ${registryModule.version} but compatibility/react-native/${supportedMinor}/status.json is missing`,
+  );
+for (const minor of minors) {
+  if (!existsSync(surfacePath(packageRoot, minor))) {
+    problems.push(`${minor}: surface.json is missing`);
+    continue;
+  }
+  // A surface without a ledger is an input for compat:diff, not a supported line.
+  if (!existsSync(statusPath(packageRoot, minor))) continue;
+  const surface = read(surfacePath(packageRoot, minor));
+  const ledger = read(statusPath(packageRoot, minor));
+  if (surface.header.minor !== minor)
+    problems.push(`${minor}: surface.json is for ${surface.header.minor}`);
+  if (
+    ledger.header?.minor !== minor ||
+    ledger.header?.reactNative !== surface.header.reactNative.version
+  )
+    problems.push(
+      `${minor}: status.json was written for another surface; run pnpm compat:ledger ${minor}`,
+    );
+  const result = checkLedger({
+    surface,
+    ledger,
+    root: packageRoot,
+    errorCodes,
+    registryModule:
+      minor === supportedMinor
+        ? { ...registryModule, deviceJourneys: compatibility.deviceJourneys }
+        : undefined,
+    strict,
+    requireExports: true,
+  });
+  for (const problem of result.problems) problems.push(`${minor}: ${problem}`);
+  report.push({ minor, reactNative: surface.header.reactNative.version, counts: result.counts });
+}
+const shown = problems.slice(0, 40);
+if (problems.length) {
+  console.error(
+    shown.join("\n") +
+      (problems.length > shown.length ? `\n… and ${problems.length - shown.length} more` : ""),
+  );
+  console.error(
+    JSON.stringify({
+      status: "failed",
+      mode: strict ? "strict" : "exports-gated",
+      problems: problems.length,
+    }),
+  );
+  process.exit(1);
+}
+console.log(
+  JSON.stringify({ status: "passed", mode: strict ? "strict" : "exports-gated", ledgers: report }),
+);

@@ -61,6 +61,18 @@ The 72-card catalog route on the Ultra checks such a title
 measured again since 0.2.x, so check the visible text on the target when the
 last word matters.
 
+## React Native surface inventory
+
+The registry reviews what this package exports. A generated inventory of what
+React Native exports, with a status for every export, prop and member, is kept
+per React Native minor in `compatibility/react-native/` of the
+[repository](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/rn-surface.md);
+the generated [compatibility matrix](compatibility-matrix.md) lists each export and library with its limits; the package ships the status ledger of its own line,
+`compatibility/react-native/0.86/status.json`. Every export of React Native
+0.86 has a status (`supported`, `partial`, `no-op`, `unsupported`); `pnpm check`
+fails if one does not. Props and members are still being classified: an item
+with no status is not reviewed, which is different from unsupported.
+
 ## Device evidence
 
 Device testing covers focus and navigation, images, settings storage, text
@@ -351,6 +363,57 @@ TV behavior that Roku does not have.
   `C03_ALERT` instead of silently dropping choices. `Alert.prompt` and
   `userInterfaceStyle` are not implemented. Pending alerts are dropped when the
   application is disposed.
+
+## The rest of React Native's exports
+
+Every export of React Native 0.86 resolves in `react-native-roku/react-native`,
+so code that imports an Android or iOS API behind a `Platform.OS` check loads
+on a Roku. Three kinds:
+
+- **Implemented.** `unstable_batchedUpdates(fn, bookkeeping)` calls
+  `fn(bookkeeping)`, because React batches already. `UTFSequence`,
+  `unstable_DEFAULT_INITIAL_NUM_TO_RENDER` (7) and `VirtualViewMode` are React
+  Native's values. `EventEmitter` and `NativeAppEventEmitter` (the same object
+  as `DeviceEventEmitter`) deliver within JavaScript. `ReactNativeVersion`
+  reports 0.86.2, `RootTagContext` is a context whose value is 0, `DeviceInfo.getConstants()`
+  reports the window and the screen, and `VirtualizedSectionList` is `SectionList`.
+  `useAnimatedValueXY` and `useAnimatedColor` return one `Animated.ValueXY` or
+  `Animated.Color` per component. `Animated.Color` has `setValue`, listeners,
+  `stopAnimation`, `resetAnimation`, `Animated.timing` and `Animated.spring`; it has no
+  offsets and no `Animated.decay`.
+- **`TVTextScrollView`** (react-native-tvos) is one focus target around a
+  `ScrollView`. While it has focus, Up and Down (Left and Right when
+  `horizontal`) scroll it `pageSize` points, half the visible length by default,
+  and consume the key; at the end the key moves focus on. `scrollDuration`,
+  `snapToStart` and `snapToEnd` are accepted and not used. It has run in host
+  tests only.
+- **Accepted and ignored (`no-op`).** `LayoutAnimation` does not animate: the
+  next layout applies on the next commit and the end callback of
+  `configureNext` and the presets runs asynchronously. `RefreshControl` draws
+  nothing and never refreshes, and the `refreshControl`, `refreshing` and `onRefresh`
+  props of `ScrollView`, `FlatList` and `SectionList` are accepted and ignored.
+  `experimental_LayoutConformance` renders its children. `DevMenu`, `DevSettings` and
+  `Systrace` do nothing (`Systrace.isEnabled()` is `false`).
+  `NativeDialogManagerAndroid` is `null`, as on iOS.
+- **Not on Roku (`unsupported`).** Importing works; using one throws a
+  `RokuHostError` with `C32_PLATFORM_API`, whose message names the API and says
+  what to use on Roku. Methods throw when called, components when rendered, the
+  class when constructed; constants such as `ToastAndroid.SHORT` and
+  `PermissionsAndroid.PERMISSIONS` can be read. The APIs are `PermissionsAndroid`,
+  `ToastAndroid` (use `Alert`), `ActionSheetIOS`, `DrawerLayoutAndroid`,
+  `ProgressBarAndroid` (use `ActivityIndicator`), `TouchableNativeFeedback`,
+  `InputAccessoryView`, `PushNotificationIOS`, `Settings` (use `AsyncStorage`),
+  `Clipboard`, `Networking` (use `fetch`), `Touchable` and `usePressability`
+  (use `Pressable`), and the unstable internals `unstable_NativeView`,
+  `unstable_NativeText`, `unstable_TextAncestorContext`, `unstable_VirtualView`,
+  `unstable_VirtualColumn`, `unstable_VirtualRow`, `unstable_VirtualColumnGenerator`,
+  `unstable_VirtualArray`, `unstable_createVirtualCollectionView` and
+  `unstable_getScrollParent`. `DynamicColorIOS` throws `C05_PLATFORM_COLOR`, like
+  `PlatformColor`. `codegenNativeComponent`, `codegenNativeCommands` and
+  `NativeComponentRegistry` throw `C03_NATIVE_COMPONENT`, and
+  `registerCallableModule` throws `C03_NATIVE_MODULE`, like `requireNativeComponent`.
+  Guard these with `Platform.OS`; the adapter never returns a made-up result
+  for them, because that would hide that the Android or iOS behavior did not happen.
 
 ## Video through react-native-video
 
