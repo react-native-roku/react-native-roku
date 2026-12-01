@@ -7,10 +7,10 @@
     "bundler": "esbuild",
     "rnr": {
       "version": "0.86.0-rc.1",
-      "commit": "0082c2b8d740e3289dd12527cecabcc9092ea687",
+      "commit": "56f7d54984c5529450c17db4f5878db8f5fca396",
       "branch": "HEAD",
       "source": "checkout",
-      "archiveSha256": "c145d53d86b6440662f917ca58a1a4553d9832c20c5b90fc637136c2e9fb9ad4",
+      "archiveSha256": "365637c6cdd232380347cd430461eadf568e1b4cd494e289fb95d9ecd0b5ec5c",
       "fallbacks": {
         "nativeModule": true,
         "nativeComponent": true,
@@ -33,10 +33,10 @@
     },
     "libraryCount": 139,
     "complete": true,
-    "durationSeconds": 1396,
+    "durationSeconds": 1379,
     "disk": {
-      "storeMiB": 3213,
-      "peakStoreMiB": 3213,
+      "storeMiB": 3209,
+      "peakStoreMiB": 3209,
       "largestConsumerMiB": 1369
     }
   },
@@ -45,24 +45,23 @@
     "counts": {
       "builds-adapted": 43,
       "builds-pure-js": 48,
-      "builds-degraded": 46,
+      "builds-degraded": 47,
       "fails-resolution": 1,
-      "fails-other": 1
+      "fails-other": 0
     },
     "downloads": {
       "builds-adapted": 1416341686,
       "builds-pure-js": 7796512158,
-      "builds-degraded": 520383263,
+      "builds-degraded": 522589048,
       "fails-resolution": 533821,
-      "fails-other": 2205785
+      "fails-other": 0
     },
     "reasons": {
       "pure-js": 48,
       "adapter": 43,
       "native-stubbed-at-import": 18,
-      "native-code-bundled": 28,
-      "unresolved-module": 1,
-      "missing-export": 1
+      "native-code-bundled": 29,
+      "unresolved-module": 1
     },
     "fixes": {
       "none": 91,
@@ -70,25 +69,25 @@
       "graceful-stub": 16,
       "adapter-needed": 14
     },
-    "buildRate": 0.9856115107913669,
+    "buildRate": 0.9928057553956835,
     "cleanRate": 0.6546762589928058,
     "render": {
-      "ok": 135,
-      "throws": 2,
+      "ok": 137,
+      "throws": 1,
       "timeout": 0,
-      "skipped": 2,
+      "skipped": 1,
       "notRun": 0,
-      "warnings": 79
+      "warnings": 81
     },
     "headline": {
       "total": 139,
-      "score": 0.8637992831541219,
+      "score": 0.8709677419354839,
       "weight": 279,
       "counts": {
         "works": 91,
         "stub-ok": 15,
-        "partial": 29,
-        "fails": 4
+        "partial": 31,
+        "fails": 2
       },
       "phoneOnly": 17,
       "phoneOnlyOk": 17,
@@ -124,7 +123,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3798742,
+        "outputBytes": 3803001,
         "packages": 10,
         "nativeLibraries": []
       },
@@ -139,7 +138,7 @@
         "examples": []
       },
       "timings": {
-        "total": 16
+        "total": 13
       }
     },
     {
@@ -170,7 +169,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4720585,
+        "outputBytes": 4733207,
         "packages": 20,
         "nativeLibraries": []
       },
@@ -185,7 +184,7 @@
         "examples": []
       },
       "timings": {
-        "total": 9
+        "total": 10
       }
     },
     {
@@ -216,7 +215,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4928065,
+        "outputBytes": 4940690,
         "packages": 20,
         "nativeLibraries": []
       },
@@ -264,7 +263,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4817428,
+        "outputBytes": 4830050,
         "packages": 20,
         "nativeLibraries": []
       },
@@ -318,7 +317,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 5054846,
+        "outputBytes": 5068185,
         "packages": 21,
         "nativeLibraries": []
       },
@@ -367,7 +366,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4733563,
+        "outputBytes": 4746187,
         "packages": 21,
         "nativeLibraries": []
       },
@@ -382,7 +381,7 @@
         "examples": []
       },
       "timings": {
-        "total": 10
+        "total": 9
       }
     },
     {
@@ -413,7 +412,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4217583,
+        "outputBytes": 4228094,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -478,7 +477,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4027077,
+        "outputBytes": 4037217,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -493,7 +492,7 @@
         "examples": []
       },
       "timings": {
-        "total": 7
+        "total": 9
       }
     },
     {
@@ -524,7 +523,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3583789,
+        "outputBytes": 3591587,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -574,7 +573,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3590084,
+        "outputBytes": 3595457,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -589,7 +588,7 @@
         "examples": []
       },
       "timings": {
-        "total": 8
+        "total": 7
       }
     },
     {
@@ -620,7 +619,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4019343,
+        "outputBytes": 4029485,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -635,7 +634,7 @@
         "examples": []
       },
       "timings": {
-        "total": 6
+        "total": 7
       }
     },
     {
@@ -666,7 +665,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4787256,
+        "outputBytes": 4800571,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -676,10 +675,9 @@
         "appText": true
       },
       "devWarnings": {
-        "count": null,
+        "count": 0,
         "codes": [],
-        "examples": [],
-        "status": "build-failed"
+        "examples": []
       },
       "timings": {
         "total": 6
@@ -719,7 +717,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3901324,
+        "outputBytes": 3910289,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -771,7 +769,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3585046,
+        "outputBytes": 3590420,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -828,7 +826,7 @@
         "lottie-react-native (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"lottie-react-native\" to a file in roku.config.json \"module"
       ],
       "bundle": {
-        "outputBytes": 3647459,
+        "outputBytes": 3655001,
         "packages": 4,
         "nativeLibraries": ["lottie-react-native"]
       },
@@ -846,7 +844,7 @@
         ]
       },
       "timings": {
-        "total": 6
+        "total": 7
       }
     },
     {
@@ -877,7 +875,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3979521,
+        "outputBytes": 3988486,
         "packages": 5,
         "nativeLibraries": []
       },
@@ -892,7 +890,7 @@
         "examples": []
       },
       "timings": {
-        "total": 9
+        "total": 8
       }
     },
     {
@@ -923,7 +921,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3605991,
+        "outputBytes": 3611368,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -940,7 +938,7 @@
         ]
       },
       "timings": {
-        "total": 11
+        "total": 9
       }
     },
     {
@@ -976,7 +974,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4216578,
+        "outputBytes": 4225530,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -1035,7 +1033,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3646416,
+        "outputBytes": 3651790,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -1050,7 +1048,7 @@
         "examples": []
       },
       "timings": {
-        "total": 6
+        "total": 7
       }
     },
     {
@@ -1081,7 +1079,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3594562,
+        "outputBytes": 3599935,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -1129,7 +1127,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3590350,
+        "outputBytes": 3595723,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -1177,7 +1175,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4507571,
+        "outputBytes": 4520886,
         "packages": 9,
         "nativeLibraries": []
       },
@@ -1192,7 +1190,7 @@
         "examples": []
       },
       "timings": {
-        "total": 7
+        "total": 6
       }
     },
     {
@@ -1223,7 +1221,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3819945,
+        "outputBytes": 3826728,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -1269,7 +1267,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4636119,
+        "outputBytes": 4649518,
         "packages": 7,
         "nativeLibraries": []
       },
@@ -1315,7 +1313,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 5066760,
+        "outputBytes": 5076625,
         "packages": 5,
         "nativeLibraries": []
       },
@@ -1331,7 +1329,7 @@
         "examples": []
       },
       "timings": {
-        "total": 7
+        "total": 6
       }
     },
     {
@@ -1362,7 +1360,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3898011,
+        "outputBytes": 3904782,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -1408,7 +1406,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4249862,
+        "outputBytes": 4259991,
         "packages": 7,
         "nativeLibraries": []
       },
@@ -1454,7 +1452,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3619078,
+        "outputBytes": 3626632,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -1500,7 +1498,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3618961,
+        "outputBytes": 3626515,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -1549,7 +1547,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3611725,
+        "outputBytes": 3619280,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -1597,7 +1595,7 @@
         "expo-blur (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-blur\" to a file in roku.config.json \"modules\", use a .roku.tsx "
       ],
       "bundle": {
-        "outputBytes": 3619300,
+        "outputBytes": 3624662,
         "packages": 4,
         "nativeLibraries": ["expo-blur"]
       },
@@ -1645,7 +1643,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4100707,
+        "outputBytes": 4106068,
         "packages": 7,
         "nativeLibraries": []
       },
@@ -1664,7 +1662,7 @@
         ]
       },
       "timings": {
-        "total": 6
+        "total": 7
       }
     },
     {
@@ -1706,7 +1704,7 @@
         "expo-image-picker (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-image-picker\" to a file in roku.config.json \"modules\", "
       ],
       "bundle": {
-        "outputBytes": 3699272,
+        "outputBytes": 3704647,
         "packages": 4,
         "nativeLibraries": ["expo-image-picker"]
       },
@@ -1752,7 +1750,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3711969,
+        "outputBytes": 3719523,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -1798,7 +1796,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3699298,
+        "outputBytes": 3704673,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -1868,7 +1866,7 @@
         "expo-av (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-av\" to a file in roku.config.json \"modules\", use a .roku.tsx file"
       ],
       "bundle": {
-        "outputBytes": 3900958,
+        "outputBytes": 3908525,
         "packages": 4,
         "nativeLibraries": ["expo-av"]
       },
@@ -1932,7 +1930,7 @@
         "expo-audio (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-audio\" to a file in roku.config.json \"modules\", use a .roku.ts"
       ],
       "bundle": {
-        "outputBytes": 3718977,
+        "outputBytes": 3726533,
         "packages": 4,
         "nativeLibraries": ["expo-audio"]
       },
@@ -1980,7 +1978,7 @@
         "react-native-track-player (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-track-player\" to a file in roku.config."
       ],
       "bundle": {
-        "outputBytes": 3719290,
+        "outputBytes": 3726845,
         "packages": 4,
         "nativeLibraries": ["react-native-track-player"]
       },
@@ -2046,7 +2044,7 @@
         "react-native-sound (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-sound\" to a file in roku.config.json \"modules\""
       ],
       "bundle": {
-        "outputBytes": 3615472,
+        "outputBytes": 3620846,
         "packages": 4,
         "nativeLibraries": ["react-native-sound"]
       },
@@ -2100,7 +2098,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3586890,
+        "outputBytes": 3592263,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -2150,7 +2148,7 @@
         "@react-native-community/slider (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-community/slider\" to a file in ro"
       ],
       "bundle": {
-        "outputBytes": 4337393,
+        "outputBytes": 4350708,
         "packages": 5,
         "nativeLibraries": ["@react-native-community/slider"]
       },
@@ -2198,7 +2196,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3602360,
+        "outputBytes": 3607733,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -2246,7 +2244,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3578518,
+        "outputBytes": 3583891,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -2303,7 +2301,7 @@
         "expo-screen-orientation (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-screen-orientation\" to a file in roku.config.json"
       ],
       "bundle": {
-        "outputBytes": 3665621,
+        "outputBytes": 3670996,
         "packages": 4,
         "nativeLibraries": ["expo-screen-orientation"]
       },
@@ -2352,7 +2350,7 @@
         "react-native-orientation-locker (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use nothing: a TV does not rotate, for example in a .roku.tsx file nex"
       ],
       "bundle": {
-        "outputBytes": 3588568,
+        "outputBytes": 3593942,
         "packages": 4,
         "nativeLibraries": ["react-native-orientation-locker"]
       },
@@ -2398,7 +2396,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3579892,
+        "outputBytes": 3585266,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -2444,7 +2442,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3612561,
+        "outputBytes": 3617935,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -2490,7 +2488,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3579024,
+        "outputBytes": 3584398,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -2546,7 +2544,7 @@
         "react-native-keychain (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use expo-secure-store, for example in a .roku.tsx file next to the importing fil"
       ],
       "bundle": {
-        "outputBytes": 3621749,
+        "outputBytes": 3627123,
         "packages": 4,
         "nativeLibraries": ["react-native-keychain"]
       },
@@ -2596,7 +2594,7 @@
         "react-native-encrypted-storage (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use expo-secure-store, for example in a .roku.tsx file next to the impo"
       ],
       "bundle": {
-        "outputBytes": 3582881,
+        "outputBytes": 3588255,
         "packages": 4,
         "nativeLibraries": ["react-native-encrypted-storage"]
       },
@@ -2646,7 +2644,7 @@
         "expo-file-system (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-file-system\" to a file in roku.config.json \"modules\", us"
       ],
       "bundle": {
-        "outputBytes": 3578133,
+        "outputBytes": 3583507,
         "packages": 4,
         "nativeLibraries": ["expo-file-system"]
       },
@@ -2694,7 +2692,7 @@
         "react-native-fs (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-fs\" to a file in roku.config.json \"modules\", use "
       ],
       "bundle": {
-        "outputBytes": 4354400,
+        "outputBytes": 4367715,
         "packages": 6,
         "nativeLibraries": ["react-native-fs"]
       },
@@ -2752,7 +2750,7 @@
         "expo-sqlite (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-sqlite\" to a file in roku.config.json \"modules\", use a .roku."
       ],
       "bundle": {
-        "outputBytes": 3764111,
+        "outputBytes": 3769473,
         "packages": 5,
         "nativeLibraries": ["expo-sqlite"]
       },
@@ -2807,7 +2805,7 @@
         "reason": "no build"
       },
       "timings": {
-        "total": 7
+        "total": 6
       }
     },
     {
@@ -2838,7 +2836,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4042153,
+        "outputBytes": 4046412,
         "packages": 5,
         "nativeLibraries": []
       },
@@ -2884,7 +2882,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4014083,
+        "outputBytes": 4019596,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -2930,7 +2928,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3719497,
+        "outputBytes": 3724870,
         "packages": 6,
         "nativeLibraries": []
       },
@@ -2976,7 +2974,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 5806732,
+        "outputBytes": 5810991,
         "packages": 13,
         "nativeLibraries": []
       },
@@ -3023,7 +3021,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3886739,
+        "outputBytes": 3892112,
         "packages": 8,
         "nativeLibraries": []
       },
@@ -3069,7 +3067,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3590707,
+        "outputBytes": 3596082,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -3115,7 +3113,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3588829,
+        "outputBytes": 3594204,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -3161,7 +3159,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 5984777,
+        "outputBytes": 5991693,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -3207,7 +3205,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3608657,
+        "outputBytes": 3614031,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -3253,7 +3251,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4535263,
+        "outputBytes": 4540637,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -3299,7 +3297,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3595518,
+        "outputBytes": 3600893,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -3345,7 +3343,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3955718,
+        "outputBytes": 3961052,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -3391,7 +3389,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4057409,
+        "outputBytes": 4062784,
         "packages": 7,
         "nativeLibraries": []
       },
@@ -3437,7 +3435,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3752069,
+        "outputBytes": 3756328,
         "packages": 6,
         "nativeLibraries": []
       },
@@ -3483,7 +3481,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3581595,
+        "outputBytes": 3585854,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -3529,7 +3527,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3680228,
+        "outputBytes": 3685589,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -3575,7 +3573,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4103620,
+        "outputBytes": 4107879,
         "packages": 5,
         "nativeLibraries": []
       },
@@ -3621,7 +3619,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3640309,
+        "outputBytes": 3645669,
         "packages": 5,
         "nativeLibraries": []
       },
@@ -3667,7 +3665,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4017463,
+        "outputBytes": 4022926,
         "packages": 7,
         "nativeLibraries": []
       },
@@ -3713,7 +3711,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3853853,
+        "outputBytes": 3859226,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -3759,7 +3757,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3892864,
+        "outputBytes": 3898237,
         "packages": 5,
         "nativeLibraries": []
       },
@@ -3805,7 +3803,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3589835,
+        "outputBytes": 3595208,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -3851,7 +3849,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3596434,
+        "outputBytes": 3601807,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -3897,7 +3895,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3607603,
+        "outputBytes": 3612977,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -3943,7 +3941,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3580352,
+        "outputBytes": 3585726,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -3989,7 +3987,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3580375,
+        "outputBytes": 3585749,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4035,7 +4033,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3578110,
+        "outputBytes": 3583484,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4081,7 +4079,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3592298,
+        "outputBytes": 3597671,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4129,7 +4127,7 @@
         "react-native-permissions (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-permissions\" to a file in roku.config.js"
       ],
       "bundle": {
-        "outputBytes": 3584827,
+        "outputBytes": 3590201,
         "packages": 4,
         "nativeLibraries": ["react-native-permissions"]
       },
@@ -4178,7 +4176,7 @@
         "expo-haptics (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-haptics\" to a file in roku.config.json \"modules\", use a .rok"
       ],
       "bundle": {
-        "outputBytes": 3663858,
+        "outputBytes": 3669233,
         "packages": 4,
         "nativeLibraries": ["expo-haptics"]
       },
@@ -4234,7 +4232,7 @@
         "react-native-bootsplash (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use nothing: Roku shows roku.config.json's background color while it starts, f"
       ],
       "bundle": {
-        "outputBytes": 3595926,
+        "outputBytes": 3601300,
         "packages": 5,
         "nativeLibraries": ["react-native-bootsplash"]
       },
@@ -4283,7 +4281,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3583516,
+        "outputBytes": 3588904,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4331,7 +4329,7 @@
         "react-native-splash-screen (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. On Roku use nothing: Roku shows roku.config.json's background color while it starts"
       ],
       "bundle": {
-        "outputBytes": 3577202,
+        "outputBytes": 3582576,
         "packages": 4,
         "nativeLibraries": ["react-native-splash-screen"]
       },
@@ -4390,7 +4388,7 @@
         "expo-updates (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-updates\" to a file in roku.config.json \"modules\", use a .rok"
       ],
       "bundle": {
-        "outputBytes": 3670293,
+        "outputBytes": 3675668,
         "packages": 4,
         "nativeLibraries": ["expo-updates"]
       },
@@ -4437,7 +4435,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3588639,
+        "outputBytes": 3594012,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4493,7 +4491,7 @@
         "@react-native-clipboard/clipboard (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-clipboard/clipboard\" to a file"
       ],
       "bundle": {
-        "outputBytes": 4302440,
+        "outputBytes": 4315755,
         "packages": 4,
         "nativeLibraries": ["@react-native-clipboard/clipboard"]
       },
@@ -4542,7 +4540,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3577015,
+        "outputBytes": 3582389,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4633,16 +4631,16 @@
         "react-native-quick-crypto (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-quick-crypto\" to a file in roku.config."
       ],
       "bundle": {
-        "outputBytes": 5868664,
+        "outputBytes": 5875997,
         "packages": 46,
         "nativeLibraries": ["react-native-quick-base64", "react-native-quick-crypto"]
       },
       "render": {
         "status": "throws",
-        "message": "module is not defined",
-        "frame": "at node_modules/react-native-quick-crypto/src/index.ts (file://<consumer>/.roku/src/generated/chunks/chunk-FUNBHEPE.mjs:226:5)",
-        "nodes": 0,
-        "appText": false
+        "message": "[Roku C32_NITRO_UNAVAILABLE] Hash.createHash() cannot run on Roku: the native Nitro object Hash is not available, and a made-up result would be a security risk.",
+        "frame": "at Proxy.made (file://<consumer>/.roku/src/generated/chunks/chunk-5N3XR6GQ.mjs:27:15)",
+        "nodes": 8,
+        "appText": true
       },
       "devWarnings": {
         "count": 4,
@@ -4686,7 +4684,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3605262,
+        "outputBytes": 3610637,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4732,7 +4730,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3576931,
+        "outputBytes": 3582305,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4778,7 +4776,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3585907,
+        "outputBytes": 3591281,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4826,7 +4824,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3582072,
+        "outputBytes": 3587445,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4872,7 +4870,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3619541,
+        "outputBytes": 3627094,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4920,7 +4918,7 @@
         "src/App.tsx asks expo-font for \"Custom\", which roku.config.json \"fonts\" does not package, so it fails on the device. Add it: {\"fonts\": {\"assets\": {\"Custom\": \"./assets/fonts/Custom.ttf\"}}}."
       ],
       "bundle": {
-        "outputBytes": 3583646,
+        "outputBytes": 3589018,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -4966,7 +4964,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3600253,
+        "outputBytes": 3605627,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -5023,7 +5021,7 @@
         "expo-camera (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-camera\" to a file in roku.config.json \"modules\", use a .roku."
       ],
       "bundle": {
-        "outputBytes": 3693023,
+        "outputBytes": 3698398,
         "packages": 4,
         "nativeLibraries": ["expo-camera"]
       },
@@ -5072,7 +5070,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3585306,
+        "outputBytes": 3590679,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -5134,7 +5132,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3597110,
+        "outputBytes": 3602483,
         "packages": 3,
         "nativeLibraries": []
       },
@@ -5193,7 +5191,7 @@
         "expo-location (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-location\" to a file in roku.config.json \"modules\", use a .r"
       ],
       "bundle": {
-        "outputBytes": 3667459,
+        "outputBytes": 3672834,
         "packages": 4,
         "nativeLibraries": ["expo-location"]
       },
@@ -5239,7 +5237,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4576028,
+        "outputBytes": 4588681,
         "packages": 15,
         "nativeLibraries": []
       },
@@ -5258,7 +5256,7 @@
         ]
       },
       "timings": {
-        "total": 8
+        "total": 7
       }
     },
     {
@@ -5289,7 +5287,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 5091904,
+        "outputBytes": 5104284,
         "packages": 15,
         "nativeLibraries": []
       },
@@ -5340,7 +5338,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 7658585,
+        "outputBytes": 7667909,
         "packages": 68,
         "nativeLibraries": []
       },
@@ -5359,7 +5357,7 @@
       },
       "peersInstalled": ["@types/react-native"],
       "timings": {
-        "total": 27
+        "total": 26
       }
     },
     {
@@ -5390,7 +5388,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 8239616,
+        "outputBytes": 8253482,
         "packages": 99,
         "nativeLibraries": []
       },
@@ -5408,7 +5406,7 @@
         ]
       },
       "timings": {
-        "total": 15
+        "total": 14
       }
     },
     {
@@ -5439,7 +5437,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4645542,
+        "outputBytes": 4658560,
         "packages": 5,
         "nativeLibraries": []
       },
@@ -5488,7 +5486,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4369395,
+        "outputBytes": 4382696,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -5534,7 +5532,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4500998,
+        "outputBytes": 4514313,
         "packages": 8,
         "nativeLibraries": []
       },
@@ -5582,7 +5580,7 @@
         "react-native-vector-icons (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-vector-icons\" to a file in roku.config."
       ],
       "bundle": {
-        "outputBytes": 3740655,
+        "outputBytes": 3746016,
         "packages": 5,
         "nativeLibraries": ["react-native-vector-icons"]
       },
@@ -5628,7 +5626,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3742530,
+        "outputBytes": 3747889,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -5685,7 +5683,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4582639,
+        "outputBytes": 4591553,
         "packages": 7,
         "nativeLibraries": []
       },
@@ -5734,7 +5732,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 4117144,
+        "outputBytes": 4127273,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -5785,7 +5783,7 @@
         "@react-native-picker/picker (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-picker/picker\" to a file in roku.con"
       ],
       "bundle": {
-        "outputBytes": 3593262,
+        "outputBytes": 3598641,
         "packages": 4,
         "nativeLibraries": ["@react-native-picker/picker"]
       },
@@ -5844,7 +5842,7 @@
         "@react-native-community/datetimepicker (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-community/datetimepicker\""
       ],
       "bundle": {
-        "outputBytes": 3584752,
+        "outputBytes": 3590112,
         "packages": 4,
         "nativeLibraries": ["@react-native-community/datetimepicker"]
       },
@@ -5900,7 +5898,7 @@
         "@react-native-masked-view/masked-view (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-masked-view/masked-view\" t"
       ],
       "bundle": {
-        "outputBytes": 3594396,
+        "outputBytes": 3599777,
         "packages": 4,
         "nativeLibraries": ["@react-native-masked-view/masked-view"]
       },
@@ -5959,7 +5957,7 @@
         "react-native-keyboard-controller (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-keyboard-controller\" to a file i"
       ],
       "bundle": {
-        "outputBytes": 4440029,
+        "outputBytes": 4450158,
         "packages": 5,
         "nativeLibraries": ["react-native-keyboard-controller"]
       },
@@ -6021,7 +6019,7 @@
         "expo-notifications (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-notifications\" to a file in roku.config.json \"modules\""
       ],
       "bundle": {
-        "outputBytes": 3720241,
+        "outputBytes": 3725616,
         "packages": 6,
         "nativeLibraries": ["expo-notifications"]
       },
@@ -6070,7 +6068,7 @@
         "@notifee/react-native (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@notifee/react-native\" to a file in roku.config.json \"mo"
       ],
       "bundle": {
-        "outputBytes": 4677606,
+        "outputBytes": 4690920,
         "packages": 4,
         "nativeLibraries": ["@notifee/react-native"]
       },
@@ -6120,7 +6118,7 @@
         "@react-native-firebase/app (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-firebase/app\" to a file in roku.confi"
       ],
       "bundle": {
-        "outputBytes": 4008433,
+        "outputBytes": 4015666,
         "packages": 10,
         "nativeLibraries": ["@react-native-firebase/app"]
       },
@@ -6130,12 +6128,14 @@
         "appText": true
       },
       "devWarnings": {
-        "count": 0,
-        "codes": [],
-        "examples": []
+        "count": 1,
+        "codes": ["RNR_FIREBASE_UNAVAILABLE"],
+        "examples": [
+          "Firebase native services are not available on Roku. getApp() finds an empty [DEFAULT] app, and Crashlytics records nothing. Services that need a backend, such a"
+        ]
       },
       "timings": {
-        "total": 9
+        "total": 10
       }
     },
     {
@@ -6170,7 +6170,7 @@
         "@react-native-firebase/messaging (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-firebase/messaging\" to a file i"
       ],
       "bundle": {
-        "outputBytes": 4047488,
+        "outputBytes": 4054721,
         "packages": 11,
         "nativeLibraries": ["@react-native-firebase/app", "@react-native-firebase/messaging"]
       },
@@ -6219,7 +6219,7 @@
         "@react-native-firebase/app contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-firebase/app\" to a file in roku.config.json \"modules\", use a .r"
       ],
       "bundle": {
-        "outputBytes": 4531588,
+        "outputBytes": 4538697,
         "packages": 13,
         "nativeLibraries": ["@react-native-firebase/analytics", "@react-native-firebase/app"]
       },
@@ -6268,22 +6268,21 @@
         "@react-native-firebase/crashlytics (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-firebase/crashlytics\" to a fi"
       ],
       "bundle": {
-        "outputBytes": 4256617,
+        "outputBytes": 4263851,
         "packages": 17,
         "nativeLibraries": ["@react-native-firebase/app", "@react-native-firebase/crashlytics"]
       },
       "render": {
-        "status": "throws",
-        "message": "No Firebase App '[DEFAULT]' has been created - call firebase.initializeApp()",
-        "frame": "at getApp2 (file://<consumer>/.roku/src/generated/application.mjs:17954:11)",
-        "nodes": 7,
+        "status": "ok",
+        "nodes": 2,
         "appText": true
       },
       "devWarnings": {
-        "count": 0,
-        "codes": [],
-        "examples": [],
-        "status": "throws"
+        "count": 1,
+        "codes": ["RNR_FIREBASE_UNAVAILABLE"],
+        "examples": [
+          "Firebase native services are not available on Roku. getApp() finds an empty [DEFAULT] app, and Crashlytics records nothing. Services that need a backend, such a"
+        ]
       },
       "timings": {
         "total": 9
@@ -6324,7 +6323,7 @@
         "@sentry/react-native (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@sentry/react-native\" to a file in roku.config.json \"modu"
       ],
       "bundle": {
-        "outputBytes": 8815677,
+        "outputBytes": 8848437,
         "packages": 9,
         "nativeLibraries": ["@sentry/react-native"]
       },
@@ -6343,7 +6342,7 @@
         ]
       },
       "timings": {
-        "total": 14
+        "total": 15
       }
     },
     {
@@ -6381,7 +6380,7 @@
         "@segment/sovran-react-native contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@segment/sovran-react-native\" to a file in roku.config.json \"modules\", use "
       ],
       "bundle": {
-        "outputBytes": 4007965,
+        "outputBytes": 4013327,
         "packages": 7,
         "nativeLibraries": ["@segment/analytics-react-native", "@segment/sovran-react-native"]
       },
@@ -6400,7 +6399,7 @@
         ]
       },
       "timings": {
-        "total": 9
+        "total": 7
       }
     },
     {
@@ -6433,7 +6432,7 @@
         "@amplitude/analytics-react-native (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@amplitude/analytics-react-native\" to a file"
       ],
       "bundle": {
-        "outputBytes": 4597508,
+        "outputBytes": 4602654,
         "packages": 11,
         "nativeLibraries": ["@amplitude/analytics-react-native"]
       },
@@ -6452,7 +6451,7 @@
         ]
       },
       "timings": {
-        "total": 8
+        "total": 7
       }
     },
     {
@@ -6485,7 +6484,7 @@
         "mixpanel-react-native (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"mixpanel-react-native\" to a file in roku.config.json \"mo"
       ],
       "bundle": {
-        "outputBytes": 4051830,
+        "outputBytes": 4057204,
         "packages": 6,
         "nativeLibraries": ["mixpanel-react-native"]
       },
@@ -6536,7 +6535,7 @@
         "@datadog/mobile-react-native (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@datadog/mobile-react-native\" to a file in roku.c"
       ],
       "bundle": {
-        "outputBytes": 4292031,
+        "outputBytes": 4297392,
         "packages": 7,
         "nativeLibraries": ["@datadog/mobile-react-native"]
       },
@@ -6593,7 +6592,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 7830118,
+        "outputBytes": 7843710,
         "packages": 14,
         "nativeLibraries": []
       },
@@ -6650,7 +6649,7 @@
         "react-native-onesignal (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-onesignal\" to a file in roku.config.json \""
       ],
       "bundle": {
-        "outputBytes": 3684979,
+        "outputBytes": 3690353,
         "packages": 5,
         "nativeLibraries": ["react-native-onesignal"]
       },
@@ -6701,7 +6700,7 @@
         "react-native-iap (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-iap\" to a file in roku.config.json \"modules\", us"
       ],
       "bundle": {
-        "outputBytes": 4146746,
+        "outputBytes": 4151011,
         "packages": 4,
         "nativeLibraries": ["react-native-iap"]
       },
@@ -6749,7 +6748,7 @@
         "react-native-purchases (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-purchases\" to a file in roku.config.json \""
       ],
       "bundle": {
-        "outputBytes": 8563904,
+        "outputBytes": 8576117,
         "packages": 6,
         "nativeLibraries": ["react-native-purchases"]
       },
@@ -6806,7 +6805,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3702716,
+        "outputBytes": 3708089,
         "packages": 5,
         "nativeLibraries": []
       },
@@ -6856,7 +6855,7 @@
         "react-native-app-auth (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"react-native-app-auth\" to a file in roku.config.json \"mo"
       ],
       "bundle": {
-        "outputBytes": 3606212,
+        "outputBytes": 3611586,
         "packages": 6,
         "nativeLibraries": ["react-native-app-auth"]
       },
@@ -6922,7 +6921,7 @@
         "@react-native-google-signin/google-signin (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-google-signin/google-s"
       ],
       "bundle": {
-        "outputBytes": 3610268,
+        "outputBytes": 3615627,
         "packages": 4,
         "nativeLibraries": ["@react-native-google-signin/google-signin"]
       },
@@ -6971,7 +6970,7 @@
       },
       "warnings": [],
       "bundle": {
-        "outputBytes": 3665869,
+        "outputBytes": 3671244,
         "packages": 4,
         "nativeLibraries": []
       },
@@ -7028,7 +7027,7 @@
         "expo-local-authentication (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"expo-local-authentication\" to a file in roku.config."
       ],
       "bundle": {
-        "outputBytes": 3667061,
+        "outputBytes": 3672436,
         "packages": 5,
         "nativeLibraries": ["expo-local-authentication"]
       },
@@ -7053,15 +7052,14 @@
       "weight": 2,
       "downloads": 2205785,
       "version": "27.2.0",
-      "class": "fails-other",
-      "reasonCode": "missing-export",
-      "reason": "No matching export in \"node_modules/@react-native-firebase/auth/dist/module/index.js\" for import \"default\"",
+      "class": "builds-degraded",
+      "reasonCode": "native-code-bundled",
+      "reason": "bundles Android/iOS code (@react-native-firebase/app, @react-native-firebase/auth); calls into it fail on Roku",
       "fix": "no-roku-equivalent",
       "fixNote": "Use the Firebase JS SDK; browser sign-in does not exist on Roku (use a device-code flow).",
-      "error": "No matching export in \"node_modules/@react-native-firebase/auth/dist/module/index.js\" for import \"default\"",
       "neededModules": {
         "unresolved": [],
-        "adapters": [],
+        "adapters": ["react-native"],
         "nativeModules": ["NativeRNFBTurboAuth"],
         "nativeComponents": []
       },
@@ -7073,14 +7071,27 @@
         "browserEntry": false,
         "importTimeNative": []
       },
-      "warnings": [],
-      "bundle": null,
+      "warnings": [
+        "@react-native-firebase/app contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-firebase/app\" to a file in roku.config.json \"modules\", use a .r",
+        "@react-native-firebase/auth (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing. Give Roku its own version: map \"@react-native-firebase/auth\" to a file in roku.con"
+      ],
+      "bundle": {
+        "outputBytes": 5004716,
+        "packages": 12,
+        "nativeLibraries": ["@react-native-firebase/app", "@react-native-firebase/auth"]
+      },
       "render": {
-        "status": "skipped",
-        "reason": "no build"
+        "status": "ok",
+        "nodes": 2,
+        "appText": true
+      },
+      "devWarnings": {
+        "count": 0,
+        "codes": [],
+        "examples": []
       },
       "timings": {
-        "total": 8
+        "total": 10
       }
     }
   ]
