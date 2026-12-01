@@ -649,7 +649,9 @@ export async function prepareRokuProject(
     };
     writeFontAssets();
   }
-  const imageAssets = images.writeSdkModule(resolve(generated, "imageAssets.ts"), usedImageSources);
+  const resources = images.writeSdkModule(resolve(generated, "imageAssets.ts"), usedImageSources, {
+    includeSounds: true,
+  });
   write(
     resolve(generated, "application.d.mts"),
     'import type {RokuHostContext,MountedRokuApplication} from "react-native-roku/host";export declare function mountApplication(context:RokuHostContext):MountedRokuApplication;\n',
@@ -720,7 +722,8 @@ export async function prepareRokuProject(
     native,
     profile: compilation.name,
     fonts: preparedFonts,
-    imageAssets: Object.fromEntries(imageAssets),
+    imageAssets: Object.fromEntries([...resources].filter(([, record]) => record.type !== "wav")),
+    soundAssets: Object.fromEntries([...resources].filter(([, record]) => record.type === "wav")),
     imageDirectory,
     warnings: [
       ...frontendWarnings,
@@ -856,7 +859,11 @@ export async function buildRokuPreview(
     refresh,
   });
   const { config, generated } = result;
-  for (const name of Object.keys(result.imageAssets)) {
+  const resourceNames = [
+    ...Object.keys(result.imageAssets),
+    ...Object.keys(result.soundAssets),
+  ].sort();
+  for (const name of resourceNames) {
     const target = resolve(outputDirectory, "assets", name);
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(resolve(result.imageDirectory, "assets", name), target);
@@ -892,12 +899,10 @@ export async function buildRokuPreview(
           name,
           digest(readFileSync(path)),
         ]),
-        images: Object.keys(result.imageAssets)
-          .sort()
-          .map((name) => [
-            name,
-            digest(readFileSync(resolve(result.imageDirectory, "assets", name))),
-          ]),
+        images: resourceNames.map((name) => [
+          name,
+          digest(readFileSync(resolve(result.imageDirectory, "assets", name))),
+        ]),
       }),
     );
     refresh.session.stage({

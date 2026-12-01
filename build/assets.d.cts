@@ -44,10 +44,18 @@ export declare function createRokuImageAssets(options: RokuImageAssetsOptions): 
     source: string,
     options?: { inline?: boolean },
   ): Promise<string>;
-  inventory(usedSources?: ReadonlySet<string>): Map<string, RokuAssetRecord>;
+  inventory(usedSources?: ReadonlySet<string>): Map<string, RokuImageAssetRecord>;
   restoreMetroAssets(descriptors: readonly RokuMetroRasterAsset[]): Promise<void>;
   metroConfiguration(): { assetPlugins: string[]; assetRegistryPath: string };
-  writeSdkModule(path: string, usedSources?: ReadonlySet<string>): Map<string, RokuAssetRecord>;
+  writeSdkModule(
+    path: string,
+    usedSources?: ReadonlySet<string>,
+  ): Map<string, RokuImageAssetRecord>;
+  writeSdkModule(
+    path: string,
+    usedSources: ReadonlySet<string> | undefined,
+    options: { includeSounds: true },
+  ): Map<string, RokuAssetRecord>;
   /** Standalone esbuild compilation. Custom Babel owners call prepareEmbeddedSource themselves. */
   esbuildPlugin(): Plugin;
 };
