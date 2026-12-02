@@ -104,11 +104,11 @@ sub submit()
         refuse("Unexpected Roku ChannelStore test response")
         return
     end if
-    print "RNR_TEST_STORE response "; m.operation
     emitResult(event.getData())
 end sub
 
 sub emitResult(result as dynamic)
+    print "RNR_TEST_STORE response "; m.operation
     if GetInterface(result, "ifSGNodeChildren") = invalid
         refuse("Roku ChannelStore returned an empty response")
         return
