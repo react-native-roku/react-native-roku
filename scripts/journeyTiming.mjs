@@ -45,16 +45,37 @@ export function timedSelectClock(holdMs, now = Date.now) {
   };
 }
 
+/** The render thread keeps accepting keys while JS is busy. An edge whose
+ * bridge delay already elapsed belongs ahead of any later JS timer. Preserve
+ * FIFO if the timer for an earlier edge is also waiting for JS to resume. */
+export function timedKeyBridge(dispatch, later, now = Date.now) {
+  const pending = [];
+  return (event, deadline) => {
+    pending.push({ event, deadline });
+    const flush = () => {
+      while (pending.length && pending[0].deadline <= deadline) {
+        dispatch(pending.shift().event);
+      }
+    };
+    const remaining = deadline - now();
+    if (remaining > 0) later(flush, remaining);
+    else flush();
+  };
+}
+
 /** Send the physical phases of one tap or hold. Repeat deadlines are relative
  * to the press so a slow JS callback does not stretch the configured cadence. */
 export async function sendTimedKey(emit, timing, sleep, now = Date.now) {
   const start = now();
-  const until = (offset) => sleep(Math.max(0, start + offset - now()));
-  emit(true, 0);
+  const until = (offset) => {
+    const remaining = start + offset - now();
+    if (remaining > 0) return sleep(remaining);
+  };
+  emit(true, 0, start);
   for (let offset = timing.firstRepeatMs; offset < timing.keyHoldMs; offset += timing.repeatMs) {
     await until(offset);
-    emit(true, offset);
+    emit(true, offset, start + offset);
   }
   await until(timing.keyHoldMs);
-  emit(false, timing.keyHoldMs);
+  emit(false, timing.keyHoldMs, start + timing.keyHoldMs);
 }
