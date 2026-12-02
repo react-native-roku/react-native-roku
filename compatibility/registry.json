@@ -1538,8 +1538,10 @@
           "members": [
             "AmplitudeReactNative",
             "AmplitudeReactNativeConnectivity",
+            "AnalyticsReactNative",
             "RNPurchases",
             "RokuCapabilities",
+            "Sovran",
             "TrackPlayerModule"
           ],
           "props": [],
