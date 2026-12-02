@@ -512,6 +512,21 @@ test("a missing native keyboard returns an unconfirmed close before opening a se
   );
 });
 
+test("the raster render wrapper only parses small disposal-sized packets", (t) => {
+  const files = generatedChannel(t);
+  const wrapper = files.get("components/RNRTextRaster.brs");
+  const worker = files.get("components/RNRTextRasterTask.brs");
+  assert.match(
+    wrapper,
+    /function isDisposeRequest\(request as string\) as boolean\s+(?:'[^\n]+\s+)*if request\.Len\(\) > 128 then return false\s+parsed = ParseJson\(request\)/,
+  );
+  assert.match(wrapper, /m\.task\.command = request/);
+  assert.match(
+    worker,
+    /function handleCommand\(command as string\)[\s\S]*request = ParseJson\(command\)/,
+  );
+});
+
 test("a dispose request never starts a task, and a closing channel never restarts one", (t) => {
   const files = generatedChannel(t);
   const raster = files.get("components/RNRTextRaster.brs");

@@ -29,6 +29,9 @@ sub onReply(event as object)
 end sub
 
 function isDisposeRequest(request as string) as boolean
+    ' Disposal contains only a type, id and optional version. The Task parses
+    ' larger draw or encoded image packets without blocking the render thread.
+    if request.Len() > 128 then return false
     parsed = ParseJson(request)
     if type(parsed) <> "roAssociativeArray" then return false
     return GetInterface(parsed.type, "ifString") <> invalid and parsed.type = "dispose"
