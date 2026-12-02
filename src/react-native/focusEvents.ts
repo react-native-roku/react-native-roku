@@ -33,9 +33,9 @@ export function dispatchNativeFocus(
   id: string,
   focused: boolean,
   active: () => boolean,
-): void {
+): boolean {
   const target = placements.get(id);
-  if (!target?.view) return;
+  if (!target?.view) return false;
   const path: { placement: NativePlacement; handlers: NativeFocusHandlers | undefined }[] = [],
     seen = new Set<NativePlacement>();
   let node: NativePlacement | undefined = target;
@@ -84,4 +84,5 @@ export function dispatchNativeFocus(
   for (const current of [...path].reverse())
     invoke(current, focused ? "onFocusCapture" : "onBlurCapture");
   for (const current of path) invoke(current, focused ? "onFocus" : "onBlur");
+  return prevented || stopped;
 }

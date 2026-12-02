@@ -19,6 +19,8 @@ export type WriteValue = number | string | boolean | readonly number[];
 export interface PreparedWrite {
   /** The `id` field of the native node. */
   readonly node: string;
+  /** Keep the live translation on this axis within these inclusive bounds. */
+  readonly clampTranslation?: readonly [axis: 0 | 1, minimum: number, maximum: number];
   readonly fields: Readonly<Record<string, WriteValue>>;
 }
 

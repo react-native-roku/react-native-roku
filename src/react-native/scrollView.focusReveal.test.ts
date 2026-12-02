@@ -6,6 +6,7 @@ import { Pressable, View } from "./primitives";
 import { ScrollView, type ScrollEvent, type ScrollViewHandle } from "./scrollView";
 import { FlatList } from "./flatList";
 import { VirtualizedList } from "./virtualizedList";
+import { TVTextScrollView } from "./tvTextScrollView";
 import { SectionList } from "./sectionList";
 import type { NativeFocusEvent } from "./focusEvents";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -160,6 +161,50 @@ describe("scrolling focused descendants into view", () => {
       expect(last(shelf)).toBe(200);
       expect(last(page)).toBe(300);
     }));
+
+  it.each([ScrollView, FlatList, SectionList, VirtualizedList, TVTextScrollView])(
+    "passes standard snap offsets and insets through $displayName to its content layer",
+    (component) =>
+      withRoot(async (root, input) => {
+        const offsets: number[] = [],
+          data = [0, 1, 2, 3, 4, 5];
+        const item = (index: number) =>
+          createElement(Pressable, {
+            key: index,
+            nativeID: `card-${index}`,
+            style: { width: 100, height: 100 },
+          });
+        const plain = component === ScrollView || component === TVTextScrollView;
+        root.render(
+          createElement(component as ElementType, {
+            horizontal: true,
+            style: { width: 300, height: 100, flexGrow: 0 },
+            contentInset: { left: 20 },
+            snapToAlignment: "center",
+            snapToInterval: 100,
+            snapToOffsets: [0, 75, 175, 275],
+            onScroll: (event: ScrollEvent) => offsets.push(event.nativeEvent.contentOffset.x),
+            ...(plain
+              ? { children: data.map(item) }
+              : {
+                  ...(component === SectionList ? { sections: [{ data }] } : { data }),
+                  ...(component === VirtualizedList
+                    ? {
+                        getItem: (rows: number[], i: number) => rows[i],
+                        getItemCount: (rows: number[]) => rows.length,
+                      }
+                    : {}),
+                  renderItem: ({ item: index }: { item: number }) => item(index),
+                  keyExtractor: String,
+                }),
+          }),
+        );
+        await settle(root);
+        input.observeFocus("card-3", true);
+        await settle(root);
+        expect(last(offsets)).toBe(175);
+      }),
+  );
 
   it.each(
     [FlatList, VirtualizedList, SectionList].flatMap((component) =>

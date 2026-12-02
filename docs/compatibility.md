@@ -2003,9 +2003,13 @@ so a FlatList) scrolls a focused descendant into view with the smallest move
 that shows all of it, or its start when it is larger than the viewport. It
 leaves the offset alone when `scrollEnabled` is false, when a focus handler
 calls `preventDefault()`, or when a handler scrolls that view itself during
-the focus event, so apps with their own alignment policy keep it. Physical
-focus, event ordering and same-frame presentation still require device
-qualification.
+the focus event, so apps with their own alignment policy keep it. On a focus
+move, `contentInset` reserves space inside the viewport. `snapToInterval` or
+`snapToOffsets` can position the control at the start, center or end using
+`snapToAlignment`. An item at either end stays within the available content.
+The same behavior applies to the scroll layer in a list, including grid rows
+and variable-size virtualized cells. Touch momentum and negative overscroll
+offsets are unavailable.
 
 `View.collapsable` is accepted as an optimization hint. This renderer always
 retains the native group for both values, preserving refs, native IDs and

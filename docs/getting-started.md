@@ -478,9 +478,14 @@ whole screen. Metrics or fonts that change without any render are found by
 
 ## Scroll with focus (experimental)
 
-With the render-thread focus engine, a row that has to scroll to show the card
-that just gained focus can scroll in the same transaction as the move. The
-application says where; `tvFocusScrollPlan` on a `ScrollView` or `FlatList`
+A `ScrollView` or `FlatList` reveals the focused item using the measured
+viewport and the item's layout. Set `horizontal` for a shelf. For regular
+stops use `snapToInterval` with `snapToAlignment="center"`, or supply explicit
+`snapToOffsets` for an irregular shelf. `contentInset` reserves visible space
+at the edges. Grid rows and virtualized cells use the same rule.
+
+With the render-thread focus engine the remote can reveal the item as it
+moves focus. For a custom placement policy, `tvFocusScrollPlan` still
 returns the content offset to scroll to when a descendant gains focus, or
 `undefined` to leave it to the ordinary rule (the smallest move that shows the
 descendant):
