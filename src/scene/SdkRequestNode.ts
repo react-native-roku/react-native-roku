@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import type { SceneGraphPort } from "./sceneGraph.types";
 
 /** Serializes native requests and retires every observer and node on completion. */
@@ -35,18 +36,26 @@ export class SdkRequestNode {
         settled = true;
         this.cancel = undefined;
         clearTimeout(timer);
-        try {
+        const clean = (work: () => void) => {
+          try {
+            work();
+          } catch {
+            warnOnce(
+              "native-request-cleanup",
+              "C21_NATIVE_REQUEST_CLEANUP",
+              "A native request cleanup step failed. The original operation result is preserved.",
+            );
+          }
+        };
+        clean(() =>
           scene.batch(() => {
-            unsubscribe?.();
+            clean(() => unsubscribe?.());
             if (inserted) {
-              if (this.task) scene.set(node, "control", "STOP");
-              scene.remove(scene.root, node);
+              if (this.task) clean(() => scene.set(node, "control", "STOP"));
+              clean(() => scene.remove(scene.root, node));
             }
-          });
-        } catch (failure) {
-          reject(failure);
-          return;
-        }
+          }),
+        );
         if (error) reject(error);
         else resolve(value);
       };
