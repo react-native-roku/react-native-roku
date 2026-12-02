@@ -328,7 +328,9 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       const recover =
         fontRecovery !== "none" &&
         pass.current &&
-        options.text.recoverReadiness?.(error, fontRecovery === "fallback") === true;
+        (fontRecovery === "retry"
+          ? options.text.recoverReadiness?.(error)
+          : options.text.recoverReadiness?.(error, true)) === true;
       if (!recover) return pass.fail(error);
       try {
         pass.fail(error);
