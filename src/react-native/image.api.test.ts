@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { Image, type ImageErrorEvent, type ImageProps } from "./image";
 import { imageProbeTimeoutMs } from "./imageProbe";
@@ -328,4 +329,30 @@ describe("Image props", () => {
     expect(await show({ alt: "A cat", accessible: true })).toBe("A cat");
     expect(await show({ alt: "A cat", accessibilityLabel: "Our cat" })).toBe("Our cat");
   });
+});
+
+const warnings = developmentWarnings();
+
+it("owns image-size callback errors independently of the image load outcome", async () => {
+  const f = mounted();
+  const loadFailure = vi.fn();
+  const success = vi.fn(() => {
+    throw Error("size callback failed");
+  });
+  Image.getSize("https://example.invalid/fault-success.png", success, loadFailure);
+  f.finish(f.probes()[0], 32, 24);
+  const failedObserver = vi.fn(async () => {
+    throw Error("failure callback rejected");
+  });
+  Image.getSize("https://example.invalid/fault-error.png", vi.fn(), failedObserver);
+  f.scene.emit(f.probes()[0], "loadStatus", "failed");
+  await vi.waitFor(() => {
+    expect(success).toHaveBeenCalledExactlyOnceWith(32, 24);
+    expect(failedObserver).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: "C08_IMAGE_LOAD" }),
+    );
+    expect(warnings.count("C08_IMAGE_CALLBACK")).toBe(1);
+  });
+  expect(loadFailure).not.toHaveBeenCalled();
+  expect(f.probes()).toHaveLength(0);
 });

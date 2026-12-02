@@ -8,7 +8,7 @@ import {
   type Ref,
 } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import {
   generatedSceneFields,
   plainImageLayout,
@@ -363,9 +363,18 @@ function answerSize(
   failure?: (error: unknown) => void,
 ): Promise<ImageSize> | void {
   if (typeof success !== "function") return promise;
-  promise
-    .then(({ width, height }) => success(width, height))
-    .catch(failure ?? (() => console.warn("Failed to get size for image: " + url)));
+  void promise
+    .then(
+      ({ width, height }) => success(width, height),
+      failure ?? (() => console.warn("Failed to get size for image: " + url)),
+    )
+    .catch(() =>
+      warnOnce(
+        "image-size-callback",
+        "C08_IMAGE_CALLBACK",
+        "An Image size callback failed. The original image load result is unchanged.",
+      ),
+    );
 }
 async function prefetch(urls: string | readonly string[], _policy?: unknown): Promise<boolean> {
   const list = typeof urls === "string" ? [urls] : urls;
