@@ -247,6 +247,9 @@ sizes the spring from `duration` and `dampingRatio` (Reanimated 4's default, abo
 velocity in units per second, as a pan gesture reports it, and stops at `clamp`;
 the rubber band is not drawn. `useAnimatedReaction` runs once on mount with
 `null` as the previous value, then each time what `prepare` returns changes.
+`useScrollOffset` and its older spelling `useScrollViewOffset` read the
+mounted `ScrollView`'s observed offset through an animated ref. The offset
+follows a replaced view and can update a supplied shared value.
 `entering`, `exiting` and `layout` props are dropped (nothing animates a layout
 change), and the layout animation builders (`FadeIn` and the rest) are not
 exported yet. Work meant for the UI thread (`runOnUI`, `scheduleOnUI`,
