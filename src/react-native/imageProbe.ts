@@ -2,7 +2,10 @@ import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/
 
 /** Loads an image through the device's own Poster node, without showing it. */
 export interface ImageProbe {
-  load(uri: string): Promise<{ readonly width: number; readonly height: number }>;
+  load(
+    uri: string,
+    purpose?: "prefetch",
+  ): Promise<{ readonly width: number; readonly height: number }>;
   /** Stops pending loads; they reject. */
   retire(): void;
 }
@@ -11,14 +14,18 @@ export interface ImageProbe {
 export const imageProbeTimeoutMs = 30_000;
 
 /**
- * Loads one image at a time per address through a Poster that is attached to
+ * Shares concurrent requests of the same kind and address through a Poster attached to
  * the scene with zero opacity and then removed. The size is what the Poster
  * reports after it decoded the bitmap, so success is always a real load.
  */
-export function createImageProbe(port: SceneGraphPort, active: () => boolean): ImageProbe {
+export function createImageProbe(
+  port: SceneGraphPort,
+  active: () => boolean,
+  viewport: { width: number; height: number },
+): ImageProbe {
   const pending = new Map<string, Promise<{ width: number; height: number }>>();
   const retirers = new Set<() => void>();
-  const start = (uri: string) =>
+  const start = (uri: string, key: string, prefetch: boolean) =>
     new Promise<{ width: number; height: number }>((resolve, reject) => {
       let node: SceneNodeRef | undefined;
       const unsubscribe: Array<() => void> = [];
@@ -32,7 +39,7 @@ export function createImageProbe(port: SceneGraphPort, active: () => boolean): I
         done = true;
         clearTimeout(timer);
         retirers.delete(retire);
-        pending.delete(uri);
+        pending.delete(key);
         for (const release of unsubscribe) release();
         if (error) reject(error);
         else resolve({ width, height });
@@ -75,6 +82,11 @@ export function createImageProbe(port: SceneGraphPort, active: () => boolean): I
           port.set(poster, "opacity", 0);
           port.set(poster, "width", 1);
           port.set(poster, "height", 1);
+          if (prefetch) {
+            port.set(poster, "loadDisplayMode", "limitSize");
+            port.set(poster, "loadWidth", Math.max(1, Math.round(viewport.width)));
+            port.set(poster, "loadHeight", Math.max(1, Math.round(viewport.height)));
+          }
           port.insert(port.root, poster);
           port.set(poster, "uri", uri);
         });
@@ -87,15 +99,17 @@ export function createImageProbe(port: SceneGraphPort, active: () => boolean): I
       }
     });
   return {
-    load(uri) {
+    load(uri, purpose) {
       if (!active())
         return Promise.reject(
           new RokuHostError("C08_IMAGE_RETIRED", "The native root has been unmounted"),
         );
-      let load = pending.get(uri);
+      // A bounded prefetch cannot report the image's intrinsic dimensions.
+      const key = (purpose === "prefetch" ? "prefetch:" : "size:") + uri;
+      let load = pending.get(key);
       if (!load) {
-        load = start(uri);
-        pending.set(uri, load);
+        load = start(uri, key, purpose === "prefetch");
+        pending.set(key, load);
       }
       return load;
     },

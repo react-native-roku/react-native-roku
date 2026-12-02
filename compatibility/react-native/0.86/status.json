@@ -5880,11 +5880,10 @@
         },
         "resizeMethod": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/image.api.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "resize requests a native decode bounded by the fitted image and viewport. Center and repeat keep their intrinsic decode. auto, scale and none use the normal Poster loader."
+          ]
         },
         "resizeMode": {
           "status": "partial",
@@ -6999,11 +6998,10 @@
         },
         "resizeMethod": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/image.api.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "resize requests a native decode bounded by the fitted image and viewport. Center and repeat keep their intrinsic decode. auto, scale and none use the normal Poster loader."
+          ]
         },
         "resizeMode": {
           "status": "partial",

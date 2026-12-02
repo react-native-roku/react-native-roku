@@ -92,11 +92,15 @@ export interface ImageProps extends NativeElementProps {
   readonly placeholderContentFit?: string;
   readonly cachePolicy?: "none" | "disk" | "memory" | "memory-disk";
   readonly priority?: "low" | "normal" | "high";
-  /** Accepted and ignored: fadeDuration, progressiveRenderingEnabled, crossOrigin, referrerPolicy, resizeMethod, resizeMultiplier. */
+  /** Accepted and ignored: fadeDuration, progressiveRenderingEnabled, crossOrigin, referrerPolicy, resizeMultiplier. */
   readonly fadeDuration?: number;
   readonly progressiveRenderingEnabled?: boolean;
   readonly crossOrigin?: "anonymous" | "use-credentials";
   readonly referrerPolicy?: string;
+  /** Decode to the fitted frame before display, as in expo-image. */
+  readonly enforceEarlyResizing?: boolean;
+  /** Set false to preserve the intrinsic bitmap. */
+  readonly allowDownscaling?: boolean;
   readonly resizeMethod?: "auto" | "resize" | "scale" | "none";
   readonly resizeMultiplier?: number;
   readonly onLoadStart?: () => void;
@@ -167,6 +171,7 @@ function uri(source: ImageSourcePropType | undefined, style?: Parameters<typeof 
 function imageError(message: string): ImageErrorEvent {
   return { error: message, nativeEvent: { error: message } };
 }
+const fittedImageLayout = Object.freeze({ ...plainImageLayout, limitImageDecode: true });
 const modes = {
   cover: "scaleToZoom",
   contain: "scaleToFit",
@@ -285,6 +290,14 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
       `Image fit "${String(requestedFit)}" is not available; the image is drawn with "cover".`,
     );
   const fit = requestedFit in modes ? requestedFit : "cover";
+  const limitDecode =
+    fit !== "none" &&
+    props.allowDownscaling !== false &&
+    (props.resizeMethod === "resize" ||
+      (props.enforceEarlyResizing === true &&
+        fit !== "fill" &&
+        props.resizeMethod !== "none" &&
+        props.resizeMethod !== "scale"));
   const resourceKey = JSON.stringify([props.recyclingKey ?? "", source]);
   const live = useRef(false);
   useLayoutEffect(() => {
@@ -318,13 +331,19 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
           {
             key: resourceKey,
             fields: generatedSceneFields({
+              // The field planner fills in these bounds. Keep them before uri, which starts decoding.
+              ...(limitDecode ? { loadWidth: 0, loadHeight: 0 } : {}),
               loadDisplayMode: modes[fit as keyof typeof modes],
               loadingBitmapUri: placeholder,
               ...(tint != null && { blendColor: rokuColor(tint) }),
               shaderCompatible: rounded,
               uri: source,
             }),
-            layout: rounded ? { decoration: "surface", border } : plainImageLayout,
+            layout: rounded
+              ? { decoration: "surface", border, limitImageDecode: limitDecode }
+              : limitDecode
+                ? fittedImageLayout
+                : plainImageLayout,
             events: session,
           } satisfies SceneElementProps & { key: string },
           rounded
@@ -343,7 +362,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
 });
 ImageComponent.displayName = "RokuImage";
 type SizeSuccess = (width: number, height: number) => void;
-function loadSize(url: string): Promise<ImageSize> {
+function loadSize(url: string, purpose?: "prefetch"): Promise<ImageSize> {
   const probe = currentImageProbe();
   if (typeof url !== "string" || !url)
     return Promise.reject(new RokuHostError("C08_IMAGE_ASSET", "Image needs a non-empty URI"));
@@ -354,7 +373,7 @@ function loadSize(url: string): Promise<ImageSize> {
         "Loading an image outside a screen needs a mounted Roku native root",
       ),
     );
-  return probe.load(packagedImages.get(url) ?? url);
+  return probe.load(packagedImages.get(url) ?? url, purpose);
 }
 function answerSize(
   promise: Promise<ImageSize>,
@@ -371,7 +390,7 @@ async function prefetch(urls: string | readonly string[], _policy?: unknown): Pr
   const list = typeof urls === "string" ? [urls] : urls;
   if (!list.length) return false;
   // Success means each image loaded and decoded on the device. Any failure gives false.
-  const results = await Promise.allSettled(list.map(loadSize));
+  const results = await Promise.allSettled(list.map((url) => loadSize(url, "prefetch")));
   return results.every((result) => result.status === "fulfilled");
 }
 function resolveAssetSource(source: null | undefined): null;
