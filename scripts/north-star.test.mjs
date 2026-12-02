@@ -43,6 +43,44 @@ test("installs never run an app's lifecycle scripts", () => {
   );
 });
 
+test("Marquee waits for the first poster on a cold launch before pressing Select", async () => {
+  const { journeys, schema } = JSON.parse(
+    readFileSync(join(dataDirectory, "marquee/journeys.json"), "utf8"),
+  );
+  const cold = "cold-poster-open-back";
+  assert.deepEqual(journeys[cold].steps, journeys["poster-open-back"].steps);
+  assert.equal(journeys[cold].startTimeoutMs, 6000);
+  let ms = 0;
+  let firstFocusMs = 1592;
+  let focus = "poster.harbor-lights";
+  const keys = [];
+  const driver = {
+    now: () => ms,
+    sleep: async (delay) => {
+      ms += delay;
+    },
+    focus: async () => (ms < firstFocusMs ? null : focus),
+    key: async (key) => {
+      keys.push([key, focus]);
+      focus = key === "Select" ? "detail.watch" : "poster.harbor-lights";
+    },
+  };
+  const run = async (name) => (await runJourneys({ schema, journeys }, [name], driver))[0];
+  assert.equal((await run("poster-open-back")).status, "failed");
+  assert.deepEqual(keys, []);
+  assert.equal((await run(cold)).status, "passed");
+  assert.deepEqual(keys, [
+    ["Select", "poster.harbor-lights"],
+    ["Back", "detail.watch"],
+  ]);
+  ms = 0;
+  firstFocusMs = Infinity;
+  keys.length = 0;
+  assert.equal((await run(cold)).status, "failed");
+  assert.equal(ms, 6000);
+  assert.deepEqual(keys, []);
+});
+
 test("an app's directory sits inside its own checkout", () => {
   const app = { id: "a", appDir: "apps/tv" };
   assert.deepEqual(paths(app, "/work"), { checkout: "/work/a", appDirectory: "/work/a/apps/tv" });
