@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { journeyTiming, sendTimedKey } from "./journeyTiming.mjs";
+import { journeyTiming, sendTimedKey, timedSelectClock } from "./journeyTiming.mjs";
 import { hostStorage } from "./hostStorage.mjs";
 import { buildRenderHarness, renderApplication } from "./hostRender.mjs";
 
@@ -32,8 +32,17 @@ test("the recording host resolves packaged inline fonts and replays the same nam
       for(const [id,node] of [["native-card",card],["native-detail",detail]]) { scene.set(node,"id",id); scene.insert(scene.root,node); }
       const focus=(node,selector)=>{scene.set(node,"gainFocus",true); console.log("RNR_LAB_FOCUS",JSON.stringify({mode:"native",focus:{id:node.fields.id,selector}}));};
       focus(card,"Poster");
-      return {whenCommitted:()=>Promise.resolve(),async dispose(){},remote({key,phase}){
-        if(phase==="down" && key==="select") focus(detail,"Play");
+      let confirmed;
+      return {whenCommitted:()=>Promise.resolve(),async dispose(){},remote({key,phase,selectTiming}){
+        if(phase==="down" && key==="select") selectTiming?.confirm(ms=>{confirmed=ms;});
+        if(phase==="up" && key==="select") {
+          if(scene.publishFocusTable) {
+            const elapsed=selectTiming?.elapsedMs;
+            if(!((elapsed===50 && confirmed===undefined) || (elapsed===300 && confirmed>0)))
+              throw Error("wrong physical Select duration or while-down confirmation");
+          }
+          focus(detail,"Play");
+        }
         if(phase==="down" && key==="back") focus(card,"Poster");
         return true;
       }};
@@ -53,14 +62,19 @@ test("the recording host resolves packaged inline fonts and replays the same nam
         guarded: { start: "Unrelated", steps: [{ key: "Select", expect: "Play" }] },
       },
     };
-    for (const deviceTiming of [undefined, journeyTiming()]) {
+    for (const mode of [
+      {},
+      { deviceTiming: journeyTiming() },
+      { deviceTiming: journeyTiming(), focusEngine: true },
+      { deviceTiming: journeyTiming({ keyHoldMs: 300, renderLatencyMs: 2 }), focusEngine: true },
+    ]) {
       await buildRenderHarness(consumer, harness, {
         config: {
           hostStorage: {
             schema: "react-native-roku-host-storage/v1",
             entries: [{ section: "preferences", key: "profile", value: "cached" }],
           },
-          deviceTiming,
+          ...mode,
           journeyNames: ["open", "guarded"],
           viewport: { width: 1920, height: 1080 },
           fonts: { defaultFamily: "Inter" },
@@ -114,6 +128,39 @@ test("a timed tap has no repeats and a held remote key follows its physical cade
   ]);
   assert.throws(() => journeyTiming({ repeatMs: 0 }), /repeatMs/);
   assert.throws(() => journeyTiming({ unknownMs: 30 }), /Unknown device timing/);
+});
+
+test("busy JS cannot stretch the physical duration of a timed Select", async () => {
+  let now = 0;
+  const received = [];
+  await sendTimedKey(
+    (press, elapsedMs) => received.push({ press, elapsedMs, receivedAt: now }),
+    journeyTiming({ keyHoldMs: 50 }),
+    async () => {
+      now += 650;
+    },
+    () => now,
+  );
+  assert.deepEqual(received, [
+    { press: true, elapsedMs: 0, receivedAt: 0 },
+    { press: false, elapsedMs: 50, receivedAt: 650 },
+  ]);
+});
+
+test("Select confirmation requires the original press to remain physically down", () => {
+  let ms = 0;
+  const clock = timedSelectClock(700, () => ms);
+  assert.deepEqual(clock.edge(true, 0), { selectserial: 1, heldms: 0 });
+  ms = 450;
+  assert.deepEqual(clock.edge(true, 450), { selectserial: 1, heldms: 450 });
+  assert.deepEqual(clock.confirm(1), { confirmedselect: 1, heldms: 450 });
+  ms = 950; // JS has not processed key-up yet.
+  assert.equal(clock.confirm(1), undefined);
+  assert.deepEqual(clock.edge(false, 700), { selectserial: 1, heldms: 700 });
+  assert.equal(clock.confirm(1), undefined);
+  assert.deepEqual(clock.edge(true, 0), { selectserial: 2, heldms: 0 });
+  assert.equal(clock.confirm(1), undefined);
+  assert.deepEqual(clock.confirm(2), { confirmedselect: 2, heldms: 0 });
 });
 
 test("cached storage is fresh at each mount and does not share mutations or accept duplicate keys", () => {
