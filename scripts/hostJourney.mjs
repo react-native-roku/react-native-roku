@@ -1,6 +1,5 @@
 // Injected only into the north-star harness. A scan of an older runtime keeps
 // using its own RecordingSceneGraph without depending on the focus model.
-import { classicKeyHandlerFields } from "../src/scene/classicKeyHandler.ts";
 import { sendTimedKey, timedKeyBridge, timedSelectClock } from "./journeyTiming.mjs";
 import { hostResponses } from "./hostResponses.mjs";
 import { hostStorage } from "./hostStorage.mjs";
@@ -28,7 +27,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // The SDK host supplies viewport, fonts and labFocus when mounting the frontend.
 // Give that same frontend its packaged resources on the recording host.
-export function createNorthStarScenario(config, document) {
+export function createNorthStarScenario(config, document, keyHandlerClaimsFocus) {
   let mounted,
     observation,
     exited = false;
@@ -81,12 +80,12 @@ export function createNorthStarScenario(config, document) {
     transport,
   );
   if (config.focusEngine !== true) scene.publishFocusTable = undefined;
-  // The key handler starts in the native focus chain, including for a JS-only
-  // navigator that never gives SceneGraph focus to a child.
+  // For a JS-only navigator with no physically focused child, the candidate's
+  // own initial focus claim decides whether the SDK can deliver a key.
   if (timing && config.focusEngine !== true) {
+    const claimsFocus = keyHandlerClaimsFocus(config);
     transport.render(() => {
-      if (!scene.router.physical)
-        scene.router.onRouter = classicKeyHandlerFields.gainFocus === true;
+      if (!scene.router.physical) scene.router.onRouter = claimsFocus;
     });
   } else scene.router.focusLost();
   const resources = new FontResources(scene, {}, { ...config.fonts, assets: fontAssets });

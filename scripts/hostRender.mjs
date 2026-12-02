@@ -6,23 +6,39 @@ import { createRenderLauncher } from "./renderProcess.mjs";
 import { parseRenderOutput, sanitize } from "./libraryScan.mjs";
 
 const defaultRenderLauncher = createRenderLauncher();
+const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 export async function buildRenderHarness(consumer, harnessFile, northStar) {
   const { build } = createRequire(resolve(consumer, "node_modules/react-native-roku/package.json"))(
     "esbuild",
   );
+  const classic = northStar?.config.deviceTiming && northStar.config.focusEngine !== true;
+  const candidateRequire = createRequire(resolve(consumer, "package.json"));
   mkdirSync(dirname(harnessFile), { recursive: true });
   await build({
     ...(northStar
       ? {
-          inject: [resolve(dirname(fileURLToPath(import.meta.url)), "hostJourney.mjs")],
+          inject: [
+            resolve(scriptDir, "hostJourney.mjs"),
+            ...(classic ? [resolve(scriptDir, "recordingKeyHandler.mjs")] : []),
+          ],
           alias: {
+            ...(classic && {
+              "north-star-candidate-sdk-host": candidateRequire.resolve(
+                "react-native-roku/sdk-host",
+              ),
+            }),
             "north-star-packaged-fonts": resolve(consumer, ".roku/src/generated/fontAssets.ts"),
           },
           plugins: [
             {
-              name: "packaged-font-uri",
+              name: "north-star-recording-host",
               setup(builder) {
+                if (classic) {
+                  builder.onResolve({ filter: /^@roku-sdk\// }, () => ({
+                    path: resolve(scriptDir, "recordingKeyHandlerSdk.cjs"),
+                  }));
+                }
                 builder.onLoad({ filter: /\.(?:otf|ttf)$/i }, ({ path }) => ({
                   contents: "export default " + JSON.stringify("pkg:/fonts/" + basename(path)),
                   loader: "js",
@@ -33,10 +49,7 @@ export async function buildRenderHarness(consumer, harnessFile, northStar) {
         }
       : {}),
     stdin: {
-      contents: readFileSync(
-        resolve(dirname(fileURLToPath(import.meta.url)), "library-scan-harness.mjs"),
-        "utf8",
-      ),
+      contents: readFileSync(resolve(scriptDir, "library-scan-harness.mjs"), "utf8"),
       resolveDir: consumer,
       sourcefile: "library-scan-harness.mjs",
     },
