@@ -116,3 +116,33 @@ test("RN TV declaration-only side-effect imports leave no runtime work", async (
   );
   assert.equal(actual.value, 42);
 });
+
+test("the old tvOS TVEventHandler path uses the canonical remote event source", async () => {
+  const name = "react-native/Libraries/Components/TV/TVEventHandler";
+  const result = await build({
+    stdin: {
+      contents: `import { TVEventHandler } from "react-native";
+        const privateHandler = require(${JSON.stringify(name)}).default;
+        export const same = privateHandler === TVEventHandler;
+        export const addListener = typeof privateHandler.addListener;`,
+      resolveDir: packageRoot,
+    },
+    write: false,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    plugins: [rokuPlugin({ root: packageRoot })],
+    logLevel: "silent",
+  });
+  const output = result.outputFiles[0].text;
+  const actual = await import(
+    "data:text/javascript;base64," + Buffer.from(output).toString("base64")
+  );
+  assert.equal(actual.same, true);
+  assert.equal(actual.addListener, "function");
+  const metro = withRoku({ projectRoot: packageRoot }).resolver.resolveRequest;
+  assert.equal(
+    metro({ originModulePath: packageRoot + "/entry.ts" }, name, "roku").filePath,
+    resolvePrivateImport(name),
+  );
+});
