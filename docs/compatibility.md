@@ -483,6 +483,10 @@ above.
 
 ## Gradient and image libraries
 
+`react-native-qrcode-svg` supports plain QR matrices. Its dynamic SVG paths
+use flat stroke ends to preserve the light modules between dark runs. SVG
+logos, gradients and clip paths still follow the dynamic SVG limits.
+
 `react-native-linear-gradient` resolves to the same native gradient as the
 `expo-linear-gradient` adapter (2 to 8 colors, the OS 16 Effect), as its default
 export. `useAngle` with `angle` (degrees, 0 runs bottom to top, 90 left to

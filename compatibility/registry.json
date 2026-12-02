@@ -113,7 +113,7 @@
     },
     "react-native-svg-subset": {
       "tests": ["src/vector/svg.test.ts", "src/vector/svgPath.test.ts"],
-      "scope": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification."
+      "scope": "Bounded geometry and packaged raster variants, including open SVG strokes with butt caps for QR modules; transforms, masks and device graphics require separate qualification."
     },
     "react-native-reanimated-subset": {
       "tests": [
