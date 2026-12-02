@@ -373,6 +373,45 @@ describe("expo-modules-core and expo on Roku", () => {
     ]);
   });
 
+  it("keeps a failed automatic permission query unknown and allows an explicit retry", async () => {
+    const { root, core } = await load();
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const denied = {
+      status: core.PermissionStatus.DENIED,
+      granted: false,
+      canAskAgain: true,
+      expires: "never" as const,
+    };
+    const failure = new Error("permission transport unavailable");
+    let queries = 0;
+    const usePermission = core.createPermissionHook({
+      getMethod: async () => {
+        if (++queries < 3) throw failure;
+        return denied;
+      },
+      requestMethod: async () => denied,
+    });
+    let permission!: ReturnType<typeof usePermission>;
+    function Screen() {
+      permission = usePermission();
+      return null;
+    }
+    try {
+      root.render(createElement(Screen));
+      await root.whenCommitted();
+      await Promise.resolve();
+      expect(permission[0]).toBeNull();
+      expect(queries).toBe(1);
+      await expect(permission[2]()).rejects.toBe(failure);
+      await expect(permission[2]()).resolves.toEqual(denied);
+      await vi.waitFor(() => expect(permission[0]).toEqual(denied));
+      expect(warn.mock.calls.filter(([code]) => code === "C03_EXPO_PERMISSION")).toHaveLength(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("registers a web module under its name, and reload does nothing", async () => {
     const { root, core } = await load();
     class Web extends core.NativeModule {

@@ -106,8 +106,15 @@ export function createPermissionHook<
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [optionsKey]);
     useEffect(() => {
-      if (request) requestPermission().catch(() => {});
-      else if (get) getPermission().catch(() => {});
+      const pending = request ? requestPermission() : get ? getPermission() : undefined;
+      void pending?.catch(() => {
+        if (mounted.current)
+          warnOnce(
+            "expo-permission-query",
+            "C03_EXPO_PERMISSION",
+            "An automatic permission check failed. The app can retry the permission operation.",
+          );
+      });
     }, [get, request, requestPermission, getPermission]);
     useEffect(
       () => () => {
