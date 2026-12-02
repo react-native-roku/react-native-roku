@@ -1,14 +1,14 @@
 import {
   createContext,
   createElement,
-  forwardRef,
   useContext,
   useImperativeHandle,
   useMemo,
   useRef,
   type ReactNode,
+  type Ref,
 } from "react";
-import { isSharedValue, useAnimatedStyle } from "../animation/reanimated";
+import { useAnimatedStyle } from "../animation/reanimated";
 import { makeMutable, type MutableValue, type SharedValue } from "../animation/sharedValue";
 import { degraded } from "../host/degrade";
 import { findNodeHandle, type NativeViewHandle } from "../react-native/nativeViewHandle";
@@ -37,6 +37,7 @@ interface CanvasSize {
 export interface CanvasProps extends BlankViewProps {
   readonly opaque?: boolean;
   readonly onSize?: SharedValue<CanvasSize>;
+  readonly ref?: Ref<CanvasHandle>;
   readonly [prop: string]: unknown;
 }
 /** Mounted Canvas bounds are measurable. There is no Skia image snapshot. */
@@ -47,10 +48,10 @@ export interface CanvasHandle {
   redraw(): void;
   measure: NativeViewHandle["measure"];
 }
-export const Canvas = forwardRef<CanvasHandle, CanvasProps>((props, ref) => {
+export function Canvas(props: CanvasProps) {
   const view = useRef<NativeViewHandle>(null);
   useImperativeHandle(
-    ref,
+    props.ref,
     () => ({
       makeImageSnapshot: () => {
         warn();
@@ -85,7 +86,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>((props, ref) => {
     },
     props.children,
   );
-});
+}
 export function useCanvasRef(): { current: CanvasHandle | null } {
   return useMemo(() => ({ current: null }), []);
 }
@@ -100,8 +101,11 @@ export function useCanvasSize(): {
   );
 }
 
-type Input<T> = T | SharedValue<T>;
-const current = <T>(value: Input<T>): T => (isSharedValue(value) ? value.value : value) as T;
+type Input<T> = T | { readonly value: T };
+function current<T>(input: Input<T>): T {
+  if (input !== null && typeof input === "object" && "value" in input) return input.value as T;
+  return input as T;
+}
 type Transform = readonly Readonly<Record<string, string | number>>[];
 type Color = string | number;
 interface DrawProps {

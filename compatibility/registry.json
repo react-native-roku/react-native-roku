@@ -12270,7 +12270,6 @@
           "members": [],
           "props": [
             "children",
-            "key",
             "nativeID",
             "onLayout",
             "onSize",
