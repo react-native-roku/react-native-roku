@@ -204,6 +204,22 @@
       },
       "stack": "Expo SDK 51, Expo Router 3, React Native TV 0.74, AsyncStorage, Reanimated and native TCP input.",
       "why": "Original Chinese TV controls, saved settings, router navigation, and an initial configuration page without a server account."
+    },
+    {
+      "id": "skia-multiplatform",
+      "name": "Skia Multiplatform",
+      "url": "https://github.com/react-native-tvos/SkiaMultiplatform",
+      "commit": "e372cffea9343f29110b9b12f45a18c8bdbe8346",
+      "license": "MIT",
+      "licenseFile": "package.json",
+      "appDir": ".",
+      "install": {
+        "tool": "yarn",
+        "version": "1.22.22",
+        "args": ["install"]
+      },
+      "stack": "Expo SDK 56, native tabs, React Native Skia and Victory Native.",
+      "why": "Exercises an offline TV gallery with routed graphics examples and remote navigation."
     }
   ]
 }

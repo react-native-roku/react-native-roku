@@ -1,0 +1,31 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "breathe-tab-round-trip": {
+      "description": "Enter the original Breathe scene through its tab and return to Home.",
+      "start": "Home",
+      "steps": [
+        {
+          "key": "Right",
+          "expect": "Breathe",
+          "label": "breathe-tab"
+        },
+        {
+          "key": "Select",
+          "expect": "Breathe",
+          "label": "breathe-opened"
+        },
+        {
+          "key": "Left",
+          "expect": "Home",
+          "label": "home-tab"
+        },
+        {
+          "key": "Select",
+          "expect": "Home",
+          "label": "home-returned"
+        }
+      ]
+    }
+  }
+}
