@@ -508,7 +508,7 @@ test("a missing native keyboard returns an unconfirmed close before opening a se
   const open = source.split("sub openTextEntryDialog(request as object)")[1].split("end sub")[0];
   assert.match(
     open,
-    /dialog = CreateObject\("roSGNode", "StandardKeyboardDialog"\)\s+editor = invalid\s+if dialog <> invalid then editor = dialog\.textEditBox\s+if editor = invalid\s+publishTextEntryReply\(request\.id, invalid, false, 0\)\s+return\s+end if\s+m\.textEntryId = request\.id/,
+    /dialog = CreateObject\("roSGNode", "StandardKeyboardDialog"\)\s+editor = invalid\s+if dialog <> invalid then editor = dialog\.textEditBox\s+if editor = invalid\s+publishTextEntryReply\(request\.id, invalid, false, 0\)\s+return\s+end if/,
   );
 });
 
@@ -919,6 +919,25 @@ test("the generated keyboard tolerates an editor that retires before the dialog"
   assert.match(
     close,
     /editor = dialog\.textEditBox\s+if editor <> invalid\s+editor\.unobserveFieldScoped\("cursorPosition"\)\s+editor\.unobserveFieldScoped\("text"\)\s+end if[\s\S]*publishTextEntryReply\(id, value, true, revision\)[\s\S]*openTextEntryDialog\(nextRequest\)/,
+  );
+});
+
+test("the generated keyboard requires button and close observations before opening", (t) => {
+  const source = generatedChannel(t).get("components/RNRAppControl.brs");
+  const open = source.split("sub openTextEntryDialog(request as object)")[1].split("end sub")[0];
+  assert.match(
+    open,
+    /if not observeTextEntryLifecycle\(dialog\)\s+releaseTextEntryFields\(dialog, \["buttonSelected", "wasClosed"\]\)\s+publishTextEntryReply\(request\.id, invalid, false, 0\)\s+return\s+end if\s+m\.textEntryId = request\.id/,
+  );
+  assert.match(open, /m\.textEntryDialog = dialog\s+scene\.dialog = dialog/);
+  const observe = source.split("function observeTextEntryLifecycle(")[1].split("end function")[0];
+  assert.match(
+    observe,
+    /try\s+if not dialog\.observeFieldScoped\("buttonSelected", "onTextEntryButton"\) then return false\s+return dialog\.observeFieldScoped\("wasClosed", "onTextEntryClosed"\)\s+catch failure\s+return false/,
+  );
+  assert.match(
+    source,
+    /sub releaseTextEntryFields[^\n]+\s+for each field in fields\s+try\s+node\.unobserveFieldScoped\(field\)\s+catch failure/,
   );
 });
 

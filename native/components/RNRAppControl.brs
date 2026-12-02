@@ -129,6 +129,18 @@ sub openTextEntryDialog(request as object)
         publishTextEntryReply(request.id, invalid, false, 0)
         return
     end if
+    dialog.id = "rnr-text-entry-" + FormatJson(request.id)
+    dialog.title = request.title
+    dialog.keyboardDomain = request.domain
+    dialog.buttons = ["OK", "Cancel"]
+    editor.secureMode = request.secure
+    editor.maxTextLength = request.maxLength
+    dialog.text = request.text
+    if not observeTextEntryLifecycle(dialog)
+        releaseTextEntryFields(dialog, ["buttonSelected", "wasClosed"])
+        publishTextEntryReply(request.id, invalid, false, 0)
+        return
+    end if
     m.textEntryId = request.id
     m.textEntryResult = invalid
     m.textEntryClosing = false
@@ -138,15 +150,6 @@ sub openTextEntryDialog(request as object)
     m.textEntryObserveSelection = (request.observeSelection = true)
     m.textEntryText = request.text
     if request.revision <> invalid then m.textEntryRevision = request.revision
-    dialog.id = "rnr-text-entry-" + FormatJson(request.id)
-    dialog.title = request.title
-    dialog.keyboardDomain = request.domain
-    dialog.buttons = ["OK", "Cancel"]
-    editor.secureMode = request.secure
-    editor.maxTextLength = request.maxLength
-    dialog.text = request.text
-    dialog.observeFieldScoped("buttonSelected", "onTextEntryButton")
-    dialog.observeFieldScoped("wasClosed", "onTextEntryClosed")
     if m.textEntryObserveChanges then dialog.observeFieldScoped("text", "onTextEntryText")
     if m.textEntryObserveSelection
         editor.observeFieldScoped("cursorPosition", "onTextEntryCaret")
@@ -155,6 +158,25 @@ sub openTextEntryDialog(request as object)
     m.textEntryDialog = dialog
     scene.dialog = dialog
     publishTextEntryCaret()
+end sub
+
+function observeTextEntryLifecycle(dialog as object) as boolean
+    try
+        if not dialog.observeFieldScoped("buttonSelected", "onTextEntryButton") then return false
+        return dialog.observeFieldScoped("wasClosed", "onTextEntryClosed")
+    catch failure
+        return false
+    end try
+end function
+
+sub releaseTextEntryFields(node as object, fields as object)
+    for each field in fields
+        try
+            node.unobserveFieldScoped(field)
+        catch failure
+            ' Other fields still need to be detached.
+        end try
+    end for
 end sub
 
 sub onTextEntryText(event as object)
