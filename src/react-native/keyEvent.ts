@@ -48,6 +48,13 @@ type Listener<Data> = (event: Data) => void;
 const pressedKey = "\u0000";
 const active: Partial<Record<Kind, { readonly remove: () => void }>> = {};
 
+function forwardNotification<Data>(listener: Listener<Data>, event: Data): unknown {
+  const result: unknown = listener(event);
+  // KeyEvent is observational. Preserve a pending result for TVEventHandler
+  // to observe without turning a synchronous true into key ownership.
+  return result === true ? undefined : result;
+}
+
 function listen(kind: Kind, listener: Listener<never>): void {
   stop(kind);
   let subscription: { remove(): void };
@@ -60,12 +67,17 @@ function listen(kind: Kind, listener: Listener<never>): void {
       const keyCode = keyCodes[key];
       if (event.eventKeyAction === 1) {
         repeats.delete(key);
-        if (kind === "up") (listener as Listener<KeyEventData>)({ keyCode, action: 1, pressedKey });
+        if (kind === "up")
+          return forwardNotification(listener as Listener<KeyEventData>, {
+            keyCode,
+            action: 1,
+            pressedKey,
+          });
       } else if (event.repeat) {
         const count = (repeats.get(key) ?? 0) + 1;
         repeats.set(key, count);
         if (kind === "multiple")
-          (listener as Listener<KeyMultipleEventData>)({
+          return forwardNotification(listener as Listener<KeyMultipleEventData>, {
             keyCode,
             action: 0,
             repeatcount: count,
@@ -75,9 +87,12 @@ function listen(kind: Kind, listener: Listener<never>): void {
       } else {
         repeats.delete(key);
         if (kind === "down")
-          (listener as Listener<KeyEventData>)({ keyCode, action: 0, pressedKey });
+          return forwardNotification(listener as Listener<KeyEventData>, {
+            keyCode,
+            action: 0,
+            pressedKey,
+          });
       }
-      // Never handled: the key still reaches the app's focus and Back handling.
     });
   } catch {
     degraded(
