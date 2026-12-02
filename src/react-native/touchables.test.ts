@@ -179,6 +179,35 @@ it("shows the TouchableHighlight underlay while focused and reports it", async (
   }
 });
 
+it("honors TouchableHighlight's long-press delay and consumes the subsequent release", async () => {
+  const f = fixture();
+  const press = vi.fn();
+  const longPress = vi.fn();
+  try {
+    await f.render(
+      h(
+        TouchableHighlight,
+        { nativeID: "held", delayLongPress: 125, onPress: press, onLongPress: longPress },
+        h(Text, null, "Hold"),
+      ),
+    );
+    await f.focus("held");
+    vi.useFakeTimers();
+    f.input.dispatch({ key: "select", phase: "down" });
+    vi.advanceTimersByTime(124);
+    expect(longPress).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(longPress).toHaveBeenCalledTimes(1);
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(press).not.toHaveBeenCalled();
+    f.select();
+    expect(press).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+    f.dispose();
+  }
+});
+
 it("keeps the TouchableHighlight underlay hidden without a press handler", async () => {
   const f = fixture(),
     show = vi.fn();

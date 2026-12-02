@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetDegradedForTests } from "../host/degrade";
 import { normalizeAccessibility } from "./accessibility";
 import { createNativeRoot } from "./createNativeRoot";
+import { Image } from "./image";
 import { NativeSystemState } from "./NativeSystemState";
 import { NativeInput } from "./NativeInput";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
@@ -60,6 +61,80 @@ function fixture() {
 }
 
 describe("committed accessibility semantics (host contracts; firmware speech pending)", () => {
+  it("uses ARIA range and disabled values on Text before their React Native aliases", async () => {
+    const f = fixture();
+    try {
+      await f.render(
+        createElement(
+          Text,
+          {
+            nativeID: "range",
+            accessibilityValue: { min: 0, now: 3, max: 10 },
+            accessibilityState: { disabled: true },
+            "aria-valuemax": 5,
+            "aria-disabled": false,
+          },
+          "Progress",
+        ),
+      );
+      const semantics = f.host.placement("range")?.accessibility;
+      expect(semantics?.value).toMatchObject({ min: 0, now: 3, max: 5 });
+      expect(semantics?.state.disabled).toBe(false);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  it("updates Text announcements using the React Native live-region modes", async () => {
+    const f = fixture();
+    const render = (mode: "polite" | "assertive" | "none", message: string) =>
+      f.render(createElement(Text, { nativeID: "notice", accessibilityLiveRegion: mode }, message));
+    try {
+      await render("polite", "Ready");
+      await render("polite", "Ready");
+      await render("assertive", "Failed");
+      await render("none", "Silent");
+      expect(f.speech).toEqual([
+        { message: "Ready", queue: true },
+        { message: "Failed", queue: false },
+      ]);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  it("keeps Image rendered while aria-hidden toggles its accessibility exposure", async () => {
+    const f = fixture();
+    const render = (hidden: boolean) =>
+      f.render(
+        createElement(
+          View,
+          { accessible: true },
+          createElement(Image, {
+            nativeID: "poster",
+            source: "pkg:/poster.png",
+            accessible: true,
+            "aria-hidden": hidden,
+            accessibilityElementsHidden: true,
+            style: { width: 80, height: 60 },
+          }),
+        ),
+      );
+    try {
+      await render(false);
+      expect(f.host.placement("poster")?.accessibilityHidden).toBe(false);
+      const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster");
+      expect(poster?.fields.uri).toBe("pkg:/poster.png");
+      await render(true);
+      expect(f.host.placement("poster")?.accessibilityHidden).toBe(true);
+      await render(false);
+      expect(f.host.placement("poster")?.accessibilityHidden).toBe(false);
+      expect([...f.scene.nodes.values()].find((node) => node.type === "poster")).toBe(poster);
+    } finally {
+      f.dispose();
+    }
+  });
+
   it("parses ARIA IDREF whitespace separately from explicit RN label identities", () => {
     expect(
       normalizeAccessibility({

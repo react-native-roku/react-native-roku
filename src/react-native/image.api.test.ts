@@ -169,6 +169,26 @@ describe("Image.getSize and prefetch", () => {
     expect(await Image.prefetch([])).toBe(false);
   });
 
+  it("uses the same Poster load and result for prefetchWithMetadata and prefetch", async () => {
+    const f = mounted();
+    const url = "https://example.invalid/metadata.png";
+    const withMetadata = Image.prefetchWithMetadata(url, "catalog", 42);
+    const withoutMetadata = Image.prefetch(url);
+    expect(f.probes()).toHaveLength(1);
+    expect(f.probes()[0].fields.uri).toBe(url);
+    f.finish(f.probes()[0]);
+    await expect(Promise.all([withMetadata, withoutMetadata])).resolves.toEqual([true, true]);
+    expect(f.probes()).toHaveLength(0);
+
+    const missing = Image.prefetchWithMetadata(
+      "https://example.invalid/missing.png",
+      "catalog",
+      42,
+    );
+    f.scene.emit(f.probes()[0], "loadStatus", "failed");
+    await expect(missing).resolves.toBe(false);
+  });
+
   it("gives up on an image that never reports", async () => {
     vi.useFakeTimers();
     const f = mounted();

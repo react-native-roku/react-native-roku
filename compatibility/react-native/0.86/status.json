@@ -5115,11 +5115,10 @@
         },
         "aria-hidden": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Changes the committed Image accessibility exposure without replacing its Poster. Firmware accessibility traversal still needs device evidence."
+          ]
         },
         "aria-label": {
           "status": "partial",
@@ -6015,11 +6014,10 @@
         },
         "prefetchWithMetadata": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/image.api.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Shares Image.prefetch's Poster and result. The query root name and root tag are ignored."
+          ]
         },
         "queryCache": {
           "status": "partial",
@@ -14315,11 +14313,10 @@
         },
         "nextFocusUp": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/directionalFocus.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The outer viewport publishes a directional tag or an explicit null stop. This test covers committed link metadata; device focus behavior remains unverified."
+          ]
         },
         "onAccessibilityAction": {
           "status": "no-op",
@@ -20188,11 +20185,10 @@
         },
         "accessibilityLiveRegion": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "A top-level Text publishes polite and assertive updates through the host announcement port. Mode none suppresses updates. Firmware speech still needs device evidence."
+          ]
         },
         "accessibilityRespondsToUserInteraction": {
           "status": "no-op",
@@ -20288,11 +20284,10 @@
         },
         "aria-disabled": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "A top-level Text publishes the ARIA disabled state to the host, including false overriding accessibilityState.disabled. Firmware speech still needs device evidence."
+          ]
         },
         "aria-expanded": {
           "status": "partial",
@@ -20352,11 +20347,10 @@
         },
         "aria-valuemax": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "A top-level Text publishes the ARIA maximum to the host, taking precedence over accessibilityValue.max. Firmware speech still needs device evidence."
+          ]
         },
         "aria-valuemin": {
           "status": "partial",
@@ -22378,11 +22372,10 @@
         },
         "delayLongPress": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/touchables.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The remote Select hold uses the requested delay and consumes release after a long press. Physical remote timing remains unverified."
+          ]
         },
         "delayPressIn": {
           "status": "no-op",
