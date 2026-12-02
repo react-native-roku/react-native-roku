@@ -1,9 +1,10 @@
+import type { PreparedScrollRange } from "../react-native/root/focusTable";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { RecordingSceneGraph, type RecordedSceneNode } from "./RecordingSceneGraph";
 
 interface Write {
   readonly node: string;
-  readonly clampTranslation?: readonly [0 | 1, number, number];
+  readonly scrollRange?: PreparedScrollRange;
   readonly fields: Readonly<Record<string, SceneValue>>;
 }
 interface Entry {
@@ -18,6 +19,7 @@ interface Table {
   readonly ack: number;
   readonly focus: string;
   readonly full?: boolean;
+  readonly prepared?: boolean;
   readonly nodes: Readonly<Record<string, Entry>>;
   readonly drop?: readonly string[];
 }
@@ -33,6 +35,7 @@ const directions: Readonly<Record<string, number>> = { up: 0, down: 1, left: 2, 
  */
 export class FocusRouterModel {
   nodes: Map<string, Entry> | undefined;
+  private readonly scrollPositions = new Map<string, number>();
   /** The JavaScript session whose table this is. */
   session = "";
   generation = 0;
@@ -77,6 +80,7 @@ export class FocusRouterModel {
       this.sequence = 0;
       this.forwarded = 0;
     }
+    if (table.full || (table.prepared && table.seq >= this.sequence)) this.scrollPositions.clear();
     if (table.full === true || !this.nodes) this.nodes = new Map();
     for (const [id, entry] of Object.entries(table.nodes)) this.nodes.set(id, entry);
     for (const id of table.drop ?? []) this.nodes.delete(id);
@@ -177,15 +181,15 @@ export class FocusRouterModel {
     for (const write of this.nodes?.get(id)?.[kind] ?? []) {
       const node = this.find(write.node);
       if (!node) continue;
-      const bounds = write.clampTranslation;
-      if (bounds) {
-        const [axis, min, max] = bounds;
-        const translation = [...(node.fields.translation as number[])];
-        const next = Math.max(min, Math.min(max, translation[axis]));
-        if (next !== translation[axis]) {
-          translation[axis] = next;
-          this.scene.set(node, "translation", translation);
-        }
+      const range = write.scrollRange;
+      if (range) {
+        const { axis, origin, min, max } = range;
+        const translation = [...origin];
+        const current = this.scrollPositions.get(write.node) ?? origin[axis];
+        const next = Math.max(min, Math.min(max, current));
+        translation[axis] = next;
+        this.scrollPositions.set(write.node, next);
+        this.scene.set(node, "translation", translation);
       } else {
         for (const [field, value] of Object.entries(write.fields))
           this.scene.set(node, field, value);

@@ -203,6 +203,8 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     published = next;
     send({
       ...header(true),
+      // Entries now include the committed origins of prepared scroll ranges.
+      prepared: true,
       ...(full ? { full: true } : {}),
       nodes,
       ...(drop.length ? { drop } : {}),

@@ -461,9 +461,14 @@ export function createFocusRequests(context: FocusContext) {
       }
       const lose = side(false);
       const scrolled = alignments.flatMap(
-        ({ layer, translation, clampTranslation }): PreparedWrite[] => {
+        ({ layer, translation, scrollRange }): PreparedWrite[] => {
           const name = routerId(layer, `${id}#scroll`);
-          return name ? [{ node: name, fields: { translation }, clampTranslation }] : [];
+          if (!name) return [];
+          return [
+            scrollRange
+              ? { node: name, fields: {}, scrollRange }
+              : { node: name, fields: { translation } },
+          ];
         },
       );
       // Masks nested under a mask outside a moving layer are placed from that

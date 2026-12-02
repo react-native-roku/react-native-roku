@@ -409,6 +409,9 @@ it.each(["cancel", "stop", "imperative"] as const)(
       await settle(f.root);
       expect(f.input.focusedID).toBe("r0c3");
       expect(f.layer("row-0").fields.translation).toEqual([0, 0]);
+      f.scene.router.press("left");
+      expect(f.scene.router.physical?.fields.id).toBe("r0c2");
+      expect(f.layer("row-0").fields.translation).toEqual([0, 0]);
     } finally {
       f.close();
     }
