@@ -86,8 +86,10 @@ describe("TurboModuleRegistry", () => {
 
   it("keeps Roku's own modules ahead of stubs", () => {
     expect(Object.keys(NativeModules).sort()).toEqual([
+      "AnalyticsReactNative",
       "RNPurchases",
       "RokuCapabilities",
+      "Sovran",
       "TrackPlayerModule",
     ]);
     // Before a root is mounted a library still gets something it can import.
