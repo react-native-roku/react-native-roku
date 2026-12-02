@@ -835,6 +835,27 @@ test("the raster Task requires working filename checks, filesystem and input obs
   );
 });
 
+test("the raster Task declines a shadow when native region allocation or drawing is refused", (t) => {
+  const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
+  assert.match(
+    task,
+    /region = CreateObject\("roRegion", [^\n]+\)\s+if region = invalid then return false\s+region\.setScaleMode\(1\)/,
+  );
+  assert.match(
+    task,
+    /if not target\.drawScaledObject\(0, 0, scaleX, scaleY, region\) then return false\s+target\.finish\(\)\s+return true/,
+  );
+  const shadow = task.split("function drawTextShadow(")[1].split("end function")[0];
+  assert.equal(
+    [...shadow.matchAll(/if not scaleSmoothly\([^\n]+ then return \{ error: "[^"]+" \}/g)].length,
+    2,
+  );
+  assert.match(
+    shadow,
+    /if not canvas\.bitmap\.drawObject\(0, 0, layer\) then return \{ error: "[^"]+" \}/,
+  );
+});
+
 test("the text raster draws runs and their shadows in their colours and writes the PNG natively", (t) => {
   const files = generatedChannel(t);
   const task = files.get("components/RNRTextRasterTask.brs");

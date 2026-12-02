@@ -276,25 +276,27 @@ function drawTextShadow(canvas as object, prepared as object, shadow as object) 
         lower = CreateObject("roBitmap", { width: w, height: h, alphaEnable: true })
         if lower = invalid then return { error: "Native text shadow allocation failed" }
         lower.clear(clear)
-        scaleSmoothly(lower, upper, w / upper.w, h / upper.h)
+        if not scaleSmoothly(lower, upper, w / upper.w, h / upper.h) then return { error: "Native text shadow scaling failed" }
         chain.push({ bitmap: lower, w: w, h: h })
     end for
     for level = chain.count() - 1 to 1 step -1
         upper = chain[level - 1]
         upper.bitmap.clear(clear)
-        scaleSmoothly(upper.bitmap, chain[level], upper.w / chain[level].w, upper.h / chain[level].h)
+        if not scaleSmoothly(upper.bitmap, chain[level], upper.w / chain[level].w, upper.h / chain[level].h) then return { error: "Native text shadow scaling failed" }
     end for
-    canvas.bitmap.drawObject(0, 0, layer)
+    if not canvas.bitmap.drawObject(0, 0, layer) then return { error: "Native text shadow composition failed" }
     return {}
 end function
 
 ' Draws source (a { bitmap, w, h } entry) onto target with bilinear filtering.
-sub scaleSmoothly(target as object, source as object, scaleX as float, scaleY as float)
+function scaleSmoothly(target as object, source as object, scaleX as float, scaleY as float) as boolean
     region = CreateObject("roRegion", source.bitmap, 0, 0, source.w, source.h)
+    if region = invalid then return false
     region.setScaleMode(1)
-    target.drawScaledObject(0, 0, scaleX, scaleY, region)
+    if not target.drawScaledObject(0, 0, scaleX, scaleY, region) then return false
     target.finish()
-end sub
+    return true
+end function
 
 function maskPixels(bitmap as object, width as integer, height as integer) as object
     rgba = bitmap.getByteArray(0, 0, width, height)
