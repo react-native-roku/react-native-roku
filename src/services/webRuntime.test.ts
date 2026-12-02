@@ -172,6 +172,21 @@ describe("application web API compatibility", () => {
       }),
     ).rejects.toMatchObject({ name: "AbortError" });
   });
+  it("observes cancellation when a transport aborts and throws before returning a promise", async () => {
+    const controller = new PortableAbortController();
+    const failure = new Error("transport unavailable");
+    const signal = controller.signal;
+    const remove = vi.spyOn(signal, "removeEventListener");
+    const fetch = createPortableFetch(() => {
+      controller.abort();
+      throw failure;
+    });
+
+    await expect(
+      fetch("https://fixture.invalid/api", { signal: signal as unknown as AbortSignal }),
+    ).rejects.toBe(failure);
+    expect(remove).toHaveBeenCalledExactlyOnceWith("abort", expect.any(Function));
+  });
 });
 
 it("retains Request security policies across cloning and rejects unsupported policies before dispatch", async () => {

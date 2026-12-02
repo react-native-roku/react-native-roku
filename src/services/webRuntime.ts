@@ -306,15 +306,18 @@ export function createPortableFetch(transport: WebTransport) {
     // predates listener registration and must still prevent native dispatch.
     if (signal?.aborted)
       throw signal.reason ?? new PortableDOMException("The operation was aborted", "AbortError");
-    let cancel: (() => void) | undefined;
+    let rejectCancellation!: (reason: unknown) => void;
     const cancelled = new Promise<never>((_, reject) => {
-      cancel = () =>
-        reject(
-          signal?.reason ?? new PortableDOMException("The operation was aborted", "AbortError"),
-        );
-      signal?.addEventListener("abort", cancel, { once: true });
+      rejectCancellation = reject;
     });
+    // A transport can synchronously abort and throw before the race attaches.
+    void cancelled.catch(() => {});
+    const cancel = () =>
+      rejectCancellation(
+        signal?.reason ?? new PortableDOMException("The operation was aborted", "AbortError"),
+      );
     try {
+      signal?.addEventListener("abort", cancel, { once: true });
       const result = await Promise.race([
         transport({
           url: url.href,
@@ -344,7 +347,7 @@ export function createPortableFetch(transport: WebTransport) {
       response.url = result.url ?? url.href;
       return response as unknown as Response;
     } finally {
-      if (cancel) signal?.removeEventListener("abort", cancel);
+      signal?.removeEventListener("abort", cancel);
     }
   };
 }
