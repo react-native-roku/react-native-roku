@@ -877,3 +877,31 @@ test("Paper selects its native ripple leaf without enabling native files for oth
     resolve(dirname(entry), base + ".native.js"),
   );
 });
+
+test("a nested project adopts a hoisted video fork only when its own manifest opts in", (t) => {
+  const parent = fixture({
+    ...pkg(
+      "react-native-video-roku",
+      { roku: "index.roku.js" },
+      { "index.roku.js": "export default 1;" },
+    ),
+    "nested/package.json": '{"name":"replacement"}',
+  });
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const root = resolve(parent, "nested");
+  const context = { originModulePath: resolve(root, "entry.js") };
+  const resolveVideo = () =>
+    withRoku({ projectRoot: root }).resolver.resolveRequest(context, "react-native-video", "roku");
+  assert.match(resolveVideo().filePath, /reactNativeVideo\.ts$/);
+  writeFileSync(
+    resolve(root, "package.json"),
+    JSON.stringify({
+      name: "replacement",
+      dependencies: { "react-native-video-roku": "6.19.2-roku.1" },
+    }),
+  );
+  assert.equal(
+    resolveVideo().filePath,
+    resolve(parent, "node_modules/react-native-video-roku/index.roku.js"),
+  );
+});

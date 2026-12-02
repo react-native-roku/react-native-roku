@@ -6,8 +6,9 @@ import Video, {
   type OnVideoErrorData,
   type ReactVideoProps,
   type VideoRef,
+  resolveRokuVideoFormat as videoFormat,
 } from "./reactNativeVideo";
-import { resetVideoWarnings, videoFormat } from "./reactNativeVideoSupport";
+import { resetVideoWarnings } from "./reactNativeVideoSupport";
 
 const text = {
   prepare() {},
@@ -65,7 +66,7 @@ describe("react-native-video on Roku", () => {
       expect(content.fields).toMatchObject({
         url: "https://cdn.invalid/clip.mp4",
         streamFormat: "mp4",
-        httpHeaders: ["Authorization: fixture"],
+        httpHeaders: ["authorization: fixture"],
         playStart: 12.5,
       });
       expect(f.video().fields).toMatchObject({
@@ -199,7 +200,11 @@ describe("react-native-video on Roku", () => {
       await tick();
       expect(video.fields.seek).toBe(60);
       f.scene.emit(video, "positionInfo", { epoch: 0, video: 60.2 });
-      expect(calls).toEqual([["seek", { currentTime: 60.2, seekTime: 60 }]]);
+      expect(calls).toEqual([
+        ["state", { isPlaying: true, isSeeking: true }],
+        ["seek", { currentTime: 60.2, seekTime: 60 }],
+        ["state", { isPlaying: true, isSeeking: false }],
+      ]);
       calls.length = 0;
       f.scene.emit(video, "state", "finished");
       expect(calls).toEqual([
@@ -396,4 +401,127 @@ describe("react-native-video on Roku", () => {
       f.root.unmount();
     }
   });
+});
+
+it("retires an imperative source synchronously, including a same-turn clear and reuse", async () => {
+  const f = setup(),
+    ref = createRef<VideoRef>();
+  const uri = "https://cdn.invalid/play";
+  const onEnd = vi.fn();
+  try {
+    await f.render(
+      { source: { uri, type: "video/mp4; charset=utf-8", headers: { Accept: "video/*" } }, onEnd },
+      ref,
+    );
+    const first = f.video();
+    f.scene.emit(first, "position", 4);
+    const read = ref.current!.getCurrentPosition();
+    ref.current!.setSource({ uri, type: "mp4", headers: { accept: "video/*" } });
+    expect(ref.current!.hasActiveSource()).toBe(true);
+    await expect(read).resolves.toBe(4);
+    const pending = ref.current!.getCurrentPosition();
+    ref.current!.setSource(undefined);
+    expect(first.fields.control).toBe("stop");
+    expect(ref.current!.hasActiveSource()).toBe(false);
+    f.scene.emit(first, "state", "finished");
+    expect(onEnd).not.toHaveBeenCalled();
+    ref.current!.setSource({ uri, type: "mp4", headers: { accept: "video/*" } });
+    await expect(pending).rejects.toThrow("source changed");
+    await f.settle();
+    expect(f.video()).not.toBe(first);
+    expect(ref.current!.hasActiveSource()).toBe(true);
+    await f.render({ source: { uri: "https://cdn.invalid/next.mp4" }, onEnd }, ref);
+    expect(f.nodes("contentNode")[0].fields.url).toBe("https://cdn.invalid/next.mp4");
+  } finally {
+    f.root.unmount();
+  }
+});
+
+it("reports downloaded ranges without joining across gaps during a paused seek", async () => {
+  const f = setup(),
+    ref = createRef<VideoRef>();
+  const onRokuProgress = vi.fn(),
+    onRokuBufferingProgress = vi.fn(),
+    onRokuVideoObservation = vi.fn();
+  try {
+    await f.render(
+      {
+        source: { uri: "https://cdn.invalid/live.m3u8" },
+        paused: true,
+        onRokuProgress,
+        onRokuBufferingProgress,
+        onRokuVideoObservation,
+      },
+      ref,
+    );
+    const video = f.video();
+    f.scene.emit(video, "state", "buffering");
+    f.scene.emit(video, "bufferingStatus", { percentage: 30 });
+    expect(onRokuBufferingProgress).toHaveBeenCalledWith(30);
+    f.scene.emit(video, "state", "paused");
+    for (const start of [30000, 32000, 38000])
+      f.scene.emit(video, "downloadedSegment", {
+        status: 0,
+        segtype: 0,
+        segsize: 40000,
+        segstarttime: start,
+        segduration: 2000,
+      });
+    expect(ref.current!.getDownloadedTimeRanges()).toEqual([
+      [30, 34],
+      [38, 40],
+    ]);
+    f.scene.emit(video, "position", 31);
+    expect(onRokuProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({ currentTime: 31, playableDuration: 34 }),
+    );
+    ref.current!.seek(35);
+    f.scene.emit(video, "position", 35);
+    expect(onRokuProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({ currentTime: 35, playableDuration: 0 }),
+    );
+    expect(onRokuVideoObservation.mock.calls.some(([event]) => event.kind === "seek")).toBe(false);
+    f.scene.emit(video, "positionInfo", { epoch: 0, video: 35 });
+    expect(onRokuVideoObservation).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "seek", seekTime: 35 }),
+    );
+  } finally {
+    f.root.unmount();
+  }
+});
+
+it("separates decoder readiness from known duration and reports an early finish once", async () => {
+  const f = setup(),
+    onRokuLoad = vi.fn(),
+    onLoad = vi.fn(),
+    onEnd = vi.fn(),
+    onError = vi.fn();
+  try {
+    await f.render({
+      source: { uri: "https://cdn.invalid/live.m3u8", startPosition: 0 },
+      onRokuLoad,
+      onLoad,
+      onEnd,
+      onError,
+    });
+    const video = f.video();
+    f.scene.emit(video, "state", "playing");
+    expect(onRokuLoad).toHaveBeenCalledOnce();
+    expect(onRokuLoad).toHaveBeenCalledWith(
+      expect.objectContaining({ duration: 0, startPositionSeconds: 0 }),
+    );
+    expect(onLoad).not.toHaveBeenCalled();
+    f.scene.emit(video, "duration", 30);
+    expect(onLoad).toHaveBeenCalledWith(expect.objectContaining({ duration: 30 }));
+    expect(onRokuLoad).toHaveBeenCalledOnce();
+    f.scene.emit(video, "state", "finished");
+    f.scene.emit(video, "state", "error");
+    await f.settle();
+    expect(onError).toHaveBeenCalledExactlyOnceWith({
+      error: { errorCode: "ROKU_VIDEO", errorString: "Roku HLS ended before playback started" },
+    });
+    expect(onEnd).not.toHaveBeenCalled();
+  } finally {
+    f.root.unmount();
+  }
 });

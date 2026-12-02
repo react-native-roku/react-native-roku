@@ -216,8 +216,23 @@ export function browserRemap(specifier, importerDirectory) {
 
 /** An installed Roku v6 video package opts an app into the same component for both import names. */
 export function installedVideoEntry(root) {
-  const found = findPackage("react-native-video-roku", root);
-  if (found?.manifest.name !== "react-native-video-roku") return undefined;
+  const name = "react-native-video-roku";
+  const found = findPackage(name, root);
+  if (found?.manifest.name !== name) return undefined;
+  // A parent installation can be either a workspace hoist or an unrelated checkout.
+  // A project must name the fork to opt into replacing its canonical video import.
+  if (found.directory !== resolve(root, "node_modules", name)) {
+    const manifestPath = resolve(root, "package.json");
+    if (!existsSync(manifestPath)) return undefined;
+    const project = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const sections = [
+      "dependencies",
+      "optionalDependencies",
+      "peerDependencies",
+      "devDependencies",
+    ];
+    if (!sections.some((section) => Object.hasOwn(project[section] ?? {}, name))) return undefined;
+  }
   const entry = found.manifest.roku;
   if (typeof entry !== "string" || !entry || isAbsolute(entry)) return undefined;
   const path = resolve(found.directory, entry);
