@@ -632,6 +632,9 @@ use. `expo/devtools` gives an unconnected client, `expo/internal/install-global`
 defines a lazy global, and two `expo-router/build/global-state` files exist so
 `@sentry/react-native` loads and skips route naming.
 
+`mixpanel-react-native` selects its JavaScript SDK for event tracking and
+storage. Mixpanel's native autocapture features are unavailable.
+
 ## React Native's private imports
 
 Libraries import a few files under `react-native/Libraries/` that React Native does
