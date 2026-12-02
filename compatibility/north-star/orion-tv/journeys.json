@@ -1,11 +1,21 @@
 {
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
+    "home-live-link": {
+      "description": "Leave the startup toast and reach the Live TV link through the local category row.",
+      "start": "toastTouchableContainer",
+      "steps": [
+        { "key": "Down", "expect": "豆瓣 Top250" },
+        { "key": "Up", "expect": "直播" }
+      ]
+    },
     "live-menu-round-trip": {
       "description": "Open the unconfigured Live TV screen and return to the original TV Home navigation.",
       "start": "直播",
+      "startTimeoutMs": 6000,
+      "requires": ["home-live-link"],
       "steps": [
-        { "key": "Select", "expect": { "relative": "changed" } },
+        { "key": "Select", "expect": { "pattern": "^(toastTouchableContainer|:r[0-9a-z]+:)$" } },
         { "key": "Back", "expect": "直播" }
       ]
     }
