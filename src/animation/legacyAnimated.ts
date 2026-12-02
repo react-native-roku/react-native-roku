@@ -311,6 +311,25 @@ export interface CompositeAnimation {
   reset(): void;
 }
 type EndCallback = (result: { finished: boolean }) => void;
+const warnCompletionCallback = () =>
+  warnOnce(
+    "animated-completion",
+    "C06_ANIMATED_CALLBACK",
+    "An Animated completion callback failed. Other animations and notifications can continue.",
+  );
+
+function notifyAnimationEnd(
+  callback: EndCallback | null | undefined,
+  result: { finished: boolean },
+): void {
+  if (!callback) return;
+  try {
+    void Promise.resolve(callback(result)).catch(warnCompletionCallback);
+  } catch {
+    warnCompletionCallback();
+  }
+}
+
 interface DrivenConfig {
   /** Accepted for upstream compatibility; the Roku JS executor always runs the animation. */
   useNativeDriver?: boolean;
@@ -371,8 +390,8 @@ function driven(
     start(callback) {
       warnNativeDriver(config);
       const report = (finished: boolean) => {
-        config.onComplete?.({ finished });
-        callback?.({ finished });
+        notifyAnimationEnd(config.onComplete, { finished });
+        notifyAnimationEnd(callback, { finished });
       };
       const animation = create(report);
       value.mutable.value = config.delay ? withDelay(config.delay, animation) : animation;
@@ -483,7 +502,7 @@ function parallel(
   const result: CompositeAnimation = {
     start(callback) {
       if (doneCount === animations.length) {
-        callback?.({ finished: true });
+        notifyAnimationEnd(callback, { finished: true });
         return;
       }
       ended.length = 0;
@@ -493,7 +512,7 @@ function parallel(
           doneCount++;
           if (doneCount === animations.length) {
             doneCount = 0;
-            callback?.(end);
+            notifyAnimationEnd(callback, end);
             return;
           }
           if (!end.finished && stopTogether) result.stop();
@@ -522,18 +541,18 @@ function sequence(animations: CompositeAnimation[]): CompositeAnimation {
     start(callback) {
       const onComplete = (result: { finished: boolean }) => {
         if (!result.finished) {
-          callback?.(result);
+          notifyAnimationEnd(callback, result);
           return;
         }
         if (++current === animations.length) {
           // Starting again without a reset begins from the first animation.
           current = 0;
-          callback?.(result);
+          notifyAnimationEnd(callback, result);
           return;
         }
         animations[current].start(onComplete);
       };
-      if (!animations.length) callback?.({ finished: true });
+      if (!animations.length) notifyAnimationEnd(callback, { finished: true });
       else animations[current].start(onComplete);
     },
     stop() {
@@ -569,14 +588,14 @@ function loop(
     start(callback) {
       const restart = (result: { finished: boolean } = { finished: true }): void => {
         if (isFinished || iterationsSoFar === iterations || result.finished === false) {
-          callback?.(result);
+          notifyAnimationEnd(callback, result);
         } else {
           iterationsSoFar++;
           if (resetBeforeIteration) animation.reset();
           animation.start(restart);
         }
       };
-      if (!animation || iterations === 0) callback?.({ finished: true });
+      if (!animation || iterations === 0) notifyAnimationEnd(callback, { finished: true });
       else restart();
     },
     stop() {

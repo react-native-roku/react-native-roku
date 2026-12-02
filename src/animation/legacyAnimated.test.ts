@@ -7,6 +7,37 @@ import { developmentWarnings } from "../host/degrade.fixture";
 const warnings = developmentWarnings();
 afterEach(() => vi.useRealTimers());
 
+it("keeps later animations and composed completions live through callback faults", async () => {
+  vi.useFakeTimers();
+  const value = new Animated.Value(0);
+  const calls: string[] = [];
+  const next = vi.fn();
+  Animated.sequence([
+    Animated.timing(value, {
+      toValue: 1,
+      duration: 16,
+      onComplete: () => {
+        calls.push("first");
+        throw new Error("animation completion threw");
+      },
+    }),
+    Animated.timing(value, { toValue: 2, duration: 16, onComplete: next }),
+  ]).start(async ({ finished }) => {
+    calls.push("sequence " + finished);
+    throw new Error("sequence observer rejected");
+  });
+  Animated.parallel([]).start(() => {
+    calls.push("empty");
+    throw new Error("empty observer threw");
+  });
+  await vi.advanceTimersByTimeAsync(64);
+  expect(calls).toEqual(["empty", "first", "sequence true"]);
+  expect(next).toHaveBeenCalledExactlyOnceWith({ finished: true });
+  expect(value.__getValue()).toBe(2);
+  expect(warnings.count("C06_ANIMATED_CALLBACK")).toBe(1);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it("commits legacy animated arithmetic and cancels completion on owner retirement", async () => {
   vi.useFakeTimers();
   const scene = new RecordingSceneGraph(),
