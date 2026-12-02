@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="RNRAnimatedImage" extends="Group">
+  <interface>
+    <field id="width" type="float" onChange="updateAnimationBounds" />
+    <field id="height" type="float" onChange="updateAnimationBounds" />
+    <field id="loadDisplayMode" type="string" value="scaleToFit" onChange="updateAnimationBounds" />
+    <field id="control" type="string" value="pause" onChange="applyAnimationControl" />
+    <field id="uri" type="uri" onChange="loadAnimation" />
+    <field id="animationState" type="string" />
+  </interface>
+  <script type="text/brightscript" uri="RNRAnimatedImage.brs" />
+</component>

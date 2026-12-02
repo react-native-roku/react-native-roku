@@ -22,10 +22,10 @@ function fixture(t, files) {
 
 test("names bundled packages with Android or iOS code, their importer and a Roku alternative", (t) => {
   const root = fixture(t, {
-    "node_modules/react-native-encrypted-storage/package.json":
-      '{"name":"react-native-encrypted-storage"}',
-    "node_modules/react-native-encrypted-storage/android/build.gradle": "",
-    "node_modules/react-native-encrypted-storage/dist/index.js": "",
+    "node_modules/react-native-orientation-locker/package.json":
+      '{"name":"react-native-orientation-locker"}',
+    "node_modules/react-native-orientation-locker/android/build.gradle": "",
+    "node_modules/react-native-orientation-locker/dist/index.js": "",
     "node_modules/@scope/codegen/package.json": '{"name":"@scope/codegen","codegenConfig":{}}',
     "node_modules/@scope/codegen/index.js": "",
     "node_modules/pods/package.json": '{"name":"pods"}',
@@ -42,7 +42,7 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
       "src/App.tsx": {
         imports: [
           { path: "node_modules/plain/index.js" },
-          { path: "node_modules/react-native-encrypted-storage/dist/index.js" },
+          { path: "node_modules/react-native-orientation-locker/dist/index.js" },
         ],
       },
       "node_modules/plain/index.js": {
@@ -54,7 +54,7 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
         inputs: {
           "src/App.tsx": { bytesInOutput: 40 },
           "node_modules/plain/index.js": { bytesInOutput: 10 },
-          "node_modules/react-native-encrypted-storage/dist/index.js": { bytesInOutput: 10 },
+          "node_modules/react-native-orientation-locker/dist/index.js": { bytesInOutput: 10 },
           "node_modules/@scope/codegen/index.js": { bytesInOutput: 10 },
           // Left out by tree shaking, so it never runs.
           "node_modules/pods/index.js": { bytesInOutput: 0 },
@@ -68,14 +68,14 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
   assert.deepEqual(found, [
     { name: "@scope/codegen" },
     {
-      name: "react-native-encrypted-storage",
+      name: "react-native-orientation-locker",
       importer: "src/App.tsx",
-      alternative: "expo-secure-store",
+      alternative: "nothing: a TV does not rotate",
     },
   ]);
   assert.match(
     nativeLibraryWarning(found[1]),
-    /^react-native-encrypted-storage \(imported by src\/App\.tsx\) contains Android or iOS code, which Roku cannot load\. .*C03_NATIVE_COMPONENT.* On Roku use expo-secure-store, for example in a \.roku\.tsx file/,
+    /^react-native-orientation-locker \(imported by src\/App\.tsx\) contains Android or iOS code, which Roku cannot load\. .*C03_NATIVE_COMPONENT.* On Roku use nothing: a TV does not rotate, for example in a \.roku\.tsx file/,
   );
   assert.match(
     nativeLibraryWarning(found[0]),
@@ -118,4 +118,12 @@ test("names the bounded native implementation in consumer-facing build diagnosti
   assert.match(message, /ExponentAV plays Sound and Video/);
   assert.match(message, /Audio recording and input selection are unavailable/);
   assert.doesNotMatch(message, /modules do nothing/);
+  const credentials = nativeLibraryWarning({
+    name: "react-native-encrypted-storage",
+    importer: "src/SignIn.tsx",
+  });
+  assert.match(credentials, /^react-native-encrypted-storage \(imported by src\/SignIn\.tsx\)/);
+  assert.match(credentials, /encrypted Roku registry document/);
+  assert.match(credentials, /Requires a host that provides a credential store/);
+  assert.doesNotMatch(credentials, /modules do nothing/);
 });

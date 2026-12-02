@@ -247,6 +247,9 @@ sizes the spring from `duration` and `dampingRatio` (Reanimated 4's default, abo
 velocity in units per second, as a pan gesture reports it, and stops at `clamp`;
 the rubber band is not drawn. `useAnimatedReaction` runs once on mount with
 `null` as the previous value, then each time what `prepare` returns changes.
+`useScrollOffset` and its older spelling `useScrollViewOffset` read the
+mounted `ScrollView`'s observed offset through an animated ref. The offset
+follows a replaced view and can update a supplied shared value.
 `entering`, `exiting` and `layout` props are dropped (nothing animates a layout
 change), and the layout animation builders (`FadeIn` and the rest) are not
 exported yet. Work meant for the UI thread (`runOnUI`, `scheduleOnUI`,
@@ -333,6 +336,18 @@ destinations catches moves into its area, which is how tvOS layouts bridge
 gaps between rows. `trapFocusUp`, `trapFocusDown`, `trapFocusLeft` and
 `trapFocusRight` keep focus from leaving in that direction. Explicit
 `nextFocus*` links are not changed, and `safePadding` is accepted and ignored.
+
+## Sliders
+
+`@react-native-community/slider` resolves to `react-native-roku/slider`. Select
+starts adjustment. Left and Right change a horizontal slider, and Up and Down
+change a vertical slider. Select, Back or loss of focus completes adjustment.
+A press moves by `step` or one twentieth of the range when `step` is zero, and
+stops at `lowerLimit` or `upperLimit`. Values set through props or `ref.updateValue`
+move the thumb without calling the user input callbacks. The slider draws its
+track, fill and thumb and exposes the current value to accessibility. Tap-to-seek,
+separate track images and custom step marks are ignored with one development
+warning. Remote adjustment is host-tested.
 
 ## Remote keys
 
@@ -462,17 +477,26 @@ Metro and esbuild share this resolution. Other apps use the built-in adapter
 `react-native-roku/video` for `import Video from "react-native-video"`. It renders the same Video node as `SceneGraphVideo` inside a
 View that takes `style`, and speaks react-native-video 6's API:
 
-| What                                                                                                                                                                    | On Roku                                                                                                                                                                                        |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source.uri`, `source.type`, `source.headers`, `source.startPosition` (milliseconds)                                                                                    | Played. The format comes from `type` (`m3u8`, `mpd`, `mp4`, `mkv`, `ism` or the MIME type) or the address's extension.                                                                         |
-| `paused`, `muted`, `repeat`, `progressUpdateInterval`                                                                                                                   | As on other platforms.                                                                                                                                                                         |
-| `rate`, `volume`                                                                                                                                                        | `rate={0}` pauses and `volume={0}` mutes; other values play at normal speed and full volume, with a development warning.                                                                       |
-| `poster` (a string or `{ source, resizeMode, style }`), `posterResizeMode`, `renderLoader`                                                                              | Drawn over the video until its first frame.                                                                                                                                                    |
-| `selectedAudioTrack`                                                                                                                                                    | By `index`, `title` or `language`. Roku names languages with three letters (`eng`); a two-letter value matches their start.                                                                    |
-| `onLoadStart`, `onLoad`, `onBuffer`, `onProgress`, `onReadyForDisplay`, `onSeek`, `onEnd`, `onError`, `onPlaybackStateChanged`, `onPlaybackRateChange`, `onAudioTracks` | Reported in react-native-video's shapes. `onLoad` waits for the duration; its `naturalSize` is 0 by 0 because Roku does not report it. `onError` carries Roku's bounded codes in `error.roku`. |
-| Ref `seek`, `pause`, `resume`, `getCurrentPosition`, `setVolume`                                                                                                        | Work; `getCurrentPosition` resolves 0 before playback.                                                                                                                                         |
-| `resizeMode="cover"` or `"stretch"`, `controls`, `fullscreen`, `textTracks`, `selectedTextTrack`, the fullscreen and picture-in-picture ref methods                     | Roku letterboxes video (`contain`) and this adapter draws no controls or subtitles: these warn once in development. Build controls with `Pressable` and the ref.                               |
-| DRM, `require("./video.mp4")`, `file://` addresses, an unknown stream format                                                                                            | `onError` with `C30_VIDEO_DRM`, `C30_VIDEO_URI` or `C30_VIDEO_FORMAT`; the screen keeps running. A source without an address shows nothing and reports nothing.                                |
+| What                                                                                                                                                                                    | On Roku                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source.uri`, `source.type`, `source.headers`, `source.startPosition` (milliseconds)                                                                                                    | Played. The format comes from `type` (`m3u8`, `mpd`, `mp4`, `mkv`, `ism` or the MIME type) or the address's extension.                                                                            |
+| `paused`, `muted`, `repeat`, `progressUpdateInterval`                                                                                                                                   | As on other platforms.                                                                                                                                                                            |
+| `rate`, `volume`                                                                                                                                                                        | `rate={0}` pauses and `volume={0}` mutes; other values play at normal speed and full volume, with a development warning.                                                                          |
+| `poster` (a string or `{ source, resizeMode, style }`), `posterResizeMode`, `renderLoader`                                                                                              | Drawn over the video until its first frame.                                                                                                                                                       |
+| `selectedAudioTrack`, `selectedTextTrack`                                                                                                                                               | By `index`, `title` or `language`. The Video node reports embedded captions. An explicit system selection follows the Roku caption settings.                                                      |
+| `onLoadStart`, `onLoad`, `onBuffer`, `onProgress`, `onReadyForDisplay`, `onSeek`, `onEnd`, `onError`, `onPlaybackStateChanged`, `onPlaybackRateChange`, `onAudioTracks`, `onTextTracks` | Reported in react-native-video's shapes. `onLoad` reports decoder readiness. Unknown live duration and natural size are reported as zero. `onError` carries Roku's bounded codes in `error.roku`. |
+| Ref `seek`, `pause`, `resume`, `getCurrentPosition`, `setVolume`                                                                                                                        | Work; `getCurrentPosition` resolves 0 before playback.                                                                                                                                            |
+| `resizeMode="cover"` or `"stretch"`, `controls`, `fullscreen`, side-loaded `textTracks`, the fullscreen and picture-in-picture ref methods                                              | Roku letterboxes video (`contain`) and this adapter draws no controls or side-loaded subtitles. These warn once in development. Build controls with `Pressable` and the ref.                      |
+| DRM, an unresolved numeric asset ID, `file://` addresses, an unknown stream format                                                                                                      | `onError` with `C30_VIDEO_DRM`, `C30_VIDEO_URI` or `C30_VIDEO_FORMAT`; the screen keeps running. A source without an address shows nothing and reports nothing.                                   |
+
+Both Roku bundlers package a static `require("./video.mp4")` or MP4 import and
+return a source descriptor with its `pkg:/` URI. Pass the descriptor to
+`react-native-video` or `expo-video` as the source.
+
+Both bundlers also package ordinary MP3 imports and return a source
+descriptor with a `pkg:/` audio URI. The existing Expo audio and
+TrackPlayer adapters can use that URI for playback. WAV sound effects
+continue to use Roku's separate sound-effect path.
 
 A new `source` object with the same fields keeps the stream playing; a different
 address starts a new one. On a Roku Ultra, HLS and MP4 fixtures loaded and
@@ -481,7 +505,20 @@ and `onProgress`; Pause, a 10-second seek while paused (`onSeek`, still paused
 afterwards), switching the source to MP4 and playing to `onEnd` behaved as
 above.
 
+## Masked view
+
+`@react-native-masked-view/masked-view` accepts an opaque, childless
+`View` with `StyleSheet.absoluteFill`. Hosts with bitmap masking also render
+its corner radii. OpenGL Roku players accept a React Native `Image` with a
+packaged PNG source, `style={StyleSheet.absoluteFill}` and
+`resizeMode="stretch"` as the alpha mask. Unsupported mask elements
+draw the children and emit one development warning.
+
 ## Gradient and image libraries
+
+`react-native-qrcode-svg` supports plain QR matrices. Its dynamic SVG paths
+use flat stroke ends to preserve the light modules between dark runs. SVG
+logos, gradients and clip paths still follow the dynamic SVG limits.
 
 `react-native-linear-gradient` resolves to the same native gradient as the
 `expo-linear-gradient` adapter (2 to 8 colors, the OS 16 Effect), as its default
@@ -541,7 +578,7 @@ at run time:
 | `isLoaded`                                   | Whether the name is packaged; `false` before the app's root mounts.                                                                                            |
 | `isLoading`, `unloadAsync`, `unloadAllAsync` | `false`, and resolved promises: packaged fonts stay with the channel.                                                                                          |
 | `getLoadedFonts`                             | The packaged names the app asked for.                                                                                                                          |
-| `renderToImageAsync`                         | Rejects (`C21_FONT_IMAGE`).                                                                                                                                    |
+| `renderToImageAsync`                         | The SDK host returns a temporary PNG with its measured width, height and scale. Custom hosts without the bitmap service reject with `C21_FONT_IMAGE`.          |
 
 On a Roku Ultra the adapter tour's `useFonts` check passed for the starter's
 packaged Inter family and a face (on the unreleased branch; rc.4 has no
@@ -627,10 +664,52 @@ loads) but its player never loads or plays: `isLoaded` and `playing` stay `false
 An imperative player cannot own the mounted `SceneGraphAudio` element Roku needs,
 and a made-up playback state would be wrong. `expo-file-system` maps its
 directories to Roku's file systems (`pkg:/` for the bundle, `cachefs:/` for the
-cache) and finds nothing there; Roku has no file bridge a JavaScript package can
-use. `expo/devtools` gives an unconnected client, `expo/internal/install-global`
+cache). Asynchronous reads and writes use the Roku file task.
+`expo/devtools` gives an unconnected client, `expo/internal/install-global`
 defines a lazy global, and two `expo-router/build/global-state` files exist so
 `@sentry/react-native` loads and skips route naming.
+
+The modern `File.downloadFileAsync` uses the native file task to stream HTTP or
+HTTPS directly into a cache or temporary file. A destination directory uses the
+filename from the URL. A successful response replaces an existing file only when
+`idempotent` is true. The transfer uses the file task's 30-second deadline.
+Progress callbacks and resumable download tasks are unavailable.
+
+`react-native-fs` uses the same Roku file task for reads and directory listings
+under `pkg:/`, `cachefs:/` and `tmp:/`. It writes, appends, copies, moves and
+deletes within cache and temporary storage. Expo legacy base64 reads and RNFS
+range reads use Roku's byte-window API. The SDK host uses the native file task
+for MD5 and SHA-1/224/256/384/512 checksums within Roku's signed byte range.
+Custom hosts without the digest port retain SHA-1 and SHA-256. Foreground HTTP
+and HTTPS downloads return the job ID, response status and written bytes.
+Progress callbacks report changes in the staged size up to every 250 ms.
+The total is unknown during the transfer. The completion event reports the
+actual final size. An unsuccessful HTTP response reports zero written bytes
+and leaves any existing destination in place. The transfer expires after 25
+seconds. Background and resumable downloads, begin callbacks, custom timeouts,
+uploads and cancellation are unavailable. File metadata includes the observed
+type and size. Persistent documents, timestamps, Unix mode, positional writes
+and iOS file protection are unavailable.
+
+`mixpanel-react-native` selects its JavaScript SDK for event tracking and
+storage. Mixpanel's native autocapture features are unavailable.
+
+`@datadog/mobile-react-native` keeps application content mounted through
+`DatadogProvider` when its mobile telemetry services are absent. The provider
+emits one development warning and leaves initialization callbacks uncalled.
+
+`react-native-encrypted-storage` uses its own encrypted channel registry
+document for get, set, remove and clear. The original package import supports
+both Promises and its legacy callback overloads.
+
+`lottie-react-native` uses Roku's AnimatedImage decoder for small animations.
+Pass animation JSON, a packaged URI, or an HTTP URL through the normal Lottie
+source prop. The host stages in-memory JSON in temporary storage and removes it
+when the view releases it. Play, pause, resume and reset control the native
+node. Loaded and finish callbacks come from its playback observations. If the
+decoder or file port is unavailable, the view keeps its space and warns once
+in development. Controlled progress, frame ranges, recoloring, and custom
+speed or duration are unavailable.
 
 ## React Native's private imports
 
@@ -661,6 +740,11 @@ UUID or a guessable token would make an app act wrongly. A `crypto.getRandomValu
 the host already has is kept. Like the package, it accepts integer typed arrays of up
 to 65536 bytes.
 
+`react-native-quick-crypto` uses Roku's Nitro adapter for incremental SHA-1 and SHA-256
+through `createHash` and `createHmac`. Hashes can be copied before finalization. Both methods
+support digest byte encodings and run in JavaScript. Unsupported digest algorithms,
+native ciphers, timing-safe comparison and OpenSSL version queries throw.
+
 ## WatermelonDB SQLite storage
 
 Roku has no SQLite storage. The WatermelonDB 0.28 SQLite adapter reports that error to
@@ -680,6 +764,17 @@ The registry is small (about 32 KB for a channel), so a write it refuses throws
 from `set`; a flush that fails later is reported and the next write throws
 `C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
 An `encryptionKey` is accepted with one warning and `isEncrypted` stays `false`.
+
+## Keychain and encrypted storage
+
+`react-native-keychain` and `react-native-encrypted-storage` use Roku's device
+encryption and channel registry. Generic credentials, internet credentials and
+encrypted string entries have separate stores. Each update is serialized and
+settles when the registry confirms persistence. Keychain reports
+`RokuDeviceCrypto` as its storage type and rejects requests for mobile
+authentication, lock-screen protection, specific Android key types, shared
+web credentials or cloud synchronization. A host without device-encrypted
+storage rejects library credential operations. The registry capacity applies.
 
 ## Expo device, application and localization
 
@@ -762,7 +857,8 @@ never changes an app that already has Roku or native files.
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
   as `["ios"]` or `["ios", "android"]` for the order to try.
 - A native module Roku lacks does not stop a library from loading.
-  `TurboModuleRegistry.get(name)` still returns `null`, as in React Native.
+  `TurboModuleRegistry.get(name)` returns `null` for missing modules and
+  exposes the packaged icon image module as `RNVectorIcons`.
   `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
   stub instead of throwing: `getConstants()` returns `{}`, listener
   registration does nothing, and every other method returns `undefined`,
@@ -798,7 +894,8 @@ does, so a library that works in a React Native app resolves without changes.
   for the SDK stage. `@types/react` and `@types/node` still come from the app.
 - **Path maps.** An object-form `react-native` or `browser` field swaps one file
   for another inside the package (`"./lib/node.js": "./lib/browser.js"`), and
-  `false` makes an empty module. esbuild applies them to every package, as Metro does.
+  `false` makes an empty module. They apply to a package's entry and its internal
+  imports. For example, `qrcode` uses the browser entry for QR matrix generation.
 - **Node modules.** A library that still reaches `events`, `util`, `fs`, `http`,
   `stream`, `zlib`, `crypto`, `buffer` and the rest never stops the build.
   An installed package of that name wins (an app's `events` or `buffer`, a
@@ -840,9 +937,13 @@ does, so a library that works in a React Native app resolves without changes.
   its glyph. Only sets in the bundle are packaged, because a channel is limited to
   4 MB (the Metro build packages the sets the app's own files import, since Metro
   includes every module a package requires). A font named in `roku.config.json`
-  `fonts` wins by name. Multi-style sets (FontAwesome 5 and 6) are not paired;
-  their text draws in the default font with the existing warning about an
-  undeclared font.
+  `fonts` wins by name. The `react-native-vector-icons` FontAwesome 5 and 6 sets
+  also package the regular, solid and brand fonts they ship. Pro styles require the
+  corresponding licensed font files. On the SDK host,
+  `react-native-vector-icons` can generate a square PNG from a packaged glyph
+  with `getImageSource`. The image URI remains valid until the host retires.
+  The cache admits up to 2 MiB of uncompressed bitmap area. Synchronous
+  extraction and runtime loading of external font files are unavailable.
 
 ## Libraries with Android or iOS code
 
@@ -865,7 +966,7 @@ written for Metro), the build error starts with the same explanation.
 
 ## Libraries with no Roku equivalent
 
-A Roku has no web view, no maps, no Skia canvas, no share sheet and no
+A Roku has no web view, no maps, no Skia GPU renderer, no share sheet and no
 Chromecast sender. These libraries resolve to adapters that keep the library's
 import shape, draw an empty view with the style they are given (and the children
 where the library has them), and say so once in development
@@ -881,8 +982,18 @@ Guard them with `Platform.OS` and use the alternative below on Roku.
 | `react-native-youtube-iframe` | An empty view of `height` by `width`; never ready; getters answer 0, `false` and empty. `getYoutubeMeta` works.                                                                 | `react-native-video` with a stream address, or a QR code for the video.                                           |
 | `react-native-maps`           | `MapView` draws an empty view and its children; markers and overlays draw nothing; camera commands do nothing; `takeSnapshot` and point lookups reject. `AnimatedRegion` works. | A static map image or SVG, and the address as text.                                                               |
 | `react-native-google-cast`    | Cast state is `noDevicesAvailable`, no devices, session or media status; dialogs report that they were not shown; `CastButton` is an empty view.                                | A Roku is a cast receiver, not a sender. Start playback on it from a phone with DIAL or the External Control API. |
-| `@shopify/react-native-skia`  | `Canvas` is an empty view; drawing components draw nothing; `useImage` and `useFont` answer `null`; `Skia.*` answers inert objects; geometry helpers are real.                  | `react-native-svg` for shapes and paths, `expo-linear-gradient`, `Image`.                                         |
+| `@shopify/react-native-skia`  | `Canvas` clips basic filled circles and rectangles with group transforms. Advanced drawing effects and snapshots are unavailable.                                               | `react-native-svg` for paths, `expo-linear-gradient` for gradients, `Image` for pictures.                         |
 | `react-native-share`          | `open` rejects with `User did not share` (or resolves dismissed with `failOnCancel: false`); `shareSingle` and `isPackageInstalled` answer not shared and not installed.        | Show the link or code on screen, or as a QR code.                                                                 |
+
+Skia `Canvas` measures and clips to its React Native view. It can report
+measured dimensions through `onSize`. `Fill`, `Circle`, `Rect` and `Group`
+accept plain and Reanimated shared values for the supported geometry, color
+and opacity, with 2D transforms available on circles, rectangles and groups.
+Circles use Roku's rounded-surface effect where supported. Stroke and shader
+effects, custom clipping, blend modes and Skia image operations are unavailable.
+Loading hooks return `null`, and the Skia factory still returns inert objects.
+The `Matrix4`, `translate`, `scale` and `multiply4` helpers return row-major
+matrices for JavaScript calculations.
 
 `react-native-pager-view` has a real adapter: it draws the current page only
 (`initialPage` first), and `setPage` and `setPageWithoutAnimation` move to
@@ -894,9 +1005,33 @@ mounted. Move between pages from a key press handler or a tab bar.
 development warning. `PermissionsAndroid.check` resolves `false` and `request`
 resolves `"denied"`, with one warning. `codegenNativeComponent` and
 `codegenNativeCommands` are exported (a component that draws its children, and
-commands that do nothing). `react-native-keyboard-controller` builds without an
-adapter and its views draw their children, but the keyboard events never fire:
-the Roku keyboard is a dialog the system owns.
+commands that do nothing). `react-native-keyboard-controller` provides
+`KeyboardProvider`, `KeyboardAvoidingView` and `KeyboardAwareScrollView`.
+The aware scroll view uses regular scrolling and preserves its children and
+ref. The system text-entry dialog leaves the application's viewport unchanged.
+Phone keyboard animations, hooks and native controller commands are unavailable.
+
+## Amplitude analytics
+
+`@amplitude/analytics-react-native` uses its own JavaScript client for storage
+and delivery. The Roku bridge supplies observed device facts and network
+changes. It respects the client's tracking options and supplies no mobile
+advertising identifiers or legacy native events.
+
+## Segment analytics
+
+`@segment/analytics-react-native` uses its JavaScript client and AsyncStorage.
+Its Roku bridge reports channel, device, network and viewport facts. The
+channel-scoped device ID is included only when the app opts in through
+`collectDeviceId`. Mobile native plugins and native store actions are unavailable.
+
+## Mobile permissions
+
+`react-native-permissions` resolves to `react-native-roku/permissions`. Phone
+permission and notification checks and requests resolve as unavailable. A request
+for settings or a mobile picker resolves without opening anything and warns
+once in development. The TV has no location accuracy to report, so location
+accuracy checks and requests reject.
 
 ## Amplitude analytics
 
@@ -1023,6 +1158,16 @@ Video is buffering. For HLS, `getDownloadedTimeRanges()` returns up to 64
 merged source-time ranges from successful muxed `downloadedSegment` events.
 Gaps and other renditions stay unknown, and the ranges reset when the player
 stops, finishes, fails or the node retires.
+
+## Sound clips through react-native-sound
+
+`react-native-sound` resolves to `react-native-roku/sound`. One Sound owns
+one Roku audio resource. It reports readiness and completion from the decoder.
+It plays packaged PCM WAV, packaged audio and supported HTTP audio. Use a
+packaged path or HTTP URL. Play, pause, stop, loops, release, mute and stream
+seeking map to the available Roku controls. WAV effects restart at zero and
+provide no playback clock. System volume, channel count, stereo panning,
+variable speed and pitch are unavailable. Device playback is pending.
 
 ## Audio resource
 
@@ -1426,6 +1571,15 @@ the image color, so it matches a tint only for white or transparent artwork.
 `resizeMethod` and `onProgress` are accepted and have no effect (the Poster has
 no blur, fade, CORS or progress report). `resizeMode="repeat"` cannot tile and
 shows the image at its own size. Device behavior of all of this is pending.
+
+## Clipboard text
+
+`@react-native-clipboard/clipboard` resolves to `react-native-roku/clipboard`.
+Text and text arrays are shared by the channel's React roots while the
+JavaScript runtime is active. The hook and removable listeners get updates
+when the text changes. Image clipboard methods return the empty answer with
+one development warning. The operating system and other channels have their
+own state.
 
 ## Text entry
 

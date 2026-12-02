@@ -1,0 +1,17 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "tv-menu-round-trip": {
+      "description": "Open Live TV from the original top menu, then select Home again. On Home, a tile and the tab share the name Live TV, so the native focus probe uses the tab identity from Home and the name from Live TV. Verify that transition in both directions.",
+      "start": "Home",
+      "steps": [
+        { "key": "Right", "expect": ["Live TV", ":rp2:"] },
+        { "key": "Select", "expect": "Live TV" },
+        { "key": "Left", "expect": "Home" },
+        { "key": "Select", "expect": "Home" },
+        { "key": "Right", "expect": ":rp2:" },
+        { "key": "Left", "expect": "Home" }
+      ]
+    }
+  }
+}

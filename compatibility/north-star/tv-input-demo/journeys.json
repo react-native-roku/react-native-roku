@@ -1,0 +1,23 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "about-open-dismiss": {
+      "description": "Open the About dialog, move to its Dismiss button and return focus to About.",
+      "start": "About",
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "Show TV events"
+        },
+        {
+          "key": "Down",
+          "expect": "Dismiss"
+        },
+        {
+          "key": "Select",
+          "expect": "About"
+        }
+      ]
+    }
+  }
+}

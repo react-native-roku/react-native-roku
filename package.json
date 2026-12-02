@@ -148,15 +148,31 @@
       "types": "./dist/types/interop/share.d.ts",
       "default": "./src/interop/share.ts"
     },
+    "./keyboard-controller": {
+      "types": "./dist/types/react-native/keyboardController.d.ts",
+      "default": "./src/react-native/keyboardController.ts"
+    },
+    "./lottie": {
+      "types": "./dist/types/interop/lottie.d.ts",
+      "default": "./src/interop/lottie.ts"
+    },
     "./pager-view": {
       "types": "./dist/types/react-native/pagerView.d.ts",
       "default": "./src/react-native/pagerView.ts"
+    },
+    "./slider": {
+      "types": "./dist/types/react-native/slider.d.ts",
+      "default": "./src/react-native/slider.ts"
     },
     "./reanimated/package.json": "./src/animation/reanimatedPackage.json",
     "./worklets/package.json": "./src/animation/workletsPackage.json",
     "./image": {
       "types": "./dist/types/react-native/image.d.ts",
       "default": "./src/react-native/image.ts"
+    },
+    "./masked-view": {
+      "types": "./dist/types/react-native/maskedView.d.ts",
+      "default": "./src/react-native/maskedView.ts"
     },
     "./linear-gradient": {
       "types": "./dist/types/react-native/linearGradient.d.ts",
@@ -174,9 +190,21 @@
       "types": "./dist/types/react-native/gestureHandler.d.ts",
       "default": "./src/react-native/gestureHandler.ts"
     },
+    "./clipboard": {
+      "types": "./dist/types/services/clipboard.d.ts",
+      "default": "./src/services/clipboard.ts"
+    },
+    "./permissions": {
+      "types": "./dist/types/services/reactNativePermissions.d.ts",
+      "default": "./src/services/reactNativePermissions.ts"
+    },
     "./async-storage": {
       "types": "./dist/types/services/asyncStorage.d.ts",
       "default": "./src/services/asyncStorage.ts"
+    },
+    "./encrypted-storage": {
+      "types": "./dist/types/services/reactNativeEncryptedStorage.d.ts",
+      "default": "./src/services/reactNativeEncryptedStorage.ts"
     },
     "./secure-store": {
       "types": "./dist/types/services/secureStore.d.ts",
@@ -189,6 +217,10 @@
     "./video": {
       "types": "./dist/types/media/reactNativeVideo.d.ts",
       "default": "./src/media/reactNativeVideo.ts"
+    },
+    "./sound": {
+      "types": "./dist/types/media/reactNativeSound.d.ts",
+      "default": "./src/media/reactNativeSound.ts"
     },
     "./netinfo": {
       "types": "./dist/types/services/netInfo.d.ts",
@@ -413,6 +445,7 @@
     "test:parity": "node scripts/qualify-core-ui.mjs",
     "scan:libraries": "node scripts/library-scan.mjs",
     "north-star": "node scripts/north-star.mjs",
+    "north-star:metric": "node scripts/north-star-metric.mjs",
     "north-star:player": "node scripts/player-roku-metric.mjs",
     "prepack": "node scripts/release.mjs --prepack",
     "postpack": "node scripts/release.mjs --postpack"

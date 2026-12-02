@@ -803,6 +803,15 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Tests: [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
 - Partial APIs (7): `default`, `getItem`, `multiGet`, `multiRemove`, `multiSet`, `removeItem`, `setItem`
 
+### `@react-native-clipboard/clipboard` 1.17.1
+
+- Status: **works, with limits** (1 supported, 1 partial)
+- On a Roku: pending; host tests only.
+- Text stays in this JavaScript runtime. There is no operating-system or image clipboard and iOS text pattern detection is unavailable.
+- Tests: [clipboard.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/clipboard.test.ts)
+- Supported APIs (1): `useClipboard`
+- Partial APIs (1): `default`
+
 ### `@react-native-community/netinfo` 12.0.1
 
 - Status: **works, with limits** (3 supported, 6 partial)
@@ -811,6 +820,22 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Tests: [netInfo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/netInfo.test.ts)
 - Supported APIs (3): `NetInfoCellularGeneration`, `NetInfoStateType`, `configure`
 - Partial APIs (6): `addEventListener`, `default`, `fetch`, `refresh`, `useNetInfo`, `useNetInfoInstance`
+
+### `@react-native-community/slider` 5.2.2
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- Select puts the slider in adjustment mode. Directional input moves by step until Select, Back or loss of focus. Tap-to-seek, separate track images and custom step marks are unavailable.
+- Tests: [slider.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/slider.test.ts)
+- Partial APIs (1): `default`
+
+### `@react-native-masked-view/masked-view` 0.3.2
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- Accepts an absolute-fill opaque View, with rounded corners on a bitmap-capable Roku host. OpenGL also accepts a stretched absolute-fill packaged PNG. Arbitrary subtrees and translucent View masks preserve children without masking.
+- Tests: [maskedView.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/maskedView.test.ts)
+- Partial APIs (1): `default`
 
 ### `@shopify/flash-list` 2.3.2
 
@@ -823,13 +848,13 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `@shopify/react-native-skia` 2.14.0
 
-- Status: **partly unavailable** (18 supported, 20 partial, 80 unsupported)
+- Status: **partly unavailable** (23 supported, 26 partial, 74 unsupported)
 - On a Roku: pending; host tests only.
-- Roku has no Skia canvas: nothing is drawn.
-- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts)
-- Supported APIs (18): `add`, `bottomLeft`, `bottomRight`, `center`, `clamp`, `dist`, `mix`, `neg`, `point`, `rect`, `rrect`, `saturate`, `size`, `sub`, `toDegrees`, `topLeft`, `topRight`, `vec`
-- Partial APIs (20): `BlendMode`, `BlurStyle`, `ClipOp`, `FillType`, `FilterMode`, `FontSlant`, `HAS_REANIMATED_3`, `HAS_REANIMATED_4`, `ImageFormat`, `MipmapMode`, `PaintStyle`, `PathOp`, `PointMode`, `REANIMATED_VERSION_MAJOR`, `StrokeCap`, `StrokeJoin`, `TextAlign`, `TextDirection`, `TileMode`, `VertexMode`
-- Unsupported APIs (80): `Atlas`, `BackdropBlur`, `BackdropFilter`, `Blend`, `BlendColor`, `Blur`, `BlurMask`, `Box`, `BoxShadow`, `Canvas`, `Circle`, `ColorMatrix`, `ColorShader`, `CornerPathEffect`, `DashPathEffect`, `DiffRect`, `DiscretePathEffect`, `DisplacementMap`, `Fill`, `FitBox`, `FractalNoise`, `Glyphs`, `Group`, `Image`, `ImageFilter`, `ImageSVG`, `ImageShader`, `Lerp`, `Line`, `Line2DPathEffect`, `LinearGradient`, `LinearToSRGBGamma`, `LumaColorFilter`, `Mask`, `Morphology`, `Offset`, `OpacityMatrix`, `Oval`, `Paint`, `Paragraph`, `Patch`, `Path`, `Path1DPathEffect`, `Path2DPathEffect`, `Picture`, `Points`, `RadialGradient`, `Rect`, `RoundedRect`, `RuntimeShader`, `SRGBToLinearGamma`, `Shader`, `ShaderLib`, `Shadow`, `Skia`, `Skottie`, `SumPathEffect`, `SweepGradient`, `Text`, `TextBlob`, and 20 more. Using one throws an error that says what to use on Roku.
+- Basic filled circles and rectangles use Roku views and native rounding. GPU effects, loading, snapshots and other drawing nodes are unavailable.
+- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts), [skiaMatrix.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/skiaMatrix.test.ts)
+- Supported APIs (23): `Matrix4`, `add`, `bottomLeft`, `bottomRight`, `center`, `clamp`, `dist`, `mix`, `multiply4`, `neg`, `point`, `polar2Canvas`, `rect`, `rrect`, `saturate`, `scale`, `size`, `sub`, `toDegrees`, `topLeft`, `topRight`, `translate`, `vec`
+- Partial APIs (26): `BlendMode`, `BlurStyle`, `Canvas`, `Circle`, `ClipOp`, `Fill`, `FillType`, `FilterMode`, `FontSlant`, `Group`, `HAS_REANIMATED_3`, `HAS_REANIMATED_4`, `ImageFormat`, `MipmapMode`, `PaintStyle`, `PathOp`, `PointMode`, `REANIMATED_VERSION_MAJOR`, `Rect`, `StrokeCap`, `StrokeJoin`, `TextAlign`, `TextDirection`, `TileMode`, `VertexMode`, `useCanvasRef`
+- Unsupported APIs (74): `Atlas`, `BackdropBlur`, `BackdropFilter`, `Blend`, `BlendColor`, `Blur`, `BlurMask`, `Box`, `BoxShadow`, `ColorMatrix`, `ColorShader`, `CornerPathEffect`, `DashPathEffect`, `DiffRect`, `DiscretePathEffect`, `DisplacementMap`, `FitBox`, `FractalNoise`, `Glyphs`, `Image`, `ImageFilter`, `ImageSVG`, `ImageShader`, `Lerp`, `Line`, `Line2DPathEffect`, `LinearGradient`, `LinearToSRGBGamma`, `LumaColorFilter`, `Mask`, `Morphology`, `Offset`, `OpacityMatrix`, `Oval`, `Paint`, `Paragraph`, `Patch`, `Path`, `Path1DPathEffect`, `Path2DPathEffect`, `Picture`, `Points`, `RadialGradient`, `RoundedRect`, `RuntimeShader`, `SRGBToLinearGamma`, `Shader`, `ShaderLib`, `Shadow`, `Skia`, `Skottie`, `SumPathEffect`, `SweepGradient`, `Text`, `TextBlob`, `TextPath`, `Turbulence`, `TwoPointConicalGradient`, `Vertices`, `isOnMainThread`, and 14 more. Using one throws an error that says what to use on Roku.
 
 ### `expo` 58.1.0
 
@@ -885,13 +910,12 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-font` 57.0.1
 
-- Status: **partly unavailable** (4 supported, 4 partial, 1 unsupported)
+- Status: **works, with limits** (4 supported, 5 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded adapter contract: fonts are packaged at build time from roku.config.json "fonts"; useFonts and loadAsync say once in development when a family was not packaged, still succeed, and do not read the font files; unloading keeps them; renderToImageAsync rejects.
-- Tests: [expoFont.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoFont.test.ts)
+- Fonts are packaged at build time. A missing family warns once and renders in the default face. Unloading keeps packaged fonts. Text PNGs require the SDK font image port and use its bounded channel bitmap cache.
+- Tests: [expoFont.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoFont.test.ts), [fontImages.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/fontImages.test.ts)
 - Supported APIs (4): `FontDisplay`, `isLoading`, `unloadAllAsync`, `unloadAsync`
-- Partial APIs (4): `getLoadedFonts`, `isLoaded`, `loadAsync`, `useFonts`
-- Unsupported APIs (1): `renderToImageAsync`. Using one throws an error that says what to use on Roku.
+- Partial APIs (5): `getLoadedFonts`, `isLoaded`, `loadAsync`, `renderToImageAsync`, `useFonts`
 
 ### `expo-image` 57.0.2
 
@@ -1064,6 +1088,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Tests: [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
 - Partial APIs (1): `installGlobal`
 
+### `lottie-react-native` 7.5.1
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- Roku AnimatedImage decodes small animations on supported hardware. Controlled progress, frame ranges, color filters and altered playback speed are unavailable.
+- Tests: [lottie.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/lottie.test.ts)
+- Partial APIs (1): `default`
+
 ### `react-native-device-info` 15.0.2
 
 - Status: **partly unavailable** (27 partial, 103 unsupported)
@@ -1072,6 +1104,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Tests: [deviceInfo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/deviceInfo.test.ts)
 - Partial APIs (27): `default`, `getApplicationName`, `getBrand`, `getBuildId`, `getBuildIdSync`, `getBuildNumber`, `getBundleId`, `getDeviceId`, `getDeviceName`, `getDeviceNameSync`, `getDeviceType`, `getDeviceTypeSync`, `getInstanceId`, `getInstanceIdSync`, `getManufacturer`, `getManufacturerSync`, `getModel`, `getReadableVersion`, `getSystemName`, `getSystemVersion`, `getUniqueId`, `getUniqueIdSync`, `getVersion`, `isEmulator`, `isEmulatorSync`, `isTablet`, `syncUniqueId`
 - Unsupported APIs (103): `getAndroidId`, `getAndroidIdSync`, `getApiLevel`, `getApiLevelSync`, `getBaseOs`, `getBaseOsSync`, `getBatteryLevel`, `getBatteryLevelSync`, `getBootloader`, `getBootloaderSync`, `getCarrier`, `getCarrierSync`, `getCodename`, `getCodenameSync`, `getDevice`, `getDeviceSync`, `getDisplay`, `getDisplaySync`, `getFingerprint`, `getFingerprintSync`, `getFirstInstallTime`, `getFirstInstallTimeSync`, `getFontScale`, `getFreeDiskStorage`, `getFreeDiskStorageSync`, `getHardware`, `getHardwareSync`, `getHost`, `getHostSync`, `getIncremental`, `getIncrementalSync`, `getInstallerPackageName`, `getInstallerPackageNameSync`, `getIpAddress`, `getIpAddressSync`, `getLastUpdateTime`, `getLastUpdateTimeSync`, `getMacAddress`, `getMacAddressSync`, `getMaxMemory`, `getMaxMemorySync`, `getPowerState`, `getPowerStateSync`, `getPreviewSdkInt`, `getPreviewSdkIntSync`, `getProduct`, `getProductSync`, `getRadioVersion`, `getRadioVersionSync`, `getSecurityPatch`, `getSecurityPatchSync`, `getSerialNumber`, `getSerialNumberSync`, `getSupportedAbis`, `getSupportedAbisSync`, `getSystemAvailableFeatures`, `getSystemAvailableFeaturesSync`, `getTags`, `getTagsSync`, `getTotalDiskCapacity`, and 43 more. Using one throws an error that says what to use on Roku.
+
+### `react-native-encrypted-storage` 4.0.3
+
+- Status: **works** (1 supported)
+- On a Roku: pending; host tests only.
+- Uses the channel's device-encrypted storage and its registry capacity. Requires a host that provides a credential store.
+- Tests: [libraryCredentials.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/libraryCredentials.test.ts)
+- Supported APIs (1): `default`
 
 ### `react-native-fast-image` 10.11.0
 
@@ -1133,6 +1173,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Partial APIs (15): `CastChannel`, `CastContext`, `CastSession`, `DiscoveryManager`, `RemoteMediaClient`, `SessionManager`, `default`, `useCastChannel`, `useCastDevice`, `useCastSession`, `useCastState`, `useDevices`, `useMediaStatus`, `useRemoteMediaClient`, `useStreamPosition`
 - Unsupported APIs (1): `CastButton`. Using one throws an error that says what to use on Roku.
 
+### `react-native-keyboard-controller` 1.24.0
+
+- Status: **works, with limits** (3 partial)
+- On a Roku: pending; host tests only.
+- The system text-entry dialog keeps the application viewport unchanged. This adapter covers the provider, avoiding view and aware scroll view. Phone keyboard inset animation, keyboard hooks and native controller commands are unavailable.
+- Tests: [keyboardController.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/keyboardController.test.ts)
+- Partial APIs (3): `KeyboardAvoidingView`, `KeyboardAwareScrollView`, `KeyboardProvider`
+
 ### `react-native-keyevent` 0.3.2
 
 - Status: **works, with limits** (8 partial)
@@ -1180,7 +1228,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (4 partial)
 - On a Roku: pending; host tests only.
-- No Nitro runtime exists on Roku: hybrid objects are stand-ins whose methods do nothing, and those that do cryptography or hold secrets throw when called.
+- Roku implements the QuickCrypto Hash, Hmac and Utils hybrid objects for SHA-1 and SHA-256, HMAC and byte conversion. Other hybrid objects are stand-ins. Cryptography and secret-holding operations without an implementation throw.
 - Tests: [nitroModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/nitroModules.test.ts)
 - Partial APIs (4): `NitroModules`, `callback`, `getHostComponent`, `isRuntimeAlive`
 
@@ -1192,13 +1240,23 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Tests: [pagerView.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/pagerView.test.ts)
 - Partial APIs (2): `default`, `usePagerView`
 
+### `react-native-permissions` 5.7.0
+
+- Status: **partly unavailable** (10 supported, 4 partial, 2 unsupported)
+- On a Roku: pending; host tests only.
+- The channel has no mobile runtime permissions or user settings screen. Permissions and notifications report unavailable, and location accuracy rejects.
+- Tests: [reactNativePermissions.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/reactNativePermissions.test.ts)
+- Supported APIs (10): `PERMISSIONS`, `RESULTS`, `canScheduleExactAlarms`, `canUseFullScreenIntent`, `check`, `checkMultiple`, `checkNotifications`, `request`, `requestMultiple`, `requestNotifications`
+- Partial APIs (4): `default`, `openContactPicker`, `openPhotoPicker`, `openSettings`
+- Unsupported APIs (2): `checkLocationAccuracy`, `requestLocationAccuracy`. Using one throws an error that says what to use on Roku.
+
 ### `react-native-reanimated` 4.5.3
 
-- Status: **works, with limits** (145 partial)
+- Status: **works, with limits** (148 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - JavaScript-host animation subset; no native UI worklet thread.
 - Tests: [animation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/animation.test.ts), [easing.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/easing.test.ts), [reanimatedLibraries.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/reanimatedLibraries.test.ts)
-- Partial APIs (145): `BaseAnimationBuilder`, `BounceIn`, `BounceInDown`, `BounceInLeft`, `BounceInRight`, `BounceInUp`, `BounceOut`, `BounceOutDown`, `BounceOutLeft`, `BounceOutRight`, `BounceOutUp`, `ComplexAnimationBuilder`, `CurvedTransition`, `Easing`, `EntryExitTransition`, `Extrapolate`, `Extrapolation`, `FadeIn`, `FadeInDown`, `FadeInLeft`, `FadeInRight`, `FadeInUp`, `FadeOut`, `FadeOutDown`, `FadeOutLeft`, `FadeOutRight`, `FadeOutUp`, `FadingTransition`, `FlipInEasyX`, `FlipInEasyY`, `FlipInXDown`, `FlipInXUp`, `FlipInYLeft`, `FlipInYRight`, `FlipOutEasyX`, `FlipOutEasyY`, `FlipOutXDown`, `FlipOutXUp`, `FlipOutYLeft`, `FlipOutYRight`, `GentleSpringConfig`, `GentleSpringConfigWithDuration`, `JumpingTransition`, `KeyboardState`, `Keyframe`, `Layout`, `LayoutAnimationConfig`, `LightSpeedInLeft`, `LightSpeedInRight`, `LightSpeedOutLeft`, `LightSpeedOutRight`, `LinearTransition`, `PinwheelIn`, `PinwheelOut`, `Reanimated3DefaultSpringConfig`, `ReanimatedLogLevel`, `ReduceMotion`, `ReducedMotionConfig`, `RollInLeft`, `RollInRight`, `RollOutLeft`, `RollOutRight`, `RotateInDownLeft`, `RotateInDownRight`, `RotateInUpLeft`, `RotateInUpRight`, `RotateOutDownLeft`, `RotateOutDownRight`, `RotateOutUpLeft`, `RotateOutUpRight`, `SequencedTransition`, `SharedTransition`, `SlideInDown`, `SlideInLeft`, `SlideInRight`, `SlideInUp`, `SlideOutDown`, `SlideOutLeft`, `SlideOutRight`, `SlideOutUp`, `SnappySpringConfig`, `StretchInX`, `StretchInY`, `StretchOutX`, `StretchOutY`, `WigglySpringConfig`, `ZoomIn`, `ZoomInDown`, `ZoomInEasyDown`, `ZoomInEasyUp`, `ZoomInLeft`, `ZoomInRight`, `ZoomInRotate`, `ZoomInUp`, `ZoomOut`, `ZoomOutDown`, `ZoomOutEasyDown`, `ZoomOutEasyUp`, `ZoomOutLeft`, `ZoomOutRight`, `ZoomOutRotate`, `ZoomOutUp`, `addWhitelistedNativeProps`, `addWhitelistedUIProps`, `cancelAnimation`, `clamp`, `configureReanimatedLogger`, `createAnimatedComponent`, `createWorkletRuntime`, `default`, `dispatchCommand`, `enableLayoutAnimations`, `executeOnUIRuntimeSync`, `interpolate`, `interpolateColor`, `isConfigured`, `isReanimated3`, `isSharedValue`, `isWorkletFunction`, `makeMutable`, `makeShareableCloneRecursive`, `measure`, `reanimatedVersion`, `runOnJS`, `runOnRuntime`, `runOnUI`, `scrollTo`, `useAnimatedKeyboard`, `useAnimatedProps`, `useAnimatedReaction`, `useAnimatedRef`, `useAnimatedScrollHandler`, `useAnimatedStyle`, `useDerivedValue`, `useEvent`, `useFrameCallback`, `useHandler`, `useReducedMotion`, `useSharedValue`, `withDecay`, `withDelay`, `withRepeat`, `withSequence`, `withSpring`, `withTiming`
+- Partial APIs (148): `BaseAnimationBuilder`, `BounceIn`, `BounceInDown`, `BounceInLeft`, `BounceInRight`, `BounceInUp`, `BounceOut`, `BounceOutDown`, `BounceOutLeft`, `BounceOutRight`, `BounceOutUp`, `ComplexAnimationBuilder`, `CurvedTransition`, `Easing`, `EntryExitTransition`, `Extrapolate`, `Extrapolation`, `FadeIn`, `FadeInDown`, `FadeInLeft`, `FadeInRight`, `FadeInUp`, `FadeOut`, `FadeOutDown`, `FadeOutLeft`, `FadeOutRight`, `FadeOutUp`, `FadingTransition`, `FlipInEasyX`, `FlipInEasyY`, `FlipInXDown`, `FlipInXUp`, `FlipInYLeft`, `FlipInYRight`, `FlipOutEasyX`, `FlipOutEasyY`, `FlipOutXDown`, `FlipOutXUp`, `FlipOutYLeft`, `FlipOutYRight`, `GentleSpringConfig`, `GentleSpringConfigWithDuration`, `JumpingTransition`, `KeyboardState`, `Keyframe`, `Layout`, `LayoutAnimationConfig`, `LightSpeedInLeft`, `LightSpeedInRight`, `LightSpeedOutLeft`, `LightSpeedOutRight`, `LinearTransition`, `PinwheelIn`, `PinwheelOut`, `Reanimated3DefaultSpringConfig`, `ReanimatedLogLevel`, `ReduceMotion`, `ReducedMotionConfig`, `RollInLeft`, `RollInRight`, `RollOutLeft`, `RollOutRight`, `RotateInDownLeft`, `RotateInDownRight`, `RotateInUpLeft`, `RotateInUpRight`, `RotateOutDownLeft`, `RotateOutDownRight`, `RotateOutUpLeft`, `RotateOutUpRight`, `SequencedTransition`, `SharedTransition`, `SlideInDown`, `SlideInLeft`, `SlideInRight`, `SlideInUp`, `SlideOutDown`, `SlideOutLeft`, `SlideOutRight`, `SlideOutUp`, `SnappySpringConfig`, `StretchInX`, `StretchInY`, `StretchOutX`, `StretchOutY`, `WigglySpringConfig`, `ZoomIn`, `ZoomInDown`, `ZoomInEasyDown`, `ZoomInEasyUp`, `ZoomInLeft`, `ZoomInRight`, `ZoomInRotate`, `ZoomInUp`, `ZoomOut`, `ZoomOutDown`, `ZoomOutEasyDown`, `ZoomOutEasyUp`, `ZoomOutLeft`, `ZoomOutRight`, `ZoomOutRotate`, `ZoomOutUp`, `addWhitelistedNativeProps`, `addWhitelistedUIProps`, `cancelAnimation`, `clamp`, `configureReanimatedLogger`, `createAnimatedComponent`, `createWorkletRuntime`, `default`, `dispatchCommand`, `enableLayoutAnimations`, `executeOnUIRuntimeSync`, `interpolate`, `interpolateColor`, `isConfigured`, `isReanimated3`, `isSharedValue`, `isWorkletFunction`, `makeMutable`, `makeShareableCloneRecursive`, `measure`, `reanimatedVersion`, `runOnJS`, `runOnRuntime`, `runOnUI`, `scrollTo`, `useAnimatedGestureHandler`, `useAnimatedKeyboard`, `useAnimatedProps`, `useAnimatedReaction`, `useAnimatedRef`, `useAnimatedScrollHandler`, `useAnimatedStyle`, `useDerivedValue`, `useEvent`, `useFrameCallback`, `useHandler`, `useReducedMotion`, `useScrollOffset`, `useScrollViewOffset`, `useSharedValue`, `withDecay`, `withDelay`, `withRepeat`, `withSequence`, `withSpring`, `withTiming`
 
 ### `react-native-safe-area-context` 5.8.1
 
@@ -1234,6 +1292,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Partial APIs (1): `default`
 - Unsupported APIs (4): `Button`, `Overlay`, `ShareSheet`, `Sheet`. Using one throws an error that says what to use on Roku.
 
+### `react-native-sound` 0.13.0
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- The Roku decoder supports packaged WAV and compatible packaged or HTTP audio. Playback state and position come from observed decoder fields. System volume, pan, pitch and variable speed are unavailable.
+- Tests: [reactNativeSound.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/reactNativeSound.test.ts)
+- Partial APIs (1): `default`
+
 ### `react-native-svg` 15.15.5
 
 - Status: **works, with limits** (28 partial)
@@ -1252,11 +1318,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `react-native-video` 6.20.0
 
-- Status: **works, with limits** (6 supported, 2 partial)
+- Status: **works, with limits** (7 supported, 2 partial)
 - On a Roku: pending; host tests only.
-- Bounded adapter contract: Roku letterboxes video, plays at normal speed, and this adapter shows no built-in controls, subtitles or DRM.
+- Bounded adapter contract: Roku letterboxes video and plays at normal speed. Explicit embedded caption selection uses the Video node and the Roku caption settings. Native controls, side-loaded subtitles and DRM are unavailable.
 - Tests: [reactNativeVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/reactNativeVideo.test.ts), [SceneGraphVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/SceneGraphVideo.test.ts)
-- Supported APIs (6): `DRMType`, `ResizeMode`, `SelectedTrackType`, `SelectedVideoTrackType`, `TextTrackType`, `ViewType`
+- Supported APIs (7): `DRMType`, `ResizeMode`, `SelectedTrackType`, `SelectedVideoTrackType`, `TextTrackType`, `ViewType`, `resolveRokuVideoFormat`
 - Partial APIs (2): `Video`, `default`
 
 ### `react-native-webview` 14.0.1

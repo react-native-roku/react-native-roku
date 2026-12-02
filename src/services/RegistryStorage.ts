@@ -16,6 +16,9 @@ export interface SecretCodec {
   encode(value: string): Promise<string>;
   decode(value: string): Promise<string>;
 }
+// The dot keeps this physical section outside the public section name grammar.
+const libraryCredentialSection = "secure.library";
+
 /** Serialized writes resolve only after the native registry confirms its durable flush. */
 export class RegistryStorage implements DeviceStorage {
   private pending: Promise<unknown> = Promise.resolve();
@@ -57,6 +60,17 @@ export class RegistryStorage implements DeviceStorage {
       return this.flushing;
     },
   };
+  readonly credentials: NonNullable<DeviceStorage["credentials"]> = {
+    read: (namespace) =>
+      this.enqueue(() => this.readValue(this.credentialSection(namespace), namespace, true)),
+    update: (namespace, change) =>
+      this.enqueue(async () => {
+        const port = this.credentialSection(namespace);
+        const previous = await this.readValue(port, namespace, true);
+        const next = change(previous);
+        if (next !== previous) await this.writeValue(port, namespace, next, true);
+      }),
+  };
   private syncSection(section: string): RegistrySectionPort {
     if (section === "secure")
       throw new RokuHostError(
@@ -68,51 +82,65 @@ export class RegistryStorage implements DeviceStorage {
     return this.section(section);
   }
   read(section: string, key: string): Promise<string | null> {
-    return this.enqueue(async () => {
-      const port = this.section(section);
-      if (!port.exists(key)) return null;
-      const value = port.read(key);
-      return value == null ? null : section === "secure" ? this.codec().decode(value) : value;
-    });
+    return this.enqueue(() => this.readValue(this.section(section), key, section === "secure"));
   }
   write(section: string, key: string, value: string | null): Promise<void> {
-    return this.enqueue(async () => {
-      const port = this.section(section),
-        previous = port.exists(key) ? port.read(key) : null;
-      if (value === null && previous === null) return;
-      let encoded = value;
-      if (value !== null && section === "secure") encoded = await this.codec().encode(value);
-      if (encoded === previous) return;
-      const apply = (next: string | null) =>
-        next === null ? !port.exists(key) || port.delete(key) : port.write(key, next);
-      let failure: unknown;
-      try {
-        if (!apply(encoded) || !(await this.registry.flush()))
-          throw new RokuHostError(
-            "C21_STORAGE_FLUSH",
-            "The native registry did not confirm persistence",
-          );
-        return;
-      } catch (error) {
-        failure = error;
-      }
-      try {
-        if (!apply(previous) || !(await this.registry.flush()))
-          throw new Error("rollback not confirmed");
-      } catch {
-        this.failed = true;
+    return this.enqueue(() =>
+      this.writeValue(this.section(section), key, value, section === "secure"),
+    );
+  }
+  private readValue(
+    port: RegistrySectionPort,
+    key: string,
+    encrypted: boolean,
+  ): Promise<string | null> {
+    const value = port.exists(key) ? port.read(key) : null;
+    return encrypted && value !== null ? this.codec().decode(value) : Promise.resolve(value);
+  }
+  private async writeValue(
+    port: RegistrySectionPort,
+    key: string,
+    value: string | null,
+    encrypted: boolean,
+  ): Promise<void> {
+    const previous = port.exists(key) ? port.read(key) : null;
+    const encoded = encrypted && value !== null ? await this.codec().encode(value) : value;
+    if (encoded === previous) return;
+    const apply = (next: string | null) =>
+      next === null ? !port.exists(key) || port.delete(key) : port.write(key, next);
+    let failure: unknown;
+    try {
+      if (!apply(encoded) || !(await this.registry.flush()))
         throw new RokuHostError(
-          "C21_STORAGE_RECOVERY",
-          "A failed registry write could not be rolled back; reopen the app before using persistent state",
+          "C21_STORAGE_FLUSH",
+          "The native registry did not confirm persistence",
         );
-      }
-      throw failure;
-    });
+      return;
+    } catch (error) {
+      failure = error;
+    }
+    try {
+      if (!apply(previous) || !(await this.registry.flush()))
+        throw new Error("rollback not confirmed");
+    } catch {
+      this.failed = true;
+      throw new RokuHostError(
+        "C21_STORAGE_RECOVERY",
+        "A failed registry write could not be rolled back; reopen the app before using persistent state",
+      );
+    }
+    throw failure;
   }
   private section(name: string): RegistrySectionPort {
     if (!/^[a-z][a-z0-9-]*$/.test(name))
       throw new RokuHostError("C21_STORAGE_SECTION", "Storage section must be a stable namespace");
     return this.registry.create(`${this.prefix}-${name}`);
+  }
+  private credentialSection(namespace: string): RegistrySectionPort {
+    if (!/^[a-z][a-z0-9-]*$/.test(namespace))
+      throw new RokuHostError("C21_STORAGE_SECTION", "Credentials need a stable namespace");
+    this.codec();
+    return this.registry.create(`${this.prefix}-${libraryCredentialSection}`);
   }
   private codec(): SecretCodec {
     if (!this.secrets)

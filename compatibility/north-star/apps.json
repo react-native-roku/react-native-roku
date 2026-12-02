@@ -141,6 +141,85 @@
       },
       "stack": "Expo TV and React Navigation with native remote focus and local media downloads.",
       "why": "The initial catalog exposes stable, focus-specific test IDs on the original TV controls."
+    },
+    {
+      "id": "tv-input-demo",
+      "name": "TVInputDemo",
+      "url": "https://github.com/react-native-tvos/TVInputDemo",
+      "commit": "2cbd77e7999441b7bbcdbf8f46669b0fbaa244ec",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "stack": "Expo SDK 55, React Navigation 7 native stack, React Native Paper, expo-video and react-native-tvos 0.83.",
+      "why": "The upstream TV demo exercises Paper buttons, remote focus and dialog dismissal, and packages real local media.",
+      "install": {
+        "tool": "yarn",
+        "version": "1.22.22",
+        "args": ["install"]
+      }
+    },
+    {
+      "id": "tv-reanimated",
+      "name": "TVReanimated",
+      "url": "https://github.com/react-native-tvos/TVReanimated",
+      "commit": "ef6c61af2bcf966928a1ffdc73ae66f89a69a17b",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "stack": "React Native TV 0.71, Reanimated 3, Expo SDK 48, React Navigation 6 stack, SVG and Gesture Handler.",
+      "why": "The upstream animation demo is an older registered TV app whose scrollable grid of examples tests remote focus over the original component library.",
+      "install": {
+        "tool": "yarn",
+        "version": "1.22.22",
+        "args": ["install"]
+      }
+    },
+    {
+      "id": "prysm",
+      "name": "Prysm",
+      "url": "https://github.com/dereferencex/prysm",
+      "commit": "cffe0185313bedb41f41555711c202d515142ac0",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "install": {
+        "tool": "npm",
+        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]
+      },
+      "stack": "Expo SDK 54, React Native TV 0.81, React Navigation 7, FlashList, bundled fonts and optional native Expo modules.",
+      "why": "The production Android TV app exposes a browsable TV home and menu without a configured playlist or external services."
+    },
+    {
+      "id": "orion-tv",
+      "name": "OrionTV",
+      "url": "https://github.com/orion-lib/OrionTV",
+      "commit": "41c7a6005985e5543b9bf302cdd4233d82f1ead5",
+      "license": "MIT",
+      "licenseFile": "README.md",
+      "appDir": ".",
+      "install": {
+        "tool": "yarn",
+        "version": "1.22.22",
+        "args": ["install"]
+      },
+      "stack": "Expo SDK 51, Expo Router 3, React Native TV 0.74, AsyncStorage, Reanimated and native TCP input.",
+      "why": "Original Chinese TV controls, saved settings, router navigation, and an initial configuration page without a server account."
+    },
+    {
+      "id": "skia-multiplatform",
+      "name": "Skia Multiplatform",
+      "url": "https://github.com/react-native-tvos/SkiaMultiplatform",
+      "commit": "e372cffea9343f29110b9b12f45a18c8bdbe8346",
+      "license": "MIT",
+      "licenseFile": "package.json",
+      "appDir": ".",
+      "install": {
+        "tool": "yarn",
+        "version": "1.22.22",
+        "args": ["install"]
+      },
+      "stack": "Expo SDK 56, native tabs, React Native Skia and Victory Native.",
+      "why": "Exercises an offline TV gallery with routed graphics examples and remote navigation."
     }
   ]
 }

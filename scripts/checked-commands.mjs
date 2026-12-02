@@ -28,6 +28,7 @@ if (group === "tests") {
     "scripts/renderProcess.test.mjs",
     "scripts/player-roku-metric.test.mjs",
     "scripts/north-star.test.mjs",
+    "scripts/north-star-metric.test.mjs",
     "scripts/hostJourney.test.mjs",
     "scripts/timedRaster.test.mjs",
   ]);

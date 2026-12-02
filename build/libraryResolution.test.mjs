@@ -248,6 +248,35 @@ test("browserRemap reads the react-native map before the browser map", () => {
   }
 });
 
+test("esbuild applies object-form path maps to a bare package entry", async () => {
+  const { exports, inputs } = await run({
+    ...pkg(
+      "mapped-entry",
+      { main: "./lib/index.js", browser: { "./lib/index.js": "./lib/browser.js" } },
+      {
+        "lib/index.js": 'throw new Error("the Node entry must never run");',
+        "lib/browser.js": 'module.exports = "browser entry";',
+      },
+    ),
+    ...pkg(
+      "disabled-entry",
+      { main: "./index.js", browser: { "./index.js": false } },
+      { "index.js": 'throw new Error("the disabled entry must never run");' },
+    ),
+    "entry.js": `
+      import imported from "mapped-entry";
+      export const values = [imported, require("mapped-entry")];
+      export const disabled = require("disabled-entry");
+    `,
+  });
+  assert.deepEqual(Array.from(exports.values), ["browser entry", "browser entry"]);
+  assert.deepEqual(Object.keys(exports.disabled), []);
+  assert.equal(
+    inputs.some((name) => name.endsWith("/mapped-entry/lib/index.js")),
+    false,
+  );
+});
+
 test("esbuild: Node modules never fail the build; small ones are real, the rest warn once when used", async () => {
   const { exports, warnings } = await run({
     "entry.js": `
@@ -533,6 +562,38 @@ import {Other} from "somewhere-else";`,
   );
 });
 
+test("FontAwesome multi-style sets package the families their React Native components request", (t) => {
+  const packageName = "node_modules/react-native-vector-icons";
+  const root = fixture({
+    [`${packageName}/FontAwesome5.js`]: "export default createFA5iconSet(map, metadata, false);",
+    [`${packageName}/FontAwesome6.js`]: "export default createFA6iconSet(map, metadata, false);",
+    [`${packageName}/FontAwesome6Pro.js`]: "export default createFA6iconSet(map, metadata, true);",
+    [`${packageName}/Fonts/FontAwesome5_Brands.ttf`]: "brands 5",
+    [`${packageName}/Fonts/FontAwesome5_Regular.ttf`]: "regular 5",
+    [`${packageName}/Fonts/FontAwesome5_Solid.ttf`]: "solid 5",
+    [`${packageName}/Fonts/FontAwesome6_Brands.ttf`]: "brands 6",
+    [`${packageName}/Fonts/FontAwesome6_Regular.ttf`]: "regular 6",
+    [`${packageName}/Fonts/FontAwesome6_Solid.ttf`]: "solid 6",
+    [`${packageName}/Fonts/FontAwesome6_Pro_Thin.ttf`]: "thin 6",
+    [`${packageName}/Fonts/FontAwesome6_Pro_Sharp_Solid.ttf`]: "sharp 6",
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const at = (path) => resolve(root, packageName, path);
+  const files = ["FontAwesome5.js", "FontAwesome6.js", "FontAwesome6Pro.js"].map(at);
+  assert.deepEqual(iconFontAssets(files, { only: new Set(["FontAwesome5"]) }), {
+    "FontAwesome5Brands-Regular": at("Fonts/FontAwesome5_Brands.ttf"),
+    "FontAwesome5Free-Regular": at("Fonts/FontAwesome5_Regular.ttf"),
+    "FontAwesome5Free-Solid": at("Fonts/FontAwesome5_Solid.ttf"),
+  });
+  assert.deepEqual(iconFontAssets(files, { only: new Set(["FontAwesome6", "FontAwesome6Pro"]) }), {
+    "FontAwesome6Brands-Regular": at("Fonts/FontAwesome6_Brands.ttf"),
+    "FontAwesome6Free-Regular": at("Fonts/FontAwesome6_Regular.ttf"),
+    "FontAwesome6Free-Solid": at("Fonts/FontAwesome6_Solid.ttf"),
+    "FontAwesome6Pro-Thin": at("Fonts/FontAwesome6_Pro_Thin.ttf"),
+    "FontAwesome6Sharp-Solid": at("Fonts/FontAwesome6_Pro_Sharp_Solid.ttf"),
+  });
+});
+
 test("esbuild: a .ttf import is a small description of the file", async () => {
   const { exports } = await run({
     "fonts/Face.ttf": "not really a font",
@@ -790,4 +851,57 @@ test("a missing fork or invalid Roku entry leaves the built-in video adapter ava
       rmSync(root, { recursive: true, force: true });
     }
   }
+});
+
+test("Paper selects its native ripple leaf without enabling native files for other modules", async (t) => {
+  const base = "src/components/TouchableRipple/TouchableRipple";
+  const files = pkg(
+    "react-native-paper",
+    { main: "./index.js", "react-native": "./index.js" },
+    {
+      "index.js": `export { default as ripple } from "./${base}"; export { default as unrelated } from "./other";`,
+      [base + ".js"]: 'export default "DOM ripple";',
+      [base + ".native.js"]: 'export default "native ripple";',
+      "other.js": 'export default "regular sibling";',
+      "other.native.js": 'export default "native sibling";',
+    },
+  );
+  const { exports } = await run(files, 'export * from "react-native-paper";');
+  assert.deepEqual({ ...exports }, { ripple: "native ripple", unrelated: "regular sibling" });
+  const root = fixture(files);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const entry = resolve(root, "node_modules/react-native-paper/index.js");
+  const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
+  assert.equal(
+    metro({ originModulePath: entry }, "./" + base, "roku").filePath,
+    resolve(dirname(entry), base + ".native.js"),
+  );
+});
+
+test("a nested project adopts a hoisted video fork only when its own manifest opts in", (t) => {
+  const parent = fixture({
+    ...pkg(
+      "react-native-video-roku",
+      { roku: "index.roku.js" },
+      { "index.roku.js": "export default 1;" },
+    ),
+    "nested/package.json": '{"name":"replacement"}',
+  });
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const root = resolve(parent, "nested");
+  const context = { originModulePath: resolve(root, "entry.js") };
+  const resolveVideo = () =>
+    withRoku({ projectRoot: root }).resolver.resolveRequest(context, "react-native-video", "roku");
+  assert.match(resolveVideo().filePath, /reactNativeVideo\.ts$/);
+  writeFileSync(
+    resolve(root, "package.json"),
+    JSON.stringify({
+      name: "replacement",
+      dependencies: { "react-native-video-roku": "6.19.2-roku.1" },
+    }),
+  );
+  assert.equal(
+    resolveVideo().filePath,
+    resolve(parent, "node_modules/react-native-video-roku/index.roku.js"),
+  );
 });

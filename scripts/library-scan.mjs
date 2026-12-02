@@ -13,14 +13,20 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statfsSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   classify,
@@ -47,7 +53,7 @@ const usage = `Usage: pnpm scan:libraries [options]
   --out=DIR          Where results.json and REPORT.md go (default: compatibility/library-scan)
   --label=NAME       Write results.NAME.json and REPORT.NAME.md instead (for a second scan)
   --compare=FILE     A results.json to compare against; the report gains a before/after section
-  --work=DIR         Scratch directory (default: .local/library-scan in this checkout)
+  --work=DIR         Records, store and retained-consumer links (default: .local/library-scan)
   --resume           Reuse the finished libraries of an earlier run of the same archive
   --max-minutes=N    Stop starting libraries after N minutes (finish later with --resume)
   --min-free-gib=N   Stop when the disk has less free space (default 5, or RNR_SCAN_MIN_FREE_GIB)
@@ -63,7 +69,7 @@ const usage = `Usage: pnpm scan:libraries [options]
   --keep             Keep each scratch consumer (default: delete after recording the result)
   --store=DIR        Use a package store shared with other scans or checkouts (also RNR_SCAN_STORE).
                      A shared store is never pruned or deleted by the scan; keep Metro apart
-  --keep-store       Keep the package store and base install (default: prune after each library)
+  --keep-store       Keep the package store and this run's base install (default: prune after each library)
   --store-limit-mib=N  Start the store over when it is larger than this after a prune (default 1100)
   --report-only      Rebuild REPORT.md from an existing results.json
   --refresh-data     Refresh downloads and pinned versions in libraries.json (network)`;
@@ -351,7 +357,8 @@ const slug = (name) => name.replace(/^@/, "").replace(/[/@]/g, "__");
 const recordsDirectory = resolve(
   work,
   "records",
-  `${archiveSha256.slice(0, 12)}-${slug(rnrManifest.version)}${metroRun ? "-metro" : ""}${renderOn ? "" : "-norender"}${devWarningsOn ? "" : "-nodev"}${offlineRender ? "-offline-render" : ""}`,
+  "isolated-v1",
+  `${archiveSha256}${metroRun ? "-metro" : ""}${renderOn ? "" : "-norender"}${devWarningsOn ? "" : "-nodev"}${offlineRender ? "-offline-render" : ""}`,
 );
 mkdirSync(recordsDirectory, { recursive: true });
 const timeoutMs = Number(option("timeout") ?? (metroRun ? 480 : 240)) * 1000;
@@ -401,7 +408,7 @@ function createConsumer(directory, library) {
   // Same settings as the packed-consumer lanes: hoisted, no automatic peers.
   writeFileSync(
     resolve(directory, "pnpm-workspace.yaml"),
-    "nodeLinker: hoisted\nautoInstallPeers: false\nstrictPeerDependencies: false\nminimumReleaseAge: 0\npackageImportMethod: hardlink\n",
+    `nodeLinker: hoisted\nautoInstallPeers: false\nstrictPeerDependencies: false\nminimumReleaseAge: 0\npackageImportMethod: ${packageImportMethod}\n`,
   );
   writeFileSync(
     resolve(directory, "roku.config.json"),
@@ -425,16 +432,37 @@ const directorySize = (path) => {
   return result.status === 0 ? Number(result.stdout.split("\t")[0]) * 1024 : null;
 };
 
+function createIsolatedScratch() {
+  // TMPDIR may itself be under a project. Try the system /tmp as a fallback,
+  // and check physical ancestors so an alias cannot hide the enclosing project.
+  for (const path of new Set([tmpdir(), ...(process.platform === "win32" ? [] : ["/tmp"])])) {
+    if (!existsSync(path)) continue;
+    const parent = realpathSync(path);
+    let directory = parent;
+    for (;;) {
+      if (
+        ["node_modules", "package.json", "pnpm-workspace.yaml"].some((file) =>
+          lstatSync(join(directory, file), { throwIfNoEntry: false }),
+        )
+      )
+        break;
+      if (directory === dirname(directory)) {
+        return mkdtempSync(join(parent, "rnr-library-scan-"));
+      }
+      directory = dirname(directory);
+    }
+  }
+  throw Error(
+    "No isolated temporary directory for library scan consumers. Set TMPDIR outside any project.",
+  );
+}
+
 /**
  * Disk is shared and tight. Packages are hardlinked from one store, so a consumer costs
  * almost nothing, but each library adds its packages to the store. The keeper is a
  * consumer that stays installed with the base packages, so `pnpm store prune` after each
  * library removes only that library's own packages and keeps the base.
  */
-const keeper = resolve(
-  work,
-  `keeper${metroRun ? "-metro" : ""}${offlineRender ? "-offline-render" : ""}`,
-);
 function ensureKeeper() {
   if (existsSync(resolve(keeper, "node_modules/react-native-roku/package.json"))) return;
   rmSync(keeper, { recursive: true, force: true });
@@ -446,14 +474,14 @@ function ensureKeeper() {
       "--ignore-scripts",
       "--prefer-offline",
       "--no-frozen-lockfile",
-      "--package-import-method=hardlink",
+      `--package-import-method=${packageImportMethod}`,
       `--store-dir=${store}`,
       "--reporter=append-only",
     ],
     {
       cwd: keeper,
       timeout: 300_000,
-      env: { ...process.env, CI: "1", npm_config_ignore_scripts: "true" },
+      env: installEnv,
     },
   );
   if (installed.status !== 0) throw Error(`The base install failed:\n${tail(installed.stderr)}`);
@@ -533,10 +561,10 @@ function runBuild(directory, buildOut, extraArgs = [], profile = "production") {
       ...extraArgs,
     ],
     {
-      cwd: work,
+      cwd: directory,
       timeout: timeoutMs,
       killSignal: "SIGKILL",
-      env: { ...process.env, CI: "1", ROKU_JSON: "1" },
+      env: { ...consumerEnv, CI: "1", ROKU_JSON: "1" },
     },
   );
 }
@@ -546,10 +574,10 @@ function renderConsumer(directory, build, roots) {
 }
 
 function scanLibrary(library) {
-  const directory = resolve(work, "consumers", slug(library.name));
+  const directory = resolve(consumers, slug(library.name));
   rmSync(directory, { recursive: true, force: true });
   createConsumer(directory, library);
-  const roots = [directory, `/private${directory}`, work];
+  const roots = [directory, scratch, work];
   const observation = {
     name: library.name,
     adapter: adapted.has(library.name),
@@ -567,14 +595,14 @@ function scanLibrary(library) {
           "--ignore-scripts",
           "--prefer-offline",
           "--no-frozen-lockfile",
-          "--package-import-method=hardlink",
+          `--package-import-method=${packageImportMethod}`,
           `--store-dir=${store}`,
           "--reporter=append-only",
         ],
         {
           cwd: directory,
           timeout: 150_000,
-          env: { ...process.env, CI: "1", npm_config_ignore_scripts: "true" },
+          env: installEnv,
         },
       );
     const first = attempt();
@@ -747,7 +775,7 @@ function scanLibrary(library) {
     timings: { ...timings, total: Date.now() - startedLibrary },
   };
   record.scratchBytes = directorySize(directory);
-  if (!flag("keep")) rmSync(directory, { recursive: true, force: true });
+  if (!keep) rmSync(directory, { recursive: true, force: true });
   return record;
 }
 let startedLibrary = Date.now();
@@ -770,6 +798,36 @@ if (missingOnly.length) {
   console.error(`Not in libraries.json: ${missingOnly.join(", ")}`);
   process.exit(2);
 }
+const scratch = createIsolatedScratch();
+const keeper = resolve(scratch, "keeper");
+const consumers = resolve(scratch, "consumers");
+const retained = resolve(work, "scratch", basename(scratch));
+const keep = flag("keep");
+const keepStore = flag("keep-store");
+try {
+  mkdirSync(dirname(retained), { recursive: true });
+  symlinkSync(scratch, retained, "junction");
+} catch (error) {
+  rmSync(scratch, { recursive: true });
+  throw error;
+}
+process.on("exit", () => {
+  if (!keepStore) rmSync(keeper, { recursive: true, force: true });
+  if (!keep) rmSync(consumers, { recursive: true, force: true });
+  if (existsSync(keeper) || existsSync(consumers)) {
+    console.log(`Kept scan artifacts at ${retained} (physical path ${scratch})`);
+  } else {
+    rmSync(retained, { force: true });
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+mkdirSync(store, { recursive: true });
+const packageImportMethod = statSync(scratch).dev === statSync(store).dev ? "hardlink" : "copy";
+const consumerEnv = { ...process.env, TMPDIR: scratch };
+delete consumerEnv.NODE_PATH;
+const installEnv = { ...consumerEnv, CI: "1", npm_config_ignore_scripts: "true" };
+const freeScanGiB = () =>
+  Math.min(freeGiB(scratch), freeGiB(work), freeGiB(existsSync(store) ? store : dirname(store)));
 const startedAt = Date.now();
 const deadline = option("max-minutes")
   ? startedAt + Number(option("max-minutes")) * 60_000
@@ -786,7 +844,7 @@ else if (!flag("resume"))
     rmSync(resolve(recordsDirectory, file), { force: true });
 
 console.log(
-  `Scanning ${selected.length} libraries against react-native-roku ${rnrManifest.version}${commit ? ` (${commit.slice(0, 9)})` : ""}, ${freeGiB(work).toFixed(1)} GiB free`,
+  `Scanning ${selected.length} libraries against react-native-roku ${rnrManifest.version}${commit ? ` (${commit.slice(0, 9)})` : ""}, ${freeScanGiB().toFixed(1)} GiB free`,
 );
 for (const [index, library] of selected.entries()) {
   const recordPath = resolve(recordsDirectory, `${slug(library.name)}.json`);
@@ -795,7 +853,7 @@ for (const [index, library] of selected.entries()) {
     stoppedFor = "time limit";
     break;
   }
-  const free = freeGiB(work);
+  const free = freeScanGiB();
   if (free < minimumFree) {
     stoppedFor = `only ${free.toFixed(1)} GiB free (limit ${minimumFree} GiB)`;
     break;
@@ -826,7 +884,7 @@ for (const [index, library] of selected.entries()) {
     };
   }
   peakScratch = Math.max(peakScratch, record.scratchBytes ?? 0);
-  if (!flag("keep-store")) peakStore = Math.max(peakStore, pruneStore() ?? 0);
+  if (!keepStore) peakStore = Math.max(peakStore, pruneStore() ?? 0);
   writeFileSync(recordPath, JSON.stringify(record));
   console.log(
     `[${index + 1}/${selected.length}] ${record.class.padEnd(16)} ${library.name} (${((record.timings.total ?? 0) / 1000).toFixed(0)} s) ${record.reason.slice(0, 90)}`,
@@ -883,11 +941,10 @@ const comparison = compareTo && compareResults(compareTo.results, results);
 const comparisonLabels = compareTo && labelsFor(compareTo.meta, meta);
 const summary = writeOutputs(meta, results, comparison, comparisonLabels);
 mergeCompanion(comparison, comparisonLabels);
-if (!flag("keep-store") && (complete || stoppedFor === null))
-  for (const path of ownStore ? [store, keeper] : [keeper])
-    rmSync(path, { recursive: true, force: true });
+if (ownStore && !keepStore && (complete || stoppedFor === null))
+  rmSync(store, { recursive: true, force: true });
 console.log(
-  `\n${results.length}/${selected.length} libraries in ${(seconds / 60).toFixed(1)} min; store ${meta.disk.storeMiB} MiB (largest after a prune ${meta.disk.peakStoreMiB} MiB), largest consumer ${meta.disk.largestConsumerMiB} MiB, ${freeGiB(work).toFixed(1)} GiB free`,
+  `\n${results.length}/${selected.length} libraries in ${(seconds / 60).toFixed(1)} min; store ${meta.disk.storeMiB} MiB (largest after a prune ${meta.disk.peakStoreMiB} MiB), largest consumer ${meta.disk.largestConsumerMiB} MiB, ${freeScanGiB().toFixed(1)} GiB free`,
 );
 for (const [name, count] of Object.entries(summary.counts))
   console.log(`  ${name.padEnd(17)} ${count}`);

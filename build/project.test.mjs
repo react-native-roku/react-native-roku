@@ -9,6 +9,7 @@ import { generatedChannel } from "./testing/generatedChannel.mjs";
 import {
   readRokuConfig,
   rokuConfigWarnings,
+  rokuSdkPipeline,
   doctorRokuProject,
   generateSdkEntry,
   prepareRokuProject,
@@ -21,6 +22,35 @@ function temporaryRoot(t, prefix) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
+test("SDK-loaded dependencies receive the frontend build profile without a process global", async () => {
+  const { build } = await import("esbuild");
+  const { runInNewContext } = await import("node:vm");
+  const contents = `
+    globalThis.values = [process.env.NODE_ENV, process.env.MISSING_KEY, __DEV__,
+      typeof process, ((process) => process.env.NODE_ENV)({ env: { NODE_ENV: "local" } })];
+  `;
+  for (const profile of ["production", "development"]) {
+    const pipeline = rokuSdkPipeline(undefined, {}, profile);
+    for (const stage of [pipeline.build, pipeline.startDev]) {
+      const { plugin } = stage.plugins.find(
+        ({ plugin }) => plugin.name === "react-native-roku:script-scope",
+      );
+      const result = await build({
+        stdin: { contents },
+        bundle: true,
+        format: "iife",
+        platform: "neutral",
+        write: false,
+        plugins: [plugin],
+      });
+      const values = runInNewContext(result.outputFiles[0].text + "\nvalues");
+      assert.deepEqual(
+        [...values],
+        [profile, undefined, profile === "development", "undefined", "local"],
+      );
+    }
+  }
+});
 test("channel policy compiles selected fallback codes into its production SDK program", async (t) => {
   const root = temporaryRoot(t, "roku-fallback-policy-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");
@@ -337,7 +367,7 @@ test("both build paths write the same manifest entries, including the configured
       /^import \{ rokuSdkPipeline \} from "react-native-roku\/build\/project";$/m,
     );
     const body =
-      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(undefined, \{"experiments":\[\],"perfTrace":false\}\) \} satisfies RokuConfig;\n$/.exec(
+      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(undefined, \{"experiments":\[\],"perfTrace":false\}, "production"\) \} satisfies RokuConfig;\n$/.exec(
         source,
       )?.[1];
     assert.ok(body, source);

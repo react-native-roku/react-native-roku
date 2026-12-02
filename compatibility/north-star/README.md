@@ -5,6 +5,41 @@
 - `REPORT.md`: the latest build and device results and the gaps they show.
 - `player-roku-history.json`: dated counts of Roku-only code in Player.
 
+## Release scoreboard
+
+```sh
+pnpm north-star:metric --player=../player --commit=HEAD --runtime=<runtime-commit>
+```
+
+Repeat `--commit` to compare Player revisions. The count reads Git trees, so
+the current checkout and untracked files do not affect it. It includes tracked
+`.roku.*` files, the physical lines of each `roku.config.json` and literal
+`Platform.OS === "roku"` lines found by `git grep` in JS and TS. A suffix file is
+counted once. Vendored files are excluded, and the number of config `modules`
+overrides is reported separately. This is a line inventory, including tests and
+configuration. The dated history below uses its earlier definition.
+
+Host and TV totals use the same pinned app catalog. Host evidence can include
+named storage fixtures, and JSON output also reports how many apps pass from
+fresh storage. TV passes require one receipt for the pinned source and ZIP
+with every registered journey passed. The JSON retains the outer device queue
+verdict, which can include restoration. An app counts once per column.
+Omit `--runtime` for a historical view across runtime revisions. Use `--json`
+to retain the per-app source, runtime and receipt references. Repeat
+`--host=FILE` and `--device=DIR|FILE` to supply the host rollups and device
+journals, queues and reports for a release. Without explicit paths the tool
+reads the Dec 1 host rollup and the workspace's test-later and burn device
+records, including request-specific registrations beside their journals.
+Launch snapshot requests use their sealed registration and the lab report
+referenced by the recomputed device chunk.
+
+The host rollup's `apps` rows carry `app`, `commit`, `framework` (the runtime
+commit), `built`, the ZIP `sha256`, and the source check `sourceAfter` with
+`head` and Git status lines in `modified`. `render`, `journeys`, and optional
+named `scenarios` retain the actual north-star host outcomes.
+
+## Dated Player history
+
 Counting Player's Roku-only code (`node scripts/player-roku-metric.mjs --player=DIR`,
 or `pnpm north-star:player -- --player=DIR`). Only files git tracks count, and nothing
 under `vendor/`. A file counts once:

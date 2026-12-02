@@ -18,6 +18,7 @@ const { appModules } = require("./appModules.mjs");
 const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
 const {
+  installedVersionManifest,
   installedVideoEntry,
   preferredEntryFile,
   preferredConditions,
@@ -100,6 +101,8 @@ exports.withRoku = function withRoku(
           if (privateAdapter) return { type: "sourceFile", filePath: privateAdapter };
           if (name.startsWith("react-native/") || name.startsWith("@roku-sdk/"))
             throw Error(`Unadapted native import in Roku frontend: ${name}`);
+          const manifest = installedVersionManifest(name, dirname(context.originModulePath));
+          if (manifest) return { type: "sourceFile", filePath: manifest };
           const adapted = adaptedPackageOf(name);
           if (adapted) throw Error(adaptedSubpathMessage(name, adapted, context.originModulePath));
           const leaf =

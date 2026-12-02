@@ -2,6 +2,18 @@
   "schema": "react-native-roku-compatibility/v1",
   "qualification": "Type surface is an inventory, not blanket behavioral certification; only named contracts have host evidence.",
   "contracts": {
+    "react-native-community-slider-subset": {
+      "tests": ["src/react-native/slider.test.ts"],
+      "scope": "A focused range control enters adjustment on Select, accepts axis-appropriate remote keys, exits on Select, Back or blur, and reports its range and current value."
+    },
+    "react-native-permissions-subset": {
+      "tests": ["src/services/reactNativePermissions.test.ts"],
+      "scope": "Unavailable phone permissions and notifications report their unavailable status; mobile picker and settings calls warn and resolve. Location accuracy rejects."
+    },
+    "react-native-clipboard-subset": {
+      "tests": ["src/services/clipboard.test.ts"],
+      "scope": "App-local text clipboard with import-compatible imperative methods, removable listeners and a subscribed React hook."
+    },
     "core-ui-composed-fixture": {
       "tests": [
         "build/core-ui-fixture.test.mjs",
@@ -113,7 +125,7 @@
     },
     "react-native-svg-subset": {
       "tests": ["src/vector/svg.test.ts", "src/vector/svgPath.test.ts"],
-      "scope": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification."
+      "scope": "Bounded geometry and packaged raster variants, including open SVG strokes with butt caps for QR modules; transforms, masks and device graphics require separate qualification."
     },
     "react-native-reanimated-subset": {
       "tests": [
@@ -121,7 +133,7 @@
         "src/animation/easing.test.ts",
         "src/animation/reanimatedLibraries.test.ts"
       ],
-      "scope": "JavaScript-host animation subset; no native UI worklet thread. withSpring, withDecay (clamp stops at the bound; no rubber band), useAnimatedReaction, useAnimatedProps, useAnimatedScrollHandler, interpolateColor and Extrapolation cover what moti, the carousel, bottom sheet and keyboard controller import."
+      "scope": "JavaScript-host animation subset. withSpring, withDecay, useAnimatedReaction, useAnimatedProps, useAnimatedScrollHandler, interpolateColor and Extrapolation cover common library imports. Both useScrollOffset names observe the same mounted ScrollView offsets and follow a replaced ref."
     },
     "react-native-worklets-subset": {
       "tests": ["src/animation/animation.test.ts", "src/animation/reanimatedLibraries.test.ts"],
@@ -376,7 +388,7 @@
     },
     "react-native-video-subset": {
       "tests": ["src/media/reactNativeVideo.test.ts", "src/media/SceneGraphVideo.test.ts"],
-      "scope": "Implemented adapter subset over the SceneGraph Video node; device playback through the adapter is recorded separately."
+      "scope": "The adapter uses SceneGraph Video for v6 playback, synchronous source retirement, downloaded ranges and presented-frame observations. Device playback is recorded separately."
     },
     "react-native-community-netinfo-subset": {
       "tests": ["src/services/netInfo.test.ts"],
@@ -427,7 +439,11 @@
     },
     "expo-font-subset": {
       "tests": ["src/services/expoFont.test.ts"],
-      "scope": "Packaged fonts report as loaded; useFonts and loadAsync fail with the roku.config.json change for a font the build did not package; unload resolves; renderToImageAsync rejects."
+      "scope": "Packaged fonts report as loaded. useFonts and loadAsync warn when a requested font is missing and render through the default face. Unload keeps packaged fonts."
+    },
+    "expo-font-image": {
+      "tests": ["src/services/expoFont.test.ts", "src/services/fontImages.test.ts"],
+      "scope": "The SDK host renders text from packaged fonts to PNG with measured dimensions, color and authored line spacing. Custom hosts without the font image port reject."
     },
     "expo-splash-screen-subset": {
       "tests": ["src/application/launchComplete.test.ts", "src/scene/SdkHost.test.ts"],
@@ -489,12 +505,32 @@
       "scope": "Draws an empty view of the given size; never ready, so onReady, onChangeState and onError do not fire; getters answer 0, false and empty; getYoutubeMeta asks the oEmbed endpoint."
     },
     "shopify-react-native-skia-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
-      "scope": "Canvas draws an empty view; drawing components draw nothing; loading hooks answer null; Skia factory answers with inert objects; geometry helpers are real."
+      "tests": ["src/interop/noRokuEquivalent.test.ts", "src/interop/skiaMatrix.test.ts"],
+      "scope": "Canvas clips filled circles and rectangles to the view and reports dimensions. Colors, native rounding, nested shared-value transforms and the row-major matrix helpers are host-tested. Unsupported effects and snapshots warn once."
     },
     "react-native-share-subset": {
       "tests": ["src/interop/noRokuEquivalent.test.ts"],
       "scope": "open rejects with User did not share (or resolves dismissed with failOnCancel false); shareSingle and isPackageInstalled answer not shared and not installed; sheet components draw nothing."
+    },
+    "react-native-sound-subset": {
+      "tests": ["src/media/reactNativeSound.test.ts"],
+      "scope": "Each Sound uses a Roku audio resource. Loading and playback completion come from decoder observations, and releasing the sound retires it."
+    },
+    "react-native-keyboard-controller-views": {
+      "tests": ["src/react-native/keyboardController.test.ts"],
+      "scope": "The provider renders its children. The avoiding view preserves layout and the aware scroll view delegates regular scrolling and refs without an in-app keyboard inset."
+    },
+    "react-native-masked-view-png": {
+      "tests": ["src/react-native/maskedView.test.ts"],
+      "scope": "A full-view packaged PNG stretches to the measured mask rectangle and gates drawing until the bitmap dimensions are observed. Other mask elements or hardware without OpenGL retain the children."
+    },
+    "react-native-encrypted-storage-contract": {
+      "tests": ["src/services/libraryCredentials.test.ts"],
+      "scope": "String writes, reads, removal and clear use the private encrypted namespace. The Promise and legacy callback entry points return only after the same operation settles."
+    },
+    "lottie-animated-image": {
+      "tests": ["src/interop/lottie.test.ts"],
+      "scope": "Original JSON and URI sources, temporary-file cleanup, native play and pause, actual decoder readiness and completion, and a once-only development warning on unavailable hosts."
     },
     "react-native-pager-view-subset": {
       "tests": ["src/react-native/pagerView.test.ts"],
@@ -531,7 +567,7 @@
     },
     "react-native-nitro-modules-subset": {
       "tests": ["src/interop/nitroModules.test.ts"],
-      "scope": "createHybridObject gives a stand-in for a native Nitro object, with one development warning; a method called on it does nothing, except on objects that do cryptography or hold secrets, which throw C32_NITRO_UNAVAILABLE; getHostComponent draws its children."
+      "scope": "QuickCrypto Hash, Hmac and Utils implement incremental SHA-1 and SHA-256 digests and HMACs, digest copies and byte encodings. Other objects warn once and do nothing, except cryptography and secret-holding operations, which throw C32_NITRO_UNAVAILABLE. getHostComponent draws its children."
     },
     "react-native-svg-css-subset": {
       "tests": ["src/vector/svgCss.test.ts"],
@@ -547,6 +583,16 @@
       "source": "src/services/amplitudeNative.ts",
       "supported": "Amplitude's JavaScript client gets observed Roku device and network metadata.",
       "limitations": "There are no mobile native session remnants, advertising identifiers or native autocapture."
+    },
+    "@datadog/mobile-react-native": {
+      "source": "src/services/datadogProvider.ts",
+      "supported": "DatadogProvider renders application children without initializing the mobile SDK.",
+      "limitations": "Datadog native telemetry is unavailable. The provider warns in development and does not invoke onInitialization."
+    },
+    "mixpanel-react-native": {
+      "source": "src/react-native/nativeModuleStubs.ts",
+      "supported": "Mixpanel selects its upstream JavaScript SDK for event tracking and storage.",
+      "limitations": "Mixpanel's native SDK and native-only autocapture features are unavailable."
     },
     "@sentry/react-native": {
       "source": "src/services/sentryCrash.ts",
@@ -575,8 +621,8 @@
     },
     "expo-file-system": {
       "source": "src/services/expoFileAccess.ts",
-      "supported": "The Roku file task reads package files and reads and writes cache and temporary files asynchronously.",
-      "limitations": "A persistent documents directory and arbitrary device paths are unavailable."
+      "supported": "The Roku file task reads package files and reads and writes cache and temporary files asynchronously. Expo File.downloadFileAsync streams HTTP downloads directly to those volumes.",
+      "limitations": "A persistent documents directory and arbitrary device paths are unavailable. Modern downloads support explicit file destinations or directory filenames taken from the URL. Downloads use the 30-second file-request deadline. Progress and resumable tasks are unavailable."
     },
     "expo-updates": {
       "source": "src/services/expoUpdatesNative.ts",
@@ -588,18 +634,219 @@
       "supported": "The Roku package entry reads catalog and purchase receipts from a guarded ChannelStore fake server.",
       "limitations": "Live purchases are unavailable."
     },
+    "react-native-encrypted-storage": {
+      "source": "src/services/libraryCredentials.ts",
+      "supported": "RNEncryptedStorage gets, sets, removes and clears strings in its own encrypted Roku registry document.",
+      "limitations": "Uses the channel's device-encrypted storage and its registry capacity. Requires a host that provides a credential store."
+    },
+    "react-native-fs": {
+      "source": "src/services/reactNativeFs.ts",
+      "supported": "RNFSManager reads and hashes files in native byte windows, downloads HTTP and HTTPS files with byte progress in the foreground, and lists, inspects, writes, appends, copies, moves and deletes files in cache and temporary storage.",
+      "limitations": "Persistent documents, positional writes, background transfers, uploads, download begin and custom timeouts, file timestamps, Unix mode and mobile file protection are unavailable."
+    },
+    "react-native-keychain": {
+      "source": "src/services/libraryCredentials.ts",
+      "supported": "RNKeychainManager stores and retrieves generic and internet credentials in separate encrypted Roku registry documents.",
+      "limitations": "Mobile authentication requirements, shared web credentials, cloud sync and platform-specific keychain protections are unavailable."
+    },
     "react-native-purchases": {
       "source": "src/services/purchasesModule.ts",
       "supported": "RNPurchases maps the guarded ChannelStore test catalog and receipts to offerings and entitlements.",
       "limitations": "Live billing and RevenueCat account synchronization are unavailable."
     },
+    "react-native-quick-crypto": {
+      "source": "src/interop/quickCryptoNitro.ts",
+      "supported": "The Nitro Hash, Hmac and Utils objects compute incremental SHA-1 and SHA-256 digests and HMACs and handle QuickCrypto's text and byte encodings.",
+      "limitations": "Other algorithms, ciphers, native timing-safe comparison and OpenSSL version queries are unavailable."
+    },
     "react-native-track-player": {
       "source": "src/media/trackPlayerModule.ts",
       "supported": "TrackPlayerModule plays and advances a queue using Roku audio observations.",
       "limitations": "Background playback services and lock-screen controls are unavailable."
+    },
+    "react-native-vector-icons": {
+      "source": "src/services/fontImages.ts",
+      "supported": "Packaged icon fonts render as text or produce asynchronous native PNG images through RNVectorIcons.",
+      "limitations": "Synchronous extraction and loading fonts outside the package are unavailable. Returned images remain valid within a bounded channel cache."
     }
   },
   "modules": {
+    "@react-native-community/slider": {
+      "adapter": "react-native-roku/slider",
+      "source": "src/react-native/slider.ts",
+      "version": "5.2.2",
+      "limitations": "Select puts the slider in adjustment mode. Directional input moves by step until Select, Back or loss of focus. Tap-to-seek, separate track images and custom step marks are unavailable.",
+      "contracts": ["react-native-community-slider-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "react-native-permissions": {
+      "adapter": "react-native-roku/permissions",
+      "source": "src/services/reactNativePermissions.ts",
+      "version": "5.7.0",
+      "limitations": "The channel has no mobile runtime permissions or user settings screen. Permissions and notifications report unavailable, and location accuracy rejects.",
+      "contracts": ["react-native-permissions-subset"],
+      "device": "pending",
+      "exports": {
+        "canScheduleExactAlarms": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "canUseFullScreenIntent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "check": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "checkLocationAccuracy": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "checkMultiple": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "checkNotifications": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "default": {
+          "members": [
+            "PERMISSIONS",
+            "RESULTS",
+            "canScheduleExactAlarms",
+            "canUseFullScreenIntent",
+            "check",
+            "checkLocationAccuracy",
+            "checkMultiple",
+            "checkNotifications",
+            "openContactPicker",
+            "openPhotoPicker",
+            "openSettings",
+            "request",
+            "requestLocationAccuracy",
+            "requestMultiple",
+            "requestNotifications"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "openContactPicker": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "openPhotoPicker": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "openSettings": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "PERMISSIONS": {
+          "members": ["ANDROID", "IOS", "WINDOWS"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "request": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "requestLocationAccuracy": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "requestMultiple": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "requestNotifications": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "RESULTS": {
+          "members": ["BLOCKED", "DENIED", "GRANTED", "LIMITED", "UNAVAILABLE"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        }
+      }
+    },
+    "@react-native-clipboard/clipboard": {
+      "adapter": "react-native-roku/clipboard",
+      "source": "src/services/clipboard.ts",
+      "version": "1.17.1",
+      "limitations": "Text stays in this JavaScript runtime. There is no operating-system or image clipboard and iOS text pattern detection is unavailable.",
+      "contracts": ["react-native-clipboard-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [
+            "addListener",
+            "getImage",
+            "getImageJPG",
+            "getImagePNG",
+            "getString",
+            "getStrings",
+            "hasImage",
+            "hasNumber",
+            "hasString",
+            "hasURL",
+            "hasWebURL",
+            "removeAllListeners",
+            "setImage",
+            "setString",
+            "setStrings"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useClipboard": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        }
+      }
+    },
     "react-native": {
       "adapter": "react-native-roku/react-native",
       "source": "src/react-native/index.ts",
@@ -1552,7 +1799,11 @@
             "AmplitudeReactNative",
             "AmplitudeReactNativeConnectivity",
             "AnalyticsReactNative",
+            "RNEncryptedStorage",
+            "RNFSManager",
+            "RNKeychainManager",
             "RNPurchases",
+            "RNVectorIcons",
             "RokuCapabilities",
             "Sovran",
             "TrackPlayerModule"
@@ -5739,6 +5990,12 @@
           "openProps": false,
           "status": "partial"
         },
+        "useAnimatedGestureHandler": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "useAnimatedKeyboard": {
           "members": [],
           "props": [],
@@ -5801,6 +6058,18 @@
           "status": "partial"
         },
         "useReducedMotion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useScrollOffset": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useScrollViewOffset": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -7424,8 +7693,8 @@
       "adapter": "react-native-roku/expo-font",
       "source": "src/services/expoFont.ts",
       "version": "57.0.1",
-      "limitations": "Bounded adapter contract: fonts are packaged at build time from roku.config.json \"fonts\"; useFonts and loadAsync say once in development when a family was not packaged, still succeed, and do not read the font files; unloading keeps them; renderToImageAsync rejects.",
-      "contracts": ["expo-font-subset"],
+      "limitations": "Fonts are packaged at build time. A missing family warns once and renders in the default face. Unloading keeps packaged fonts. Text PNGs require the SDK font image port and use its bounded channel bitmap cache.",
+      "contracts": ["expo-font-subset", "expo-font-image"],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7466,7 +7735,7 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "partial"
         },
         "unloadAllAsync": {
           "members": [],
@@ -7755,6 +8024,22 @@
         }
       }
     },
+    "react-native-encrypted-storage": {
+      "adapter": "react-native-roku/encrypted-storage",
+      "source": "src/services/reactNativeEncryptedStorage.ts",
+      "version": "4.0.3",
+      "limitations": "Uses the channel's device-encrypted storage and its registry capacity. Requires a host that provides a credential store.",
+      "contracts": ["react-native-encrypted-storage-contract"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": ["clear", "getItem", "removeItem", "setItem"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        }
+      }
+    },
     "expo-secure-store": {
       "adapter": "react-native-roku/secure-store",
       "source": "src/services/secureStore.ts",
@@ -7908,11 +8193,38 @@
         }
       }
     },
+    "react-native-sound": {
+      "adapter": "react-native-roku/sound",
+      "source": "src/media/reactNativeSound.ts",
+      "version": "0.13.0",
+      "limitations": "The Roku decoder supports packaged WAV and compatible packaged or HTTP audio. Playback state and position come from observed decoder fields. System volume, pan, pitch and variable speed are unavailable.",
+      "contracts": ["react-native-sound-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [
+            "CACHES",
+            "DOCUMENT",
+            "LIBRARY",
+            "MAIN_BUNDLE",
+            "enable",
+            "enableInSilenceMode",
+            "setActive",
+            "setCategory",
+            "setMode",
+            "setSpeakerPhone"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
     "react-native-video": {
       "adapter": "react-native-roku/video",
       "source": "src/media/reactNativeVideo.ts",
       "version": "6.20.0",
-      "limitations": "Bounded adapter contract: Roku letterboxes video, plays at normal speed, and this adapter shows no built-in controls, subtitles or DRM.",
+      "limitations": "Bounded adapter contract: Roku letterboxes video and plays at normal speed. Explicit embedded caption selection uses the Video node and the Roku caption settings. Native controls, side-loaded subtitles and DRM are unavailable.",
       "contracts": ["react-native-video-subset"],
       "device": "pending",
       "exports": {
@@ -7930,6 +8242,12 @@
         },
         "ResizeMode": {
           "members": ["CONTAIN", "COVER", "NONE", "STRETCH"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "resolveRokuVideoFormat": {
+          "members": [],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -7955,6 +8273,9 @@
         "Video": {
           "members": [],
           "props": [
+            "accessibilityLabel",
+            "accessibilityRole",
+            "accessible",
             "allowsExternalPlayback",
             "automaticallyWaitsToMinimizeStalling",
             "bufferConfig",
@@ -7988,6 +8309,7 @@
             "onFullscreenPlayerWillDismiss",
             "onFullscreenPlayerWillPresent",
             "onIdle",
+            "onLayout",
             "onLoad",
             "onLoadStart",
             "onPictureInPictureStatusChanged",
@@ -7995,6 +8317,10 @@
             "onPlaybackStateChanged",
             "onProgress",
             "onReadyForDisplay",
+            "onRokuBufferingProgress",
+            "onRokuLoad",
+            "onRokuProgress",
+            "onRokuVideoObservation",
             "onSeek",
             "onTextTracks",
             "onTimedMetadata",
@@ -8004,6 +8330,7 @@
             "pictureInPicture",
             "playInBackground",
             "playWhenInactive",
+            "pointerEvents",
             "poster",
             "posterResizeMode",
             "preventsDisplaySleepDuringVideoPlayback",
@@ -8117,6 +8444,22 @@
           "status": "partial"
         },
         "useNetInfoInstance": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "@react-native-masked-view/masked-view": {
+      "adapter": "react-native-roku/masked-view",
+      "source": "src/react-native/maskedView.ts",
+      "version": "0.3.2",
+      "limitations": "Accepts an absolute-fill opaque View, with rounded corners on a bitmap-capable Roku host. OpenGL also accepts a stretched absolute-fill packaged PNG. Arbitrary subtrees and translucent View masks preserve children without masking.",
+      "contracts": ["react-native-masked-view-png"],
+      "device": "pending",
+      "exports": {
+        "default": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -12215,7 +12558,7 @@
       "adapter": "react-native-roku/skia",
       "source": "src/interop/skia.ts",
       "version": "2.14.0",
-      "limitations": "Roku has no Skia canvas: nothing is drawn.",
+      "limitations": "Basic filled circles and rectangles use Roku views and native rounding. GPU effects, loading, snapshots and other drawing nodes are unavailable.",
       "contracts": ["shopify-react-native-skia-subset"],
       "device": "pending",
       "exports": {
@@ -12337,7 +12680,6 @@
           "members": [],
           "props": [
             "children",
-            "key",
             "nativeID",
             "onLayout",
             "onSize",
@@ -12348,7 +12690,7 @@
             "testID"
           ],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "center": {
           "members": [],
@@ -12358,9 +12700,9 @@
         },
         "Circle": {
           "members": [],
-          "props": ["children"],
+          "props": ["c", "children", "color", "cx", "cy", "opacity", "origin", "r", "transform"],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "clamp": {
           "members": [],
@@ -12424,9 +12766,9 @@
         },
         "Fill": {
           "members": [],
-          "props": ["children"],
+          "props": ["children", "color", "opacity", "origin", "transform"],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "FillType": {
           "members": ["EvenOdd", "InverseEvenOdd", "InverseWinding", "Winding"],
@@ -12466,9 +12808,9 @@
         },
         "Group": {
           "members": [],
-          "props": ["children"],
+          "props": ["children", "color", "opacity", "origin", "transform"],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "HAS_REANIMATED_3": {
           "members": ["valueOf"],
@@ -12578,6 +12920,12 @@
           "openProps": false,
           "status": "unsupported"
         },
+        "Matrix4": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "MipmapMode": {
           "members": ["Linear", "Nearest", "None"],
           "props": [],
@@ -12595,6 +12943,12 @@
           "props": ["children"],
           "openProps": true,
           "status": "unsupported"
+        },
+        "multiply4": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
         },
         "neg": {
           "members": [],
@@ -12692,6 +13046,12 @@
           "openProps": true,
           "status": "unsupported"
         },
+        "polar2Canvas": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "RadialGradient": {
           "members": [],
           "props": ["children"],
@@ -12719,9 +13079,20 @@
         },
         "Rect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children",
+            "color",
+            "height",
+            "opacity",
+            "origin",
+            "rect",
+            "transform",
+            "width",
+            "x",
+            "y"
+          ],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "RoundedRect": {
           "members": [],
@@ -12742,6 +13113,12 @@
           "status": "unsupported"
         },
         "saturate": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "scale": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -12909,6 +13286,12 @@
           "openProps": false,
           "status": "supported"
         },
+        "translate": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "Turbulence": {
           "members": [],
           "props": ["children"],
@@ -12937,7 +13320,7 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "partial"
         },
         "useCanvasSize": {
           "members": [],
@@ -13095,6 +13478,182 @@
           "props": [],
           "openProps": false,
           "status": "supported"
+        }
+      }
+    },
+    "react-native-keyboard-controller": {
+      "adapter": "react-native-roku/keyboard-controller",
+      "source": "src/react-native/keyboardController.ts",
+      "version": "1.24.0",
+      "limitations": "The system text-entry dialog keeps the application viewport unchanged. This adapter covers the provider, avoiding view and aware scroll view. Phone keyboard inset animation, keyboard hooks and native controller commands are unavailable.",
+      "contracts": ["react-native-keyboard-controller-views"],
+      "device": "pending",
+      "exports": {
+        "KeyboardAvoidingView": {
+          "members": [],
+          "props": [
+            "accessibilityElementsHidden",
+            "accessibilityHint",
+            "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
+            "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
+            "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
+            "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
+            "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "behavior",
+            "children",
+            "className",
+            "contentContainerStyle",
+            "enabled",
+            "focusable",
+            "importantForAccessibility",
+            "key",
+            "keyboardVerticalOffset",
+            "nativeID",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "pointerEvents",
+            "ref",
+            "role",
+            "style",
+            "testID"
+          ],
+          "openProps": false,
+          "status": "partial"
+        },
+        "KeyboardAwareScrollView": {
+          "members": [],
+          "props": [
+            "ScrollViewComponent",
+            "accessibilityElementsHidden",
+            "accessibilityHint",
+            "accessibilityLabel",
+            "accessibilityLabelledBy",
+            "accessibilityLiveRegion",
+            "accessibilityRole",
+            "accessibilityState",
+            "accessibilityValue",
+            "accessibilityViewIsModal",
+            "accessible",
+            "aria-busy",
+            "aria-checked",
+            "aria-current",
+            "aria-describedby",
+            "aria-disabled",
+            "aria-expanded",
+            "aria-haspopup",
+            "aria-hidden",
+            "aria-invalid",
+            "aria-label",
+            "aria-labelledby",
+            "aria-level",
+            "aria-live",
+            "aria-modal",
+            "aria-orientation",
+            "aria-pressed",
+            "aria-roledescription",
+            "aria-selected",
+            "aria-valuemax",
+            "aria-valuemin",
+            "aria-valuenow",
+            "aria-valuetext",
+            "bottomOffset",
+            "children",
+            "className",
+            "contentContainerStyle",
+            "disableScrollOnKeyboardHide",
+            "enabled",
+            "extraKeyboardSpace",
+            "focusable",
+            "horizontal",
+            "importantForAccessibility",
+            "key",
+            "nativeID",
+            "nextFocusDown",
+            "nextFocusLeft",
+            "nextFocusRight",
+            "nextFocusUp",
+            "onBlur",
+            "onBlurCapture",
+            "onContentSizeChange",
+            "onFocus",
+            "onFocusCapture",
+            "onLayout",
+            "onScroll",
+            "pointerEvents",
+            "ref",
+            "refreshControl",
+            "role",
+            "scrollEnabled",
+            "scrollEventThrottle",
+            "showsHorizontalScrollIndicator",
+            "showsVerticalScrollIndicator",
+            "style",
+            "testID",
+            "tvFocusScrollPlan"
+          ],
+          "openProps": false,
+          "status": "partial"
+        },
+        "KeyboardProvider": {
+          "members": [],
+          "props": [
+            "children",
+            "enabled",
+            "navigationBarTranslucent",
+            "preload",
+            "preserveEdgeToEdge",
+            "statusBarTranslucent"
+          ],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "lottie-react-native": {
+      "adapter": "react-native-roku/lottie",
+      "source": "src/interop/lottie.ts",
+      "version": "7.5.1",
+      "limitations": "Roku AnimatedImage decodes small animations on supported hardware. Controlled progress, frame ranges, color filters and altered playback speed are unavailable.",
+      "contracts": ["lottie-animated-image"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     },
@@ -13987,7 +14546,7 @@
       "adapter": "react-native-roku/nitro-modules",
       "source": "src/interop/nitroModules.ts",
       "version": "0.37.2",
-      "limitations": "No Nitro runtime exists on Roku: hybrid objects are stand-ins whose methods do nothing, and those that do cryptography or hold secrets throw when called.",
+      "limitations": "Roku implements the QuickCrypto Hash, Hmac and Utils hybrid objects for SHA-1 and SHA-256, HMAC and byte conversion. Other hybrid objects are stand-ins. Cryptography and secret-holding operations without an implementation throw.",
       "contracts": ["react-native-nitro-modules-subset"],
       "device": "pending",
       "exports": {

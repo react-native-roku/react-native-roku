@@ -80,6 +80,43 @@ describe("imperative audio through the application root", () => {
     expect(audio()).toBeUndefined();
     expect(scene.listenerCount).toBe(0);
   });
+  it("publishes an Expo failed status on a native decoder error and clears it on replacement", async () => {
+    const { scene, settle, audio } = setup();
+    const expo = requireModule("ExpoAudio") as {
+      AudioPlayer: typeof import("../services/expoAudioPlayer").ExpoAudioPlayer;
+    };
+    const player = new expo.AudioPlayer("pkg:/songs/theme.mp3");
+    const observer = vi.fn();
+    player.addListener("playbackStatusUpdate", observer);
+    player.play();
+    await settle();
+    const node = audio();
+    scene.emit(node, "state", "buffering");
+    scene.emit(node, "errorCode", -3);
+    expect(observer).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        playbackState: "failed",
+        playing: false,
+        isBuffering: false,
+        isLoaded: false,
+        error: expect.any(String),
+      }),
+    );
+    scene.emit(node, "errorMsg", "unsupported decoder");
+    scene.emit(node, "state", "error");
+    expect(player.currentStatus.error).toBe("unsupported decoder");
+
+    player.replace("pkg:/songs/replacement.mp3");
+    await settle();
+    expect(scene.nodes.has(node.id)).toBe(false);
+    expect(player.currentStatus).toMatchObject({ playbackState: "none", isLoaded: false });
+    expect(player.currentStatus.error).toBeUndefined();
+    scene.emit(audio(), "state", "playing");
+    expect(observer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ playing: true, isLoaded: true, playbackState: "playing" }),
+    );
+  });
+
   it("waits for decoder readiness in AV.Sound and events carry the same numeric key received on load", async () => {
     const { scene, settle, audio } = setup();
     const av = requireModule("ExponentAV") as any;

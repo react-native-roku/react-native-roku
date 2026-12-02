@@ -143,6 +143,8 @@ export declare function prepareRokuProject(
   fonts: ReturnType<typeof import("./fontVariants.mjs").prepareRokuFontAssets>;
   imageAssets: Record<string, import("./assets.cjs").RokuImageAssetRecord>;
   soundAssets: Record<string, { source: string; type: "wav" }>;
+  audioAssets: Record<string, { source: string; type: "mp3" }>;
+  videoAssets: Record<string, { source: string; type: "mp4" }>;
   imageDirectory: string;
   refreshGraph?: import("./metroRefresh.mjs").RokuMetroRefreshGraph;
   native: { anchor: string; scene: string; entry: string; mainSource: string };
@@ -205,6 +207,7 @@ export { prepareRokuFontAssets } from "./fontVariants.mjs";
 export declare function rokuSdkPipeline(
   preBuild?: () => Promise<void>,
   performance?: Pick<RokuProjectConfig, "experiments" | "perfTrace" | "strictFallbackCodes">,
+  profile?: RokuBuildProfile,
 ): NonNullable<import("@roku-sdk/rsg-ts/roku-config").RokuConfig["pipeline"]>;
 export declare function createRokuSdkConfiguration(
   root: string,

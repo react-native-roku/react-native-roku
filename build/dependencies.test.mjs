@@ -97,6 +97,7 @@ test("build warnings use the React installed by each app and accept reviewed pat
     assert.equal(appReactWarning(root), null);
     set("19.3.0");
     assert.match(appReactWarning(root), /React 19\.3\.0.*react-reconciler 0\.33\.0.*~19\.2\.8/);
+    assert.equal(appReactWarning(root, true), null);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -713,6 +713,9 @@ export async function prepareRokuProject(
   const resources = images.writeSdkModule(resolve(generated, "imageAssets.ts"), usedImageSources, {
     includeSounds: true,
   });
+  const packageDirectory = resolve(outputDirectory, "pkg");
+  const audio = images.writeAudioAssets(packageDirectory, usedImageSources);
+  const videos = images.writeVideoAssets(packageDirectory, usedImageSources);
   write(
     resolve(generated, "application.d.mts"),
     'import type {RokuHostContext,MountedRokuApplication} from "react-native-roku/host";export declare function mountApplication(context:RokuHostContext):MountedRokuApplication;\n',
@@ -739,7 +742,7 @@ export async function prepareRokuProject(
       'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
       'import { rokuSdkPipeline } from "react-native-roku/build/project";',
       "",
-      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(runtimeBuildOptions(config))}) } satisfies RokuConfig;`,
+      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(runtimeBuildOptions(config))}, ${JSON.stringify(compilation.name)}) } satisfies RokuConfig;`,
       "",
     ].join("\n"),
   );
@@ -777,7 +780,7 @@ export async function prepareRokuProject(
       2,
     ) + "\n",
   );
-  const reactWarning = appReactWarning(root);
+  const reactWarning = appReactWarning(root, config.rendererReact);
   return {
     config,
     directory: outputDirectory,
@@ -787,6 +790,8 @@ export async function prepareRokuProject(
     fonts: preparedFonts,
     imageAssets: Object.fromEntries([...resources].filter(([, record]) => record.type !== "wav")),
     soundAssets: Object.fromEntries([...resources].filter(([, record]) => record.type === "wav")),
+    audioAssets: Object.fromEntries(audio),
+    videoAssets: Object.fromEntries(videos),
     imageDirectory,
     warnings: [
       ...(reactWarning ? [reactWarning] : []),
@@ -926,6 +931,7 @@ export async function buildRokuPreview(
   const resourceNames = [
     ...Object.keys(result.imageAssets),
     ...Object.keys(result.soundAssets),
+    ...Object.keys(result.videoAssets),
   ].sort();
   for (const name of resourceNames) {
     const target = resolve(outputDirectory, "assets", name);
@@ -1150,12 +1156,18 @@ function rokuMainSource(scene) {
 
 /** The Roku SDK pipeline a react-native-roku channel builds with: `rk build` and
  * `rk dev` emit the channel's JavaScript as a classic script (see `scriptScopePlugin`). */
-export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOptions()) {
+export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOptions(), profile) {
+  // The SDK also resolves dependencies from its own source graph, outside the
+  // frontend bundle. Give both stages the same compile-time environment.
+  const defines = {
+    ...(profile && rokuBuildProfile(profile).defines),
+    ...runtimeDefines(performance),
+  };
   // The SDK compiles every source file with Babel; unchanged files are answered from a
   // content-addressed cache (see sdkTransformCache.mjs) instead of being compiled again.
   const compilation = createSdkTransformCache();
   const plugins = () => [
-    { plugin: scriptScopePlugin(runtimeDefines(performance)), position: "first" },
+    { plugin: scriptScopePlugin(defines), position: "first" },
     { plugin: sdkToolchain.sharedSdkPackages(), position: "first" },
     { plugin: { ...compilation.plugin }, position: { before: "solid" } },
   ];

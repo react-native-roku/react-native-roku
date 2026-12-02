@@ -109,7 +109,11 @@ describe("TurboModuleRegistry", () => {
       "AmplitudeReactNative",
       "AmplitudeReactNativeConnectivity",
       "AnalyticsReactNative",
+      "RNEncryptedStorage",
+      "RNFSManager",
+      "RNKeychainManager",
       "RNPurchases",
+      "RNVectorIcons",
       "RokuCapabilities",
       "Sovran",
       "TrackPlayerModule",
@@ -118,6 +122,9 @@ describe("TurboModuleRegistry", () => {
     expect(NativeModules.RokuCapabilities).toBeUndefined();
     expect(warn).not.toHaveBeenCalled();
     expect(TurboModuleRegistry.getEnforcing("RokuCapabilities")).toBeTypeOf("object");
+    expect(TurboModuleRegistry.getEnforcing("RNVectorIcons")).toBe(
+      TurboModuleRegistry.get("RNVectorIcons"),
+    );
     const capabilities = { probe: async () => ({}) };
     const unbind = bindNativeEnvironment({
       viewport: { width: 1280, height: 720 },
@@ -134,6 +141,12 @@ describe("TurboModuleRegistry", () => {
 });
 
 describe("NativeModules", () => {
+  it("lets Mixpanel choose its JavaScript SDK when the native SDK is absent", () => {
+    const modules = NativeModules as Record<string, unknown>;
+    expect(modules.MixpanelReactNative).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("returns a stub for a module Roku lacks", () => {
     const stub = (NativeModules as Record<string, any>).RNFoo;
     expect(stub).toBeTypeOf("object");

@@ -1,0 +1,25 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "gallery-link-and-tabs-round-trip": {
+      "description": "Enter the original Breathe demo through the gallery, then switch tabs and return Home.",
+      "start": "🧘 Breathe Simple declarative example",
+      "steps": [
+        {
+          "wait": 2500,
+          "expect": "🧘 Breathe Simple declarative example",
+          "label": "cold-home-body"
+        },
+        { "key": "Select", "expect": "Home", "label": "open-breathe-from-gallery" },
+        { "wait": 700, "expect": "Home", "label": "breathe-first-phase" },
+        { "wait": 1400, "expect": "Home", "label": "breathe-second-phase" },
+        { "key": "Back", "expect": "Home", "label": "home-from-gallery" },
+        { "key": "Right", "expect": "Breathe", "label": "breathe-tab" },
+        { "key": "Select", "expect": "Breathe", "label": "breathe-from-tab" },
+        { "key": "Left", "expect": "Home", "label": "home-tab" },
+        { "key": "Select", "expect": "Home", "label": "home-from-tab" },
+        { "wait": 2500, "expect": "Home", "label": "returned-home-body" }
+      ]
+    }
+  }
+}

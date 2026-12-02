@@ -27,6 +27,7 @@ import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
 import { SdkTextRasterTransport } from "./SdkTextRasterTransport";
+import { createFontImages } from "../services/fontImages";
 import { createSdkDeviceServices } from "./SdkDeviceServices";
 import { createSdkWebTransport } from "./SdkWebTransport";
 import { createSecureTextSockets } from "./SdkSecureTextSocket";
@@ -61,6 +62,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     (names.TestChannelStore !== undefined && names.TestChannelStore !== "RNRTestChannelStore") ||
     (names.FileTask !== undefined && names.FileTask !== "RNRFileTask") ||
     (names.Audio !== undefined && names.Audio !== "RNRAudio") ||
+    (names.AnimatedImage !== undefined && names.AnimatedImage !== "RNRAnimatedImage") ||
     (names.FocusRouter !== undefined && names.FocusRouter !== "RNRFocusRouter")
   )
     throw Error("Native task registration differs from the react-native-roku contract");
@@ -261,8 +263,14 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         // A channel-local temporary directory needs a distinct owner, without depending
         // on the application's secure randomness capability.
         const rasterNamespace = `${Date.now().toString(36)}-${++rasterNamespaceSequence}`;
-        textRaster = new TextRasterCache(
-          new SdkTextRasterTransport(raster, options.fonts.assets, rasterNamespace),
+        const rasterTransport = new SdkTextRasterTransport(
+          raster,
+          options.fonts.assets,
+          rasterNamespace,
+        );
+        textRaster = new TextRasterCache(rasterTransport);
+        const fontImages = createFontImages(text, (specs, name) =>
+          rasterTransport.draw(specs, name),
         );
         startupMark("mount-start");
         application = options.mount({
@@ -275,6 +283,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             files,
             testChannelStore,
             nativeCapabilities: deviceFacts,
+            fontImages,
             textEntry,
           },
           webTransport: createSdkWebTransport(),
@@ -284,6 +293,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           platformVersion: osVersion ? `${osVersion.major}.${osVersion.minor}` : undefined,
           describeDevice: () => describeRokuDevice(device, channelClientId),
           graphics: {
+            animatedImage: names.AnimatedImage !== undefined,
             effects: Number(osVersion?.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
             composedMasks: device?.graphicsPlatform === "opengl",
             cornerMasks: device?.graphicsPlatform === "opengl" ? options.cornerMasks : undefined,

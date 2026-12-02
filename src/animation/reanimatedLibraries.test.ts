@@ -1,10 +1,13 @@
 import { createElement, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
+import { State } from "../react-native/gestureHandler";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
+import type { ScrollViewHandle } from "../react-native/scrollView";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { AnimationClock } from "./clock";
+import Animated, { type AnimatedRef } from "./reanimated";
 import {
   Extrapolate,
   Extrapolation,
@@ -24,12 +27,16 @@ import {
   makeMutable,
   runOnUI,
   scrollTo,
+  useAnimatedGestureHandler,
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedScrollHandler,
+  useAnimatedRef,
   useDerivedValue,
   useEvent,
   useReducedMotion,
+  useScrollOffset,
+  useScrollViewOffset,
   useSharedValue,
   withDecay,
   withSpring,
@@ -174,6 +181,66 @@ describe("hooks and helpers libraries import", () => {
     await root.whenCommitted();
     return { scene, root };
   }
+  it("observes native scroll offsets and reattaches the legacy hook to a replacement ref", async () => {
+    expect(useScrollViewOffset).toBeTypeOf("function");
+    expect(useScrollViewOffset).toBe(useScrollOffset);
+    const offset = makeMutable(-1);
+    const contentSize = vi.fn();
+    const scrollEvents = vi.fn();
+    let ref: AnimatedRef<ScrollViewHandle> | undefined;
+    function App({ horizontal }: { horizontal: boolean }) {
+      const scrollRef = useAnimatedRef<ScrollViewHandle>();
+      ref = scrollRef;
+      const observed = useScrollViewOffset(scrollRef, offset);
+      expect(observed).toBe(offset);
+      return createElement(
+        View,
+        null,
+        createElement(
+          Animated.ScrollView,
+          {
+            key: String(horizontal),
+            ref: scrollRef,
+            horizontal,
+            style: { width: 100, height: 100 },
+            showsHorizontalScrollIndicator: false,
+            showsVerticalScrollIndicator: false,
+            onContentSizeChange: contentSize,
+            onScroll: scrollEvents,
+          },
+          createElement(View, {
+            style: horizontal ? { width: 300, height: 100 } : { width: 100, height: 300 },
+          }),
+        ),
+      );
+    }
+    const { root } = await mount(createElement(App, { horizontal: false }));
+    root.flush();
+    await root.whenCommitted();
+    expect(contentSize).toHaveBeenLastCalledWith(100, 300);
+    expect(offset.value).toBe(0);
+    expect(ref?.current?.scrollTo).toBeTypeOf("function");
+    ref!.current!.scrollTo({ y: 40, animated: false });
+    await root.whenCommitted();
+    root.flush();
+    await root.whenCommitted();
+    expect(scrollEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        nativeEvent: expect.objectContaining({ contentOffset: { x: 0, y: 40 } }),
+      }),
+    );
+    expect(offset.value).toBe(40);
+    root.render(createElement(App, { horizontal: true }));
+    await root.whenCommitted();
+    root.flush();
+    await root.whenCommitted();
+    expect(contentSize).toHaveBeenLastCalledWith(300, 100);
+    expect(offset.value).toBe(0);
+    scrollTo(ref!, 27, 0, false);
+    await root.whenCommitted();
+    expect(offset.value).toBe(27);
+    root.unmount();
+  });
   it("useAnimatedReaction runs on mount with null, then when the prepared result changes", async () => {
     const source = makeMutable(1),
       other = makeMutable(0),
@@ -450,4 +517,50 @@ it("contains fire-and-forget worklet failures while preserving call order", asyn
   expect(next.mock.calls).toEqual([["first"], ["second"]]);
   expect(warnings.count("C32_WORKLET_TASK")).toBe(1);
   await expect(runOnUIAsync(reject)).rejects.toThrow("scheduled function rejected");
+});
+
+it("keeps legacy gesture callbacks and their shared context across a render", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+  const events: unknown[] = [];
+  type Pan = { state: number; oldState: number; translationX: number };
+  let handler: ((event: Pan | { nativeEvent: Pan }) => void) | undefined;
+  function App({ label }: { label: string }) {
+    handler = useAnimatedGestureHandler<Pan, { origin?: number }>({
+      onStart: (event, context) => {
+        context.origin = event.translationX;
+      },
+      onActive: (event, context) =>
+        events.push([label, "active", event.translationX, context.origin]),
+      onEnd: (_event, context) => events.push([label, "end", context.origin]),
+      onCancel: () => events.push(["cancel"]),
+      onFail: () => events.push(["fail"]),
+      onFinish: (_event, _context, interrupted) => events.push(["finish", interrupted]),
+    });
+    return createElement(View);
+  }
+  try {
+    root.render(createElement(App, { label: "initial" }));
+    await root.whenCommitted();
+    const emit = handler!;
+    emit({ nativeEvent: { oldState: 0, state: State.BEGAN, translationX: 3 } });
+    root.render(createElement(App, { label: "updated" }));
+    await root.whenCommitted();
+    expect(handler).toBe(emit);
+    emit({ oldState: State.BEGAN, state: State.ACTIVE, translationX: 14 });
+    emit({ oldState: State.ACTIVE, state: State.END, translationX: 17 });
+    emit({ oldState: State.BEGAN, state: State.FAILED, translationX: 0 });
+    emit({ oldState: State.ACTIVE, state: State.CANCELLED, translationX: 0 });
+    expect(events).toEqual([
+      ["updated", "active", 14, 3],
+      ["updated", "end", 3],
+      ["finish", false],
+      ["fail"],
+      ["finish", true],
+      ["cancel"],
+      ["finish", true],
+    ]);
+  } finally {
+    root.unmount();
+  }
 });

@@ -1,7 +1,14 @@
 import { nativeDeviceServices } from "../react-native/environment";
 import { decodeBase64, encodeBase64 } from "./base64";
 import { encodeUtf8, decodeUtf8 } from "./utf8";
-import { type FileDetails, type FileRequest, filePath } from "./deviceFiles";
+import {
+  type FileDetails,
+  type FileRequest,
+  fileDownloadRequest,
+  fileDownloadURL,
+  filePath,
+  tryFileRange,
+} from "./deviceFiles";
 import { UnavailabilityError } from "./expoModuleClasses";
 
 function request(packet: FileRequest) {
@@ -11,6 +18,33 @@ function request(packet: FileRequest) {
 }
 type Encoding = { encoding?: string };
 type Write = Encoding & { append?: boolean };
+
+export interface FileDownloadOptions {
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly idempotent?: boolean;
+}
+
+export async function downloadFile(
+  uri: string,
+  target: string,
+  directory: boolean,
+  options: FileDownloadOptions = {},
+): Promise<string> {
+  const url = fileDownloadURL(uri);
+  const filename = url.pathname.split("/").at(-1);
+  if (directory && !filename) throw new Error("The download URL has no filename");
+  const packet = fileDownloadRequest(
+    url,
+    directory ? fileURI(target, filename) : target,
+    nativeDeviceServices().randomUUID(),
+    {
+      headers: options.headers,
+      overwrite: options.idempotent === true,
+    },
+  );
+  await request(packet);
+  return packet.uri;
+}
 
 export function fileURI(...parts: unknown[]) {
   return filePath(
@@ -92,6 +126,15 @@ export const legacyFiles = {
     uri: string,
     options: Encoding & { length?: number; position?: number } = {},
   ) {
+    if (options.encoding === "base64" && options.length !== undefined) {
+      const range = await tryFileRange(
+        nativeDeviceServices().files,
+        uri,
+        options.position ?? 0,
+        options.length,
+      );
+      if (range !== undefined) return range;
+    }
     const encoded = await read(uri);
     if (
       options.encoding === "base64" &&

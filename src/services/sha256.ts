@@ -1,3 +1,5 @@
+import { ShaDigest } from "./shaDigest";
+
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -9,57 +11,57 @@ const K = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
+const rotr = (value: number, bits: number) => (value >>> bits) | (value << (32 - bits));
+
+function compress(h: Uint32Array, w: Uint32Array): void {
+  for (let index = 16; index < 64; index++) {
+    const a = w[index - 15],
+      b = w[index - 2];
+    const s0 = rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3);
+    const s1 = rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10);
+    w[index] = (w[index - 16] + s0 + w[index - 7] + s1) | 0;
+  }
+  let [a, b, c, d, e, f, g, i] = h;
+  for (let index = 0; index < 64; index++) {
+    const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+    const choose = (e & f) ^ (~e & g);
+    const t1 = (i + s1 + choose + K[index] + w[index]) | 0;
+    const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+    const majority = (a & b) ^ (a & c) ^ (b & c);
+    const t2 = (s0 + majority) | 0;
+    i = g;
+    g = f;
+    f = e;
+    e = (d + t1) | 0;
+    d = c;
+    c = b;
+    b = a;
+    a = (t1 + t2) | 0;
+  }
+  h[0] += a;
+  h[1] += b;
+  h[2] += c;
+  h[3] += d;
+  h[4] += e;
+  h[5] += f;
+  h[6] += g;
+  h[7] += i;
+}
+
+export function createSha256(): ShaDigest {
+  return new ShaDigest(
+    [
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+      0x5be0cd19,
+    ],
+    64,
+    compress,
+  );
+}
+
 /** SHA-256 of `data`, for `expo-crypto`'s digest functions (PKCE challenges, request signatures). */
 export function sha256(data: Uint8Array): Uint8Array {
-  const length = data.length;
-  const padded = new Uint8Array((((length + 8) >> 6) << 6) + 64);
-  padded.set(data);
-  padded[length] = 0x80;
-  const view = new DataView(padded.buffer);
-  view.setUint32(padded.length - 8, Math.floor((length * 8) / 0x100000000));
-  view.setUint32(padded.length - 4, (length * 8) >>> 0);
-  const h = new Uint32Array([
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
-  ]);
-  const w = new Uint32Array(64);
-  const rotr = (value: number, bits: number) => (value >>> bits) | (value << (32 - bits));
-  for (let offset = 0; offset < padded.length; offset += 64) {
-    for (let index = 0; index < 16; index++) w[index] = view.getUint32(offset + index * 4);
-    for (let index = 16; index < 64; index++) {
-      const a = w[index - 15],
-        b = w[index - 2];
-      const s0 = rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3);
-      const s1 = rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10);
-      w[index] = (w[index - 16] + s0 + w[index - 7] + s1) | 0;
-    }
-    let [a, b, c, d, e, f, g, i] = h;
-    for (let index = 0; index < 64; index++) {
-      const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-      const choose = (e & f) ^ (~e & g);
-      const t1 = (i + s1 + choose + K[index] + w[index]) | 0;
-      const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-      const majority = (a & b) ^ (a & c) ^ (b & c);
-      const t2 = (s0 + majority) | 0;
-      i = g;
-      g = f;
-      f = e;
-      e = (d + t1) | 0;
-      d = c;
-      c = b;
-      b = a;
-      a = (t1 + t2) | 0;
-    }
-    h[0] += a;
-    h[1] += b;
-    h[2] += c;
-    h[3] += d;
-    h[4] += e;
-    h[5] += f;
-    h[6] += g;
-    h[7] += i;
-  }
-  const out = new Uint8Array(32);
-  const outView = new DataView(out.buffer);
-  for (let index = 0; index < 8; index++) outView.setUint32(index * 4, h[index]);
-  return out;
+  const digest = createSha256();
+  digest.update(data);
+  return new Uint8Array(digest.finish());
 }

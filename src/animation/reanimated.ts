@@ -11,7 +11,8 @@ import {
 import { View, Text } from "../react-native/primitives";
 import { Image } from "../react-native/image";
 import { FlatList } from "../react-native/flatList";
-import { ScrollView } from "../react-native/scrollView";
+import { State } from "../react-native/gestureHandler";
+import { observeScrollOffset, ScrollView } from "../react-native/scrollView";
 import { styleComponent } from "../react-native/styleInterop";
 import { createDerivedMapper } from "./derivedValue";
 import { degraded } from "../host/degrade";
@@ -415,6 +416,51 @@ export function useHandler(
 ): { context: object; doDependenciesDiffer: boolean; useWeb: boolean } {
   return useMemo(() => ({ context: {}, doDependenciesDiffer: false, useWeb: true }), []);
 }
+type GestureStateEvent = { state: number; oldState: number };
+type GesturePayload<T> = T extends { nativeEvent: infer Payload } ? Payload : T;
+type GestureCallbacks<Event, Context> = {
+  onStart?: (event: Event, context: Context) => void;
+  onActive?: (event: Event, context: Context) => void;
+  onEnd?: (event: Event, context: Context) => void;
+  onFail?: (event: Event, context: Context) => void;
+  onCancel?: (event: Event, context: Context) => void;
+  onFinish?: (event: Event, context: Context, interrupted: boolean) => void;
+};
+
+/** Reanimated 2/3 event contract. Roku does not synthesize touch gestures from remote input. */
+export function useAnimatedGestureHandler<
+  T extends GestureStateEvent | { nativeEvent: GestureStateEvent } = GestureStateEvent,
+  Context extends Record<string, unknown> = Record<string, unknown>,
+>(
+  handlers: GestureCallbacks<GesturePayload<T>, Context>,
+  dependencies?: readonly unknown[],
+): EventHandler<GesturePayload<T>> {
+  degraded(
+    "C06_TOUCH_GESTURE",
+    "Legacy gesture handlers receive supplied gesture events. A Roku remote does not generate touch gestures.",
+  );
+  const { context, doDependenciesDiffer } = useHandler(handlers, dependencies);
+  return useEvent(
+    (event: GesturePayload<T>) => {
+      if (!event || typeof event !== "object" || !("state" in event) || !("oldState" in event))
+        return;
+      const { state, oldState } = event;
+      const values = context as Context;
+      if (state === State.BEGAN) handlers.onStart?.(event, values);
+      else if (state === State.ACTIVE) handlers.onActive?.(event, values);
+      else {
+        if (state === State.END && oldState === State.ACTIVE) handlers.onEnd?.(event, values);
+        if (state === State.FAILED && oldState === State.BEGAN) handlers.onFail?.(event, values);
+        if (state === State.CANCELLED && oldState === State.ACTIVE)
+          handlers.onCancel?.(event, values);
+        if (oldState === State.BEGAN || oldState === State.ACTIVE)
+          handlers.onFinish?.(event, values, state === State.CANCELLED || state === State.FAILED);
+      }
+    },
+    ["onGestureHandlerStateChange", "onGestureHandlerEvent"],
+    doDependenciesDiffer,
+  );
+}
 export type FrameInfo = {
   timestamp: number;
   timeSincePreviousFrame: number | null;
@@ -580,16 +626,57 @@ export interface AnimatedRef<T> {
   (value?: T | null): T | null;
   current: T | null;
 }
+const refObservers = new WeakMap<object, Set<(target: unknown) => void>>();
 export function useAnimatedRef<T>(): AnimatedRef<T> {
   return useMemo(() => {
+    const observers = new Set<(target: unknown) => void>();
     const callback = ((value?: T | null) => {
-      if (value !== undefined) callback.current = value;
+      if (value !== undefined && value !== callback.current) {
+        callback.current = value;
+        for (const observe of observers) observe(value);
+      }
       return callback.current;
     }) as AnimatedRef<T>;
     callback.current = null;
+    refObservers.set(callback, observers);
     return callback;
   }, []);
 }
+
+/** Follow the mounted ScrollView, including when React replaces the ref target. */
+export function useScrollOffset<T>(
+  ref: AnimatedRef<T> | null,
+  providedOffset?: SharedValue<number>,
+): SharedValue<number> {
+  const localOffset = useSharedValue(0);
+  const offset = providedOffset ?? localOffset;
+  useLayoutEffect(() => {
+    if (!ref) return;
+    let release: (() => void) | undefined;
+    const connect = (target: unknown) => {
+      release?.();
+      release = observeScrollOffset(target, (value) => {
+        offset.value = value;
+      });
+      if (target && !release)
+        degraded(
+          "C06_COMMAND",
+          "useScrollOffset requires a mounted Roku ScrollView.",
+          "C06_COMMAND:useScrollOffset",
+        );
+    };
+    const observers = refObservers.get(ref);
+    observers?.add(connect);
+    connect(ref.current);
+    return () => {
+      observers?.delete(connect);
+      release?.();
+    };
+  }, [ref, offset]);
+  return offset;
+}
+/** @deprecated Use useScrollOffset. */
+export const useScrollViewOffset = useScrollOffset;
 /** What Reanimated's `useEvent` handler carries for a library that registers it with a native view (react-native-keyboard-controller). Roku sends such a view no native events, so registering does nothing. */
 export interface WorkletEventHandler {
   registerForEvents(viewTag: number, fallbackEventName?: string): void;

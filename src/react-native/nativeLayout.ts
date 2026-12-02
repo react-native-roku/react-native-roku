@@ -83,6 +83,8 @@ export interface NativeDecorationLayout {
   readonly onRasterSource?: (uri: string) => void;
   /** Dimensions of the generated clipping bitmap submitted to a native MaskGroup. */
   readonly onMaskBitmap?: (width: number, height: number) => void;
+  /** Packaged bitmap scaled to the bounds of the view. */
+  readonly fillBitmapMask?: boolean;
   /** Rounded clip corner drawn with a per-corner mask, 0 to 3 clockwise from top left. */
   readonly corner?: number;
   /** Style supplying corner radii. */

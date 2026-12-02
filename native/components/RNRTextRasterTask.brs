@@ -12,7 +12,7 @@ sub runRaster()
     namespacePattern = CreateObject("roRegex", "^[a-zA-Z0-9-]{1,80}$", "")
     if namespacePattern = invalid then return
     if not namespacePattern.isMatch(namespace) then return
-    m.assetName = CreateObject("roRegex", "^text-[0-9]+\.png$", "")
+    m.assetName = CreateObject("roRegex", "^(text|icon)-[0-9]+\.png$", "")
     if m.assetName = invalid then return
     m.directory = "tmp:/react-native-roku-text-" + namespace
     m.fs = CreateObject("roFileSystem")
@@ -318,7 +318,7 @@ function writeTextAsset(request as object) as object
     return { uri: path }
 end function
 
-' Only files written by this transport (text-N.png in its own directory) can be
+' Only files written by this transport in its own directory can be
 ' removed. Removing a file that is already gone succeeds.
 function deleteTextAsset(request as object) as object
     prefix = m.directory + "/"

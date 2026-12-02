@@ -72,6 +72,22 @@ export function installCommand(app, root = defaultAppsRoot()) {
   const { tool, version, args } = app.install;
   if (tool === "npm")
     return { command: "npm", args: [...args], env: { npm_config_ignore_scripts: "true" } };
+  if (tool === "yarn" && /^1\./.test(version))
+    return {
+      command: "corepack",
+      args: [
+        `yarn@${version}`,
+        ...args,
+        "--frozen-lockfile",
+        "--ignore-scripts",
+        "--non-interactive",
+      ],
+      env: {
+        COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
+        COREPACK_ENABLE_AUTO_PIN: "0",
+        YARN_IGNORE_SCRIPTS: "true",
+      },
+    };
   if (tool === "yarn")
     return {
       command: "corepack",

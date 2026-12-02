@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 /**
  * How a Roku build chooses a package's entry file. It follows React Native and
@@ -133,6 +134,21 @@ export function findPackage(name, directory) {
   }
 }
 
+const versionManifests = new Set([
+  "expo/package.json",
+  "expo-router/package.json",
+  "@shopify/react-native-skia/package.json",
+]);
+
+/** These published manifests expose installed versions without loading mobile code. */
+export function installedVersionManifest(specifier, fromDirectory) {
+  if (!versionManifests.has(specifier)) return;
+  try {
+    const file = createRequire(resolve(fromDirectory, "package.json")).resolve(specifier);
+    if (basename(file) === "package.json") return file;
+  } catch {}
+}
+
 /**
  * The file a bare import takes when its package lists both `react-native` and
  * `browser` in `exports`, or undefined when the bundler's own lookup is right
@@ -216,8 +232,23 @@ export function browserRemap(specifier, importerDirectory) {
 
 /** An installed Roku v6 video package opts an app into the same component for both import names. */
 export function installedVideoEntry(root) {
-  const found = findPackage("react-native-video-roku", root);
-  if (found?.manifest.name !== "react-native-video-roku") return undefined;
+  const name = "react-native-video-roku";
+  const found = findPackage(name, root);
+  if (found?.manifest.name !== name) return undefined;
+  // A parent installation can be either a workspace hoist or an unrelated checkout.
+  // A project must name the fork to opt into replacing its canonical video import.
+  if (found.directory !== resolve(root, "node_modules", name)) {
+    const manifestPath = resolve(root, "package.json");
+    if (!existsSync(manifestPath)) return undefined;
+    const project = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const sections = [
+      "dependencies",
+      "optionalDependencies",
+      "peerDependencies",
+      "devDependencies",
+    ];
+    if (!sections.some((section) => Object.hasOwn(project[section] ?? {}, name))) return undefined;
+  }
   const entry = found.manifest.roku;
   if (typeof entry !== "string" || !entry || isAbsolute(entry)) return undefined;
   const path = resolve(found.directory, entry);

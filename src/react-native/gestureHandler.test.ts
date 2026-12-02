@@ -84,6 +84,35 @@ it("renders the children of the root view, the handlers and the detector", async
   }
 });
 
+it.each([
+  { style: undefined, expectedHeight: 600 },
+  { style: { height: 120 }, expectedHeight: 120 },
+])(
+  "lays out a scroll viewport under the root view ($expectedHeight)",
+  async ({ style, expectedHeight }) => {
+    const view = await mount(
+      createElement(
+        GestureHandlerRootView,
+        { style },
+        createElement(
+          View,
+          { style: { flex: 1 } },
+          createElement(
+            ScrollView,
+            { nativeID: "viewport" },
+            createElement(View, { style: { height: 900 } }, label("Gallery")),
+          ),
+        ),
+      ),
+    );
+    try {
+      expect(view.node("viewport")?.fields.clippingRect).toEqual([0, 0, 800, expectedHeight]);
+    } finally {
+      view.dispose();
+    }
+  },
+);
+
 it("wraps a root component so it still fills the screen", async () => {
   const Wrapped = gestureHandlerRootHOC(({ title }: { title: string }) =>
     createElement(View, { nativeID: "inner" }, label(title)),

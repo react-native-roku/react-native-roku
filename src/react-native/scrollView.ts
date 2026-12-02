@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { makeMutable } from "../animation/sharedValue";
+import { makeMutable, type MutableValue } from "../animation/sharedValue";
 import { ScrollViewLayer, View, type NativeElementProps } from "./primitives";
 import { useNativeHost, type TVFocusScrollTarget } from "./nativeHostContext";
 import { clampScroll, focusScrollBounds, type FocusScrollProps } from "./focusScrollGeometry";
@@ -85,6 +85,21 @@ export interface ScrollViewHandle extends NativeViewHandle {
   getScrollResponder(): ScrollViewHandle;
   getScrollableNode(): number | null;
   flashScrollIndicators(): void;
+}
+const scrollOffsets = new WeakMap<object, { x: MutableValue<number>; y: MutableValue<number> }>();
+
+/** Watch the offsets the scroll owner already publishes, independent of app event callbacks. */
+export function observeScrollOffset(target: unknown, listener: (offset: number) => void) {
+  const offsets = target && typeof target === "object" ? scrollOffsets.get(target) : undefined;
+  if (!offsets) return undefined;
+  const update = () => listener(offsets.x.get() || offsets.y.get());
+  const releaseX = offsets.x.subscribe(update);
+  const releaseY = offsets.y.subscribe(update);
+  update();
+  return () => {
+    releaseX();
+    releaseY();
+  };
 }
 const geometry = (event: unknown) =>
   (
@@ -299,6 +314,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           host.runSync(flash);
         },
       });
+      scrollOffsets.set(handle, { x, y });
       return handle;
     }, [host]);
     useLayoutEffect(() => {

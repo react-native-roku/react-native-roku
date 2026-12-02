@@ -140,7 +140,11 @@ export function nativeNodeFields(
   if (style.overflow === "hidden") fields.clippingRect = [0, 0, rect.width, rect.height];
   const transformed = styleTransformFields(style, rect);
   if (transformed) Object.assign(fields, transformed);
-  if (["rectangle", "poster", "label", "multiStyleLabel", "video"].includes(node.type)) {
+  if (
+    ["rectangle", "poster", "label", "multiStyleLabel", "video", "RNRAnimatedImage"].includes(
+      node.type,
+    )
+  ) {
     if (rect.width <= 0 || rect.height <= 0) fields.visible = false;
     fields.width = rect.width;
     fields.height = rect.height;

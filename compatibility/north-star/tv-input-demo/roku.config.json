@@ -1,0 +1,6 @@
+{
+  "name": "TVInputDemo",
+  "displayName": "React Native TV Input Demo",
+  "entry": "App.tsx",
+  "labFocus": "native"
+}
