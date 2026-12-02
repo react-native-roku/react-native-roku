@@ -1,5 +1,6 @@
 import { createElement as h, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
@@ -131,14 +132,19 @@ it("keeps rendering after a deferred observation and when the root retires befor
   }
 });
 
-it("still renders the updates made before a handler throws, and rethrows to the caller", async () => {
+const warnings = developmentWarnings();
+
+it("still renders subsequent observations after a focus callback throws", async () => {
   vi.useFakeTimers();
   const f = await mount({ throwOnFocus: true });
   try {
     f.observe(1);
     await vi.advanceTimersByTimeAsync(0);
     expect(f.log.at(-1)).toBe("render:1:2");
-    expect(() => f.observe(2)).toThrow("handler failed");
+    f.observe(2);
+    expect(f.log.at(-1)).toBe("focus:2:saw-1");
+    expect(f.errors).toEqual([]);
+    expect(warnings.count("C07_FOCUS_CALLBACK")).toBe(1);
     await vi.advanceTimersByTimeAsync(0);
     f.observe(0);
     await vi.advanceTimersByTimeAsync(0);
