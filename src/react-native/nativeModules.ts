@@ -12,9 +12,17 @@ import { unknownNativeComponent } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
 import { nativeModuleStub } from "./nativeModuleStubs";
 type Listener = (...values: unknown[]) => void;
+const emitterListeners = new WeakMap<EventEmitter, Map<string, Set<Listener>>>();
+
+function dispatchEvent(listeners: Set<Listener> | undefined, invoke: (listener: Listener) => void) {
+  for (const listener of [...(listeners ?? [])]) invoke(listener);
+}
 /** JavaScript event delivery; native capabilities still require an explicit installed port. */
 export class EventEmitter {
   private readonly listeners = new Map<string, Set<Listener>>();
+  constructor() {
+    emitterListeners.set(this, this.listeners);
+  }
   addListener(name: string, listener: Listener) {
     const entries = this.listeners.get(name) ?? new Set();
     entries.add(listener);
@@ -30,10 +38,7 @@ export class EventEmitter {
     };
   }
   emit(name: string, ...values: unknown[]): void {
-    this.dispatch(name, (listener) => listener(...values));
-  }
-  protected dispatch(name: string, invoke: (listener: Listener) => void): void {
-    for (const listener of [...(this.listeners.get(name) ?? [])]) invoke(listener);
+    dispatchEvent(this.listeners.get(name), (listener) => listener(...values));
   }
   removeAllListeners(name?: string): void {
     if (name == null) this.listeners.clear();
@@ -43,17 +48,11 @@ export class EventEmitter {
     return this.listeners.get(name)?.size ?? 0;
   }
 }
-class DeviceEvents extends EventEmitter {
-  emitFromHost(name: string, invoke: (listener: Listener) => void): void {
-    this.dispatch(name, invoke);
-  }
-}
-const deviceEvents = new DeviceEvents();
-export const DeviceEventEmitter: EventEmitter = deviceEvents;
+export const DeviceEventEmitter = new EventEmitter();
 
 /** Native adapters can own their subscription error policy without changing JS emit(). */
 export function emitDeviceEventFromHost(name: string, invoke: (listener: Listener) => void): void {
-  deviceEvents.emitFromHost(name, invoke);
+  dispatchEvent(emitterListeners.get(DeviceEventEmitter)?.get(name), invoke);
 }
 export class NativeEventEmitter {
   constructor(
