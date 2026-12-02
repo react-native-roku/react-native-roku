@@ -1,5 +1,4 @@
 import type { NativeRemoteEvent, NativeRemoteKey } from "../react-native/NativeInput";
-import type { RecordedSceneNode } from "./RecordingSceneGraph";
 
 /** The subset of a DOM event target that the preview controls use. */
 export interface PreviewEventTarget {
@@ -93,7 +92,10 @@ export function bindPreviewRemote(options: PreviewRemoteOptions): PreviewRemote 
   };
 }
 
-type PreviewNode = Pick<RecordedSceneNode, "type" | "fields">;
+interface PreviewNode {
+  readonly type: string;
+  readonly fields: Readonly<Record<string, unknown>>;
+}
 export interface PreviewScene {
   readonly nodes: ReadonlyMap<unknown, PreviewNode>;
   readonly focusRequests: readonly string[];

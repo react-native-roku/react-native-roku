@@ -1,4 +1,6 @@
 import { expect, it, vi } from "vitest";
+import type { NativeRemoteEvent } from "../react-native/NativeInput";
+import type { CanvasSceneGraph } from "./CanvasSceneGraph";
 import {
   bindPreviewRemote,
   injectPreviewVideoSample,
@@ -33,7 +35,7 @@ const key = (value: string, extra: Partial<PreviewKeyboardEvent> = {}) => {
 
 it("maps browser keys to remote phases and repeats", () => {
   const keys = new Target(),
-    app = { remote: vi.fn(() => true) };
+    app = { remote: vi.fn((_event: NativeRemoteEvent) => true) };
   const remote = bindPreviewRemote({ app, keys });
   const down = key("ArrowDown");
   keys.fire("keydown", down.event);
@@ -65,7 +67,7 @@ it("maps browser keys to remote phases and repeats", () => {
 
 it("leaves Enter and Space to page controls and text entry to the browser", () => {
   const keys = new Target(),
-    app = { remote: vi.fn(() => true) };
+    app = { remote: vi.fn((_event: NativeRemoteEvent) => true) };
   let open = false;
   const remote = bindPreviewRemote({
     app,
@@ -90,7 +92,7 @@ it("leaves Enter and Space to page controls and text entry to the browser", () =
 it("sends a full press from an on-screen button and removes every listener on dispose", () => {
   const keys = new Target(),
     button = new Target(),
-    app = { remote: vi.fn(() => true) },
+    app = { remote: vi.fn((_event: NativeRemoteEvent) => true) },
     after = vi.fn();
   const remote = bindPreviewRemote({
     app,
@@ -217,4 +219,9 @@ it("injects a developer-chosen video sample only when a video is mounted", () =>
   ]);
   expect(emitted[1][2]).toBe("paused");
   expect(emitted[3][2]).toEqual({ epoch: 0, video: 12, audio: 12 });
+});
+
+it("accepts the canvas scene graph as its scene", () => {
+  const accepts = (_scene: PreviewScene) => {};
+  void (() => accepts(null as unknown as CanvasSceneGraph));
 });
