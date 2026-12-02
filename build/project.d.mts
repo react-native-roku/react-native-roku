@@ -214,4 +214,5 @@ export declare function rokuSdkPipeline(
 export declare function createRokuSdkConfiguration(
   root: string,
   preBuild: () => Promise<void>,
+  profile?: RokuBuildProfile,
 ): import("@roku-sdk/rsg-ts/roku-config").RokuConfig;

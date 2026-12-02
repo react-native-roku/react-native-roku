@@ -22,33 +22,49 @@ function temporaryRoot(t, prefix) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
-test("SDK-loaded dependencies receive the frontend build profile without a process global", async () => {
+test("SDK-loaded dependencies receive the channel build profile without a process global", async (t) => {
   const { build } = await import("esbuild");
   const { runInNewContext } = await import("node:vm");
   const contents = `
     globalThis.values = [process.env.NODE_ENV, process.env.MISSING_KEY, __DEV__,
       typeof process, ((process) => process.env.NODE_ENV)({ env: { NODE_ENV: "local" } })];
   `;
-  for (const profile of ["production", "development"]) {
-    const pipeline = rokuSdkPipeline(undefined, {}, profile);
-    for (const stage of [pipeline.build, pipeline.startDev]) {
-      const { plugin } = stage.plugins.find(
-        ({ plugin }) => plugin.name === "react-native-roku:script-scope",
-      );
-      const result = await build({
-        stdin: { contents },
-        bundle: true,
-        format: "iife",
-        platform: "neutral",
-        write: false,
-        plugins: [plugin],
-      });
-      const values = runInNewContext(result.outputFiles[0].text + "\nvalues");
-      assert.deepEqual(
-        [...values],
-        [profile, undefined, profile === "development", "undefined", "local"],
-      );
-    }
+  const root = temporaryRoot(t, "roku-sdk-profile-");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({ name: "App", entry: "App.tsx" }),
+  );
+  const explicit = rokuSdkPipeline(undefined, {}, "production");
+  const defaultCustom = createRokuSdkConfiguration(root, async () => {}).pipeline;
+  const developmentCustom = createRokuSdkConfiguration(
+    root,
+    async () => {},
+    "development",
+  ).pipeline;
+  for (const [stage, profile] of [
+    [explicit.build, "production"],
+    [explicit.startDev, "production"],
+    [defaultCustom.build, "production"],
+    [defaultCustom.startDev, "development"],
+    [developmentCustom.build, "development"],
+  ]) {
+    const { plugin } = stage.plugins.find(
+      ({ plugin }) => plugin.name === "react-native-roku:script-scope",
+    );
+    const result = await build({
+      stdin: { contents },
+      bundle: true,
+      format: "iife",
+      platform: "neutral",
+      write: false,
+      plugins: [plugin],
+    });
+    const values = runInNewContext(result.outputFiles[0].text + "\nvalues");
+    assert.deepEqual(
+      [...values],
+      [profile, undefined, profile === "development", "undefined", "local"],
+    );
   }
 });
 test("channel policy compiles selected fallback codes into its production SDK program", async (t) => {

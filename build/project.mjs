@@ -1162,15 +1162,17 @@ function rokuMainSource(scene) {
 export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOptions(), profile) {
   // The SDK also resolves dependencies from its own source graph, outside the
   // frontend bundle. Give both stages the same compile-time environment.
-  const defines = {
-    ...(profile && rokuBuildProfile(profile).defines),
-    ...runtimeDefines(performance),
-  };
   // The SDK compiles every source file with Babel; unchanged files are answered from a
   // content-addressed cache (see sdkTransformCache.mjs) instead of being compiled again.
   const compilation = createSdkTransformCache();
-  const plugins = () => [
-    { plugin: scriptScopePlugin(defines), position: "first" },
+  const plugins = (defaultProfile) => [
+    {
+      plugin: scriptScopePlugin({
+        ...rokuBuildProfile(profile ?? defaultProfile).defines,
+        ...runtimeDefines(performance),
+      }),
+      position: "first",
+    },
     { plugin: sdkToolchain.sharedSdkPackages(), position: "first" },
     { plugin: { ...compilation.plugin }, position: { before: "solid" } },
   ];
@@ -1181,17 +1183,17 @@ export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOp
         observe(context);
         await preBuild?.(context);
       },
-      plugins: plugins(),
+      plugins: plugins("production"),
     },
-    startDev: { preBuild: observe, plugins: plugins() },
+    startDev: { preBuild: observe, plugins: plugins("development") },
   };
 }
-export function createRokuSdkConfiguration(root, preBuild) {
+export function createRokuSdkConfiguration(root, preBuild, profile) {
   const config = readRokuConfig(root);
   const { outDir, app } = rokuSdkAppConfiguration(config);
   return {
     outDir,
-    pipeline: rokuSdkPipeline(preBuild, config),
+    pipeline: rokuSdkPipeline(preBuild, config, profile),
     app: { ...app, logger: { baseLogLevel: "INFO", currentLogLevel: "INFO" } },
   };
 }
