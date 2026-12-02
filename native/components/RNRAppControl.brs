@@ -28,9 +28,17 @@ sub onTextEntryRequest(event as object)
     payload = event.getData()
     if payload = "" then return
     m.top.textEntryRequest = ""
-    request = ParseJson(payload)
-    if type(request) <> "roAssociativeArray" then return
-    if request.version <> 2 then return
+    ' JS limits the text to 4096 UTF-16 units and the title to 256. Even when
+    ' every unit is escaped, a valid JSON wire packet is smaller than 32 KiB.
+    request = invalid
+    if Len(payload) <= 32768 then request = ParseJson(payload)
+    if not validTextEntryPacket(request)
+        if m.warnedTextEntryPacket <> true
+            m.warnedTextEntryPacket = true
+            print "react-native-roku: ignored a malformed native text entry request"
+        end if
+        return
+    end if
     if request.revision = invalid then request.revision = 0
     if request.update = true
         if m.textEntryDialog <> invalid
@@ -80,6 +88,33 @@ sub onTextEntryRequest(event as object)
     end if
     openTextEntryDialog(request)
 end sub
+
+function validTextEntryPacket(request as dynamic) as boolean
+    if type(request) <> "roAssociativeArray" then return false
+    if not isTextEntryInteger(request.version) or request.version <> 2 then return false
+    if not isTextEntryInteger(request.id) or request.id < 1 then return false
+    if request.revision <> invalid
+        if not isTextEntryInteger(request.revision) or request.revision < 0 then return false
+    end if
+    if request.close <> invalid and GetInterface(request.close, "ifBoolean") = invalid then return false
+    if request.update <> invalid and GetInterface(request.update, "ifBoolean") = invalid then return false
+    if request.close = true then return request.update <> true
+    if GetInterface(request.text, "ifString") = invalid or Len(request.text) > 4096 then return false
+    if request.update = true then return true
+    if GetInterface(request.title, "ifString") = invalid or Len(request.title) > 256 then return false
+    if GetInterface(request.domain, "ifString") = invalid then return false
+    domain = request.domain
+    if domain <> "generic" and domain <> "numeric" and domain <> "email" and domain <> "password" then return false
+    if GetInterface(request.secure, "ifBoolean") = invalid then return false
+    if not isTextEntryInteger(request.maxLength) or request.maxLength < 1 or request.maxLength > 4096 then return false
+    if request.observeChanges <> invalid and GetInterface(request.observeChanges, "ifBoolean") = invalid then return false
+    if request.observeSelection <> invalid and GetInterface(request.observeSelection, "ifBoolean") = invalid then return false
+    return true
+end function
+
+function isTextEntryInteger(value as dynamic) as boolean
+    return GetInterface(value, "ifInt") <> invalid or GetInterface(value, "ifLongInt") <> invalid
+end function
 
 sub openTextEntryDialog(request as object)
     scene = m.top.getScene()

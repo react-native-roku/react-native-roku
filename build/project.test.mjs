@@ -710,6 +710,37 @@ test("the text raster draws runs and their shadows in their colours and writes t
     assert.equal(Number(literal[1]), native);
 });
 
+test("the generated keyboard validates wire packets before updating or closing a dialog", (t) => {
+  const source = generatedChannel(t).get("components/RNRAppControl.brs");
+  assert.match(
+    source,
+    /if Len\(payload\) <= 32768 then request = ParseJson\(payload\)\s+if not validTextEntryPacket\(request\)\s+if m\.warnedTextEntryPacket <> true[\s\S]+return\s+end if[\s\S]+if request\.update = true/,
+  );
+  const validation = /function validTextEntryPacket[\s\S]+?end function/.exec(source)?.[0];
+  assert.ok(validation);
+  assert.match(
+    validation,
+    /if not isTextEntryInteger\(request\.id\) or request\.id < 1 then return false/,
+  );
+  assert.match(
+    validation,
+    /if not isTextEntryInteger\(request\.revision\) or request\.revision < 0 then return false/,
+  );
+  assert.match(validation, /if request\.close = true then return request\.update <> true/);
+  assert.match(
+    validation,
+    /GetInterface\(request\.text, "ifString"\) = invalid or Len\(request\.text\) > 4096 then return false\s+if request\.update = true then return true/,
+  );
+  assert.match(
+    validation,
+    /GetInterface\(request\.secure, "ifBoolean"\) = invalid then return false/,
+  );
+  assert.match(
+    validation,
+    /if not isTextEntryInteger\(request\.maxLength\) or request\.maxLength < 1 or request\.maxLength > 4096 then return false/,
+  );
+});
+
 test("configuration errors name the file, the field and the offending value", (t) => {
   const root = temporaryRoot(t, "roku-config-messages-");
   const file = resolve(root, "roku.config.json");
