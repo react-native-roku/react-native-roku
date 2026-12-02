@@ -23,6 +23,12 @@ function mediaTimeObservation(field: string, value: unknown): unknown {
   return value;
 }
 
+// React Native layout and Canvas angles increase clockwise. SceneGraph’s
+// native rotation increases counterclockwise in the same screen coordinates.
+function reverseRotation(value: unknown): unknown {
+  return typeof value === "number" && value !== 0 ? -value : value;
+}
+
 // Fields the native Audio component (native/components/RNRAudio.xml) owns in
 // place of the SDK Audio fields, so it can hold a seek until playback can take it.
 const AUDIO_COMPONENT_FIELDS = new Map([
@@ -136,7 +142,9 @@ export class SdkSceneGraph implements SceneGraphPort {
     // was, so a style that stops setting one of these restores SceneGraph's default.
     const nativeValue = value === null ? (clearedDefaults.get(property) ?? null) : value;
     const nativeNode = this.native(node),
-      converted = this.convert(nativeValue) as TmValue;
+      converted = this.convert(
+        property === "rotation" ? reverseRotation(nativeValue) : nativeValue,
+      ) as TmValue;
     joinSdkTransaction();
     tmTransaction.setProperty(nativeNode, property, converted);
   }
@@ -183,9 +191,11 @@ export class SdkSceneGraph implements SceneGraphPort {
       (field === "position" || field === "duration");
     const videoFrameClock = node.type === "video" && field === "positionInfo";
     const observe: SceneFieldListener =
-      elapsedClock || videoFrameClock
-        ? (value) => listener(mediaTimeObservation(field, value))
-        : listener;
+      field === "rotation"
+        ? (value) => listener(reverseRotation(value))
+        : elapsedClock || videoFrameClock
+          ? (value) => listener(mediaTimeObservation(field, value))
+          : listener;
     joinSdkTransaction();
     tmTransaction.setProperty(native, property, observe as TmValue);
     return () => {

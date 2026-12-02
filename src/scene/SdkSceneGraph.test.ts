@@ -27,6 +27,7 @@ import { registerInternStringApi } from "@roku-sdk/common/string-interner";
 import { makeReferenceAdapter } from "@roku-sdk/interfaces/tm/v1/conformance";
 import { makeSolidRenderer, tmTransaction } from "@roku-sdk/solid";
 import { createElement as h, useState } from "react";
+import { sceneTransform } from "../layout/transform";
 import { createPreparedSceneRoot } from "../renderer/SceneRoot";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 
@@ -99,6 +100,25 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     expect(fieldsOf(scene.native(node)).opacity).toBe(0);
     scene.set(node, "opacity", null);
     expect(fieldsOf(scene.native(node)).opacity).toBe(1);
+  });
+
+  it("converts a React Native rotation to the firmware's counterclockwise angle", () => {
+    const scene = createScene();
+    const node = scene.create("group");
+    const frame = { x: 96, y: 88, width: 1728, height: 1080 };
+    const fields = sceneTransform([{ rotate: "-90deg" }], frame, [1296, 270]);
+    for (const [field, value] of Object.entries(fields)) scene.set(node, field, value);
+    expect(fieldsOf(scene.native(node)).rotation).toBeCloseTo(Math.PI / 2);
+    const report = vi.fn();
+    const unsubscribe = scene.subscribe(node, "rotation", report);
+    tmFieldChangeHandlerApi.onNodeFloatFieldChange(
+      {},
+      scene.native(node).r,
+      adapter.intern.internString("rotation"),
+      Math.PI / 3,
+    );
+    expect(report).toHaveBeenLastCalledWith(-Math.PI / 3);
+    unsubscribe();
   });
 
   it("restores SceneGraph's defaults when a transform or clip is removed", () => {
