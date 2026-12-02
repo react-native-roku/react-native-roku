@@ -11,6 +11,29 @@ function cannotClone(kind: string): never {
   throw new PortableDOMException(`Cannot clone ${kind}`, "DataCloneError");
 }
 
+// RegExp.prototype.flags reads public properties, including subclass overrides.
+// Structured serialization reads the flags held by the engine instead.
+const regexpFlags = [
+  ["hasIndices", "d"],
+  ["global", "g"],
+  ["ignoreCase", "i"],
+  ["multiline", "m"],
+  ["dotAll", "s"],
+  ["unicode", "u"],
+  ["unicodeSets", "v"],
+  ["sticky", "y"],
+] as const;
+
+function internalValue<T>(prototype: object, property: string, value: object): T {
+  const get = Object.getOwnPropertyDescriptor(prototype, property)?.get;
+  if (!get) cannotClone(property);
+  try {
+    return get.call(value) as T;
+  } catch {
+    cannotClone(property);
+  }
+}
+
 /** Hermes has no native structured clone or buffer transfer. Preserve object identity
  * across the entire graph, including Map keys, error causes and typed-array buffers. */
 export function portableStructuredClone<T>(value: T, options?: StructuredSerializeOptions): T {
@@ -69,7 +92,14 @@ export function portableStructuredClone<T>(value: T, options?: StructuredSeriali
     } else if (input instanceof Date) {
       copy = new Date(Date.prototype.getTime.call(input));
     } else if (input instanceof RegExp) {
-      copy = new RegExp(input.source, input.flags);
+      const source = internalValue<string>(RegExp.prototype, "source", input);
+      const flags = regexpFlags
+        .filter(([property]) =>
+          Object.getOwnPropertyDescriptor(RegExp.prototype, property)?.get?.call(input),
+        )
+        .map(([, flag]) => flag)
+        .join("");
+      copy = new RegExp(source, flags);
     } else if (input instanceof ArrayBuffer) {
       try {
         const bytes = new Uint8Array(input);
@@ -80,9 +110,12 @@ export function portableStructuredClone<T>(value: T, options?: StructuredSeriali
         cannotClone("detached or inaccessible ArrayBuffer");
       }
     } else if (ArrayBuffer.isView(input)) {
-      const buffer = clone(input.buffer) as ArrayBuffer;
-      if (input instanceof DataView) {
-        copy = new DataView(buffer, input.byteOffset, input.byteLength);
+      const dataView = input instanceof DataView;
+      const prototype = dataView ? DataView.prototype : Object.getPrototypeOf(Uint8Array.prototype);
+      const buffer = clone(internalValue<ArrayBuffer>(prototype, "buffer", input)) as ArrayBuffer;
+      const offset = internalValue<number>(prototype, "byteOffset", input);
+      if (dataView) {
+        copy = new DataView(buffer, offset, internalValue<number>(prototype, "byteLength", input));
       } else {
         // Recreate the intrinsic view, even when the app subclasses it.
         const tag =
@@ -92,7 +125,7 @@ export function portableStructuredClone<T>(value: T, options?: StructuredSeriali
           )?.get?.call(input) ?? Object.prototype.toString.call(input).slice(8, -1);
         const Ctor = (globalThis as unknown as Record<string, typeof Uint8Array>)[tag];
         if (!Ctor?.BYTES_PER_ELEMENT) cannotClone(tag);
-        copy = new Ctor(buffer, input.byteOffset, input.byteLength / Ctor.BYTES_PER_ELEMENT);
+        copy = new Ctor(buffer, offset, internalValue<number>(prototype, "length", input));
       }
     } else if (input instanceof Boolean) {
       copy = Object(Boolean.prototype.valueOf.call(input));

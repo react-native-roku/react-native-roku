@@ -130,3 +130,45 @@ it("reports DataCloneError without dropping unsupported data or pretending to tr
   };
   expect(() => clone(throws)).toThrow(RangeError);
 });
+
+it("copies RegExp internals even when a subclass overrides its public accessors", () => {
+  class Pattern extends RegExp {
+    override get source(): string {
+      throw new Error("called user source");
+    }
+    override get global(): boolean {
+      throw new Error("called user flag");
+    }
+  }
+  const input = new Pattern("r.n", "gi");
+  const original = structuredClone(input);
+  const output = clone(input);
+  expect([output.source, output.flags, output.lastIndex]).toEqual([
+    original.source,
+    original.flags,
+    original.lastIndex,
+  ]);
+  expect(Object.getPrototypeOf(output)).toBe(RegExp.prototype);
+});
+
+it("reads typed-array and DataView slots without invoking shadow getters", () => {
+  const buffer = new ArrayBuffer(20);
+  const array = new Uint16Array(buffer, 4, 2);
+  array.set([0xcafe, 0xabcd]);
+  const data = new DataView(buffer, 6, 2);
+  for (const view of [array, data])
+    for (const key of ["buffer", "byteOffset", "byteLength", "length"])
+      Object.defineProperty(view, key, {
+        get() {
+          throw new Error("called user " + key);
+        },
+      });
+  const expected = structuredClone({ buffer, array, data });
+  const result = clone({ buffer, array, data });
+  expect(result.array).toEqual(expected.array);
+  expect(result.array.buffer).toBe(result.buffer);
+  expect(result.array.byteOffset).toBe(4);
+  expect(result.data.buffer).toBe(result.buffer);
+  expect(result.data.byteOffset).toBe(6);
+  expect(result.data.byteLength).toBe(2);
+});
