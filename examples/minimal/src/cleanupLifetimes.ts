@@ -13,17 +13,18 @@ export async function qualifyCleanupLifetimes() {
       system = new NativeSystemState({ appState: "active" }),
       fontError = Error("font cleanup"),
       rasterError = Error("raster cleanup"),
-      primary = Error("original mask failure");
+      primary = Error("original scene allocation failure");
+    if (kind === "latched")
+      scene.create = () => {
+        throw primary;
+      };
     let fontFailures = kind === "raster" ? 0 : 1,
       rasterFailures = kind === "raster" ? 1 : 0,
       fontAttempts = 0,
       rasterAttempts = 0;
     const cache = new TextRasterCache(
       {
-        mask: async (spec) => {
-          if (kind === "latched") throw primary;
-          return new Uint8Array(spec.width * spec.height);
-        },
+        mask: async (spec) => new Uint8Array(spec.width * spec.height),
         write: async (name) => "fixture:/" + name,
         delete: async () => {},
         dispose: () => {

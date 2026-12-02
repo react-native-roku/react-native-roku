@@ -52,38 +52,46 @@ export async function qualifyRasterFailureLifetimes() {
       "both preparing entries must own their work before failure",
     );
     pending[1].reject(Error("mask preparation failed"));
-    let failure: unknown;
-    try {
-      await root.whenCommitted();
-    } catch (error) {
-      failure = error;
-    }
-    demand(
-      failure instanceof Error && failure.message === "mask preparation failed",
-      "the original preparation failure must remain observable",
+    const waitFor = async (predicate: () => boolean, message: string) => {
+      const deadline = Date.now() + 3000;
+      while (!predicate() && Date.now() < deadline)
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      demand(predicate(), message);
+    };
+    await waitFor(() => pending.length === 3, "the failed entry must submit one retry");
+    pending[2].reject(Error("mask retry failed"));
+    await root.whenCommitted();
+    await waitFor(
+      () =>
+        [...scene.nodes.values()].some(
+          (node) => node.type === "label" && node.fields.text === "second",
+        ),
+      "the refused entry must show its text",
     );
     heldAfterFailure = cache.diagnostics().leased;
     demand(
-      heldAfterFailure === 0 && scene.nodes.size === 1,
-      "failed preparation must release sibling cache leases without publication",
+      heldAfterFailure === 1 &&
+        [...scene.nodes.values()].some((node) => node.type === "poster" && node.fields.uri) &&
+        errors.length === 0,
+      "the usable sibling must stay leased and visible next to the native label",
     );
-    let latchedFailure: unknown;
-    try {
-      root.render(createElement(Fragment, {}, text("recovered"), text("other")));
-    } catch (error) {
-      latchedFailure = error;
-    }
+    root.render(null);
+    await root.whenCommitted();
     demand(
-      latchedFailure === failure,
-      "the next synchronous flush must preserve the latched original error while recovery prepares",
+      cache.diagnostics().leased === 0,
+      "removing the content must release its retained sibling",
     );
-    pending[2].resolve(new Uint8Array(pending[2].size));
-    pending[3].resolve(new Uint8Array(pending[3].size));
+    root.render(createElement(Fragment, {}, text("recovered"), text("other")));
+    await waitFor(
+      () => pending.length === 5,
+      "both replacement headings must obtain their own masks",
+    );
+    for (const entry of pending.slice(3)) entry.resolve(new Uint8Array(entry.size));
     await root.whenCommitted();
     liveAfterRecovery = cache.diagnostics().leased;
     demand(
-      liveAfterRecovery === 2 && errors.length === 1 && deleted.length === 1,
-      "a new generation must recover with its own retained raster",
+      liveAfterRecovery === 2 && errors.length === 0 && deleted.length === 1,
+      "both replacements must publish and evict the retired predecessor",
     );
   } finally {
     root.unmount();
@@ -97,7 +105,8 @@ export async function qualifyRasterFailureLifetimes() {
   );
   const lateFailures = await qualifyLatePreparationRejections();
   return {
-    originalFailure: true,
+    retriedOnce: true,
+    plainLabelAfterRefusal: true,
     heldAfterFailure,
     liveAfterRecovery,
     evictions: deleted.length,
