@@ -293,7 +293,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     unapplied = false,
     /** Elements that gained or lost children since the last applied commit. */
     structure?: SceneStructure,
-    mayRecoverFont = true,
+    fontRecovery: "retry" | "fallback" | "none" = "retry",
     /** Kept subtrees that did not apply: this preparation lays them out in full. */
     unkeep: ReadonlySet<SceneTreeElement> = new Set(),
   ): PreparedFields | Promise<PreparedFields> {
@@ -303,14 +303,24 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       // When the text provider marks its fonts for replacement, prepare the
       // current tree once more; the failed pass first releases its leases.
       const recover =
-        mayRecoverFont && pass.current && options.text.recoverReadiness?.(error) === true;
+        fontRecovery !== "none" &&
+        pass.current &&
+        options.text.recoverReadiness?.(error, fontRecovery === "fallback") === true;
       if (!recover) return pass.fail(error);
       try {
         pass.fail(error);
       } catch {
         // The retry below replaces this failure.
       }
-      return prepareFields(tree, reactCommit, changes, unapplied, structure, false, unkeep);
+      return prepareFields(
+        tree,
+        reactCommit,
+        changes,
+        unapplied,
+        structure,
+        fontRecovery === "retry" ? "fallback" : "none",
+        unkeep,
+      );
     };
     /** Prepare the tree again without the kept subtrees that did not apply. */
     const without = (roots: readonly SceneTreeElement[]) => {
@@ -325,7 +335,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         changes,
         unapplied,
         structure,
-        mayRecoverFont,
+        fontRecovery,
         new Set([...unkeep, ...roots]),
       );
     };
@@ -350,7 +360,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         } catch {
           // The preparation below replaces this one.
         }
-        return prepareFields(tree, reactCommit, undefined, unapplied, undefined, mayRecoverFont);
+        return prepareFields(tree, reactCommit, undefined, unapplied, undefined, fontRecovery);
       }
       if (solved.unkept.size) return without([...solved.unkept]);
       let plan: ReturnType<typeof planFields>;

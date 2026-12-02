@@ -241,3 +241,23 @@ describe("P01 React to SceneGraph host contracts (host evidence)", () => {
     });
   });
 });
+
+it("preserves the message from native preparation's SDK rejection object", async () => {
+  const port = new RecordingSceneGraph();
+  const report = vi.fn((_error: Error, _kind: string): true => true);
+  const root = createSceneRoot(port, report, {
+    prepareFields(tree) {
+      return tree.length
+        ? Promise.reject({ message: "TypeError", stack: "Font is not yet loaded" })
+        : new Map();
+    },
+  });
+  try {
+    root.render(createElement("label", { fields: { text: "Home" } }));
+    await expect(root.whenCommitted()).rejects.toThrow("Font is not yet loaded");
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.any(Error), "uncaught");
+    expect(report.mock.calls[0][0]).toMatchObject({ message: "Font is not yet loaded" });
+  } finally {
+    root.unmount();
+  }
+});

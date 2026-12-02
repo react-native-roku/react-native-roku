@@ -161,6 +161,10 @@ export function acquireTextRaster(
   rect: LayoutRect,
   native: Record<string, SceneValue>,
 ): Promise<void> {
+  if (options.text.usesSystemFont?.()) {
+    entry.props.layout?.onRasterFailure?.();
+    return Promise.resolve();
+  }
   const provider = options.textRaster;
   if (!provider)
     throw new RokuHostError(
