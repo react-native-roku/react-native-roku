@@ -96,8 +96,13 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   let text: SdkTextMetrics | undefined, textRaster: TextRasterCache | undefined;
   const report = (error: unknown, phase: RokuHostPhase) => {
     const value = error instanceof Error ? error : Error(String(error));
-    if (options.onError) options.onError(value, phase);
-    else console.error("ROKU_HOST_ERROR", phase, value.message);
+    const log = () => console.error("ROKU_HOST_ERROR", phase, value.message);
+    if (!options.onError) return log();
+    try {
+      void Promise.resolve(options.onError(value, phase)).catch(log);
+    } catch {
+      log();
+    }
   };
   const publish = (snapshot: Partial<SystemSnapshot>) => {
     if (snapshot.appState && snapshot.appState !== "active") keys.reset();
@@ -118,12 +123,20 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   ] as const)
     createEffect(() => {
       if (!params() || disposed) return;
-      keys.reset();
-      // Roku can drop native font readiness while the app is suspended.
-      if (state === "active") text?.invalidatePreparedFonts();
-      publish({ appState: state });
+      try {
+        keys.reset();
+        // Roku can drop native font readiness while the app is suspended.
+        if (state === "active") text?.invalidatePreparedFonts();
+        publish({ appState: state });
+      } catch (error) {
+        report(error, "input");
+      }
       // Complete after the SDK's queued Tree transaction has submitted.
-      void Promise.resolve().then(complete);
+      void Promise.resolve()
+        .then(() => {
+          if (!disposed) return complete();
+        })
+        .catch((error) => report(error, "input"));
     });
   scene.batch(() => {
     tmTransaction.setProperty(launchFrame, "width", 1);
@@ -242,8 +255,12 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
               // Released later: make sure a render pass follows the signal.
               scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000001"));
               setTimeout(() => {
-                if (!disposed)
+                if (disposed) return;
+                try {
                   scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000000"));
+                } catch (error) {
+                  report(error, "startup");
+                }
               }, 100);
             } catch (error) {
               report(error, "startup");

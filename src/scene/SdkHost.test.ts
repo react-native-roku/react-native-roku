@@ -385,6 +385,47 @@ it("lifecycle publication resets repeated key phases and completes native acknow
   expect(sdk.completeResume).toHaveBeenCalledOnce();
 });
 
+it("reports lifecycle publication and acknowledgement failures while later lifecycle events work", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const publicationFailure = new Error("app state publication failed");
+  const acknowledgementFailure = new Error("native suspend acknowledgement failed");
+  state.publishSystem.mockImplementationOnce(() => {
+    throw publicationFailure;
+  });
+  sdk.completeSuspend.mockImplementationOnce(() => {
+    throw acknowledgementFailure;
+  });
+  sdk.suspend = {};
+  expect(() => sdk.effects.forEach((effect) => effect())).not.toThrow();
+  await vi.waitFor(() =>
+    expect(state.error.mock.calls).toEqual([
+      [publicationFailure, "input"],
+      [acknowledgementFailure, "input"],
+    ]),
+  );
+  expect(sdk.completeSuspend).toHaveBeenCalledOnce();
+  sdk.suspend = undefined;
+  sdk.resume = {};
+  sdk.effects.forEach((effect) => effect());
+  await Promise.resolve();
+  expect(sdk.completeResume).toHaveBeenCalledOnce();
+  expect(state.publishSystem).toHaveBeenLastCalledWith({ appState: "active" });
+});
+
+it("reports a failure restoring the held launch beacon's temporary frame", async () => {
+  const state = boot(Promise.resolve(), {
+    onMount: () => void ExpoSplashScreen.preventAutoHideAsync(),
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  await ExpoSplashScreen.hideAsync();
+  const failure = new Error("launch frame write failed");
+  sdk.setProperty.mockImplementationOnce(() => {
+    throw failure;
+  });
+  await vi.waitFor(() => expect(state.error).toHaveBeenCalledExactlyOnceWith(failure, "startup"));
+});
+
 it("a key handler that throws is reported as an input error with its stack, and later keys still arrive", async () => {
   const state = boot(Promise.resolve(), { remote: () => true });
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
