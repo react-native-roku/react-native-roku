@@ -1,3 +1,4 @@
+import { PortableTextDecoder } from "./textDecoder";
 import { URL, URLSearchParams } from "react-native-url-polyfill/js/URL";
 import { installLanguageRuntime } from "./languageRuntime";
 import { PortableTextEncoder } from "./utf8";
@@ -55,6 +56,8 @@ export function installWebRuntime(
     AbortController: PortableAbortController,
     AbortSignal: PortableAbortSignal,
   };
+  if (typeof target.TextDecoder !== "function" || target.TextDecoder === PortableTextDecoder)
+    values.TextDecoder = PortableTextDecoder;
   if (transport) values.fetch = createPortableFetch(transport);
   if (typeof target.TextEncoder !== "function" || target.TextEncoder === PortableTextEncoder)
     values.TextEncoder = PortableTextEncoder;
