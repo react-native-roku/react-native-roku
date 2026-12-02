@@ -1,0 +1,15 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "tv-menu-round-trip": {
+      "description": "Move through the original TV menu from Home to Live TV and Favorites, then return to Home.",
+      "start": "Home",
+      "steps": [
+        { "key": "Right", "expect": "Live TV" },
+        { "key": "Right", "expect": "Favorites" },
+        { "key": "Left", "expect": "Live TV" },
+        { "key": "Left", "expect": "Home" }
+      ]
+    }
+  }
+}
