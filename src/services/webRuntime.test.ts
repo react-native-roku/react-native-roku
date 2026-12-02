@@ -190,6 +190,29 @@ describe("application web API compatibility", () => {
     expect(response.headers.get("content-type")).toBe("application/json");
     expect(response.url).toBe("https://fixture.invalid/api/write");
   });
+  it("lets an explicit null signal detach a previously aborted Request", async () => {
+    const controller = new PortableAbortController();
+    controller.abort("source cancelled");
+    const source = new PortableRequest("https://fixture.invalid/api", {
+      signal: controller.signal as unknown as AbortSignal,
+    });
+    const detached = new PortableRequest(source, { signal: null });
+    expect(source.signal.aborted).toBe(true);
+    expect(detached.signal.aborted).toBe(false);
+    const transport = vi.fn(async (_request: WebRequest) => ({
+      status: 200,
+      headers: {},
+      body: "ok",
+    }));
+    const fetch = createPortableFetch(transport);
+    await expect(fetch(source as unknown as Request)).rejects.toBe("source cancelled");
+    await expect(fetch(source as unknown as Request, { signal: null })).resolves.toMatchObject({
+      status: 200,
+    });
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport.mock.calls[0][0].signal).toBeUndefined();
+  });
+
   it("preserves an explicit null abort reason before or during a request", async () => {
     const transport = vi.fn(() => new Promise<never>(() => {}));
     const fetch = createPortableFetch(transport);

@@ -253,10 +253,8 @@ export class PortableRequest {
       !["follow", "error", "manual"].includes(this.redirect)
     )
       throw new TypeError("Unsupported Request credential or redirect policy");
-    this.signal =
-      init.signal ??
-      previous?.signal ??
-      (new PortableAbortController().signal as unknown as AbortSignal);
+    const signal = init.signal === undefined ? previous?.signal : init.signal;
+    this.signal = signal ?? (new PortableAbortController().signal as unknown as AbortSignal);
     const body = encodeSearchBody(init.body ?? previous?.data ?? "", this.headers);
     if (typeof body !== "string")
       throw new RokuHostError("C22_FETCH_BODY", "Request admits text bodies only");
@@ -311,7 +309,7 @@ export function createPortableFetch(transport: WebTransport) {
       throw new TypeError("Fetch requires an HTTP URL");
     if (url.username || url.password) throw new TypeError("Fetch URLs cannot contain credentials");
     url.hash = "";
-    const signal = init.signal ?? request?.signal;
+    const signal = init.signal === undefined ? request?.signal : init.signal;
     if (signal?.aborted) throw abortReason(signal);
     if ((init.credentials ?? request?.credentials) === "include")
       degraded(
