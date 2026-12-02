@@ -7,6 +7,7 @@ export function journeyTiming(overrides = {}) {
     repeatMs: 90,
     focusSettleMs: 75,
     renderLatencyMs: 32,
+    rasterLatencyMs: 0,
   };
   if (!overrides || typeof overrides !== "object" || Array.isArray(overrides))
     throw Error("Device timing needs a JSON object");

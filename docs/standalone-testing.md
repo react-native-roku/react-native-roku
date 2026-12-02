@@ -313,6 +313,8 @@ The default profile simulates a 50 ms tap, a first repeat at 450 ms, subsequent 
 
 Pass `--device-timing=FILE` to override the profile in a JSON object. For example, `{"keyHoldMs":720,"focusSettleMs":180}` also sends the repeats for a held key. Set `repeatMode` to `"edges"` to replay an ECP keydown/keyup pair with the configured hold duration. Captures of held Select and Right on the Ultra contained just those two edges. The default `"cadence"` mode exercises repeated downs with `firstRepeatMs` and `repeatMs`. Use `renderLatencyMs` to change the bridge delay.
 
+With a positive `rasterLatencyMs`, the host uses the installed runtime’s text and bitmap cache. Distinct native drawing, write and delete operations each occupy one simulated task turn. Concurrent requests for the same cached image share a reply. The default zero uses the immediate recording renderer. This input can reproduce focus changes while a library screen is still painting.
+
 #### Run journeys on a device
 
 Set `ROKU_BENCHMARK_HOST` to the device address and `ROKU_LEASE_DIR` to the
