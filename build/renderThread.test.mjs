@@ -274,3 +274,30 @@ test("rejects render calls on Main or Task-only receivers assigned by a generate
     [["rnrfiletask", path, "Main/Task-only receiver exists()"]],
   );
 });
+
+test("tracks forbidden registry and port aliases inside generated collection literals", (t) => {
+  const files = generatedChannel(t);
+  const path = "components/ConsumerScene.brs";
+  files.set(
+    path,
+    files.get(path).replace(
+      "sub init()",
+      `sub init()
+    m.resources = {
+        "runtime.registry": CreateObject("roRegistrySection", "audit")
+        ports: [invalid, CreateObject("roMessagePort")]
+    }
+    m.resources["runtime.registry"].Flush()
+    m.resources.ports[1].WaitMessage(0)
+    unrelated = { "runtime.registry": {} }
+    unrelated["runtime.registry"].Delete("key")`,
+    ),
+  );
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component, path, use }) => [component, path, use]),
+    [
+      ["consumerscene", path, "registry flush()"],
+      ["consumerscene", path, "message port waitmessage()"],
+    ],
+  );
+});

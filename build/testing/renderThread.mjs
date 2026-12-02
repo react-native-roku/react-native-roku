@@ -4,7 +4,11 @@ import {
   Program,
   WalkMode,
   createVisitor,
+  isAALiteralExpression,
+  isAAMemberExpression,
+  isArrayLiteralExpression,
   isCallExpression,
+  isCommentStatement,
   isDottedGetExpression,
   isFunctionStatement,
   isIndexedGetExpression,
@@ -42,21 +46,27 @@ const registryTypes = new Set(["roregistry", "roregistrysection"]);
 const registryMutations = new Set(["write", "writemulti", "delete", "flush"]);
 const observers = new Set(["observefield", "observefieldscoped", "observefieldscopedex"]);
 
+function literalName(text) {
+  return (text.startsWith('"') ? text.slice(1, -1).replaceAll('""', '"') : text).toLowerCase();
+}
+
 function stringLiteral(node) {
   return isLiteralExpression(node) && node.token.text.startsWith('"')
-    ? node.token.text.slice(1, -1).replaceAll('""', '"').toLowerCase()
+    ? literalName(node.token.text)
     : undefined;
+}
+
+function propertyReference(receiver, key) {
+  return /^[a-z_][a-z0-9_]*$/.test(key)
+    ? receiver + "." + key
+    : receiver + "[" + JSON.stringify(key) + "]";
 }
 
 function indexedReference({ obj, index, additionalIndexes }) {
   const receiver = reference(obj);
   if (!receiver || additionalIndexes?.length || !isLiteralExpression(index)) return;
   const key = stringLiteral(index);
-  if (key !== undefined) {
-    return /^[a-z_][a-z0-9_]*$/.test(key)
-      ? receiver + "." + key
-      : receiver + "[" + JSON.stringify(key) + "]";
-  }
+  if (key !== undefined) return propertyReference(receiver, key);
   if (/^[0-9]+$/.test(index.token.text))
     return receiver + "[" + String(Number(index.token.text)) + "]";
 }
@@ -92,9 +102,25 @@ function scanScript(path, ast, lineOffset = 0) {
     const issue = (node, use) => {
       methods.issues.push({ path, line: lineOffset + node.range.start.line + 1, use });
     };
+    const recordAliases = (target, value) => {
+      methods.assignments.push({ target, value });
+      if (isAALiteralExpression(value)) {
+        for (const member of value.elements) {
+          if (isAAMemberExpression(member))
+            recordAliases(
+              propertyReference(target, literalName(member.keyToken.text)),
+              member.value,
+            );
+        }
+      } else if (isArrayLiteralExpression(value) && !value.hasSpread) {
+        value.elements
+          .filter((element) => !isCommentStatement(element))
+          .forEach((element, index) => recordAliases(target + "[" + index + "]", element));
+      }
+    };
     const assignment = (target, value) => {
       if (!target) return;
-      methods.assignments.push({ target, value });
+      recordAliases(target, value);
       if (target === "m.top.functionname") {
         const entry = stringLiteral(value);
         if (entry) methods.taskEntries.push(entry);
