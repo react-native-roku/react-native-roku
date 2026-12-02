@@ -1,3 +1,4 @@
+import { notifyMediaObserver } from "./mediaObserver";
 import {
   createElement,
   forwardRef,
@@ -101,8 +102,11 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
             host.videoCommand(element.id, fields);
         })
         .catch((error) => {
-          if (alive.current)
-            latest.current.onError?.(error instanceof Error ? error : new Error(String(error)));
+          if (alive.current && owner === generation.current)
+            notifyMediaObserver(
+              latest.current.onError,
+              error instanceof Error ? error : new Error(String(error)),
+            );
         });
     };
     const clearPauseDeadline = () => {
@@ -150,7 +154,7 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
             HEVC_SYNC_FRAME_CATCHUP_MS,
           );
       }
-      latest.current.onObservation?.(event);
+      notifyMediaObserver(latest.current.onObservation, event);
     };
     useImperativeHandle(ref, () => ({
       seek(time) {
@@ -240,7 +244,7 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
                     percentage >= 0 &&
                     percentage <= 100
                   )
-                    latest.current.onBufferingProgress?.(percentage);
+                    notifyMediaObserver(latest.current.onBufferingProgress, percentage);
                 },
               }
             : {}),
@@ -256,8 +260,9 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
           positionInfo: (value) => session.observe("positionInfo", value),
           errorCode: (value) => session.observe("errorCode", value),
           errorInfo: (value) => session.observe("errorInfo", value),
-          availableAudioTracks: (value) => latest.current.onAudioTracks?.(value),
-          currentAudioTrack: (value) => latest.current.onCurrentAudioTrack?.(value),
+          availableAudioTracks: (value) => notifyMediaObserver(latest.current.onAudioTracks, value),
+          currentAudioTrack: (value) =>
+            notifyMediaObserver(latest.current.onCurrentAudioTrack, value),
         },
       } satisfies SceneElementProps,
       createElement("contentNode", {

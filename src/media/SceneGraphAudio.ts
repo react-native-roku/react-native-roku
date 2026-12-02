@@ -1,3 +1,4 @@
+import { notifyMediaObserver } from "./mediaObserver";
 import { createElement, forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { useElement } from "../react-native/primitives";
 import { useNativeHost } from "../react-native/nativeHostContext";
@@ -70,7 +71,7 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
     const latest = useRef(props);
     latest.current = props;
     const session = useMemo(
-      () => createAudioSession((event) => latest.current.onObservation?.(event)),
+      () => createAudioSession((event) => notifyMediaObserver(latest.current.onObservation, event)),
       [],
     );
     const alive = useRef(false),
@@ -94,7 +95,10 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
         })
         .catch((error) => {
           if (alive.current && owner === generation.current)
-            latest.current.onError?.(error instanceof Error ? error : new Error(String(error)));
+            notifyMediaObserver(
+              latest.current.onError,
+              error instanceof Error ? error : new Error(String(error)),
+            );
         });
     };
     const clearResumeWatch = () => {
@@ -116,7 +120,10 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
         try {
           command({ autoplayAfterSeek: true, seek: position });
         } catch (error) {
-          latest.current.onError?.(error instanceof Error ? error : new Error(String(error)));
+          notifyMediaObserver(
+            latest.current.onError,
+            error instanceof Error ? error : new Error(String(error)),
+          );
         }
       }, RESUME_PROGRESS_WINDOW_MS);
       resumeWatch.current = { timer, position };

@@ -1,8 +1,10 @@
 import { createElement, createRef, StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { SceneGraphAudio } from "./SceneGraphAudio";
 import { SceneGraphVideo, type SceneGraphVideoRef } from "./SceneGraphVideo";
 import { createVideoSession, type VideoObservation } from "./videoSession";
 
@@ -364,3 +366,50 @@ it.each(["frame", "deadline", "play", "unmount"])(
     }
   },
 );
+
+const warnings = developmentWarnings();
+
+it("keeps media observations live when a callback throws or rejects", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+  const videoObserve = vi.fn().mockImplementationOnce(() => {
+    throw Error("video observer threw");
+  });
+  const audioObserve = vi.fn().mockImplementationOnce(async () => {
+    throw Error("audio observer rejected");
+  });
+  try {
+    root.render(
+      createElement(
+        View,
+        {},
+        createElement(SceneGraphVideo, {
+          source: { uri: "https://fixture.invalid/video.m3u8", format: "hls" },
+          onObservation: videoObserve,
+        }),
+        createElement(SceneGraphAudio, {
+          source: { uri: "https://fixture.invalid/audio.mp3", format: "mp3" },
+          onObservation: audioObserve,
+        }),
+      ),
+    );
+    await root.whenCommitted();
+    await tick();
+    const video = [...scene.nodes.values()].find((node) => node.type === "video")!;
+    const audio = [...scene.nodes.values()].find((node) => node.type === "audio")!;
+    expect(() => scene.emit(video, "state", "playing")).not.toThrow();
+    scene.emit(audio, "state", "playing");
+    scene.emit(video, "position", 3);
+    scene.emit(audio, "position", 4);
+    await tick();
+    expect(videoObserve).toHaveBeenLastCalledWith(
+      expect.objectContaining({ snapshot: expect.objectContaining({ position: 3 }) }),
+    );
+    expect(audioObserve).toHaveBeenLastCalledWith(
+      expect.objectContaining({ snapshot: expect.objectContaining({ position: 4 }) }),
+    );
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});

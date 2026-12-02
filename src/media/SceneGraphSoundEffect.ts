@@ -1,3 +1,4 @@
+import { notifyMediaObserver } from "./mediaObserver";
 import {
   createElement,
   forwardRef,
@@ -26,7 +27,7 @@ export const SceneGraphSoundEffect = forwardRef<SceneGraphAudioRef, SceneGraphAu
     const commanded = useRef(false);
     const publish = (kind: AudioObservation["kind"], change: Partial<AudioSnapshot>) => {
       snapshot.current = { ...snapshot.current, ...change };
-      current.current.onObservation?.({ kind, snapshot: snapshot.current });
+      notifyMediaObserver(current.current.onObservation, { kind, snapshot: snapshot.current });
     };
     const command = useCallback(
       (control: "play" | "stop") => {
