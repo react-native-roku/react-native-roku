@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
  * import, so a missing adapter is visible.
  */
 const adapters = Object.freeze({
+  "react-native/tvos-types.d": "tvosTypes.ts",
+  "react-native/tvos-types.d.ts": "tvosTypes.ts",
   "react-native/Libraries/Utilities/codegenNativeComponent": "codegenNativeComponent.ts",
   "react-native/Libraries/Utilities/codegenNativeCommands": "codegenNativeCommands.ts",
   "react-native/Libraries/ReactNative/requireNativeComponent": "requireNativeComponent.ts",
