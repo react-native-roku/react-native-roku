@@ -34,6 +34,8 @@ sub init()
     ' the same host (after an error view's Reload); this component then outlives
     ' the session that filled it, and starts afresh when it hears a new one.
     m.session = ""
+    m.selectserial = 0
+    m.selectClock = invalid
     m.sceneObserved = false
     ' Keys reach this component only while focus is inside it. When the focused
     ' node leaves the tree (a screen or an error view is replaced) or focus
@@ -112,6 +114,7 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     event = { "key": key, "press": press }
+    if key = "OK" or key = "enter" then timeSelect(event, press)
     if m.nodes <> invalid
         event["session"] = m.session
         event["generation"] = m.generation
@@ -121,6 +124,26 @@ function onKeyEvent(key as string, press as boolean) as boolean
     m.top.keyEvent = event
     return true
 end function
+
+' JavaScript can be busy after a tap has already ended on the render thread.
+' Measure Select here and confirm a pending timer only for its original press.
+sub timeSelect(event as object, press as boolean)
+    if m.selectClock = invalid
+        if not press then return
+        m.selectClock = CreateObject("roTimespan")
+        if m.selectClock = invalid then return
+        m.selectserial = m.selectserial + 1
+        m.selectClock.mark()
+    end if
+    event["selectserial"] = m.selectserial
+    event["heldms"] = m.selectClock.totalMilliseconds()
+    if not press then m.selectClock = invalid
+end sub
+
+sub onSelectHoldCheck(event as object)
+    if m.selectClock = invalid or event.getData() <> m.selectserial then return
+    m.top.keyEvent = { confirmedselect: m.selectserial, heldms: m.selectClock.totalMilliseconds() }
+end sub
 
 ' Moves focus when a prepared target exists and JavaScript is not still deciding
 ' an earlier key; otherwise counts the press for JavaScript, which decides.

@@ -545,6 +545,40 @@ it("receives the remote through the focus router, with what it did to each key, 
   );
 });
 
+it("correlates a hold confirmation with the physical press that requested it", async () => {
+  const state = boot(Promise.resolve(), {
+    components: { FocusRouter: "RNRFocusRouter" },
+    focusEngine: true,
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const key = sdk.setProperty.mock.calls.find(([, field]) => field === "onKeyEvent")![2] as (
+    event: Record<string, unknown>,
+  ) => void;
+  const first = vi.fn(),
+    next = vi.fn();
+  key({ key: "OK", press: true, selectserial: 1, heldms: 0 });
+  state.remote.mock.lastCall?.[0].selectTiming?.confirm?.(first);
+  expect(sdk.setProperty).toHaveBeenCalledWith(
+    expect.objectContaining({ t: "RNRFocusRouter" }),
+    "selectHoldCheck",
+    1,
+  );
+  key({ key: "OK", press: false, selectserial: 1, heldms: 65 });
+  expect(state.remote.mock.lastCall?.[0]).toMatchObject({
+    key: "select",
+    phase: "up",
+    selectTiming: { elapsedMs: 65 },
+  });
+  key({ key: "enter", press: true, selectserial: 2, heldms: 0 });
+  state.remote.mock.lastCall?.[0].selectTiming?.confirm?.(next);
+  key({ confirmedselect: 1, heldms: 510 });
+  key({ confirmedselect: 2, heldms: 520 });
+  key({ confirmedselect: 2, heldms: 530 });
+  expect(first).not.toHaveBeenCalled();
+  expect(next.mock.calls).toEqual([[520]]);
+  expect(state.remote).toHaveBeenCalledTimes(3);
+});
+
 it("has no focus table without the engine, and refuses the engine without its router", async () => {
   const plain = boot(Promise.resolve(), { components: { FocusRouter: "RNRFocusRouter" } });
   await vi.waitFor(() => expect(plain.mount).toHaveBeenCalledOnce());
