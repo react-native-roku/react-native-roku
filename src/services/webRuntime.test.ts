@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import {
   createPortableFetch,
   PortableAbortController,
@@ -9,6 +10,8 @@ import {
   type WebRequest,
 } from "./webRuntime";
 import { installWebRuntime } from "./installWebRuntime";
+
+const warnings = developmentWarnings();
 
 describe("application web API compatibility", () => {
   it("publishes a standard timeout reason once and retires its timer", async () => {
@@ -56,6 +59,43 @@ describe("application web API compatibility", () => {
       vi.useRealTimers();
     }
   });
+  it.each(["initial", "rearm", "missing handle"] as const)(
+    "cancels a real portable fetch when timeout scheduling fails at %s",
+    async (phase) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+      const schedule = globalThis.setTimeout;
+      const set = vi
+        .spyOn(globalThis, "setTimeout")
+        .mockImplementation((callback, delay, ...args) => {
+          if (delay === 25) {
+            if (phase === "missing handle") return undefined as never;
+            throw Error("timeout scheduler unavailable");
+          }
+          return schedule(callback, delay, ...args);
+        });
+      let signal: PortableAbortSignal | undefined;
+      try {
+        const nativeLimit = 2_147_483_647;
+        signal = PortableAbortSignal.timeout(phase === "rearm" ? nativeLimit + 25 : 25);
+        const send = vi.fn(() => new Promise<never>(() => {}));
+        const fetch = createPortableFetch(send);
+        const result = fetch("https://fixture.invalid/", {
+          signal: signal as unknown as AbortSignal,
+        }).catch((error: unknown) => error);
+        if (phase === "rearm") await vi.advanceTimersByTimeAsync(nativeLimit);
+        expect(signal.aborted).toBe(true);
+        expect(signal.reason).toMatchObject({ name: "AbortError" });
+        expect(await result).toBe(signal.reason);
+        expect(send).toHaveBeenCalledTimes(phase === "rearm" ? 1 : 0);
+        expect(warnings.count("RNR_ABORT_TIMEOUT")).toBe(1);
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        signal?.abort();
+        set.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
   it("does not dispatch when aborted while an existing Request body is being read", async () => {
     const controller = new PortableAbortController();
     let finish!: (body: string) => void;

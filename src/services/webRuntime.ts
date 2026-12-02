@@ -107,20 +107,39 @@ export class PortableAbortSignal {
     const clock = globalThis.performance;
     const now = typeof clock?.now === "function" ? clock.now.bind(clock) : Date.now;
     const started = now();
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const schedule = (remaining: number) => {
       const delay = Math.min(remaining, 2_147_483_647);
-      timer = setTimeout(() => {
-        // A suspended JS turn may resume after more than one chunk elapsed.
-        const left = Math.min(remaining - delay, milliseconds - (now() - started));
-        if (left > 0) schedule(Math.ceil(left));
-        else signal.abort(new PortableDOMException("The operation timed out", "TimeoutError"));
-      }, delay);
-      // Node host qualification must not stay alive solely for a retired deadline.
-      (timer as unknown as { unref?: () => void }).unref?.();
+      try {
+        timer = setTimeout(() => {
+          if (signal.aborted) return;
+          timer = undefined;
+          // A suspended JS turn can resume after more than one chunk elapsed.
+          const left = Math.min(remaining - delay, milliseconds - (now() - started));
+          if (left > 0) schedule(Math.ceil(left));
+          else signal.abort(new PortableDOMException("The operation timed out", "TimeoutError"));
+        }, delay);
+        if (timer != null) {
+          // A deadline alone should not keep a Node host test alive.
+          (timer as unknown as { unref?: () => void }).unref?.();
+          return;
+        }
+      } catch {
+        // Retire the signal if the host refuses the initial deadline or a later chunk.
+      }
+      warnOnce(
+        "abort-timeout-scheduler",
+        "RNR_ABORT_TIMEOUT",
+        "Roku could not schedule the abort deadline. The operation is cancelled.",
+      );
+      signal.abort(
+        new PortableDOMException("The abort deadline could not be scheduled", "AbortError"),
+      );
     };
+    signal.addEventListener("abort", () => (timer == null ? undefined : clearTimeout(timer)), {
+      once: true,
+    });
     schedule(milliseconds);
-    signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
     return signal;
   }
 }
