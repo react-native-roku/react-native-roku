@@ -303,6 +303,18 @@ recipes in the
 which also documents the
 [Solid scorecard](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard).
 
+#### Replay a host journey with device timing
+
+`pnpm north-star journey --app=hoppix-tv --journey=explore --device-timing` sends physical press and release packets through the recording host's key handler. Focus writes and focus tables take a render-thread turn to arrive. The physical focus changes before its observer reaches JavaScript. A classic handler can receive a key only when it or a descendant has focus. The timed runner constructs the installed app runtime’s SDK root to read its initial focus claim. This also applies when replaying an older build with newer tooling.
+
+Timed journeys check the declared start selector after the render harness settles. A journey with a delayed start can set its own bounded `startTimeoutMs` before sending the first key.
+
+The default profile simulates a 50 ms tap, a first repeat at 450 ms, subsequent repeats every 90 ms, 32 ms for render writes and key delivery, and 75 ms for focus observations. Key delivery is timed from each simulated physical edge. A release already waiting when JavaScript becomes available keeps its place ahead of later timers. With the focus engine enabled, the simulated Select duration follows the configured hold even when the application blocks JavaScript. A long-press check receives confirmation only while that same press is still down. The JSON report includes the applied profile. These inputs exercise timing sensitivity. Use the device lab for hardware timings.
+
+Pass `--device-timing=FILE` to override the profile in a JSON object. For example, `{"keyHoldMs":720,"focusSettleMs":180}` also sends the repeats for a held key. Set `repeatMode` to `"edges"` to replay an ECP keydown/keyup pair with the configured hold duration. Captures of held Select and Right on the Ultra contained just those two edges. The default `"cadence"` mode exercises repeated downs with `firstRepeatMs` and `repeatMs`. Use `renderLatencyMs` to change the bridge delay.
+
+With a positive `rasterLatencyMs`, the host uses the installed runtime’s text and bitmap cache. Distinct native drawing, write and delete operations each occupy one simulated task turn. Concurrent requests for the same cached image share a reply. The default zero uses the immediate recording renderer. This input can reproduce focus changes while a library screen is still painting.
+
 #### Run journeys on a device
 
 Set `ROKU_BENCHMARK_HOST` to the device address and `ROKU_LEASE_DIR` to the

@@ -1,0 +1,123 @@
+{
+  "schema": "react-native-roku-host-storage/v1",
+  "description": "Restored Jellyfin account with a Live TV collection. The delayed UserViews reply causes the app to remount Home, Live TV, Search and Settings while the library artwork is pending.",
+  "entries": [
+    {
+      "section": "secure",
+      "key": "jellyfin_server_url",
+      "value": "http://tomo-fixture.invalid"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_api_key",
+      "value": "offline-fixture"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_user_id",
+      "value": "fixture-user"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_device_id",
+      "value": "fixture-device"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_server_name",
+      "value": "Test library"
+    },
+    {
+      "section": "secure",
+      "key": "jellyfin_user_name",
+      "value": "Fixture"
+    }
+  ],
+  "http": [
+    {
+      "origin": "http://tomo-fixture.invalid",
+      "routes": {
+        "/Items": {
+          "Items": [],
+          "TotalRecordCount": 0
+        },
+        "/Items/Latest": [],
+        "/UserItems/Resume": {
+          "Items": [],
+          "TotalRecordCount": 0
+        },
+        "/Items/collection-0": {
+          "Id": "collection-0",
+          "Name": "Movies",
+          "Type": "CollectionFolder",
+          "CollectionType": "movies",
+          "IsFolder": true,
+          "UserData": {}
+        },
+        "/DisplayPreferences/collection-0": {}
+      }
+    },
+    {
+      "origin": "http://tomo-fixture.invalid",
+      "delayMs": 100,
+      "routes": {
+        "/UserViews": {
+          "Items": [
+            {
+              "Id": "collection-0",
+              "Name": "Movies",
+              "Type": "CollectionFolder",
+              "CollectionType": "movies",
+              "IsFolder": true,
+              "UserData": {}
+            },
+            {
+              "Id": "collection-1",
+              "Name": "Shows",
+              "Type": "CollectionFolder",
+              "CollectionType": "tvshows",
+              "IsFolder": true,
+              "UserData": {}
+            },
+            {
+              "Id": "collection-2",
+              "Name": "Music",
+              "Type": "CollectionFolder",
+              "CollectionType": "music",
+              "IsFolder": true,
+              "UserData": {}
+            },
+            {
+              "Id": "collection-live",
+              "Name": "Live TV",
+              "Type": "CollectionFolder",
+              "CollectionType": "livetv",
+              "IsFolder": true,
+              "UserData": {}
+            }
+          ],
+          "TotalRecordCount": 4
+        }
+      }
+    }
+  ],
+  "journeys": {
+    "four-tab-round-trip": {
+      "description": "Move from Home to Live TV and back while library cards are loading. The selectors belong to this pinned four-tab tree.",
+      "start": ":rp4:",
+      "startTimeoutMs": 6000,
+      "steps": [
+        {
+          "key": "Right",
+          "from": ":rp4:",
+          "expect": ":rp5:"
+        },
+        {
+          "key": "Left",
+          "from": ":rp5:",
+          "expect": ":rp4:"
+        }
+      ]
+    }
+  }
+}

@@ -10,11 +10,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { build } from "esbuild";
 import { installedPackage } from "./environment.mjs";
 import { packageRoot } from "./index.mjs";
-import { prepareRokuProject, resolveProjectFont } from "./project.mjs";
+import { prepareRokuProject, resolveProjectFont, rokuSdkPipeline } from "./project.mjs";
 import { locateSdk } from "./sdkTransformCache.mjs";
 import toolchain from "./toolchain.cjs";
 
@@ -74,6 +76,65 @@ test("the application's own copy wins over react-native-roku's", (t) => {
   );
 });
 
+test("both SDK commands share one renderer instance across separately installed app and runtime packages", async (t) => {
+  const root = bareApplication(t);
+  const runtime = join(root, "node_modules", "runtime");
+  const write = (path, contents) => {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, contents);
+  };
+  for (const parent of [root, runtime]) {
+    const sdk = join(parent, "node_modules", "@roku-sdk", "solid");
+    write(
+      join(sdk, "package.json"),
+      JSON.stringify({
+        name: "@roku-sdk/solid",
+        type: "module",
+        exports: { ".": "./index.js", "./render": "./render.js" },
+      }),
+    );
+    const source = parent === root ? "app" : "runtime";
+    write(join(sdk, "index.js"), `export const renderer = { ready: false, source: "${source}" };`);
+    write(
+      join(sdk, "render.js"),
+      'import {renderer} from "./index.js"; export const render = () => renderer.ready;',
+    );
+  }
+  write(join(runtime, "node_modules/@roku-sdk/private/index.js"), "export const enabled = true;");
+  write(
+    join(runtime, "index.js"),
+    [
+      'import {render as fromSdk} from "@roku-sdk/solid/render";',
+      'import {enabled} from "@roku-sdk/private";',
+      "export const render = () => enabled && fromSdk();",
+    ].join("\n"),
+  );
+  write(
+    join(root, "entry.js"),
+    [
+      'import {renderer} from "@roku-sdk/solid";',
+      'import {render} from "runtime";',
+      "renderer.ready = true;",
+      "globalThis.ready = render();",
+      "globalThis.source = renderer.source;",
+    ].join("\n"),
+  );
+  const pipeline = rokuSdkPipeline();
+  for (const stage of [pipeline.build, pipeline.startDev]) {
+    const output = await build({
+      absWorkingDir: root,
+      entryPoints: ["entry.js"],
+      bundle: true,
+      write: false,
+      plugins: stage.plugins.map(({ plugin }) => plugin),
+    });
+    const host = {};
+    runInNewContext(output.outputFiles[0].text, host);
+    assert.equal(host.ready, true);
+    assert.equal(host.source, "app");
+  }
+});
+
 test("the generated host links only what the application lacks", (t) => {
   const root = bareApplication(t);
   const mine = resolve(root, "node_modules/@roku-sdk/rsg-ts");
@@ -105,6 +166,24 @@ test("the generated host links only what the application lacks", (t) => {
     writeFileSync(resolve(full, "node_modules", name, "package.json"), JSON.stringify({ name }));
   }
   assert.deepEqual(toolchain.linkToolchain(full, resolve(full, ".roku")), []);
+});
+
+test("a rebuilt host uses the application's newly installed SDK renderer", (t) => {
+  const root = bareApplication(t);
+  const host = resolve(root, ".roku");
+  const name = "@roku-sdk/solid";
+  assert.ok(toolchain.linkToolchain(root, host).includes(name));
+  const fromHost = resolve(host, "node_modules", name);
+  assert.equal(realpathSync(fromHost), realpathSync(own(name)));
+
+  // Adding an application-visible SDK after the initial build must retire the
+  // generated fallback. Two Solid modules hold two independent renderer hooks.
+  const installed = resolve(root, "node_modules", name);
+  mkdirSync(installed, { recursive: true });
+  writeFileSync(resolve(installed, "package.json"), JSON.stringify({ name }));
+  assert.ok(!toolchain.linkToolchain(root, host).includes(name));
+  assert.equal(existsSync(fromHost), false);
+  assert.equal(realpathSync(toolchain.toolchainDirectory(host, name)), realpathSync(installed));
 });
 
 test("preparing a project in an application without the SDK packages makes the SDK stage resolvable", async (t) => {

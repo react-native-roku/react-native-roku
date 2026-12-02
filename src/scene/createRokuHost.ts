@@ -1,5 +1,6 @@
 declare const __RNR_PERF_TRACE__: boolean;
 import { KeyHandler } from "@roku-sdk/components";
+import { classicKeyHandlerFields } from "./classicKeyHandler";
 import {
   createElement,
   createEffect,
@@ -15,7 +16,7 @@ import { getAppInfo } from "@roku-sdk/runtime/app-info";
 import { getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
 import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
 import { beginLaunch, launchCommitted } from "../application/launchComplete";
-import { routeOf } from "./focusRouterEvent";
+import { routeOf, RouterSelectHold } from "./focusRouterEvent";
 import { SdkRequestNode } from "./SdkRequestNode";
 import { SdkFileTask } from "./SdkFileTask";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
@@ -79,7 +80,14 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     raster = createElement(names.TextRaster),
     facts = createElement(names.DeviceFacts);
   const scene = new SdkSceneGraph(container, control, names.Audio, router),
-    keys = new RokuKeySession();
+    keys = new RokuKeySession(),
+    selectHold = new RouterSelectHold((serial) => {
+      if (router) scene.batch(() => tmTransaction.setProperty(router, "selectHoldCheck", serial));
+    });
+  const resetKeys = () => {
+    keys.reset();
+    selectHold.reset();
+  };
   const textEntry = new SdkTextEntry(control);
   // Socket tasks attach beside the app control nodes, outside the rendered container.
   const secureSockets = names.SecureTextSocketTask
@@ -100,13 +108,13 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     else console.error("ROKU_HOST_ERROR", phase, value.message);
   };
   const publish = (snapshot: Partial<SystemSnapshot>) => {
-    if (snapshot.appState && snapshot.appState !== "active") keys.reset();
+    if (snapshot.appState && snapshot.appState !== "active") resetKeys();
     if (snapshot.appState && snapshot.appState !== "active") textEntry.dismiss();
     if (application) application.publishSystem(snapshot);
     else system.publish(snapshot);
   };
   const testChannelStore = names.TestChannelStore
-    ? new SdkRequestNode(scene, names.TestChannelStore)
+    ? new SdkRequestNode(scene, names.TestChannelStore, true)
     : undefined;
   const files = names.FileTask ? new SdkFileTask(scene, names.FileTask) : undefined;
   const deviceFacts = new SdkDeviceFacts(facts, publish, (level) => {
@@ -118,7 +126,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   ] as const)
     createEffect(() => {
       if (!params() || disposed) return;
-      keys.reset();
+      resetKeys();
       // Roku can drop native font readiness while the app is suspended.
       if (state === "active") text?.invalidatePreparedFonts();
       publish({ appState: state });
@@ -146,7 +154,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           failures.push(error);
         }
       };
-      attempt(() => keys.reset());
+      attempt(resetKeys);
       attempt(() => publish({ appState: "inactive" }));
       try {
         await application?.dispose();
@@ -291,6 +299,12 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   });
   const onKeyEvent = (event: Readonly<Record<string, unknown>>) => {
     if (disposed) return;
+    try {
+      if (selectHold.confirmation(event)) return;
+    } catch (error) {
+      report(error, "input");
+      return;
+    }
     let started!: number;
     RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       started = Date.now();
@@ -304,7 +318,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         // the message alone and gives the app no further keys; report it with its stack.
         let handled = false;
         try {
-          handled = application?.remote(intent) ?? false;
+          const selectTiming =
+            intent.key === "select" && router ? selectHold.timing(event, intent.phase) : undefined;
+          handled =
+            application?.remote(selectTiming ? { ...intent, selectTiming } : intent) ?? false;
         } catch (error) {
           report(error, "input");
         }
@@ -323,7 +340,9 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     return router as unknown as JSX.Element;
   }
   return KeyHandler({
-    handleAllKeys: true,
+    // The Scene initially focuses the anchor above this handler. Spatial navigators
+    // can keep selection entirely in JS, so no descendant takes focus for them.
+    ...classicKeyHandlerFields,
     children: wrapper as unknown as JSX.Element,
     onKeyEvent: (event) => onKeyEvent({ key: event.key, press: event.press }),
   });

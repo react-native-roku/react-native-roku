@@ -16,6 +16,30 @@
           "expect": "nav-item-settings"
         }
       ]
+    },
+    "settings-navigation": {
+      "description": "Open Settings from the sidebar, move from the calendar row to Downloads and back, then move Left to the Settings sidebar item.",
+      "start": "nav-item-settings",
+      "requires": ["provider-card-to-sidebar"],
+      "startTimeoutMs": 30000,
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "settings-calendar"
+        },
+        {
+          "key": "Down",
+          "expect": "settings-downloads"
+        },
+        {
+          "key": "Up",
+          "expect": "settings-calendar"
+        },
+        {
+          "key": "Left",
+          "expect": "nav-item-settings"
+        }
+      ]
     }
   }
 }

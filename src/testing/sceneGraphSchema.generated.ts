@@ -2717,7 +2717,8 @@ export const sceneGraphSchema = {
       "extends": "Group",
       "fields": [
         "focusTable",
-        "keyEvent"
+        "keyEvent",
+        "selectHoldCheck"
       ]
     },
     "RNRSecureTextSocketTask": {
@@ -2728,7 +2729,7 @@ export const sceneGraphSchema = {
       ]
     },
     "RNRTestChannelStore": {
-      "extends": "Group",
+      "extends": "Task",
       "fields": [
         "reply",
         "request"

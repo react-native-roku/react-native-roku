@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import type { RokuHostContext, MountedRokuApplication } from "../host/host.types";
 const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
@@ -17,7 +18,10 @@ const sdk = vi.hoisted(() => ({
   completeSuspend: vi.fn(),
   completeResume: vi.fn(),
   setProperty: vi.fn(),
-  keyHandlers: [] as Array<{ onKeyEvent(event: { key: string; press: boolean }): void }>,
+  keyHandlers: [] as Array<{
+    gainFocus?: boolean;
+    onKeyEvent(event: { key: string; press: boolean }): void;
+  }>,
 }));
 vi.mock("@roku-sdk/components", () => ({
   KeyHandler: (options: (typeof sdk.keyHandlers)[number]) => {
@@ -35,6 +39,8 @@ vi.mock("@roku-sdk/solid", () => ({
   onMount: (callback: () => void) => sdk.mounts.push(callback),
   onCleanup: (callback: () => void) => sdk.cleanups.push(callback),
   tmTransaction: {
+    createElement: (type: string) => ({ t: type, c: [] }),
+    removeNode: vi.fn(),
     insertNode(parent: { c: unknown[] }, child: unknown) {
       parent.c.push(child);
     },
@@ -122,7 +128,9 @@ function boot(
     mountError?: Error;
     publishSystem?: MountedRokuApplication["publishSystem"];
     remote?: MountedRokuApplication["remote"];
-    components?: Partial<Record<"SecureTextSocketTask" | "Audio" | "FocusRouter", string>>;
+    components?: Partial<
+      Record<"SecureTextSocketTask" | "Audio" | "FocusRouter" | "TestChannelStore", string>
+    >;
     focusEngine?: boolean;
     launchCompleteBeacon?: boolean;
     onMount?: () => void;
@@ -167,6 +175,23 @@ function boot(
   for (const run of sdk.mounts) run();
   return { ready, error, dispose, mount, fetch, abort, remote, publishSystem };
 }
+it("starts a per-request fake store Task and stops it when the catalog reply arrives", async () => {
+  const state = boot(Promise.resolve(), {
+    components: { TestChannelStore: "RNRTestChannelStore" },
+  });
+  await vi.waitFor(() => expect(state.mount).toHaveBeenCalledOnce());
+  const store = state.mount.mock.calls[0][0].services!.testChannelStore!;
+  const catalog = store.request({ op: "catalog" });
+  const node = expect.objectContaining({ t: "RNRTestChannelStore" });
+  await vi.waitFor(() => expect(sdk.setProperty).toHaveBeenCalledWith(node, "control", "RUN"));
+  const reply = sdk.setProperty.mock.calls.find(
+    ([target, field]) => target.t === "RNRTestChannelStore" && field === "onReply",
+  )![2];
+  reply(JSON.stringify({ ok: true, value: [] }));
+  await expect(catalog).resolves.toEqual([]);
+  expect(sdk.setProperty).toHaveBeenCalledWith(node, "control", "STOP");
+});
+
 it("boots an offline SDK host with the documented firmware globals and waits for the application commit", async () => {
   let commit!: () => void;
   const state = boot(
@@ -385,6 +410,25 @@ it("lifecycle publication resets repeated key phases and completes native acknow
   expect(sdk.completeResume).toHaveBeenCalledOnce();
 });
 
+it("delivers the first arrow to a JS-only navigator with no focused SceneGraph child", async () => {
+  const state = boot(Promise.resolve(), { remote: () => true });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const handler = sdk.keyHandlers[0];
+  // The Scene starts with focus on its anchor, above the KeyHandler. Without
+  // a focused child only the handler's own gainFocus puts it in the key chain.
+  const scene = new RoutedSceneGraph((event) =>
+    handler.onKeyEvent({ key: String(event.key), press: event.press === true }),
+  );
+  scene.router.onRouter = handler.gainFocus === true;
+  scene.router.press("right", true);
+  scene.router.press("right", false);
+  scene.router.flush();
+  expect(state.remote.mock.calls.map(([intent]) => intent)).toEqual([
+    { key: "right", phase: "down" },
+    { key: "right", phase: "up" },
+  ]);
+});
+
 it("a key handler that throws is reported as an input error with its stack, and later keys still arrive", async () => {
   const state = boot(Promise.resolve(), { remote: () => true });
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
@@ -520,6 +564,40 @@ it("receives the remote through the focus router, with what it did to each key, 
     "focusTable",
     '{"gen":1}',
   );
+});
+
+it("correlates a hold confirmation with the physical press that requested it", async () => {
+  const state = boot(Promise.resolve(), {
+    components: { FocusRouter: "RNRFocusRouter" },
+    focusEngine: true,
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const key = sdk.setProperty.mock.calls.find(([, field]) => field === "onKeyEvent")![2] as (
+    event: Record<string, unknown>,
+  ) => void;
+  const first = vi.fn(),
+    next = vi.fn();
+  key({ key: "OK", press: true, selectserial: 1, heldms: 0 });
+  state.remote.mock.lastCall?.[0].selectTiming?.confirm?.(first);
+  expect(sdk.setProperty).toHaveBeenCalledWith(
+    expect.objectContaining({ t: "RNRFocusRouter" }),
+    "selectHoldCheck",
+    1,
+  );
+  key({ key: "OK", press: false, selectserial: 1, heldms: 65 });
+  expect(state.remote.mock.lastCall?.[0]).toMatchObject({
+    key: "select",
+    phase: "up",
+    selectTiming: { elapsedMs: 65 },
+  });
+  key({ key: "enter", press: true, selectserial: 2, heldms: 0 });
+  state.remote.mock.lastCall?.[0].selectTiming?.confirm?.(next);
+  key({ confirmedselect: 1, heldms: 510 });
+  key({ confirmedselect: 2, heldms: 520 });
+  key({ confirmedselect: 2, heldms: 530 });
+  expect(first).not.toHaveBeenCalled();
+  expect(next.mock.calls).toEqual([[520]]);
+  expect(state.remote).toHaveBeenCalledTimes(3);
 });
 
 it("has no focus table without the engine, and refuses the engine without its router", async () => {

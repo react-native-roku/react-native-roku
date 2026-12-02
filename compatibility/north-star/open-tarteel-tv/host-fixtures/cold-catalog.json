@@ -1,0 +1,60 @@
+{
+  "schema": "react-native-roku-host-storage/v1",
+  "description": "An empty catalog cache. Each API contributes one synthetic reciter. The second API makes a delayed detail request before its card can render.",
+  "entries": [],
+  "http": [
+    {
+      "origin": "https://www.mp3quran.net",
+      "routes": {
+        "/api/v3/reciters": {
+          "reciters": [
+            {
+              "id": 1,
+              "name": "Sample A",
+              "moshaf": [
+                {
+                  "id": 1,
+                  "name": "Hafs",
+                  "surah_list": "1",
+                  "surah_total": 1,
+                  "server": "https://example.invalid/recitations/"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "origin": "https://api.cms.itqan.dev",
+      "delayMs": 2200,
+      "routes": {
+        "/recitations/": {
+          "results": [
+            {
+              "id": 2,
+              "name": "Hafs",
+              "reciter": {
+                "id": 2,
+                "name": "Sample B"
+              },
+              "riwayah": {
+                "id": 1,
+                "name": "Hafs"
+              }
+            }
+          ]
+        },
+        "/recitations/2": {
+          "count": 1,
+          "results": [
+            {
+              "surah_number": 1,
+              "audio_url": "https://example.invalid/recitations/sample.mp3"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

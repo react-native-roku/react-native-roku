@@ -142,6 +142,10 @@ test(
     });
     for (const marker of ["detail:play", "RNR_HOST_READY", "RNR_TV_WAVE"])
       assert.ok(program.includes(marker), `the program contains ${marker}`);
+    // The reference app does not call structuredClone. Even so, the SDK must
+    // retain the installer and its DataCloneError path in the shipped program.
+    assert.match(program, /\.structuredClone\s*=/);
+    assert.ok(program.includes("DataCloneError"));
     assert.throws(() => verifyTracedZip(built.zip), /RNR_PERF_TRACE/);
     const traced = await buildApp(app, { profile: "production", root: packageRoot, trace: true });
     verifyTracedZip(traced.zip);

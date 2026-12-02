@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { validateJourneys } from "./lab/journeys.mjs";
+import { hostResponses } from "./hostResponses.mjs";
+import { runJourneys, validateJourneys } from "./lab/journeys.mjs";
 import { dataDirectory, installCommand, loadApps, paths } from "./north-star.mjs";
 
 test("every north-star app is pinned, permissively licensed and has a config", () => {
@@ -41,6 +42,44 @@ test("installs never run an app's lifecycle scripts", () => {
     () => installCommand({ id: "x", install: { tool: "make", args: [] } }),
     /unknown install tool/,
   );
+});
+
+test("Marquee waits for the first poster on a cold launch before pressing Select", async () => {
+  const { journeys, schema } = JSON.parse(
+    readFileSync(join(dataDirectory, "marquee/journeys.json"), "utf8"),
+  );
+  const cold = "cold-poster-open-back";
+  assert.deepEqual(journeys[cold].steps, journeys["poster-open-back"].steps);
+  assert.equal(journeys[cold].startTimeoutMs, 6000);
+  let ms = 0;
+  let firstFocusMs = 1592;
+  let focus = "poster.harbor-lights";
+  const keys = [];
+  const driver = {
+    now: () => ms,
+    sleep: async (delay) => {
+      ms += delay;
+    },
+    focus: async () => (ms < firstFocusMs ? null : focus),
+    key: async (key) => {
+      keys.push([key, focus]);
+      focus = key === "Select" ? "detail.watch" : "poster.harbor-lights";
+    },
+  };
+  const run = async (name) => (await runJourneys({ schema, journeys }, [name], driver))[0];
+  assert.equal((await run("poster-open-back")).status, "failed");
+  assert.deepEqual(keys, []);
+  assert.equal((await run(cold)).status, "passed");
+  assert.deepEqual(keys, [
+    ["Select", "poster.harbor-lights"],
+    ["Back", "detail.watch"],
+  ]);
+  ms = 0;
+  firstFocusMs = Infinity;
+  keys.length = 0;
+  assert.equal((await run(cold)).status, "failed");
+  assert.equal(ms, 6000);
+  assert.deepEqual(keys, []);
 });
 
 test("an app's directory sits inside its own checkout", () => {
@@ -89,4 +128,81 @@ test("immutable Yarn installs keep the tracked app install state and manifests p
     assert.ok(plan.args.includes("--immutable"));
     assert.ok(plan.args.includes("--mode=skip-build"));
   }
+});
+
+test("TomoTV's restored live catalog rejects a library card in place of the Live TV tab", async () => {
+  const fixture = JSON.parse(
+    readFileSync(join(dataDirectory, "tomotv/host-fixtures/live-library-tabs.json"), "utf8"),
+  );
+  const origin = fixture.entries.find(({ key }) => key === "jellyfin_server_url").value;
+  const views = await hostResponses(fixture.http)({ method: "GET", url: origin + "/UserViews" });
+  assert.ok(JSON.parse(views.body).Items.some(({ CollectionType }) => CollectionType === "livetv"));
+
+  const plan = { schema: "react-native-roku-journeys/v1", journeys: fixture.journeys };
+  validateJourneys(plan);
+  for (const destination of [":rp9:", ":rp5:"]) {
+    let ms = 0,
+      focus = ":rp4:";
+    const keys = [];
+    const [journey] = await runJourneys(plan, ["four-tab-round-trip"], {
+      now: () => ms,
+      sleep: async (delay) => {
+        ms += delay;
+      },
+      focus: async () => focus,
+      key: async (key) => {
+        keys.push(key);
+        focus = key === "Right" ? destination : ":rp4:";
+      },
+    });
+    const matched = destination === ":rp5:";
+    assert.equal(journey.status, matched ? "passed" : "failed", journey.failure);
+    assert.deepEqual(keys, matched ? ["Right", "Left"] : ["Right"]);
+  }
+});
+
+test("Open Tarteel's cold journey waits for catalog cards and restores the first card", async () => {
+  const plan = JSON.parse(
+    readFileSync(join(dataDirectory, "open-tarteel-tv/journeys.json"), "utf8"),
+  );
+  const cards = ["Reciter First, Moshaf Hafs", "Reciter Second, Moshaf Hafs"];
+  let ms = 0,
+    position = 0;
+  const keys = [];
+  const driver = {
+    now: () => ms,
+    sleep: async (delay) => {
+      ms += delay;
+    },
+    focus: async () => (ms < 25000 ? "Retry" : cards[position]),
+    key: async (key) => {
+      assert.ok(ms >= 25000, "a loading or Retry control received a key");
+      keys.push(key);
+      position = key === "Right" ? 1 : 0;
+    },
+  };
+  const [warm] = await runJourneys(plan, ["top-navigation"], driver);
+  assert.equal(warm.status, "failed");
+  assert.deepEqual(warm.steps, []);
+  assert.equal(ms, 0);
+  const [cold] = await runJourneys(plan, ["cold-catalog-navigation"], driver);
+  assert.equal(cold.status, "passed", cold.failure);
+  assert.deepEqual(keys, ["Right", "Left"]);
+  assert.deepEqual(
+    cold.steps.map(({ before, observed }) => [before, observed]),
+    [
+      [cards[0], cards[1]],
+      [cards[1], cards[0]],
+    ],
+  );
+
+  ms = 0;
+  keys.length = 0;
+  const [missing] = await runJourneys(plan, ["cold-catalog-navigation"], {
+    ...driver,
+    focus: async () => "Retry",
+  });
+  assert.equal(missing.status, "failed");
+  assert.deepEqual(keys, []);
+  assert.equal(ms, 120000);
 });

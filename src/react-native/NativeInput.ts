@@ -11,14 +11,19 @@ export type NativeRemoteKey =
   | "rewind"
   | "fastForward"
   | "options";
-export type NativeFocusRequestOrigin = "imperative" | "directional";
+export type NativeFocusRequestOrigin = "imperative" | "directional" | "preferred";
 type NativeDirection = Extract<NativeRemoteKey, "up" | "down" | "left" | "right">;
 const directions: readonly NativeRemoteKey[] = ["up", "right", "down", "left"];
 const MAX_QUEUED_DIRECTIONS = 8;
 const FOCUS_OBSERVATION_TIMEOUT_MS = 250;
 /** The observations of a router move arrive within a few turns of its key. */
 const ECHO_TIMEOUT_MS = 1000;
-type QueuedSelect = { key: "select"; phase: "down" | "up"; gesture: object };
+type QueuedSelect = {
+  key: "select";
+  phase: "down" | "up";
+  gesture: object;
+  selectTiming?: NativeSelectTiming;
+};
 
 /**
  * How the renderer runs observation handlers so that their React render, and
@@ -60,7 +65,14 @@ export interface NativeKeyRoute {
   readonly forwarded?: number;
 }
 
+/** Physical Select duration measured by the focus router. A confirmation answers only while the same key is still held. */
+export interface NativeSelectTiming {
+  readonly elapsedMs: number;
+  readonly confirm?: (report: (elapsedMs: number) => void) => void;
+}
+
 export interface NativeRemoteEvent {
+  readonly selectTiming?: NativeSelectTiming;
   readonly key: NativeRemoteKey;
   readonly phase: "down" | "repeat" | "up";
   readonly route?: NativeKeyRoute;
@@ -122,8 +134,9 @@ export class NativeInput {
     directions: { key: NativeDirection; repeat: boolean }[];
   } | null = null;
   private queuedSelect: object | null = null;
-  /** Directional moves waiting for the renderer to send them (see holdDirections). */
+  /** Focus requests the renderer has not sent yet. */
   private directionHolds = 0;
+  private preferredHolds = 0;
   private selectDown = false;
   private blockedSelect = false;
   private renderer: ((work: () => void) => void) | undefined;
@@ -207,7 +220,7 @@ export class NativeInput {
       (id === this.focused && this.requestedFocus === null && this.recovery === null)
     )
       return;
-    if (origin === "imperative") this.clearQueuedInput(keepQueued);
+    if (origin !== "directional") this.clearQueuedInput(keepQueued);
     this.echoes.clear();
     this.expired = null;
     this.clearFocusRequest();
@@ -577,7 +590,12 @@ export class NativeInput {
   private queueSelect(event: NativeRemoteEvent): boolean {
     if (this.queuedSelect) {
       if (event.phase === "up") {
-        this.queuedDirections.push({ key: "select", phase: "up", gesture: this.queuedSelect });
+        this.queuedDirections.push({
+          key: "select",
+          phase: "up",
+          gesture: this.queuedSelect,
+          selectTiming: event.selectTiming,
+        });
         this.queuedSelect = null;
       }
       return true;
@@ -594,7 +612,12 @@ export class NativeInput {
     )
       return false;
     this.queuedSelect = {};
-    this.queuedDirections.push({ key: "select", phase: "down", gesture: this.queuedSelect });
+    this.queuedDirections.push({
+      key: "select",
+      phase: "down",
+      gesture: this.queuedSelect,
+      selectTiming: event.selectTiming,
+    });
     return true;
   }
   private currentGesture(revision: number): boolean {
@@ -661,6 +684,37 @@ export class NativeInput {
     this.notifySettled();
     return handled;
   }
+  /** A press and its release travel from SceneGraph to JavaScript separately.
+   * A timer expiring while the release is in transit cannot prove a hold. */
+  private fireLongPress(held: NonNullable<NativeInput["held"]>): void {
+    if (this.held !== held || held.long || !held.target.enabled() || this.focused !== held.id)
+      return;
+    held.long = true;
+    held.target.longPress?.();
+  }
+
+  private armLongPress(held: NonNullable<NativeInput["held"]>, timing?: NativeSelectTiming): void {
+    const threshold = held.target.longPressDelay ?? 500;
+    const check = (remaining: number) => {
+      held.timer = setTimeout(
+        () => {
+          if (this.held !== held) return;
+          if (!timing?.confirm) {
+            this.batch(() => this.fireLongPress(held));
+            return;
+          }
+          timing.confirm((elapsedMs) => {
+            if (this.held !== held) return;
+            if (elapsedMs < threshold) check(threshold - elapsedMs);
+            else this.batch(() => this.fireLongPress(held));
+          });
+        },
+        Math.max(0, remaining),
+      );
+    };
+    check(threshold - (timing?.elapsedMs ?? 0));
+  }
+
   private dispatchNow(event: NativeRemoteEvent): boolean {
     if (event.key === "back" && event.phase === "down") this.abandonFocusRequest();
     if (event.key === "select") {
@@ -694,6 +748,14 @@ export class NativeInput {
       if (event.phase === "up") {
         const held = this.held;
         if (!held) return;
+        if (
+          held.target.longPress &&
+          event.selectTiming &&
+          event.selectTiming.elapsedMs >= (held.target.longPressDelay ?? 500)
+        ) {
+          this.fireLongPress(held);
+          if (this.held !== held) return;
+        }
         this.held = null;
         clearTimeout(held.timer);
         if (this.targetAt(held.id) !== held.target) return;
@@ -719,16 +781,7 @@ export class NativeInput {
         const held = (this.held = { id, target, long: false } as NonNullable<NativeInput["held"]>);
         target.pressed(true);
         if (this.held !== held || this.retired) return;
-        if (target.longPress)
-          held.timer = setTimeout(
-            () =>
-              this.batch(() => {
-                if (this.held !== held || !target.enabled() || this.focused !== held.id) return;
-                held.long = true;
-                target.longPress?.();
-              }),
-            target.longPressDelay ?? 500,
-          );
+        if (target.longPress) this.armLongPress(held, event.selectTiming);
         handled = true;
       } else handled = this.held !== null;
     });
@@ -777,38 +830,37 @@ export class NativeInput {
     });
   }
   /**
-   * Hold directions behind a directional move the renderer has not sent yet
-   * (it waits for the commit in progress, such as text rasters). Until the
-   * returned release runs, directions queue exactly as behind a sent request,
-   * so each press moves on from the card the previous press reaches instead of
-   * resolving again from the card that still has native focus.
+   * Apply the same directional ordering before a request is sent as after it.
+   * Both explicit focus changes and previous remote moves retain their ordering.
+   * A mounting preferred card only holds keys when no usable control has focus.
    */
-  holdDirections(): () => void {
+  holdDirections(origin: NativeFocusRequestOrigin = "imperative"): () => void {
     this.directionHolds++;
+    if (origin === "preferred") this.preferredHolds++;
     let held = true;
     return () => {
       if (!held) return;
       held = false;
       this.directionHolds--;
+      if (origin === "preferred") this.preferredHolds--;
       // A held move that was never sent leaves focus where it is: resume from it.
-      if (this.directionHolds === 0 && this.requestedFocus === null && !this.retired)
-        this.replayQueuedDirections();
+      if (!this.retired) this.replayQueuedDirections();
       this.notifySettled();
     };
   }
-  private navigate(key: NativeDirection, repeat: boolean): boolean {
+  private directionMustWait(): boolean {
     // A direction waits for a pending directional move, and for any pending
     // request when no usable control has focus to move from (a screen that has
     // just mounted and asked for its first focus): it is replayed once the
     // device reports the requested focus, instead of being dropped.
+    if (this.directionHolds > this.preferredHolds || this.requestedFocus?.origin === "directional")
+      return true;
+    if (!this.directionHolds && !this.requestedFocus) return false;
     const origin = this.navigationFocusID;
-    const waits =
-      this.directionHolds > 0 ||
-      (this.requestedFocus !== null &&
-        (this.requestedFocus.origin === "directional" ||
-          origin === null ||
-          !this.isTargetEnabled(origin)));
-    if (!waits) return this.navigation?.(key) ?? false;
+    return origin === null || !this.isTargetEnabled(origin);
+  }
+  private navigate(key: NativeDirection, repeat: boolean): boolean {
+    if (!this.directionMustWait()) return this.navigation?.(key) ?? false;
     if (
       this.queuedDirections.filter((entry) => entry.key !== "select").length <
         MAX_QUEUED_DIRECTIONS &&
@@ -827,7 +879,7 @@ export class NativeInput {
       this.active &&
       !this.retired &&
       this.requestedFocus === null &&
-      this.directionHolds === 0
+      !this.directionMustWait()
     ) {
       const next = this.queuedDirections.shift();
       if (!next) return;

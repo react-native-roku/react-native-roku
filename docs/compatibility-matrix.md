@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 55
+- [Libraries](#libraries): 56
 
 ## React Native exports
 
@@ -786,6 +786,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers are dropped like Image's, and the caches belong to Roku.
 - Tests: [nativeLibraryAliases.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/nativeLibraryAliases.test.ts), [image.api.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/image.api.test.ts)
 - Partial APIs (1): `default`
+
+### `@nozbe/watermelondb/adapters/sqlite` 0.28.0
+
+- Status: **unavailable** (1 unsupported)
+- On a Roku: pending; host tests only.
+- Roku has no SQLite storage. Setup and operations return a storage-unavailable error.
+- Tests: [watermelonSQLite.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/watermelonSQLite.test.ts)
+- Unsupported APIs (1): `default`. Using one throws an error that says what to use on Roku.
 
 ### `@react-native-async-storage/async-storage` 2.2.0
 

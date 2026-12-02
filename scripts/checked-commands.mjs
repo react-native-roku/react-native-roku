@@ -29,6 +29,7 @@ if (group === "tests") {
     "scripts/player-roku-metric.test.mjs",
     "scripts/north-star.test.mjs",
     "scripts/hostJourney.test.mjs",
+    "scripts/timedRaster.test.mjs",
   ]);
 } else if (group === "fast") {
   for (const script of [

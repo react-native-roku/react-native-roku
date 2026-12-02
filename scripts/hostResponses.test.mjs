@@ -25,3 +25,40 @@ test("only the fixture's declared GET paths can return JSON", async () => {
     /absolute paths/,
   );
 });
+
+test("the cold catalog waits for both recorded origins and aborts a pending reply", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const origin = "https://catalog.invalid";
+  const second = "https://reciters.invalid";
+  const replies = hostResponses([
+    { origin, routes: { "/catalog": ["first"] } },
+    { origin: second, delayMs: 200, routes: { "/catalog": ["second"] } },
+  ]);
+  const get = (base, signal) => replies({ url: base + "/catalog", method: "GET", signal });
+  assert.equal((await get(origin)).body, '["first"]');
+  let arrived = false;
+  const delayed = get(second).then((reply) => {
+    arrived = true;
+    return reply.body;
+  });
+  t.mock.timers.tick(199);
+  await Promise.resolve();
+  assert.equal(arrived, false);
+  t.mock.timers.tick(1);
+  assert.equal(await delayed, '["second"]');
+
+  const controller = new AbortController();
+  const aborted = get(second, controller.signal);
+  controller.abort(new Error("request cancelled"));
+  await assert.rejects(aborted, /request cancelled/);
+  t.mock.timers.tick(200);
+  assert.throws(() => hostResponses({ origin, delayMs: -1 }), /delayMs/);
+  assert.throws(
+    () =>
+      hostResponses([
+        { origin, routes: { "/catalog": [] } },
+        { origin, routes: { "/catalog": [] } },
+      ]),
+    /Duplicate/,
+  );
+});

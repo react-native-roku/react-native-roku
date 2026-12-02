@@ -4,7 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Program } from "brighterscript";
-import { nativeComponents, packageRoot } from "./index.mjs";
+import { packageRoot } from "./index.mjs";
+import { generatedChannel } from "./testing/generatedChannel.mjs";
 import {
   readRokuConfig,
   rokuConfigWarnings,
@@ -71,6 +72,31 @@ test("channel policy compiles selected fallback codes into its production SDK pr
     configure(invalid);
     assert.throws(() => readRokuConfig(root), /strictFallbackCodes/);
   }
+});
+
+test("the test store rejects non-object packets and manifests before native commands", (t) => {
+  const source = generatedChannel(t).get("components/RNRTestChannelStore.brs");
+  const submit = source.split("sub submit()")[1].split("end sub")[0];
+  assert.match(
+    submit,
+    /if type\(req\) <> "roAssociativeArray"\s+refuse\("Invalid Roku ChannelStore test request"\)\s+return/,
+  );
+  assert.match(
+    submit,
+    /if GetInterface\(req\.op, "ifString"\) = invalid\s+refuse\("Missing ChannelStore test operation"\)\s+return/,
+  );
+  assert.match(
+    submit,
+    /if m\.store = invalid\s+refuse\("Roku ChannelStore test service is unavailable"\)\s+return/,
+  );
+  assert.match(
+    submit,
+    /if fs = invalid\s+refuse\("Roku ChannelStore tests require a file service"\)\s+return/,
+  );
+  assert.match(
+    submit,
+    /if type\(cfg\) <> "roAssociativeArray"\s+refuse\("Invalid Roku ChannelStore test manifest"\)\s+return/,
+  );
 });
 
 test("config rejects absent entry/assets and generates literal native registration from data", (t) => {
@@ -345,6 +371,7 @@ test("both build paths write the same manifest entries, including the configured
       stage.plugins.map(({ plugin, position }) => [plugin.name, position]),
       [
         ["react-native-roku:script-scope", "first"],
+        ["react-native-roku:shared-sdk-packages", "first"],
         ["react-native-roku:sdk-transform-cache", { before: "solid" }],
       ],
     );
@@ -360,29 +387,6 @@ test("both build paths write the same manifest entries, including the configured
 });
 
 /** The generated entry, scene and every native component, validated as one channel. */
-function generatedChannel(t) {
-  const root = temporaryRoot(t, "roku-exit-");
-  const result = generateSdkEntry({ directory: root, name: "Consumer" });
-  const files = new Map([
-    ["source/Main.brs", result.mainSource],
-    [
-      "components/ConsumerScene.xml",
-      readFileSync(resolve(root, "native/ConsumerScene.xml"), "utf8"),
-    ],
-    [
-      "components/ConsumerScene.brs",
-      readFileSync(resolve(root, "native/ConsumerScene.brs"), "utf8"),
-    ],
-  ]);
-  for (const name of Object.values(nativeComponents))
-    for (const extension of ["xml", "brs"])
-      files.set(
-        `components/${name}.${extension}`,
-        readFileSync(resolve(packageRoot, "native/components", `${name}.${extension}`), "utf8"),
-      );
-  return files;
-}
-
 test("the generated BrightScript channel has no diagnostics, including the exit handshake", (t) => {
   const program = new Program({
     rootDir: packageRoot,
@@ -423,6 +427,31 @@ test("Main leaves its loop on every exit signal and gives the Scene a bounded ti
   assert.ok(limit > 0 && limit <= 500, "The exit wait must be short and fixed");
   // An older Scene without the field must still exit at once.
   assert.match(main, /if not scene\.hasField\("exiting"\) then return/);
+});
+
+test("the fake store reads its fixtures on the request Task before dispatching a command", (t) => {
+  const files = generatedChannel(t);
+  const xml = files.get("components/RNRTestChannelStore.xml");
+  const source = files.get("components/RNRTestChannelStore.brs");
+  assert.match(xml, /extends="Task"/);
+  assert.doesNotMatch(xml, /onChange=/i);
+  assert.match(source, /sub init\(\)\s+m\.top\.functionName = "submit"\s+end sub/i);
+  assert.match(
+    source,
+    /sub submit\(\)[\s\S]+createObject\("roFileSystem"\)[\s\S]+readAsciiFile\(/i,
+  );
+  assert.match(
+    source,
+    /m\.store\.observeField\(resultFields\[req\.op\], port\)[\s\S]+m\.store\.command = "getCatalog"/i,
+  );
+  assert.match(
+    source,
+    /event = wait\(0, port\)\s+if type\(event\) <> "roSGNodeEvent"\s+refuse\("[^"]+"\)\s+return\s+end if\s+emitResult\(event\.getData\(\)\)/i,
+  );
+  assert.match(
+    source,
+    /if GetInterface\(result, "ifSGNodeChildren"\) = invalid[\s\S]+return\s+end if[\s\S]+result\.getChildCount\(\)/i,
+  );
 });
 
 test("the Scene answers the exit signal and owners of native tasks watch it", (t) => {
@@ -478,6 +507,14 @@ test("the focus router keeps the table logic to lookups, setFocus and field writ
   assert.match(
     router,
     /function onKeyEvent\(key as string, press as boolean\) as boolean[\s\S]*m\.top\.keyEvent = event\n\s+return true\nend function/,
+  );
+  assert.match(xml, /id="selectHoldCheck" type="integer" onChange="onSelectHoldCheck"/);
+  assert.match(router, /if key = "OK" or key = "enter" then timeSelect\(event, press\)/);
+  assert.match(router, /event\["heldms"\] = m\.selectClock\.totalMilliseconds\(\)/);
+  assert.match(router, /if not press then m\.selectClock = invalid/);
+  assert.match(
+    router,
+    /if m\.selectClock = invalid or event\.getData\(\) <> m\.selectserial then return/,
   );
   // Only a press that is an arrow with a table is routed; a release never is.
   assert.match(router, /if press and index <> invalid then routeArrow\(event, index\)/);

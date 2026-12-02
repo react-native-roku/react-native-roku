@@ -46,6 +46,8 @@ react-tv-space-navigation to its public focusable view. Use the last mode when
 inactive roots keep their own selected item. Omitting the setting preserves
 the default native-ID device reader.
 
+North-star renders and journeys remove Node’s native `structuredClone` before loading the production frontend. A channel must supply the runtime implementation it would use on the Roku.
+
 For a journey that needs previously cached data, add a host storage fixture in
 `<id>/host-fixtures/<name>.json` and pass `--host-fixture=<name>` to a single
 app's `render` or `journey` command. The output names the fixture. The default
@@ -59,4 +61,8 @@ option to select several. For TomoTV's first launch, run
 `pnpm north-star journey --app=tomotv --journey=welcome-add-account`.
 Its Home journeys require a separately authenticated demo profile.
 
-The recording host can serve a fixture's `http.origin` and `http.routes` as JSON responses to GET requests. Other routes, origins and methods fail locally. A fixture can also define journeys specific to its initial state. Run TomoTV's library navigation with three local catalog folders using `pnpm north-star journey --app=tomotv --host-fixture=library-cards --journey=catalog-folder`. The production app runs unchanged, uses its normal Jellyfin requests, opens the first folder and returns to the same library card.
+To reproduce Open Tarteel’s first launch, run `pnpm north-star journey --app=open-tarteel-tv --host-fixture=cold-catalog --journey=cold-catalog-navigation`. The empty registry and delayed replies exercise both upstream catalog adapters. The journey waits up to 120 seconds for a reciter card before sending Right. Left must restore the original card. The existing `top-navigation` journey checks a catalog that is already loaded.
+
+The recording host serves JSON replies from an `http` fixture. Supply one object or an array of objects, each with an `origin`, its GET `routes`, and an optional `delayMs` for those replies. Other routes, origins and methods fail locally. A fixture can also define journeys specific to its initial state. Run TomoTV's library navigation with three local catalog folders using `pnpm north-star journey --app=tomotv --host-fixture=library-cards --journey=catalog-folder`. The production app runs unchanged, uses its normal Jellyfin requests, opens the first folder and returns to the same library card.
+
+For the restored four-tab screen, run `pnpm north-star journey --app=tomotv --host-fixture=live-library-tabs --journey=four-tab-round-trip`. The delayed catalog advertises Live TV, which makes TomoTV remount its tab bar. Right must go from Home to Live TV, and Left must restore Home. A library card receiving focus fails the journey.

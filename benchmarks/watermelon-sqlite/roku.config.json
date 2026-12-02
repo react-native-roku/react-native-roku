@@ -1,0 +1,7 @@
+{
+  "name": "SQLiteCount",
+  "entry": "App.jsx",
+  "platformFileOrder": {
+    "dependencies": ["roku", "tv", "native", "android", "default"]
+  }
+}

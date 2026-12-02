@@ -15,7 +15,13 @@ import { NativeSystemState } from "react-native-roku/system";
 const scenario =
   typeof createNorthStarScenario === "undefined"
     ? undefined
-    : createNorthStarScenario(__NORTH_STAR_CONFIG__, __NORTH_STAR_JOURNEYS__);
+    : createNorthStarScenario(
+        __NORTH_STAR_CONFIG__,
+        __NORTH_STAR_JOURNEYS__,
+        typeof candidateKeyHandlerClaimsFocus === "undefined"
+          ? undefined
+          : candidateKeyHandlerClaimsFocus,
+      );
 const MARKER = "@@LIBRARY_SCAN_RENDER@@";
 const argument = (name) =>
   process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -135,12 +141,18 @@ let scene;
 try {
   if (!application) throw Error("no --application");
   scene = scenario?.scene ?? new RecordingSceneGraph();
+  // The isolated north-star process starts with the Roku engine's clone surface.
+  // Let the packaged runtime install it before any application dependency runs.
+  if (scenario) delete globalThis.structuredClone;
   const { mountApplication } = await import(application);
   const mounted = mountApplication({
     scene,
     system: new NativeSystemState({ appState: "active" }),
     viewport: { width: 1280, height: 720 },
-    textRaster: fakeTextRaster,
+    textRaster:
+      typeof createTimedTextRaster === "undefined"
+        ? fakeTextRaster
+        : createTimedTextRaster(__NORTH_STAR_CONFIG__.deviceTiming.rasterLatencyMs),
     services: fakeServices,
     text: {
       prepare() {},

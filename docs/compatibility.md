@@ -661,6 +661,13 @@ UUID or a guessable token would make an app act wrongly. A `crypto.getRandomValu
 the host already has is kept. Like the package, it accepts integer typed arrays of up
 to 65536 bytes.
 
+## WatermelonDB SQLite storage
+
+Roku has no SQLite storage. The WatermelonDB 0.28 SQLite adapter reports that error to
+`onSetUpError` and through `initializingPromise`. Database operations such as `fetchCount()`
+reject with the same error. Applications that want an in-memory database can select
+WatermelonDB’s LokiJS adapter explicitly.
+
 ## Storage through react-native-mmkv
 
 `react-native-mmkv` resolves to `react-native-roku/mmkv`: version 3's `new MMKV()`

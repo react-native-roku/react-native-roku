@@ -12,6 +12,28 @@ function target() {
   };
 }
 describe("observed native focus and activation", () => {
+  it("keeps keys in order while the first programmatic focus waits for placement", () => {
+    const input = new NativeInput();
+    const moves: string[] = [];
+    input.register("initial", target());
+    input.bindNavigation((key) => {
+      moves.push(key);
+      return true;
+    });
+    try {
+      const release = input.holdDirections("preferred");
+      input.dispatch({ key: "right", phase: "down" });
+      input.dispatch({ key: "right", phase: "up" });
+      expect(moves).toEqual([]);
+      input.requestFocus("initial", "preferred", undefined, input.queuedDirectionCount);
+      release();
+      expect(moves).toEqual([]);
+      input.observeFocus("initial", true);
+      expect(moves).toEqual(["right"]);
+    } finally {
+      input.dispose();
+    }
+  });
   it("keeps queued directions through an SDK timer that fires before the observation deadline", async () => {
     vi.useFakeTimers();
     const realSchedule = globalThis.setTimeout;
@@ -201,6 +223,55 @@ describe("observed native focus and activation", () => {
     expect(vi.getTimerCount()).toBe(0);
     input.dispose();
   });
+  it("activates a physical tap when its release reaches JS after the long-press timer", () => {
+    vi.useFakeTimers();
+    const input = new NativeInput(),
+      button = target();
+    input.register("card", button);
+    input.observeFocus("card", true);
+    // The render thread received up at 65 ms. Neither its callback nor a
+    // native confirmation can run in JS until the busy commit finishes.
+    const confirm = vi.fn();
+    input.dispatch({ key: "select", phase: "down", selectTiming: { elapsedMs: 0, confirm } });
+    vi.advanceTimersByTime(550);
+    input.dispatch({ key: "select", phase: "up", selectTiming: { elapsedMs: 65 } });
+    expect(button.longPress).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(button.activate).toHaveBeenCalledOnce();
+    input.dispose();
+  });
+
+  it.each([true, false])(
+    "recognizes a physical hold once with an early confirmation %s",
+    (early) => {
+      vi.useFakeTimers();
+      const input = new NativeInput(),
+        button = { ...target(), longPressDelay: 700 };
+      input.register("card", button);
+      input.observeFocus("card", true);
+      let reply: ((duration: number) => void) | undefined;
+      input.dispatch({
+        key: "select",
+        phase: "down",
+        selectTiming: {
+          elapsedMs: 0,
+          confirm: (callback) => {
+            reply = callback;
+          },
+        },
+      });
+      vi.advanceTimersByTime(700);
+      if (early) {
+        reply?.(705);
+        expect(button.longPress).toHaveBeenCalledOnce();
+      }
+      input.dispatch({ key: "select", phase: "up", selectTiming: { elapsedMs: 750 } });
+      reply?.(705);
+      expect(button.longPress).toHaveBeenCalledOnce();
+      expect(button.activate).not.toHaveBeenCalled();
+      input.dispose();
+    },
+  );
   it("does not activate a target disabled while its key is held", () => {
     const input = new NativeInput(),
       button = target();

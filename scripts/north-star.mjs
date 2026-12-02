@@ -7,7 +7,7 @@
 //   pnpm north-star overlay [--app=ID]   put this checkout's packed react-native-roku in its node_modules
 //   pnpm north-star build   [--app=ID]   build the Roku channel and record the result
 //   pnpm north-star render  [--app=ID]   mount the production bundle on RecordingSceneGraph
-//   pnpm north-star journey [--app=ID]   replay focus-checked journeys on the installed production bundle
+//   pnpm north-star journey [--app=ID] [--device-timing[=FILE]]   replay focus-checked host journeys
 //   pnpm north-star all     [--app=ID]   fetch, install, overlay, build and render
 //
 // Downloaded code is untrusted. Run builds and renders under OS network isolation.
@@ -15,6 +15,7 @@
 // the only file added to an app is its roku.config.json (kept in this repository).
 // Options: --probe=ttf-empty,js-jsx (overlay: apply known workarounds to the overlay's copy,
 // see `probes`), --root=DIR (default: .local/north-star-apps of the main checkout), --min-free-gib=N (default 29).
+import { journeyTiming } from "./journeyTiming.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
@@ -345,6 +346,13 @@ export async function main(argv = process.argv.slice(2)) {
     (step !== "journey" || !option("app", argv) || journeyNames.some((name) => !name))
   )
     throw Error("--journey needs one app and a named host journey");
+  const timingFile = option("device-timing", argv);
+  const timed = argv.includes("--device-timing") || timingFile !== undefined;
+  if (timed && step !== "journey") throw Error("--device-timing needs a host journey");
+  if (timingFile === "") throw Error("--device-timing= needs a timing JSON file");
+  const deviceTiming = timed
+    ? journeyTiming(timingFile ? JSON.parse(readFileSync(resolve(timingFile), "utf8")) : {})
+    : undefined;
   const hostFixture = option("host-fixture", argv);
   if (
     hostFixture !== undefined &&
@@ -402,6 +410,7 @@ export async function main(argv = process.argv.slice(2)) {
             await buildRenderHarness(appDirectory, harness, {
               config: {
                 ...(journeyNames.length ? { journeyNames } : {}),
+                ...(deviceTiming ? { deviceTiming } : {}),
                 ...(hostStorage ? { hostStorage } : {}),
                 viewport: config.viewport,
                 fonts: config.fonts,
@@ -422,6 +431,7 @@ export async function main(argv = process.argv.slice(2)) {
               app: app.id,
               commit: app.commit,
               ...(hostFixture ? { hostFixture } : {}),
+              ...(deviceTiming ? { deviceTiming } : {}),
               render: result,
             }),
           );
