@@ -51,7 +51,9 @@ export class PortableAbortSignal {
     const registration: AbortRegistration = { once: configuration?.once === true };
     this.listeners.set(listener, registration);
     if (!owner) return;
-    const retire = () => this.removeAbortListener(listener);
+    const retire = () => {
+      if (this.listeners.get(listener) === registration) this.removeAbortListener(listener);
+    };
     registration.release = () => owner.removeEventListener("abort", retire);
     try {
       owner.addEventListener("abort", retire, { once: true });

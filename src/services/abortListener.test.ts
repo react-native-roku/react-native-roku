@@ -68,3 +68,30 @@ it("retires an abort listener with its owner signal and releases surviving owner
   active.abort();
   expect(calls).toEqual(["live"]);
 });
+
+it.each(["throws", "rejects"] as const)(
+  "keeps a replacement abort registration when the old owner remover %s",
+  async (mode) => {
+    const source = new PortableAbortController();
+    const retiredOwner = new PortableAbortController();
+    vi.spyOn(retiredOwner.signal, "removeEventListener").mockImplementation(() => {
+      const failure = Error("owner observer removal failed");
+      if (mode === "throws") throw failure;
+      return Promise.reject(failure);
+    });
+    const listener = vi.fn();
+    source.signal.addEventListener("abort", listener, {
+      signal: retiredOwner.signal as unknown as AbortSignal,
+    });
+    source.signal.removeEventListener("abort", listener);
+    source.signal.addEventListener("abort", listener);
+    retiredOwner.abort("old owner");
+    source.abort("current source");
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: "abort", target: source.signal }),
+    );
+    expect(source.signal.reason).toBe("current source");
+    expect(warnings.count("RNR_ABORT_LISTENER")).toBe(1);
+  },
+);
