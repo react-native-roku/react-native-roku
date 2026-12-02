@@ -918,7 +918,15 @@ test("the generated keyboard tolerates an editor that retires before the dialog"
   );
   assert.match(
     close,
-    /editor = dialog\.textEditBox\s+if editor <> invalid\s+editor\.unobserveFieldScoped\("cursorPosition"\)\s+editor\.unobserveFieldScoped\("text"\)\s+end if[\s\S]*publishTextEntryReply\(id, value, true, revision\)[\s\S]*openTextEntryDialog\(nextRequest\)/,
+    /m\.textEntryDialog = invalid[^]*?releaseTextEntryFields\(dialog, \["buttonSelected", "wasClosed", "text"\]\)/,
+  );
+  assert.match(
+    close,
+    /try\s+editor = dialog\.textEditBox\s+if editor <> invalid then releaseTextEntryFields\(editor, \["cursorPosition", "text"\]\)\s+catch failure[^]*?end try/,
+  );
+  assert.match(
+    close,
+    /try\s+dialog\.text = ""\s+catch failure[^]*?end try[^]*?publishTextEntryReply\(id, value, true, revision\)[^]*?openTextEntryDialog\(nextRequest\)/,
   );
 });
 

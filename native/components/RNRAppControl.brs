@@ -265,15 +265,18 @@ sub onTextEntryClosed(event as object)
     m.textEntryResult = invalid
     m.textEntryText = ""
     m.textEntryClosing = false
-    dialog.unobserveFieldScoped("buttonSelected")
-    dialog.unobserveFieldScoped("wasClosed")
-    dialog.unobserveFieldScoped("text")
-    editor = dialog.textEditBox
-    if editor <> invalid
-        editor.unobserveFieldScoped("cursorPosition")
-        editor.unobserveFieldScoped("text")
-    end if
-    dialog.text = ""
+    releaseTextEntryFields(dialog, ["buttonSelected", "wasClosed", "text"])
+    try
+        editor = dialog.textEditBox
+        if editor <> invalid then releaseTextEntryFields(editor, ["cursorPosition", "text"])
+    catch failure
+        ' The editor can retire before the close observation is delivered.
+    end try
+    try
+        dialog.text = ""
+    catch failure
+        ' A retired dialog can already have discarded its text field.
+    end try
     ' Only this actual wasClosed observation may assert closed=true.
     publishTextEntryReply(id, value, true, revision)
     nextRequest = m.textEntryNext
