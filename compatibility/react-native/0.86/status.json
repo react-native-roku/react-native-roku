@@ -1493,11 +1493,10 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/appState.focusEvents.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Focus and blur follow separate host focus observations. A lifecycle change alone does not report focus."
+          ]
         },
         "currentState": {
           "status": "partial",

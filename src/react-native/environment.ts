@@ -216,6 +216,27 @@ export function useColorScheme(): ColorSchemeName {
     Appearance.getColorScheme,
   );
 }
+type AppStateEvent = "change" | "memoryWarning" | "focus" | "blur";
+function addAppStateListener(
+  type: "change" | "memoryWarning",
+  listener: (state: AppStateStatus) => void,
+): { remove(): void };
+function addAppStateListener(type: "focus" | "blur", listener: () => void): { remove(): void };
+function addAppStateListener(type: AppStateEvent, listener: (state: AppStateStatus) => void) {
+  const callback = (event: SystemEvent) => {
+    if (type === "change" && event.type === "appState" && event.value != null)
+      listener(event.value as AppStateStatus);
+    else if (type === "memoryWarning" && event.type === "memoryWarning")
+      listener(undefined as never);
+    else if (
+      event.type === "appFocus" &&
+      ((type === "focus" && event.value === true) || (type === "blur" && event.value === false))
+    )
+      (listener as () => void)();
+  };
+  systemListeners.add(callback);
+  return { remove: () => void systemListeners.delete(callback) };
+}
 export const AppState = Object.freeze({
   get isAvailable() {
     return bindings.length > 0;
@@ -223,20 +244,7 @@ export const AppState = Object.freeze({
   get currentState(): AppStateStatus | null {
     return hasSystemRoot() ? system().getSnapshot().appState : null;
   },
-  addEventListener(type: "change" | "memoryWarning", listener: (state: AppStateStatus) => void) {
-    const callback = (event: SystemEvent) => {
-      if (type === "change" && event.type === "appState" && event.value != null)
-        listener(event.value as AppStateStatus);
-      else if (type === "memoryWarning" && event.type === "memoryWarning")
-        listener(undefined as never);
-    };
-    systemListeners.add(callback);
-    return {
-      remove: () => {
-        systemListeners.delete(callback);
-      },
-    };
-  },
+  addEventListener: addAppStateListener,
 });
 function unavailableAppearancePreference(name: string): Promise<boolean> {
   degraded(

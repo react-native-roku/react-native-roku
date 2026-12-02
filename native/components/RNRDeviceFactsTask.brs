@@ -103,7 +103,7 @@ sub publishDeviceEvent(info as dynamic)
     if info.doesExist("appFocused")
         appState = "inactive"
         if info.appFocused = true then appState = "active"
-        m.top.event = FormatJson({ type: "system", snapshot: { "appState": appState } })
+        m.top.event = FormatJson({ type: "system", snapshot: { "appState": appState, "appFocused": info.appFocused } })
     end if
     if info.doesExist("generalMemoryLevel")
         m.top.event = FormatJson({ type: "memory", level: info.generalMemoryLevel })

@@ -13,6 +13,7 @@ export interface NetworkFacts {
 }
 export interface SystemSnapshot {
   readonly appState: AppStateStatus | null;
+  readonly appFocused?: boolean;
   readonly colorScheme: ColorSchemeName;
   readonly reduceMotion?: boolean;
   readonly screenReader?: boolean;
@@ -22,6 +23,7 @@ export interface SystemSnapshot {
 export type SystemEvent = {
   readonly type:
     | "appState"
+    | "appFocus"
     | "appearance"
     | "reduceMotion"
     | "screenReader"
@@ -65,6 +67,11 @@ export class NativeSystemState {
     this.snapshot = Object.freeze({ ...previous, ...next });
     if (previous.appState !== this.snapshot.appState)
       this.emit({ type: "appState", value: this.snapshot.appState });
+    if (
+      typeof this.snapshot.appFocused === "boolean" &&
+      previous.appFocused !== this.snapshot.appFocused
+    )
+      this.emit({ type: "appFocus", value: this.snapshot.appFocused });
     if (previousColor !== this.getColorScheme())
       this.emit({ type: "appearance", value: this.getColorScheme() });
     if (previous.reduceMotion !== this.snapshot.reduceMotion)
