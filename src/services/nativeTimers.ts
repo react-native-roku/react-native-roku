@@ -4,7 +4,41 @@ import { warnOnce } from "../host/degrade";
 const normalizedDisposers = new WeakSet<Function>();
 const intervals = new Map<number, { timer?: ReturnType<typeof setTimeout> }>();
 let intervalSequence = 0;
+
+function installPerformanceClock(): void {
+  let clock = globalThis.performance;
+  if (!clock) globalThis.performance = clock = {} as Performance;
+  if (typeof clock.now !== "function") {
+    const origin = typeof clock.timeOrigin === "number" ? clock.timeOrigin : Date.now();
+    let last = 0;
+    // This is a JavaScript scheduling clock; it cannot observe device presentation.
+    if (typeof clock.timeOrigin !== "number")
+      Object.defineProperty(clock, "timeOrigin", { value: origin, configurable: true });
+    clock.now = () => (last = Math.max(last, Date.now() - origin));
+  }
+  if (typeof clock.mark !== "function")
+    clock.mark = (name, options) => {
+      const startTime = options?.startTime ?? clock.now();
+      if (!Number.isFinite(startTime) || startTime < 0)
+        throw new TypeError("A performance mark requires a finite nonnegative startTime");
+      warnOnce(
+        "performance-mark",
+        "RNR_PERFORMANCE_MARK",
+        "Roku returns a JavaScript timestamp for performance.mark without retaining timeline entries.",
+      );
+      const data = {
+        name: String(name),
+        entryType: "mark",
+        startTime,
+        duration: 0,
+        detail: options?.detail ?? null,
+      };
+      return { ...data, toJSON: () => ({ ...data }) };
+    };
+}
+
 export function installNativeAnimationFrames(): void {
+  installPerformanceClock();
   if (typeof Promise.allSettled !== "function")
     Object.defineProperty(Promise, "allSettled", {
       configurable: true,
@@ -72,15 +106,6 @@ export function installNativeAnimationFrames(): void {
     globalThis.clearImmediate = ((handle) => {
       if (handle != null) clearTimeout(handle as never);
     }) as typeof clearImmediate;
-  }
-  if (typeof globalThis.performance === "undefined") {
-    const origin = Date.now();
-    let last = 0;
-    // Elapsed JS scheduling clock only, not native frame or device timing.
-    globalThis.performance = {
-      timeOrigin: origin,
-      now: () => (last = Math.max(last, Date.now() - origin)),
-    } as Performance;
   }
   for (const name of ["clearTimeout", "clearInterval"] as const) {
     const native = globalThis[name];
