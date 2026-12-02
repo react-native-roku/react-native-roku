@@ -1171,7 +1171,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (4 partial)
 - On a Roku: pending; host tests only.
-- No Nitro runtime exists on Roku: hybrid objects are stand-ins whose methods do nothing, and those that do cryptography or hold secrets throw when called.
+- Roku implements the QuickCrypto Hash and Utils hybrid objects for SHA-1 and SHA-256 and byte conversion. Other hybrid objects are stand-ins. Cryptography and secret-holding operations without an implementation throw.
 - Tests: [nitroModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/nitroModules.test.ts)
 - Partial APIs (4): `NitroModules`, `callback`, `getHostComponent`, `isRuntimeAlive`
 
