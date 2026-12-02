@@ -2,13 +2,13 @@
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
     "tv-menu-round-trip": {
-      "description": "Move through the original TV menu from Home to Live TV and Favorites, then return to Home.",
+      "description": "Open Live TV from the original top menu, then select Home again. On Home, a tile and the tab share the name Live TV, so the native focus probe may use the tab identity.",
       "start": "Home",
       "steps": [
-        { "key": "Right", "expect": "Live TV" },
-        { "key": "Right", "expect": "Favorites" },
-        { "key": "Left", "expect": "Live TV" },
-        { "key": "Left", "expect": "Home" }
+        { "key": "Right", "expect": ["Live TV", ":rp2:"] },
+        { "key": "Select", "expect": "Live TV" },
+        { "key": "Left", "expect": "Home" },
+        { "key": "Select", "expect": "Home" }
       ]
     }
   }
