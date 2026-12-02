@@ -2,6 +2,12 @@
   "name": "OrionTV",
   "displayName": "OrionTV",
   "entry": "expo-router/entry",
+  "rendererReact": true,
+  "fonts": {
+    "assets": {
+      "SpaceMono": "./assets/fonts/SpaceMono-Regular.ttf"
+    }
+  },
   "storageNamespace": "orion-tv",
   "labFocus": "native"
 }
