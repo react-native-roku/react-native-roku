@@ -109,3 +109,29 @@ it("keeps the counter inside a Slot when the D-pad selects another tab and retur
   expect(control(app, "Pressed 1 times")).toBeDefined();
   expect(app.errors).toEqual([]);
 });
+
+it("retains a scrolled shelf and its opener when a root Stack covers the tab's Slot", async () => {
+  const app = await open("/feed/shelf");
+  const opener = app.node("shelf-card-4");
+  const layer = app.node("feed-shelf")?.children[0];
+  expect(opener).toBeDefined();
+  expect(layer).toBeDefined();
+  app.input.observeFocus("shelf-card-4", true);
+  await app.settle();
+  expect(layer?.fields.translation).toEqual([-240, 0]);
+  await app.press("shelf-card-4");
+  expect(app.focusable("next-4")).toBe(true);
+  expect(app.node("shelf-card-4")).toBe(opener);
+  expect(app.visible("shelf-card-4")).toBe(false);
+  app.input.observeFocus("next-4", true);
+  await app.settle();
+  const prior = app.focusRequests("shelf-card-4");
+  expect(await app.back()).toBe(true);
+  expect(app.node("next-4")).toBeUndefined();
+  expect(app.focusRequests("shelf-card-4")).toBeGreaterThan(prior);
+  expect(app.node("shelf-card-4")).toBe(opener);
+  expect(app.focusable("shelf-card-4")).toBe(true);
+  expect(app.node("feed-shelf")?.children[0]).toBe(layer);
+  expect(layer?.fields.translation).toEqual([-240, 0]);
+  expect(app.errors).toEqual([]);
+});
