@@ -359,7 +359,7 @@ export function useVideoPlayer(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const player = useMemo(() => {
     const created = new VideoPlayer(source);
-    latestSetup.current?.(created);
+    notifyMediaObserver(latestSetup.current, created);
     return created;
   }, [key]);
   // StrictMode runs the effect twice: release only if it does not come back.

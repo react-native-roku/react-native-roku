@@ -70,6 +70,37 @@ it("keeps Expo Video status, peers and frame observers live after listener fault
 });
 
 describe("expo-video on Roku", () => {
+  it("keeps useVideoPlayer mounted when setup throws or returns a rejection", async () => {
+    const f = setup();
+    const failure = new Error("player setup unavailable");
+    const players: VideoPlayer[] = [];
+    function Screen({ source, reject }: { source: string; reject: boolean }) {
+      const player = useVideoPlayer(source, (created) => {
+        players.push(created);
+        created.play();
+        if (reject) return Promise.reject(failure);
+        throw failure;
+      });
+      return createElement(VideoView, { player, nativeControls: false });
+    }
+    try {
+      f.root.render(createElement(Screen, { source: "pkg:/clips/first.mp4", reject: false }));
+      await f.settle();
+      expect(f.node("contentNode")?.fields.url).toBe("pkg:/clips/first.mp4");
+      expect(f.node("video")?.fields.control).toBe("play");
+      const first = players[0];
+      first.addListener("playingChange", vi.fn());
+      f.root.render(createElement(Screen, { source: "pkg:/clips/second.mp4", reject: true }));
+      await f.settle();
+      expect(f.node("contentNode")?.fields.url).toBe("pkg:/clips/second.mp4");
+      expect(f.node("video")?.fields.control).toBe("play");
+      expect(first.listenerCount("playingChange")).toBe(0);
+      expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it("plays a player's source in a VideoView and reports status, playing and time", async () => {
     const f = setup(),
       events: string[] = [];
