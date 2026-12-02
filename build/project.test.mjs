@@ -609,11 +609,32 @@ test("the device-facts Task checks startup resources and contains missing networ
   );
   assert.match(
     source,
-    /sub publishNetwork\(\)\s+try\s+network = [^\n]+getLinkStatus[^\n]+\s+catch failure\s+if m\.warnedNetwork <> true\s+m\.warnedNetwork = true[^]*?return\s+end try/,
+    /sub publishNetwork\(\)\s+try\s+linked = m\.device\.getLinkStatus\(\)\s+catch failure\s+linked = invalid\s+end try\s+if GetInterface\(linked, "ifBoolean"\) = invalid\s+if m\.warnedNetwork <> true\s+m\.warnedNetwork = true[^]*?return\s+end if/,
   );
   assert.match(
     source,
     /display = m\.device\.getDisplayProperties\(\)\s+if type\(display\) <> "roAssociativeArray" then display = \{\}/,
+  );
+});
+
+test("the generated device facts bridge publishes valid link status without optional network facts", (t) => {
+  const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
+  const network = source.split("sub publishNetwork()")[1].split("end sub")[0];
+  assert.match(
+    network,
+    /network = \{ connected: linked \}\s+try\s+connection = m\.device\.getConnectionType\(\)/,
+  );
+  assert.match(
+    network,
+    /if isString\(connection\)\s+network\["connectionType"\] = connection\s+else if m\.warnedConnection <> true/,
+  );
+  assert.match(
+    network,
+    /internet = m\.device\.getInternetStatus\(\)\s+catch failure\s+internet = invalid\s+end try\s+if GetInterface\(internet, "ifBoolean"\) <> invalid\s+network\.internet = internet/,
+  );
+  assert.match(
+    network,
+    /m\.top\.event = FormatJson\(\{ type: "system", snapshot: \{ network: network \} \}\)/,
   );
 });
 

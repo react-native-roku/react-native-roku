@@ -178,22 +178,40 @@ end sub
 ' found the internet reachable. No addresses or network names cross.
 sub publishNetwork()
     try
-        network = { connected: m.device.getLinkStatus() = true, "connectionType": m.device.getConnectionType() }
+        linked = m.device.getLinkStatus()
     catch failure
+        linked = invalid
+    end try
+    if GetInterface(linked, "ifBoolean") = invalid
         if m.warnedNetwork <> true
             m.warnedNetwork = true
             print "react-native-roku: network link facts are unavailable"
         end if
         return
-    end try
+    end if
+    network = { connected: linked }
     try
-        network.internet = m.device.getInternetStatus() = true
+        connection = m.device.getConnectionType()
     catch failure
-        if m.warnedInternet <> true
-            m.warnedInternet = true
-            print "react-native-roku: internet reachability facts are unavailable"
-        end if
+        connection = invalid
     end try
+    if isString(connection)
+        network["connectionType"] = connection
+    else if m.warnedConnection <> true
+        m.warnedConnection = true
+        print "react-native-roku: network connection type is unavailable"
+    end if
+    try
+        internet = m.device.getInternetStatus()
+    catch failure
+        internet = invalid
+    end try
+    if GetInterface(internet, "ifBoolean") <> invalid
+        network.internet = internet
+    else if m.warnedInternet <> true
+        m.warnedInternet = true
+        print "react-native-roku: internet reachability facts are unavailable"
+    end if
     m.top.event = FormatJson({ type: "system", snapshot: { network: network } })
 end sub
 
