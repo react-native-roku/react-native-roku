@@ -11,11 +11,11 @@ import { FlatList } from "../react-native/flatList";
 import { ScrollView } from "../react-native/scrollView";
 import { SectionList } from "../react-native/sectionList";
 import { styleComponent } from "../react-native/styleInterop";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 export { Easing };
-let listenerID = 0,
-  warned = false;
+let listenerID = 0;
+type NativeDriverConfig = { useNativeDriver?: boolean };
 class AnimatedNode<T extends number | string = number> {
   private readonly forwarded = new Map<string, Array<[AnimatedNode<number | string>, string]>>();
   constructor(
@@ -70,13 +70,14 @@ export class Value extends AnimatedNode {
   private readonly offset: MutableValue<number>;
   private readonly startingValue: number;
   private readonly listenerIDs = new Set<number>();
-  constructor(initial: number, _config?: { useNativeDriver?: boolean }) {
+  constructor(initial: number, config?: NativeDriverConfig) {
     const value = makeMutable(initial),
       offset = makeMutable(0);
     super(() => value.value + offset.value);
     this.mutable = value;
     this.offset = offset;
     this.startingValue = initial;
+    warnNativeDriver(config);
   }
   setValue(value: number): void {
     this.mutable.value = value;
@@ -127,7 +128,10 @@ export class ValueXY {
   readonly x: Value;
   readonly y: Value;
   private readonly listeners = new Map<string, [string, string]>();
-  constructor(initial: { x: number | Value; y: number | Value } = { x: 0, y: 0 }) {
+  constructor(
+    initial: { x: number | Value; y: number | Value } = { x: 0, y: 0 },
+    config?: NativeDriverConfig,
+  ) {
     const axis = (value: number | Value) => {
       if (typeof value === "number") return new Value(value);
       if (value instanceof Value) return value;
@@ -138,6 +142,7 @@ export class ValueXY {
     };
     this.x = axis(initial.x);
     this.y = axis(initial.y);
+    warnNativeDriver(config);
   }
   setValue(value: XY): void {
     this.x.setValue(value.x);
@@ -227,7 +232,7 @@ export class Color extends AnimatedNode<string> {
   readonly g: Value;
   readonly b: Value;
   readonly a: Value;
-  constructor(valueIn?: ColorInput) {
+  constructor(valueIn?: ColorInput, config?: NativeDriverConfig) {
     const channels = channelsOf(valueIn);
     const axis = (value: number | Value) => {
       if (typeof value === "number") return new Value(value);
@@ -250,6 +255,7 @@ export class Color extends AnimatedNode<string> {
     this.g = g;
     this.b = b;
     this.a = a;
+    warnNativeDriver(config);
   }
   /** Sets every channel from a color string or channel values. */
   setValue(value: ColorInput): void {
@@ -339,14 +345,13 @@ const defaultEasing = Easing.inOut(Easing.ease);
 const configError = (message: string): never => {
   throw new RokuHostError("C06_ANIMATION_CONFIG", message);
 };
-function warnNativeDriver(config: DrivenConfig) {
-  if (config.useNativeDriver && !warned) {
-    warned = true;
-    console.warn(
+function warnNativeDriver(config?: NativeDriverConfig): void {
+  if (config?.useNativeDriver)
+    warnOnce(
+      "animated-native-driver",
       "RNR_JS_ANIMATION_DRIVER",
-      "Native-thread animation performance is not qualified; using the Roku JS executor",
+      "Roku runs Animated on the JavaScript thread; useNativeDriver is ignored.",
     );
-  }
 }
 function target(toValue: unknown): number {
   if (typeof toValue !== "number")
@@ -623,8 +628,7 @@ class AnimatedEvent {
       dispatch(...values);
       for (const listener of [...this.listeners]) listener(...values);
     };
-    if (options.useNativeDriver)
-      degraded("C06_ANIMATED_EVENT", "Roku maps Animated events in JavaScript.");
+    warnNativeDriver(options);
   }
   __getHandler() {
     return this.handler;
