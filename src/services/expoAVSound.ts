@@ -1,6 +1,11 @@
 import { nativeAudioResources } from "../react-native/environment";
 import { emitDeviceEventFromHost } from "../react-native/nativeModules";
-import { audioSource, audioWarning, type ImperativeAudio } from "../media/imperativeAudio";
+import {
+  audioSource,
+  audioWarning,
+  runAudioCommands,
+  type ImperativeAudio,
+} from "../media/imperativeAudio";
 import { notifyMediaObserver } from "../media/mediaObserver";
 import { configureAudioMode, decoderLoaded, unsupportedAudio } from "./expoAudioPlayer";
 
@@ -72,7 +77,7 @@ export function expoAVSound() {
     stopObserving() {},
     setAudioMode: configureAudioMode,
     async setAudioIsEnabled(enabled: boolean) {
-      if (!enabled) for (const { player } of sounds.values()) player.setPaused(true);
+      if (!enabled) runAudioCommands(sounds.values(), ({ player }) => player.setPaused(true));
     },
     async loadForSound(source: unknown, initial: Intent = {}) {
       const host = nativeAudioResources();

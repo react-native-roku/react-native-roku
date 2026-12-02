@@ -52,6 +52,19 @@ export function audioSource(value: unknown): SceneAudioSource | undefined {
   return result;
 }
 
+/** Preserve the first refusal after attempting the command on every live resource. */
+export function runAudioCommands<T>(resources: Iterable<T>, command: (resource: T) => void): void {
+  let failure: { reason: unknown } | undefined;
+  for (const resource of resources) {
+    try {
+      command(resource);
+    } catch (reason) {
+      failure ??= { reason };
+    }
+  }
+  if (failure) throw failure.reason;
+}
+
 /** Nonvisual decoder resources share the app root and survive screen navigation. */
 export class AudioResources {
   private readonly players = new Set<ImperativeAudio>();
@@ -67,16 +80,7 @@ export class AudioResources {
   };
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
-    if (enabled) return;
-    let failure: { reason: unknown } | undefined;
-    for (const player of this.players) {
-      try {
-        player.setPaused(true);
-      } catch (reason) {
-        failure ??= { reason };
-      }
-    }
-    if (failure) throw failure.reason;
+    if (!enabled) runAudioCommands(this.players, (player) => player.setPaused(true));
   }
   create(observe: (event: AudioObservation) => void, retire?: () => void) {
     if (this.retired) throw new RokuHostError("C31_AUDIO_RETIRED", "The audio host has retired");

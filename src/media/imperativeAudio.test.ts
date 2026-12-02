@@ -205,6 +205,36 @@ describe("imperative audio through the application root", () => {
     second.remove();
   });
 
+  it("pauses other Expo AV sounds when one decoder refuses deactivation", async () => {
+    const { scene, settle } = setup();
+    const av = requireModule("ExponentAV") as any;
+    const first = av.loadForSound({ uri: "pkg:/music/one.mp3" }, { shouldPlay: true });
+    const second = av.loadForSound({ uri: "pkg:/music/two.mp3" }, { shouldPlay: true });
+    await settle();
+    const nodes = [...scene.nodes.values()].filter((node) => node.type === "audio");
+    expect(nodes).toHaveLength(2);
+    for (const node of nodes) scene.emit(node, "duration", 5);
+    const [[firstKey], [secondKey]] = await Promise.all([first, second]);
+    const [refused, peer] = nodes;
+    expect(nodes.map((node) => node.fields.control)).toEqual(["play", "play"]);
+    const failure = new Error("Roku decoder refused deactivation");
+    const set = scene.set.bind(scene);
+    const writer = vi.spyOn(scene, "set").mockImplementation((node, field, value) => {
+      if (node === refused && field === "control" && value === "pause") throw failure;
+      set(node, field, value);
+    });
+    await expect(av.setAudioIsEnabled(false)).rejects.toBe(failure);
+    expect(refused.fields.control).toBe("play");
+    expect(peer.fields.control).toBe("pause");
+    await expect(av.getStatusForSound(firstKey)).resolves.toMatchObject({ shouldPlay: true });
+    await expect(av.getStatusForSound(secondKey)).resolves.toMatchObject({ shouldPlay: false });
+    writer.mockRestore();
+    await av.setAudioIsEnabled(false);
+    expect(nodes.map((node) => node.fields.control)).toEqual(["pause", "pause"]);
+    await av.unloadForSound(firstKey);
+    await av.unloadForSound(secondKey);
+  });
+
   it("rejects AV.Sound decoder failure and forgets the subscription and media node", async () => {
     const { scene, settle, audio } = setup();
     const av = requireModule("ExponentAV") as any;
