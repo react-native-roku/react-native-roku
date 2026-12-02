@@ -1,12 +1,12 @@
 import { expect, it, vi } from "vitest";
 import { bindNativeEnvironment } from "../react-native/environment";
 import { TurboModuleRegistry } from "../react-native/nativeModules";
-import { createVectorIconImages, vectorIconModule } from "./vectorIconImages";
+import { createFontImages, vectorIconModule } from "./fontImages";
 
 it("exposes the published RNVectorIcons probe and gives it cached square native images", async () => {
   const prepare = vi.fn(async () => {});
   const draw = vi.fn(async (_runs, name) => "tmp:/react-native-roku-text-test/" + name);
-  const vectorIcons = createVectorIconImages(
+  const fontImages = createFontImages(
     {
       hasFont: (family) => family === "Ionicons",
       fontFamily: () => "Ionicons",
@@ -18,7 +18,7 @@ it("exposes the published RNVectorIcons probe and gives it cached square native 
   const release = bindNativeEnvironment({
     viewport: { width: 640, height: 360 },
     services: {
-      vectorIcons,
+      fontImages,
       storage: { read: async () => null, write: async () => {} },
       randomUUID: () => "",
       randomBytes: (length) => new Uint8Array(length),
@@ -53,7 +53,7 @@ it("exposes the published RNVectorIcons probe and gives it cached square native 
       "icon-1.png",
     );
     await expect(native.getImageForFont("Missing", glyph, 32, color)).rejects.toThrow(
-      "No packaged icon font",
+      "No packaged font",
     );
     expect(() => native.getImageForFontSync()).toThrow("synchronous icon images");
   } finally {
@@ -61,12 +61,50 @@ it("exposes the published RNVectorIcons probe and gives it cached square native 
   }
 });
 
+it("rasterizes Expo text to measured dimensions and keeps authored line spacing", async () => {
+  const draw = vi.fn(async (_runs, name) => "tmp:/react-native-roku-text-test/" + name);
+  const images = createFontImages(
+    {
+      hasFont: (family) => family === "Inter",
+      fontFamily: () => "Inter",
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (line) => line.length * 8 }),
+    },
+    draw,
+  );
+  const options = { family: "Inter", size: 20, color: -1, lineHeight: 24 };
+  const first = await images.renderText("AB\r\nC", options);
+  expect(first).toEqual({
+    uri: "tmp:/react-native-roku-text-test/icon-1.png",
+    width: 16,
+    height: 48,
+    scale: 1,
+  });
+  expect(draw).toHaveBeenCalledWith(
+    [
+      expect.objectContaining({
+        fontFamily: "Inter",
+        commands: [
+          { text: "AB", x: 0, y: 2, width: 16 },
+          { text: "C", x: 0, y: 26, width: 16 },
+        ],
+      }),
+    ],
+    "icon-1.png",
+  );
+  await expect(images.renderText("AB\r\nC", options)).resolves.toBe(first);
+  await expect(images.renderText("AB", { ...options, lineHeight: 0 })).rejects.toThrow(
+    "positive line height",
+  );
+  expect(draw).toHaveBeenCalledTimes(1);
+});
+
 it("does not retain failed icon writes or substitute the default font", async () => {
   const draw = vi
     .fn()
     .mockRejectedValueOnce(new Error("Bitmap write failed"))
     .mockResolvedValueOnce("tmp:/react-native-roku-text-test/icon-2.png");
-  const icons = createVectorIconImages(
+  const icons = createFontImages(
     {
       hasFont: () => true,
       fontFamily: () => "Face",
@@ -83,7 +121,7 @@ it("does not retain failed icon writes or substitute the default font", async ()
 
 it("keeps already issued URLs usable when its retained bitmap budget is full", async () => {
   const draw = vi.fn(async (_runs, name) => "tmp:/react-native-roku-text-test/" + name);
-  const icons = createVectorIconImages(
+  const icons = createFontImages(
     {
       hasFont: () => true,
       fontFamily: () => "Face",

@@ -541,7 +541,7 @@ at run time:
 | `isLoaded`                                   | Whether the name is packaged; `false` before the app's root mounts.                                                                                            |
 | `isLoading`, `unloadAsync`, `unloadAllAsync` | `false`, and resolved promises: packaged fonts stay with the channel.                                                                                          |
 | `getLoadedFonts`                             | The packaged names the app asked for.                                                                                                                          |
-| `renderToImageAsync`                         | Rejects (`C21_FONT_IMAGE`).                                                                                                                                    |
+| `renderToImageAsync`                         | The SDK host returns a temporary PNG with its measured width, height and scale. Custom hosts without the bitmap service reject with `C21_FONT_IMAGE`.          |
 
 On a Roku Ultra the adapter tour's `useFonts` check passed for the starter's
 packaged Inter family and a face (on the unreleased branch; rc.4 has no

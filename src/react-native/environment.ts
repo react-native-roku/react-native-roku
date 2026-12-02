@@ -3,7 +3,7 @@ import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { purchasesModule } from "../services/purchasesModule";
-import { vectorIconModule } from "../services/vectorIconImages";
+import { vectorIconModule } from "../services/fontImages";
 import { warnOnce } from "./devWarning";
 import { withNativeModuleStubs } from "./nativeModuleStubs";
 import type { NativeInput, TVEvent } from "./NativeInput";
@@ -76,8 +76,8 @@ const input = () => {
 export function nativeAudioResources() {
   return bindings[bindings.length - 1]?.audioResources;
 }
-export function nativeVectorIconImages() {
-  return bindings[bindings.length - 1]?.services?.vectorIcons;
+export function nativeFontImages() {
+  return bindings[bindings.length - 1]?.services?.fontImages;
 }
 export function nativeDeviceServices(): DeviceServices {
   const services = current().services;

@@ -22,7 +22,7 @@ import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
 import { SdkTextRasterTransport } from "./SdkTextRasterTransport";
-import { createVectorIconImages } from "../services/vectorIconImages";
+import { createFontImages } from "../services/fontImages";
 import { createSdkDeviceServices } from "./SdkDeviceServices";
 import { createSdkWebTransport } from "./SdkWebTransport";
 import { createSecureTextSockets } from "./SdkSecureTextSocket";
@@ -202,7 +202,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           services.randomUUID(),
         );
         textRaster = new TextRasterCache(rasterTransport);
-        const vectorIcons = createVectorIconImages(text, (specs, name) =>
+        const fontImages = createFontImages(text, (specs, name) =>
           rasterTransport.draw(specs, name),
         );
         startupMark("mount-start");
@@ -216,7 +216,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             files,
             testChannelStore,
             nativeCapabilities: deviceFacts,
-            vectorIcons,
+            fontImages,
             textEntry,
           },
           webTransport: createSdkWebTransport(),
