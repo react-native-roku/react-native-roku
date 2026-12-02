@@ -1765,7 +1765,13 @@
           "status": "partial"
         },
         "NativeModules": {
-          "members": ["RNPurchases", "RokuCapabilities", "TrackPlayerModule"],
+          "members": [
+            "AmplitudeReactNative",
+            "AmplitudeReactNativeConnectivity",
+            "RNPurchases",
+            "RokuCapabilities",
+            "TrackPlayerModule"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
