@@ -15,7 +15,7 @@ import { ScrollViewLayer, View, type NativeElementProps } from "./primitives";
 import { useNativeHost, type TVFocusScrollTarget } from "./nativeHostContext";
 import type { FocusScrollSource } from "./nativeLayout";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { ScrollLayerOffset } from "./root/scrollPresentation";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
@@ -53,6 +53,27 @@ export interface ScrollViewProps extends NativeElementProps {
    */
   readonly tvFocusScrollPlan?: (target: TVFocusScrollTarget) => number | undefined;
 }
+const warnScrollObserver = () =>
+  warnOnce(
+    "scroll-observer",
+    "C05_SCROLL_CALLBACK",
+    "A scroll callback failed. Scroll state and later layout notifications continue.",
+  );
+
+function notifyScrollObserver<Args extends unknown[]>(
+  callback: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
+  if (!callback) return;
+  try {
+    const result: unknown = callback(...args);
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnScrollObserver);
+  } catch {
+    warnScrollObserver();
+  }
+}
+
 export interface ScrollViewHandle extends NativeViewHandle {
   scrollTo(
     options?: { x?: number; y?: number; animated?: boolean } | number,
@@ -261,7 +282,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
             !viewport.current
           )
             return;
-          latest.current.onScroll?.({
+          notifyScrollObserver(latest.current.onScroll, {
             nativeEvent: {
               contentOffset: { x: offsetX, y: offsetY },
               contentSize: content.current,
@@ -430,7 +451,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           const value = geometry(event);
           const previous = viewport.current;
           viewport.current = { width: value.width, height: value.height };
-          props.onLayout?.(event);
+          notifyScrollObserver(props.onLayout, event);
           if (!previous || previous.width !== value.width || previous.height !== value.height)
             sizeChanged();
         },
@@ -459,7 +480,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
               previous = content.current;
             content.current = { width: value.width, height: value.height };
             if (!previous || previous.width !== value.width || previous.height !== value.height) {
-              props.onContentSizeChange?.(value.width, value.height);
+              notifyScrollObserver(props.onContentSizeChange, value.width, value.height);
               sizeChanged();
             }
           },

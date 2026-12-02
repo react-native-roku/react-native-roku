@@ -856,7 +856,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     const value = event.nativeEvent.contentOffset[axis];
     host.runSync(() => setOffset(value));
     observeEdges({ offset: value });
-    latest.current.onScroll?.(event);
+    return latest.current.onScroll?.(event);
   };
   useImperativeHandle(forwardedRef, () => {
     const scrollToIndex = (options: Parameters<FlatListHandle["scrollToIndex"]>[0]) => {
@@ -980,7 +980,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
         setViewportMeasured(true);
         observeEdges({ viewport: length });
       }
-      props.onLayout?.(event);
+      return props.onLayout?.(event);
     },
     onScroll: receiveScroll,
     onContentSizeChange(width, height) {
@@ -988,7 +988,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       observeEdges({ content: contentExtent.current });
       const desired = pendingAnchor.current;
       if (desired != null) scrollToOffset({ offset: desired, animated: false });
-      props.onContentSizeChange?.(width, height);
+      return props.onContentSizeChange?.(width, height);
     },
     children: createElement(
       Fragment,
