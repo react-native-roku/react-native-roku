@@ -1441,6 +1441,15 @@ the image color, so it matches a tint only for white or transparent artwork.
 no blur, fade, CORS or progress report). `resizeMode="repeat"` cannot tile and
 shows the image at its own size. Device behavior of all of this is pending.
 
+## Clipboard text
+
+`@react-native-clipboard/clipboard` resolves to `react-native-roku/clipboard`.
+Text and text arrays are shared by the channel's React roots while the
+JavaScript runtime is active. The hook and removable listeners get updates
+when the text changes. Image clipboard methods return the empty answer with
+one development warning. The operating system and other channels have their
+own state.
+
 ## Text entry
 
 The pinned NativeWind focus-style bridge keeps TextInput's focus/blur handlers

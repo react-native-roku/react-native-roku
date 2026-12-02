@@ -2,6 +2,10 @@
   "schema": "react-native-roku-compatibility/v1",
   "qualification": "Type surface is an inventory, not blanket behavioral certification; only named contracts have host evidence.",
   "contracts": {
+    "react-native-clipboard-subset": {
+      "tests": ["src/services/clipboard.test.ts"],
+      "scope": "App-local text clipboard with import-compatible imperative methods, removable listeners and a subscribed React hook."
+    },
     "core-ui-composed-fixture": {
       "tests": [
         "build/core-ui-fixture.test.mjs",
@@ -611,6 +615,44 @@
     }
   },
   "modules": {
+    "@react-native-clipboard/clipboard": {
+      "adapter": "react-native-roku/clipboard",
+      "source": "src/services/clipboard.ts",
+      "version": "1.17.1",
+      "limitations": "Text stays in this JavaScript runtime. There is no operating-system or image clipboard and iOS text pattern detection is unavailable.",
+      "contracts": ["react-native-clipboard-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [
+            "addListener",
+            "getImage",
+            "getImageJPG",
+            "getImagePNG",
+            "getString",
+            "getStrings",
+            "hasImage",
+            "hasNumber",
+            "hasString",
+            "hasURL",
+            "hasWebURL",
+            "removeAllListeners",
+            "setImage",
+            "setString",
+            "setStrings"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useClipboard": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        }
+      }
+    },
     "react-native": {
       "adapter": "react-native-roku/react-native",
       "source": "src/react-native/index.ts",
