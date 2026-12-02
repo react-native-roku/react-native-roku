@@ -5,7 +5,9 @@ import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { Switch, type SwitchChangeEvent, type SwitchProps } from "./switch";
+import { developmentWarnings } from "../host/degrade.fixture";
 
+const warnings = developmentWarnings();
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
@@ -36,6 +38,51 @@ const surfaces = (scene: RecordingSceneGraph) =>
     .map((node) => node.fields.color);
 
 describe("Switch", () => {
+  it("continues both controlled switch notifications after callback faults", async () => {
+    const { scene, input, root } = setup();
+    const calls: string[] = [];
+    const failure = new Error("switch callback failed");
+    function Harness() {
+      const [value, setValue] = useState(false);
+      return createElement(Switch, {
+        value,
+        onChange({ nativeEvent }) {
+          calls.push("change " + nativeEvent.value);
+          if (calls.length === 1) throw failure;
+          if (calls.length === 3) return Promise.reject(failure);
+        },
+        onValueChange(next) {
+          calls.push("value " + next);
+          setValue(next);
+          if (calls.length === 2) return Promise.reject(failure);
+        },
+      });
+    }
+    try {
+      root.render(createElement(Harness));
+      await root.whenCommitted();
+      const [control] = focusables(scene);
+      scene.emit(control, "focusedChild", control.fields.id);
+      await root.whenCommitted();
+      for (let cycle = 0; cycle < 3; cycle++) {
+        select(input);
+        await root.whenCommitted();
+      }
+      expect(calls).toEqual([
+        "change true",
+        "value true",
+        "change false",
+        "value false",
+        "change true",
+        "value true",
+      ]);
+      expect(warnings.count("C07_SWITCH_CALLBACK")).toBe(1);
+    } finally {
+      root.unmount();
+      input.dispose();
+    }
+  });
+
   it("toggles on Select, reports the new value and the change event, and shows focus", async () => {
     const { scene, input, root } = setup(),
       calls: string[] = [],

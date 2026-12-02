@@ -1,4 +1,5 @@
 import { createElement, forwardRef } from "react";
+import { warnOnce } from "../host/degrade";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { Pressable, View, type NativePressableProps } from "./primitives";
 import type { NativeStyle } from "./styleSheet";
@@ -51,6 +52,27 @@ const trackWidth = 64,
   thumbSize = 28,
   inset = (trackHeight - thumbSize) / 2;
 
+const warnSwitchObserver = () =>
+  warnOnce(
+    "switch-observer",
+    "C07_SWITCH_CALLBACK",
+    "A Switch change callback failed. Other change notifications still run.",
+  );
+
+function notifySwitchObserver<Value>(
+  callback: ((value: Value) => unknown) | null | undefined,
+  value: Value,
+): void {
+  if (!callback) return;
+  try {
+    const result = callback(value);
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnSwitchObserver);
+  } catch {
+    warnSwitchObserver();
+  }
+}
+
 /** A focusable on/off control. The ring is always laid out (transparent when
  * unfocused) so a focus move never shifts siblings. All surfaces are square:
  * rounded surfaces need an OS 16 effect capability that not every host has. */
@@ -80,8 +102,8 @@ export const Switch = forwardRef<NativeViewHandle, SwitchProps>((props, ref) => 
       accessibilityState: { ...props.accessibilityState, checked: on, disabled },
       onPress: (event: PressEvent) => {
         const next = !on;
-        onChange?.({ nativeEvent: { ...event.nativeEvent, value: next } });
-        onValueChange?.(next);
+        notifySwitchObserver(onChange, { nativeEvent: { ...event.nativeEvent, value: next } });
+        notifySwitchObserver(onValueChange, next);
       },
       style: ({ focused }: { focused: boolean }) => [
         { alignSelf: "flex-start" },
