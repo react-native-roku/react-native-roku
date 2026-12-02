@@ -190,6 +190,77 @@ test("device-timed spatial keys follow the installed candidate's classic handler
   }
 });
 
+test("a timed journey sends no key before its own cold-start guard is satisfied", async () => {
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const consumer = realpathSync(mkdtempSync(join(tmpdir(), "north-star-start-")));
+  try {
+    mkdirSync(join(consumer, "node_modules"));
+    symlinkSync(repo, join(consumer, "node_modules/react-native-roku"), "dir");
+    const dir = join(consumer, ".roku/src/generated");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "fontAssets.ts"),
+      'export const fontAssets={Inter:"pkg:/fonts/inter.ttf"};',
+    );
+    const application = join(dir, "application.mjs");
+    const harness = join(dir, "harness.mjs");
+    writeFileSync(
+      application,
+      [
+        "export function mountApplication({scene}) {",
+        '  const poster=scene.create("group"), detail=scene.create("group");',
+        '  for(const [node,id] of [[poster,"poster"],[detail,"detail"]]) {',
+        '    scene.set(node,"id",id);scene.insert(scene.root,node);',
+        "  }",
+        '  const focus = node => scene.set(node,"gainFocus",true);',
+        "  setTimeout(() => focus(poster), 1000);",
+        "  return {whenCommitted:async()=>{},dispose:async()=>{},remote({key,phase}) {",
+        '    if (key==="select" && phase==="up") focus(detail);',
+        '    if (key==="back" && phase==="down") focus(poster);',
+        "    return true;",
+        "  }};",
+        "}",
+      ].join("\n"),
+    );
+    const open = {
+      start: "poster",
+      steps: [
+        { key: "Select", expect: "detail" },
+        { key: "Back", expect: "poster" },
+      ],
+    };
+    const journeys = {
+      schema: "react-native-roku-journeys/v1",
+      journeys: { immediate: open, cold: { ...open, startTimeoutMs: 3000 } },
+    };
+    for (const [timed, name, expected] of [
+      [false, "immediate", "passed"],
+      [true, "immediate", "failed"],
+      [true, "cold", "passed"],
+    ]) {
+      await buildRenderHarness(consumer, harness, {
+        config: {
+          ...(timed && { deviceTiming: journeyTiming() }),
+          viewport: { width: 1920, height: 1080 },
+          fonts: { defaultFamily: "Inter" },
+          journeyNames: [name],
+        },
+        journeys,
+      });
+      const result = renderApplication(consumer, { application, harness }, [consumer]);
+      assert.equal(result.status, "ok", JSON.stringify(result));
+      const [journey] = result.journeys;
+      assert.equal(journey.status, expected, JSON.stringify(journey));
+      assert.deepEqual(
+        journey.steps.map(({ observed }) => observed),
+        expected === "passed" ? ["detail", "poster"] : [],
+      );
+    }
+  } finally {
+    rmSync(consumer, { recursive: true, force: true });
+  }
+});
+
 test("a timed tap has no repeats and a held remote key follows its physical cadence", async () => {
   async function phases(keyHoldMs) {
     let ms = 0;

@@ -148,8 +148,10 @@ export function createNorthStarScenario(config, document, keyHandlerClaimsFocus)
       mounted = app;
       if (!document) return;
       validateJourneys(document);
-      const deadline = Date.now() + 2500;
-      while (!(await driver.focus()) && Date.now() < deadline) await sleep(25);
+      if (!timing) {
+        const deadline = Date.now() + 2500;
+        while (!(await driver.focus()) && Date.now() < deadline) await sleep(25);
+      }
       try {
         return await runJourneys(document, planJourneys(document, config.journeyNames), driver);
       } finally {
