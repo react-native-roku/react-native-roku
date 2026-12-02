@@ -329,3 +329,33 @@ it("delivers NativeTabs screenListeners on first selection and reselection", asy
   expect(events[1]?.target).toBe(events[0]?.target);
   expect(events[1]?.preventDefault).toBeUndefined();
 });
+
+it("a container ref uncovers a retained tab by its public root key", async () => {
+  const ref = rn.createNavigationContainerRef();
+  const app = await open({
+    "./_layout.tsx": { default: () => createElement(Stack) },
+    "./(tabs)/_layout.tsx": { default: () => createElement(Tabs) },
+    "./(tabs)/index.tsx": {
+      default: () => button("opener", { onPress: () => ref.navigate("/folder") }),
+    },
+    "./folder.tsx": {
+      default: () =>
+        button("unwind", {
+          onPress: () =>
+            ref.dispatch({
+              ...rn.StackActions.popTo("(tabs)", undefined, { merge: true }),
+              target: ref.getRootState()?.key,
+            }),
+        }),
+    },
+  });
+  const opener = app.node("opener");
+  const original = ref.getCurrentRoute()?.key;
+  await app.press("opener");
+  expect(app.focusable("unwind")).toBe(true);
+  await app.press("unwind");
+  expect(app.focusable("opener")).toBe(true);
+  expect(app.node("opener")).toBe(opener);
+  expect(ref.getCurrentRoute()?.key).toBe(original);
+  expect(app.errors).toEqual([]);
+});

@@ -1,6 +1,9 @@
+import { warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   buildRouteTree,
+  catchAllName,
+  dynamicName,
   defaultChild,
   matchRoute,
   urlSegments,
@@ -27,6 +30,15 @@ export interface RouterLike {
   setParams(
     params: Readonly<Record<string, string | number | boolean | readonly string[] | undefined>>,
   ): void;
+}
+
+type HrefParams = Extract<RouterHref, { readonly pathname: string }>["params"];
+
+export interface NavigationAction {
+  readonly type: string;
+  readonly target?: string;
+  readonly source?: string;
+  readonly payload?: unknown;
 }
 
 export type NavigatorType = "stack" | "tabs";
@@ -412,6 +424,113 @@ export class NavigationStore implements RouterLike {
     this.assertActive();
     const next = this.pop(this.root, this.state, "back");
     if (next) this.commit(next);
+  }
+  /** Pop the named navigator, preserving covered stacks and tab state. Untargeted
+   * actions bubble to an enclosing navigator that can handle them. */
+  dispatchStackPop(action: NavigationAction, origin: string): boolean {
+    if (action.type !== "POP" && action.type !== "POP_TO" && action.type !== "POP_TO_TOP")
+      return false;
+    this.assertActive();
+    const payload = action.payload as
+      { name?: string; count?: number; params?: HrefParams; merge?: boolean } | undefined;
+    let owner = action.target ?? origin;
+    for (;;) {
+      const layout = owner === this.rootKey ? this.root : this.byKey.get(owner)?.node;
+      const state = this.getNavigatorState(owner);
+      if (!layout || !state) break;
+      if (this.navigatorType(layout) === "stack") {
+        const at =
+          action.target && action.source && action.type !== "POP_TO_TOP"
+            ? state.routes.findIndex((route) => route.key === action.source)
+            : state.index;
+        if (at < 0) break;
+        let routes: readonly NavRoute[] | undefined;
+        if (action.type === "POP_TO") {
+          const node = layout.children.find((child) => child.name === payload?.name);
+          if (node && !this.navigators.get(layout)?.blocked?.includes(node.name)) {
+            const through = state.routes.slice(0, at + 1);
+            const index = through.map((route) => route.node).lastIndexOf(node);
+            const retained = through[index];
+            const route = this.routeForPopTo(
+              owner,
+              node,
+              retained,
+              payload?.params,
+              payload?.merge,
+            );
+            if (!route) break;
+            if (index === state.index && route === retained) return true;
+            routes = [...state.routes.slice(0, index < 0 ? at : index), route];
+          }
+        } else if (at > 0) {
+          const count = action.type === "POP_TO_TOP" ? at : (payload?.count ?? 1);
+          if (!Number.isInteger(count) || count <= 0) break;
+          routes = [
+            ...state.routes.slice(0, Math.max(1, at - count + 1)),
+            ...state.routes.slice(at + 1),
+          ];
+        }
+        if (routes) {
+          this.commit(this.replaceState(owner, { ...state, routes, index: routes.length - 1 }));
+          return true;
+        }
+      }
+      if (action.target !== undefined || owner === this.rootKey) break;
+      owner = this.parentOf(owner)?.key ?? this.rootKey;
+    }
+    warnOnce(
+      "unhandled-stack-" + action.type,
+      "RNR_NAVIGATION_ACTION",
+      `No mounted stack handled ${action.type}; the current screen stays open.`,
+    );
+    return true;
+  }
+
+  private routeForPopTo(
+    owner: string,
+    node: RouteNode,
+    retained: NavRoute | undefined,
+    params: HrefParams,
+    merge = false,
+  ): NavRoute | undefined {
+    if (retained && params === undefined && (merge || sameParams(retained.query, emptyParams)))
+      return retained;
+    const query = {
+      ...(merge && retained?.query),
+      ...normalizeHref({ pathname: "/", params }).params,
+    };
+    const path = { ...this.getRoute(owner)?.path, ...retained?.path };
+    for (const segment of node.pattern) {
+      const rest = catchAllName(segment);
+      const name = rest ?? dynamicName(segment);
+      if (!name) continue;
+      const value = query[name] ?? path[name];
+      // A named file cannot open until its required URL parameters have values.
+      if (value == null) return undefined;
+      path[name] = rest ? (Array.isArray(value) ? value : [String(value)]) : String(value);
+    }
+    for (const name of Object.keys(path)) delete query[name];
+    if (!retained) return this.buildRoute([{ node, path, consumed: [] }], 0, Object.freeze(query));
+    return this.withAddress(retained, Object.freeze(path), Object.freeze(query));
+  }
+
+  private withAddress(route: NavRoute, path: RouteParams, query: RouteParams): NavRoute {
+    const moved = !sameParams(path, route.path);
+    if (!moved && sameParams(query, route.query)) return route;
+    let state = route.state;
+    if (moved && state) {
+      const routes = state.routes.map((child) => {
+        const childPath = { ...path };
+        // Child bindings shadow inherited bindings, just as in buildRoute.
+        for (const segment of child.node.pattern) {
+          const name = catchAllName(segment) ?? dynamicName(segment);
+          if (name && name in child.path) childPath[name] = child.path[name];
+        }
+        return this.withAddress(child, Object.freeze(childPath), child.query);
+      });
+      state = { ...state, routes };
+    }
+    return { ...route, path, query, params: Object.freeze({ ...query, ...path }), state };
   }
   dismiss(count = 1): void {
     this.assertActive();
