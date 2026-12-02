@@ -5712,6 +5712,12 @@
           "openProps": false,
           "status": "partial"
         },
+        "useAnimatedGestureHandler": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "useAnimatedScrollHandler": {
           "members": [],
           "props": [],
