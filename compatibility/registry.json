@@ -7877,14 +7877,14 @@
           "openProps": false,
           "status": "supported"
         },
-        "resolveRokuVideoFormat": {
-          "members": [],
+        "ResizeMode": {
+          "members": ["CONTAIN", "COVER", "NONE", "STRETCH"],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
-        "ResizeMode": {
-          "members": ["CONTAIN", "COVER", "NONE", "STRETCH"],
+        "resolveRokuVideoFormat": {
+          "members": [],
           "props": [],
           "openProps": false,
           "status": "supported"
