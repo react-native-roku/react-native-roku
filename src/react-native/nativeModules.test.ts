@@ -108,8 +108,10 @@ describe("TurboModuleRegistry", () => {
     expect(Object.keys(NativeModules).sort()).toEqual([
       "AmplitudeReactNative",
       "AmplitudeReactNativeConnectivity",
+      "AnalyticsReactNative",
       "RNPurchases",
       "RokuCapabilities",
+      "Sovran",
       "TrackPlayerModule",
     ]);
     // A direct optional probe is quiet before the root; the enforcing lookup can be imported.
