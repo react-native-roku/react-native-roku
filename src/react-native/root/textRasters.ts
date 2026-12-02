@@ -2,7 +2,7 @@ import type { NestedMaskSpace } from "../../layout/affine";
 import type { LayoutRect, LayoutStyle } from "../../layout/flexLayout";
 import { inlineTextRuns } from "../../layout/inlineText";
 import { layoutText } from "../../layout/textLayout";
-import { degraded } from "../../host/degrade";
+import { degraded, warnOnce } from "../../host/degrade";
 import { roundedMask } from "../../graphics/surfaces";
 import type { TextRasterLease } from "../../graphics/textRaster.types";
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
@@ -23,7 +23,7 @@ export class RasterLeases {
   generation = 0;
   private committedGeneration = 0;
   private committed = new Map<SceneTreeElement, TextRasterLease>();
-  private preparing = new Set<TextRasterLease>();
+  private readonly preparing = new Set<TextRasterLease>();
   private readonly byTree = new WeakMap<readonly SceneTreeElement[], RasterPass>();
 
   /** No field preparation is pending since the last applied commit. */
@@ -33,8 +33,7 @@ export class RasterLeases {
 
   begin(tree: readonly SceneTreeElement[], retired: () => boolean): RasterPass {
     const generation = ++this.generation;
-    for (const lease of this.preparing) lease.release();
-    this.preparing = new Set();
+    for (const lease of [...this.preparing]) this.releasePreparing(lease);
     const pass = new RasterPass(this, generation, retired);
     this.byTree.set(tree, pass);
     return pass;
@@ -73,8 +72,17 @@ export class RasterLeases {
     this.preparing.add(lease);
   }
 
-  drop(lease: TextRasterLease): void {
-    this.preparing.delete(lease);
+  releasePreparing(lease: TextRasterLease): void {
+    try {
+      lease.release();
+      this.preparing.delete(lease);
+    } catch {
+      warnOnce(
+        "raster-preparation-release",
+        "C04_RASTER_RELEASE",
+        "A text raster lease could not be released. Roku will retry during preparation or cleanup.",
+      );
+    }
   }
 
   /** Release every lease; failed releases stay owned for a later retry. */
@@ -119,10 +127,7 @@ export class RasterPass {
   /** Release this preparation's leases and rethrow. */
   fail(error: unknown): never {
     this.failed = true;
-    for (const lease of this.retained.values()) {
-      this.leases.drop(lease);
-      lease.release();
-    }
+    for (const lease of this.retained.values()) this.leases.releasePreparing(lease);
     this.retained.clear();
     throw error;
   }

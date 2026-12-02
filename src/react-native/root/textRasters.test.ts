@@ -128,3 +128,43 @@ it("releases a lease that resolves after its preparation went stale", () => {
   expect(started.accept(node("a"), late)).toBe(false);
   expect(late.release).toHaveBeenCalledTimes(1);
 });
+
+it("preserves the preparation error and retries a lease whose release failed", () => {
+  const leases = new RasterLeases();
+  const failed = lease();
+  const sibling = lease();
+  failed.release.mockImplementationOnce(() => {
+    throw new Error("native lease release failed");
+  });
+  const started = leases.begin([], () => false);
+  started.accept(node("failed"), failed);
+  started.accept(node("sibling"), sibling);
+  const original = new Error("bitmap preparation failed");
+  expect(() => started.fail(original)).toThrow(original);
+  expect(sibling.release).toHaveBeenCalledTimes(1);
+  expect(failed.release).toHaveBeenCalledTimes(1);
+  const next = leases.begin([], () => false);
+  expect(next.current).toBe(true);
+  expect(failed.release).toHaveBeenCalledTimes(2);
+  leases.releaseAll();
+  expect(failed.release).toHaveBeenCalledTimes(2);
+  expect(sibling.release).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a replacement preparation live when a superseded lease refuses disposal", () => {
+  const leases = new RasterLeases();
+  const failed = lease();
+  const sibling = lease();
+  failed.release.mockImplementationOnce(() => {
+    throw new Error("native lease release failed");
+  });
+  const old = leases.begin([], () => false);
+  old.accept(node("old-a"), failed);
+  old.accept(node("old-b"), sibling);
+  const next = leases.begin([], () => false);
+  expect(next.current).toBe(true);
+  expect(sibling.release).toHaveBeenCalledTimes(1);
+  leases.releaseAll();
+  expect(failed.release).toHaveBeenCalledTimes(2);
+  expect(sibling.release).toHaveBeenCalledTimes(1);
+});
