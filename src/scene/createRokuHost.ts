@@ -15,6 +15,7 @@ import { getAppInfo } from "@roku-sdk/runtime/app-info";
 import { getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
 import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
 import { beginLaunch, launchCommitted } from "../application/launchComplete";
+import { degraded } from "../host/degrade";
 import { routeOf } from "./focusRouterEvent";
 import { SdkRequestNode } from "./SdkRequestNode";
 import { SdkFileTask } from "./SdkFileTask";
@@ -85,9 +86,16 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const secureSockets = names.SecureTextSocketTask
     ? createSecureTextSockets(new SdkSceneGraph(wrapper), names.SecureTextSocketTask)
     : undefined;
-  const system = new NativeSystemState({}, (message, options) =>
-    getAudioGuide().say(message, options?.queue !== true, true),
-  );
+  const system = new NativeSystemState({}, (message, options) => {
+    try {
+      getAudioGuide().say(message, options?.queue !== true, true);
+    } catch {
+      degraded(
+        "C25_ANNOUNCE",
+        "The Roku Audio Guide is unavailable; the announcement was skipped.",
+      );
+    }
+  });
   const lifecycle = useLifecycle();
   let channelClientId: string | undefined;
   let application: MountedRokuApplication | undefined,

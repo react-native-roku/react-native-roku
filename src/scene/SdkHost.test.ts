@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { resetDegradedForTests } from "../host/degrade";
 import type { RokuHostContext, MountedRokuApplication } from "../host/host.types";
 const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
@@ -7,6 +8,7 @@ const sdk = vi.hoisted(() => ({
   invalidatePreparedFonts: vi.fn(),
   rasterDisposed: vi.fn(),
   factsDisposed: vi.fn(),
+  say: vi.fn(),
   socketsClosing: vi.fn(async () => {}),
   serviceGate: undefined as Promise<void> | undefined,
   factsGate: undefined as Promise<{ timeZone?: string; timezone?: string }> | undefined,
@@ -49,7 +51,7 @@ vi.mock("@roku-sdk/runtime/lifecycle", () => ({
     completeResume: sdk.completeResume,
   }),
 }));
-vi.mock("@roku-sdk/runtime/audio-guide", () => ({ getAudioGuide: () => ({ say() {} }) }));
+vi.mock("@roku-sdk/runtime/audio-guide", () => ({ getAudioGuide: () => ({ say: sdk.say }) }));
 vi.mock("@roku-sdk/runtime/device-info", () => ({
   getDeviceInfo: () =>
     sdk.sdkTimeZone === undefined
@@ -215,6 +217,36 @@ it("signals AppLaunchComplete once the first commit is done, unless the app opts
   const manual = boot(Promise.resolve(), { launchCompleteBeacon: false });
   await vi.waitFor(() => expect(manual.ready).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
+});
+
+it("keeps the SDK host running when Audio Guide cannot speak", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const system = state.mount.mock.calls[0][0].system;
+  sdk.say.mockImplementationOnce(() => {
+    throw Error("Audio Guide unavailable");
+  });
+  sdk.say.mockImplementationOnce(() => {
+    throw Error("Audio Guide still unavailable");
+  });
+  resetDegradedForTests();
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    expect(() => system.announceForAccessibility("First")).not.toThrow();
+    expect(() => system.announceForAccessibility("Another failed request")).not.toThrow();
+    system.announceForAccessibility("Later", { queue: true });
+    expect(sdk.say.mock.calls).toEqual([
+      ["First", true, true],
+      ["Another failed request", true, true],
+      ["Later", false, true],
+    ]);
+    expect(warn).toHaveBeenCalledExactlyOnceWith("C25_ANNOUNCE", expect.any(String));
+  } finally {
+    warn.mockRestore();
+    resetDegradedForTests();
+  }
+  expect(state.error).not.toHaveBeenCalled();
 });
 it("holds AppLaunchComplete while the app keeps its splash screen, until it hides it", async () => {
   // An Expo app calls preventAutoHideAsync while its modules load, then
