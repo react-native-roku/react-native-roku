@@ -642,6 +642,10 @@ transfer services. Operations that require those features reject.
 `mixpanel-react-native` selects its JavaScript SDK for event tracking and
 storage. Mixpanel's native autocapture features are unavailable.
 
+`@datadog/mobile-react-native` keeps application content mounted through
+`DatadogProvider` when its mobile telemetry services are absent. The provider
+emits one development warning and leaves initialization callbacks uncalled.
+
 ## React Native's private imports
 
 Libraries import a few files under `react-native/Libraries/` that React Native does

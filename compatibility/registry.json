@@ -542,6 +542,11 @@
     }
   },
   "nativeLibrarySupport": {
+    "@datadog/mobile-react-native": {
+      "source": "src/services/datadogProvider.ts",
+      "supported": "DatadogProvider renders application children without initializing the mobile SDK.",
+      "limitations": "Datadog native telemetry is unavailable. The provider warns in development and does not invoke onInitialization."
+    },
     "mixpanel-react-native": {
       "source": "src/react-native/nativeModuleStubs.ts",
       "supported": "Mixpanel selects its upstream JavaScript SDK for event tracking and storage.",
