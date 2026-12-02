@@ -103,16 +103,33 @@ export function installNativeAnimationFrames(): void {
       ...args: unknown[]
     ) => {
       if (typeof callback !== "function") throw new TypeError("Intervals require a callback");
+      const delay = Math.max(1, Math.min(2_147_483_647, Number(milliseconds) || 0));
       const id = --intervalSequence,
         entry: { timer?: ReturnType<typeof setTimeout> } = {};
-      intervals.set(id, entry);
-      const delay = Math.max(1, Math.min(2_147_483_647, Number(milliseconds) || 0));
+      function arm() {
+        try {
+          entry.timer = setTimeout(tick, delay);
+        } catch (error) {
+          intervals.delete(id);
+          throw error;
+        }
+      }
       const tick = () => {
         if (intervals.get(id) !== entry) return;
         invokeFallbackTimerCallback(() => callback(...args), "RNR_INTERVAL_CALLBACK", "interval");
-        if (intervals.get(id) === entry) entry.timer = setTimeout(tick, delay);
+        if (intervals.get(id) !== entry) return;
+        try {
+          arm();
+        } catch {
+          warnOnce(
+            "fallback-interval-scheduler",
+            "RNR_INTERVAL_SCHEDULER",
+            "The Roku timer could not schedule another interval turn. The interval has stopped.",
+          );
+        }
       };
-      entry.timer = setTimeout(tick, delay);
+      intervals.set(id, entry);
+      arm();
       return id;
     }) as typeof setInterval;
     globalThis.clearInterval = ((handle) => {

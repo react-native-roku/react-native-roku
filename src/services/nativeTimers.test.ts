@@ -142,3 +142,41 @@ it("keeps repeat cleanup of fallback interval handles within the fallback owner"
   expect(() => clearInterval(handle)).not.toThrow();
   expect(clear).toHaveBeenCalledExactlyOnceWith(101);
 });
+
+it("retires a fallback interval when the timer rejects rearming and keeps future intervals available", () => {
+  const pending: Array<() => void> = [];
+  let refusing = false;
+  let nativeId = 100;
+  const failure = Error("Roku timer could not schedule another turn");
+  vi.stubGlobal("setInterval", undefined);
+  vi.stubGlobal("setTimeout", (callback: () => void) => {
+    pending.push(callback);
+    if (refusing) throw failure;
+    return ++nativeId;
+  });
+  vi.stubGlobal("clearTimeout", () => {});
+  installNativeAnimationFrames();
+
+  const tick = vi.fn();
+  const interval = setInterval(tick, 1);
+  refusing = true;
+  expect(() => pending.shift()!()).not.toThrow();
+  expect(tick).toHaveBeenCalledOnce();
+  expect(warnings.count("RNR_INTERVAL_SCHEDULER")).toBe(1);
+  pending.shift()!();
+  expect(tick).toHaveBeenCalledOnce();
+  clearInterval(interval);
+
+  expect(() => setInterval(tick, 1)).toThrow(failure);
+  pending.shift()!();
+  expect(tick).toHaveBeenCalledOnce();
+
+  refusing = false;
+  const later = setInterval(() => {
+    tick();
+    clearInterval(later);
+  }, 1);
+  pending.shift()!();
+  expect(tick).toHaveBeenCalledTimes(2);
+  expect(pending).toEqual([]);
+});
