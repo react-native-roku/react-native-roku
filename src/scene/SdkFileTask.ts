@@ -4,18 +4,25 @@ import { SdkRequestNode } from "./SdkRequestNode";
 
 export class SdkFileTask implements DeviceFiles {
   private readonly transport: SdkRequestNode;
+  private readonly downloads: SdkRequestNode;
   constructor(scene: SceneGraphPort, component: string) {
     this.transport = new SdkRequestNode(scene, component, true);
+    this.downloads = new SdkRequestNode(scene, component, true);
   }
   async request(request: FileRequest) {
-    const write = ["write", "mkdir", "delete", "move"].includes(request.op);
-    return this.transport.request({
+    const write = ["write", "mkdir", "delete", "move", "download"].includes(request.op);
+    const transport = request.op === "download" ? this.downloads : this.transport;
+    return transport.request({
       ...request,
       uri: filePath(request.uri, write, true),
       ...("to" in request ? { to: filePath(request.to, true, true) } : {}),
+      ...(request.op === "download"
+        ? { stagingUri: filePath(request.stagingUri, true, true) }
+        : {}),
     });
   }
   dispose() {
     this.transport.dispose();
+    this.downloads.dispose();
   }
 }

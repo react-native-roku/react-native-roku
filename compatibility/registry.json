@@ -556,8 +556,8 @@
     },
     "expo-file-system": {
       "source": "src/services/expoFileAccess.ts",
-      "supported": "The Roku file task reads package files and reads and writes cache and temporary files asynchronously.",
-      "limitations": "A persistent documents directory and arbitrary device paths are unavailable."
+      "supported": "The Roku file task reads package files and reads and writes cache and temporary files asynchronously. Expo File.downloadFileAsync streams HTTP downloads directly to those volumes.",
+      "limitations": "A persistent documents directory and arbitrary device paths are unavailable. Modern downloads support explicit file destinations or directory filenames taken from the URL. Downloads use the 30-second file-request deadline. Progress and resumable tasks are unavailable."
     },
     "expo-updates": {
       "source": "src/services/expoUpdatesNative.ts",

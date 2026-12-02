@@ -29,7 +29,7 @@ end sub
 function performFileRequest(packet as object) as object
     op = packet.op
     path = packet.uri
-    writing = op = "write" or op = "delete" or op = "mkdir" or op = "move"
+    writing = op = "write" or op = "delete" or op = "mkdir" or op = "move" or op = "download"
     if not permittedPath(path, writing) then return { ok: false, error: "Unsupported file path" }
     fs = CreateObject("roFileSystem")
     if op = "info"
@@ -60,6 +60,8 @@ function performFileRequest(packet as object) as object
         if fs.CreateDirectory(path) then return { ok: true }
     else if op = "delete"
         if fs.Delete(path) then return { ok: true }
+    else if op = "download"
+        return downloadFile(fs, packet, path)
     else if op = "copy" or op = "move"
         if not permittedPath(packet.to, true) then return { ok: false, error: "Unsupported destination" }
         if op = "copy"
@@ -69,4 +71,59 @@ function performFileRequest(packet as object) as object
         end if
     end if
     return { ok: false, error: "Roku file operation failed: " + op }
+end function
+
+
+function downloadFile(fs as object, packet as object, destination as string) as object
+    staging = packet.stagingUri
+    if not permittedPath(staging, true) or staging = destination then return { ok: false, error: "Unsupported download staging path" }
+    if GetInterface(packet.url, "ifString") = invalid then return { ok: false, error: "Expected a download URL" }
+    if Left(packet.url, 7) <> "http://" and Left(packet.url, 8) <> "https://" then return { ok: false, error: "Expected an HTTP download URL" }
+    backup = staging + ".previous"
+    if fs.Exists(staging) or fs.Exists(backup) then return { ok: false, error: "Download staging path is occupied" }
+    if fs.Exists(destination) and packet.overwrite <> true then return { ok: false, error: "Download destination already exists" }
+    xfer = CreateObject("roUrlTransfer")
+    port = CreateObject("roMessagePort")
+    xfer.SetMessagePort(port)
+    xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    xfer.SetUrl(packet.url)
+    if GetInterface(packet.headers, "ifAssociativeArray") <> invalid then xfer.SetHeaders(packet.headers)
+    if not xfer.AsyncGetToFile(staging)
+        fs.Delete(staging)
+        return { ok: false, error: "Roku could not start the file download" }
+    end if
+    ' Settle before the SceneGraph file-request port's 30-second deadline.
+    response = Wait(25000, port)
+    if Type(response) <> "roUrlEvent"
+        xfer.AsyncCancel()
+        fs.Delete(staging)
+        return { ok: false, error: "Roku file download timed out" }
+    end if
+    status = response.GetResponseCode()
+    if status < 200 or status >= 300
+        fs.Delete(staging)
+        return { ok: false, error: "Roku file download failed with HTTP status " + status.ToStr() }
+    end if
+    moved = false
+    if fs.Exists(destination)
+        info = fs.Stat(destination)
+        isFile = false
+        if info <> invalid then isFile = info.type = "file"
+        if packet.overwrite <> true or not isFile
+            fs.Delete(staging)
+            return { ok: false, error: "Download destination is occupied" }
+        end if
+        moved = fs.Rename(destination, backup)
+        if not moved
+            fs.Delete(staging)
+            return { ok: false, error: "Could not move the preceding download aside" }
+        end if
+    end if
+    if not fs.Rename(staging, destination)
+        fs.Delete(staging)
+        if moved then fs.Rename(backup, destination)
+        return { ok: false, error: "Could not finalize the downloaded file" }
+    end if
+    if moved then fs.Delete(backup)
+    return { ok: true }
 end function

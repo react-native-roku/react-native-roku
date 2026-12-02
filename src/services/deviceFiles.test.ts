@@ -94,3 +94,74 @@ it("round-trips text and binary data in Expo's async and legacy APIs without cla
     release();
   }
 });
+
+it("streams Expo downloads through the file task and returns only an acknowledged destination", async () => {
+  const scene = new RecordingSceneGraph();
+  const files = new SdkFileTask(scene, "RNRFileTask");
+  const release = bindNativeEnvironment({
+    viewport: { width: 640, height: 360 },
+    system: new NativeSystemState(),
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "fixture-download",
+      randomBytes: (n) => new Uint8Array(n),
+      files,
+    },
+  });
+  try {
+    const mod = requireModule("FileSystem") as any;
+    const target = new mod.FileSystemFile("cachefs:/", "a%20b.mp4");
+    const download = mod.downloadFileAsync("https://fixture.invalid/clip.mp4", target, {
+      headers: { "If-Match": "fixture" },
+      idempotent: true,
+    });
+    await Promise.resolve();
+    const task = [...scene.nodes.values()].find((node) => node.type === "RNRFileTask")!;
+    expect(JSON.parse(String(task.fields.request))).toEqual({
+      op: "download",
+      uri: "cachefs:/a b.mp4",
+      stagingUri: "cachefs:/.rnr-fixture-download.part",
+      url: "https://fixture.invalid/clip.mp4",
+      headers: { "if-match": "fixture" },
+      overwrite: true,
+    });
+    const read = files.request({ op: "read", uri: "pkg:/independent" });
+    await Promise.resolve();
+    const reader = [...scene.nodes.values()].find(
+      (node) => node.type === "RNRFileTask" && node !== task,
+    )!;
+    expect(JSON.parse(String(reader.fields.request))).toEqual({
+      op: "read",
+      uri: "pkg:/independent",
+    });
+    scene.emit(reader, "reply", JSON.stringify({ ok: true, value: "eA==" }));
+    await expect(read).resolves.toBe("eA==");
+    scene.emit(task, "reply", JSON.stringify({ ok: true }));
+    await expect(download).resolves.toBe("cachefs:/a%20b.mp4");
+    expect(scene.nodes.size).toBe(1);
+
+    const directory = new mod.FileSystemDirectory("tmp:/");
+    const directoryDownload = mod.downloadFileAsync(
+      "https://fixture.invalid/resource%20name.png?variant=2",
+      directory,
+    );
+    await Promise.resolve();
+    const directoryTask = [...scene.nodes.values()].find((node) => node.type === "RNRFileTask")!;
+    expect(JSON.parse(String(directoryTask.fields.request))).toMatchObject({
+      uri: "tmp:/resource name.png",
+      overwrite: false,
+    });
+    scene.emit(directoryTask, "reply", JSON.stringify({ ok: false, error: "HTTP 404" }));
+    await expect(directoryDownload).rejects.toThrow("HTTP 404");
+    await expect(mod.downloadFileAsync("ftp://fixture.invalid/file", target)).rejects.toThrow(
+      /HTTP/,
+    );
+    await expect(
+      mod.downloadFileAsync("https://fixture.invalid/file", new mod.FileSystemFile("pkg:/file")),
+    ).rejects.toThrow(/file URI/i);
+    expect(scene.listenerCount).toBe(0);
+  } finally {
+    files.dispose();
+    release();
+  }
+});
