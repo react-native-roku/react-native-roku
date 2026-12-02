@@ -4,6 +4,7 @@ import { inlineTextRuns } from "../../layout/inlineText";
 import { layoutText } from "../../layout/textLayout";
 import { degraded } from "../../host/degrade";
 import { roundedMask } from "../../graphics/surfaces";
+import { acquireRaster } from "../../graphics/acquireRaster";
 import type { TextRasterLease } from "../../graphics/textRaster.types";
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
 import { RokuHostError, type SceneValue } from "../../scene/sceneGraph.types";
@@ -160,7 +161,8 @@ export function acquireTextRaster(
   rect: LayoutRect,
   native: Record<string, SceneValue>,
 ): Promise<void> {
-  if (!options.textRaster)
+  const provider = options.textRaster;
+  if (!provider)
     throw new RokuHostError(
       "C04_TEXT_RASTER",
       "Tracked/shadowed text requires an installed raster provider",
@@ -174,54 +176,60 @@ export function acquireTextRaster(
     Number(entry.props.layout?.numberOfLines ?? 0),
     entry.props.layout?.ellipsizeMode,
   );
-  return (
-    entry.props.layout?.inlineRaster
-      ? (() => {
-          if (!options.textRaster!.acquireInline)
-            throw new RokuHostError(
-              "C04_INLINE_RASTER",
-              "Mixed tracking requires the inline raster port",
-            );
-          return options.textRaster!.acquireInline({
-            width: rect.width,
-            height: rect.height,
-            runs: inlineTextRuns(entry).map((run) => ({
-              ...run,
-              style: {
-                ...run.style,
-                fontFamily:
-                  options.text.fontFamily?.(run.style) ?? run.style.fontFamily ?? "RokuDefault",
-              },
-              metrics: options.text.metrics(run.style),
-            })),
-          });
-        })()
-      : options.textRaster.acquire({
-          style: {
-            ...style,
-            fontFamily: options.text.fontFamily?.(style) ?? style.fontFamily ?? "RokuDefault",
-          },
-          metrics,
-          layout: value,
+  return acquireRaster(
+    "text",
+    () => {
+      if (entry.props.layout?.inlineRaster) {
+        if (!provider.acquireInline)
+          throw new RokuHostError(
+            "C04_INLINE_RASTER",
+            "Mixed tracking requires the inline raster port",
+          );
+        return provider.acquireInline({
           width: rect.width,
           height: rect.height,
-        })
-  ).then((lease) => {
-    if (!pass.accept(entry, lease)) return;
-    native.uri = lease.image.uri;
-    native.loadDisplayMode = "scaleToFill";
-    native.width = lease.image.width;
-    native.height = lease.image.height;
-    const translation = native.translation as number[];
-    const left = lease.image.inset - (lease.image.offsetX ?? 0);
-    const top = lease.image.inset;
-    native.translation = [translation[0] - left, translation[1] - top];
-    if (native.scaleRotateCenter) {
-      const [x, y] = native.scaleRotateCenter as number[];
-      native.scaleRotateCenter = [x + left, y + top];
-    }
-    if (native.clippingRect) native.clippingRect = [left, top, rect.width, rect.height];
-  });
+          runs: inlineTextRuns(entry).map((run) => ({
+            ...run,
+            style: {
+              ...run.style,
+              fontFamily:
+                options.text.fontFamily?.(run.style) ?? run.style.fontFamily ?? "RokuDefault",
+            },
+            metrics: options.text.metrics(run.style),
+          })),
+        });
+      }
+      return provider.acquire({
+        style: {
+          ...style,
+          fontFamily: options.text.fontFamily?.(style) ?? style.fontFamily ?? "RokuDefault",
+        },
+        metrics,
+        layout: value,
+        width: rect.width,
+        height: rect.height,
+      });
+    },
+    () => pass.current,
+    (lease) => {
+      if (!pass.accept(entry, lease)) return;
+      native.uri = lease.image.uri;
+      entry.props.layout?.onRasterSource?.(lease.image.uri);
+      native.loadDisplayMode = "scaleToFill";
+      native.width = lease.image.width;
+      native.height = lease.image.height;
+      const translation = native.translation as number[];
+      const left = lease.image.inset - (lease.image.offsetX ?? 0);
+      const top = lease.image.inset;
+      native.translation = [translation[0] - left, translation[1] - top];
+      if (native.scaleRotateCenter) {
+        const [x, y] = native.scaleRotateCenter as number[];
+        native.scaleRotateCenter = [x + left, y + top];
+      }
+      if (native.clippingRect) native.clippingRect = [left, top, rect.width, rect.height];
+    },
+    () => entry.props.layout?.onRasterFailure?.(),
+  );
 }
 
 /** Acquire a composed rounded-corner mask bitmap for a mask group. */
@@ -240,16 +248,24 @@ export function acquireMask(
       "C03_ROUNDED_CLIP",
       "Rounded clipping needs a native bitmap provider, which this root lacks; children are not clipped to the rounded corners.",
     );
+    entry.props.layout?.onRasterFailure?.();
     return Promise.resolve();
   }
   const mask = roundedMask(radiusStyle, rect.width, rect.height);
-  return provider.acquirePixels(mask).then((lease) => {
-    if (!pass.accept(entry, lease)) return;
-    native.maskUri = lease.image.uri;
-    // A nested mask is placed in the outermost mask's space (see fieldWalk).
-    native.maskSize = nested
-      ? [rect.width * nested.scaleX, rect.height * nested.scaleY]
-      : [rect.width, rect.height];
-    if (nested) native.maskOffset = [nested.x, nested.y];
-  });
+  return acquireRaster(
+    "mask",
+    () => provider.acquirePixels!(mask),
+    () => pass.current,
+    (lease) => {
+      if (!pass.accept(entry, lease)) return;
+      native.maskUri = lease.image.uri;
+      entry.props.layout?.onMaskBitmap?.(lease.image.width, lease.image.height);
+      // A nested mask is placed in the outermost mask's space (see fieldWalk).
+      native.maskSize = nested
+        ? [rect.width * nested.scaleX, rect.height * nested.scaleY]
+        : [rect.width, rect.height];
+      if (nested) native.maskOffset = [nested.x, nested.y];
+    },
+    () => entry.props.layout?.onRasterFailure?.(),
+  );
 }

@@ -55,6 +55,8 @@ export interface NativeTextLayout {
   readonly textRaster?: boolean;
   /** Rasterized text with nested runs. */
   readonly inlineRaster?: boolean;
+  /** Draw nested runs in one native label after a bitmap failure. */
+  readonly plainInlineText?: boolean;
 }
 
 /** Paint that follows its parent's rectangle instead of taking part in layout. */
@@ -71,6 +73,12 @@ export interface NativeDecorationLayout {
   readonly maskReadiness?: boolean;
   /** Rounded clip drawn with one composed mask bitmap. */
   readonly composedMask?: boolean;
+  /** Draw this element without its bitmap after both attempts fail. */
+  readonly onRasterFailure?: () => void;
+  /** A generated text address is ready to commit to its Poster. */
+  readonly onRasterSource?: (uri: string) => void;
+  /** Dimensions of the generated clipping bitmap submitted to a native MaskGroup. */
+  readonly onMaskBitmap?: (width: number, height: number) => void;
   /** Rounded clip corner drawn with a per-corner mask, 0 to 3 clockwise from top left. */
   readonly corner?: number;
   /** Style supplying corner radii. */

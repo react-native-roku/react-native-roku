@@ -563,8 +563,9 @@ export function planFields(
       else if (nestedMaskOrigins.delete(entry) && entry.props.layout?.composedMask)
         native.maskOffset = [0, 0];
     }
-    if (entry.type === "maskGroup" && parent && entry.props.layout?.composedMask) {
+    if (entry.type === "maskGroup" && entry.props.layout?.composedMask !== undefined)
       pass.plan(entry);
+    if (entry.type === "maskGroup" && parent && entry.props.layout?.composedMask) {
       const preparation = acquireMask(
         options,
         pass,

@@ -30,8 +30,11 @@ import {
   type SceneElementProps,
 } from "../renderer/SceneRoot";
 import type { LayoutStyle } from "../layout/flexLayout";
-import { hasOnlyBuiltinObjectPrototypeFields } from "../layout/layoutReuse";
+import { hasOnlyBuiltinObjectPrototypeFields, sameCapturedValue } from "../layout/layoutReuse";
 import { degraded } from "../host/degrade";
+import { warnRasterFallback } from "../graphics/acquireRaster";
+import { useRasterLoadStatus } from "../graphics/useRasterLoadStatus";
+import { imageProbeTimeoutMs } from "./imageProbe";
 import { usableEllipsizeMode } from "../layout/textLayout";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { MiteredBorder, needsMiteredBorder, RoundedBorder } from "../graphics/RoundedBorder";
@@ -373,16 +376,66 @@ export function SurfaceClip({
   readonly children?: ReactNode;
 }) {
   const host = useNativeHost(),
-    [ready, setReady] = useState(0),
+    [ready, setReady] = useState<number | "unclipped">(0),
     dimensions = useRef(new Map<number, { width: boolean; height: boolean }>());
   const masks = host.graphics?.cornerMasks;
   const composed = host.graphics?.composedMasks;
-  const composedDimensions = useRef({ width: false, height: false });
+  const composedDimensions = useRef({ width: 0, height: 0 });
+  const maskSize = useRef<{ width: number; height: number } | undefined>(undefined);
+  const revealed = useRef(false);
+  const maskFailed = ready === "unclipped";
+  const complete = maskFailed || ready === 15;
+  const [attempt, setAttempt] = useState<{ phase: "first" | "clear" | "retry" }>({
+    phase: "first",
+  });
+  const load = attempt.phase;
+  // MaskGroup has no loadStatus. Its two positive dimensions acknowledge the bitmap.
+  // Clearing and recommitting the address retries that decode without remounting children.
+  useEffect(() => {
+    if (complete || (!composed && !masks)) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void host.whenCommitted().then(
+      () => {
+        if (!active) return;
+        if (load === "clear") {
+          dimensions.current.clear();
+          composedDimensions.current = { width: 0, height: 0 };
+          setReady(0);
+          setAttempt({ phase: "retry" });
+          return;
+        }
+        timer = setTimeout(() => {
+          // Native acknowledgement can precede the React commit that retires this timer.
+          const drawn = composedDimensions.current;
+          if (composed && drawn.width > 0 && drawn.height > 0) return;
+          if (load === "first") setAttempt({ phase: "clear" });
+          else {
+            warnRasterFallback("mask");
+            setReady("unclipped");
+          }
+        }, imageProbeTimeoutMs);
+      },
+      () => {},
+    ); // The renderer reports a failed commit to the application.
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [host, composed, masks, complete, attempt]);
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
-      if (!(Number(value) > 0)) return;
-      composedDimensions.current[axis] = true;
-      if (composedDimensions.current.width && composedDimensions.current.height) setReady(15);
+      if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
+      // A retired bitmap can finish decoding after its replacement was submitted.
+      // MaskGroup reports the decoded bitmap dimensions, before maskSize scaling.
+      const decoded = Number(value);
+      if (maskSize.current && decoded !== maskSize.current[axis]) return;
+      composedDimensions.current[axis] = decoded;
+      const dimensions = composedDimensions.current;
+      if (dimensions.width > 0 && dimensions.height > 0) {
+        revealed.current = true;
+        setReady((previous) => (previous === "unclipped" ? previous : 15));
+      }
     };
     return createElement(
       "maskGroup",
@@ -391,7 +444,21 @@ export function SurfaceClip({
           decoration: "background",
           paintWrapper: true,
           radiusStyle: style,
-          composedMask: true,
+          composedMask: !maskFailed && load !== "clear",
+          onMaskBitmap: (width, height) => {
+            const previous = maskSize.current;
+            if (previous?.width === width && previous.height === height) return;
+            maskSize.current = { width, height };
+            if (previous) {
+              // Firmware can notify only the axis that changed. A previously
+              // revealed control stays usable while the new bitmap is pending.
+              if (previous.width !== width) composedDimensions.current.width = 0;
+              if (previous.height !== height) composedDimensions.current.height = 0;
+              setReady(0);
+              setAttempt({ phase: "first" });
+            }
+          },
+          onRasterFailure: () => setReady("unclipped"),
         },
         events: {
           maskBitmapWidth: (value) => observe("width", value),
@@ -400,7 +467,13 @@ export function SurfaceClip({
       } satisfies SceneElementProps,
       createElement(
         "group",
-        { layout: { decoration: "background", paintWrapper: true, maskReadiness: ready === 15 } },
+        {
+          layout: {
+            decoration: "background",
+            paintWrapper: true,
+            maskReadiness: revealed.current || maskFailed || ready === 15,
+          },
+        },
         children,
       ),
     );
@@ -418,7 +491,7 @@ export function SurfaceClip({
       layout: {
         decoration: "background",
         paintWrapper: true,
-        maskReadiness: ready === 15,
+        maskReadiness: complete,
       },
     },
     children,
@@ -426,19 +499,20 @@ export function SurfaceClip({
   for (let corner = 3; corner >= 0; corner--) {
     const current = corner;
     const observe = (axis: "width" | "height", value: unknown) => {
-      if (!(Number(value) > 0)) return;
+      if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
       const entry = dimensions.current.get(current) ?? {
         width: false,
         height: false,
       };
       entry[axis] = true;
       dimensions.current.set(current, entry);
-      if (entry.width && entry.height) setReady((previous) => previous | (1 << current));
+      if (entry.width && entry.height)
+        setReady((previous) => (previous === "unclipped" ? previous : previous | (1 << current)));
     };
     content = createElement(
       "maskGroup",
       {
-        fields: { maskUri: masks[corner] },
+        fields: load === "clear" || maskFailed ? {} : { maskUri: masks[corner] },
         layout: {
           decoration: "background",
           paintWrapper: true,
@@ -464,20 +538,94 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     (typeof props.children === "string" || typeof props.children === "number");
   const host = useNativeHost();
   const element = useNativeElement(host, props, ref, props.style, props.disabled, plain);
-  const mode = usableEllipsizeMode(props.ellipsizeMode);
-  const ellipsizeMode = mode === "tail" ? undefined : mode;
   const wantsRaster =
     Number(element.style.letterSpacing ?? 0) !== 0 ||
     element.style.textShadowColor != null ||
     element.style.textShadowRadius != null;
   // Tracking and shadows are drawn as a bitmap. A root without a raster
   // provider draws the line whole in the native font instead.
-  const raster = wantsRaster && host.raster != null;
-  if (wantsRaster && !raster)
+  if (wantsRaster && host.raster) return createElement(RasterText, { props, element });
+  if (wantsRaster)
     degraded(
       "C04_TEXT_RASTER",
       "Letter spacing and text shadows need a text raster provider, which this root lacks; the text is drawn without them.",
     );
+  return textNode(props, element);
+});
+Text.displayName = "RokuText";
+
+/** Only compare inline runs after a refused draw. Parent renders commonly create fresh JSX. */
+function sameRasterChildren(before: ReactNode, after: ReactNode): boolean {
+  if (Object.is(before, after)) return true;
+  if (Array.isArray(before) && Array.isArray(after))
+    return (
+      before.length === after.length &&
+      before.every((child, index) => sameRasterChildren(child, after[index]))
+    );
+  if (!isValidElement<NativeTextProps>(before) || !isValidElement<NativeTextProps>(after))
+    return false;
+  if (
+    before.type !== after.type ||
+    before.key !== after.key ||
+    (before.type !== Text && before.type !== Fragment)
+  )
+    return false;
+  return (
+    sameCapturedValue(before.props.style, after.props.style) &&
+    sameRasterChildren(before.props.children, after.props.children)
+  );
+}
+
+function RasterText({
+  props,
+  element,
+}: {
+  props: NativeTextProps;
+  element: ReturnType<typeof useNativeElement>;
+}) {
+  const [failure, setFailure] = useState<{
+    children: ReactNode;
+    style: LayoutStyle;
+    retry: boolean;
+  }>();
+  const current =
+    failure &&
+    sameCapturedValue(element.style, failure.style) &&
+    sameRasterChildren(failure.children, props.children)
+      ? failure
+      : undefined;
+  const set = (retry: boolean) =>
+    setFailure({ children: props.children, style: element.style, retry });
+  const host = useNativeHost();
+  const decode = useRasterLoadStatus(
+    () => {
+      if (current?.retry) warnRasterFallback("text");
+      set(!current?.retry);
+    },
+    current,
+    host.whenCommitted,
+  );
+  return textNode(
+    props,
+    element,
+    () => set(false),
+    current?.retry === false,
+    decode,
+    current?.retry === true ? "raster-retry" : undefined,
+  );
+}
+
+function textNode(
+  props: NativeTextProps,
+  element: ReturnType<typeof useNativeElement>,
+  onRasterFailure?: () => void,
+  plainFallback = false,
+  decode?: ReturnType<typeof useRasterLoadStatus>,
+  posterKey?: string,
+) {
+  const mode = usableEllipsizeMode(props.ellipsizeMode);
+  const ellipsizeMode = mode === "tail" ? undefined : mode;
+  const raster = onRasterFailure !== undefined && !plainFallback;
   let inline = false;
   const children = props.children;
   const scalarText =
@@ -493,16 +641,28 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
   }
   const directText = raster ? undefined : scalarText;
   const type =
-    inline && !raster
+    inline && !raster && !plainFallback
       ? props.numberOfLines === 1
         ? "multiStyleLabel"
         : "inlineText"
       : raster
         ? "poster"
         : "label";
-  const layout = Object.assign(element.layout, {
+  const layout = Object.assign(onRasterFailure ? { ...element.layout } : element.layout, {
     textRaster: raster,
     inlineRaster: inline && raster,
+    ...(raster ? { onRasterFailure, onRasterSource: decode?.source } : {}),
+    ...(plainFallback
+      ? {
+          plainInlineText: inline,
+          style: {
+            ...element.style,
+            letterSpacing: 0,
+            textShadowColor: undefined,
+            textShadowRadius: undefined,
+          },
+        }
+      : {}),
     numberOfLines: props.numberOfLines ?? 0,
     scalarText: directText,
     ...(ellipsizeMode ? { ellipsizeMode } : {}),
@@ -522,6 +682,8 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
   if (props.onPress || props.onLongPress)
     return createElement(PressableTextNode, {
       key: ellipsisKey,
+      posterKey,
+      decode: raster ? decode?.events : undefined,
       type,
       id: element.id,
       fields: element.fields,
@@ -530,15 +692,25 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
       layout,
       children: content,
     });
-  return sceneElement(type, { fields: element.fields, layout, children: content }, ellipsisKey);
-});
-Text.displayName = "RokuText";
+  return sceneElement(
+    type,
+    {
+      fields: element.fields,
+      ...(raster && { events: decode?.events }),
+      layout,
+      children: content,
+    },
+    posterKey ?? ellipsisKey,
+  );
+}
 
 export const TextAncestor = createContext(false);
 
 /** The native node of a top-level Text with onPress or onLongPress. Like React
  * Native, adding or removing both handlers replaces the native text node. */
 interface PressableTextProps {
+  readonly decode?: SceneElementProps["events"];
+  readonly posterKey?: string;
   readonly type: string;
   readonly id: string;
   readonly fields: SceneElementProps["fields"];
@@ -555,15 +727,29 @@ function PressableTextNode(props: PressableTextProps) {
       "C07_TEXT_PRESS",
       "onPress on nested Text cannot take focus on Roku and is ignored. Put the handler on the outer Text or use a Pressable.",
     );
-    return sceneElement(props.type, {
-      fields: props.fields,
-      layout: props.layout,
-      children: props.children,
-    });
+    return sceneElement(
+      props.type,
+      {
+        fields: props.fields,
+        events: props.decode,
+        layout: props.layout,
+        children: props.children,
+      },
+      props.posterKey,
+    );
   }
   return createElement(PressableTextLeaf, props);
 }
-function PressableTextLeaf({ type, id, nativeTag, text, layout, children }: PressableTextProps) {
+function PressableTextLeaf({
+  type,
+  id,
+  nativeTag,
+  text,
+  layout,
+  children,
+  decode,
+  posterKey,
+}: PressableTextProps) {
   const host = useNativeHost(),
     input = host.input;
   if (!input)
@@ -597,12 +783,16 @@ function PressableTextLeaf({ type, id, nativeTag, text, layout, children }: Pres
           ),
         }
       : layout;
-  return sceneElement(type, {
-    fields: native.fields,
-    events: native.events,
-    layout: semantics,
-    children,
-  });
+  return sceneElement(
+    type,
+    {
+      fields: native.fields,
+      events: decode ? Object.freeze({ ...native.events, ...decode }) : native.events,
+      layout: semantics,
+      children,
+    },
+    posterKey,
+  );
 }
 
 /** The Pressable's presentation prop, accepting the deprecated spelling. */

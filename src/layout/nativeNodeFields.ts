@@ -17,6 +17,10 @@ import { layoutInlineParagraph } from "./inlineParagraph";
 export function labelText(node: SceneTreeElement): string {
   const scalar = node.props.layout?.scalarText;
   if (typeof scalar === "string") return scalar;
+  if (node.props.layout?.plainInlineText)
+    return inlineTextRuns(node)
+      .map((run) => run.text)
+      .join("");
   if (node.children.some((child) => child.kind === "element"))
     throw new RokuHostError("C04_TEXT_RUNS", "Nested styled text requires an inline-text renderer");
   return node.children.length
