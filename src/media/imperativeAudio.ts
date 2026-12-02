@@ -8,6 +8,7 @@ import {
   type SceneGraphAudioRef,
 } from "./SceneGraphAudio";
 import type { AudioObservation, AudioSnapshot } from "./audioSession";
+import { notifyMediaObserver } from "./mediaObserver";
 
 const empty: AudioSnapshot = Object.freeze({ state: "none" });
 const formats: Record<string, SceneAudioSource["format"]> = {
@@ -230,7 +231,7 @@ export class ImperativeAudio {
     this.source = undefined;
     this.snapshot = empty;
     this.host.remove(this);
-    this.onRelease?.();
+    notifyMediaObserver(this.onRelease);
   }
 }
 

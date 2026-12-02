@@ -432,3 +432,37 @@ it("keeps delivering resource updates when a listener throws or rejects", async 
     resources.dispose();
   }
 });
+
+it("retires every media resource when earlier release observers fail", async () => {
+  const owner = new AudioResources();
+  const released: string[] = [];
+  const players = [
+    owner.create(
+      () => undefined,
+      () => {
+        released.push("threw");
+        throw Error("release observer failed");
+      },
+    ),
+    owner.create(
+      () => undefined,
+      async () => {
+        released.push("rejected");
+        throw Error("release observer rejected");
+      },
+    ),
+    owner.create(
+      () => undefined,
+      () => released.push("released"),
+    ),
+  ];
+  for (const player of players) player.replace(audioSource("pkg:/music/example.mp3"));
+  await Promise.resolve();
+  expect(owner.snapshot()).toHaveLength(3);
+  expect(() => owner.dispose()).not.toThrow();
+  await Promise.resolve();
+  expect(released).toEqual(["threw", "rejected", "released"]);
+  expect(owner.snapshot()).toEqual([]);
+  for (const player of players) expect(() => player.seek(1)).toThrow("C31_AUDIO_RETIRED");
+  expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+});
