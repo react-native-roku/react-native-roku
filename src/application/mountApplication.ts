@@ -3,6 +3,8 @@ import { NativeInput } from "../react-native/NativeInput";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 import { installNativeAnimationFrames } from "../services/nativeTimers";
 import { installWebRuntime } from "../services/installWebRuntime";
+import { installRandomValueGlobals } from "../services/randomValueGlobals";
+import { warnOnce } from "../host/degrade";
 import type { RokuHostContext, MountedRokuApplication } from "../host/host.types";
 import { registeredApplication } from "./AppRegistry";
 import { createElement, Fragment, type ReactNode } from "react";
@@ -134,6 +136,19 @@ export function mountApplication<Content extends RokuApplicationContent>(
     startupMark("root-create-start");
     root = createNativeRoot(context.scene, { ...context, system, input, onError });
     if (options.webRuntime !== "host") releaseWeb = installWebRuntime(context.webTransport);
+    if (options.webRuntime !== "host" && context.services) {
+      try {
+        // These globals are process-scoped like the explicit random-values alias.
+        // Calls always consult the current device binding for secure entropy.
+        installRandomValueGlobals();
+      } catch {
+        warnOnce(
+          "crypto-globals",
+          "C21_RANDOM_VALUES",
+          "The host does not allow installing standard crypto methods; they remain unavailable.",
+        );
+      }
+    }
     releaseSetup = options.setup?.();
     startupMark("app-load-start");
     content = options.createContent();
