@@ -184,8 +184,20 @@ export class MMKV {
   getBuffer(key: string): ArrayBuffer | undefined {
     const value = this.#data.values.get(key);
     if (value?.[0] !== "a") return undefined;
-    const bytes = decodeBase64(value.slice(1));
-    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    try {
+      const bytes = decodeBase64(value.slice(1));
+      return bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      ) as ArrayBuffer;
+    } catch {
+      warnOnce(
+        "mmkv-invalid-buffer",
+        "C21_MMKV_BUFFER",
+        "An MMKV buffer has invalid bytes. The read returns undefined and preserves the stored value.",
+      );
+      return undefined;
+    }
   }
   contains(key: string): boolean {
     return this.#data.values.has(key);

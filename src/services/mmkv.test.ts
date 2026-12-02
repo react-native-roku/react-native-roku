@@ -347,3 +347,40 @@ it("renders an absent object for invalid persisted JSON and replaces it only on 
     vi.unstubAllGlobals();
   }
 });
+
+it("keeps a screen mounted when a persisted MMKV buffer is malformed", async () => {
+  const registry = new Registry();
+  const id = "decode-buffer";
+  const path = `react-native-roku-mmkv/${id.length}:${id}|bytes`;
+  registry.buffered.set(path, "a!!!?");
+  registry.durable.set(path, "a!!!?");
+  const { root, mmkv } = await mount(registry);
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const storage = new mmkv.MMKV({ id });
+  const rendered: Array<ArrayBuffer | undefined> = [];
+  function Screen() {
+    const [value] = mmkv.useMMKVBuffer("bytes", storage);
+    rendered.push(value);
+    return null;
+  }
+  try {
+    root.render(createElement(Screen));
+    await root.whenCommitted();
+    expect(rendered).toEqual([undefined]);
+    expect(storage.getBuffer("bytes")).toBeUndefined();
+    expect(registry.durable.get(path)).toBe("a!!!?");
+    expect(registry.flushes).toBe(0);
+    root.render(null);
+    await root.whenCommitted();
+    storage.set("bytes", new Uint8Array([1, 2, 255]).buffer);
+    await root.whenCommitted();
+    await settle();
+    expect([...new Uint8Array(storage.getBuffer("bytes")!)]).toEqual([1, 2, 255]);
+    expect(registry.durable.get(path)).toBe("aAQL/");
+    expect(warn.mock.calls.filter((call) => call[0] === "C21_MMKV_BUFFER")).toHaveLength(1);
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+  }
+});
