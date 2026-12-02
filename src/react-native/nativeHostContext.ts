@@ -148,6 +148,8 @@ export interface NativeHostContextValue {
   /** Write the native translation of scrolled layers for the offsets the next
    * render will use. False, with nothing written, when the committed state
    * cannot resolve them; React's commit then owns the write. */
+  /** True when a remote move can translate a scroller ahead of JavaScript. */
+  readonly hasNativeFocusRouter?: boolean;
   presentScroll(layers: readonly ScrollLayerOffset[]): boolean;
   cancelInput(): void;
   requestFocus(

@@ -166,6 +166,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     placementId: (tag) => committed.placedTags.get(tag),
     whenCommitted: whenNativeCommitted,
     runSync: (work) => root.runSync(work),
+    hasNativeFocusRouter: !!port.publishFocusTable,
     presentScroll: (layers) =>
       !lifetime.retired && presentScrollLayers({ committed, overrides, root: () => root }, layers),
     cancelInput() {

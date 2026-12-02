@@ -177,6 +177,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
     // Scroll commands so far, and the count when the current focus event began.
     const scrolls = useRef(0),
       focusStart = useRef(-1),
+      offsetAtFocusStart = useRef(0),
       revealing = useRef<(event: NativeFocusEvent) => void>(() => undefined);
     // Created once, so a render does not hand the native view new handlers.
     const focusHandlers = useMemo(
@@ -187,6 +188,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         },
         onFocusCapture(event: NativeFocusEvent) {
           focusStart.current = scrolls.current;
+          offsetAtFocusStart.current = latest.current.horizontal ? x.get() : y.get();
           latest.current.onFocusCapture?.(event);
         },
       }),
@@ -313,7 +315,13 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       const settings = latest.current,
         layer = contentLayer.current,
         frame = viewport.current;
-      if (scrolls.current !== focusStart.current && focusScroll?.inferred && layer?.nativeID) {
+      if (
+        host.hasNativeFocusRouter &&
+        scrolls.current !== focusStart.current &&
+        offsetAtFocusStart.current === (settings.horizontal ? x.get() : y.get()) &&
+        focusScroll?.inferred &&
+        layer?.nativeID
+      ) {
         // A callback may have requested the already-committed offset. Reassert
         // it over a speculative native reveal even when React need not render.
         host.forgetNativeFields?.(layer.nativeID, ["translation"]);
