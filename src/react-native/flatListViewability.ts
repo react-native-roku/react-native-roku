@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
+import { warnOnce } from "../host/degrade";
 import { useNativeHost } from "./nativeHostContext";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
@@ -87,6 +88,13 @@ export function computeViewableRows<T>(
   return result;
 }
 
+const warnViewabilityCallback = () =>
+  warnOnce(
+    "list-viewability-callback",
+    "C05_LIST_VIEWABILITY_CALLBACK",
+    "A list viewability callback failed. Visibility tracking and subsequent updates continue.",
+  );
+
 /** A mounted collection owns every delayed set. Data/extraData replacement
  * retires its pending sets, while published key identity survives replacement.
  * Within a generation, timers use the pinned captured-set/current-index filter;
@@ -146,7 +154,11 @@ export class ViewabilityTracker<T> {
       if (changed.length) {
         this.published = next;
         const info = { viewableItems: [...next.values()], changed, viewabilityConfig: this.config };
-        callback(info);
+        try {
+          void Promise.resolve(callback(info)).catch(warnViewabilityCallback);
+        } catch {
+          warnViewabilityCallback();
+        }
       }
     };
     if (this.config.minimumViewTime) {
@@ -203,7 +215,7 @@ export function useCollectionViewability<T>(
         )
           return;
         owner.update(committed.snapshot, (info) => {
-          if (live.current && host.active) current.current?.callback?.(info);
+          if (live.current && host.active) return current.current?.callback?.(info);
         });
       },
       () => {},

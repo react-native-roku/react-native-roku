@@ -1177,7 +1177,7 @@ function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef
             return { ...token, item, index, key: (props.keyExtractor ?? itemKey)(item, index) };
           }),
         );
-      props.onViewableItemsChanged?.({
+      return props.onViewableItemsChanged?.({
         viewableItems: expand(info.viewableItems),
         changed: expand(info.changed),
       });
