@@ -1037,6 +1037,18 @@ test("the secure text task reports terminal closure even if native Close throws"
   assert.match(run, /if socket <> invalid\s+try\s+socket\.Close\(\)\s+catch failure/);
   assert.match(
     run,
-    /end try\s+end if\s+m\.top\.unobserveField\("command"\)\s+m\.top\.event = FormatJson\(\{ type: "closed" \}\)/,
+    /end try\s+end if\s+if observing\s+try\s+m\.top\.unobserveField\("command"\)\s+catch failure\s+print [^\n]+\s+end try\s+end if\s+m\.top\.event = FormatJson\(\{ type: "closed" \}\)/,
   );
+});
+
+test("the secure text task validates command observation before opening and closes on startup failure", (t) => {
+  const source = generatedChannel(t).get("components/RNRSecureTextSocketTask.brs");
+  const run = source.split("sub runSecureTextSocket()")[1].split("end sub")[0];
+  assert.match(
+    run,
+    /try\s+port = CreateObject\("roMessagePort"\)\s+if port <> invalid\s+observing = m\.top\.observeField\("command", port\)\s+end if\s+if observing\s+request = parseSocketCommand\(m\.top\.command\)\s+socket = openTextSocket\(request, port\)/,
+  );
+  assert.match(run, /catch failure\s+print "react-native-roku: secure text socket failed"/);
+  assert.doesNotMatch(run, /failure\.message/);
+  assert.match(run, /end if\s+m\.top\.event = FormatJson\(\{ type: "closed" \}\)/);
 });

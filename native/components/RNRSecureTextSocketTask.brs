@@ -3,17 +3,22 @@ sub init()
 end sub
 
 sub runSecureTextSocket()
-    port = CreateObject("roMessagePort")
-    m.top.observeField("command", port)
+    observing = false
     socket = invalid
     ' Always report "closed", even after an unexpected error, so the JS side
     ' retires the connection at once instead of waiting for its timeout.
     try
-        request = parseSocketCommand(m.top.command)
-        socket = openTextSocket(request, port)
-        if socket <> invalid then handleSocketEvents(socket, request, port)
+        port = CreateObject("roMessagePort")
+        if port <> invalid
+            observing = m.top.observeField("command", port)
+        end if
+        if observing
+            request = parseSocketCommand(m.top.command)
+            socket = openTextSocket(request, port)
+            if socket <> invalid then handleSocketEvents(socket, request, port)
+        end if
     catch failure
-        print "react-native-roku: secure text socket failed: "; failure.message
+        print "react-native-roku: secure text socket failed"
     end try
     if socket <> invalid
         try
@@ -22,7 +27,13 @@ sub runSecureTextSocket()
             print "react-native-roku: secure text socket close failed"
         end try
     end if
-    m.top.unobserveField("command")
+    if observing
+        try
+            m.top.unobserveField("command")
+        catch failure
+            print "react-native-roku: secure text socket observer cleanup failed"
+        end try
+    end if
     m.top.event = FormatJson({ type: "closed" })
 end sub
 
