@@ -504,11 +504,12 @@ above.
 
 ## Masked view
 
-`@react-native-masked-view/masked-view` supports one full-view PNG alpha mask on
-OpenGL Roku players. Use a React Native `Image` with a packaged PNG source,
-`style={StyleSheet.absoluteFill}` and `resizeMode="stretch"` as the mask element.
-Other mask elements and graphics platforms draw the children and emit one
-development warning.
+`@react-native-masked-view/masked-view` accepts an opaque, childless
+`View` with `StyleSheet.absoluteFill`. Hosts with bitmap masking also render
+its corner radii. OpenGL Roku players accept a React Native `Image` with a
+packaged PNG source, `style={StyleSheet.absoluteFill}` and
+`resizeMode="stretch"` as the alpha mask. Unsupported mask elements
+draw the children and emit one development warning.
 
 ## Gradient and image libraries
 

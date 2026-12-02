@@ -825,7 +825,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (1 partial)
 - On a Roku: pending; host tests only.
-- OpenGL only. Accepts a packaged PNG as a React Native Image with StyleSheet.absoluteFill and resizeMode stretch. Other mask views preserve children without masking. Capturing arbitrary React subtrees is unavailable.
+- Accepts an absolute-fill opaque View, with rounded corners on a bitmap-capable Roku host. OpenGL also accepts a stretched absolute-fill packaged PNG. Arbitrary subtrees and translucent View masks preserve children without masking.
 - Tests: [maskedView.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/maskedView.test.ts)
 - Partial APIs (1): `default`
 
