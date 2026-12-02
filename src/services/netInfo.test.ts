@@ -187,6 +187,41 @@ describe("@react-native-community/netinfo on Roku", () => {
 
 const warnings = developmentWarnings();
 
+it("reports unknown when first-report timing is refused and recovers on a real network report", async () => {
+  const system = new NativeSystemState();
+  const app = mount(system);
+  const delivered = vi.fn();
+  const nativeTimeout = globalThis.setTimeout;
+  let refusing = true;
+  const timeout = vi
+    .spyOn(globalThis, "setTimeout")
+    .mockImplementation((callback, delay, ...args) => {
+      if (refusing && delay === firstReportTimeout) throw Error("timer unavailable");
+      return nativeTimeout(callback, delay, ...args);
+    });
+  const unsubscribe = NetInfo.addEventListener(delivered);
+  try {
+    await expect(NetInfo.fetch()).resolves.toMatchObject({ type: "unknown", isConnected: null });
+    await tick();
+    expect(delivered).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "unknown" }));
+    expect(warnings.count("C21_NETWORK")).toBe(1);
+    refusing = false;
+    const pending = NetInfo.refresh();
+    expect(timeout.mock.calls.filter(([, delay]) => delay === firstReportTimeout)).toHaveLength(3);
+    system.publish({ network: { connected: true, connectionType: "WiredConnection" } });
+    const actual = await pending;
+    expect(actual).toMatchObject({ type: "ethernet", isConnected: true });
+    expect(delivered).toHaveBeenLastCalledWith(actual);
+    unsubscribe();
+    system.publish({ network: { connected: false } });
+    expect(delivered).toHaveBeenCalledTimes(2);
+  } finally {
+    unsubscribe();
+    timeout.mockRestore();
+    app.root.unmount();
+  }
+});
+
 it("contains throwing and rejecting network listeners during startup and later observations", async () => {
   const system = new NativeSystemState({ network: { connected: true } });
   const app = mount(system);

@@ -148,17 +148,29 @@ let waiting: Promise<NetInfoState> | undefined;
 function known(): Promise<NetInfoState> {
   const state = current();
   if (state !== unknown) return Promise.resolve(state);
-  return (waiting ??= new Promise<NetInfoState>((resolve) => {
-    const finish = () => {
+  if (waiting) return waiting;
+  let finish = () => {};
+  let timer: ReturnType<typeof setTimeout>;
+  try {
+    timer = setTimeout(() => finish(), firstReportTimeout);
+  } catch {
+    warnOnce(
+      "netinfo-first-report-timer",
+      "C21_NETWORK",
+      "NetInfo could not start its first-report timer. It uses the current state until a new report arrives.",
+    );
+    return Promise.resolve(state);
+  }
+  return (waiting = new Promise<NetInfoState>((resolve) => {
+    const release = subscribe(() => {
+      if (current() !== unknown) finish();
+    });
+    finish = () => {
       clearTimeout(timer);
       release();
       waiting = undefined;
       resolve(current());
     };
-    const timer = setTimeout(finish, firstReportTimeout);
-    const release = subscribe(() => {
-      if (current() !== unknown) finish();
-    });
   }));
 }
 
