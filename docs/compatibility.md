@@ -472,7 +472,11 @@ View that takes `style`, and speaks react-native-video 6's API:
 | `onLoadStart`, `onLoad`, `onBuffer`, `onProgress`, `onReadyForDisplay`, `onSeek`, `onEnd`, `onError`, `onPlaybackStateChanged`, `onPlaybackRateChange`, `onAudioTracks` | Reported in react-native-video's shapes. `onLoad` waits for the duration; its `naturalSize` is 0 by 0 because Roku does not report it. `onError` carries Roku's bounded codes in `error.roku`. |
 | Ref `seek`, `pause`, `resume`, `getCurrentPosition`, `setVolume`                                                                                                        | Work; `getCurrentPosition` resolves 0 before playback.                                                                                                                                         |
 | `resizeMode="cover"` or `"stretch"`, `controls`, `fullscreen`, `textTracks`, `selectedTextTrack`, the fullscreen and picture-in-picture ref methods                     | Roku letterboxes video (`contain`) and this adapter draws no controls or subtitles: these warn once in development. Build controls with `Pressable` and the ref.                               |
-| DRM, `require("./video.mp4")`, `file://` addresses, an unknown stream format                                                                                            | `onError` with `C30_VIDEO_DRM`, `C30_VIDEO_URI` or `C30_VIDEO_FORMAT`; the screen keeps running. A source without an address shows nothing and reports nothing.                                |
+| DRM, an unresolved numeric asset ID, `file://` addresses, an unknown stream format                                                                                            | `onError` with `C30_VIDEO_DRM`, `C30_VIDEO_URI` or `C30_VIDEO_FORMAT`; the screen keeps running. A source without an address shows nothing and reports nothing.                                |
+
+Both Roku bundlers package a static `require("./video.mp4")` or MP4 import and
+return a source descriptor with its `pkg:/` URI. Pass the descriptor to
+`react-native-video` or `expo-video` as the source.
 
 A new `source` object with the same fields keeps the stream playing; a different
 address starts a new one. On a Roku Ultra, HLS and MP4 fixtures loaded and
