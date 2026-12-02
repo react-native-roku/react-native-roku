@@ -21,11 +21,10 @@ export function fileURI(...parts: unknown[]) {
       .join("/"),
   );
 }
-function read(uri: string) {
-  return request({ op: "read", uri }).then((result) => {
-    if (typeof result !== "string") throw new Error("File service returned invalid bytes");
-    return result;
-  });
+async function read(uri: string) {
+  const result = await request({ op: "read", uri });
+  if (typeof result !== "string") throw new Error("File service returned invalid bytes");
+  return result;
 }
 export function writeFile(
   uri: string,
