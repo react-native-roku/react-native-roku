@@ -1,7 +1,10 @@
 import { degraded } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import type { TextureBounds } from "./textureBounds";
 export interface NativeGraphics {
+  /** Actual firmware UI pixel size, independent of the app's logical layout viewport. */
+  readonly textureBounds?: TextureBounds;
   readonly effects: boolean;
   /** The standalone hosts provide a bounded bitmap transport for composed masks. */
   readonly composedMasks?: boolean;

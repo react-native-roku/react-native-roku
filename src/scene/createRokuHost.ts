@@ -26,6 +26,7 @@ import { createSdkDeviceServices } from "./SdkDeviceServices";
 import { createSdkWebTransport } from "./SdkWebTransport";
 import { createSecureTextSockets } from "./SdkSecureTextSocket";
 import { SdkTextEntry } from "./SdkTextEntry";
+import { nativeTextureBounds, type TextureBounds } from "../graphics/textureBounds";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { startupMark } from "./startupTrace";
@@ -178,12 +179,16 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         startupMark("services");
         if (disposed) return;
         const device = getDeviceInfo();
+        let textureBounds: TextureBounds | undefined;
         try {
           const facts = await deviceFacts.probe({ video: [], audio: [] });
           startupMark("facts");
           if (disposed) return;
           const timeZone = (facts as { timeZone?: unknown } | null)?.timeZone;
           const clientId = (facts as { clientId?: unknown } | null)?.clientId;
+          textureBounds = nativeTextureBounds(
+            (facts as { uiResolution?: unknown } | null)?.uiResolution,
+          );
           if (typeof clientId === "string" && clientId) channelClientId = clientId;
           if (typeof timeZone === "string" && timeZone.trim()) system.publish({ timeZone });
         } catch (error) {
@@ -197,6 +202,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         text = new SdkTextMetrics(scene, options.fonts);
         textRaster = new TextRasterCache(
           new SdkTextRasterTransport(raster, options.fonts.assets, services.randomUUID()),
+          undefined,
+          textureBounds,
         );
         startupMark("mount-start");
         application = options.mount({
@@ -223,6 +230,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             effects:
               Number(device?.osVersion.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
             composedMasks: device?.graphicsPlatform === "opengl",
+            textureBounds,
             cornerMasks: device?.graphicsPlatform === "opengl" ? options.cornerMasks : undefined,
           },
           viewport: options.viewport,
