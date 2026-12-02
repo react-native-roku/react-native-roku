@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { degraded, warnOnce } from "../host/degrade";
 import { nativeDeviceServices } from "../react-native/environment";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -124,6 +124,23 @@ const fail = (value: unknown): never => {
   throw new Error(`MMKV: Type ${typeof value} is not supported!`);
 };
 
+const encodedBuffer = Symbol("MMKV buffer encoding");
+
+function decodeStoredBuffer(value: string | undefined): ArrayBuffer | undefined {
+  if (value === undefined) return undefined;
+  try {
+    const bytes = decodeBase64(value.slice(1));
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  } catch {
+    warnOnce(
+      "mmkv-invalid-buffer",
+      "C21_MMKV_BUFFER",
+      "An MMKV buffer has invalid bytes. The read returns undefined and preserves the stored value.",
+    );
+    return undefined;
+  }
+}
+
 export class MMKV {
   readonly id: string;
   readonly isReadOnly: boolean;
@@ -182,22 +199,11 @@ export class MMKV {
     return value?.[0] === "n" ? Number(value.slice(1)) : undefined;
   }
   getBuffer(key: string): ArrayBuffer | undefined {
+    return decodeStoredBuffer(this[encodedBuffer](key));
+  }
+  [encodedBuffer](key: string): string | undefined {
     const value = this.#data.values.get(key);
-    if (value?.[0] !== "a") return undefined;
-    try {
-      const bytes = decodeBase64(value.slice(1));
-      return bytes.buffer.slice(
-        bytes.byteOffset,
-        bytes.byteOffset + bytes.byteLength,
-      ) as ArrayBuffer;
-    } catch {
-      warnOnce(
-        "mmkv-invalid-buffer",
-        "C21_MMKV_BUFFER",
-        "An MMKV buffer has invalid bytes. The read returns undefined and preserves the stored value.",
-      );
-      return undefined;
-    }
+    return value?.[0] === "a" ? value : undefined;
   }
   contains(key: string): boolean {
     return this.#data.values.has(key);
@@ -286,12 +292,16 @@ export function useMMKV(configuration?: Configuration): MMKV {
   return instance.current;
 }
 
-function createHook<T>(read: (instance: MMKV, key: string) => T) {
+function createHook<T>(
+  read: (instance: MMKV, key: string) => T,
+  snapshot: (instance: MMKV, key: string) => () => T = (instance, key) => () => read(instance, key),
+) {
   return (
     key: string,
     instance?: MMKV,
   ): [value: T, setValue: (value: T | ((current: T) => T) | undefined) => void] => {
     const mmkv = instance ?? getDefaultMMKVInstance();
+    const getSnapshot = useMemo(() => snapshot(mmkv, key), [key, mmkv]);
     const value = useSyncExternalStore(
       useCallback(
         (onChange) => {
@@ -302,8 +312,8 @@ function createHook<T>(read: (instance: MMKV, key: string) => T) {
         },
         [key, mmkv],
       ),
-      useCallback(() => read(mmkv, key), [key, mmkv]),
-      useCallback(() => read(mmkv, key), [key, mmkv]),
+      getSnapshot,
+      getSnapshot,
     );
     const set = useCallback(
       (next: T | ((current: T) => T) | undefined) => {
@@ -326,7 +336,21 @@ function createHook<T>(read: (instance: MMKV, key: string) => T) {
 export const useMMKVString = createHook((instance, key) => instance.getString(key));
 export const useMMKVNumber = createHook((instance, key) => instance.getNumber(key));
 export const useMMKVBoolean = createHook((instance, key) => instance.getBoolean(key));
-export const useMMKVBuffer = createHook((instance, key) => instance.getBuffer(key));
+export const useMMKVBuffer = createHook(
+  (instance, key) => instance.getBuffer(key),
+  (instance, key) => {
+    let previous: string | undefined;
+    let value: ArrayBuffer | undefined;
+    return () => {
+      const encoded = instance[encodedBuffer](key);
+      if (encoded !== previous) {
+        previous = encoded;
+        value = decodeStoredBuffer(encoded);
+      }
+      return value;
+    };
+  },
+);
 
 function decodeStoredObject<T>(json: string | undefined): T | undefined {
   if (json === undefined) return undefined;

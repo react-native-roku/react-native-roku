@@ -384,3 +384,33 @@ it("keeps a screen mounted when a persisted MMKV buffer is malformed", async () 
     vi.unstubAllGlobals();
   }
 });
+
+it("reads stable buffer snapshots across commits and publishes a replacement after a write", async () => {
+  const { root, mmkv } = await mount();
+  const storage = new mmkv.MMKV({ id: "buffer-snapshot" });
+  const snapshots: Array<ArrayBuffer | undefined> = [];
+  function Screen({ revision }: { revision: number }) {
+    const [value] = mmkv.useMMKVBuffer("bytes", storage);
+    snapshots[revision] = value;
+    return null;
+  }
+  try {
+    storage.set("bytes", new Uint8Array([1, 2]).buffer);
+    await settle();
+    root.render(createElement(Screen, { revision: 0 }));
+    await root.whenCommitted();
+    expect([...new Uint8Array(snapshots[0]!)]).toEqual([1, 2]);
+    root.render(createElement(Screen, { revision: 1 }));
+    await root.whenCommitted();
+    expect(snapshots[1]).toBe(snapshots[0]);
+    const copied = new Uint8Array(storage.getBuffer("bytes")!);
+    copied[0] = 99;
+    expect([...new Uint8Array(snapshots[1]!)]).toEqual([1, 2]);
+    storage.set("bytes", new Uint8Array([3, 4]).buffer);
+    await root.whenCommitted();
+    expect(snapshots[1]).not.toBe(snapshots[0]);
+    expect([...new Uint8Array(snapshots[1]!)]).toEqual([3, 4]);
+  } finally {
+    root.unmount();
+  }
+});
