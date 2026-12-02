@@ -7910,9 +7910,9 @@
         "Video": {
           "members": [],
           "props": [
-            "accessible",
             "accessibilityLabel",
             "accessibilityRole",
+            "accessible",
             "allowsExternalPlayback",
             "automaticallyWaitsToMinimizeStalling",
             "bufferConfig",
