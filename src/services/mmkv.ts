@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { nativeDeviceServices } from "../react-native/environment";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { DeviceStorageSync } from "./DeviceServices";
@@ -75,7 +75,19 @@ class Store {
     });
     if (value === null) this.values.delete(key);
     else this.values.set(key, value);
-    for (const listener of [...this.listeners]) listener(key);
+    const warn = () =>
+      warnOnce(
+        "mmkv-value-listener",
+        "C21_MMKV_LISTENER",
+        "An MMKV listener failed after the write was accepted. Other listeners still receive the change.",
+      );
+    for (const listener of [...this.listeners]) {
+      try {
+        void Promise.resolve(listener(key)).catch(warn);
+      } catch {
+        warn();
+      }
+    }
   }
 }
 const stores = new Map<string, Store>();

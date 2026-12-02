@@ -264,3 +264,30 @@ describe("react-native-mmkv on the Roku registry", () => {
     root.unmount();
   });
 });
+
+it("keeps accepted registry writes and notifies later listeners after callback failure", async () => {
+  const { root, mmkv, registry } = await mount();
+  vi.stubGlobal("__DEV__", true);
+  const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const storage = new mmkv.MMKV({ id: "listeners" });
+  const delivered = vi.fn();
+  storage.addOnValueChangedListener(() => {
+    throw Error("storage listener threw");
+  });
+  storage.addOnValueChangedListener(async () => {
+    throw Error("storage listener rejected");
+  });
+  storage.addOnValueChangedListener(delivered);
+  try {
+    expect(() => storage.set("one", "first")).not.toThrow();
+    expect(() => storage.set("two", "second")).not.toThrow();
+    await settle();
+    expect(storage.getString("two")).toBe("second");
+    expect(registry.durable.size).toBe(2);
+    expect(delivered.mock.calls).toEqual([["one"], ["two"]]);
+    expect(warnings.mock.calls.filter((call) => call[0] === "C21_MMKV_LISTENER")).toHaveLength(1);
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+  }
+});
