@@ -8,6 +8,15 @@ import type { TextMetricProvider } from "../layout/textLayout";
 export { createCanvasTextEntry, type CanvasTextEntryPort } from "./CanvasTextEntry";
 export { createCanvasFontRegistry } from "./CanvasResources";
 export { observePreviewText } from "./PreviewTextObservations";
+export {
+  bindPreviewRemote,
+  injectPreviewVideoSample,
+  observePreviewFocus,
+  previewKeyMap,
+  previewSceneSnapshot,
+  type PreviewRemote,
+  type PreviewRemoteOptions,
+} from "./PreviewControls";
 
 export interface CanvasFactory {
   image(): HTMLImageElement;
