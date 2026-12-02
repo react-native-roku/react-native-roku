@@ -661,11 +661,10 @@ UUID or a guessable token would make an app act wrongly. A `crypto.getRandomValu
 the host already has is kept. Like the package, it accepts integer typed arrays of up
 to 65536 bytes.
 
-`react-native-quick-crypto` uses Roku's Nitro adapter for `createHash("sha1")` and
-`createHash("sha256")`. Those hashes support incremental input, copying before finalization
-and digest byte encodings. They run in JavaScript. Other digest algorithms, native ciphers,
-timing-safe comparison and querying an OpenSSL version throw instead of giving an unusable
-cryptographic result.
+`react-native-quick-crypto` uses Roku's Nitro adapter for incremental SHA-1 and SHA-256
+through `createHash` and `createHmac`. Hashes can be copied before finalization. Both methods
+support digest byte encodings and run in JavaScript. Unsupported digest algorithms,
+native ciphers, timing-safe comparison and OpenSSL version queries throw.
 
 ## Storage through react-native-mmkv
 

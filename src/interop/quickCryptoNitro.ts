@@ -10,6 +10,18 @@ const algorithms = {
   sha256: { create: createSha256, size: 32 },
 };
 
+function digestAlgorithm(algorithm: string) {
+  const name = /^(?:rsa-)?sha-?(1|256)$/i.exec(algorithm)?.[1];
+  if (!name) throw new RokuHostError("C21_DIGEST", `Roku cannot compute the digest ${algorithm}`);
+  return name === "1" ? algorithms.sha1 : algorithms.sha256;
+}
+
+function digestBytes(data: ArrayBuffer | string): Uint8Array {
+  if (typeof data === "string") return encodeUtf8(data);
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  throw new TypeError("Digest updates require an ArrayBuffer or string");
+}
+
 /** The stateful Nitro interface used by react-native-quick-crypto 1.1.10. */
 export class QuickCryptoHash {
   readonly name = "Hash";
@@ -18,9 +30,7 @@ export class QuickCryptoHash {
 
   createHash(algorithm: string, outputLength?: number): void {
     this.dispose();
-    const name = /^(?:rsa-)?sha-?(1|256)$/i.exec(algorithm)?.[1];
-    if (!name) throw new RokuHostError("C21_DIGEST", `Roku cannot compute the digest ${algorithm}`);
-    const { create, size } = name === "1" ? algorithms.sha1 : algorithms.sha256;
+    const { create, size } = digestAlgorithm(algorithm);
     this.checkSize(outputLength, size);
     this.size = size;
     this.state = create();
@@ -44,9 +54,7 @@ export class QuickCryptoHash {
   }
 
   update(data: ArrayBuffer | string): void {
-    if (typeof data !== "string" && !(data instanceof ArrayBuffer))
-      throw new TypeError("Hash update expects an ArrayBuffer or string");
-    this.active().update(typeof data === "string" ? encodeUtf8(data) : new Uint8Array(data));
+    this.active().update(digestBytes(data));
   }
 
   digest(): ArrayBuffer {
@@ -82,6 +90,69 @@ export class QuickCryptoHash {
 
   toString(): string {
     return "[HybridObject Hash]";
+  }
+}
+
+export class QuickCryptoHmac {
+  readonly name = "Hmac";
+  private state?: { inner: ShaDigest; outer: ShaDigest };
+
+  createHmac(algorithm: string, key: ArrayBuffer): void {
+    this.dispose();
+    const { create } = digestAlgorithm(algorithm);
+    if (!(key instanceof ArrayBuffer)) throw new TypeError("HMAC keys require an ArrayBuffer");
+    const pad = new Uint8Array(64);
+    let material = new Uint8Array(key);
+    if (material.length > pad.length) {
+      const digest = create();
+      digest.update(material);
+      material = new Uint8Array(digest.finish());
+    }
+
+    const inner = create();
+    const outer = create();
+    pad.fill(0x36);
+    for (let index = 0; index < material.length; index++) pad[index] ^= material[index];
+    inner.update(pad);
+    for (let index = 0; index < pad.length; index++) pad[index] ^= 0x36 ^ 0x5c;
+    outer.update(pad);
+    pad.fill(0);
+    if (material.buffer !== key) material.fill(0);
+    this.state = { inner, outer };
+  }
+
+  private active() {
+    if (!this.state)
+      throw new RokuHostError(
+        "C21_DIGEST",
+        "HMAC has not been initialized or has already finished",
+      );
+    return this.state;
+  }
+
+  update(data: ArrayBuffer | string): void {
+    this.active().inner.update(digestBytes(data));
+  }
+
+  digest(): ArrayBuffer {
+    const { inner, outer } = this.active();
+    this.dispose();
+    const innerDigest = new Uint8Array(inner.finish());
+    outer.update(innerDigest);
+    innerDigest.fill(0);
+    return outer.finish();
+  }
+
+  equals(other: unknown): boolean {
+    return this === other;
+  }
+
+  dispose(): void {
+    this.state = undefined;
+  }
+
+  toString(): string {
+    return "[HybridObject Hmac]";
   }
 }
 

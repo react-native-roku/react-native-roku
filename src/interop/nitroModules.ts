@@ -1,13 +1,13 @@
 import { degraded } from "../host/degrade";
 import { unknownNativeComponent } from "../react-native/nativeComponentFallback";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { QuickCryptoHash, QuickCryptoUtils } from "./quickCryptoNitro";
+import { QuickCryptoHash, QuickCryptoHmac, QuickCryptoUtils } from "./quickCryptoNitro";
 
 /**
  * `react-native-nitro-modules` on Roku. Libraries built on Nitro
  * (react-native-quick-crypto, react-native-mmkv 4, and others) ask for their
  * native object while they load: `NitroModules.createHybridObject("Cipher")`.
- * Roku implements the Hash and Utils objects used for SHA digests. For other
+ * Roku implements the Hash, Hmac and Utils objects used for SHA digests. For other
  * objects, the stand-in lets the library load and warns once in development.
  * A method on an ordinary stand-in gives `undefined`.
  *
@@ -67,6 +67,7 @@ function hybridObjectStub(name: string): object {
 const stubs = new Map<string, object>();
 const factories = new Map<string, () => HybridObject>([
   ["Hash", () => new QuickCryptoHash()],
+  ["Hmac", () => new QuickCryptoHmac()],
   ["Utils", () => new QuickCryptoUtils()],
 ]);
 export const NitroModules = Object.freeze({
