@@ -546,3 +546,51 @@ it("uses the actual window after a deferred initial scroll command is refused", 
     f.input.dispose();
   }
 });
+
+it("releases the forced end window if a measured end correction is refused", async () => {
+  const f = fixture();
+  const offsets: number[] = [];
+  let endCalls = 0;
+  const FaultyScroll = forwardRef<ScrollViewHandle, ScrollViewProps>((props, ref) => {
+    const native = useRef<ScrollViewHandle>(null);
+    useImperativeHandle(ref, () => ({
+      ...native.current!,
+      scrollToEnd() {
+        if (++endCalls > 1) throw Error("the measured end correction was refused");
+        native.current!.scrollTo({ y: 120, animated: false });
+      },
+    }));
+    return createElement(ScrollView, { ...props, ref: native });
+  });
+  try {
+    f.root.render(
+      createElement(FlatList<string>, {
+        ref: f.list,
+        data: f.items,
+        initialNumToRender: 2,
+        windowSize: 1,
+        getItemLayout: (_data, index) => ({ index, length: 20, offset: index * 20 }),
+        renderItem: ({ item }) =>
+          createElement(View, { nativeID: `row-${item}`, style: { height: 20 } }),
+        renderScrollComponent: (props) => createElement(FaultyScroll, props),
+        onScroll: (event) => offsets.push(event.nativeEvent.contentOffset.y),
+        showsVerticalScrollIndicator: false,
+        style: { width: 400, height: 40 },
+      }),
+    );
+    await settle(f.root);
+    f.list.current!.scrollToEnd({ animated: false });
+    await settle(f.root);
+    expect(endCalls).toBe(2);
+    expect(offsets.at(-1)).toBe(120);
+    expect(warnings.count("C05_LIST_SCROLL_COMMAND")).toBe(1);
+    await vi.waitFor(() => expect(f.rows().some((node) => node.fields.id === "row-6")).toBe(true));
+    expect(f.rows().map((node) => node.fields.id)).not.toContain("row-99");
+    f.list.current!.scrollToOffset({ offset: 300, animated: false });
+    await settle(f.root);
+    expect(offsets.at(-1)).toBe(300);
+  } finally {
+    f.root.unmount();
+    f.input.dispose();
+  }
+});

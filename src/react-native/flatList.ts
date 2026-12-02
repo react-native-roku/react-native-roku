@@ -732,27 +732,34 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
   useLayoutEffect(() => {
     if (!endJump) return;
     const token = ++endGeneration.current;
-    void host.whenCommitted().then(
-      () => {
-        if (
-          !live.current ||
-          token !== endGeneration.current ||
-          !layout.frames.slice(first, last).every((frame) => frame.measured)
-        )
-          return;
-        // Measured tail rows can correct the estimated total. Submit End against
-        // that committed content before releasing the forced destination window.
-        scroll.current?.scrollToEnd({ animated: false });
-        void host.whenCommitted().then(
-          () => {
-            if (live.current && token === endGeneration.current)
-              host.runSync(() => setEndJump(false));
-          },
-          () => {},
+    const isCurrent = () => live.current && host.active && token === endGeneration.current;
+    void host
+      .whenCommitted()
+      .then(
+        () => {
+          if (!isCurrent() || !layout.frames.slice(first, last).every((frame) => frame.measured))
+            return;
+          // Submit End against measured content before releasing the forced window.
+          scroll.current?.scrollToEnd({ animated: false });
+          return host.whenCommitted().then(
+            () => {
+              if (isCurrent()) host.runSync(() => setEndJump(false));
+            },
+            () => {},
+          );
+        },
+        () => {},
+      )
+      .catch(() => {
+        if (!isCurrent()) return;
+        setOffset(nativeOffset.current);
+        setEndJump(false);
+        warnOnce(
+          "flat-list-end-scroll",
+          "C05_LIST_SCROLL_COMMAND",
+          "FlatList could not correct its end scroll. It keeps the last observed position.",
         );
-      },
-      () => {},
-    );
+      });
   }, [endJump, first, last, layout, host]);
   useLayoutEffect(() => {
     const currentKeys = new Set(keys);
