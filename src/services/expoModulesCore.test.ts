@@ -215,6 +215,25 @@ describe("expo-modules-core and expo on Roku", () => {
     root.unmount();
   });
 
+  it.each(["constructor", "toString", "__proto__"])(
+    "uses the missing Expo module fallback for the unregistered name %s",
+    async (name) => {
+      const { root, core } = await load();
+      (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        expect(core.requireOptionalNativeModule(name)).toBeNull();
+        const required = core.requireNativeModule<{ hasFeatureAsync(): Promise<boolean> }>(name);
+        expect(required).toBeInstanceOf(core.NativeModule);
+        await expect(required.hasFeatureAsync()).resolves.toBe(false);
+        expect(core.requireNativeModule(name)).toBe(required);
+        expect(warn.mock.calls.filter(([code]) => code === "C03_NATIVE_MODULE")).toHaveLength(1);
+      } finally {
+        root.unmount();
+      }
+    },
+  );
+
   it("answers each Expo module the way a platform without the feature does", async () => {
     const { root, core } = await load();
     const need = core.requireNativeModule;
