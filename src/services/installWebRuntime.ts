@@ -1,5 +1,6 @@
 import { URL, URLSearchParams } from "react-native-url-polyfill/js/URL";
 import { installLanguageRuntime } from "./languageRuntime";
+import { PortableTextEncoder } from "./utf8";
 import {
   PortableAbortController,
   PortableAbortSignal,
@@ -55,6 +56,8 @@ export function installWebRuntime(
     AbortSignal: PortableAbortSignal,
   };
   if (transport) values.fetch = createPortableFetch(transport);
+  if (typeof target.TextEncoder !== "function" || target.TextEncoder === PortableTextEncoder)
+    values.TextEncoder = PortableTextEncoder;
   let entries = owners.get(target);
   if (!entries) owners.set(target, (entries = new Map()));
   const releases = new Set<() => void>([releaseLanguage]);

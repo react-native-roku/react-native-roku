@@ -1,23 +1,59 @@
 /** UTF-8 bytes for device encryption, independent of optional firmware TextEncoder globals. */
+const leadBits = [0, 0, 0xc0, 0xe0, 0xf0] as const;
+
+function scalar(character: string): number {
+  const point = character.codePointAt(0)!;
+  return point >= 0xd800 && point <= 0xdfff ? 0xfffd : point;
+}
+
+function byteWidth(point: number): number {
+  if (point < 0x80) return 1;
+  if (point < 0x800) return 2;
+  if (point < 0x10000) return 3;
+  return 4;
+}
+
+function writeScalar(bytes: number[] | Uint8Array, offset: number, point: number, width: number) {
+  for (let index = width - 1; index > 0; index--) {
+    bytes[offset + index] = 0x80 | (point & 0x3f);
+    point >>= 6;
+  }
+  bytes[offset] = point | leadBits[width];
+}
+
 export function encodeUtf8(value: string): Uint8Array {
   const bytes: number[] = [];
   for (const character of value) {
-    let point = character.codePointAt(0)!;
-    if (point >= 0xd800 && point <= 0xdfff) point = 0xfffd;
-    if (point < 0x80) bytes.push(point);
-    else if (point < 0x800) bytes.push(0xc0 | (point >> 6), 0x80 | (point & 0x3f));
-    else if (point < 0x10000)
-      bytes.push(0xe0 | (point >> 12), 0x80 | ((point >> 6) & 0x3f), 0x80 | (point & 0x3f));
-    else
-      bytes.push(
-        0xf0 | (point >> 18),
-        0x80 | ((point >> 12) & 0x3f),
-        0x80 | ((point >> 6) & 0x3f),
-        0x80 | (point & 0x3f),
-      );
+    const point = scalar(character);
+    writeScalar(bytes, bytes.length, point, byteWidth(point));
   }
   return new Uint8Array(bytes);
 }
+
+export class PortableTextEncoder {
+  get encoding(): "utf-8" {
+    return "utf-8";
+  }
+  encode(source = ""): Uint8Array {
+    return encodeUtf8(`${source}`);
+  }
+  encodeInto(source: string, destination: Uint8Array): TextEncoderEncodeIntoResult {
+    if (!(destination instanceof Uint8Array))
+      throw new TypeError("TextEncoder.encodeInto requires a Uint8Array destination");
+    let read = 0;
+    let written = 0;
+    for (const character of `${source}`) {
+      const point = scalar(character);
+      const width = byteWidth(point);
+      if (written + width > destination.length) break;
+      writeScalar(destination, written, point, width);
+      read += character.length;
+      written += width;
+    }
+    return { read, written };
+  }
+}
+
 export function decodeUtf8(bytes: Uint8Array): string {
   let result = "";
   for (let index = 0; index < bytes.length;) {
