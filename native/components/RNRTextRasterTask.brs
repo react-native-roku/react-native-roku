@@ -185,8 +185,9 @@ function prepareTextRun(textRun as object) as object
         if not registry.register(textRun.font) then return { error: "Native raster font registration failed" }
         m.fonts[textRun.font] = registry
     end if
+    ' Firmware can return a list with array interfaces instead of a concrete roArray.
     families = registry.getFamilies()
-    if type(families) <> "roArray" then return { error: "Native raster font families are unavailable" }
+    if GetInterface(families, "ifArray") = invalid or GetInterface(families, "ifArrayGet") = invalid then return { error: "Native raster font families are unavailable" }
     if families.count() <> 1 then return { error: "Native raster font family is ambiguous" }
     family = families[0]
     if not isString(family) then return { error: "Invalid native raster font family" }

@@ -5,7 +5,10 @@
 ## [0.86.0-rc.3.1] - 2026-12-02
 
 - Apply the channel build profile to SDK-loaded dependencies in custom Roku
-  projects so their startup needs no Node process global.
+  projects so their startup needs no Node process global. Keep React in the
+  application bundle when rendering native font images.
+- Accept firmware font-family lists that implement the required array
+  interfaces. Validate the family before opening a font.
 - Preserve and recover native font failures on low-end devices. Bound decoded
   artwork and generated textures to the physical UI and wait for visible
   poster layout before submitting fitted images.

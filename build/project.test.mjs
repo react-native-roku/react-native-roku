@@ -967,7 +967,7 @@ test("the raster Task validates native font-family metadata before selecting a f
   const prepare = task.split("function prepareTextRun(")[1].split("end function")[0];
   assert.match(
     prepare,
-    /families = registry\.getFamilies\(\)\s+if type\(families\) <> "roArray" then return \{ error: "[^"]+" \}\s+if families\.count\(\) <> 1 then return \{ error: "[^"]+" \}/,
+    /families = registry\.getFamilies\(\)\s+if GetInterface\(families, "ifArray"\) = invalid or GetInterface\(families, "ifArrayGet"\) = invalid then return \{ error: "[^"]+" \}\s+if families\.count\(\) <> 1 then return \{ error: "[^"]+" \}/,
   );
   assert.match(
     prepare,
