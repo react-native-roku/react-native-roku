@@ -200,6 +200,25 @@ describe("react-native-mmkv on the Roku registry", () => {
     root.unmount();
   });
 
+  it("blocks later writes when the registry rejects its flush without a reason", async () => {
+    const { root, mmkv, registry } = await mount();
+    const flush = vi.spyOn(registry, "flush").mockRejectedValueOnce(undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const storage = mmkv.createMMKV({ id: "flush-fault" });
+    try {
+      storage.set("first", "unconfirmed");
+      storage.set("coalesced", "shares the first flush");
+      await settle();
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(registry.durable.size).toBe(0);
+      expect(() => storage.set("second", "new")).toThrow(/C21_MMKV_PERSIST/);
+      expect(storage.getString("second")).toBeUndefined();
+      expect(flush).toHaveBeenCalledTimes(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("throws where data would be lost: a refused write, a failed flush, a read-only instance, a host without a synchronous registry", async () => {
     const registry = new Registry();
     const { root, mmkv } = await mount(registry);

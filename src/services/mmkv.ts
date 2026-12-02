@@ -52,7 +52,7 @@ const defaultId = "mmkv.default";
 class Store {
   readonly values = new Map<string, string>();
   readonly listeners = new Set<(key: string) => void>();
-  failure: unknown;
+  private failure?: { reason: unknown };
   constructor(
     readonly storage: DeviceStorageSync,
     readonly prefix: string,
@@ -64,13 +64,14 @@ class Store {
       }
   }
   put(key: string, value: string | null): void {
-    if (this.failure !== undefined)
+    if (this.failure)
       throw new RokuHostError(
         "C21_MMKV_PERSIST",
-        `An earlier write to MMKV could not be made persistent (${String(this.failure)}); data written since may be lost on restart`,
+        `An earlier write to MMKV could not be made persistent (${String(this.failure.reason)}); data written since may be lost on restart`,
       );
     this.storage.write(section, this.prefix + key, value).catch((error) => {
-      this.failure = error;
+      if (this.failure) return;
+      this.failure = { reason: error };
       console.error("C21_MMKV_PERSIST", "MMKV could not persist a write:", error);
     });
     if (value === null) this.values.delete(key);
