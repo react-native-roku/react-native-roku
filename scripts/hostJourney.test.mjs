@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -105,6 +113,77 @@ test("the recording host resolves packaged inline fonts and replays the same nam
         ],
       );
       assert.deepEqual(result.journeys[1].steps, []);
+    }
+  } finally {
+    rmSync(consumer, { recursive: true, force: true });
+  }
+});
+
+test("device-timed spatial keys follow the installed candidate's classic handler", async () => {
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const consumer = realpathSync(mkdtempSync(join(tmpdir(), "north-star-candidate-")));
+  try {
+    const candidate = join(consumer, "node_modules/react-native-roku");
+    mkdirSync(candidate, { recursive: true });
+    symlinkSync(join(repo, "src"), join(candidate, "src"), "dir");
+    symlinkSync(join(repo, "node_modules"), join(candidate, "node_modules"), "dir");
+    const manifest = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"));
+    manifest.exports["./sdk-host"] = "./sdk-host.mjs";
+    writeFileSync(join(candidate, "package.json"), JSON.stringify(manifest));
+
+    const generated = join(consumer, ".roku/src/generated");
+    mkdirSync(generated, { recursive: true });
+    writeFileSync(
+      join(generated, "fontAssets.ts"),
+      'export const fontAssets={Inter:"pkg:/fonts/inter.ttf"};',
+    );
+    const harness = join(generated, "harness.mjs");
+    const application = join(generated, "application.mjs");
+    writeFileSync(
+      application,
+      [
+        'const observe = selector => console.log("RNR_LAB_FOCUS", JSON.stringify({mode:"spatial-navigation",focus:{selector}}));',
+        "export function mountApplication({scene}) {",
+        '  scene.insert(scene.root, scene.create("group"));',
+        '  observe("first");',
+        "  return {whenCommitted: async () => {}, dispose: async () => {}, remote({key,phase}) {",
+        '    if (key==="right" && phase==="down") observe("second");',
+        "    return true;",
+        "  }};",
+        "}",
+      ].join("\n"),
+    );
+    for (const claim of [false, true]) {
+      writeFileSync(
+        join(candidate, "sdk-host.mjs"),
+        'import { KeyHandler } from "@roku-sdk/components";\n' +
+          "export const createRokuHost = () => KeyHandler({handleAllKeys:true" +
+          (claim ? ",gainFocus:true" : "") +
+          "});\n",
+      );
+      await buildRenderHarness(consumer, harness, {
+        config: {
+          deviceTiming: journeyTiming({ renderLatencyMs: 1 }),
+          labFocus: "spatial-navigation",
+          viewport: { width: 1920, height: 1080 },
+          fonts: { defaultFamily: "Inter" },
+        },
+        journeys: {
+          schema: "react-native-roku-journeys/v1",
+          journeys: {
+            explore: {
+              start: "first",
+              steps: [{ key: "Right", expect: "second", timeoutMs: 250 }],
+            },
+          },
+        },
+      });
+      const result = renderApplication(consumer, { application, harness }, [consumer]);
+      assert.equal(result.status, "ok", JSON.stringify(result));
+      const [journey] = result.journeys;
+      assert.equal(journey.status, claim ? "passed" : "failed", JSON.stringify(journey));
+      assert.equal(journey.steps[0].before, "first");
+      assert.equal(journey.steps[0].observed, claim ? "second" : "first");
     }
   } finally {
     rmSync(consumer, { recursive: true, force: true });

@@ -15,7 +15,13 @@ import { NativeSystemState } from "react-native-roku/system";
 const scenario =
   typeof createNorthStarScenario === "undefined"
     ? undefined
-    : createNorthStarScenario(__NORTH_STAR_CONFIG__, __NORTH_STAR_JOURNEYS__);
+    : createNorthStarScenario(
+        __NORTH_STAR_CONFIG__,
+        __NORTH_STAR_JOURNEYS__,
+        typeof candidateKeyHandlerClaimsFocus === "undefined"
+          ? undefined
+          : candidateKeyHandlerClaimsFocus,
+      );
 const MARKER = "@@LIBRARY_SCAN_RENDER@@";
 const argument = (name) =>
   process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);

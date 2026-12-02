@@ -305,7 +305,7 @@ which also documents the
 
 #### Replay a host journey with device timing
 
-`pnpm north-star journey --app=hoppix-tv --journey=explore --device-timing` sends physical press and release packets through the recording host's key handler. Focus writes and focus tables take a render-thread turn to arrive. The physical focus changes before its observer reaches JavaScript. A classic handler can receive a key only when it or a descendant has focus.
+`pnpm north-star journey --app=hoppix-tv --journey=explore --device-timing` sends physical press and release packets through the recording host's key handler. Focus writes and focus tables take a render-thread turn to arrive. The physical focus changes before its observer reaches JavaScript. A classic handler can receive a key only when it or a descendant has focus. The timed runner constructs the installed app runtime’s SDK root to read its initial focus claim. This also applies when replaying an older build with newer tooling.
 
 The default profile simulates a 50 ms tap, a first repeat at 450 ms, subsequent repeats every 90 ms, 32 ms for render writes and key delivery, and 75 ms for focus observations. Key delivery is timed from each simulated physical edge. A release already waiting when JavaScript becomes available keeps its place ahead of later timers. With the focus engine enabled, the simulated Select duration follows the configured hold even when the application blocks JavaScript. A long-press check receives confirmation only while that same press is still down. The JSON report includes the applied profile. These inputs exercise timing sensitivity. Use the device lab for hardware timings.
 
