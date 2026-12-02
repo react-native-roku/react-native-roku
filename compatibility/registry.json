@@ -1769,6 +1769,8 @@
             "AmplitudeReactNative",
             "AmplitudeReactNativeConnectivity",
             "AnalyticsReactNative",
+            "RNEncryptedStorage",
+            "RNKeychainManager",
             "RNPurchases",
             "RokuCapabilities",
             "Sovran",
