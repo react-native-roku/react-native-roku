@@ -150,10 +150,15 @@ sub openTextEntryDialog(request as object)
     m.textEntryObserveSelection = (request.observeSelection = true)
     m.textEntryText = request.text
     if request.revision <> invalid then m.textEntryRevision = request.revision
-    if m.textEntryObserveChanges then dialog.observeFieldScoped("text", "onTextEntryText")
+    if m.textEntryObserveChanges
+        m.textEntryObserveChanges = observeTextEntryField(dialog, "text", "onTextEntryText")
+        if not m.textEntryObserveChanges then warnTextEntryObservation()
+    end if
     if m.textEntryObserveSelection
-        editor.observeFieldScoped("cursorPosition", "onTextEntryCaret")
-        editor.observeFieldScoped("text", "onTextEntryCaret")
+        cursorObserved = observeTextEntryField(editor, "cursorPosition", "onTextEntryCaret")
+        textObserved = observeTextEntryField(editor, "text", "onTextEntryCaret")
+        m.textEntryObserveSelection = cursorObserved or textObserved
+        if not cursorObserved or not textObserved then warnTextEntryObservation()
     end if
     m.textEntryDialog = dialog
     scene.dialog = dialog
@@ -161,13 +166,23 @@ sub openTextEntryDialog(request as object)
 end sub
 
 function observeTextEntryLifecycle(dialog as object) as boolean
+    if not observeTextEntryField(dialog, "buttonSelected", "onTextEntryButton") then return false
+    return observeTextEntryField(dialog, "wasClosed", "onTextEntryClosed")
+end function
+
+function observeTextEntryField(node as object, field as string, callback as string) as boolean
     try
-        if not dialog.observeFieldScoped("buttonSelected", "onTextEntryButton") then return false
-        return dialog.observeFieldScoped("wasClosed", "onTextEntryClosed")
+        return node.observeFieldScoped(field, callback)
     catch failure
         return false
     end try
 end function
+
+sub warnTextEntryObservation()
+    if m.warnedTextEntryObservation = true then return
+    m.warnedTextEntryObservation = true
+    print "react-native-roku: some native text entry observations are unavailable"
+end sub
 
 sub releaseTextEntryFields(node as object, fields as object)
     for each field in fields

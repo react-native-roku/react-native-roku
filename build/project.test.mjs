@@ -941,11 +941,37 @@ test("the generated keyboard requires button and close observations before openi
   const observe = source.split("function observeTextEntryLifecycle(")[1].split("end function")[0];
   assert.match(
     observe,
-    /try\s+if not dialog\.observeFieldScoped\("buttonSelected", "onTextEntryButton"\) then return false\s+return dialog\.observeFieldScoped\("wasClosed", "onTextEntryClosed"\)\s+catch failure\s+return false/,
+    /if not observeTextEntryField\(dialog, "buttonSelected", "onTextEntryButton"\) then return false\s+return observeTextEntryField\(dialog, "wasClosed", "onTextEntryClosed"\)/,
+  );
+  assert.match(
+    source,
+    /function observeTextEntryField[^\n]+\s+try\s+return node\.observeFieldScoped\(field, callback\)\s+catch failure\s+return false/,
   );
   assert.match(
     source,
     /sub releaseTextEntryFields[^\n]+\s+for each field in fields\s+try\s+node\.unobserveFieldScoped\(field\)\s+catch failure/,
+  );
+});
+
+test("optional keyboard observation refusal leaves native editing available", (t) => {
+  const source = generatedChannel(t).get("components/RNRAppControl.brs");
+  const open = source.split("sub openTextEntryDialog(request as object)")[1].split("end sub")[0];
+  assert.match(
+    open,
+    /m\.textEntryObserveChanges = observeTextEntryField\(dialog, "text", "onTextEntryText"\)\s+if not m\.textEntryObserveChanges then warnTextEntryObservation\(\)/,
+  );
+  assert.match(
+    open,
+    /cursorObserved = observeTextEntryField\(editor, "cursorPosition", "onTextEntryCaret"\)/,
+  );
+  assert.match(open, /textObserved = observeTextEntryField\(editor, "text", "onTextEntryCaret"\)/);
+  assert.match(
+    open,
+    /m\.textEntryObserveSelection = cursorObserved or textObserved\s+if not cursorObserved or not textObserved then warnTextEntryObservation\(\)\s+end if\s+m\.textEntryDialog = dialog\s+scene\.dialog = dialog/,
+  );
+  assert.match(
+    source,
+    /sub warnTextEntryObservation\(\)\s+if m\.warnedTextEntryObservation = true then return\s+m\.warnedTextEntryObservation = true/,
   );
 });
 
