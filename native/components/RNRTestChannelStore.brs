@@ -1,5 +1,6 @@
 sub init()
     m.store = m.top.findNode("store")
+    if m.store = invalid then return
     m.store.observeField("catalog", "catalogResult")
     m.store.observeField("purchases", "purchasesResult")
     m.store.observeField("orderStatus", "orderResult")
@@ -13,12 +14,27 @@ end sub
 ' Never change fakeServer and never dispatch a command to a production store.
 sub submit()
     req = parseJson(m.top.request)
-    if req = invalid then return
+    if type(req) <> "roAssociativeArray"
+        refuse("Invalid Roku ChannelStore test request")
+        return
+    end if
+    if GetInterface(req.op, "ifString") = invalid
+        refuse("Missing ChannelStore test operation")
+        return
+    end if
+    if m.store = invalid
+        refuse("Roku ChannelStore test service is unavailable")
+        return
+    end if
     if m.store.fakeServer <> true
         refuse("Roku ChannelStore fake server is disabled")
         return
     end if
     fs = createObject("roFileSystem")
+    if fs = invalid
+        refuse("Roku ChannelStore tests require a file service")
+        return
+    end if
     for each file in ["rnr-test-store.json", "GetCatalog.xml", "GetPurchases.xml", "PlaceOrder.xml", "CheckOrder.xml"]
         if not fs.exists("pkg:/csfake/" + file)
             refuse("Roku ChannelStore test mode requires packaged fake-server fixtures")
@@ -26,7 +42,7 @@ sub submit()
         end if
     end for
     cfg = parseJson(readAsciiFile("pkg:/csfake/rnr-test-store.json"))
-    if cfg = invalid
+    if type(cfg) <> "roAssociativeArray"
         refuse("Invalid Roku ChannelStore test manifest")
         return
     end if
