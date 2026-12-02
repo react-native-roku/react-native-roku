@@ -88,6 +88,8 @@ export interface NavigationOptions {
   readonly settings?: (layout: RouteNode) => LayoutSettings | undefined;
 }
 
+export const lazyTabKey = (owner: string, name: string) =>
+  owner + "/tab/" + encodeURIComponent(name);
 const emptyParams: RouteParams = Object.freeze({});
 const sameValue = (a: string | readonly string[], b: string | readonly string[]) =>
   Array.isArray(a) || Array.isArray(b)
@@ -163,18 +165,40 @@ export class NavigationStore implements RouterLike {
     let result = this.publicStates.get(state);
     if (!result) {
       const layout = owner === this.rootKey ? this.root : this.getRoute(owner)?.node;
+      const config = layout && this.navigators.get(layout);
+      const tabs = config?.type === "tabs";
+      const mounted = state.routes.map((route) => ({
+        key: route.key,
+        name: route.node.name,
+        params: route.params,
+        ...(route.state && { state: this.getPublicState(route.key) }),
+      }));
+      const names = layout?.children.map((child) => child.name) ?? [];
+      const routeNames = tabs
+        ? (config.order ?? names).filter((name) => !config.blocked?.includes(name))
+        : names;
+      const routes = tabs
+        ? routeNames.map(
+            (name) =>
+              mounted.find((route) => route.name === name) ?? {
+                key: lazyTabKey(owner, name),
+                name,
+                params: emptyParams,
+              },
+          )
+        : mounted;
       result = {
         key: owner,
-        type: layout && this.navigatorType(layout) === "tabs" ? "tab" : "stack",
+        type: tabs ? "tab" : "stack",
         stale: false,
-        index: state.index,
-        routeNames: layout?.children.map((child) => child.name) ?? [],
-        routes: state.routes.map((route) => ({
-          key: route.key,
-          name: route.node.name,
-          params: route.params,
-          ...(route.state && { state: this.getPublicState(route.key) }),
-        })),
+        index: tabs
+          ? Math.max(
+              0,
+              routes.findIndex((route) => route.key === mounted[state.index]?.key),
+            )
+          : state.index,
+        routeNames,
+        routes,
       };
       this.publicStates.set(state, result);
     }
@@ -235,7 +259,12 @@ export class NavigationStore implements RouterLike {
     this.navigators.set(layout, config);
     // A screen that asked what kind of navigator holds it before the navigator
     // mounted gets the answer now.
-    if (before !== config.type) {
+    if (
+      before !== config.type ||
+      (config.type === "tabs" &&
+        (previous?.order?.join("\0") !== config.order?.join("\0") ||
+          previous?.blocked?.join("\0") !== config.blocked?.join("\0")))
+    ) {
       this.publicStates = new WeakMap();
       this.version++;
       this.publish();
@@ -265,7 +294,13 @@ export class NavigationStore implements RouterLike {
       const parentPath = route?.path ?? emptyParams,
         query = route?.query ?? emptyParams;
       routes = [
-        this.buildRoute([{ node: child, consumed: [], path: parentPath }], 0, query, parentPath),
+        this.buildRoute(
+          [{ node: child, consumed: [], path: parentPath }],
+          0,
+          query,
+          parentPath,
+          config?.type === "tabs" ? lazyTabKey(layoutRouteKey, child.name) : undefined,
+        ),
       ];
     }
     const kept = routes.indexOf(focused);
@@ -302,7 +337,13 @@ export class NavigationStore implements RouterLike {
     const parentPath = route?.path ?? emptyParams,
       query = route?.query ?? emptyParams;
     const added = missing.map((child) =>
-      this.buildRoute([{ node: child, consumed: [], path: parentPath }], 0, query, parentPath),
+      this.buildRoute(
+        [{ node: child, consumed: [], path: parentPath }],
+        0,
+        query,
+        parentPath,
+        lazyTabKey(layoutRouteKey, child.name),
+      ),
     );
     this.commit(
       this.replaceState(layoutRouteKey, { ...state, routes: [...state.routes, ...added] }),
@@ -330,6 +371,7 @@ export class NavigationStore implements RouterLike {
         0,
         query,
         parentPath,
+        lazyTabKey(layoutRouteKey, child.name),
       );
       next = {
         routes: [...state.routes, created],
@@ -474,11 +516,12 @@ export class NavigationStore implements RouterLike {
     index: number,
     query: RouteParams,
     inherited: RouteParams = emptyParams,
+    key = this.newKey(),
   ): NavRoute {
     const entry = chain[index],
       path = Object.freeze({ ...inherited, ...entry.path }),
       route: NavRoute = {
-        key: this.newKey(),
+        key,
         node: entry.node,
         path,
         query,
@@ -533,6 +576,7 @@ export class NavigationStore implements RouterLike {
     i: number,
     query: RouteParams,
     mode: "push" | "replace" | "navigate" | "singular",
+    owner: string = this.rootKey,
   ): NavState {
     const entry = chain[i],
       leaf = i === chain.length - 1,
@@ -561,12 +605,18 @@ export class NavigationStore implements RouterLike {
             path: entry.path,
             query,
             params: Object.freeze({ ...query, ...entry.path }),
-            state: this.apply(route.node, route.state, chain, i + 1, query, mode),
+            state: this.apply(route.node, route.state, chain, i + 1, query, mode, route.key),
           };
         if (updated !== route)
           routes = routes.map((item, index) => (index === existing ? updated : item));
       } else {
-        const created = this.buildRoute(chain, i, query, parentPath);
+        const created = this.buildRoute(
+          chain,
+          i,
+          query,
+          parentPath,
+          lazyTabKey(owner, entry.node.name),
+        );
         routes = [...routes, created];
         at = routes.length - 1;
       }
@@ -579,7 +629,7 @@ export class NavigationStore implements RouterLike {
     }
     // A stack. A layout that is already in front takes the rest of the path itself.
     if (!leaf && focused && focused.node === entry.node && focused.state) {
-      const inner = this.apply(focused.node, focused.state, chain, i + 1, query, mode);
+      const inner = this.apply(focused.node, focused.state, chain, i + 1, query, mode, focused.key);
       const sameQuery = sameParams(focused.query, query);
       if (inner === focused.state && sameQuery) return state;
       const updated: NavRoute = {
@@ -625,10 +675,11 @@ export class NavigationStore implements RouterLike {
     state: NavState,
     kind: "back" | "dismiss",
     all = false,
+    owner: string = this.rootKey,
   ): NavState | null {
     const focused = state.routes[state.index];
     if (focused?.state) {
-      const inner = this.pop(focused.node, focused.state, kind, all);
+      const inner = this.pop(focused.node, focused.state, kind, all, focused.key);
       if (inner)
         return {
           ...state,
@@ -661,6 +712,7 @@ export class NavigationStore implements RouterLike {
         0,
         query,
         parent,
+        lazyTabKey(owner, child.name),
       );
       return {
         routes: [...state.routes, created],

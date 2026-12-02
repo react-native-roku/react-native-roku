@@ -23,7 +23,7 @@ import type { NativeViewHandle } from "../react-native/nativeViewHandle";
 import { Pressable, Text, View } from "../react-native/primitives";
 import { Screen } from "../react-native/screens";
 import type { NativeStyle } from "../react-native/styleSheet";
-import { NavigationStore, type BackBehavior, type NavRoute } from "./NavigationStore";
+import { NavigationStore, lazyTabKey, type BackBehavior, type NavRoute } from "./NavigationStore";
 import {
   RokuRouterProvider,
   ScreenContext,
@@ -405,10 +405,14 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
       const route = state?.routes.find((item) => item.node === node);
       const declaration = declared.get(node.name);
       const params = { ...declaration?.initialParams, ...route?.params };
-      const info = { key: node.id, name: node.name, params };
+      const info = { key: route?.key ?? lazyTabKey(ownerKey, node.name), name: node.name, params };
       const context = {
-        route: { ...info, key: route?.key ?? node.id },
-        navigation: createNavigation(store, { key: route?.key ?? node.id, node }),
+        route: info,
+        navigation: createNavigation(
+          store,
+          { key: info.key, node },
+          { key: ownerKey, node: layout },
+        ),
       };
       descriptors[node.id] = {
         route: info,
@@ -420,7 +424,7 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
       };
     }
     return descriptors;
-  }, [store, layout, state, declared, screenOptions, optionsVersion]);
+  }, [store, layout, ownerKey, state, declared, screenOptions, optionsVersion]);
   useEffect(() => {
     const eager = layout.children
       .filter((node) => descriptors[node.id].options.lazy === false && !blocked.includes(node.name))
@@ -441,9 +445,11 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
         0,
         bar.findIndex((node) => node === active),
       ),
-      routes: bar.map((node) => ({ key: node.id, name: node.name })),
+      routes: bar.map((node) => descriptors[node.id].route),
     },
-    descriptors,
+    descriptors: Object.fromEntries(
+      Object.values(descriptors).map((descriptor) => [descriptor.route.key, descriptor]),
+    ),
     navigation: {
       navigate: (name) => store.jumpTo(ownerKey, name),
       jumpTo: (name) => store.jumpTo(ownerKey, name),

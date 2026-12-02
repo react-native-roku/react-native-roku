@@ -200,10 +200,16 @@ export interface RokuNavigation {
   getState(): FacadeState | undefined;
   dispatch(action: { readonly type: string; readonly payload?: unknown }): void;
 }
-export function createNavigation(store: RouterLike, screen: ScreenIdentity | null): RokuNavigation {
+export function createNavigation(
+  store: RouterLike,
+  screen: ScreenIdentity | null,
+  owner?: ScreenIdentity,
+): RokuNavigation {
   const tree = store instanceof NavigationStore ? store : undefined;
   const parentOf = (): ScreenIdentity | null => {
     if (!tree || !screen) return null;
+    // A lazy screen already has a descriptor before it mounts in the route tree.
+    if (owner) return owner.key === tree.rootKey ? null : owner;
     const parent = tree.parentOf(screen.key);
     return parent ? { key: parent.key, node: parent.node } : null;
   };
