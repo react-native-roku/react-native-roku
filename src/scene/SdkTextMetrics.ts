@@ -127,10 +127,7 @@ export class SdkTextMetrics extends FontResources {
 
   constructor(scene: SdkSceneGraph, options: FontResourcesOptions) {
     const measurements = { widths: new WeakMap() as FontWidths };
-    const fontInfo = new WeakMap<
-      SceneNodeRef,
-      { asset: string; size: number; label?: SceneNodeRef; attached?: boolean }
-    >();
+    const fontInfo = new WeakMap<SceneNodeRef, { asset: string; size: number }>();
     super(
       scene,
       {
@@ -145,27 +142,22 @@ export class SdkTextMetrics extends FontResources {
           const traced = !fontTraced;
           fontTraced = true;
           if (traced) startupMark("font-ready-start");
-          // A hidden Label keeps the native font in use between preparation and
-          // the commit that first displays it. Retire it with the font ref.
-          const label = (info.label = scene.create("label"));
-          scene.batch(() => {
-            scene.insert(scene.root, label);
-            info.attached = true;
-            scene.set(label, "opacity", 0);
-            scene.set(label, "text", "");
-            scene.set(label, "font", font);
-          });
-          // A system face can use conservative measurements while it publishes.
-          if (info.asset !== systemFontAsset) await waitForMeasurableFont(scene, font, signal);
-          if (traced) startupMark("font-ready-end");
-        },
-        release(font) {
-          const info = fontInfo.get(font);
-          if (info?.label) {
-            if (!info.attached) scene.insert(scene.root, info.label);
-            scene.remove(scene.root, info.label);
+          const label = scene.create("label");
+          let attached = false;
+          try {
+            scene.batch(() => {
+              scene.insert(scene.root, label);
+              attached = true;
+              scene.set(label, "opacity", 0);
+              scene.set(label, "text", "");
+              scene.set(label, "font", font);
+            });
+            // If firmware needs more time, the system face can start with conservative metrics.
+            if (info.asset !== systemFontAsset) await waitForMeasurableFont(scene, font, signal);
+            if (traced) startupMark("font-ready-end");
+          } finally {
+            if (attached) scene.batch(() => scene.remove(scene.root, label));
           }
-          fontInfo.delete(font);
         },
         metrics(font, paragraphs) {
           const ref = scene.native(font).r,

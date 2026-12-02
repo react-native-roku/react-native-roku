@@ -17,7 +17,6 @@ export interface FontCancellation {
 }
 export interface FontEngine {
   configure?(font: SceneNodeRef, uri: string, size: number): void;
-  release?(font: SceneNodeRef): void;
   isUnavailable?(error: unknown): boolean;
   ready(font: SceneNodeRef, signal: FontCancellation): Promise<void>;
   /**
@@ -364,7 +363,6 @@ export class FontResources implements TextMetricProvider {
     entry.releasing = true;
     try {
       this.scene.batch(() => {
-        this.engine.release?.(entry.ref);
         // An insertion may fail before or after attaching. Explicitly move
         // the retained ref to this root before removal when no attachment was
         // acknowledged; insert supports both unattached and already owned refs.
