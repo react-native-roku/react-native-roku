@@ -52,6 +52,33 @@ it("keeps remote observers and Back ownership live when callbacks fail", async (
   }
 });
 
+it("keeps native focus, Select and settled notifications live through activity observer faults", async () => {
+  const input = new NativeInput();
+  const button = target();
+  const activity: string[] = [];
+  try {
+    input.register("entry", button);
+    input.subscribeActivity((kind) => {
+      if (kind === "key") throw Error("activity observer threw");
+    });
+    input.subscribeActivity(async (kind) => {
+      if (kind === "settled") throw Error("activity observer rejected");
+    });
+    input.subscribeActivity((kind) => activity.push(kind));
+    input.observeFocus("entry", true);
+    expect(() => input.dispatch({ key: "select", phase: "down" })).not.toThrow();
+    input.dispatch({ key: "select", phase: "up" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(input.focusedID).toBe("entry");
+    expect(button.activate).toHaveBeenCalledOnce();
+    expect(activity).toEqual(["focus", "key", "key", "settled"]);
+    expect(warnings.count("C07_REMOTE_OBSERVER")).toBe(1);
+  } finally {
+    input.dispose();
+  }
+});
+
 describe("observed native focus and activation", () => {
   it("keeps queued directions through an SDK timer that fires before the observation deadline", async () => {
     vi.useFakeTimers();

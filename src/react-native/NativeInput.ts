@@ -349,7 +349,7 @@ export class NativeInput {
     return () => this.activityListeners.delete(listener);
   }
   private notifyActivity(kind: "key" | "focus" | "settled"): void {
-    for (const listener of [...this.activityListeners]) listener(kind);
+    for (const listener of [...this.activityListeners]) notifyRemoteObserver(listener, kind);
   }
   /** Tells listeners, once per turn, that input may have stopped waiting: a
    * key was handled or a request ended. The router's table is published then. */
