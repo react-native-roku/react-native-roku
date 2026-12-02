@@ -180,12 +180,12 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
     const focusHandlers = useMemo(
       () => ({
         onFocus(event: NativeFocusEvent) {
-          latest.current.onFocus?.(event);
+          notifyScrollObserver(latest.current.onFocus, event);
           revealing.current(event);
         },
         onFocusCapture(event: NativeFocusEvent) {
           focusStart.current = scrolls.current;
-          latest.current.onFocusCapture?.(event);
+          notifyScrollObserver(latest.current.onFocusCapture, event);
         },
       }),
       [],
