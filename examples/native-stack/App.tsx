@@ -21,6 +21,7 @@ function Shelf({ navigation }: NativeStackScreenProps<Routes, "Shelf">) {
           <Pressable
             key={index}
             nativeID={`card-${index}`}
+            testID={`card-${index}`}
             onPress={() => navigation.push("Item", { id: String(index) })}
             style={({ focused }) => ({
               width: 120,
@@ -40,7 +41,11 @@ function Item({ route, navigation }: NativeStackScreenProps<Routes, "Item">) {
   return (
     <View style={{ flex: 1, padding: 32 }}>
       <Text style={{ color: "white", fontSize: 32 }}>Item {route.params.id}</Text>
-      <Pressable nativeID={`close-${route.params.id}`} onPress={() => navigation.goBack()}>
+      <Pressable
+        nativeID={`close-${route.params.id}`}
+        testID={`close-${route.params.id}`}
+        onPress={() => navigation.goBack()}
+      >
         <Text style={{ color: "white", fontSize: 26 }}>Back</Text>
       </Pressable>
     </View>
