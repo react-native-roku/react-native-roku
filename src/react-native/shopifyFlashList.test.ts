@@ -8,6 +8,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import {
   FlashList,
   useMappingHelper,
+  useRecyclingState,
   type FlashListRef,
   type ListRenderItemInfo,
 } from "./shopifyFlashList";
@@ -64,6 +65,37 @@ it("keeps load and subsequent FlashList commits live after lifecycle callback fa
     expect(app.rows()).toContain("Row 2");
     expect(commits).toBeGreaterThan(1);
     expect(loads).toHaveLength(1);
+    expect(warnings.count("C03_FLASH_LIST_CALLBACK")).toBe(1);
+  } finally {
+    app.root.unmount();
+    app.input.dispose();
+  }
+});
+
+it("keeps recycled cell state current when reset callbacks throw or reject", async () => {
+  const app = mount();
+  const calls: number[] = [];
+  const failure = new Error("recycling reset observer unavailable");
+  function Cell({ item }: { item: number }) {
+    const [value] = useRecyclingState(item, [item], () => {
+      calls.push(item);
+      if (item === 2) return Promise.reject(failure);
+      if (item === 3) throw failure;
+    });
+    return createElement(Text, {}, `Row ${value}`);
+  }
+  const render = async (item: number) => {
+    app.root.render(createElement(Cell, { item }));
+    await app.settle();
+    expect(app.rows()).toEqual([`Row ${item}`]);
+  };
+  try {
+    await render(1);
+    await render(2);
+    await render(3);
+    await render(4);
+    await render(4);
+    expect(calls).toEqual([2, 3, 4]);
     expect(warnings.count("C03_FLASH_LIST_CALLBACK")).toBe(1);
   } finally {
     app.root.unmount();

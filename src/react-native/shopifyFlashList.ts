@@ -244,7 +244,7 @@ export function useRecyclingState<T>(
       return;
     }
     setValue(initial);
-    onReset?.();
+    notifyFlashList(onReset);
     // The dependencies are the caller's, as in FlashList.
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
   return [value, setValue];
