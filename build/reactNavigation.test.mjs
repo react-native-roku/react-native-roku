@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { build } from "esbuild";
+import { isValidElement } from "react";
 import { rokuPlugin } from "./esbuild.mjs";
 import { packageRoot } from "./index.mjs";
 import { reactNavigationLeaf } from "./reactNavigation.mjs";
@@ -136,7 +137,15 @@ test("preserves both native stack export shapes and the platform file selected b
           Buffer.from(result.outputFiles[0].contents).toString("base64")
       );
       assert.equal(module.default, module.NativeStackView);
-      assert.equal(module.NativeStackView(), marker);
+      const home = { options: { presentation: "card" } };
+      const modal = { options: { presentation: "transparentModal" } };
+      const props = { descriptors: { home, modal } };
+      const view = module.NativeStackView(props);
+      assert.ok(isValidElement(view));
+      assert.equal(view.type(view.props), marker);
+      assert.equal(view.props.descriptors.home, home);
+      assert.equal(view.props.descriptors.modal.options.presentation, "card");
+      assert.equal(modal.options.presentation, "transparentModal");
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
