@@ -41,7 +41,7 @@ import { firebaseNativeModuleWeb, prepareFirebaseNativeModules } from "./firebas
 import { isRouterNavigationImport } from "./expoRoutes.mjs";
 import {
   browserRemap,
-  installedExpoManifest,
+  installedVersionManifest,
   installedVideoEntry,
   preferredEntryFile,
   rokuConditions,
@@ -296,7 +296,7 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
               },
             ],
           };
-        const manifest = installedExpoManifest(args.path, args.resolveDir || root);
+        const manifest = installedVersionManifest(args.path, args.resolveDir || root);
         if (manifest) return { path: manifest };
         const adapted = adaptedPackageOf(args.path);
         if (adapted)
