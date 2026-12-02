@@ -75,7 +75,10 @@ export interface RokuHostOptions {
    * beacon itself once its home screen is ready. */
   readonly launchCompleteBeacon?: boolean;
   mount(context: RokuHostContext): MountedRokuApplication;
-  onReady?(info: { readonly device: RokuDeviceSnapshot | null }): void | Promise<void>;
+  onReady?(info: {
+    readonly device: RokuDeviceSnapshot | null;
+    readonly textureBounds?: { readonly width: number; readonly height: number };
+  }): void | Promise<void>;
   onMemorySnapshot?(snapshot: RokuMemorySnapshot): void;
   onError?(error: Error, phase: RokuHostPhase): void;
 }

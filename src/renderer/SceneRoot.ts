@@ -1353,6 +1353,31 @@ export function createSceneRoot(
   return createPreparedSceneRoot(port, onError, options);
 }
 
+/** Hermes can reject native operations with a plain {message, stack} object. */
+function nativeCommitError(reason: unknown): Error {
+  if (reason instanceof Error) return reason;
+  if (typeof reason === "string") return new Error(reason);
+  const readText = (key: string): string | undefined => {
+    if (typeof reason !== "object" || reason === null) return undefined;
+    try {
+      const value = Reflect.get(reason, key);
+      return typeof value === "string" && value ? value : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const message = readText("message");
+  const stack = readText("stack");
+  // Some SDK errors call themselves TypeError and put the actual cause in stack.
+  const error = new Error(
+    message === "TypeError" && stack && !stack.includes("\n")
+      ? stack
+      : (message ?? "Native scene preparation or commit failed"),
+  );
+  if (stack && stack !== error.message) error.stack += "\nNative stack: " + stack;
+  return error;
+}
+
 export function createPreparedSceneRoot(
   port: SceneGraphPort,
   onError: (error: Error, kind: "uncaught" | "caught" | "recoverable") => unknown = () => undefined,
@@ -1499,7 +1524,7 @@ export function createPreparedSceneRoot(
       };
       const fail = (error: unknown) => {
         if (generation !== state.generation) return;
-        state.error = error instanceof Error ? error : new Error(String(error));
+        state.error = nativeCommitError(error);
         state.errorGeneration = generation;
         state.errorKind = "native";
         const failure = state.error;

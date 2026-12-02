@@ -32,6 +32,7 @@ import { createSdkDeviceServices } from "./SdkDeviceServices";
 import { createSdkWebTransport } from "./SdkWebTransport";
 import { createSecureTextSockets } from "./SdkSecureTextSocket";
 import { SdkTextEntry } from "./SdkTextEntry";
+import { nativeTextureBounds, type TextureBounds } from "../graphics/textureBounds";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { startupMark } from "./startupTrace";
@@ -243,12 +244,16 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             "The Roku DeviceInfo service is unavailable; its device properties remain unknown.",
           );
         const osVersion = device?.osVersion;
+        let textureBounds: TextureBounds | undefined;
         try {
           const facts = await deviceFacts.probe({ video: [], audio: [] });
           startupMark("facts");
           if (disposed) return;
           const timeZone = (facts as { timeZone?: unknown } | null)?.timeZone;
           const clientId = (facts as { clientId?: unknown } | null)?.clientId;
+          textureBounds = nativeTextureBounds(
+            (facts as { uiResolution?: unknown } | null)?.uiResolution,
+          );
           if (typeof clientId === "string" && clientId) channelClientId = clientId;
           if (typeof timeZone === "string" && timeZone.trim()) system.publish({ timeZone });
         } catch (error) {
@@ -268,7 +273,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           options.fonts.assets,
           rasterNamespace,
         );
-        textRaster = new TextRasterCache(rasterTransport);
+        textRaster = new TextRasterCache(rasterTransport, undefined, textureBounds);
         const fontImages = createFontImages(text, (specs, name) =>
           rasterTransport.draw(specs, name),
         );
@@ -296,6 +301,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             animatedImage: names.AnimatedImage !== undefined,
             effects: Number(osVersion?.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
             composedMasks: device?.graphicsPlatform === "opengl",
+            textureBounds,
             cornerMasks: device?.graphicsPlatform === "opengl" ? options.cornerMasks : undefined,
           },
           viewport: options.viewport,
@@ -329,6 +335,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           atCommit = false;
         }
         await options.onReady?.({
+          ...(textureBounds && { textureBounds }),
           device:
             device && osVersion
               ? {

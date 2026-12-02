@@ -12,6 +12,7 @@ import { inlineRasterSpecs, overlayRgba } from "./inlineRaster";
 import { textRasterSpec } from "./textRasterGeometry";
 import { paintTextMask } from "./rasterPixels";
 import { rgbaPng } from "./png";
+import { textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
 export interface TextRasterTransport {
   mask(spec: TextRasterSpec): Promise<Uint8Array>;
   /** Draws runs that share one bitmap size (a text, or the styled runs of one
@@ -41,14 +42,15 @@ export class TextRasterCache implements TextRasterProvider {
   constructor(
     private readonly transport: TextRasterTransport,
     private readonly maximumBytes = 8 * 1024 * 1024,
+    private readonly bounds?: TextureBounds,
   ) {}
   async acquire(request: TextRasterRequest): Promise<TextRasterLease> {
-    const spec = textRasterSpec(request, true),
+    const spec = textRasterSpec(request, true, this.bounds),
       key = JSON.stringify(spec);
     return this.acquireImage(key, spec.width * spec.height * 4, (name) => this.render(spec, name));
   }
   async acquireInline(request: InlineRasterRequest): Promise<TextRasterLease> {
-    const specs = inlineRasterSpecs(request, true),
+    const specs = inlineRasterSpecs(request, true, this.bounds),
       spec = specs[0];
     return this.acquireImage(
       `inline:${JSON.stringify(specs)}`,
@@ -103,9 +105,13 @@ export class TextRasterCache implements TextRasterProvider {
       (typeof pixels !== "function" && pixels.length !== width * height * 4)
     )
       throw new RokuHostError("C09_RASTER_SIZE", "Invalid vector bitmap dimensions or byte count");
+    const scale = Math.min(1, textureScale(width, height, this.bounds));
+    const targetWidth = Math.max(1, Math.floor(width * scale));
+    const targetHeight = Math.max(1, Math.floor(height * scale));
+    if (scale < 1 && this.bounds) warnTextureReduction(this.bounds);
     return this.acquireImage(
       `bitmap:${width}:${height}:${key}`,
-      width * height * 4,
+      targetWidth * targetHeight * 4,
       async (name) => {
         const values = typeof pixels === "function" ? pixels() : pixels;
         if (this.disposed)
@@ -113,9 +119,18 @@ export class TextRasterCache implements TextRasterProvider {
         if (values.length !== width * height * 4)
           throw new RokuHostError("C09_RASTER_SIZE", "Invalid vector bitmap byte count");
         return {
-          uri: await this.transport.write(name, rgbaPng(width, height, values)),
-          width,
-          height,
+          uri: await this.transport.write(
+            name,
+            rgbaPng(
+              targetWidth,
+              targetHeight,
+              scale === 1
+                ? values
+                : downsamplePixels(values, width, height, targetWidth, targetHeight),
+            ),
+          ),
+          width: targetWidth,
+          height: targetHeight,
           inset: 0,
         };
       },
@@ -289,4 +304,27 @@ export class TextRasterCache implements TextRasterProvider {
       this.disposing = false;
     }
   }
+}
+
+/** RGBA graphics keep their logical SceneGraph frame when the texture is smaller. */
+function downsamplePixels(
+  source: Uint8Array,
+  width: number,
+  height: number,
+  targetWidth: number,
+  targetHeight: number,
+) {
+  const pixels = new Uint8Array(targetWidth * targetHeight * 4);
+  for (let y = 0; y < targetHeight; y++) {
+    const row = Math.floor(((y + 0.5) * height) / targetHeight) * width;
+    for (let x = 0; x < targetWidth; x++) {
+      const src = (row + Math.floor(((x + 0.5) * width) / targetWidth)) * 4;
+      const dst = (y * targetWidth + x) * 4;
+      pixels[dst] = source[src];
+      pixels[dst + 1] = source[src + 1];
+      pixels[dst + 2] = source[src + 2];
+      pixels[dst + 3] = source[src + 3];
+    }
+  }
+  return pixels;
 }
