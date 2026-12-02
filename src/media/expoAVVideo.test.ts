@@ -104,10 +104,11 @@ it("reports real Expo AV Video state, reloads the same URI and rejects interrupt
       av.setStatusForVideo(tag, { shouldPlay: false, positionMillis: 2200 }),
     ).resolves.toMatchObject({ shouldPlay: false });
     expect(first.fields).toMatchObject({ control: "pause", seek: 2.2 });
-    const loaded = av.loadForVideo(tag, source, { shouldPlay: true });
+    const loaded = av.loadForVideo(tag, source, { shouldPlay: true, positionMillis: 1700 });
     await settle();
     const replacement = video();
     expect(replacement.id).not.toBe(first.id);
+    expect(replacement.fields.content).toMatchObject({ fields: { playStart: 1.7 } });
     scene.emit(replacement, "state", "playing");
     scene.emit(replacement, "duration", 7);
     await expect(loaded).resolves.toMatchObject({ isLoaded: true, durationMillis: 7000 });
@@ -167,6 +168,42 @@ it("keeps the Expo AV decoder live when notification callbacks reject", async ()
       positionMillis: 1500,
     });
     expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("seeks without reloading the decoder when only the controlled position changes", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
+    viewport: { width: 640, height: 360 },
+  });
+  const View = requireNativeViewManager("ExpoVideoView") as any;
+  const render = async (uri: string, positionMillis: number) => {
+    root.render(
+      createElement(View, {
+        source: { uri },
+        style: { width: 480, height: 270 },
+        status: { shouldPlay: true, positionMillis },
+      }),
+    );
+    await root.whenCommitted();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  const video = () => [...scene.nodes.values()].find((node) => node.type === "video")!;
+  try {
+    const original = "pkg:/clips/first.mp4";
+    const next = "pkg:/clips/second.mp4";
+    await render(original, 1000);
+    const decoder = video();
+    expect(decoder.fields.content).toMatchObject({ fields: { url: original, playStart: 1 } });
+    await render(original, 2500);
+    expect(video()).toBe(decoder);
+    expect(decoder.fields.seek).toBe(2.5);
+    await render(next, 2500);
+    expect(scene.nodes.has(decoder.id)).toBe(false);
+    expect(video().fields.content).toMatchObject({ fields: { url: next, playStart: 2.5 } });
   } finally {
     root.unmount();
   }
