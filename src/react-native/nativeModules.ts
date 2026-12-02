@@ -30,7 +30,10 @@ export class EventEmitter {
     };
   }
   emit(name: string, ...values: unknown[]): void {
-    for (const listener of [...(this.listeners.get(name) ?? [])]) listener(...values);
+    this.dispatch(name, (listener) => listener(...values));
+  }
+  protected dispatch(name: string, invoke: (listener: Listener) => void): void {
+    for (const listener of [...(this.listeners.get(name) ?? [])]) invoke(listener);
   }
   removeAllListeners(name?: string): void {
     if (name == null) this.listeners.clear();
@@ -40,7 +43,18 @@ export class EventEmitter {
     return this.listeners.get(name)?.size ?? 0;
   }
 }
-export const DeviceEventEmitter = new EventEmitter();
+class DeviceEvents extends EventEmitter {
+  emitFromHost(name: string, invoke: (listener: Listener) => void): void {
+    this.dispatch(name, invoke);
+  }
+}
+const deviceEvents = new DeviceEvents();
+export const DeviceEventEmitter: EventEmitter = deviceEvents;
+
+/** Native adapters can own their subscription error policy without changing JS emit(). */
+export function emitDeviceEventFromHost(name: string, invoke: (listener: Listener) => void): void {
+  deviceEvents.emitFromHost(name, invoke);
+}
 export class NativeEventEmitter {
   constructor(
     private readonly native?: {

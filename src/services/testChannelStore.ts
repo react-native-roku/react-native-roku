@@ -68,3 +68,17 @@ export function transactionTime(row: TestStoreItem) {
   const time = Date.parse(row.purchaseDate);
   return Number.isFinite(time) ? time : null;
 }
+
+export function notifyTestPurchaseListener(callback: () => void): void {
+  const warn = () =>
+    warnOnce(
+      "channel-store.listener",
+      "RNR_TEST_STORE_LISTENER",
+      "A ChannelStore test purchase listener failed. The store result is unchanged.",
+    );
+  try {
+    void Promise.resolve(callback()).catch(warn);
+  } catch {
+    warn();
+  }
+}

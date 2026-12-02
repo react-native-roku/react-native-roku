@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
 import { resetDevWarnings } from "../host/degrade";
+import { DeviceEventEmitter } from "../react-native/nativeModules";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 import type { DeviceServices } from "./DeviceServices";
 import * as iap from "./rokuIap";
@@ -132,4 +133,53 @@ it("restores only observed nonexpired test subscriptions, including SKU filterin
     { productId: "pro", transactionId: "renewed", isActive: true },
   ]);
   await expect(iap.hasActiveSubscriptions(["expired"])).resolves.toBe(false);
+});
+
+it("keeps completed purchases and original failures when purchase listeners throw or reject", async () => {
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  mount({
+    request: async ({ sku, op }) => {
+      if (sku === "missing") throw Error("store unavailable");
+      return op === "catalog" ? [product] : [receipt];
+    },
+  });
+  const fail = () => {
+    throw Error("listener threw");
+  };
+  const reject = async () => {
+    throw Error("listener rejected");
+  };
+  const successes = vi.fn();
+  const errors = vi.fn();
+  const updates = vi.fn();
+  const name = "Purchases-CustomerInfoUpdated";
+  const subscriptions = [
+    iap.purchaseUpdatedListener(fail),
+    iap.purchaseUpdatedListener(reject),
+    iap.purchaseUpdatedListener(successes),
+    iap.purchaseErrorListener(fail),
+    iap.purchaseErrorListener(reject),
+    iap.purchaseErrorListener(errors),
+    DeviceEventEmitter.addListener(name, fail),
+    DeviceEventEmitter.addListener(name, reject),
+    DeviceEventEmitter.addListener(name, updates),
+  ];
+  try {
+    await expect(iap.requestPurchase({ request: { roku: { sku: "pro" } } })).resolves.toMatchObject(
+      { transactionId: "fake-001" },
+    );
+    expect(successes).toHaveBeenCalledTimes(1);
+    await expect(iap.requestPurchase({ request: { roku: { sku: "missing" } } })).rejects.toThrow(
+      "store unavailable",
+    );
+    expect(errors).toHaveBeenCalledWith({ code: "purchase-error", message: "store unavailable" });
+    await expect(rc.purchaseProduct("pro")).resolves.toMatchObject({
+      transaction: { transactionIdentifier: "fake-001" },
+    });
+    expect(updates).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.filter((args) => args[0] === "RNR_TEST_STORE_LISTENER")).toHaveLength(1);
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+  }
 });

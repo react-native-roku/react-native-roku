@@ -1,6 +1,7 @@
 import { nativeDeviceServices } from "../react-native/environment";
-import { DeviceEventEmitter } from "../react-native/nativeModules";
+import { emitDeviceEventFromHost } from "../react-native/nativeModules";
 import {
+  notifyTestPurchaseListener,
   receiptRows,
   storeProduct,
   testStore,
@@ -127,7 +128,9 @@ async function buy(sku: string) {
   const rows = await testStore("purchase", sku),
     row = receiptRows(rows).find((r) => r.code === sku)!;
   const customerInfo = customer([...(await testStore("restore")), row]);
-  DeviceEventEmitter.emit("Purchases-CustomerInfoUpdated", customerInfo);
+  emitDeviceEventFromHost("Purchases-CustomerInfoUpdated", (listener) =>
+    notifyTestPurchaseListener(() => listener(customerInfo)),
+  );
   return {
     productIdentifier: sku,
     customerInfo,
