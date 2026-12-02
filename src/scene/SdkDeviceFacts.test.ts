@@ -148,6 +148,38 @@ it("rejects a native error reply at once and runs the next probe", async () => {
 
 const warnings = developmentWarnings();
 
+it("continues native observation delivery after subscriber throws and rejections", async () => {
+  const routes = vi.fn(),
+    pressure = vi.fn(),
+    system = vi.fn().mockRejectedValueOnce(new Error("system rejected")),
+    memory = vi.fn().mockImplementationOnce(() => {
+      throw new Error("memory observer threw");
+    });
+  const facts = new SdkDeviceFacts({} as DomNode, system, memory);
+  const throws = vi.fn().mockImplementationOnce(() => {
+    throw new Error("audio route listener threw");
+  });
+  const rejects = vi.fn().mockRejectedValueOnce(new Error("resource listener rejected"));
+  facts.addListener("onAudioRouteChanged", throws);
+  facts.addListener("onAudioRouteChanged", routes);
+  facts.addListener("onResourcePressure", rejects);
+  facts.addListener("onResourcePressure", pressure);
+  const event = bridge.fields.get("onEvent") as (value: string) => void;
+  try {
+    event(JSON.stringify({ type: "capabilities", routeEpoch: 4 }));
+    event(JSON.stringify({ type: "memory", level: "low" }));
+    event(JSON.stringify({ type: "system", snapshot: { appState: "inactive" } }));
+    event(JSON.stringify({ type: "system", snapshot: { appState: "active" } }));
+    await Promise.resolve();
+    expect(routes).toHaveBeenCalledExactlyOnceWith({ audioRouteEpoch: 4 });
+    expect(pressure).toHaveBeenCalledExactlyOnceWith({ level: "warning" });
+    expect(system.mock.calls).toEqual([[{ appState: "inactive" }], [{ appState: "active" }]]);
+    expect(warnings.count("C31_DEVICE_FACTS_OBSERVER")).toBe(1);
+  } finally {
+    facts.dispose();
+  }
+});
+
 it("forwards only well-formed native system, memory and route observations", () => {
   const system = vi.fn(),
     memory = vi.fn(),

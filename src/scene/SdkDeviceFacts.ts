@@ -13,6 +13,21 @@ const warnInvalidPacket = () =>
     "Ignored a malformed native device facts packet.",
   );
 
+const warnObserverFailure = () =>
+  warnOnce(
+    "device-facts-observer",
+    "C31_DEVICE_FACTS_OBSERVER",
+    "A native device facts observer failed. Subsequent observations are still delivered.",
+  );
+
+function notifyObserver<T>(listener: (value: T) => void, value: T): void {
+  try {
+    void Promise.resolve(listener(value)).catch(warnObserverFailure);
+  } catch {
+    warnObserverFailure();
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -73,18 +88,19 @@ export class SdkDeviceFacts {
     if (!packet) return;
     if (packet.type === "system") {
       if (!isSystemSnapshot(packet.snapshot)) return warnInvalidPacket();
-      this.onSystem(packet.snapshot);
+      notifyObserver(this.onSystem, packet.snapshot);
     } else if (packet.type === "capabilities") {
       const { routeEpoch } = packet;
       if (typeof routeEpoch !== "number" || !Number.isSafeInteger(routeEpoch) || routeEpoch < 0)
         return warnInvalidPacket();
       for (const listener of this.listeners.get("onAudioRouteChanged") ?? [])
-        listener({ audioRouteEpoch: routeEpoch });
+        notifyObserver(listener, { audioRouteEpoch: routeEpoch });
     } else if (packet.type === "memory") {
       if (typeof packet.level !== "string" || !packet.level.trim()) return warnInvalidPacket();
       const level = packet.level === "low" ? "warning" : packet.level;
-      this.onMemory(level);
-      for (const listener of this.listeners.get("onResourcePressure") ?? []) listener({ level });
+      notifyObserver(this.onMemory, level);
+      for (const listener of this.listeners.get("onResourcePressure") ?? [])
+        notifyObserver(listener, { level });
     }
   };
   constructor(
