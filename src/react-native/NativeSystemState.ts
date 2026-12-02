@@ -1,4 +1,4 @@
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 export type AppStateStatus = "active" | "inactive" | "background";
@@ -32,6 +32,13 @@ export type SystemEvent = {
     | "network";
   readonly value: unknown;
 };
+
+const warnSystemObserver = () =>
+  warnOnce(
+    "native-system-observer",
+    "C01_SYSTEM_OBSERVER",
+    "A native system observer failed. Other observers still receive updated device facts.",
+  );
 
 /** Facts are published by a lifecycle/accessibility adapter, never inferred from renderer identity. */
 export class NativeSystemState {
@@ -116,6 +123,14 @@ export class NativeSystemState {
     return value;
   }
   private emit(event: SystemEvent) {
-    for (const listener of [...this.listeners]) listener(event);
+    for (const listener of [...this.listeners]) {
+      try {
+        const result: unknown = listener(event);
+        if (result != null && (typeof result === "object" || typeof result === "function"))
+          void Promise.resolve(result).catch(warnSystemObserver);
+      } catch {
+        warnSystemObserver();
+      }
+    }
   }
 }
