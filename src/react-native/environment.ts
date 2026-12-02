@@ -3,6 +3,7 @@ import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { purchasesModule } from "../services/purchasesModule";
+import { amplitudeConnectivity, amplitudeNative } from "../services/amplitudeNative";
 import { encryptedStorageModule, keychainModule } from "../services/libraryCredentials";
 import { reactNativeFsModule } from "../services/reactNativeFs";
 import { analyticsReactNative, sovranNative } from "../services/segmentNative";
@@ -89,6 +90,8 @@ export function nativeDeviceServices(): DeviceServices {
 }
 /** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
 export const NativeModules = withNativeModuleStubs({
+  AmplitudeReactNative: amplitudeNative,
+  AmplitudeReactNativeConnectivity: amplitudeConnectivity,
   AnalyticsReactNative: analyticsReactNative,
   RNEncryptedStorage: encryptedStorageModule,
   RNFSManager: reactNativeFsModule,

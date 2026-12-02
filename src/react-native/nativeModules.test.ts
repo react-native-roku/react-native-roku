@@ -86,6 +86,8 @@ describe("TurboModuleRegistry", () => {
 
   it("keeps Roku's own modules ahead of stubs", () => {
     expect(Object.keys(NativeModules).sort()).toEqual([
+      "AmplitudeReactNative",
+      "AmplitudeReactNativeConnectivity",
       "AnalyticsReactNative",
       "RNEncryptedStorage",
       "RNFSManager",

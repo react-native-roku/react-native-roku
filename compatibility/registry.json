@@ -550,6 +550,11 @@
     }
   },
   "nativeLibrarySupport": {
+    "@amplitude/analytics-react-native": {
+      "source": "src/services/amplitudeNative.ts",
+      "supported": "Amplitude's JavaScript client gets observed Roku device and network metadata.",
+      "limitations": "There are no mobile native session remnants, advertising identifiers or native autocapture."
+    },
     "@datadog/mobile-react-native": {
       "source": "src/services/datadogProvider.ts",
       "supported": "DatadogProvider renders application children without initializing the mobile SDK.",

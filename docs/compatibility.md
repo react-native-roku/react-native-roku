@@ -935,6 +935,13 @@ commands that do nothing). `react-native-keyboard-controller` builds without an
 adapter and its views draw their children, but the keyboard events never fire:
 the Roku keyboard is a dialog the system owns.
 
+## Amplitude analytics
+
+`@amplitude/analytics-react-native` uses its own JavaScript client for storage
+and delivery. The Roku bridge supplies observed device facts and network
+changes. It respects the client's tracking options and supplies no mobile
+advertising identifiers or legacy native events.
+
 ## Segment analytics
 
 `@segment/analytics-react-native` uses its JavaScript client and AsyncStorage.
