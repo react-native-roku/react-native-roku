@@ -1,12 +1,13 @@
 import { createElement, useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "../react-native/createNativeRoot";
-import { NativeModules } from "../react-native/environment";
+import { NativeModules, nativeAudioResources } from "../react-native/environment";
 import { DeviceEventEmitter, NativeEventEmitter } from "../react-native/nativeModules";
 import { View } from "../react-native/primitives";
 import { requireModule } from "../services/expoNativeModules";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { trackPlayerModule } from "./trackPlayerModule";
+import type { AudioObservation } from "./audioSession";
 import { AudioResources, audioSource } from "./imperativeAudio";
 import { developmentWarnings } from "../host/degrade.fixture";
 
@@ -464,5 +465,26 @@ it("retires every media resource when earlier release observers fail", async () 
   expect(released).toEqual(["threw", "rejected", "released"]);
   expect(owner.snapshot()).toEqual([]);
   for (const player of players) expect(() => player.seek(1)).toThrow("C31_AUDIO_RETIRED");
+  expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+});
+
+it("forwards imperative audio observer results while preserving native observations", async () => {
+  const { scene, settle, audio } = setup();
+  const observed: AudioObservation[] = [];
+  const player = nativeAudioResources()!.create(async (event) => {
+    observed.push(event);
+    throw Error("imperative observer rejected");
+  });
+  player.replace(audioSource("pkg:/songs/example.mp3"));
+  player.setPaused(false);
+  await settle();
+  const decoder = audio();
+  scene.emit(decoder, "state", "playing");
+  scene.emit(decoder, "position", 5);
+  scene.emit(decoder, "errorMsg", "decoder lost its data");
+  await settle();
+  expect(observed.map(({ kind }) => kind)).toEqual(["state", "progress", "error"]);
+  expect(observed[1].snapshot).toMatchObject({ state: "playing", position: 5 });
+  expect(player.snapshot.errorMessage).toBe("decoder lost its data");
   expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
 });

@@ -214,13 +214,13 @@ export class ImperativeAudio {
       onObservation: (event: AudioObservation) => {
         if (accept()) {
           this.snapshot = event.snapshot;
-          this.observe(event);
+          return this.observe(event);
         }
       },
       onError: (error: Error) => {
         if (!accept()) return;
         this.snapshot = { ...this.snapshot, state: "error", errorMessage: error.message };
-        this.observe({ kind: "error", snapshot: this.snapshot });
+        return this.observe({ kind: "error", snapshot: this.snapshot });
       },
     });
   }
