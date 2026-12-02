@@ -281,7 +281,7 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           return { path: resolveReact(args.path) };
         const leaf =
           nativewindLeaf(args.path, args.importer, require) ??
-          reactNavigationLeaf(args.path, args.importer);
+          reactNavigationLeaf(args.path, args.importer, root, fileOrder);
         if (leaf) return { path: leaf };
         if (args.path.startsWith("react-native/")) {
           const privateAdapter = resolvePrivateImport(args.path);

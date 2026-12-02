@@ -1,3 +1,4 @@
+import { noteTransitionOptions } from "../navigation/stackOptions";
 import { degraded } from "../host/degrade";
 import {
   Children,
@@ -116,6 +117,11 @@ export const Screen = forwardRef<NativeViewHandle, ScreenProps>(function Screen(
     headerConfig: _header,
     ...rest
   } = props;
+  noteTransitionOptions({
+    gestureEnabled: _gesture,
+    animation: _animation,
+    presentation: _presentation,
+  });
   const visible = isActive(props),
     animated = props.activityState ?? props.active,
     [, refresh] = useReducer((count: number) => count + 1, 0),

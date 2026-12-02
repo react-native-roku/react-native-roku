@@ -1,5 +1,6 @@
 import { createElement, useCallback, useEffect } from "react";
 import { afterEach, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RouterStore } from "./RouterStore";
 import {
   Link,
@@ -18,6 +19,7 @@ import { ExpoRoot, router } from "./expoRouter";
 import { button, mount, routeContext } from "./expoRouterFixture";
 import { Text, View } from "../react-native/primitives";
 
+const warnings = developmentWarnings();
 const apps: Array<{ unmount(): void }> = [];
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount();
@@ -338,4 +340,57 @@ it("a Protected screen is not reachable while its guard is false, and leaves whe
   await app.settle();
   expect(app.node("account")).toBeUndefined();
   expect(app.focusable("home")).toBe(true);
+});
+
+it("degrades an Expo stack transition to an immediate push and warns once for each option", async () => {
+  const app = await open({
+    "./_layout.tsx": {
+      default: () =>
+        createElement(Stack, {
+          screenOptions: {
+            gestureEnabled: true,
+            animation: "slide_from_right",
+            presentation: "formSheet",
+          },
+        }),
+    },
+    "./index.tsx": {
+      default: () => {
+        return button("push", { onPress: () => router.push("/next") });
+      },
+    },
+    "./next.tsx": { default: page(button("close")) },
+  });
+  await app.press("push");
+  expect(app.focusable("close")).toBe(true);
+  expect(await app.back()).toBe(true);
+  expect(app.focusable("push")).toBe(true);
+  expect(warnings.count("RNR_NAVIGATION_OPTION")).toBe(3);
+});
+
+it("passes the route and navigation to options for active and unvisited tabs", async () => {
+  const seen = new Set<string>();
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(Tabs, {
+            screenOptions: ({ route, navigation }) => {
+              const focused = navigation.isFocused();
+              seen.add(`${route.name}:${focused}`);
+              return { tabBarButtonTestID: `bar-${route.name}` };
+            },
+          }),
+      },
+      "./one.tsx": { default: page(button("first")) },
+      "./two.tsx": { default: page(button("second")) },
+    },
+    "/one",
+  );
+  expect(seen).toContain("one:true");
+  expect(seen).toContain("two:false");
+  expect(app.node("second")).toBeUndefined();
+  await app.press("bar-two");
+  expect(app.focusable("second")).toBe(true);
+  expect(seen).toContain("two:true");
 });

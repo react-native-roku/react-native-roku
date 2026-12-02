@@ -31,6 +31,7 @@ import {
   useStore,
   useTree,
 } from "./routerContext";
+import { noteTransitionOptions } from "./stackOptions";
 import type { RouteNode } from "./routeTree";
 
 /** What Expo Router's `require.context` returns: route files by key. */
@@ -53,7 +54,7 @@ interface RouteInfo {
 }
 interface OptionProps {
   readonly route: RouteInfo;
-  readonly navigation: unknown;
+  readonly navigation: ReturnType<typeof createNavigation>;
 }
 type OptionsInput = Options | ((props: OptionProps) => Options);
 const resolveOptions = (input: OptionsInput | undefined, props: OptionProps): Options =>
@@ -300,6 +301,7 @@ function StackNavigator({ children, screenOptions }: StackProps) {
     { style: { flex: 1 } },
     state.routes.map((route, index) => {
       const own = options[index];
+      noteTransitionOptions(own);
       const header =
         typeof own.header === "function" && own.headerShown !== false
           ? (own.header as (props: unknown) => ReactNode)({
@@ -396,35 +398,41 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
     store.removeBlocked(ownerKey);
   }, [store, layout, ownerKey, backBehavior, order, blocked]);
   const state = useNavigatorState(store, ownerKey);
-  useOptionsVersion(store);
-  const lazy = useMemo(
-    () =>
-      layout.children.some(
-        (child) => resolveOptions(declared.get(child.name)?.options, nullProps).lazy === false,
-      ) || resolveOptions(screenOptions, nullProps).lazy === false,
-    [declared, layout, screenOptions],
-  );
+  const optionsVersion = useOptionsVersion(store);
+  const descriptors = useMemo(() => {
+    const descriptors: TabBarProps["descriptors"] = {};
+    for (const node of layout.children) {
+      const route = state?.routes.find((item) => item.node === node);
+      const declaration = declared.get(node.name);
+      const params = { ...declaration?.initialParams, ...route?.params };
+      const info = { key: node.id, name: node.name, params };
+      const context = {
+        route: { ...info, key: route?.key ?? node.id },
+        navigation: createNavigation(store, { key: route?.key ?? node.id, node }),
+      };
+      descriptors[node.id] = {
+        route: info,
+        options: {
+          ...resolveOptions(screenOptions, context),
+          ...resolveOptions(declaration?.options, context),
+          ...(route && store.getOptions(route.key)),
+        },
+      };
+    }
+    return descriptors;
+  }, [store, layout, state, declared, screenOptions, optionsVersion]);
   useEffect(() => {
-    if (lazy)
-      store.instantiateAll(
-        ownerKey,
-        order.filter((name) => !blocked.includes(name)),
-      );
-  }, [lazy, store, ownerKey, order, blocked]);
+    const eager = layout.children
+      .filter((node) => descriptors[node.id].options.lazy === false && !blocked.includes(node.name))
+      .map((node) => node.name);
+    if (eager.length) store.instantiateAll(ownerKey, eager);
+  }, [descriptors, store, layout, ownerKey, blocked]);
   if (!state) return null;
   const nodes = order.map((name) => layout.children.find((child) => child.name === name)!);
   const active = state.routes[state.index]?.node;
-  const optionsOf = (node: RouteNode): Options => {
-    const route = state.routes.find((item) => item.node === node);
-    return route
-      ? routeOptions(store, route, screenOptions, declared)
-      : {
-          ...resolveOptions(screenOptions, nullProps),
-          ...resolveOptions(declared.get(node.name)?.options, nullProps),
-        };
-  };
+  const optionsOf = (node: RouteNode): Options => descriptors[node.id].options;
   const bar = nodes.filter((node) => optionsOf(node).href !== null && !blocked.includes(node.name));
-  const common = resolveOptions(screenOptions, nullProps);
+  const common = active ? optionsOf(active) : {};
   const position = String(common.tabBarPosition ?? "bottom");
   const barStyle = common.tabBarStyle as { display?: string } | undefined;
   const barProps: TabBarProps = {
@@ -435,15 +443,7 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
       ),
       routes: bar.map((node) => ({ key: node.id, name: node.name })),
     },
-    descriptors: Object.fromEntries(
-      nodes.map((node) => [
-        node.id,
-        {
-          options: optionsOf(node),
-          route: { key: node.id, name: node.name, params: undefined },
-        },
-      ]),
-    ),
+    descriptors,
     navigation: {
       navigate: (name) => store.jumpTo(ownerKey, name),
       jumpTo: (name) => store.jumpTo(ownerKey, name),
@@ -501,11 +501,6 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
     leading ? null : barElement,
   );
 }
-const nullProps: OptionProps = {
-  route: { key: "", name: "", params: undefined },
-  navigation: undefined,
-};
-
 interface TabBarViewProps {
   readonly props: TabBarProps;
   readonly common: Options;
@@ -534,7 +529,8 @@ function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBar
       ] as never,
     },
     nodes.map((node) => {
-      const options = { ...common, ...optionsOf(node) };
+      const options = optionsOf(node);
+      noteTransitionOptions(options);
       const focused = node === active,
         color = focused ? activeTint : inactiveTint;
       const icon =

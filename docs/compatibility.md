@@ -1605,7 +1605,7 @@ What does not, or differs:
 
 - No header is drawn. `headerShown`, `title` and the other header options are
   accepted; a `header` function in `screenOptions` or `options` draws what it
-  returns above the screen. Transitions, gestures, `animation`, native tabs,
+  returns above the screen. A requested animation, touch gesture or full-screen fallback for a native presentation warns once per option in development. Transitions, gestures, `animation`, native tabs,
   prefetching, typed routes, API routes, relative hrefs, `Drawer` and custom
   navigators are not available.
 - `presentation: "transparentModal"` and `"containedTransparentModal"` keep

@@ -104,7 +104,7 @@ exports.withRoku = function withRoku(
           if (adapted) throw Error(adaptedSubpathMessage(name, adapted, context.originModulePath));
           const leaf =
             nativewindLeaf(name, context.originModulePath, nativeRequire) ??
-            reactNavigationLeaf(name, context.originModulePath);
+            reactNavigationLeaf(name, context.originModulePath, root, fileOrder);
           if (leaf) return { type: "sourceFile", filePath: leaf };
           const selected = resolveRokuRelative(context.originModulePath, name, fileOrder);
           if (selected) return { type: "sourceFile", filePath: selected };

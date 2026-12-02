@@ -102,3 +102,43 @@ test("the Roku bundle listens for Back and never touches the browser", async () 
   assert.doesNotMatch(code, /document\.title/);
   assert.doesNotMatch(code, /window\.history/);
 });
+
+test("preserves both native stack export shapes and the platform file selected by the app", async () => {
+  const { root } = fakePackage();
+  try {
+    const views = join(root, "node_modules/@react-navigation/native-stack/src/views");
+    mkdirSync(views, { recursive: true });
+    const importer = join(views, "../navigators/createNativeStackNavigator.tsx");
+    for (const [suffix, shape] of [
+      ["", "export default"],
+      [".native", "export"],
+    ]) {
+      writeFileSync(
+        join(views, "NativeStackView" + suffix + ".tsx"),
+        shape + " function NativeStackView(){ return " + JSON.stringify("view" + suffix) + "; }",
+      );
+    }
+    for (const [order, marker] of [
+      [undefined, "view"],
+      [{ dependencies: [".native", ""] }, "view.native"],
+    ]) {
+      const file = reactNavigationLeaf("../views/NativeStackView", importer, root, order);
+      const result = await build({
+        entryPoints: [file],
+        bundle: true,
+        write: false,
+        format: "esm",
+        platform: "node",
+        define: { __DEV__: "false", "process.env.NODE_ENV": '"production"' },
+      });
+      const module = await import(
+        "data:text/javascript;base64," +
+          Buffer.from(result.outputFiles[0].contents).toString("base64")
+      );
+      assert.equal(module.default, module.NativeStackView);
+      assert.equal(module.NativeStackView(), marker);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
