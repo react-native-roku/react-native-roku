@@ -458,3 +458,34 @@ it("restores the previous snap when the device declines a JavaScript focus reque
     app.close();
   }
 });
+
+it.each(["cancel", "stop", "imperative"])(
+  "lets a card %s its early JavaScript-routed snap on the focus observation",
+  async (kind) => {
+    const ref = createRef<ScrollViewHandle>();
+    const app = await routed({
+      rowRef: ref,
+      rowProps: { snapToInterval: 100, snapToAlignment: "center" },
+      onCardFocus: (event) => {
+        if (event.target.nativeID !== "r0c3") return;
+        if (kind === "cancel") event.preventDefault();
+        else if (kind === "stop") event.stopPropagation();
+        else ref.current!.scrollTo({ x: 100 });
+      },
+    });
+    try {
+      app.scene.router.setFocus(app.node("r0c2"));
+      app.scene.router.flush();
+      await settle(app.root);
+      app.input.dispatch({ key: "right", phase: "down" });
+      expect(app.layer("row-0").fields.translation).toEqual([-200, 0]);
+      app.scene.router.flush();
+      app.input.dispatch({ key: "right", phase: "up" });
+      await settle(app.root);
+      expect(app.input.focusedID).toBe("r0c3");
+      await vi.waitFor(() => expect(app.layer("row-0").fields.translation).toEqual([-100, 0]));
+    } finally {
+      app.close();
+    }
+  },
+);
