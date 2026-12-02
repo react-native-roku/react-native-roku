@@ -106,7 +106,8 @@ export function sceneTransform(value: unknown, rect: LayoutRect, origin?: unknow
   return {
     translation: [rect.x + x, rect.y + y],
     scale: [sx, sy],
-    rotation,
+    // SceneGraph measures counterclockwise angles in screen coordinates.
+    rotation: rotation === 0 ? 0 : -rotation,
     scaleRotateCenter: transformOrigin(origin, rect.width, rect.height),
   };
 }
