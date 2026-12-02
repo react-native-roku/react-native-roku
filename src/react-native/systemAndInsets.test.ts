@@ -117,6 +117,44 @@ describe("host system facts and safe-area geometry", () => {
     expect((reports[1] as { insets: { top: number } }).insets.top).toBe(20);
   });
 
+  it("keeps later safe-area measurements live after callbacks throw or reject", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+    const observed: Array<[number, number]> = [];
+    const failure = new Error("safe-area observer failed");
+    const draw = (top: number) =>
+      createElement(
+        SafeAreaProvider,
+        {
+          initialMetrics: {
+            insets: { top, right: 0, bottom: 0, left: 0 },
+            frame: { x: 0, y: 0, width: 800, height: 600 - top },
+          },
+        },
+        createElement(SafeAreaListener, {
+          onChange({ insets, frame }) {
+            observed.push([insets.top, frame.height]);
+            if (top === 12) throw failure;
+            if (top === 20) return Promise.reject(failure);
+          },
+        }),
+      );
+    try {
+      for (const top of [12, 20, 24]) {
+        root.render(draw(top));
+        await root.whenCommitted();
+      }
+      expect(observed).toEqual([
+        [12, 588],
+        [20, 580],
+        [24, 576],
+      ]);
+      expect(warnings.count("C03_SAFE_AREA_CALLBACK")).toBe(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("adds only selected safe-area edges to existing padding and keeps decoration bounds independent", async () => {
     const scene = new RecordingSceneGraph();
     const root = createNativeRoot(scene, {
