@@ -40,6 +40,13 @@ const warnSystemObserver = () =>
     "A native system observer failed. Other observers still receive updated device facts.",
   );
 
+const warnAnnouncement = () =>
+  warnOnce(
+    "native-accessibility-speech",
+    "C25_ANNOUNCE",
+    "Roku could not submit an accessibility announcement. Other announcements can continue.",
+  );
+
 /** Facts are published by a lifecycle/accessibility adapter, never inferred from renderer identity. */
 export class NativeSystemState {
   private snapshot: SystemSnapshot;
@@ -104,12 +111,20 @@ export class NativeSystemState {
   }
   announceForAccessibility(message: string, options?: { queue?: boolean }): void {
     // React Native speaks nothing when no screen reader is listening.
-    if (!this.announce)
+    if (!this.announce) {
       degraded(
         "C25_ANNOUNCE",
         "The host has no accessibility announcement capability; the announcement is not spoken.",
       );
-    else this.announce(message, options);
+      return;
+    }
+    try {
+      const result: unknown = this.announce(message, options);
+      if (result != null && (typeof result === "object" || typeof result === "function"))
+        void Promise.resolve(result).catch(warnAnnouncement);
+    } catch {
+      warnAnnouncement();
+    }
   }
   publishMemoryWarning(): void {
     this.emit({ type: "memoryWarning", value: undefined });

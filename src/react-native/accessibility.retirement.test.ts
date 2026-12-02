@@ -1,6 +1,8 @@
 import { createElement } from "react";
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
+import { AccessibilityInfo } from "./environment";
 import { NativeSystemState } from "./NativeSystemState";
 import { NativeInput } from "./NativeInput";
 import { Text, View, Pressable } from "./primitives";
@@ -10,6 +12,69 @@ const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
 };
+const warnings = developmentWarnings();
+
+it("keeps explicit announcements alive through throwing and rejecting speech ports", async () => {
+  const attempts: Array<{ message: string; queue?: boolean }> = [];
+  const system = new NativeSystemState({ screenReader: true }, (message, options) => {
+    attempts.push({ message, queue: options?.queue });
+    if (message === "Rejected speech") return Promise.reject(Error("speech failed asynchronously"));
+    if (message === "Refused speech") throw Error("speech refused");
+  });
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    system,
+    text,
+    viewport: { width: 800, height: 600 },
+  });
+  try {
+    root.render(createElement(View));
+    AccessibilityInfo.announceForAccessibility("Rejected speech");
+    AccessibilityInfo.announceForAccessibilityWithOptions("Refused speech", { queue: false });
+    AccessibilityInfo.announceForAccessibilityWithOptions("Later speech", { queue: true });
+    await Promise.resolve();
+    expect(attempts).toEqual([
+      { message: "Rejected speech", queue: undefined },
+      { message: "Refused speech", queue: false },
+      { message: "Later speech", queue: true },
+    ]);
+    expect(warnings.count("C25_ANNOUNCE")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("continues a committed live region delivery when the first speech is refused", async () => {
+  const attempts: string[] = [];
+  const system = new NativeSystemState({ screenReader: true }, (message) => {
+    attempts.push(message);
+    if (message === "Refused") throw Error("speech unavailable");
+  });
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    system,
+    text,
+    viewport: { width: 800, height: 600 },
+  });
+  const render = (message: string) =>
+    root.render(
+      createElement(
+        View,
+        {},
+        createElement(Text, { nativeID: "speech-first", "aria-live": "polite" }, message),
+        createElement(Text, { nativeID: "speech-next", "aria-live": "polite" }, "Independent"),
+      ),
+    );
+  try {
+    render("Refused");
+    await root.whenCommitted();
+    expect(attempts).toEqual(["Refused", "Independent"]);
+    expect(warnings.count("C25_ANNOUNCE")).toBe(1);
+    render("New speech");
+    await root.whenCommitted();
+    expect(attempts).toEqual(["Refused", "Independent", "New speech"]);
+  } finally {
+    root.unmount();
+  }
+});
 
 for (const transition of ["unmount", "replace"] as const) {
   it(`retires the remaining live-region delivery after announcement port ${transition}`, async () => {
