@@ -13,6 +13,35 @@
   batch, after what the control needs is written and before the control that had
   focus is removed. Only the newest of several waiting requests is sent.
 
+### React Native 0.86 and web compatibility
+
+- Install UTF-8 `TextEncoder` and `TextDecoder` when the host lacks them. The
+  decoder supports split input, BOMs and fatal mode. A portable app with a
+  secure device random port also receives missing `crypto.getRandomValues`
+  and `crypto.randomUUID` methods before its modules load.
+- Supply a cancellable `requestIdleCallback` approximation and fill in missing
+  `performance.now` and `performance.mark`. The fallback mark returns a
+  timestamp without retaining timeline entries. `setImmediate` forwards
+  callback arguments through two-argument host timers.
+- Observe asynchronous interaction tasks, abort listeners and portable
+  microtasks so a failed callback cannot stop later work. An abort during
+  synchronous transport startup no longer leaves a second unhandled rejection.
+- Keep `Appearance`, `AppState` and `BackHandler` calls safe before a root.
+  AppState focus and blur follow device focus observations. Until a device
+  reports accessibility preferences, React Native queries default to reduced
+  motion and an inactive screen reader.
+- Warn once in development when shared apps request a status bar, vibration
+  or the Animated native driver. Missing Alert prompts have their own warning.
+  `NativeEventEmitter` can continue with JavaScript events when the native
+  module is absent, and stale handles leave replacement listeners intact.
+- Keep TextInput usable after unavailable or rejected editor sessions. Native
+  file, keyboard and socket tasks report failure or closure through the
+  existing reply protocol. Deferred SDK lifecycle and launch failures reach
+  the host error reporter. Firmware behavior of these changes remains
+  unverified.
+- Add host tests for seven previously unprotected React Native inventory
+  entries and extend coverage of logical dimensions, scale and system events.
+
 ## [0.86.0-rc.1] - 2026-11-30
 
 ### Versioning
