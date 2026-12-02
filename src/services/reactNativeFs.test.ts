@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
+import { NativeEventEmitter } from "../react-native/nativeModules";
 import { SdkFileTask } from "../scene/SdkFileTask";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { FileRequest } from "./deviceFiles";
@@ -209,8 +210,8 @@ it("downloads RNFS files through the SDK transfer task and reports actual status
     await expect(fs.downloadFile({ ...packet, toFile: "pkg:/asset" })).rejects.toThrow(
       "Unsupported Roku file URI",
     );
-    await expect(fs.downloadFile({ ...packet, hasProgressCallback: true })).rejects.toThrow(
-      "download progress",
+    await expect(fs.downloadFile({ ...packet, hasBeginCallback: true })).rejects.toThrow(
+      "download begin",
     );
     await expect(fs.downloadFile({ ...packet, readTimeout: 45000 })).rejects.toThrow(
       "download timeouts",
@@ -218,6 +219,92 @@ it("downloads RNFS files through the SDK transfer task and reports actual status
     expect(scene.nodes.size).toBe(1);
   } finally {
     files.dispose();
+    release();
+  }
+});
+
+it("delivers download progress through the published RNFS emitter before resolving", async () => {
+  const scene = new RecordingSceneGraph();
+  const files = new SdkFileTask(scene, "RNRFileTask");
+  const release = bindNativeEnvironment({
+    viewport: { width: 640, height: 360 },
+    services: {
+      files,
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "progress",
+      randomBytes: (length) => new Uint8Array(length),
+    },
+  });
+  const seen: unknown[] = [];
+  const subscription = new NativeEventEmitter(fs).addListener("DownloadProgress", (event) => {
+    seen.push(event);
+  });
+  try {
+    const result = fs.downloadFile({
+      jobId: 51,
+      fromUrl: "https://fixture.invalid/video",
+      toFile: "cachefs:/media.bin",
+      hasProgressCallback: true,
+    });
+    void result.catch(() => undefined);
+    await Promise.resolve();
+    const task = [...scene.nodes.values()].find((node) => node.type === "RNRFileTask")!;
+    expect(task).toBeDefined();
+    expect(JSON.parse(String(task.fields.request)).reportProgress).toBe(true);
+    scene.emit(task, "reply", JSON.stringify({ progress: 42 }));
+    scene.emit(task, "reply", JSON.stringify({ progress: 22 }));
+    expect(seen).toEqual([{ jobId: 51, bytesWritten: 42, contentLength: -1 }]);
+    scene.emit(
+      task,
+      "reply",
+      JSON.stringify({
+        ok: true,
+        value: { statusCode: 200, bytesWritten: 64 },
+      }),
+    );
+    await expect(result).resolves.toEqual({ jobId: 51, statusCode: 200, bytesWritten: 64 });
+    expect(seen).toEqual([
+      { jobId: 51, bytesWritten: 42, contentLength: -1 },
+      { jobId: 51, bytesWritten: 64, contentLength: 64 },
+    ]);
+    expect(scene.nodes.size).toBe(1);
+  } finally {
+    subscription.remove();
+    files.dispose();
+    release();
+  }
+});
+
+it("returns the real size and type for cache maintenance and rejects on missing paths", async () => {
+  const requests: FileRequest[] = [];
+  const release = bindNativeEnvironment({
+    viewport: { width: 640, height: 360 },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "stat",
+      randomBytes: (length) => new Uint8Array(length),
+      files: {
+        async request(packet) {
+          requests.push(packet);
+          if (packet.uri === "cachefs:/missing") return { exists: false };
+          if (packet.uri === "cachefs:/dir") return { exists: true, isDirectory: true };
+          return { exists: true, isDirectory: false, size: 42 };
+        },
+      },
+    },
+  });
+  try {
+    await expect(fs.stat("cachefs:/cached.mp4")).resolves.toEqual({
+      type: fs.RNFSFileTypeRegular,
+      size: 42,
+      originalFilepath: "cachefs:/cached.mp4",
+    });
+    await expect(fs.stat("cachefs:/dir")).resolves.toMatchObject({
+      type: fs.RNFSFileTypeDirectory,
+    });
+    await expect(fs.stat("cachefs:/missing")).rejects.toThrow("No such file");
+    expect(requests).toHaveLength(3);
+  } finally {
     release();
   }
 });

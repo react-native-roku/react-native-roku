@@ -99,6 +99,35 @@ function hashFile(fs as object, algorithm as dynamic, path as string) as object
 end function
 
 
+function stagedFileSize(fs as object, staging as string) as dynamic
+    info = fs.Stat(staging)
+    if info = invalid then return invalid
+    if info.type = "file" and info.DoesExist("size") then return info.size
+    return invalid
+end function
+
+function waitForDownload(fs as object, port as object, staging as string, progress as dynamic) as dynamic
+    ' Settle before the SceneGraph file-request port's 30-second deadline.
+    if progress <> true then return Wait(25000, port)
+    elapsed = CreateObject("roTimespan")
+    elapsed.Mark()
+    last = 0
+    while true
+        delay = 25000 - elapsed.TotalMilliseconds()
+        if delay <= 0 then return invalid
+        if delay > 250 then delay = 250
+        response = Wait(delay, port)
+        if Type(response) = "roUrlEvent" then return response
+        size = stagedFileSize(fs, staging)
+        if size <> invalid
+            if size > last
+                last = size
+                m.top.reply = FormatJson({ progress: last })
+            end if
+        end if
+    end while
+end function
+
 function downloadFile(fs as object, packet as object, destination as string) as object
     staging = packet.stagingUri
     if not permittedPath(staging, true) or staging = destination then return { ok: false, error: "Unsupported download staging path" }
@@ -117,8 +146,7 @@ function downloadFile(fs as object, packet as object, destination as string) as 
         fs.Delete(staging)
         return { ok: false, error: "Roku could not start the file download" }
     end if
-    ' Settle before the SceneGraph file-request port's 30-second deadline.
-    response = Wait(25000, port)
+    response = waitForDownload(fs, port, staging, packet.reportProgress)
     if Type(response) <> "roUrlEvent"
         xfer.AsyncCancel()
         fs.Delete(staging)
@@ -132,10 +160,7 @@ function downloadFile(fs as object, packet as object, destination as string) as 
     end if
     bytesWritten = invalid
     if packet.reportResult = true
-        stagingInfo = fs.Stat(staging)
-        if stagingInfo <> invalid
-            if stagingInfo.type = "file" and stagingInfo.DoesExist("size") then bytesWritten = stagingInfo.size
-        end if
+        bytesWritten = stagedFileSize(fs, staging)
         if bytesWritten = invalid
             fs.Delete(staging)
             return { ok: false, error: "Roku could not confirm the download size" }

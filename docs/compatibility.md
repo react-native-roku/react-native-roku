@@ -644,12 +644,15 @@ deletes within cache and temporary storage. Range reads use Roku's byte-window
 API. The SDK host uses the native file task for MD5 and SHA-1/224/256/384/512
 checksums within Roku's signed byte range. Custom hosts without the digest
 port retain SHA-1 and SHA-256. Foreground HTTP and HTTPS downloads return the
-job ID, response status and written bytes. An unsuccessful HTTP response
-reports zero written bytes and leaves any existing destination in place. The
-native transfer expires after 25 seconds. Background and resumable downloads,
-begin and progress callbacks, custom timeouts, uploads and cancellation are
-unavailable. Persistent documents, file timestamps, positional writes and iOS
-file protection are unavailable.
+job ID, response status and written bytes. Progress callbacks report changes
+in the staged file's size up to every 250 ms. The total is unknown during the
+transfer and the completion event reports the actual final size. An
+unsuccessful HTTP response reports zero written bytes and leaves any existing
+destination in place. The native transfer expires after 25 seconds.
+Background and resumable downloads, begin callbacks, custom timeouts, uploads
+and cancellation are unavailable. File metadata includes the observed type
+and size. Persistent documents, timestamps, Unix mode, positional writes and
+iOS file protection are unavailable.
 
 ## React Native's private imports
 
