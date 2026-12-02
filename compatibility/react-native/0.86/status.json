@@ -25,7 +25,7 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemAndInsets.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -133,7 +133,7 @@
         },
         "setAccessibilityFocus": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/nativeViewHandle.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -1521,7 +1521,7 @@
       "members": {
         "addChangeListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemAndInsets.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -7177,7 +7177,7 @@
         },
         "createInteractionHandle": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/interactionManager.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -7206,7 +7206,7 @@
       "members": {
         "addListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/keyboard.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -7238,7 +7238,7 @@
         },
         "removeAllListeners": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/keyboard.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -8282,7 +8282,7 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/linking.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -8335,7 +8335,7 @@
         },
         "openURL": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/linking.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -9653,7 +9653,7 @@
         },
         "roundToNearestPixel": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/environment.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -9712,7 +9712,7 @@
         },
         "isTVOS": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/platformFacts.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -16833,7 +16833,7 @@
         },
         "share": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/gracefulDegradation.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -24088,7 +24088,7 @@
         },
         "getEnforcing": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/nativeModules.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],

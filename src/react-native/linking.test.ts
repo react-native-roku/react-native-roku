@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Linking } from "./linking";
 
 describe("Linking", () => {
@@ -13,10 +13,19 @@ describe("Linking", () => {
   });
 
   it("returns a removable url subscription, and one that never fires for unknown events", () => {
-    const subscription = Linking.addEventListener("url", () => undefined);
-    expect(typeof subscription.remove).toBe("function");
-    subscription.remove();
-    subscription.remove();
+    const observed = vi.fn();
+    const subscription = Linking.addEventListener("url", observed);
+    const event = { url: "player://sample" };
+    try {
+      expect(typeof subscription.remove).toBe("function");
+      Linking.emit("url", event);
+      expect(observed).toHaveBeenCalledExactlyOnceWith(event);
+    } finally {
+      subscription.remove();
+      subscription.remove();
+    }
+    Linking.emit("url", { url: "player://later" });
+    expect(observed).toHaveBeenCalledOnce();
     expect(() =>
       Linking.addEventListener("change" as never, () => undefined).remove(),
     ).not.toThrow();

@@ -266,3 +266,37 @@ it("reports Roku's keyboard dialog through the Android keyboard events", async (
     for (const subscription of subscriptions) subscription.remove();
   }
 });
+
+it("removes only the named keyboard listeners before an explicit global removal", async () => {
+  const f = fixture();
+  const ref = createRef<NativeTextInputHandle>();
+  const show = vi.fn(),
+    hide = vi.fn(),
+    replacement = vi.fn();
+  const subscriptions = [
+    Keyboard.addListener("keyboardDidShow", show),
+    Keyboard.addListener("keyboardDidHide", hide),
+  ];
+  try {
+    f.root.render(createElement(TextInput, { ref }));
+    await f.root.whenCommitted();
+    Keyboard.removeAllListeners("keyboardDidHide");
+    ref.current!.focus();
+    expect(show).toHaveBeenCalledOnce();
+    Keyboard.dismiss();
+    f.sessions[0].observed(true);
+    await settle();
+    expect(hide).not.toHaveBeenCalled();
+    subscriptions.push(Keyboard.addListener("keyboardDidHide", replacement));
+    Keyboard.removeAllListeners();
+    ref.current!.focus();
+    Keyboard.dismiss();
+    f.sessions[1].observed(true);
+    await settle();
+    expect(show).toHaveBeenCalledOnce();
+    expect(replacement).not.toHaveBeenCalled();
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+    f.root.unmount();
+  }
+});
