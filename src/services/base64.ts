@@ -23,7 +23,10 @@ export function encodeBase64(bytes: Uint8Array): string {
   chunks.push(part);
   return chunks.join("");
 }
-export function decodeBase64(value: string): Uint8Array {
+export function decodeBase64(
+  value: string,
+  allowNoncanonicalPadding = false,
+): Uint8Array<ArrayBuffer> {
   if (value.length % 4)
     throw new RokuHostError("C04_RASTER_ENCODING", "Invalid raster base64 encoding");
   const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
@@ -47,7 +50,7 @@ export function decodeBase64(value: string): Uint8Array {
       c = padding === 1 ? (digits[value.charCodeAt(completeLength + 2)] ?? -1) : 0;
     if ((a | b | c) < 0)
       throw new RokuHostError("C04_RASTER_ENCODING", "Invalid raster base64 encoding");
-    if ((padding === 2 && b & 15) || (padding === 1 && c & 3))
+    if (!allowNoncanonicalPadding && ((padding === 2 && b & 15) || (padding === 1 && c & 3)))
       throw new RokuHostError("C04_RASTER_ENCODING", "Noncanonical raster base64 padding");
     result[cursor++] = (a << 2) | (b >>> 4);
     if (padding === 1) result[cursor] = (b << 4) | (c >>> 2);

@@ -1,14 +1,15 @@
 import { degraded } from "../host/degrade";
 import { unknownNativeComponent } from "../react-native/nativeComponentFallback";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { QuickCryptoHash, QuickCryptoUtils } from "./quickCryptoNitro";
 
 /**
  * `react-native-nitro-modules` on Roku. Libraries built on Nitro
  * (react-native-quick-crypto, react-native-mmkv 4, and others) ask for their
  * native object while they load: `NitroModules.createHybridObject("Cipher")`.
- * There is no Nitro runtime on a Roku, so the object that comes back is a
- * stand-in: the library loads, the first use of an object says so once in
- * development, and a method that is called does nothing and gives `undefined`.
+ * Roku implements the Hash and Utils objects used for SHA digests. For other
+ * objects, the stand-in lets the library load and warns once in development.
+ * A method on an ordinary stand-in gives `undefined`.
  *
  * Objects that do cryptography or hold secrets are different. A method called on
  * one throws `C32_NITRO_UNAVAILABLE` instead of returning a made-up hash,
@@ -18,7 +19,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
  */
 const NITRO_UNAVAILABLE = "C32_NITRO_UNAVAILABLE";
 const secure =
-  /cipher|crypto|hash|hmac|sign|verify|random|pbkdf|scrypt|hkdf|argon|blake|key|ecdh|ecdsa|diffie|^dh|x509|certificate|ed25519|x25519|ed448|x448|poly1305|chacha|aes|rsa|^ec|pem|prime|subtle|ml-?dsa|ml-?kem|kem|jwk|secure|keychain|password|biometric|token|secret|cert/i;
+  /cipher|crypto|hash|hmac|sign|verify|random|pbkdf|scrypt|hkdf|argon|blake|shake|key|ecdh|ecdsa|diffie|^dh|x509|certificate|ed25519|x25519|ed448|x448|poly1305|chacha|aes|rsa|^ec|pem|prime|subtle|ml-?dsa|ml-?kem|kem|jwk|secure|keychain|password|biometric|token|secret|cert/i;
 const probes = new Set(["then", "toJSON", "constructor", "prototype", "length", "$$typeof"]);
 
 const unavailableMessage = (name: string) =>
@@ -64,20 +65,25 @@ function hybridObjectStub(name: string): object {
 }
 
 const stubs = new Map<string, object>();
+const factories = new Map<string, () => HybridObject>([
+  ["Hash", () => new QuickCryptoHash()],
+  ["Utils", () => new QuickCryptoUtils()],
+]);
 export const NitroModules = Object.freeze({
   buildType: "release" as const,
   version: "0.0.0-roku",
-  /** The stand-in for a native hybrid object: see the file comment. */
-  createHybridObject(name: string): object {
+  createHybridObject<T extends object = object>(name: string): T {
+    const make = factories.get(name);
+    if (make) return make() as unknown as T;
     let stub = stubs.get(name);
     if (!stub) {
       stub = hybridObjectStub(name);
       stubs.set(name, stub);
     }
-    return stub;
+    return stub as T;
   },
-  hasHybridObject: (_name: string): boolean => false,
-  getAllHybridObjectNames: (): string[] => [],
+  hasHybridObject: (name: string): boolean => factories.has(name),
+  getAllHybridObjectNames: (): string[] => [...factories.keys()],
   updateMemorySize(_object: unknown): void {},
   /** Boxes a value the way Nitro does, so `unbox` gives it back. */
   box<T>(value: T): { unbox(): T } {
