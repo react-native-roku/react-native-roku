@@ -1,4 +1,5 @@
 import { URL, URLSearchParams } from "react-native-url-polyfill/js/URL";
+import { portableStructuredClone } from "./structuredClone";
 import { installLanguageRuntime } from "./languageRuntime";
 import {
   PortableAbortController,
@@ -54,6 +55,11 @@ export function installWebRuntime(
     AbortController: PortableAbortController,
     AbortSignal: PortableAbortSignal,
   };
+  if (
+    typeof target.structuredClone !== "function" ||
+    target.structuredClone === portableStructuredClone
+  )
+    values.structuredClone = portableStructuredClone;
   if (transport) values.fetch = createPortableFetch(transport);
   let entries = owners.get(target);
   if (!entries) owners.set(target, (entries = new Map()));
