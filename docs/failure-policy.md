@@ -103,7 +103,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+Totals: 119 KEEP, 63 DEGRADE and 20 MIXED, 202 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -361,12 +361,12 @@ Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes
 
 ### Accessibility
 
-| Code                      | Decision | Reason or fallback                                                                                                                                                             |
-| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `C25_ACCESSIBILITY_EVENT` | DEGRADE  | Accessibility events other than focus do nothing.                                                                                                                              |
-| `C25_ACCESSIBILITY_FOCUS` | DEGRADE  | `setAccessibilityFocus` with a tag that is not a view does nothing, as in React Native.                                                                                        |
-| `C25_ANNOUNCE`            | DEGRADE  | `announceForAccessibility` without a capability speaks nothing.                                                                                                                |
-| `C25_PREFERENCE_PENDING`  | KEEP     | The device has not reported its reduce-motion or screen-reader setting yet; a made-up answer would be device evidence that does not exist. Owner may want `false` until known. |
+| Code                      | Decision | Reason or fallback                                                                                                                                                                                          |
+| ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C25_ACCESSIBILITY_EVENT` | DEGRADE  | Accessibility events other than focus do nothing.                                                                                                                                                           |
+| `C25_ACCESSIBILITY_FOCUS` | DEGRADE  | `setAccessibilityFocus` with a tag that is not a view does nothing, as in React Native.                                                                                                                     |
+| `C25_ANNOUNCE`            | DEGRADE  | `announceForAccessibility` without a capability speaks nothing.                                                                                                                                             |
+| `C25_PREFERENCE_PENDING`  | MIXED    | React Native's AccessibilityInfo uses reduced motion and no screen reader as defaults until Roku reports those settings (DEGRADE). The raw NativeSystemState still rejects when the fact is missing (KEEP). |
 
 ### Media
 

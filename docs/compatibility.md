@@ -1792,8 +1792,11 @@ keyboard dialog while the app re-rendered behind it kept the dialog focused.
 `AppState`, `Appearance` and `AccessibilityInfo`. A host publishes the facts it
 observed (`appState`, `colorScheme`, `reduceMotion`, `screenReader`,
 `timeZone`) with `publish`; `getSnapshot`, `subscribe` and `getColorScheme` read
-them. Nothing is inferred: a fact the host never published reads as unknown, and
-`isReduceMotionEnabled` and `isScreenReaderEnabled` reject instead of guessing.
+them. An unreported fact reads as unknown in the store, and the store methods
+`isReduceMotionEnabled` and `isScreenReaderEnabled` reject when that fact is
+missing. React Native's `AccessibilityInfo` defaults to reduced motion and to
+no screen reader for unreported facts, with one development warning per
+preference. Observed values and change events take precedence as they arrive.
 `announceForAccessibility` speaks nothing (`C25_ANNOUNCE` warning) when the host
 has no announcement capability. Applications normally use the React Native APIs; the
 class matters to a custom launcher or a test that supplies its own facts.

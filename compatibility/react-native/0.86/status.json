@@ -97,11 +97,10 @@
         },
         "isReduceMotionEnabled": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemAndInsets.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Missing host data uses reduced motion with one warning. A host observation replaces the fallback."
+          ]
         },
         "isReduceTransparencyEnabled": {
           "status": "partial",
@@ -112,11 +111,10 @@
         },
         "isScreenReaderEnabled": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemAndInsets.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Missing host data uses false with one warning until a host observation is available."
+          ]
         },
         "prefersCrossFadeTransitions": {
           "status": "partial",

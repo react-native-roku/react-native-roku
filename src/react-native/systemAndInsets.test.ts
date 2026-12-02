@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { NativeSystemState } from "./NativeSystemState";
 import { AccessibilityInfo, Appearance, AppState } from "./environment";
@@ -14,11 +15,14 @@ const text = {
     width: (value: string) => value.length * 8,
   }),
 };
+const warnings = developmentWarnings();
 describe("host system facts and safe-area geometry", () => {
-  it("keeps unknown preferences pending and forwards actual system changes with cleanup", async () => {
+  it("uses safe AccessibilityInfo defaults and forwards actual system changes with cleanup", async () => {
     const announcements: string[] = [],
       events: unknown[] = [];
     const system = new NativeSystemState({}, (message) => announcements.push(message));
+    await expect(AccessibilityInfo.isScreenReaderEnabled()).resolves.toBe(false);
+    await expect(AccessibilityInfo.isReduceMotionEnabled()).resolves.toBe(true);
     const root = createNativeRoot(new RecordingSceneGraph(), {
       viewport: { width: 800, height: 600 },
       text,
@@ -26,12 +30,16 @@ describe("host system facts and safe-area geometry", () => {
     });
     expect(AppState.currentState).toBeNull();
     expect(Appearance.getColorScheme()).toBeNull();
-    await expect(AccessibilityInfo.isReduceMotionEnabled()).rejects.toThrow(
-      /C25_PREFERENCE_PENDING/,
-    );
-    await expect(AccessibilityInfo.isScreenReaderEnabled()).rejects.toThrow(
-      /C25_PREFERENCE_PENDING/,
-    );
+    await expect(AccessibilityInfo.isReduceMotionEnabled()).resolves.toBe(true);
+    await expect(AccessibilityInfo.isScreenReaderEnabled()).resolves.toBe(false);
+    await expect(AccessibilityInfo.isAccessibilityServiceEnabled()).resolves.toBe(false);
+    await expect(system.isReduceMotionEnabled()).rejects.toMatchObject({
+      code: "C25_PREFERENCE_PENDING",
+    });
+    await expect(system.isScreenReaderEnabled()).rejects.toMatchObject({
+      code: "C25_PREFERENCE_PENDING",
+    });
+    expect(warnings.count("C25_PREFERENCE_PENDING")).toBe(2);
     const subscriptions = [
       AppState.addEventListener("change", (value) => events.push(["state", value])),
       Appearance.addChangeListener((value) => events.push(["appearance", value.colorScheme])),
@@ -50,6 +58,7 @@ describe("host system facts and safe-area geometry", () => {
     });
     expect(await AccessibilityInfo.isReduceMotionEnabled()).toBe(false);
     expect(await AccessibilityInfo.isScreenReaderEnabled()).toBe(true);
+    expect(await AccessibilityInfo.isAccessibilityServiceEnabled()).toBe(true);
     Appearance.setColorScheme("light");
     system.publish({ colorScheme: "light" }); // Override already light: no duplicate effective appearance.
     Appearance.setColorScheme("unspecified");

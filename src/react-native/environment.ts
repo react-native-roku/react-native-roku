@@ -246,6 +246,22 @@ function unavailableAppearancePreference(name: string): Promise<boolean> {
   );
   return Promise.resolve(false);
 }
+async function accessibilityPreference(
+  key: "reduceMotion" | "screenReader",
+  fallback: boolean,
+): Promise<boolean> {
+  const value = bindings[bindings.length - 1]?.system?.getSnapshot()[key];
+  if (value !== undefined) return value;
+  degraded(
+    "C25_PREFERENCE_PENDING",
+    key === "reduceMotion"
+      ? "Roku has not reported a motion preference; AccessibilityInfo defaults to reduced motion."
+      : "Roku has not reported a screen reader; AccessibilityInfo defaults to false until one is observed.",
+    `C25_PREFERENCE_PENDING:${key}`,
+  );
+  return fallback;
+}
+const screenReaderEnabled = () => accessibilityPreference("screenReader", false);
 export const AccessibilityInfo = Object.freeze({
   announceForAccessibilityWithOptions(
     message: string,
@@ -256,7 +272,7 @@ export const AccessibilityInfo = Object.freeze({
     system().announceForAccessibility(message, { queue: options.queue });
   },
   getRecommendedTimeoutMillis: async (originalTimeout: number) => originalTimeout,
-  isAccessibilityServiceEnabled: () => system().isScreenReaderEnabled(),
+  isAccessibilityServiceEnabled: screenReaderEnabled,
   isBoldTextEnabled: () => unavailableAppearancePreference("isBoldTextEnabled"),
   isDarkerSystemColorsEnabled: () => unavailableAppearancePreference("isDarkerSystemColorsEnabled"),
   isGrayscaleEnabled: () => unavailableAppearancePreference("isGrayscaleEnabled"),
@@ -287,8 +303,8 @@ export const AccessibilityInfo = Object.freeze({
     const tag = findNodeHandle(handle);
     if (tag !== null) requestNativeAccessibilityFocus(tag);
   },
-  isReduceMotionEnabled: () => system().isReduceMotionEnabled(),
-  isScreenReaderEnabled: () => system().isScreenReaderEnabled(),
+  isReduceMotionEnabled: () => accessibilityPreference("reduceMotion", true),
+  isScreenReaderEnabled: screenReaderEnabled,
   announceForAccessibility: (message: string) => system().announceForAccessibility(message),
   addEventListener(
     type: "reduceMotionChanged" | "screenReaderChanged",
