@@ -29,6 +29,33 @@ describe("application web API compatibility", () => {
       vi.useRealTimers();
     }
   });
+  it("splits long AbortSignal deadlines into bounded native timers", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+    const set = vi.spyOn(globalThis, "setTimeout");
+    try {
+      const nativeLimit = 2_147_483_647;
+      const signal = PortableAbortSignal.timeout(nativeLimit + 25);
+      const onabort = vi.fn();
+      signal.addEventListener("abort", onabort, { once: true });
+      await vi.advanceTimersByTimeAsync(nativeLimit);
+      expect(signal.aborted).toBe(false);
+      expect(set.mock.calls.map(([, delay]) => delay)).toEqual([nativeLimit, 25]);
+      await vi.advanceTimersByTimeAsync(24);
+      expect(signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(signal.reason).toMatchObject({ name: "TimeoutError" });
+      expect(onabort).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+      const cancelled = PortableAbortSignal.timeout(nativeLimit + 25);
+      cancelled.abort("closed");
+      expect(cancelled.reason).toBe("closed");
+      expect(vi.getTimerCount()).toBe(0);
+      expect(() => PortableAbortSignal.timeout(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+    } finally {
+      set.mockRestore();
+      vi.useRealTimers();
+    }
+  });
   it("does not dispatch when aborted while an existing Request body is being read", async () => {
     const controller = new PortableAbortController();
     let finish!: (body: string) => void;

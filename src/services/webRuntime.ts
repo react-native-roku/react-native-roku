@@ -71,15 +71,25 @@ export class PortableAbortSignal {
     return signal;
   }
   static timeout(milliseconds: number) {
-    if (!Number.isInteger(milliseconds) || milliseconds < 0 || milliseconds > 2_147_483_647)
-      throw new RangeError("Abort timeout must fit a nonnegative native timer");
+    if (!Number.isSafeInteger(milliseconds) || milliseconds < 0)
+      throw new RangeError("Abort timeout must be a nonnegative safe integer");
     const signal = new PortableAbortSignal();
-    const timer = setTimeout(
-      () => signal.abort(new PortableDOMException("The operation timed out", "TimeoutError")),
-      milliseconds,
-    );
-    // Node host qualification must not stay alive solely for a retired deadline.
-    (timer as unknown as { unref?: () => void }).unref?.();
+    const clock = globalThis.performance;
+    const now = typeof clock?.now === "function" ? clock.now.bind(clock) : Date.now;
+    const started = now();
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = (remaining: number) => {
+      const delay = Math.min(remaining, 2_147_483_647);
+      timer = setTimeout(() => {
+        // A suspended JS turn may resume after more than one chunk elapsed.
+        const left = Math.min(remaining - delay, milliseconds - (now() - started));
+        if (left > 0) schedule(Math.ceil(left));
+        else signal.abort(new PortableDOMException("The operation timed out", "TimeoutError"));
+      }, delay);
+      // Node host qualification must not stay alive solely for a retired deadline.
+      (timer as unknown as { unref?: () => void }).unref?.();
+    };
+    schedule(milliseconds);
     signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
     return signal;
   }
