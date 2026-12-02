@@ -13,6 +13,7 @@ const sdk = vi.hoisted(() => ({
   serviceGate: undefined as Promise<void> | undefined,
   factsGate: undefined as Promise<{ timeZone?: string; timezone?: string }> | undefined,
   sdkTimeZone: undefined as string | undefined,
+  deviceInfoError: undefined as Error | undefined,
   effects: [] as Array<() => void>,
   suspend: undefined as object | undefined,
   resume: undefined as object | undefined,
@@ -53,10 +54,12 @@ vi.mock("@roku-sdk/runtime/lifecycle", () => ({
 }));
 vi.mock("@roku-sdk/runtime/audio-guide", () => ({ getAudioGuide: () => ({ say: sdk.say }) }));
 vi.mock("@roku-sdk/runtime/device-info", () => ({
-  getDeviceInfo: () =>
-    sdk.sdkTimeZone === undefined
+  getDeviceInfo: () => {
+    if (sdk.deviceInfoError) throw sdk.deviceInfoError;
+    return sdk.sdkTimeZone === undefined
       ? null
-      : { model: "4850X", osVersion: { major: 16, minor: 0 }, timezone: sdk.sdkTimeZone },
+      : { model: "4850X", osVersion: { major: 16, minor: 0 }, timezone: sdk.sdkTimeZone };
+  },
 }));
 vi.mock("@roku-sdk/runtime/app-memory-monitor", () => ({ getAppMemoryMonitor: vi.fn() }));
 const beacon = vi.hoisted(() => ({ signal: vi.fn() }));
@@ -113,6 +116,7 @@ afterEach(async () => {
   sdk.serviceGate = undefined;
   sdk.factsGate = undefined;
   sdk.sdkTimeZone = undefined;
+  sdk.deviceInfoError = undefined;
   sdk.suspend = undefined;
   sdk.resume = undefined;
   vi.unstubAllGlobals();
@@ -307,6 +311,28 @@ it("offers native secure text sockets only when their task is registered", async
       "Native task registration differs",
     );
 });
+it("mounts with unknown device properties when SDK DeviceInfo throws", async () => {
+  sdk.deviceInfoError = new Error("DeviceInfo unavailable");
+  vi.stubGlobal("__DEV__", true);
+  resetDegradedForTests();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const state = boot(Promise.resolve());
+    await vi.waitFor(() => expect(state.ready).toHaveBeenCalledExactlyOnceWith({ device: null }));
+    const context = state.mount.mock.calls[0][0];
+    expect(context.platformVersion).toBeUndefined();
+    expect(context.graphics?.effects).toBe(false);
+    expect(context.system.getSnapshot().timeZone).toBe("US/Eastern");
+    expect(state.error).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([code]) => code === "C31_DEVICE_FACTS")).toEqual([
+      ["C31_DEVICE_FACTS", expect.stringContaining("remain unknown")],
+    ]);
+  } finally {
+    warn.mockRestore();
+    resetDegradedForTests();
+  }
+});
+
 it("publishes the observed SDK time zone when the device facts omit the wire field", async () => {
   sdk.factsGate = Promise.resolve({ timezone: "US/Eastern" });
   sdk.sdkTimeZone = "US/Eastern";

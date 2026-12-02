@@ -198,7 +198,18 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       .then(async (services) => {
         startupMark("services");
         if (disposed) return;
-        const device = getDeviceInfo();
+        let device: ReturnType<typeof getDeviceInfo> = null;
+        try {
+          device = getDeviceInfo();
+        } catch {
+          // The DeviceFacts task can still provide observations independently.
+        }
+        if (!device)
+          degraded(
+            "C31_DEVICE_FACTS",
+            "The Roku DeviceInfo service is unavailable; its device properties remain unknown.",
+          );
+        const osVersion = device?.osVersion;
         try {
           const facts = await deviceFacts.probe({ video: [], audio: [] });
           startupMark("facts");
@@ -236,13 +247,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           connectSecureTextSocket: secureSockets?.connect,
           svgAtlas: options.svgAtlas,
           requestExit,
-          platformVersion: device
-            ? `${device.osVersion.major}.${device.osVersion.minor}`
-            : undefined,
+          platformVersion: osVersion ? `${osVersion.major}.${osVersion.minor}` : undefined,
           describeDevice: () => describeRokuDevice(device, channelClientId),
           graphics: {
-            effects:
-              Number(device?.osVersion.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
+            effects: Number(osVersion?.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
             composedMasks: device?.graphicsPlatform === "opengl",
             cornerMasks: device?.graphicsPlatform === "opengl" ? options.cornerMasks : undefined,
           },
@@ -277,13 +285,14 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           atCommit = false;
         }
         await options.onReady?.({
-          device: device
-            ? {
-                model: device.model,
-                osVersion: { ...device.osVersion },
-                graphicsPlatform: device.graphicsPlatform,
-              }
-            : null,
+          device:
+            device && osVersion
+              ? {
+                  model: device.model,
+                  osVersion: { ...osVersion },
+                  graphicsPlatform: device.graphicsPlatform,
+                }
+              : null,
         });
         if (options.onMemorySnapshot && !disposed)
           void getAppMemoryMonitor()
