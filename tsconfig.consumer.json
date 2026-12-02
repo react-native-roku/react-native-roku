@@ -43,6 +43,7 @@
       "expo-crypto": ["./dist/types/services/crypto.d.ts"],
       "react-native-video": ["./dist/types/media/reactNativeVideo.d.ts"],
       "@react-native-community/netinfo": ["./dist/types/services/netInfo.d.ts"],
+      "@react-native-masked-view/masked-view": ["./dist/types/react-native/maskedView.d.ts"],
       "react-native-linear-gradient": ["./dist/types/react-native/reactNativeLinearGradient.d.ts"],
       "react-native-fast-image": ["./dist/types/react-native/fastImage.d.ts"],
       "@d11/react-native-fast-image": ["./dist/types/react-native/fastImage.d.ts"],

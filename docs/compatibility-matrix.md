@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 55
+- [Libraries](#libraries): 56
 
 ## React Native exports
 
@@ -803,6 +803,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Tests: [netInfo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/netInfo.test.ts)
 - Supported APIs (3): `NetInfoCellularGeneration`, `NetInfoStateType`, `configure`
 - Partial APIs (6): `addEventListener`, `default`, `fetch`, `refresh`, `useNetInfo`, `useNetInfoInstance`
+
+### `@react-native-masked-view/masked-view` 0.3.2
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- OpenGL only. Accepts a packaged PNG as a React Native Image with StyleSheet.absoluteFill and resizeMode stretch. Other mask views preserve children without masking. Capturing arbitrary React subtrees is unavailable.
+- Tests: [maskedView.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/maskedView.test.ts)
+- Partial APIs (1): `default`
 
 ### `@shopify/flash-list` 2.3.2
 

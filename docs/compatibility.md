@@ -481,6 +481,14 @@ and `onProgress`; Pause, a 10-second seek while paused (`onSeek`, still paused
 afterwards), switching the source to MP4 and playing to `onEnd` behaved as
 above.
 
+## Masked view
+
+`@react-native-masked-view/masked-view` supports one full-view PNG alpha mask on
+OpenGL Roku players. Use a React Native `Image` with a packaged PNG source,
+`style={StyleSheet.absoluteFill}` and `resizeMode="stretch"` as the mask element.
+Other mask elements and graphics platforms draw the children and emit one
+development warning.
+
 ## Gradient and image libraries
 
 `react-native-linear-gradient` resolves to the same native gradient as the
