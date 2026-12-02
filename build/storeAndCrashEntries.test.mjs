@@ -4,12 +4,13 @@ import { mkdtempSync, mkdirSync, realpathSync, readFileSync, writeFileSync, rmSy
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
-test("Roku keeps both original package entries and overrides only named platform methods", (t) => {
+test("Roku retains upstream exports and overrides only named platform exports", (t) => {
   const dir = mkdtempSync(resolve(tmpdir(), "roku-overlay-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const [name, method] of [
     ["@sentry/react-native", "nativeCrash"],
     ["react-native-iap", "requestPurchase"],
+    ["@datadog/mobile-react-native", "DatadogProvider"],
   ]) {
     const pkgDir = resolve(dir, "node_modules", name);
     mkdirSync(pkgDir, { recursive: true });

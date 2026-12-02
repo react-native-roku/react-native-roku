@@ -534,6 +534,11 @@
     }
   },
   "nativeLibrarySupport": {
+    "@datadog/mobile-react-native": {
+      "source": "src/services/datadogProvider.ts",
+      "supported": "DatadogProvider renders application children without initializing the mobile SDK.",
+      "limitations": "Datadog native telemetry is unavailable. The provider warns in development and does not invoke onInitialization."
+    },
     "@sentry/react-native": {
       "source": "src/services/sentryCrash.ts",
       "supported": "The SDK sends JavaScript events through its fetch transport.",

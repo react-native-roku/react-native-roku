@@ -632,6 +632,10 @@ use. `expo/devtools` gives an unconnected client, `expo/internal/install-global`
 defines a lazy global, and two `expo-router/build/global-state` files exist so
 `@sentry/react-native` loads and skips route naming.
 
+`@datadog/mobile-react-native` keeps application content mounted through
+`DatadogProvider` when its mobile telemetry services are absent. The provider
+emits one development warning and leaves initialization callbacks uncalled.
+
 ## React Native's private imports
 
 Libraries import a few files under `react-native/Libraries/` that React Native does

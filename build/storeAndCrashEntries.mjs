@@ -11,6 +11,7 @@ const overrides = {
     "initConnection, endConnection, fetchProducts, getAvailablePurchases, getActiveSubscriptions, hasActiveSubscriptions, restorePurchases, requestPurchase, finishTransaction, purchaseUpdatedListener, purchaseErrorListener, useIAP",
   ],
   "@sentry/react-native": ["sentryCrash", "nativeCrash"],
+  "@datadog/mobile-react-native": ["datadogProvider", "DatadogProvider"],
 };
 
 /** Keep the app's actual package and its other JS exports. These public methods need Roku mechanics. */
