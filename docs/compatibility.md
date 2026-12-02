@@ -898,6 +898,13 @@ and delivery. The Roku bridge supplies observed device facts and network
 changes. It respects the client's tracking options and supplies no mobile
 advertising identifiers or legacy native events.
 
+## Segment analytics
+
+`@segment/analytics-react-native` uses its JavaScript client and AsyncStorage.
+Its Roku bridge reports channel, device, network and viewport facts. The
+channel-scoped device ID is included only when the app opts in through
+`collectDeviceId`. Mobile native plugins and native store actions are unavailable.
+
 ## React Native Firebase
 
 A Roku has no Firebase native services. `@react-native-firebase/app` takes its
