@@ -150,21 +150,24 @@ function FlashListInner<TItem>(
   // try again, as FlashList does internally.
   const failure = useRef<{ averageItemLength: number } | undefined>(undefined);
   const scrollToIndex = useCallback(
-    (params: { index: number; animated?: boolean; viewPosition?: number; viewOffset?: number }) =>
-      new Promise<void>((resolve) => {
-        const attempt = (tries: number) => {
-          failure.current = undefined;
-          list.current?.scrollToIndex(params);
-          const failed = failure.current as { averageItemLength: number } | undefined;
-          if (!failed || tries >= 20) return resolve();
-          list.current?.scrollToOffset({
-            offset: failed.averageItemLength * params.index,
-            animated: false,
-          });
-          setTimeout(() => attempt(tries + 1), 16);
-        };
-        attempt(0);
-      }),
+    async (params: {
+      index: number;
+      animated?: boolean;
+      viewPosition?: number;
+      viewOffset?: number;
+    }) => {
+      for (let tries = 0; tries <= 20; tries++) {
+        failure.current = undefined;
+        list.current?.scrollToIndex(params);
+        const failed = failure.current as { averageItemLength: number } | undefined;
+        if (!failed || tries === 20) return;
+        list.current?.scrollToOffset({
+          offset: failed.averageItemLength * params.index,
+          animated: false,
+        });
+        await new Promise<void>((resolve) => setTimeout(resolve, 16));
+      }
+    },
     [],
   );
   useImperativeHandle(
@@ -174,7 +177,14 @@ function FlashListInner<TItem>(
       scrollToIndex: (params) => scrollToIndex(params),
       scrollToItem(params) {
         const index = items.indexOf(params.item);
-        if (index >= 0) void scrollToIndex({ ...params, index });
+        if (index >= 0)
+          void scrollToIndex({ ...params, index }).catch(() =>
+            warnOnce(
+              "flash-list-scroll",
+              "C05_FLASH_LIST_SCROLL",
+              "FlashList could not finish scrolling to the item. The current list remains usable.",
+            ),
+          );
       },
       scrollToEnd: (params) => list.current?.scrollToEnd(params),
       scrollToTop: (params) => list.current?.scrollToOffset({ offset: 0, ...params }),

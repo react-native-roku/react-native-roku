@@ -1,5 +1,5 @@
 import { createElement, createRef } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
@@ -125,6 +125,53 @@ it("draws a FlashList through FlatList's window, with FlashList's renderItem and
     app.input.dispose();
   }
 });
+
+it.each(["index", "item"] as const)(
+  "settles a FlashList scroll-to-%s retry when the target is removed",
+  async (mode) => {
+    const app = mount();
+    const ref = createRef<FlashListRef<number>>();
+    const data = Array.from({ length: 500 }, (_, index) => index);
+    const render = (items: number[]) =>
+      app.root.render(
+        createElement(FlashList<number>, {
+          ref,
+          data: items,
+          estimatedItemSize: 60,
+          style: { width: 600, height: 300 },
+          renderItem: ({ item }) =>
+            createElement(View, { style: { height: 60 } }, createElement(Text, {}, `Row ${item}`)),
+        }),
+      );
+    try {
+      render(data);
+      await app.settle();
+      expect(app.rows()).not.toContain("Row 400");
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const timers = vi.getTimerCount();
+      const observed =
+        mode === "index"
+          ? expect(
+              ref.current!.scrollToIndex({ index: 400, animated: false }),
+            ).rejects.toMatchObject({
+              code: "C05_LIST_INDEX",
+            })
+          : undefined;
+      if (mode === "item") ref.current!.scrollToItem({ item: 400, animated: false });
+      expect(vi.getTimerCount()).toBeGreaterThan(timers);
+      render([0]);
+      await app.root.whenCommitted();
+      await vi.advanceTimersByTimeAsync(16);
+      await observed;
+      expect(warnings.count("C05_FLASH_LIST_SCROLL")).toBe(mode === "item" ? 1 : 0);
+      expect(app.rows()).toEqual(["Row 0"]);
+    } finally {
+      vi.useRealTimers();
+      app.root.unmount();
+      app.input.dispose();
+    }
+  },
+);
 
 it("draws FlashList's masonry layout as a grid instead of throwing", async () => {
   const app = mount();
