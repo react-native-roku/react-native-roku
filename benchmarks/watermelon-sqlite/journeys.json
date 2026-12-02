@@ -1,0 +1,17 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "sqlite-count-rejection": {
+      "description": "Open WatermelonDB SQLite and observe its count and setup errors.",
+      "start": "sqlite-rejected",
+      "startTimeoutMs": 30000,
+      "steps": [
+        {
+          "wait": 1000,
+          "expect": "sqlite-rejected",
+          "label": "handled-count-error"
+        }
+      ]
+    }
+  }
+}

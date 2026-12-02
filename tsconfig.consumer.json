@@ -73,7 +73,8 @@
       "expo/devtools": ["./dist/types/services/expoDevtools.d.ts"],
       "expo/internal/install-global": ["./dist/types/services/expoInstallGlobal.d.ts"],
       "react-native-get-random-values": ["./dist/types/services/getRandomValues.d.ts"],
-      "react-native-mmkv": ["./dist/types/services/mmkv.d.ts"]
+      "react-native-mmkv": ["./dist/types/services/mmkv.d.ts"],
+      "@nozbe/watermelondb/adapters/sqlite": ["./dist/types/services/watermelonSQLite.d.ts"]
     }
   }
 }
