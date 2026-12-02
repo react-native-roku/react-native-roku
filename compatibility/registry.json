@@ -1770,6 +1770,7 @@
             "AmplitudeReactNativeConnectivity",
             "AnalyticsReactNative",
             "RNEncryptedStorage",
+            "RNFSManager",
             "RNKeychainManager",
             "RNPurchases",
             "RokuCapabilities",
