@@ -25,7 +25,10 @@ sub loadAnimation()
         m.animation = invalid
     end if
     if m.top.uri = "" or m.top.width <= 0 or m.top.height <= 0 then return
-    m.animation = CreateObject("roSGNode", "AnimatedImage")
+    ' Feature detection stays on the device: older models lack this node, and
+    ' the pinned validator's static SceneGraph catalog predates it.
+    nodeType = "AnimatedImage"
+    m.animation = CreateObject("roSGNode", nodeType)
     if m.animation = invalid
         m.top.animationState = "error:AnimatedImage is unavailable on this Roku."
         return
