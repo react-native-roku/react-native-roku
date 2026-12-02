@@ -18,6 +18,11 @@ export interface DeviceStorage {
   write(section: string, key: string, value: string | null): Promise<void>;
   /** Present when the host's registry can be read and written synchronously. */
   readonly sync?: DeviceStorageSync;
+  /** Encrypted, named documents. An update reads and replaces one document as a single operation. */
+  readonly credentials?: {
+    read(namespace: string): Promise<string | null>;
+    update(namespace: string, change: (current: string | null) => string | null): Promise<void>;
+  };
 }
 export interface TextEntryRequest {
   readonly title: string;
