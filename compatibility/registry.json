@@ -1530,7 +1530,7 @@
           "status": "partial"
         },
         "NativeModules": {
-          "members": ["RNPurchases", "RokuCapabilities", "TrackPlayerModule"],
+          "members": ["RNFSManager", "RNPurchases", "RokuCapabilities", "TrackPlayerModule"],
           "props": [],
           "openProps": false,
           "status": "partial"
