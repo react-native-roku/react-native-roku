@@ -632,6 +632,22 @@ test("the text raster returns mask pixels with native calls only, never a regex 
   assert.match(task, /return \{ format: "rgba8", pixels: rgba\.toBase64String\(\) \}/);
 });
 
+test("the raster Task requires a working filesystem and input observer before waiting", (t) => {
+  const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
+  assert.match(
+    task,
+    /m\.fs = CreateObject\("roFileSystem"\)\s+if m\.fs = invalid then return\s+if not m\.fs\.createDirectory\(m\.directory\)\s+stat = m\.fs\.stat\(m\.directory\)\s+if stat = invalid then return\s+if stat\.type <> "directory" then return/,
+  );
+  assert.match(
+    task,
+    /port = CreateObject\("roMessagePort"\)\s+if port = invalid then return\s+if not m\.top\.observeField\("command", port\) then return[\s\S]+message = wait\(0, port\)/,
+  );
+  assert.match(
+    task,
+    /registry = CreateObject\("roFontRegistry"\)\s+if registry = invalid then return \{ error: "[^"]+" \}\s+if not registry\.register\(textRun\.font\)/,
+  );
+});
+
 test("the text raster draws runs and their shadows in their colours and writes the PNG natively", (t) => {
   const files = generatedChannel(t);
   const task = files.get("components/RNRTextRasterTask.brs");

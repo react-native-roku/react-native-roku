@@ -12,11 +12,17 @@ sub runRaster()
     if not CreateObject("roRegex", "^[a-zA-Z0-9-]{1,80}$", "").isMatch(namespace) then return
     m.directory = "tmp:/react-native-roku-text-" + namespace
     m.fs = CreateObject("roFileSystem")
-    m.fs.createDirectory(m.directory)
+    if m.fs = invalid then return
+    if not m.fs.createDirectory(m.directory)
+        stat = m.fs.stat(m.directory)
+        if stat = invalid then return
+        if stat.type <> "directory" then return
+    end if
     m.fonts = {}
     m.assetName = CreateObject("roRegex", "^text-[0-9]+\.png$", "")
     port = CreateObject("roMessagePort")
-    m.top.observeField("command", port)
+    if port = invalid then return
+    if not m.top.observeField("command", port) then return
     command = m.top.command
     running = true
     while running
@@ -169,6 +175,7 @@ function prepareTextRun(textRun as object) as object
     registry = m.fonts[textRun.font]
     if registry = invalid
         registry = CreateObject("roFontRegistry")
+        if registry = invalid then return { error: "Native raster font service unavailable" }
         if not registry.register(textRun.font) then return { error: "Native raster font registration failed" }
         m.fonts[textRun.font] = registry
     end if
