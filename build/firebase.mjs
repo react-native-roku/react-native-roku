@@ -27,7 +27,8 @@ const registry = `const nativeModuleRegistry = {
 };`;
 
 const rokuRegistry = `// react-native-roku: Roku has no Firebase native services (build/firebase.mjs).
-const rokuUserApps = new Set();
+let rokuDefaultConfigured = false;
+let rokuDefaultPending = 0;
 let rokuWarned = false;
 const rokuDefaultApp = () => {
   if (!rokuWarned) {
@@ -46,11 +47,18 @@ const rokuDefaultApp = () => {
 const rokuAppModule = {
   ...RNFBAppModule,
   get NATIVE_FIREBASE_APPS() {
-    return rokuUserApps.has("[DEFAULT]") ? [] : [rokuDefaultApp()];
+    return rokuDefaultConfigured || rokuDefaultPending ? [] : [rokuDefaultApp()];
   },
-  initializeApp(options, appConfig) {
-    rokuUserApps.add(appConfig && appConfig.name);
-    return RNFBAppModule.initializeApp(options, appConfig);
+  async initializeApp(options, appConfig) {
+    if (appConfig?.name !== "[DEFAULT]") return RNFBAppModule.initializeApp(options, appConfig);
+    rokuDefaultPending += 1;
+    try {
+      const result = await RNFBAppModule.initializeApp(options, appConfig);
+      rokuDefaultConfigured = true;
+      return result;
+    } finally {
+      rokuDefaultPending -= 1;
+    }
   }
 };
 const rokuDone = () => Promise.resolve();
