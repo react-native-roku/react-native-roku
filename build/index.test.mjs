@@ -10,8 +10,12 @@ import {
   runtimeInputs,
 } from "./index.mjs";
 test("public adapter manifest resolves every supported integration", () => {
-  assert.equal(Object.keys(adapterModules).length, 56);
+  assert.equal(Object.keys(adapterModules).length, 60);
   for (const name of [
+    "@react-native-community/slider",
+    "@react-native-clipboard/clipboard",
+    "react-native-permissions",
+    "react-native-sound",
     "expo-router/head",
     "expo-router/react-navigation",
     "expo-router/unstable-native-tabs",
