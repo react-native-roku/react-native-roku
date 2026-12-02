@@ -163,6 +163,32 @@ describe("expo-modules-core and expo on Roku", () => {
     },
   );
 
+  it.each(["direct", "bulk"] as const)(
+    "keeps a replacement Expo observer after %s retirement of an old handle",
+    async (kind) => {
+      const { root, core } = await load();
+      const emitter = new core.EventEmitter<{ tick: (value: number) => void }>();
+      const received = vi.fn();
+      const sibling = vi.fn();
+      const retired = emitter.addListener("tick", received);
+      const peer = emitter.addListener("tick", sibling);
+      try {
+        if (kind === "direct") emitter.removeListener("tick", received);
+        else emitter.removeAllListeners("tick");
+        const replacement = emitter.addListener("tick", received);
+        retired.remove();
+        emitter.emit("tick", 9);
+        expect(received).toHaveBeenCalledExactlyOnceWith(9);
+        expect(sibling).toHaveBeenCalledTimes(kind === "direct" ? 1 : 0);
+        replacement.remove();
+        peer.remove();
+        expect(emitter.listenerCount("tick")).toBe(0);
+      } finally {
+        root.unmount();
+      }
+    },
+  );
+
   it("returns nothing for a module the app expects to be absent, and a stub for one it requires", async () => {
     const { root, core } = await load();
     expect(core.requireOptionalNativeModule("ExpoAppleAuthentication")).toBeNull();
