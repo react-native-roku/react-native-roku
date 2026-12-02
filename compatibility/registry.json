@@ -8145,7 +8145,7 @@
       "adapter": "react-native-roku/video",
       "source": "src/media/reactNativeVideo.ts",
       "version": "6.20.0",
-      "limitations": "Bounded adapter contract: Roku letterboxes video, plays at normal speed, and this adapter shows no built-in controls, subtitles or DRM.",
+      "limitations": "Bounded adapter contract: Roku letterboxes video and plays at normal speed. Explicit embedded caption selection uses the Video node and the Roku caption settings. Native controls, side-loaded subtitles and DRM are unavailable.",
       "contracts": ["react-native-video-subset"],
       "device": "pending",
       "exports": {
@@ -8161,14 +8161,14 @@
           "openProps": false,
           "status": "supported"
         },
-        "resolveRokuVideoFormat": {
-          "members": [],
+        "ResizeMode": {
+          "members": ["CONTAIN", "COVER", "NONE", "STRETCH"],
           "props": [],
           "openProps": false,
           "status": "supported"
         },
-        "ResizeMode": {
-          "members": ["CONTAIN", "COVER", "NONE", "STRETCH"],
+        "resolveRokuVideoFormat": {
+          "members": [],
           "props": [],
           "openProps": false,
           "status": "supported"
@@ -8194,9 +8194,9 @@
         "Video": {
           "members": [],
           "props": [
-            "accessible",
             "accessibilityLabel",
             "accessibilityRole",
+            "accessible",
             "allowsExternalPlayback",
             "automaticallyWaitsToMinimizeStalling",
             "bufferConfig",

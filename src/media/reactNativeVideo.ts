@@ -23,8 +23,15 @@ import type { DownloadedVideoRanges } from "./downloadedVideoRanges";
 import type { NativeVideoErrorDetails } from "./videoErrorDetails";
 import type { VideoObservation } from "./videoSession";
 import { audioLanguageMatches, resolveRokuVideoFormat, warnOnce } from "./reactNativeVideoSupport";
+import {
+  chooseTextTrack,
+  describeTextTracks,
+  rokuTextTracks,
+  type TextTrack,
+} from "./reactNativeVideoTextTracks";
 
 export { resolveRokuVideoFormat } from "./reactNativeVideoSupport";
+export type { TextTrack } from "./reactNativeVideoTextTracks";
 
 declare const __DEV__: boolean;
 
@@ -33,7 +40,7 @@ declare const __DEV__: boolean;
  * SceneGraph Video node as `SceneGraphVideo` and reports events in
  * react-native-video's shapes. Roku letterboxes video inside the view, has no
  * playback rate or volume control, and this adapter shows no built-in controls,
- * subtitles or DRM; those props warn once in development or report `onError`.
+ * side-loaded subtitles or DRM; those props warn once in development or report `onError`.
  */
 
 export const ResizeMode = Object.freeze({
@@ -113,7 +120,7 @@ export interface OnLoadData {
     readonly orientation: "landscape" | "portrait";
   };
   readonly audioTracks: readonly AudioTrack[];
-  readonly textTracks: readonly never[];
+  readonly textTracks: readonly TextTrack[];
   readonly videoTracks: readonly never[];
 }
 export interface OnProgressData {
@@ -223,7 +230,7 @@ export interface ReactVideoProps extends Pick<
   readonly onPlaybackRateChange?: (event: { readonly playbackRate: number }) => void;
   readonly onAudioTracks?: (event: { readonly audioTracks: readonly AudioTrack[] }) => void;
   /** Accepted; Roku never reports them. */
-  readonly onTextTracks?: (event: unknown) => void;
+  readonly onTextTracks?: (event: { readonly textTracks: readonly TextTrack[] }) => void;
   readonly onVideoTracks?: (event: unknown) => void;
   readonly onBandwidthUpdate?: (event: unknown) => void;
   readonly onTimedMetadata?: (event: unknown) => void;
@@ -436,8 +443,6 @@ function warnUnsupported(props: ReactVideoProps) {
     warnOnce("fullscreen", "fullscreen is not available; size the Video with style");
   if (props.textTracks?.length || props.source?.textTracks?.length)
     warnOnce("text-tracks", "side-loaded text tracks are not shown");
-  if (props.selectedTextTrack && !["system", "disabled"].includes(props.selectedTextTrack.type))
-    warnOnce("text-track", "subtitles are not shown; selectedTextTrack is ignored");
 }
 
 interface MountedProps extends ReactVideoProps {
@@ -453,6 +458,12 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
   const [tracks, setTracks] = useState<readonly RokuAudioTrack[]>([]);
   const currentTrack = useRef<unknown>(undefined);
   const reportedTracks = useRef<readonly RokuAudioTrack[]>([]);
+  const [subtitles, setSubtitles] = useState<ReturnType<typeof rokuTextTracks>>();
+  const observeCaptions = props.selectedTextTrack !== undefined || props.onTextTracks !== undefined;
+  const [currentSubtitle, setCurrentSubtitle] = useState<string>();
+  const subtitleTrack = chooseTextTrack(subtitles ?? [], props.selectedTextTrack);
+  const captionsSuppressed = props.selectedTextTrack?.type !== "system" && !subtitleTrack;
+  const activeSubtitle = captionsSuppressed ? undefined : currentSubtitle;
   const [framed, setFramed] = useState(false);
   const [volumeMuted, setVolumeMuted] = useState(false);
   const lastError = useRef<NativeVideoErrorDetails | undefined>(undefined);
@@ -473,6 +484,10 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
     [],
   );
   const { resolved } = props;
+  useEffect(() => {
+    if (resolved.kind === "ready" && !status.retired && subtitles)
+      latest.current.onTextTracks?.({ textTracks: describeTextTracks(subtitles, activeSubtitle) });
+  }, [resolved, status, subtitles, activeSubtitle]);
   useLayoutEffect(() => {
     status.retired = false;
     if (resolved.kind === "ready")
@@ -565,7 +580,7 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
       duration: event.snapshot.duration ?? 0,
       naturalSize: { width: 0, height: 0, orientation: "landscape" },
       audioTracks: audioTracks(reportedTracks.current, currentTrack.current),
-      textTracks: [],
+      textTracks: describeTextTracks(subtitles ?? [], activeSubtitle),
       videoTracks: [],
     };
     if (observed) {
@@ -705,6 +720,19 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
             ? {}
             : { progressUpdateInterval: props.progressUpdateInterval }),
           ...(audioTrack === undefined ? {} : { audioTrack }),
+          ...(subtitleTrack === undefined ? {} : { subtitleTrack }),
+          suppressCaptions: captionsSuppressed,
+          ...(observeCaptions
+            ? {
+                onSubtitleTracks: (value: unknown) => {
+                  if (!status.retired) setSubtitles(rokuTextTracks(value));
+                },
+                onCurrentSubtitleTrack: (value: unknown) => {
+                  if (!status.retired)
+                    setCurrentSubtitle(typeof value === "string" ? value : undefined);
+                },
+              }
+            : {}),
           onObservation: observe,
           onBufferingProgress:
             props.onRokuBufferingProgress &&

@@ -525,3 +525,43 @@ it("separates decoder readiness from known duration and reports an early finish 
     f.root.unmount();
   }
 });
+
+it("selects an embedded caption by language and script and reports the observed track", async () => {
+  const f = setup();
+  const selected = vi.fn();
+  const source = { uri: "https://fixture.invalid/captions.m3u8" };
+  try {
+    await f.render({
+      source,
+      selectedTextTrack: { type: "language", value: "zh-Hant-HK" },
+      onTextTracks: selected,
+    });
+    const node = f.video();
+    expect(node.fields.suppressCaptions).toBe(true);
+    f.scene.emit(node, "availableSubtitleTracks", [
+      { TrackName: "cc0", Language: "zho-Hans-CN" },
+      { TrackName: "cc1", Language: "zh-Hant-TW" },
+    ]);
+    await f.settle();
+    expect(node.fields.subtitleTrack).toBe("cc1");
+    expect(node.fields.suppressCaptions).toBe(false);
+    f.scene.emit(node, "currentSubtitleTrack", "cc1");
+    await f.settle();
+    expect(selected).toHaveBeenLastCalledWith({
+      textTracks: [
+        { index: 0, language: "zho-Hans-CN", selected: false },
+        { index: 1, language: "zh-Hant-TW", selected: true },
+      ],
+    });
+    await f.render({ source, selectedTextTrack: { type: "disabled" }, onTextTracks: selected });
+    expect(node.fields.suppressCaptions).toBe(true);
+    expect(node.fields.subtitleTrack).toBe("");
+    expect(
+      selected.mock.lastCall?.[0].textTracks.some(
+        ({ selected }: { selected: boolean }) => selected,
+      ),
+    ).toBe(false);
+  } finally {
+    f.root.unmount();
+  }
+});

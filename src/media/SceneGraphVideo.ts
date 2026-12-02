@@ -53,10 +53,14 @@ export interface SceneGraphVideoProps {
   readonly repeat?: boolean;
   readonly progressUpdateInterval?: number;
   readonly audioTrack?: string;
+  readonly subtitleTrack?: string;
+  readonly suppressCaptions?: boolean;
   readonly onObservation?: (event: VideoObservation) => void;
   readonly onBufferingProgress?: (percentage: number) => void;
   readonly onAudioTracks?: (tracks: unknown) => void;
   readonly onCurrentAudioTrack?: (id: unknown) => void;
+  readonly onSubtitleTracks?: (tracks: unknown) => void;
+  readonly onCurrentSubtitleTrack?: (id: unknown) => void;
   readonly onError?: (error: Error) => void;
 }
 
@@ -216,8 +220,8 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
           seekMode,
           mute: props.muted ?? false,
           loop: props.repeat ?? false,
-          suppressCaptions: true,
-          subtitleTrack: "",
+          suppressCaptions: props.suppressCaptions ?? true,
+          subtitleTrack: props.subtitleTrack ?? "",
           notificationInterval: Math.max(0.1, (props.progressUpdateInterval ?? 250) / 1000),
           ...(props.audioTrack === undefined ? {} : { audioTrack: props.audioTrack }),
         },
@@ -258,6 +262,18 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
           errorInfo: (value) => session.observe("errorInfo", value),
           availableAudioTracks: (value) => latest.current.onAudioTracks?.(value),
           currentAudioTrack: (value) => latest.current.onCurrentAudioTrack?.(value),
+          ...(props.onSubtitleTracks
+            ? {
+                availableSubtitleTracks: (value: unknown) =>
+                  latest.current.onSubtitleTracks?.(value),
+              }
+            : {}),
+          ...(props.onCurrentSubtitleTrack
+            ? {
+                currentSubtitleTrack: (value: unknown) =>
+                  latest.current.onCurrentSubtitleTrack?.(value),
+              }
+            : {}),
         },
       } satisfies SceneElementProps,
       createElement("contentNode", {
