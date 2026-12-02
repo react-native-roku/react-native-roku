@@ -499,16 +499,21 @@ export function planFields(
     };
     if (entry.props.layout?.limitImageDecode) {
       const viewport = options.viewport;
-      const frame = solvedRect.width > 0 && solvedRect.height > 0 ? solvedRect : viewport;
-      const bounds = options.graphics?.textureBounds ?? viewport;
-      const target = textureDecodeSize(frame, viewport, bounds);
-      if (
-        options.graphics?.textureBounds &&
-        (target.width < frame.width || target.height < frame.height)
-      )
-        warnTextureReduction(bounds);
-      native.loadWidth = target.width;
-      native.loadHeight = target.height;
+      if (solvedRect.width <= 0 || solvedRect.height <= 0) {
+        // An unlaid-out Poster has no pixels to show. Giving it viewport-sized
+        // decode fields would let Roku zoom portrait artwork well past the UI.
+        native.uri = "";
+      } else {
+        const bounds = options.graphics?.textureBounds ?? viewport;
+        const target = textureDecodeSize(solvedRect, viewport, bounds);
+        if (
+          options.graphics?.textureBounds &&
+          (target.width < solvedRect.width || target.height < solvedRect.height)
+        )
+          warnTextureReduction(bounds);
+        native.loadWidth = target.width;
+        native.loadHeight = target.height;
+      }
     }
     const scrollTranslation = entry.props.layout?.scrollTranslation as
       readonly [number, number] | undefined;

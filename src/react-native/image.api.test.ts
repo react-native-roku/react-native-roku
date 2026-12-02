@@ -525,6 +525,35 @@ describe("bitmap decode bounds", () => {
   });
 });
 
+it("does not decode an unlaid-out Poster and uses its measured frame when it appears", async () => {
+  const f = mounted({ effects: true, textureBounds: { width: 1280, height: 720 } });
+  const uri = "https://example.invalid/portrait-artwork.jpg";
+  f.render({ source: { uri }, style: { width: 0, height: 450 }, contentFit: "cover" });
+  await f.root.whenCommitted();
+  const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+  expect(poster.fields).toMatchObject({ uri: "", loadWidth: 0, loadHeight: 0 });
+  expect(f.scene.operations).not.toContainEqual(
+    expect.objectContaining({ node: poster.id, field: "uri", value: uri }),
+  );
+
+  const operations = f.scene.operations.length;
+  f.render({ source: { uri }, style: { width: 300, height: 450 }, contentFit: "cover" });
+  await f.root.whenCommitted();
+  expect(poster.fields).toMatchObject({
+    uri,
+    width: 300,
+    height: 450,
+    loadWidth: 200,
+    loadHeight: 300,
+    loadDisplayMode: "scaleToZoom",
+  });
+  const writes = f.scene.operations.slice(operations).filter((op) => op.node === poster.id);
+  const fields = writes.filter((op) => op.operation === "set").map((op) => op.field);
+  expect(fields.indexOf("loadWidth")).toBeLessThan(fields.indexOf("uri"));
+  expect(fields.indexOf("loadHeight")).toBeLessThan(fields.indexOf("uri"));
+  expect(warnings.count("C03_TEXTURE_BOUNDS")).toBe(1);
+});
+
 it("writes physical 720p decode bounds for ordinary Posters and background prefetch", async () => {
   const f = mounted({ effects: true, textureBounds: { width: 1280, height: 720 } });
   const uri = "https://example.invalid/4k.jpg";

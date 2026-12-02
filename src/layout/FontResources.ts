@@ -68,6 +68,10 @@ export class FontResources implements TextMetricProvider {
     )
       throw new RokuHostError("C04_FONT_LIMIT", "Font resource limit must be a positive integer");
   }
+  protected readinessTimeoutMs(): number {
+    return this.options.timeoutMs ?? 15_000;
+  }
+
   fontFamily(style: LayoutStyle): string {
     return this.identity(style).family;
   }
@@ -183,7 +187,7 @@ export class FontResources implements TextMetricProvider {
             ),
           0,
         );
-      }, this.options.timeoutMs ?? 15_000);
+      }, this.readinessTimeoutMs());
     });
     entry.pending = Promise.race([
       Promise.resolve().then(() => {

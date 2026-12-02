@@ -264,7 +264,12 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         if (!system.getSnapshot().timeZone && typeof sdkTimeZone === "string" && sdkTimeZone.trim())
           system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
-        text = new SdkTextMetrics(scene, options.fonts);
+        const scaledUI =
+          textureBounds &&
+          (textureBounds.width < options.viewport.width ||
+            textureBounds.height < options.viewport.height);
+        // A long native font wait can block focus while the previous screen is still visible.
+        text = new SdkTextMetrics(scene, options.fonts, scaledUI ? 4_000 : undefined);
         // A channel-local temporary directory needs a distinct owner, without depending
         // on the application's secure randomness capability.
         const rasterNamespace = `${Date.now().toString(36)}-${++rasterNamespaceSequence}`;
@@ -308,6 +313,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         });
         startupMark("mount-returned");
         await application.whenCommitted();
+        text.markInteractive();
         startupMark("committed");
         if (disposed) return;
         // Roku measures launch time to this beacon; the first committed screen is
