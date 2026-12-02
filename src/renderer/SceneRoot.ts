@@ -217,6 +217,8 @@ export type FocusPresentationWrite = {
     | {
         opacity?: number;
         visible?: boolean;
+        translation?: readonly number[];
+        maskOffset?: readonly number[];
         scale?: readonly number[];
         rotation?: number;
         scaleRotateCenter?: readonly number[];
