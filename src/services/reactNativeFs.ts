@@ -9,6 +9,14 @@ import { sha256 } from "./sha256";
 import { toHex } from "./utf8";
 
 const unavailable = (operation: string) => new UnavailabilityError("react-native-fs", operation);
+const digestLengths = new Map([
+  ["md5", 32],
+  ["sha1", 40],
+  ["sha224", 56],
+  ["sha256", 64],
+  ["sha384", 96],
+  ["sha512", 128],
+]);
 
 async function request(packet: FileRequest) {
   const files = nativeDeviceServices().files;
@@ -124,6 +132,19 @@ export const reactNativeFsModule = Object.freeze({
     await request({ op: "move", uri: filePath(from, true), to: filePath(to, true) });
   },
   async hash(uri: string, algorithm: string) {
+    const expectedLength = digestLengths.get(algorithm);
+    if (expectedLength === undefined) throw unavailable(`a ${algorithm} file hash`);
+    const files = nativeDeviceServices().files;
+    if (files?.hash) {
+      const result = await files.hash(filePath(uri), algorithm);
+      if (
+        typeof result !== "string" ||
+        result.length !== expectedLength ||
+        !/^[0-9a-f]+$/i.test(result)
+      )
+        throw new Error("The file service returned an invalid digest");
+      return result.toLowerCase();
+    }
     if (algorithm !== "sha1" && algorithm !== "sha256")
       throw unavailable(`a ${algorithm} file hash`);
     const bytes = decodeBase64(await readFile(uri));

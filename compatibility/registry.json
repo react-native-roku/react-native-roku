@@ -571,7 +571,7 @@
     },
     "react-native-fs": {
       "source": "src/services/reactNativeFs.ts",
-      "supported": "RNFSManager reads packaged files and reads, writes, appends, lists, copies, moves and deletes files in cache and temporary storage.",
+      "supported": "RNFSManager reads and hashes files in native byte windows and reads, writes, appends, lists, copies, moves and deletes files in cache and temporary storage.",
       "limitations": "Persistent documents, positional writes, native transfers, file timestamps and mobile file protection are unavailable."
     },
     "react-native-purchases": {

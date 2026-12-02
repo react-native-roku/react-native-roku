@@ -635,9 +635,11 @@ defines a lazy global, and two `expo-router/build/global-state` files exist so
 `react-native-fs` uses the same Roku file task for reads and directory listings
 under `pkg:/`, `cachefs:/` and `tmp:/`. It writes, appends, copies, moves and
 deletes within cache and temporary storage. Range reads use Roku's byte-window
-API. SHA-1 and SHA-256 file hashes are also available. The Roku task cannot supply a persistent documents
-directory, file timestamps, positional writes, iOS protection or the mobile
-transfer services. Operations that require those features reject.
+API. The SDK host uses the native file task for MD5 and SHA-1/224/256/384/512
+checksums within Roku's signed byte range. Custom hosts without the digest
+port retain SHA-1 and SHA-256. The Roku task cannot supply a persistent
+documents directory, file timestamps, positional writes, iOS protection or
+the mobile transfer services. Operations that require those features reject.
 
 ## React Native's private imports
 

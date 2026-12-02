@@ -7,12 +7,15 @@ export interface FileDetails {
 export type FileRequest =
   | { op: "info" | "list" | "read" | "mkdir" | "delete"; uri: string }
   | { op: "readRange"; uri: string; position: number; length: number }
+  | { op: "hash"; uri: string; algorithm: string }
   | { op: "write"; uri: string; base64: string; append?: boolean }
   | { op: "copy" | "move"; uri: string; to: string };
 export interface DeviceFiles {
   request(request: FileRequest): Promise<unknown>;
   /** A host that can avoid reading the entire file for a byte range. */
   readRange?(uri: string, position: number, length: number): Promise<unknown>;
+  /** A host that can digest a file without copying its contents into JavaScript. */
+  hash?(uri: string, algorithm: string): Promise<unknown>;
 }
 
 /** Return undefined for hosts or coordinates that need the caller's legacy read. */
