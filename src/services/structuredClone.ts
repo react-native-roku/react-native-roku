@@ -44,6 +44,9 @@ export function portableStructuredClone<T>(value: T, options?: StructuredSeriali
     if (typeof input === "symbol" || typeof input === "function") cannotClone(typeof input);
     if (input === null || typeof input !== "object") return input;
     if (seen.has(input)) return seen.get(input);
+    // Hermes implements Promise in JS and may report [object Object]. Its
+    // internal state must never become ordinary enumerable application data.
+    if (typeof Promise === "function" && input instanceof Promise) cannotClone("Promise");
 
     const proto = Object.getPrototypeOf(input);
     const ordinaryRecord = proto === null || proto === Object.prototype;
@@ -81,9 +84,10 @@ export function portableStructuredClone<T>(value: T, options?: StructuredSeriali
           configurable: true,
           writable: true,
         });
-      if (Object.hasOwn(input, "cause"))
+      const cause = Object.getOwnPropertyDescriptor(input, "cause");
+      if (cause && "value" in cause)
         Object.defineProperty(error, "cause", {
-          value: clone(input.cause),
+          value: clone(cause.value),
           configurable: true,
           writable: true,
         });
