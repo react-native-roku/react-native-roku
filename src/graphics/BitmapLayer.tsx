@@ -1,7 +1,24 @@
 import { createElement, useEffect, useState, useRef } from "react";
+import { warnOnce } from "../host/degrade";
 import { useNativeHost } from "../react-native/nativeHostContext";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { TextRasterLease } from "./textRaster.types";
+const warnBitmapRelease = () =>
+  warnOnce(
+    "bitmap-layer-release",
+    "C04_RASTER_RELEASE",
+    "The bitmap provider could not release a lease. The scene can still continue.",
+  );
+
+function releaseBitmap(lease?: TextRasterLease): void {
+  if (!lease) return;
+  try {
+    void Promise.resolve(lease.release()).catch(warnBitmapRelease);
+  } catch {
+    warnBitmapRelease();
+  }
+}
+
 export function BitmapLayer({
   identity,
   width,
@@ -43,7 +60,7 @@ export function BitmapLayer({
       })
       .then(
         (value) => {
-          if (!active) value.release();
+          if (!active) releaseBitmap(value);
           else {
             lease = value;
             setState({ identity, uri: value.image.uri });
@@ -55,7 +72,7 @@ export function BitmapLayer({
       );
     return () => {
       active = false;
-      lease?.release();
+      releaseBitmap(lease);
     };
   }, [host, identity, width, height]);
   if (state?.identity === identity && "error" in state) throw state.error;
