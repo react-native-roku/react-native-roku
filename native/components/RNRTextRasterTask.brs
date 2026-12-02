@@ -309,6 +309,7 @@ function writeTextAsset(request as object) as object
     if not isString(request.data) then return { error: "Invalid native text asset data" }
     path = m.directory + "/" + request.name
     bytes = CreateObject("roByteArray")
+    if bytes = invalid then return { error: "Native text asset buffer is unavailable" }
     bytes.fromBase64String(request.data)
     if not bytes.writeFile(path) then return { error: "Native text asset write failed" }
     return { uri: path }

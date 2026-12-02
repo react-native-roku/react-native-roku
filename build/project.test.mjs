@@ -856,6 +856,16 @@ test("the raster Task declines a shadow when native region allocation or drawing
   );
 });
 
+test("the raster Task checks the PNG transfer buffer before decoding", (t) => {
+  const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
+  const write = task.split("function writeTextAsset(")[1].split("end function")[0];
+  assert.match(
+    write,
+    /bytes = CreateObject\("roByteArray"\)\s+if bytes = invalid then return \{ error: "Native text asset buffer is unavailable" \}\s+bytes\.fromBase64String\(request\.data\)/,
+  );
+  assert.match(write, /if not bytes\.writeFile\(path\) then return \{ error: "[^"]+" \}/);
+});
+
 test("the text raster draws runs and their shadows in their colours and writes the PNG natively", (t) => {
   const files = generatedChannel(t);
   const task = files.get("components/RNRTextRasterTask.brs");
