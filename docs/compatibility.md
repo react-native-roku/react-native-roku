@@ -627,8 +627,8 @@ loads) but its player never loads or plays: `isLoaded` and `playing` stay `false
 An imperative player cannot own the mounted `SceneGraphAudio` element Roku needs,
 and a made-up playback state would be wrong. `expo-file-system` maps its
 directories to Roku's file systems (`pkg:/` for the bundle, `cachefs:/` for the
-cache) and finds nothing there; Roku has no file bridge a JavaScript package can
-use. `expo/devtools` gives an unconnected client, `expo/internal/install-global`
+cache) through the asynchronous file task. `expo/devtools` gives an unconnected
+client, `expo/internal/install-global`
 defines a lazy global, and two `expo-router/build/global-state` files exist so
 `@sentry/react-native` loads and skips route naming.
 
@@ -643,9 +643,13 @@ under `pkg:/`, `cachefs:/` and `tmp:/`. It writes, appends, copies, moves and
 deletes within cache and temporary storage. Range reads use Roku's byte-window
 API. The SDK host uses the native file task for MD5 and SHA-1/224/256/384/512
 checksums within Roku's signed byte range. Custom hosts without the digest
-port retain SHA-1 and SHA-256. The Roku task cannot supply a persistent
-documents directory, file timestamps, positional writes, iOS protection or
-the mobile transfer services. Operations that require those features reject.
+port retain SHA-1 and SHA-256. Foreground HTTP and HTTPS downloads return the
+job ID, response status and written bytes. An unsuccessful HTTP response
+reports zero written bytes and leaves any existing destination in place. The
+native transfer expires after 25 seconds. Background and resumable downloads,
+begin and progress callbacks, custom timeouts, uploads and cancellation are
+unavailable. Persistent documents, file timestamps, positional writes and iOS
+file protection are unavailable.
 
 ## React Native's private imports
 

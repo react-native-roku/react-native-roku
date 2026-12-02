@@ -161,3 +161,63 @@ it("hashes RNFS files through the native task without transferring the file into
     files.dispose();
   }
 });
+
+it("downloads RNFS files through the SDK transfer task and reports actual status and bytes", async () => {
+  const scene = new RecordingSceneGraph();
+  const files = new SdkFileTask(scene, "RNRFileTask");
+  const release = bindNativeEnvironment({
+    viewport: { width: 640, height: 360 },
+    services: {
+      files,
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "test-rnfs",
+      randomBytes: (length) => new Uint8Array(length),
+    },
+  });
+  const packet = {
+    jobId: 11,
+    fromUrl: "https://fixture.invalid/clip.mp4",
+    toFile: "cachefs:/a%20b.mp4",
+    headers: { "If-Match": "fixture" },
+    readTimeout: 15000,
+    connectionTimeout: 5000,
+  };
+  async function reply(statusCode: number, bytesWritten: number) {
+    await Promise.resolve();
+    const task = [...scene.nodes.values()].find((node) => node.type === "RNRFileTask");
+    expect(task).toBeDefined();
+    const request = JSON.parse(String(task!.fields.request));
+    scene.emit(task!, "reply", JSON.stringify({ ok: true, value: { statusCode, bytesWritten } }));
+    return request;
+  }
+  try {
+    const downloaded = fs.downloadFile(packet);
+    void downloaded.catch(() => undefined);
+    expect(await reply(201, 400)).toEqual({
+      op: "download",
+      uri: "cachefs:/a b.mp4",
+      stagingUri: "cachefs:/.rnr-test-rnfs.part",
+      url: "https://fixture.invalid/clip.mp4",
+      headers: { "if-match": "fixture" },
+      overwrite: true,
+      reportResult: true,
+    });
+    await expect(downloaded).resolves.toEqual({ jobId: 11, statusCode: 201, bytesWritten: 400 });
+    const absent = fs.downloadFile({ ...packet, jobId: 12 });
+    await reply(404, 0);
+    await expect(absent).resolves.toEqual({ jobId: 12, statusCode: 404, bytesWritten: 0 });
+    await expect(fs.downloadFile({ ...packet, toFile: "pkg:/asset" })).rejects.toThrow(
+      "Unsupported Roku file URI",
+    );
+    await expect(fs.downloadFile({ ...packet, hasProgressCallback: true })).rejects.toThrow(
+      "download progress",
+    );
+    await expect(fs.downloadFile({ ...packet, readTimeout: 45000 })).rejects.toThrow(
+      "download timeouts",
+    );
+    expect(scene.nodes.size).toBe(1);
+  } finally {
+    files.dispose();
+    release();
+  }
+});

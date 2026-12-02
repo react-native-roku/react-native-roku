@@ -1,9 +1,15 @@
 import { nativeDeviceServices } from "../react-native/environment";
 import { decodeBase64, encodeBase64 } from "./base64";
 import { encodeUtf8, decodeUtf8 } from "./utf8";
-import { type FileDetails, type FileRequest, filePath, tryFileRange } from "./deviceFiles";
+import {
+  type FileDetails,
+  type FileRequest,
+  fileDownloadRequest,
+  fileDownloadURL,
+  filePath,
+  tryFileRange,
+} from "./deviceFiles";
 import { UnavailabilityError } from "./expoModuleClasses";
-import { PortableHeaders } from "./webRuntime";
 
 function request(packet: FileRequest) {
   const files = nativeDeviceServices().files;
@@ -24,22 +30,20 @@ export async function downloadFile(
   directory: boolean,
   options: FileDownloadOptions = {},
 ): Promise<string> {
-  const url = new URL(uri);
-  if (url.protocol !== "https:" && url.protocol !== "http:")
-    throw new TypeError("A file download requires an HTTP or HTTPS URL");
+  const url = fileDownloadURL(uri);
   const filename = url.pathname.split("/").at(-1);
   if (directory && !filename) throw new Error("The download URL has no filename");
-  const destination = filePath(directory ? fileURI(target, filename) : target, true);
-  const directoryPath = destination.slice(0, destination.lastIndexOf("/") + 1);
-  await request({
-    op: "download",
-    uri: destination,
-    stagingUri: directoryPath + ".rnr-" + nativeDeviceServices().randomUUID() + ".part",
-    url: url.href,
-    headers: Object.fromEntries(new PortableHeaders(options.headers)),
-    overwrite: options.idempotent === true,
-  });
-  return destination;
+  const packet = fileDownloadRequest(
+    url,
+    directory ? fileURI(target, filename) : target,
+    nativeDeviceServices().randomUUID(),
+    {
+      headers: options.headers,
+      overwrite: options.idempotent === true,
+    },
+  );
+  await request(packet);
+  return packet.uri;
 }
 
 export function fileURI(...parts: unknown[]) {

@@ -127,7 +127,19 @@ function downloadFile(fs as object, packet as object, destination as string) as 
     status = response.GetResponseCode()
     if status < 200 or status >= 300
         fs.Delete(staging)
+        if packet.reportResult = true and status >= 100 and status <= 599 then return { ok: true, value: { statusCode: status, bytesWritten: 0 } }
         return { ok: false, error: "Roku file download failed with HTTP status " + status.ToStr() }
+    end if
+    bytesWritten = invalid
+    if packet.reportResult = true
+        stagingInfo = fs.Stat(staging)
+        if stagingInfo <> invalid
+            if stagingInfo.type = "file" and stagingInfo.DoesExist("size") then bytesWritten = stagingInfo.size
+        end if
+        if bytesWritten = invalid
+            fs.Delete(staging)
+            return { ok: false, error: "Roku could not confirm the download size" }
+        end if
     end if
     moved = false
     if fs.Exists(destination)
@@ -150,6 +162,7 @@ function downloadFile(fs as object, packet as object, destination as string) as 
         return { ok: false, error: "Could not finalize the downloaded file" }
     end if
     if moved then fs.Delete(backup)
+    if bytesWritten <> invalid then return { ok: true, value: { statusCode: status, bytesWritten: bytesWritten } }
     return { ok: true }
 end function
 

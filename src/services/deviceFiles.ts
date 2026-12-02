@@ -1,3 +1,5 @@
+import { PortableHeaders } from "./webRuntime";
+
 export interface FileDetails {
   exists: boolean;
   uri: string;
@@ -17,6 +19,7 @@ export type FileRequest =
       url: string;
       headers: Readonly<Record<string, string>>;
       overwrite: boolean;
+      reportResult?: true;
     };
 export interface DeviceFiles {
   request(request: FileRequest): Promise<unknown>;
@@ -38,6 +41,36 @@ export async function tryFileRange(
   const result = await files.readRange(filePath(uri), position, length);
   if (typeof result !== "string") throw new Error("The file service returned invalid bytes");
   return result;
+}
+
+export function fileDownloadURL(uri: string): URL {
+  const url = new URL(uri);
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    throw new TypeError("A file download requires an HTTP or HTTPS URL");
+  return url;
+}
+
+export function fileDownloadRequest(
+  url: URL,
+  target: string,
+  transferId: string,
+  options: {
+    readonly headers?: Readonly<Record<string, string>>;
+    readonly overwrite: boolean;
+    readonly reportResult?: true;
+  },
+): Extract<FileRequest, { op: "download" }> {
+  const uri = filePath(target, true);
+  const directory = uri.slice(0, uri.lastIndexOf("/") + 1);
+  return {
+    op: "download",
+    uri,
+    stagingUri: directory + ".rnr-" + transferId + ".part",
+    url: url.href,
+    headers: Object.fromEntries(new PortableHeaders(options.headers)),
+    overwrite: options.overwrite,
+    ...(options.reportResult && { reportResult: true }),
+  };
 }
 
 /** Keep file operations in channel storage, and keep application assets read only. */

@@ -1,7 +1,14 @@
 import { degraded } from "../host/degrade";
 import { nativeDeviceServices } from "../react-native/environment";
 import { decodeBase64, encodeBase64 } from "./base64";
-import { filePath, tryFileRange, type FileDetails, type FileRequest } from "./deviceFiles";
+import {
+  fileDownloadRequest,
+  fileDownloadURL,
+  filePath,
+  tryFileRange,
+  type FileDetails,
+  type FileRequest,
+} from "./deviceFiles";
 import { UnavailabilityError } from "./expoModuleClasses";
 import { legacyFiles } from "./expoFileAccess";
 import { sha1 } from "./sha1";
@@ -37,6 +44,18 @@ async function readFile(uri: string): Promise<string> {
 const packageFile = (path: string) => (path.startsWith("pkg:/") ? path : `pkg:/${path}`);
 
 type WriteOptions = { NSFileProtectionKey?: string };
+type DownloadOptions = {
+  readonly jobId: number;
+  readonly fromUrl: string;
+  readonly toFile: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly background?: boolean;
+  readonly hasBeginCallback?: boolean;
+  readonly hasProgressCallback?: boolean;
+  readonly hasResumableCallback?: boolean;
+  readonly readTimeout?: number;
+  readonly connectionTimeout?: number;
+};
 function checkProtection(options?: WriteOptions): void {
   if (options?.NSFileProtectionKey != null) throw unavailable("iOS file protection");
 }
@@ -184,8 +203,39 @@ export const reactNativeFsModule = Object.freeze({
   async pathForGroup() {
     throw unavailable("iOS shared app groups");
   },
-  async downloadFile() {
-    throw unavailable("native file downloads");
+  async downloadFile(options: DownloadOptions) {
+    if (options.background || options.hasResumableCallback)
+      throw unavailable("background or resumable downloads");
+    if (options.hasBeginCallback || options.hasProgressCallback)
+      throw unavailable("download progress or begin callbacks");
+    if ((options.readTimeout ?? 15000) !== 15000 || (options.connectionTimeout ?? 5000) !== 5000)
+      throw unavailable("custom download timeouts");
+    const { jobId } = options;
+    if (!Number.isInteger(jobId) || jobId < 0)
+      throw new TypeError("Expected an RNFS download job ID");
+    const packet = fileDownloadRequest(
+      fileDownloadURL(options.fromUrl),
+      options.toFile,
+      nativeDeviceServices().randomUUID(),
+      { headers: options.headers, overwrite: true, reportResult: true },
+    );
+    const result = (await request(packet)) as {
+      statusCode?: unknown;
+      bytesWritten?: unknown;
+    } | null;
+    const { statusCode, bytesWritten } = result ?? {};
+    if (
+      typeof statusCode !== "number" ||
+      !Number.isInteger(statusCode) ||
+      statusCode < 100 ||
+      statusCode > 599 ||
+      typeof bytesWritten !== "number" ||
+      !Number.isSafeInteger(bytesWritten) ||
+      bytesWritten < 0 ||
+      ((statusCode < 200 || statusCode >= 300) && bytesWritten !== 0)
+    )
+      throw new Error("The file service returned an invalid download result");
+    return { jobId, statusCode, bytesWritten };
   },
   async uploadFiles() {
     throw unavailable("native file uploads");
