@@ -13,6 +13,7 @@ const sdk = vi.hoisted(() => ({
   sdkTimeZone: undefined as string | undefined,
   effects: [] as Array<() => void>,
   launch: {} as Record<string, string>,
+  inputParams: null as Record<string, string> | null,
   suspend: undefined as object | undefined,
   resume: undefined as object | undefined,
   completeSuspend: vi.fn(),
@@ -41,6 +42,9 @@ vi.mock("@roku-sdk/solid", () => ({
     },
     setProperty: sdk.setProperty,
   },
+}));
+vi.mock("@roku-sdk/runtime/input", () => ({
+  useInput: () => ({ inputParams: () => sdk.inputParams }),
 }));
 vi.mock("@roku-sdk/runtime/launch-config", () => ({
   useLaunchConfig: () => ({ launchParams: () => sdk.launch }),
@@ -116,6 +120,7 @@ afterEach(async () => {
   sdk.factsGate = undefined;
   sdk.sdkTimeZone = undefined;
   sdk.launch = {};
+  sdk.inputParams = null;
   sdk.suspend = undefined;
   sdk.resume = undefined;
   vi.unstubAllGlobals();
@@ -206,10 +211,26 @@ it("mounts with the SDK launch URL and sends a later link to the mounted app", a
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
   const system = state.mount.mock.calls[0][0].system;
   expect(system.getSnapshot().initialURL).toBe("shelf://item/42");
-  sdk.launch = { url: "shelf://item/7" };
+  sdk.inputParams = { contentId: "shelf://item/7", mediaType: "movie" };
   for (const effect of sdk.effects) effect();
   expect(state.publishSystem).toHaveBeenCalledWith({ linkingURL: "shelf://item/7" });
   expect(state.mount).toHaveBeenCalledOnce();
+});
+
+it("keeps an input delivered during startup ahead of a late launch response", async () => {
+  let release!: () => void;
+  sdk.serviceGate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const state = boot(Promise.resolve());
+  sdk.inputParams = { contentId: "shelf://item/7" };
+  for (const effect of sdk.effects) effect();
+  sdk.inputParams = null;
+  sdk.launch = { contentId: "shelf://item/42" };
+  for (const effect of sdk.effects) effect();
+  release();
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(state.mount.mock.calls[0][0].system.getSnapshot().initialURL).toBe("shelf://item/7");
 });
 
 it("signals AppLaunchComplete once the first commit is done, unless the app opts out", async () => {
