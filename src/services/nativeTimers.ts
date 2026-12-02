@@ -5,6 +5,23 @@ const normalizedDisposers = new WeakSet<Function>();
 const intervals = new Map<number, { timer?: ReturnType<typeof setTimeout> }>();
 let intervalSequence = 0;
 
+function retireFallbackInterval(handle: unknown): boolean {
+  // Keep retired fallback IDs in the same negative range without retaining timer entries.
+  if (
+    typeof handle !== "number" ||
+    !Number.isSafeInteger(handle) ||
+    handle >= 0 ||
+    handle < intervalSequence
+  )
+    return false;
+  const entry = intervals.get(handle);
+  if (entry) {
+    intervals.delete(handle);
+    clearTimeout(entry.timer);
+  }
+  return true;
+}
+
 function installPerformanceClock(): void {
   let clock = globalThis.performance;
   if (!clock) globalThis.performance = clock = {} as Performance;
@@ -99,13 +116,10 @@ export function installNativeAnimationFrames(): void {
       return id;
     }) as typeof setInterval;
     globalThis.clearInterval = ((handle) => {
-      const entry = intervals.get(handle as number);
-      if (entry) {
-        intervals.delete(handle as number);
-        clearTimeout(entry.timer);
-      } else if (handle != null && typeof nativeClearInterval === "function")
+      if (retireFallbackInterval(handle) || handle == null) return;
+      if (typeof nativeClearInterval === "function")
         (nativeClearInterval as (value: unknown) => void)(handle);
-      else if (handle != null) (clearTimeout as (value: unknown) => void)(handle);
+      else (clearTimeout as (value: unknown) => void)(handle);
     }) as typeof clearInterval;
   }
   // React Native defines these two; apps and libraries call them as bare globals.
@@ -132,11 +146,7 @@ export function installNativeAnimationFrames(): void {
     // Browser/RN callers routinely clear an optional timer. Bare Hermes and
     // firmware bindings accept a numeric handle and may throw for undefined.
     const dispose = (handle: Parameters<typeof clearTimeout>[0]) => {
-      const interval = intervals.get(handle as number);
-      if (interval) {
-        intervals.delete(handle as number);
-        globalThis.clearTimeout(interval.timer);
-      } else if (handle != null) native(handle);
+      if (!retireFallbackInterval(handle) && handle != null) native(handle);
     };
     normalizedDisposers.add(dispose);
     globalThis[name] = dispose as typeof native;

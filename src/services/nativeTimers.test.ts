@@ -126,3 +126,19 @@ it("preserves the host's own idle callback pair", () => {
   expect(globalThis.cancelIdleCallback).toBe(cancel);
   expect(warnings.count("RNR_IDLE_CALLBACK")).toBe(0);
 });
+
+it("keeps repeat cleanup of fallback interval handles within the fallback owner", () => {
+  const clear = vi.fn((handle: number) => {
+    if (handle < 0) throw Error("firmware does not own fallback timer IDs");
+  });
+  vi.stubGlobal("setInterval", undefined);
+  vi.stubGlobal("setTimeout", () => 101);
+  vi.stubGlobal("clearTimeout", clear);
+  vi.stubGlobal("clearInterval", clear);
+  installNativeAnimationFrames();
+  const handle = setInterval(() => undefined, 10);
+  clearTimeout(handle);
+  expect(() => clearTimeout(handle)).not.toThrow();
+  expect(() => clearInterval(handle)).not.toThrow();
+  expect(clear).toHaveBeenCalledExactlyOnceWith(101);
+});
