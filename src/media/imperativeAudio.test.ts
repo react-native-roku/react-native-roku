@@ -150,7 +150,7 @@ describe("imperative audio through the application root", () => {
     expect(unmounted).toHaveBeenCalledTimes(1);
     expect(scene.nodes.size).toBe(1);
   });
-  it("advances TrackPlayer's queue on a real finish event and reports the observed playhead", async () => {
+  it("advances TrackPlayer's queue on a real finish event through listener faults", async () => {
     const { scene, audio, settle } = setup();
     const tp = NativeModules.TrackPlayerModule as typeof trackPlayerModule;
     await tp.setupPlayer();
@@ -158,6 +158,20 @@ describe("imperative audio through the application root", () => {
     const changes = vi.fn(),
       sub = DeviceEventEmitter.addListener("playback-active-track-changed", changes);
     teardowns.push(() => sub.remove());
+    const observe = vi.fn();
+    const ended = (value: unknown) => (value as { state?: string }).state === "ended";
+    const throwing = DeviceEventEmitter.addListener("playback-state", (value) => {
+      if (ended(value)) throw Error("state observer threw");
+    });
+    const rejecting = DeviceEventEmitter.addListener("playback-state", async (value) => {
+      if (ended(value)) throw Error("state observer rejected");
+    });
+    const healthy = DeviceEventEmitter.addListener("playback-state", observe);
+    teardowns.push(
+      () => throwing.remove(),
+      () => rejecting.remove(),
+      () => healthy.remove(),
+    );
     await tp.add([
       { id: "a", url: "pkg:/music/a.mp3" },
       { id: "b", url: "pkg:/music/b.mp3" },
@@ -179,6 +193,8 @@ describe("imperative audio through the application root", () => {
     expect(changes).toHaveBeenLastCalledWith(
       expect.objectContaining({ lastIndex: 0, index: 1, lastPosition: 1.4 }),
     );
+    expect(observe).toHaveBeenCalledWith({ state: "ended" });
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
     expect(scene.nodes.has(first.id)).toBe(false);
     expect(audio().fields.content).toMatchObject({ fields: { url: "pkg:/music/b.mp3" } });
     await tp.reset();
