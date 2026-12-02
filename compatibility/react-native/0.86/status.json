@@ -3399,11 +3399,10 @@
         },
         "aria-label": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "An explicit ARIA label overrides the React Native alias on the committed list viewport. Firmware speech remains device-pending."
+          ]
         },
         "aria-labelledby": {
           "status": "partial",
@@ -5110,11 +5109,10 @@
         },
         "aria-label": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "An explicit ARIA label overrides the React Native alias on the committed poster. Firmware speech remains device-pending."
+          ]
         },
         "aria-labelledby": {
           "status": "partial",
@@ -5339,11 +5337,10 @@
         },
         "nextFocusDown": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The poster's committed directional link accepts a native tag or an explicit null stop. Device focus transitions remain device-pending."
+          ]
         },
         "nextFocusForward": {
           "status": "no-op",
@@ -13786,11 +13783,10 @@
         },
         "accessibilityLiveRegion": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The ScrollView viewport publishes the authored live-region policy. The host test verifies metadata, with firmware announcement behavior device-pending."
+          ]
         },
         "accessibilityRespondsToUserInteraction": {
           "status": "no-op",
@@ -15798,11 +15794,10 @@
         },
         "nextFocusRight": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "SectionList forwards the directional tag or explicit null stop to its outer native viewport. Device focus transitions remain device-pending."
+          ]
         },
         "nextFocusUp": {
           "status": "partial",
@@ -16416,12 +16411,11 @@
           "limitations": ["Accepted and ignored: there is no pull to refresh with a remote."]
         },
         "removeClippedSubviews": {
-          "status": "partial",
-          "tests": [],
+          "status": "no-op",
+          "tests": ["src/react-native/sectionList.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "On the same data and viewport, both values keep the same virtualized mount window. The list uses its own window and overscan policy."
+          ]
         },
         "renderItem": {
           "status": "partial",
@@ -20205,11 +20199,10 @@
         },
         "accessible": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Disabling accessibility hides the Text placement's semantics while leaving its label rendered. Firmware traversal remains device-pending."
+          ]
         },
         "adjustsFontSizeToFit": {
           "status": "no-op",
@@ -20390,11 +20383,10 @@
         },
         "importantForAccessibility": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Switching between auto and no changes committed accessibility exposure without removing the rendered label. Firmware traversal remains device-pending."
+          ]
         },
         "lineBreakStrategyIOS": {
           "status": "no-op",
@@ -20789,11 +20781,10 @@
         },
         "aria-checked": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "TextInput forwards the explicit mixed state ahead of the React Native checked alias on the committed placement. Firmware speech remains device-pending."
+          ]
         },
         "aria-disabled": {
           "status": "partial",
@@ -20829,11 +20820,10 @@
         },
         "aria-labelledby": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "TextInput retains the named reference and resolves the committed label with alias fallback. Firmware speech remains device-pending."
+          ]
         },
         "aria-live": {
           "status": "partial",
@@ -22227,11 +22217,10 @@
         },
         "aria-checked": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "TouchableHighlight forwards the explicit ARIA checked state ahead of the RN accessibilityState alias. Firmware speech remains device-pending."
+          ]
         },
         "aria-disabled": {
           "status": "partial",
@@ -22299,11 +22288,10 @@
         },
         "aria-valuemax": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "TouchableHighlight forwards the ARIA range maximum ahead of the RN accessibilityValue alias. Firmware speech remains device-pending."
+          ]
         },
         "aria-valuemin": {
           "status": "partial",
@@ -22368,11 +22356,10 @@
         },
         "focusable": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The touchable enters or leaves the host's remote focus targets when focusable changes. The device focus transition remains device-pending."
+          ]
         },
         "hasTVPreferredFocus": {
           "status": "partial",
@@ -26166,11 +26153,10 @@
         },
         "onLayout": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/virtualizedList.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The adapter forwards committed viewport layout through FlatList. The test covers the first measure and a later resize."
+          ]
         },
         "onLostPointerCapture": {
           "status": "no-op",

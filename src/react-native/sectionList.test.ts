@@ -468,3 +468,18 @@ it("reports section-shaped tokens to the first viewability pair and starts at th
     f.dispose();
   }
 });
+
+it("accepts removeClippedSubviews without changing the selected virtualized window", async () => {
+  const f = fixture();
+  const data = sections([40]);
+  try {
+    await f.render({ sections: data, removeClippedSubviews: false, windowSize: 3 });
+    const first = f.mounted();
+    expect(first).toContain("i-A0");
+    expect(first).not.toContain("i-A39");
+    await f.render({ sections: data, removeClippedSubviews: true, windowSize: 3 });
+    expect(f.mounted()).toEqual(first);
+  } finally {
+    f.dispose();
+  }
+});
