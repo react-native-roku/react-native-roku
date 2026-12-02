@@ -575,7 +575,7 @@ at run time:
 | `isLoaded`                                   | Whether the name is packaged; `false` before the app's root mounts.                                                                                            |
 | `isLoading`, `unloadAsync`, `unloadAllAsync` | `false`, and resolved promises: packaged fonts stay with the channel.                                                                                          |
 | `getLoadedFonts`                             | The packaged names the app asked for.                                                                                                                          |
-| `renderToImageAsync`                         | Rejects (`C21_FONT_IMAGE`).                                                                                                                                    |
+| `renderToImageAsync`                         | The SDK host returns a temporary PNG with its measured width, height and scale. Custom hosts without the bitmap service reject with `C21_FONT_IMAGE`.          |
 
 On a Roku Ultra the adapter tour's `useFonts` check passed for the starter's
 packaged Inter family and a face (on the unreleased branch; rc.4 has no
@@ -841,7 +841,8 @@ never changes an app that already has Roku or native files.
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
   as `["ios"]` or `["ios", "android"]` for the order to try.
 - A native module Roku lacks does not stop a library from loading.
-  `TurboModuleRegistry.get(name)` still returns `null`, as in React Native.
+  `TurboModuleRegistry.get(name)` returns `null` for missing modules and
+  exposes the packaged icon image module as `RNVectorIcons`.
   `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
   stub instead of throwing: `getConstants()` returns `{}`, listener
   registration does nothing, and every other method returns `undefined`,
@@ -922,7 +923,11 @@ does, so a library that works in a React Native app resolves without changes.
   includes every module a package requires). A font named in `roku.config.json`
   `fonts` wins by name. The `react-native-vector-icons` FontAwesome 5 and 6 sets
   also package the regular, solid and brand fonts they ship. Pro styles require the
-  corresponding licensed font files. Native icon-to-image methods remain unavailable.
+  corresponding licensed font files. On the SDK host,
+  `react-native-vector-icons` can generate a square PNG from a packaged glyph
+  with `getImageSource`. The image URI remains valid until the host retires.
+  The cache admits up to 2 MiB of uncompressed bitmap area. Synchronous
+  extraction and runtime loading of external font files are unavailable.
 
 ## Libraries with Android or iOS code
 

@@ -902,13 +902,12 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-font` 57.0.1
 
-- Status: **partly unavailable** (4 supported, 4 partial, 1 unsupported)
+- Status: **works, with limits** (4 supported, 5 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded adapter contract: fonts are packaged at build time from roku.config.json "fonts"; useFonts and loadAsync say once in development when a family was not packaged, still succeed, and do not read the font files; unloading keeps them; renderToImageAsync rejects.
-- Tests: [expoFont.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoFont.test.ts)
+- Fonts are packaged at build time. A missing family warns once and renders in the default face. Unloading keeps packaged fonts. Text PNGs require the SDK font image port and use its bounded channel bitmap cache.
+- Tests: [expoFont.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoFont.test.ts), [fontImages.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/fontImages.test.ts)
 - Supported APIs (4): `FontDisplay`, `isLoading`, `unloadAllAsync`, `unloadAsync`
-- Partial APIs (4): `getLoadedFonts`, `isLoaded`, `loadAsync`, `useFonts`
-- Unsupported APIs (1): `renderToImageAsync`. Using one throws an error that says what to use on Roku.
+- Partial APIs (5): `getLoadedFonts`, `isLoaded`, `loadAsync`, `renderToImageAsync`, `useFonts`
 
 ### `expo-image` 57.0.2
 

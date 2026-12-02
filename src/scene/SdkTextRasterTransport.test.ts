@@ -202,6 +202,23 @@ async function submitted() {
 const answer = (reply: Record<string, unknown>) =>
   (boundary.fields.get("onReply") as (value: string) => void)(JSON.stringify(reply));
 
+it("accepts a distinct packaged icon filename on the native bitmap transport", async () => {
+  const port = fixture();
+  try {
+    const pending = port.draw([maskSpec(24, 24)], "icon-1.png");
+    const packet = await submitted();
+    expect(packet).toMatchObject({ type: "draw", name: "icon-1.png", width: 24, height: 24 });
+    const uri = "tmp:/react-native-roku-text-fixture/icon-1.png";
+    answer({ id: packet.id, version: 3, uri });
+    await expect(pending).resolves.toBe(uri);
+    await expect(port.draw([maskSpec(24, 24)], "../icon-1.png")).rejects.toThrow(
+      "Invalid temporary raster name",
+    );
+  } finally {
+    port.dispose();
+  }
+});
+
 it("sends the protocol version with every request and keeps id as the last key", async () => {
   const port = fixture();
   const pending = port.delete("tmp:/react-native-roku-text-fixture/text-1.png");

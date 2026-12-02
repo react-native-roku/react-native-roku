@@ -439,7 +439,11 @@
     },
     "expo-font-subset": {
       "tests": ["src/services/expoFont.test.ts"],
-      "scope": "Packaged fonts report as loaded; useFonts and loadAsync fail with the roku.config.json change for a font the build did not package; unload resolves; renderToImageAsync rejects."
+      "scope": "Packaged fonts report as loaded. useFonts and loadAsync warn when a requested font is missing and render through the default face. Unload keeps packaged fonts."
+    },
+    "expo-font-image": {
+      "tests": ["src/services/expoFont.test.ts", "src/services/fontImages.test.ts"],
+      "scope": "The SDK host renders text from packaged fonts to PNG with measured dimensions, color and authored line spacing. Custom hosts without the font image port reject."
     },
     "expo-splash-screen-subset": {
       "tests": ["src/application/launchComplete.test.ts", "src/scene/SdkHost.test.ts"],
@@ -650,6 +654,11 @@
       "source": "src/media/trackPlayerModule.ts",
       "supported": "TrackPlayerModule plays and advances a queue using Roku audio observations.",
       "limitations": "Background playback services and lock-screen controls are unavailable."
+    },
+    "react-native-vector-icons": {
+      "source": "src/services/fontImages.ts",
+      "supported": "Packaged icon fonts render as text or produce asynchronous native PNG images through RNVectorIcons.",
+      "limitations": "Synchronous extraction and loading fonts outside the package are unavailable. Returned images remain valid within a bounded channel cache."
     }
   },
   "modules": {
@@ -1781,6 +1790,7 @@
             "RNFSManager",
             "RNKeychainManager",
             "RNPurchases",
+            "RNVectorIcons",
             "RokuCapabilities",
             "Sovran",
             "TrackPlayerModule"
@@ -7638,8 +7648,8 @@
       "adapter": "react-native-roku/expo-font",
       "source": "src/services/expoFont.ts",
       "version": "57.0.1",
-      "limitations": "Bounded adapter contract: fonts are packaged at build time from roku.config.json \"fonts\"; useFonts and loadAsync say once in development when a family was not packaged, still succeed, and do not read the font files; unloading keeps them; renderToImageAsync rejects.",
-      "contracts": ["expo-font-subset"],
+      "limitations": "Fonts are packaged at build time. A missing family warns once and renders in the default face. Unloading keeps packaged fonts. Text PNGs require the SDK font image port and use its bounded channel bitmap cache.",
+      "contracts": ["expo-font-subset", "expo-font-image"],
       "device": {
         "release": "1.0.0-rc.5",
         "record": "compatibility/device-records/1.0.0-rc.5.json"
@@ -7680,7 +7690,7 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "partial"
         },
         "unloadAllAsync": {
           "members": [],

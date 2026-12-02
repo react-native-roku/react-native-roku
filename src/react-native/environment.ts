@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { purchasesModule } from "../services/purchasesModule";
 import { amplitudeConnectivity, amplitudeNative } from "../services/amplitudeNative";
+import { vectorIconModule } from "../services/fontImages";
 import { encryptedStorageModule, keychainModule } from "../services/libraryCredentials";
 import { reactNativeFsModule } from "../services/reactNativeFs";
 import { analyticsReactNative, sovranNative } from "../services/segmentNative";
@@ -79,6 +80,9 @@ const input = () => {
 export function nativeAudioResources() {
   return bindings[bindings.length - 1]?.audioResources;
 }
+export function nativeFontImages() {
+  return bindings[bindings.length - 1]?.services?.fontImages;
+}
 export function nativeDeviceServices(): DeviceServices {
   const services = current().services;
   if (!services)
@@ -96,6 +100,7 @@ export const NativeModules = withNativeModuleStubs({
   RNEncryptedStorage: encryptedStorageModule,
   RNFSManager: reactNativeFsModule,
   RNKeychainManager: keychainModule,
+  RNVectorIcons: vectorIconModule,
   Sovran: sovranNative,
   get RNPurchases() {
     return purchasesModule;

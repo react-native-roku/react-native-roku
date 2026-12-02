@@ -1,6 +1,8 @@
 import { degraded } from "../host/degrade";
-import { nativeFontPackaged } from "../react-native/environment";
+import { nativeFontImages, nativeFontPackaged } from "../react-native/environment";
+import { processColor } from "../react-native/processColor";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import type { FontImageSource } from "./fontImages";
 
 /**
  * `expo-font` on Roku. A Roku channel packages its fonts when it is built, from
@@ -96,10 +98,28 @@ export function useFonts(map: string | Record<string, FontSource>): [boolean, Er
   return [true, null];
 }
 
-/** Rendering glyphs to an image file is not available on Roku. */
-export async function renderToImageAsync(_glyphs: string, _options?: unknown): Promise<never> {
-  throw new RokuHostError(
-    "C21_FONT_IMAGE",
-    "Rendering text to an image file is not available on Roku; draw the glyphs with Text",
-  );
+export interface RenderToImageOptions {
+  readonly fontFamily?: string;
+  readonly size?: number;
+  readonly color?: string;
+  readonly lineHeight?: number;
+}
+export type RenderToImageResult = FontImageSource;
+
+/** Renders text from a packaged font to a temporary image on the SDK host. */
+export async function renderToImageAsync(
+  glyphs: string,
+  options: RenderToImageOptions = {},
+): Promise<RenderToImageResult> {
+  const images = nativeFontImages();
+  if (!images)
+    throw new RokuHostError("C21_FONT_IMAGE", "The Roku host has no packaged font image service");
+  const color = processColor(options.color ?? "black");
+  if (color == null) throw new TypeError("Expected a color for the font image");
+  return images.renderText(glyphs, {
+    family: options.fontFamily,
+    size: options.size ?? 24,
+    color,
+    lineHeight: options.lineHeight,
+  });
 }

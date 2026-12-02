@@ -1,4 +1,5 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { vectorIconModule } from "../services/fontImages";
 import {
   viewForNativeTag,
   parentOfNativeTag,
@@ -178,8 +179,11 @@ export function requireNativeComponent(name: string) {
   return unknownNativeComponent(name);
 }
 export const TurboModuleRegistry = Object.freeze({
-  // Libraries probe with get() and carry on without the module; that stays null.
-  get: (_name: string): null => null,
+  // Preserve a null probe for unknown modules. Published VectorIcons uses
+  // get(), rather than getEnforcing(), for its packaged glyph images.
+  get(name: string) {
+    return name === "RNVectorIcons" ? vectorIconModule : null;
+  },
   /**
    * Roku's own modules first, otherwise a warning stub, so a library that asks
    * for its Android or iOS module at import time still loads.

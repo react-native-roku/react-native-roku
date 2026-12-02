@@ -258,7 +258,7 @@ export class SdkTextRasterTransport implements TextRasterTransport {
 }
 
 function assertRasterName(name: string): void {
-  if (!/^text-\d+\.png$/.test(name))
+  if (!/^(text|icon)-\d+\.png$/.test(name))
     throw new RokuHostError("C04_RASTER_PATH", "Invalid temporary raster name");
 }
 function temporaryUri(uri: string | undefined): string {

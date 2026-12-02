@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FontResources } from "../layout/FontResources";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { Text } from "../react-native/primitives";
@@ -20,6 +20,46 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
 };
 
 describe("expo-font on Roku", () => {
+  it("passes packaged text and the authored image options to the SDK bitmap service", async () => {
+    const image = { uri: "tmp:/rendered.png", width: 16, height: 48, scale: 1 };
+    const renderText = vi.fn(async () => image);
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 640, height: 360 },
+      text,
+      services: {
+        fontImages: { renderText, getImageForFont: vi.fn() },
+        storage: { read: async () => null, write: async () => {} },
+        randomBytes: (length) => new Uint8Array(length),
+        randomUUID: () => "",
+      },
+    });
+    try {
+      await expect(
+        Font.renderToImageAsync("Ab\nC", {
+          fontFamily: "Inter",
+          size: 20,
+          color: "rgba(171, 205, 239, 0.5)",
+          lineHeight: 24,
+        }),
+      ).resolves.toEqual(image);
+      expect(renderText).toHaveBeenCalledWith("Ab\nC", {
+        family: "Inter",
+        size: 20,
+        color: 0x80abcdef | 0,
+        lineHeight: 24,
+      });
+      await Font.renderToImageAsync("Default");
+      expect(renderText).toHaveBeenLastCalledWith("Default", {
+        family: undefined,
+        size: 24,
+        color: 0xff000000 | 0,
+        lineHeight: undefined,
+      });
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("reports packaged fonts as loaded and names the roku.config.json change for others", async () => {
     // Before a root mounts the packaged fonts are not known, so nothing fails yet.
     expect(Font.isLoaded("Inter")).toBe(false);
