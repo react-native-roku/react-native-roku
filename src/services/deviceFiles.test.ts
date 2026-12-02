@@ -95,18 +95,18 @@ it("round-trips text and binary data in Expo's async and legacy APIs without cla
   }
 });
 
-it("rejects async file reads for missing or failed services through their promise result", async () => {
+it("rejects async file operations for missing or failed services through their promise result", async () => {
   const module = requireModule("FileSystem") as any;
   const file = new module.FileSystemFile("cachefs:/notes.txt");
-  const read = (error: RegExp) =>
+  const operations = (error: RegExp) =>
     Promise.all(
-      ["text", "base64", "bytes"].map(async (method) => {
-        const operation = file[method]();
+      ["text", "base64", "bytes", "write"].map(async (method) => {
+        const operation = method === "write" ? file.write("snow ☃") : file[method]();
         expect(operation).toBeInstanceOf(Promise);
         await expect(operation).rejects.toThrow(error);
       }),
     );
-  await read(/mounted Roku root/);
+  await operations(/mounted Roku root/);
 
   const services = {
     storage: { read: async () => null, write: async () => {} },
@@ -116,7 +116,7 @@ it("rejects async file reads for missing or failed services through their promis
   const viewport = { width: 640, height: 360 };
   const unbindMissing = bindNativeEnvironment({ viewport, services });
   try {
-    await read(/not available/);
+    await operations(/not available/);
   } finally {
     unbindMissing();
   }
@@ -132,7 +132,7 @@ it("rejects async file reads for missing or failed services through their promis
     },
   });
   try {
-    await read(/native file transport refused/);
+    await operations(/native file transport refused/);
   } finally {
     unbindFault();
   }

@@ -26,7 +26,7 @@ async function read(uri: string) {
   if (typeof result !== "string") throw new Error("File service returned invalid bytes");
   return result;
 }
-export function writeFile(
+export async function writeFile(
   uri: string,
   value: string | Uint8Array | ArrayBuffer,
   options: Write = {},
@@ -37,9 +37,7 @@ export function writeFile(
   else if (value instanceof ArrayBuffer) bytes = new Uint8Array(value);
   else if (value instanceof Uint8Array) bytes = value;
   else throw new TypeError("Expected file text or bytes");
-  return request({ op: "write", uri, base64: encodeBase64(bytes), append: options.append }).then(
-    () => undefined,
-  );
+  await request({ op: "write", uri, base64: encodeBase64(bytes), append: options.append });
 }
 
 export function noSynchronousFileInfo<T>(member: string, fallback: T): T {
