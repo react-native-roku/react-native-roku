@@ -165,10 +165,7 @@ function scanScript(path, ast, lineOffset = 0) {
           } else if (isDottedGetExpression(callee)) {
             const name = callee.name.text.toLowerCase();
             methods.calls.push({ name, node, receiver: callee.obj });
-            if (observers.has(name)) {
-              const callback = stringLiteral(args[1]);
-              if (callback) methods.observers.push(callback);
-            }
+            if (observers.has(name) && args[1]) methods.observers.push(args[1]);
           }
         },
       }),
@@ -263,6 +260,34 @@ function recursiveRenderCalls(methods) {
   return errors;
 }
 
+function observerCallbacks(methods) {
+  const callbacks = new Set();
+  const parameters = new Map();
+  for (const method of methods) {
+    for (const observer of method.observers) {
+      const callback = stringLiteral(observer);
+      if (callback) callbacks.add(callback);
+      else {
+        const index = method.parameters.indexOf(reference(observer));
+        if (index === -1) continue;
+        const forwarded = parameters.get(method.name) ?? new Set();
+        forwarded.add(index);
+        parameters.set(method.name, forwarded);
+      }
+    }
+  }
+  for (const method of methods) {
+    for (const call of method.calls) {
+      if (!isVariableExpression(call.node.callee)) continue;
+      for (const index of parameters.get(call.name) ?? []) {
+        const callback = stringLiteral(call.node.args[index]);
+        if (callback) callbacks.add(callback);
+      }
+    }
+  }
+  return callbacks;
+}
+
 function componentViolations(component, methods, hierarchy, scriptPaths) {
   const callbacks = new Set(["init", "onkeyevent"]);
   for (const { api } of hierarchy) {
@@ -270,7 +295,7 @@ function componentViolations(component, methods, hierarchy, scriptPaths) {
       if (field.onChange) callbacks.add(field.onChange.toLowerCase());
     for (const fn of api?.functions ?? []) if (fn.name) callbacks.add(fn.name.toLowerCase());
   }
-  for (const method of methods) for (const callback of method.observers) callbacks.add(callback);
+  for (const callback of observerCallbacks(methods)) callbacks.add(callback);
   const byName = new Map(methods.map((method) => [method.name, method]));
   if (byName.size !== methods.length) {
     return [

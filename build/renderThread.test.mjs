@@ -334,3 +334,32 @@ test("classifies constant string constructors and keys in generated native code"
     ],
   );
 });
+
+test("finds a render observer when its callback name is passed through a native helper", (t) => {
+  const files = generatedChannel(t);
+  const path = "components/RNRFileTask.brs";
+  const task = files.get(path);
+  const taskEntry = /m\.top\.functionName = "([^"]+)"/.exec(task)[1];
+  const runnable =
+    task.replace(
+      `sub ${taskEntry}()`,
+      `sub ${taskEntry}()
+    auditOnRequest()`,
+    ) +
+    `
+sub auditObserve(callback as string)
+    m.top.observeFieldScoped("request", callback)
+end sub
+
+sub auditOnRequest()
+    fs = CreateObject("roFileSystem")
+end sub
+`;
+  files.set(path, runnable);
+  assert.deepEqual(renderThreadViolations(files), []);
+  files.set(path, runnable.replace("sub init()", 'sub init()\n    auditObserve("auditOnRequest")'));
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component, path, use }) => [component, path, use]),
+    [["rnrfiletask", path, 'CreateObject("rofilesystem")']],
+  );
+});
