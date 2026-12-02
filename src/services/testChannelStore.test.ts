@@ -229,3 +229,47 @@ it("keeps completed purchases and original failures when purchase listeners thro
     for (const subscription of subscriptions) subscription.remove();
   }
 });
+
+it.each(["account", "root"] as const)(
+  "keeps pending test-store results owned by the original %s",
+  async (changed) => {
+    let complete!: (rows: (typeof receipt)[]) => void;
+    const order = new Promise<(typeof receipt)[]>((resolve) => {
+      complete = resolve;
+    });
+    const firstStore = vi.fn(async ({ op }: { op: string }) =>
+      op === "purchase" ? order : [receipt],
+    );
+    const nextStore = vi.fn(async () => []);
+    mount({ request: firstStore });
+    const closeOriginal = clear;
+    rc.setupPurchases("test-only", "original");
+    const pending = rc.purchaseProduct("pro");
+    const pendingInfo = rc.getCustomerInfo();
+    const delivered = vi.fn();
+    const subscription = DeviceEventEmitter.addListener("Purchases-CustomerInfoUpdated", delivered);
+    try {
+      if (changed === "root") {
+        closeOriginal?.();
+        mount({ request: nextStore });
+      }
+      rc.setupPurchases("test-only", "replacement");
+      complete([receipt]);
+      await expect(pending).resolves.toMatchObject({
+        customerInfo: { originalAppUserId: "original" },
+        transaction: { transactionIdentifier: receipt.purchaseId },
+      });
+      await expect(pendingInfo).resolves.toMatchObject({ originalAppUserId: "original" });
+      expect(firstStore.mock.calls.map(([request]) => request.op)).toEqual([
+        "purchase",
+        "restore",
+        "restore",
+      ]);
+      expect(nextStore).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
+      await expect(rc.getAppUserID()).resolves.toBe("replacement");
+    } finally {
+      subscription.remove();
+    }
+  },
+);

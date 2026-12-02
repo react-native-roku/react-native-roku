@@ -1,4 +1,5 @@
 import { nativeDeviceServices } from "../react-native/environment";
+import type { DeviceServices } from "./DeviceServices";
 import { emitDeviceEventFromHost } from "../react-native/nativeModules";
 import {
   notifyTestPurchaseListener,
@@ -10,7 +11,18 @@ import {
 } from "./testChannelStore";
 
 const users = new WeakMap<object, string>();
-const user = () => users.get(nativeDeviceServices()) ?? "";
+const user = (services: DeviceServices) => users.get(services) ?? "";
+
+function currentPurchaseOwner() {
+  let services: DeviceServices | undefined;
+  try {
+    services = nativeDeviceServices();
+  } catch {
+    // testStore reports unavailable services for caller-owned operations.
+  }
+  return { services, appUserId: services ? user(services) : "" };
+}
+
 function product(row: TestStoreItem) {
   const item = storeProduct(row);
   return {
@@ -27,7 +39,7 @@ function product(row: TestStoreItem) {
     subscriptionPeriod: null,
   };
 }
-function customer(rows: TestStoreItem[]) {
+function customer(rows: TestStoreItem[], appUserId: string) {
   const now = Date.now(),
     requestDate = new Date(now).toISOString();
   const all: Record<string, unknown> = {},
@@ -91,7 +103,7 @@ function customer(rows: TestStoreItem[]) {
     allPurchasedProductIdentifiers: [...identifiers],
     allPurchaseDates,
     allExpirationDates,
-    originalAppUserId: user(),
+    originalAppUserId: appUserId,
     requestDate,
     firstSeen: receipts[0]?.purchaseDate ?? requestDate,
     originalPurchaseDate: receipts[0]?.purchaseDate ?? null,
@@ -111,7 +123,8 @@ function customer(rows: TestStoreItem[]) {
   };
 }
 async function info() {
-  return customer(await testStore("restore"));
+  const { services, appUserId } = currentPurchaseOwner();
+  return customer(await testStore("restore", undefined, services), appUserId);
 }
 const context = { offeringIdentifier: "roku-test" };
 async function packages() {
@@ -125,12 +138,18 @@ async function packages() {
   }));
 }
 async function buy(sku: string) {
-  const rows = await testStore("purchase", sku),
+  const { services, appUserId } = currentPurchaseOwner();
+  const rows = await testStore("purchase", sku, services),
     row = receiptRows(rows).find((r) => r.code === sku)!;
-  const customerInfo = customer([...(await testStore("restore")), row]);
-  emitDeviceEventFromHost("Purchases-CustomerInfoUpdated", (listener) =>
-    notifyTestPurchaseListener(() => listener(customerInfo)),
+  const customerInfo = customer(
+    [...(await testStore("restore", undefined, services)), row],
+    appUserId,
   );
+  const current = currentPurchaseOwner();
+  if (services && current.services === services && current.appUserId === appUserId)
+    emitDeviceEventFromHost("Purchases-CustomerInfoUpdated", (listener) =>
+      notifyTestPurchaseListener(() => listener(customerInfo)),
+    );
   return {
     productIdentifier: sku,
     customerInfo,
@@ -149,7 +168,7 @@ export const purchasesModule = {
     return users.has(nativeDeviceServices());
   },
   async getAppUserID() {
-    return user();
+    return user(nativeDeviceServices());
   },
   async getProductInfo(ids: string[], type?: string) {
     return (await testStore("catalog"))

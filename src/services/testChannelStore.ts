@@ -1,4 +1,5 @@
 import { nativeDeviceServices } from "../react-native/environment";
+import type { DeviceServices } from "./DeviceServices";
 import { warnOnce } from "../host/degrade";
 
 export interface TestStoreItem {
@@ -16,9 +17,10 @@ export interface TestStoreItem {
 export async function testStore(
   op: "catalog" | "purchase" | "restore",
   sku?: string,
+  owner?: DeviceServices,
 ): Promise<TestStoreItem[]> {
   try {
-    const transport = nativeDeviceServices().testChannelStore;
+    const transport = (owner ?? nativeDeviceServices()).testChannelStore;
     if (!transport) throw Error("Roku ChannelStore test mode is unavailable");
     const rows = await transport.request({ op, ...(sku !== undefined && { sku }) });
     if (
