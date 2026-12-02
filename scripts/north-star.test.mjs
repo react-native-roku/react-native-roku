@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { hostResponses } from "./hostResponses.mjs";
 import { runJourneys, validateJourneys } from "./lab/journeys.mjs";
 import { dataDirectory, installCommand, loadApps, paths } from "./north-star.mjs";
 
@@ -88,6 +89,37 @@ test("immutable Yarn installs keep the tracked app install state and manifests p
     assert.equal(plan.env.YARN_ENABLE_IMMUTABLE_INSTALLS, "true");
     assert.ok(plan.args.includes("--immutable"));
     assert.ok(plan.args.includes("--mode=skip-build"));
+  }
+});
+
+test("TomoTV's restored live catalog rejects a library card in place of the Live TV tab", async () => {
+  const fixture = JSON.parse(
+    readFileSync(join(dataDirectory, "tomotv/host-fixtures/live-library-tabs.json"), "utf8"),
+  );
+  const origin = fixture.entries.find(({ key }) => key === "jellyfin_server_url").value;
+  const views = await hostResponses(fixture.http)({ method: "GET", url: origin + "/UserViews" });
+  assert.ok(JSON.parse(views.body).Items.some(({ CollectionType }) => CollectionType === "livetv"));
+
+  const plan = { schema: "react-native-roku-journeys/v1", journeys: fixture.journeys };
+  validateJourneys(plan);
+  for (const destination of [":rp9:", ":rp5:"]) {
+    let ms = 0,
+      focus = ":rp4:";
+    const keys = [];
+    const [journey] = await runJourneys(plan, ["four-tab-round-trip"], {
+      now: () => ms,
+      sleep: async (delay) => {
+        ms += delay;
+      },
+      focus: async () => focus,
+      key: async (key) => {
+        keys.push(key);
+        focus = key === "Right" ? destination : ":rp4:";
+      },
+    });
+    const matched = destination === ":rp5:";
+    assert.equal(journey.status, matched ? "passed" : "failed", journey.failure);
+    assert.deepEqual(keys, matched ? ["Right", "Left"] : ["Right"]);
   }
 });
 
