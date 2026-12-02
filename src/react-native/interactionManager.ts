@@ -7,18 +7,7 @@ const warnObserver = () =>
     "An InteractionManager observer failed. Handles and later queued work remain active.",
   );
 
-class InteractionObservers extends EventEmitter {
-  publish(name: string): void {
-    this.dispatch(name, (listener) => {
-      try {
-        void Promise.resolve(listener()).catch(warnObserver);
-      } catch {
-        warnObserver();
-      }
-    });
-  }
-}
-const events = new InteractionObservers();
+const events = new EventEmitter();
 const clock = () => performance.now();
 let deadline = 0;
 type Task = (() => unknown) | { gen(): Promise<unknown> };
@@ -79,7 +68,13 @@ export const InteractionManager = Object.freeze({
     interactionComplete: "interactionComplete",
   } as const),
   addListener(type: string, listener: (...args: unknown[]) => unknown, context?: unknown) {
-    return events.addListener(type, (...values: unknown[]) => listener.apply(context, values));
+    return events.addListener(type, (...values: unknown[]) => {
+      try {
+        void Promise.resolve(listener.apply(context, values)).catch(warnObserver);
+      } catch {
+        warnObserver();
+      }
+    });
   },
   setDeadline(value: number) {
     deadline = value;
@@ -87,13 +82,13 @@ export const InteractionManager = Object.freeze({
   createInteractionHandle(): number {
     const handle = ++sequence;
     interactions.add(handle);
-    if (interactions.size === 1) events.publish("interactionStart");
+    if (interactions.size === 1) events.emit("interactionStart");
     return handle;
   },
   clearInteractionHandle(handle: number): void {
     const last = interactions.delete(handle) && interactions.size === 0;
     schedule();
-    if (last) events.publish("interactionComplete");
+    if (last) events.emit("interactionComplete");
   },
   runAfterInteractions(task?: Task) {
     let entry: (typeof queue)[number];
