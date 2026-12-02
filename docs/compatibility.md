@@ -891,6 +891,13 @@ commands that do nothing). `react-native-keyboard-controller` builds without an
 adapter and its views draw their children, but the keyboard events never fire:
 the Roku keyboard is a dialog the system owns.
 
+## Segment analytics
+
+`@segment/analytics-react-native` uses its JavaScript client and AsyncStorage.
+Its Roku bridge reports channel, device, network and viewport facts. The
+channel-scoped device ID is included only when the app opts in through
+`collectDeviceId`. Mobile native plugins and native store actions are unavailable.
+
 ## React Native Firebase
 
 A Roku has no Firebase native services. `@react-native-firebase/app` takes its
