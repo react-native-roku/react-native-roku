@@ -85,6 +85,7 @@ vi.mock("./SdkSecureTextSocket", () => ({
 vi.mock("./SdkTextMetrics", () => ({
   SdkTextMetrics: class {
     invalidatePreparedFonts = sdk.invalidatePreparedFonts;
+    markInteractive() {}
     dispose() {
       sdk.textDisposed();
     }

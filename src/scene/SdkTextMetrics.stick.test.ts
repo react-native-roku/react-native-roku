@@ -17,16 +17,21 @@ vi.mock("@roku-sdk/runtime/font", () => ({
 }));
 const warnings = developmentWarnings();
 
-it.each(["height", "width"] as const)(
-  "keeps title focus and readable text after two firmware font %s failures",
+it.each(["height", "width", "readiness"] as const)(
+  "keeps title focus and readable text after a firmware font %s failure",
   async (operation) => {
     const scene = Object.assign(new RecordingSceneGraph(), {
       native: (node: SceneNodeRef) => ({ r: node }),
     });
-    const fonts = new SdkTextMetrics(scene as unknown as SdkSceneGraph, {
-      defaultFamily: "Packaged",
-      assets: { Packaged: "pkg:/fonts/regular.ttf" },
-    });
+    const fonts = new SdkTextMetrics(
+      scene as unknown as SdkSceneGraph,
+      {
+        defaultFamily: "Packaged",
+        assets: { Packaged: "pkg:/fonts/regular.ttf" },
+        timeoutMs: 2000,
+      },
+      40,
+    );
     const errors = vi.fn(),
       activate = vi.fn(),
       lostFonts = new Set<SceneNodeRef>();
@@ -35,9 +40,11 @@ it.each(["height", "width"] as const)(
     });
     let loseMeasurements = false;
     const style = { fontSize: 19 };
+    const titleSize = operation === "readiness" ? 21 : style.fontSize;
     const readiness = new Set<SceneNodeRef>();
     sdk.height.mockImplementation((node) => {
       if (fonts.usesSystemFont()) throw Error("Fallback must not measure any native Font object");
+      if (operation === "readiness" && loseMeasurements) return 0;
       if (operation === "height" && loseMeasurements && readiness.has(node)) {
         lostFonts.add(node);
         throw { message: "TypeError", stack: "Font is not yet loaded" };
@@ -68,7 +75,10 @@ it.each(["height", "width"] as const)(
           },
           h(
             Text,
-            { nativeID: "heading", style: { ...style, ...(details && { letterSpacing: 1 }) } },
+            {
+              nativeID: "heading",
+              style: details ? { fontSize: titleSize, letterSpacing: 1 } : style,
+            },
             details ? "Play title" : "Home card",
           ),
         ),
@@ -92,13 +102,16 @@ it.each(["height", "width"] as const)(
     };
     try {
       await app.whenCommitted();
+      fonts.markInteractive();
       loseMeasurements = true;
       press("card");
-      await vi.waitFor(() => expect(node("heading")?.fields.text).toBe("Play title"));
+      await vi.waitFor(() => expect(node("heading")?.fields.text).toBe("Play title"), {
+        timeout: 800,
+      });
       await app.whenCommitted();
       expect(node("roku-error-reload")).toBeUndefined();
       expect(errors).not.toHaveBeenCalled();
-      expect(lostFonts.size).toBe(2);
+      if (operation !== "readiness") expect(lostFonts.size).toBe(2);
       expect(app.input.isTargetEnabled("card")).toBe(false);
       expect(app.input.isTargetEnabled("play")).toBe(true);
       expect(node("heading")?.fields.font).toEqual("font:SmallestSystemFont");

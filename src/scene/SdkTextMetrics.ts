@@ -98,6 +98,17 @@ let fontTraced = false;
 export class SdkTextMetrics extends FontResources {
   private readonly measurements: { widths: FontWidths };
   private useSystem = false;
+  private interactive = false;
+
+  /** The first scene has rendered and native text no longer needs the startup allowance. */
+  markInteractive(): void {
+    this.interactive = true;
+  }
+
+  protected override readinessTimeoutMs(): number {
+    const normal = super.readinessTimeoutMs();
+    return this.interactive ? Math.min(normal, this.interactiveTimeoutMs) : normal;
+  }
 
   override prepare(style: LayoutStyle): void | Promise<void> {
     if (!this.useSystem) return super.prepare(style);
@@ -150,7 +161,11 @@ export class SdkTextMetrics extends FontResources {
     super.dispose();
   }
 
-  constructor(scene: SdkSceneGraph, options: FontResourcesOptions) {
+  constructor(
+    scene: SdkSceneGraph,
+    options: FontResourcesOptions,
+    private readonly interactiveTimeoutMs = Infinity,
+  ) {
     const measurements = { widths: new WeakMap() as FontWidths };
     super(
       scene,
