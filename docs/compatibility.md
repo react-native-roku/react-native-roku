@@ -677,10 +677,13 @@ under `pkg:/`, `cachefs:/` and `tmp:/`. It writes, appends, copies, moves and
 deletes within cache and temporary storage. Expo legacy base64 reads and RNFS
 range reads use Roku's byte-window API. The SDK host uses the native file task
 for MD5 and SHA-1/224/256/384/512 checksums within Roku's signed byte range.
-Custom hosts without the digest port retain SHA-1 and SHA-256. The Roku task
-cannot supply a persistent documents directory, file timestamps, positional
-writes, iOS protection or the mobile transfer services. Operations that
-require those features reject.
+Custom hosts without the digest port retain SHA-1 and SHA-256. Foreground HTTP
+and HTTPS downloads return the job ID, response status and written bytes. An
+unsuccessful HTTP response reports zero written bytes and leaves any existing
+destination in place. The native transfer expires after 25 seconds. Background
+and resumable downloads, begin and progress callbacks, custom timeouts, uploads
+and cancellation are unavailable. Persistent documents, file timestamps,
+positional writes and iOS file protection are unavailable.
 
 `mixpanel-react-native` selects its JavaScript SDK for event tracking and
 storage. Mixpanel's native autocapture features are unavailable.

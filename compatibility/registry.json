@@ -632,8 +632,8 @@
     },
     "react-native-fs": {
       "source": "src/services/reactNativeFs.ts",
-      "supported": "RNFSManager reads and hashes files in native byte windows and reads, writes, appends, lists, copies, moves and deletes files in cache and temporary storage.",
-      "limitations": "Persistent documents, positional writes, native transfers, file timestamps and mobile file protection are unavailable."
+      "supported": "RNFSManager reads and hashes files in native byte windows, downloads HTTP and HTTPS files in the foreground, and reads, writes, appends, lists, copies, moves and deletes files in cache and temporary storage.",
+      "limitations": "Persistent documents, positional writes, background transfers, uploads, progress and custom timeouts, file timestamps and mobile file protection are unavailable."
     },
     "react-native-keychain": {
       "source": "src/services/libraryCredentials.ts",
