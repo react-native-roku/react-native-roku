@@ -81,6 +81,41 @@ describe("application web API compatibility", () => {
     await expect(result).rejects.toMatchObject({ name: "AbortError" });
     expect(sends).toBe(0);
   });
+  it("settles an aborted fetch while its cloned request body remains pending", async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new PortableAbortController();
+      const remove = vi.spyOn(controller.signal, "removeEventListener");
+      const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "" }));
+      const fetch = createPortableFetch(transport);
+      let failBody!: (reason: Error) => void;
+      const body = new Promise<string>((_resolve, reject) => {
+        failBody = reject;
+      });
+      const request = {
+        url: "https://fixture.invalid/upload",
+        method: "POST",
+        signal: controller.signal,
+        clone: () => ({ text: () => body }),
+      };
+      const rejected = vi.fn();
+      const pending = fetch(request as unknown as Request);
+      void pending.catch(rejected);
+      controller.abort();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(rejected).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ name: "AbortError" }),
+      );
+      expect(remove).toHaveBeenCalledOnce();
+      expect(transport).not.toHaveBeenCalled();
+      failBody(new Error("body failed after cancellation"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(rejected).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("round-trips API URLs, repeated search parameters, relative routes and packaged URIs without Node globals", () => {
     const target: Record<string, unknown> = {},
       release = installWebRuntime(undefined, target);

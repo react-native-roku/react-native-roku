@@ -330,30 +330,31 @@ export function createPortableFetch(transport: WebTransport) {
     if (!["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].includes(method))
       throw new TypeError("Unsupported request method");
     const headers = new PortableHeaders(init.headers ?? request?.headers);
-    let body = init.body;
-    if (body === undefined && request && !["GET", "HEAD"].includes(request.method))
-      body = await request.clone().text();
-    body = encodeSearchBody(body, headers);
-    if (body != null && typeof body !== "string")
-      throw new RokuHostError(
-        "C22_FETCH_BODY",
-        "This native transport admits text request bodies only",
-      );
-    if (["GET", "HEAD"].includes(method) && body != null)
-      throw new TypeError("GET and HEAD requests cannot have a body");
-    // Reading a caller's cloned Request body can yield. An abort in that window
-    // predates listener registration and must still prevent native dispatch.
-    if (signal?.aborted) throw abortReason(signal);
     let rejectCancellation!: (reason: unknown) => void;
     const cancelled = new Promise<never>((_, reject) => {
       rejectCancellation = reject;
     });
-    // A transport can synchronously abort and throw before the race attaches.
+    // A body reader or transport can synchronously abort and throw before its race attaches.
     void cancelled.catch(() => {});
     const cancel = () => rejectCancellation(abortReason(signal));
+    const wait = <Value>(pending: Promise<Value>) => Promise.race([pending, cancelled]);
     try {
       signal?.addEventListener("abort", cancel, { once: true });
-      const result = await Promise.race([
+      if (signal?.aborted) throw abortReason(signal);
+      let body = init.body;
+      if (body === undefined && request && !["GET", "HEAD"].includes(request.method))
+        body = await wait(request.clone().text());
+      body = encodeSearchBody(body, headers);
+      if (body != null && typeof body !== "string")
+        throw new RokuHostError(
+          "C22_FETCH_BODY",
+          "This native transport admits text request bodies only",
+        );
+      if (["GET", "HEAD"].includes(method) && body != null)
+        throw new TypeError("GET and HEAD requests cannot have a body");
+      // Do not issue the native request if the body completed during cancellation.
+      if (signal?.aborted) throw abortReason(signal);
+      const result = await wait(
         transport({
           url: url.href,
           method,
@@ -362,8 +363,7 @@ export function createPortableFetch(transport: WebTransport) {
           ...(body == null ? {} : { body }),
           ...(signal ? { signal } : {}),
         }),
-        cancelled,
-      ]);
+      );
       if (signal?.aborted) throw abortReason(signal);
       if (
         redirect === "error" &&
