@@ -1,6 +1,13 @@
 import { ExpoAudioPlaylist } from "./expoAudioPlaylist";
 import { expoUpdatesNative } from "./expoUpdatesNative";
-import { asyncFileMethods, legacyFiles, fileURI, noSynchronousFileInfo } from "./expoFileAccess";
+import {
+  asyncFileMethods,
+  downloadFile,
+  fileURI,
+  legacyFiles,
+  noSynchronousFileInfo,
+  type FileDownloadOptions,
+} from "./expoFileAccess";
 import { nativeAudioResources } from "../react-native/environment";
 import { expoVideoCommands, expoVideoManager } from "../media/expoAVVideo";
 import { expoAVSound } from "./expoAVSound";
@@ -240,7 +247,11 @@ function fileSystemModule(): object {
     preview: unavailable("expo-file-system", "preview"),
     pickFileAsync: unavailable("expo-file-system", "pickFileAsync"),
     pickDirectoryAsync: unavailable("expo-file-system", "pickDirectoryAsync"),
-    downloadFileAsync: unavailable("expo-file-system", "downloadFileAsync"),
+    downloadFileAsync: (
+      url: string,
+      target: FileSystemFile | FileSystemDirectory,
+      options?: FileDownloadOptions,
+    ) => downloadFile(url, target.uri, target instanceof FileSystemDirectory, options),
     cancelDownloadAsync: resolves(undefined),
   });
 }

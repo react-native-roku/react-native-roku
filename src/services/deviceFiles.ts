@@ -7,7 +7,15 @@ export interface FileDetails {
 export type FileRequest =
   | { op: "info" | "list" | "read" | "mkdir" | "delete"; uri: string }
   | { op: "write"; uri: string; base64: string; append?: boolean }
-  | { op: "copy" | "move"; uri: string; to: string };
+  | { op: "copy" | "move"; uri: string; to: string }
+  | {
+      op: "download";
+      uri: string;
+      stagingUri: string;
+      url: string;
+      headers: Readonly<Record<string, string>>;
+      overwrite: boolean;
+    };
 export interface DeviceFiles {
   request(request: FileRequest): Promise<unknown>;
 }

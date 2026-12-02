@@ -655,10 +655,16 @@ loads) but its player never loads or plays: `isLoaded` and `playing` stay `false
 An imperative player cannot own the mounted `SceneGraphAudio` element Roku needs,
 and a made-up playback state would be wrong. `expo-file-system` maps its
 directories to Roku's file systems (`pkg:/` for the bundle, `cachefs:/` for the
-cache) and finds nothing there; Roku has no file bridge a JavaScript package can
-use. `expo/devtools` gives an unconnected client, `expo/internal/install-global`
+cache). Asynchronous reads and writes use the Roku file task.
+`expo/devtools` gives an unconnected client, `expo/internal/install-global`
 defines a lazy global, and two `expo-router/build/global-state` files exist so
 `@sentry/react-native` loads and skips route naming.
+
+The modern `File.downloadFileAsync` uses the native file task to stream HTTP or
+HTTPS directly into a cache or temporary file. A destination directory uses the
+filename from the URL. A successful response replaces an existing file only when
+`idempotent` is true. The transfer uses the file task's 30-second deadline.
+Progress callbacks and resumable download tasks are unavailable.
 
 `react-native-fs` uses the same Roku file task for reads and directory listings
 under `pkg:/`, `cachefs:/` and `tmp:/`. It writes, appends, copies, moves and
