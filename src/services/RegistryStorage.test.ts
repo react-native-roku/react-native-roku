@@ -202,6 +202,54 @@ describe("durable Roku device storage", () => {
       root.unmount();
     }
   });
+  it("delivers AsyncStorage batch callbacks and preserves the first storage failure", async () => {
+    const registry = new Registry();
+    const service = new RegistryStorage(registry);
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 800, height: 600 },
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: 20, width: () => 10 }),
+      },
+      services: {
+        storage: service,
+        randomUUID: () => "fixture-uuid",
+        randomBytes: (length) => new Uint8Array(length),
+      },
+    });
+    try {
+      await storage.multiSet([["connection", "original"]]);
+      const transportError = new Error("registry read failed");
+      vi.spyOn(service, "read").mockRejectedValueOnce(transportError);
+      const failedRead = vi.fn();
+      void storage.multiGet(["connection"], failedRead);
+      await vi.waitFor(() => expect(failedRead).toHaveBeenCalledExactlyOnceWith([transportError]));
+      const read = vi.fn();
+      await expect(storage.multiGet(["absent", "connection"], read)).resolves.toEqual([
+        ["absent", null],
+        ["connection", "original"],
+      ]);
+      expect(read).toHaveBeenCalledExactlyOnceWith(null, [
+        ["absent", null],
+        ["connection", "original"],
+      ]);
+      registry.outcomes.push(false, true);
+      const write = vi.fn().mockRejectedValue(new Error("batch observer rejected"));
+      const failedWrite = await storage
+        .multiSet([["connection", "rejected"]], write)
+        .catch((error) => error);
+      expect(failedWrite).toMatchObject({ code: "C21_STORAGE_FLUSH" });
+      expect(write).toHaveBeenCalledExactlyOnceWith([failedWrite]);
+      expect(await storage.getItem("connection")).toBe("original");
+      const removed = vi.fn();
+      await storage.multiRemove(["connection"], removed);
+      expect(removed).toHaveBeenCalledExactlyOnceWith(null);
+      expect(await storage.getItem("connection")).toBeNull();
+      expect(warnings.count("C21_STORAGE_CALLBACK")).toBe(1);
+    } finally {
+      root.unmount();
+    }
+  });
   it("matches standard UTF-8 encoding, round-trips Unicode, and rejects corrupt encodings", () => {
     const samples = ["", "ASCII", "Crème brûlée", "日本語", "👩🏽‍💻", "a\ud800b"];
     let seed = 123;

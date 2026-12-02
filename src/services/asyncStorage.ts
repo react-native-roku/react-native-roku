@@ -4,6 +4,10 @@ import { warnOnce } from "../host/degrade";
 const section = "preferences";
 type StorageCallback = (error?: Error | null) => void;
 type ReadCallback = (error?: Error | null, value?: string | null) => void;
+type KeyValuePair = [string, string | null];
+type BatchErrors = readonly (Error | null)[] | null;
+type BatchCallback = (errors?: BatchErrors) => void;
+type BatchReadCallback = (errors?: BatchErrors, values?: readonly KeyValuePair[]) => void;
 
 const warnStorageCallback = () =>
   warnOnce(
@@ -65,14 +69,30 @@ export const removeItem = (key: string, callback?: StorageCallback) =>
     () => nativeDeviceServices().storage.write(section, key, null),
     callback && ((error) => callback(error)),
   );
-export const multiGet = (keys: readonly string[]) =>
-  Promise.all(keys.map(async (key) => [key, await getItem(key)] as [string, string | null]));
-export async function multiSet(entries: readonly (readonly [string, string])[]) {
-  for (const [, value] of entries) requireStorageValue(value);
-  for (const [key, value] of entries) await setItem(key, value);
+export const multiGet = (keys: readonly string[], callback?: BatchReadCallback) =>
+  observeStorage(
+    () => Promise.all(keys.map(async (key): Promise<KeyValuePair> => [key, await getItem(key)])),
+    callback && ((error, values) => (error ? callback([error]) : callback(null, values))),
+  );
+export function multiSet(
+  entries: readonly (readonly [string, string])[],
+  callback?: BatchCallback,
+) {
+  return observeStorage(
+    async () => {
+      for (const [, value] of entries) requireStorageValue(value);
+      for (const [key, value] of entries) await setItem(key, value);
+    },
+    callback && ((error) => callback(error ? [error] : null)),
+  );
 }
-export async function multiRemove(keys: readonly string[]) {
-  for (const key of keys) await removeItem(key);
+export function multiRemove(keys: readonly string[], callback?: BatchCallback) {
+  return observeStorage(
+    async () => {
+      for (const key of keys) await removeItem(key);
+    },
+    callback && ((error) => callback(error ? [error] : null)),
+  );
 }
 export default Object.freeze({
   getItem,
