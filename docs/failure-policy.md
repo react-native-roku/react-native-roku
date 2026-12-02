@@ -103,7 +103,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-The table classifies 208 codes with 121 KEEP, 67 DEGRADE and 20 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 209 codes with 121 KEEP, 68 DEGRADE and 20 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -371,25 +371,26 @@ The table classifies 208 codes with 121 KEEP, 67 DEGRADE and 20 MIXED. Counts in
 
 ### Media
 
-| Code                    | Decision | Reason or fallback                                                                                                                                        |
-| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C30_VIDEO_DRM`         | KEEP     | DRM content that cannot be decrypted must not be reported as playing.                                                                                     |
-| `C30_VIDEO_FORMAT`      | KEEP     | Without a format Roku cannot choose a player, and guessing misleads.                                                                                      |
-| `C30_VIDEO_HEADER`      | KEEP     | An invalid media request header.                                                                                                                          |
-| `C30_VIDEO_POSITION`    | KEEP     | No position has been observed; none is invented.                                                                                                          |
-| `C30_VIDEO_RETIRED`     | KEEP     | Using a retired media session is a lifecycle error.                                                                                                       |
-| `C30_VIDEO_SEEK`        | KEEP     | A seek target that is not finite and nonnegative is an invalid argument.                                                                                  |
-| `C30_VIDEO_START`       | KEEP     | An invalid start position.                                                                                                                                |
-| `C30_VIDEO_UNSUPPORTED` | MIXED    | expo-video `startPictureInPicture` resolves and does nothing (DEGRADE); react-native-video `save` still rejects, because there is no file to give (KEEP). |
-| `C30_VIDEO_URI`         | KEEP     | A video file that is not packaged or not HTTP cannot play.                                                                                                |
-| `C31_AUDIO_FORMAT`      | KEEP     | Without a format Roku cannot choose a player.                                                                                                             |
-| `C31_AUDIO_HEADER`      | KEEP     | An invalid media request header.                                                                                                                          |
-| `C31_AUDIO_INTERVAL`    | KEEP     | An invalid notification interval is an invalid argument.                                                                                                  |
-| `C31_AUDIO_POSITION`    | KEEP     | No position has been observed; none is invented.                                                                                                          |
-| `C31_AUDIO_RETIRED`     | KEEP     | Using a retired audio session is a lifecycle error.                                                                                                       |
-| `C31_AUDIO_SEEK`        | KEEP     | A seek target that is not finite and nonnegative is an invalid argument.                                                                                  |
-| `C31_AUDIO_URI`         | KEEP     | Audio that is not HTTP or packaged cannot play.                                                                                                           |
-| `C31_DEVICE_FACTS`      | KEEP     | Device facts the bridge could not read; none are invented.                                                                                                |
+| Code                             | Decision | Reason or fallback                                                                                                                                        |
+| -------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C30_VIDEO_DRM`                  | KEEP     | DRM content that cannot be decrypted must not be reported as playing.                                                                                     |
+| `C30_VIDEO_FORMAT`               | KEEP     | Without a format Roku cannot choose a player, and guessing misleads.                                                                                      |
+| `C30_VIDEO_HEADER`               | KEEP     | An invalid media request header.                                                                                                                          |
+| `C30_VIDEO_POSITION`             | KEEP     | No position has been observed; none is invented.                                                                                                          |
+| `C30_VIDEO_RETIRED`              | KEEP     | Using a retired media session is a lifecycle error.                                                                                                       |
+| `C30_VIDEO_SEEK`                 | KEEP     | A seek target that is not finite and nonnegative is an invalid argument.                                                                                  |
+| `C30_VIDEO_START`                | KEEP     | An invalid start position.                                                                                                                                |
+| `C30_VIDEO_UNSUPPORTED`          | MIXED    | expo-video `startPictureInPicture` resolves and does nothing (DEGRADE); react-native-video `save` still rejects, because there is no file to give (KEEP). |
+| `C30_VIDEO_URI`                  | KEEP     | A video file that is not packaged or not HTTP cannot play.                                                                                                |
+| `C31_AUDIO_FORMAT`               | KEEP     | Without a format Roku cannot choose a player.                                                                                                             |
+| `C31_AUDIO_HEADER`               | KEEP     | An invalid media request header.                                                                                                                          |
+| `C31_AUDIO_INTERVAL`             | KEEP     | An invalid notification interval is an invalid argument.                                                                                                  |
+| `C31_AUDIO_POSITION`             | KEEP     | No position has been observed; none is invented.                                                                                                          |
+| `C31_AUDIO_RETIRED`              | KEEP     | Using a retired audio session is a lifecycle error.                                                                                                       |
+| `C31_AUDIO_SEEK`                 | KEEP     | A seek target that is not finite and nonnegative is an invalid argument.                                                                                  |
+| `C31_AUDIO_URI`                  | KEEP     | Audio that is not HTTP or packaged cannot play.                                                                                                           |
+| `C31_DEVICE_FACTS`               | KEEP     | Device facts the bridge could not read; none are invented.                                                                                                |
+| `C31_DEVICE_FACTS_TIMER_CLEANUP` | DEGRADE  | A retired deadline could not be cleared. The probe still settles with the actual device result.                                                           |
 
 ### Android and iOS only APIs
 

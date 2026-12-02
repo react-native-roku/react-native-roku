@@ -28,6 +28,18 @@ function notifyObserver<T>(listener: (value: T) => void, value: T): void {
   }
 }
 
+function clearProbeDeadline(timer: ReturnType<typeof setTimeout>): void {
+  try {
+    clearTimeout(timer);
+  } catch {
+    warnOnce(
+      "device-facts-timer-cleanup",
+      "C31_DEVICE_FACTS_TIMER_CLEANUP",
+      "Roku could not clear a retired device facts deadline. The probe result is preserved.",
+    );
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -87,7 +99,7 @@ export class SdkDeviceFacts {
     if (!this.current || packet.id !== this.current.id) return;
     const pending = this.current;
     this.current = undefined;
-    clearTimeout(pending.timer);
+    clearProbeDeadline(pending.timer);
     if (packet.error) pending.reject(new RokuHostError("C31_DEVICE_FACTS", packet.error));
     else pending.resolve(packet.facts);
   };
@@ -162,8 +174,8 @@ export class SdkDeviceFacts {
             const wire = payload === "{}" ? `{"id":${id}}` : `${payload.slice(0, -1)},"id":${id}}`;
             this.batch(() => tmTransaction.setProperty(this.node, "request", wire));
           } catch (error) {
-            clearTimeout(timer);
-            this.current = undefined;
+            if (this.current?.id === id) this.current = undefined;
+            clearProbeDeadline(timer);
             reject(error);
           }
         }),
@@ -191,10 +203,11 @@ export class SdkDeviceFacts {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.current) {
-      clearTimeout(this.current.timer);
-      this.current.reject(new RokuHostError("C31_DEVICE_FACTS", "Device facts bridge retired"));
-      this.current = undefined;
+    const pending = this.current;
+    this.current = undefined;
+    if (pending) {
+      clearProbeDeadline(pending.timer);
+      pending.reject(new RokuHostError("C31_DEVICE_FACTS", "Device facts bridge retired"));
     }
     for (const listeners of this.listeners.values()) listeners.clear();
     this.listeners.clear();

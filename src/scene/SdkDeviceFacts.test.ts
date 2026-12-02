@@ -174,6 +174,34 @@ it("rejects unserializable probes and sends an immutable request snapshot with i
 
 const warnings = developmentWarnings();
 
+it("keeps actual probe replies and retirement live when timer cancellation is refused", async () => {
+  vi.useFakeTimers();
+  const facts = new SdkDeviceFacts({} as DomNode, vi.fn(), vi.fn());
+  const first = facts.probe({}),
+    second = facts.probe({});
+  const settled = expect(second).rejects.toThrow("retired");
+  const clear = vi.spyOn(globalThis, "clearTimeout").mockImplementation(() => {
+    throw Error("Cannot clear native probe timer");
+  });
+  try {
+    await Promise.resolve();
+    const reply = bridge.fields.get("onReply") as (value: string) => void;
+    expect(() => reply(JSON.stringify({ id: 1, facts: { native: true } }))).not.toThrow();
+    await expect(first).resolves.toEqual({ native: true });
+    await Promise.resolve();
+    expect(bridge.requests.at(-1)?.id).toBe(2);
+    expect(() => facts.dispose()).not.toThrow();
+    await settled;
+    expect(bridge.fields.get("onReply")).toBeNull();
+    expect(bridge.fields.get("onEvent")).toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(warnings.count("C31_DEVICE_FACTS_TIMER_CLEANUP")).toBe(1);
+  } finally {
+    clear.mockRestore();
+    facts.dispose();
+  }
+});
+
 it("continues native observation delivery after subscriber throws and rejections", async () => {
   const routes = vi.fn(),
     pressure = vi.fn(),
