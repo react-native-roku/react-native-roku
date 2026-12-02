@@ -254,6 +254,48 @@ it("honors TouchableHighlight's long-press delay and consumes the subsequent rel
   }
 });
 
+it("keeps TouchableHighlight focus, underlay and Select live through observer faults", async () => {
+  const f = fixture(),
+    events: string[] = [];
+  const failed = new Error("underlay observer unavailable");
+  try {
+    await f.render(
+      h(
+        TouchableHighlight,
+        {
+          nativeID: "episode",
+          style: { width: 200, height: 50, backgroundColor: "#202020" },
+          underlayColor: "#4488ff",
+          onShowUnderlay: () => {
+            events.push("show");
+            throw failed;
+          },
+          onHideUnderlay: async () => {
+            events.push("hide");
+            throw failed;
+          },
+          onFocus: async () => {
+            events.push("focus");
+            throw failed;
+          },
+          onBlur: () => events.push("blur"),
+          onPress: () => events.push("press"),
+        },
+        h(Text, null, "Episode 1"),
+      ),
+    );
+    await f.focus("episode");
+    expect(f.background("episode")).toBe(rokuColor("#4488ff"));
+    f.select();
+    await f.focus("episode", false);
+    expect(f.background("episode")).toBe(rokuColor("#202020"));
+    expect(events).toEqual(["show", "focus", "press", "hide", "blur"]);
+    expect(warnings.count("C07_FOCUS_CALLBACK")).toBe(1);
+  } finally {
+    f.dispose();
+  }
+});
+
 it("keeps the TouchableHighlight underlay hidden without a press handler", async () => {
   const f = fixture(),
     show = vi.fn();

@@ -36,6 +36,14 @@ const warnFocusObserver = () =>
     "A focus callback failed. Subsequent focus and blur notifications can still run.",
   );
 
+export function observeNativeFocusCallback(callback: () => unknown): void {
+  try {
+    void Promise.resolve(callback()).catch(warnFocusObserver);
+  } catch {
+    warnFocusObserver();
+  }
+}
+
 export function dispatchNativeFocus(
   placements: ReadonlyMap<string, NativePlacement>,
   id: string,
@@ -88,11 +96,7 @@ export function dispatchNativeFocus(
       isDefaultPrevented: () => prevented,
       persist() {},
     };
-    try {
-      void Promise.resolve(handler(event)).catch(warnFocusObserver);
-    } catch {
-      warnFocusObserver();
-    }
+    observeNativeFocusCallback(() => handler(event));
   };
   for (const current of [...path].reverse())
     invoke(current, focused ? "onFocusCapture" : "onBlurCapture");
