@@ -190,6 +190,10 @@
       "types": "./dist/types/media/reactNativeVideo.d.ts",
       "default": "./src/media/reactNativeVideo.ts"
     },
+    "./sound": {
+      "types": "./dist/types/media/reactNativeSound.d.ts",
+      "default": "./src/media/reactNativeSound.ts"
+    },
     "./netinfo": {
       "types": "./dist/types/services/netInfo.d.ts",
       "default": "./src/services/netInfo.ts"

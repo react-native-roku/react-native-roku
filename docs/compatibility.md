@@ -1003,6 +1003,16 @@ merged source-time ranges from successful muxed `downloadedSegment` events.
 Gaps and other renditions stay unknown, and the ranges reset when the player
 stops, finishes, fails or the node retires.
 
+## Sound clips through react-native-sound
+
+`react-native-sound` resolves to `react-native-roku/sound`. One Sound owns
+one Roku audio resource. It reports readiness and completion from the decoder.
+It plays packaged PCM WAV, packaged audio and supported HTTP audio. Use a
+packaged path or HTTP URL. Play, pause, stop, loops, release, mute and stream
+seeking map to the available Roku controls. WAV effects restart at zero and
+provide no playback clock. System volume, channel count, stereo panning,
+variable speed and pitch are unavailable. Device playback is pending.
+
 ## Audio resource
 
 `SceneGraphAudio` from `/media` mounts a nonvisual Audio node, with an explicit
