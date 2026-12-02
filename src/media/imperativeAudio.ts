@@ -67,7 +67,16 @@ export class AudioResources {
   };
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
-    if (!enabled) for (const player of this.players) player.setPaused(true);
+    if (enabled) return;
+    let failure: { reason: unknown } | undefined;
+    for (const player of this.players) {
+      try {
+        player.setPaused(true);
+      } catch (reason) {
+        failure ??= { reason };
+      }
+    }
+    if (failure) throw failure.reason;
   }
   create(observe: (event: AudioObservation) => void, retire?: () => void) {
     if (this.retired) throw new RokuHostError("C31_AUDIO_RETIRED", "The audio host has retired");
