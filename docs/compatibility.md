@@ -680,6 +680,17 @@ from `set`; a flush that fails later is reported and the next write throws
 `C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
 An `encryptionKey` is accepted with one warning and `isEncrypted` stays `false`.
 
+## Keychain and encrypted storage
+
+`react-native-keychain` and `react-native-encrypted-storage` use Roku's device
+encryption and channel registry. Generic credentials, internet credentials and
+encrypted string entries have separate stores. Each update is serialized and
+settles when the registry confirms persistence. Keychain reports
+`RokuDeviceCrypto` as its storage type and rejects requests for mobile
+authentication, lock-screen protection, specific Android key types, shared
+web credentials or cloud synchronization. A host without device-encrypted
+storage rejects library credential operations. The registry capacity applies.
+
 ## Expo device, application and localization
 
 `expo-device`, `expo-application` and `expo-localization` read the same device

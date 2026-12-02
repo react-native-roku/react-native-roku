@@ -569,6 +569,16 @@
       "supported": "The Roku package entry reads catalog and purchase receipts from a guarded ChannelStore fake server.",
       "limitations": "Live purchases are unavailable."
     },
+    "react-native-encrypted-storage": {
+      "source": "src/services/libraryCredentials.ts",
+      "supported": "RNEncryptedStorage gets, sets, removes and clears strings in its own encrypted Roku registry document.",
+      "limitations": "Uses the channel's device-encrypted storage and its registry capacity. Requires a host that provides a credential store."
+    },
+    "react-native-keychain": {
+      "source": "src/services/libraryCredentials.ts",
+      "supported": "RNKeychainManager stores and retrieves generic and internet credentials in separate encrypted Roku registry documents.",
+      "limitations": "Mobile authentication requirements, shared web credentials, cloud sync and platform-specific keychain protections are unavailable."
+    },
     "react-native-purchases": {
       "source": "src/services/purchasesModule.ts",
       "supported": "RNPurchases maps the guarded ChannelStore test catalog and receipts to offerings and entitlements.",
