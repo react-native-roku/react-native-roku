@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import { Platform as RokuPlatform } from "../react-native/environment";
 
 /** The classes of Expo's native module system, in JavaScript (see `expoModulesCore.ts`). */
@@ -8,9 +9,42 @@ export interface EventSubscription {
   remove(): void;
 }
 
+type ListenerSets = Map<PropertyKey, Set<Listener>>;
+const listenersByEmitter = new WeakMap<object, ListenerSets>();
+
+function createListenerSets(emitter: object): ListenerSets {
+  const sets: ListenerSets = new Map();
+  listenersByEmitter.set(emitter, sets);
+  return sets;
+}
+
+function warnExpoObserver(): void {
+  warnOnce(
+    "expo-event-observer",
+    "C03_EXPO_EVENT_OBSERVER",
+    "An Expo native event listener failed. Other listeners still receive the event.",
+  );
+}
+
+/** A runtime-owned notification must give each subscribed listener a turn. */
+export function notifyExpoHostEvent<Events extends EventsMap, Name extends keyof Events>(
+  emitter: EventEmitter<Events>,
+  name: Name,
+  ...args: Parameters<Events[Name]>
+): void {
+  const listeners = listenersByEmitter.get(emitter)?.get(name);
+  for (const listener of [...(listeners ?? [])]) {
+    try {
+      void Promise.resolve(listener(...args)).catch(warnExpoObserver);
+    } catch {
+      warnExpoObserver();
+    }
+  }
+}
+
 /** Expo's event emitter, in JavaScript. */
 export class EventEmitter<Events extends EventsMap = Record<never, never>> {
-  readonly #listeners = new Map<keyof Events, Set<Listener>>();
+  readonly #listeners = createListenerSets(this);
   // Expo's native emitters call these when the first listener arrives and the last leaves.
   startObserving?(eventName: keyof Events): void;
   stopObserving?(eventName: keyof Events): void;

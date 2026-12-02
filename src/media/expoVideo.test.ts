@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { Text } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -23,6 +24,50 @@ function setup() {
   const node = (type: string) => [...scene.nodes.values()].find((item) => item.type === type);
   return { scene, root, settle, node };
 }
+
+const warnings = developmentWarnings();
+
+it("keeps Expo Video status, peers and frame observers live after listener faults", async () => {
+  const f = setup();
+  const player = createVideoPlayer("https://cdn.invalid/clip.mp4");
+  const status = vi.fn();
+  const playing = vi.fn();
+  const firstFrame = vi.fn();
+  player.addListener("statusChange", () => {
+    throw new Error("status observer threw");
+  });
+  player.addListener("statusChange", async () => {
+    throw new Error("status observer rejected");
+  });
+  player.addListener("statusChange", status);
+  player.addListener("playingChange", playing);
+  try {
+    f.root.render(
+      createElement(VideoView, {
+        player,
+        nativeControls: false,
+        onFirstFrameRender: async () => {
+          firstFrame();
+          throw new Error("frame observer rejected");
+        },
+      }),
+    );
+    await f.settle();
+    const video = f.node("video")!;
+    f.scene.emit(video, "state", "playing");
+    f.scene.emit(video, "positionInfo", { epoch: 0, video: 1 });
+    await tick();
+    expect(status).toHaveBeenCalledExactlyOnceWith({ status: "readyToPlay" });
+    expect(playing).toHaveBeenCalledExactlyOnceWith({ isPlaying: true, oldIsPlaying: false });
+    expect(firstFrame).toHaveBeenCalledTimes(1);
+    expect(player.playing).toBe(true);
+    expect(warnings.count("C03_EXPO_EVENT_OBSERVER")).toBe(1);
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+  } finally {
+    f.root.unmount();
+    player.release();
+  }
+});
 
 describe("expo-video on Roku", () => {
   it("plays a player's source in a VideoView and reports status, playing and time", async () => {
