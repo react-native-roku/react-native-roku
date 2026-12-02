@@ -91,6 +91,7 @@ export function createPermissionHook<
     const mounted = useRef<object | null>({});
     const [status, setStatus] = useState<Permission | null>(null);
     const opaqueOptions = useRef<Record<string, unknown> | undefined>(undefined);
+    const latestRequest = useRef<object | undefined>(undefined);
     const { get = true, request = false, ...rest } = options;
     const names = Object.keys(rest);
     const methodOptions = names.length ? (rest as unknown as Options) : undefined;
@@ -113,20 +114,27 @@ export function createPermissionHook<
         opaqueOptions.current = values;
       optionsKey = opaqueOptions.current;
     }
-    const getPermission = useCallback(async () => {
-      const mount = mounted.current;
-      const response = await methods.getMethod(methodOptions);
-      if (mount && mounted.current === mount) setStatus(response);
-      return response;
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [optionsKey]);
-    const requestPermission = useCallback(async () => {
-      const mount = mounted.current;
-      const response = await methods.requestMethod(methodOptions);
-      if (mount && mounted.current === mount) setStatus(response);
-      return response;
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [optionsKey]);
+    const beginPermission = useCallback(
+      (method: "getMethod" | "requestMethod") => {
+        const mount = mounted.current;
+        const issued = {};
+        latestRequest.current = issued;
+        const result = (async () => {
+          const response = await methods[method](methodOptions);
+          if (mount && mounted.current === mount && latestRequest.current === issued)
+            setStatus(response);
+          return response;
+        })();
+        return { issued, result };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      },
+      [optionsKey],
+    );
+    const getPermission = useCallback(() => beginPermission("getMethod").result, [beginPermission]);
+    const requestPermission = useCallback(
+      () => beginPermission("requestMethod").result,
+      [beginPermission],
+    );
     useEffect(() => {
       mounted.current ??= {};
       return () => {
@@ -135,16 +143,25 @@ export function createPermissionHook<
     }, []);
     useEffect(() => {
       const mount = mounted.current;
-      const pending = request ? requestPermission() : get ? getPermission() : undefined;
-      void pending?.catch(() => {
-        if (mount && mounted.current === mount)
+      const pending = request
+        ? beginPermission("requestMethod")
+        : get
+          ? beginPermission("getMethod")
+          : undefined;
+      if (!pending) return;
+      const { issued, result } = pending;
+      void result.catch(() => {
+        if (mount && mounted.current === mount && latestRequest.current === issued)
           warnOnce(
             "expo-permission-query",
             "C03_EXPO_PERMISSION",
             "An automatic permission check failed. The app can retry the permission operation.",
           );
       });
-    }, [get, request, requestPermission, getPermission]);
+      return () => {
+        if (latestRequest.current === issued) latestRequest.current = undefined;
+      };
+    }, [get, request, beginPermission]);
     return [status, requestPermission, getPermission];
   };
 }

@@ -463,6 +463,51 @@ describe("expo-modules-core and expo on Roku", () => {
     }
   });
 
+  it("keeps the newest permission after a query for retired options finishes", async () => {
+    const { root, core } = await load();
+    const denied = {
+      status: core.PermissionStatus.DENIED,
+      granted: false,
+      canAskAgain: true,
+      expires: "never" as const,
+    };
+    const granted = { ...denied, status: core.PermissionStatus.GRANTED, granted: true };
+    let resolveOlder!: (permission: typeof granted) => void;
+    const older = new Promise<typeof granted>((resolve) => {
+      resolveOlder = resolve;
+    });
+    type Options = { scope: "earlier" | "current" };
+    const getMethod = vi.fn(async (options?: Options) =>
+      options?.scope === "earlier" ? older : denied,
+    );
+    const usePermission = core.createPermissionHook({
+      getMethod,
+      requestMethod: async () => granted,
+    });
+    let permission!: ReturnType<typeof usePermission>;
+    function Screen(options: Options) {
+      permission = usePermission(options);
+      return null;
+    }
+    try {
+      root.render(createElement(Screen, { scope: "earlier" }));
+      await root.whenCommitted();
+      expect(getMethod).toHaveBeenCalledExactlyOnceWith({ scope: "earlier" });
+      root.render(createElement(Screen, { scope: "current" }));
+      await root.whenCommitted();
+      await vi.waitFor(() => expect(permission[0]).toEqual(denied));
+      resolveOlder(granted);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await root.whenCommitted();
+      expect(permission[0]).toEqual(denied);
+      expect(getMethod).toHaveBeenCalledTimes(2);
+      await expect(permission[1]()).resolves.toEqual(granted);
+      await vi.waitFor(() => expect(permission[0]).toEqual(granted));
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("keeps the current permission after StrictMode restarts the effect", async () => {
     const { root, core } = await load(true);
     const denied = {
