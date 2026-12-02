@@ -149,9 +149,14 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         snapToInterval,
         snapToOffsets,
       };
+      const snaps =
+        (typeof snapToInterval === "number" &&
+          Number.isFinite(snapToInterval) &&
+          snapToInterval > 0) ||
+        (Array.isArray(snapToOffsets) && snapToOffsets.some(Number.isFinite));
       return {
         horizontal: horizontalAxis,
-        inferred: !tvFocusScrollPlan,
+        inferred: tvFocusScrollPlan ? false : snaps ? "snap" : "visibility",
         plan: tvFocusScrollPlan ?? ((target) => focusScrollBounds(target, settings)),
         extents() {
           const frame = viewport.current,

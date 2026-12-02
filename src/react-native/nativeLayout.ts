@@ -17,7 +17,8 @@ export interface FocusScrollSource {
   readonly horizontal: boolean;
   /** An explicit app offset or the offsets that reveal this target. */
   readonly plan: (target: TVFocusScrollTarget) => number | ScrollBounds | undefined;
-  readonly inferred: boolean;
+  /** A snap declares an offset. Visibility bounds can narrow to one offset at an edge. */
+  readonly inferred: false | "visibility" | "snap";
   /** The visible and content extents along the axis, once measured. */
   readonly extents: () => { readonly viewport: number; readonly content: number } | undefined;
 }
