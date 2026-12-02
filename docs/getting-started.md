@@ -1102,7 +1102,9 @@ Escape and Backspace plus optional on-screen buttons, honoring open text entry),
 observation a device would send; a host fixture, never device evidence),
 `previewSceneSnapshot` (node, listener, video and focus counts without media
 addresses) and `injectPreviewVideoSample` (developer-chosen playing or paused
-samples, since a browser decodes no Roku video).
+samples, since a browser decodes no Roku video). `createPreviewDeviceServices` supplies the
+device services a preview needs: namespaced storage in `sessionStorage`, browser random
+values, the preview's text entry and explicit device facts (it probes nothing).
 
 Custom preview systems can use `createRokuProjectDevServer` from
 `react-native-roku/build/project` with `root`, optional `profile`, `port` and

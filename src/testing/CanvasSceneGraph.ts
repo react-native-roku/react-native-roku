@@ -9,6 +9,11 @@ export { createCanvasTextEntry, type CanvasTextEntryPort } from "./CanvasTextEnt
 export { createCanvasFontRegistry } from "./CanvasResources";
 export { observePreviewText } from "./PreviewTextObservations";
 export {
+  createPreviewDeviceServices,
+  type PreviewDeviceServicesOptions,
+  type PreviewStorageBackend,
+} from "./PreviewServices";
+export {
   bindPreviewRemote,
   injectPreviewVideoSample,
   observePreviewFocus,

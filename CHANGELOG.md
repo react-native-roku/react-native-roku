@@ -9,7 +9,8 @@
   startup fails), and the mounted application offers `select()` and a read-only `inputSnapshot()`.
   `bindIntlTimeZone(system)` from `/intl/en` follows the observed device time zone.
 - `/preview` exports `bindPreviewRemote`, `observePreviewFocus`, `previewSceneSnapshot` and
-  `injectPreviewVideoSample`, the remote, focus and status fixtures a custom browser preview needs.
+  `injectPreviewVideoSample` and `createPreviewDeviceServices`, the remote, focus, status and device-service
+  fixtures a custom browser preview needs.
 
 ### Changed
 
