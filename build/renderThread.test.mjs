@@ -21,6 +21,9 @@ test("rejects forbidden operations inserted in generated SceneGraph init", (t) =
     socket = CreateObject("roStreamSocket")
     port = CreateObject("roMessagePort")
     message = wait(0, port)
+    m.port = port
+    direct = m.port.WaitMessage(0)
+    m.port.GetMessage()
     registry = CreateObject("roRegistrySection", "test")
     alias = registry
     alias.Write("k", "v")
@@ -44,6 +47,7 @@ test("rejects forbidden operations inserted in generated SceneGraph init", (t) =
       'CreateObject("rourltransfer")',
       'CreateObject("rostreamsocket")',
       "wait()",
+      "message port waitmessage()",
       "registry write()",
       "registry flush()",
     ],
@@ -97,6 +101,36 @@ test("an inherited Task entry can own a helper until a render callback reaches i
   assert.deepEqual(
     renderThreadViolations(files).map(({ component }) => component),
     ["worker", "morework"],
+  );
+});
+
+test("allows method-form message waits only in a Task entry", () => {
+  const path = "components/Worker.brs";
+  const files = new Map([
+    [
+      "components/Worker.xml",
+      `<component name="Worker" extends="Task">
+         <script type="text/brightscript" uri="Worker.brs" />
+       </component>`,
+    ],
+    [
+      path,
+      `sub init()
+           m.top.functionName = "startWork"
+           unrelated = {}
+           unrelated.WaitMessage()
+         end sub
+         sub startWork()
+           port = CreateObject("roMessagePort")
+           message = port.WaitMessage(0)
+         end sub`,
+    ],
+  ]);
+  assert.deepEqual(renderThreadViolations(files), []);
+  files.set(path, files.get(path).replace('m.top.functionName = "startWork"', "startWork()"));
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ use }) => use),
+    ["message port waitmessage()"],
   );
 });
 

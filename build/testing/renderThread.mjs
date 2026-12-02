@@ -36,6 +36,7 @@ const blockingCalls = new Set([
   "matchfiles",
   "createdirectory",
 ]);
+const messagePortTypes = new Set(["romessageport"]);
 const registryTypes = new Set(["roregistry", "roregistrysection"]);
 const registryMutations = new Set(["write", "writemulti", "delete", "flush"]);
 const observers = new Set(["observefield", "observefieldscoped", "observefieldscopedex"]);
@@ -134,7 +135,7 @@ function reachable(entries, methods) {
   return visited;
 }
 
-function collectRegistryAliases(methods) {
+function collectAliases(methods, types) {
   const component = new Set();
   const locals = new Map(methods.map((method) => [method, new Set()]));
   let changed = true;
@@ -146,18 +147,15 @@ function collectRegistryAliases(methods) {
         const aliases = target.startsWith("m.") ? component : local;
         const source = reference(value);
         if (aliases.has(target)) continue;
-        if (
-          !registryTypes.has(constructorType(value)) &&
-          !component.has(source) &&
-          !local.has(source)
-        )
+        if (!types.has(constructorType(value)) && !component.has(source) && !local.has(source))
           continue;
         aliases.add(target);
         changed = true;
       }
     }
   }
-  return { component, locals };
+  return (method, { receiver, receiverType }) =>
+    types.has(receiverType) || component.has(receiver) || locals.get(method).has(receiver);
 }
 
 function componentViolations(component, methods, hierarchy, scriptPaths) {
@@ -181,24 +179,26 @@ function componentViolations(component, methods, hierarchy, scriptPaths) {
         byName,
       )
     : new Set();
-  const aliases = collectRegistryAliases(methods);
+  const isRegistry = collectAliases(methods, registryTypes);
+  const isMessagePort = collectAliases(methods, messagePortTypes);
   const errors = [];
   for (const method of methods) {
     if (task.has(method.name) && !render.has(method.name)) continue;
     errors.push(...method.issues);
-    for (const { name, node, receiver, receiverType } of method.calls) {
-      if (
-        registryMutations.has(name) &&
-        (registryTypes.has(receiverType) ||
-          aliases.component.has(receiver) ||
-          aliases.locals.get(method).has(receiver))
-      ) {
+    for (const call of method.calls) {
+      const { name, node } = call;
+      const use =
+        name === "waitmessage" && isMessagePort(method, call)
+          ? "message port waitmessage()"
+          : registryMutations.has(name) && isRegistry(method, call)
+            ? "registry " + name + "()"
+            : undefined;
+      if (use)
         errors.push({
           path: method.path,
           line: method.lineOffset + node.range.start.line + 1,
-          use: "registry " + name + "()",
+          use,
         });
-      }
     }
   }
   return errors.map((error) => ({ component, ...error }));
