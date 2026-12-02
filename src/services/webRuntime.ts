@@ -106,7 +106,20 @@ export class PortableAbortSignal {
     const signal = new PortableAbortSignal();
     const clock = globalThis.performance;
     const now = typeof clock?.now === "function" ? clock.now.bind(clock) : Date.now;
-    const started = now();
+    const sampleClock = (): number | undefined => {
+      try {
+        const value = now();
+        if (Number.isFinite(value)) return value;
+      } catch {
+        // The timer can still deliver the deadline using its scheduled intervals.
+      }
+      warnOnce(
+        "abort-timeout-clock",
+        "RNR_ABORT_TIMEOUT_CLOCK",
+        "Roku could not read the timeout clock. The abort deadline uses its scheduled intervals.",
+      );
+    };
+    let started = sampleClock();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const schedule = (remaining: number) => {
       const delay = Math.min(remaining, 2_147_483_647);
@@ -115,7 +128,12 @@ export class PortableAbortSignal {
           if (signal.aborted) return;
           timer = undefined;
           // A suspended JS turn can resume after more than one chunk elapsed.
-          const left = Math.min(remaining - delay, milliseconds - (now() - started));
+          let left = remaining - delay;
+          if (left > 0 && started !== undefined) {
+            const measured = sampleClock();
+            if (measured === undefined) started = undefined;
+            else left = Math.min(left, milliseconds - Math.max(0, measured - started));
+          }
           if (left > 0) schedule(Math.ceil(left));
           else signal.abort(new PortableDOMException("The operation timed out", "TimeoutError"));
         }, delay);

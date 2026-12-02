@@ -96,6 +96,37 @@ describe("application web API compatibility", () => {
       }
     },
   );
+  it.each(["initial", "rearm"] as const)(
+    "keeps the scheduled abort deadline when the performance clock fails at %s",
+    (phase) => {
+      const now = vi.fn(() => 0);
+      if (phase === "rearm") now.mockReturnValueOnce(0);
+      now.mockImplementationOnce(() => {
+        throw Error("performance clock unavailable");
+      });
+      vi.stubGlobal("performance", { now });
+      const scheduled: Array<() => void> = [];
+      const set = vi.spyOn(globalThis, "setTimeout").mockImplementation((callback) => {
+        scheduled.push(() => callback());
+        return {} as ReturnType<typeof setTimeout>;
+      });
+      try {
+        const nativeLimit = 2_147_483_647;
+        const signal = PortableAbortSignal.timeout(nativeLimit + 25);
+        expect(signal.aborted).toBe(false);
+        scheduled.shift()!();
+        expect(signal.aborted).toBe(false);
+        expect(set.mock.calls.map(([, delay]) => delay)).toEqual([nativeLimit, 25]);
+        scheduled.shift()!();
+        expect(signal.reason).toMatchObject({ name: "TimeoutError" });
+        expect(warnings.count("RNR_ABORT_TIMEOUT_CLOCK")).toBe(1);
+        expect(scheduled).toEqual([]);
+      } finally {
+        set.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
   it("does not dispatch when aborted while an existing Request body is being read", async () => {
     const controller = new PortableAbortController();
     let finish!: (body: string) => void;
