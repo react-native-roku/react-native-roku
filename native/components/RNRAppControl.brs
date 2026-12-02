@@ -87,6 +87,13 @@ sub openTextEntryDialog(request as object)
         publishTextEntryReply(request.id, invalid, false, 0)
         return
     end if
+    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
+    editor = invalid
+    if dialog <> invalid then editor = dialog.textEditBox
+    if editor = invalid
+        publishTextEntryReply(request.id, invalid, false, 0)
+        return
+    end if
     m.textEntryId = request.id
     m.textEntryResult = invalid
     m.textEntryClosing = false
@@ -96,20 +103,19 @@ sub openTextEntryDialog(request as object)
     m.textEntryObserveSelection = (request.observeSelection = true)
     m.textEntryText = request.text
     if request.revision <> invalid then m.textEntryRevision = request.revision
-    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
     dialog.id = "rnr-text-entry-" + FormatJson(request.id)
     dialog.title = request.title
     dialog.keyboardDomain = request.domain
     dialog.buttons = ["OK", "Cancel"]
-    dialog.textEditBox.secureMode = request.secure
-    dialog.textEditBox.maxTextLength = request.maxLength
+    editor.secureMode = request.secure
+    editor.maxTextLength = request.maxLength
     dialog.text = request.text
     dialog.observeFieldScoped("buttonSelected", "onTextEntryButton")
     dialog.observeFieldScoped("wasClosed", "onTextEntryClosed")
     if m.textEntryObserveChanges then dialog.observeFieldScoped("text", "onTextEntryText")
     if m.textEntryObserveSelection
-        dialog.textEditBox.observeFieldScoped("cursorPosition", "onTextEntryCaret")
-        dialog.textEditBox.observeFieldScoped("text", "onTextEntryCaret")
+        editor.observeFieldScoped("cursorPosition", "onTextEntryCaret")
+        editor.observeFieldScoped("text", "onTextEntryCaret")
     end if
     m.textEntryDialog = dialog
     scene.dialog = dialog

@@ -442,6 +442,15 @@ test("the Scene answers the exit signal and owners of native tasks watch it", (t
   }
 });
 
+test("a missing native keyboard returns an unconfirmed close before opening a session", (t) => {
+  const source = generatedChannel(t).get("components/RNRAppControl.brs");
+  const open = source.split("sub openTextEntryDialog(request as object)")[1].split("end sub")[0];
+  assert.match(
+    open,
+    /dialog = CreateObject\("roSGNode", "StandardKeyboardDialog"\)\s+editor = invalid\s+if dialog <> invalid then editor = dialog\.textEditBox\s+if editor = invalid\s+publishTextEntryReply\(request\.id, invalid, false, 0\)\s+return\s+end if\s+m\.textEntryId = request\.id/,
+  );
+});
+
 test("a dispose request never starts a task, and a closing channel never restarts one", (t) => {
   const files = generatedChannel(t);
   const raster = files.get("components/RNRTextRaster.brs");
