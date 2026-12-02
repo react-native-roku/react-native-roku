@@ -232,7 +232,10 @@ export function Group(props: DrawProps) {
 
 /** Unsupported drawing components keep their public export and warn once. */
 function node(name: string) {
-  const component = (_props: DrawProps) => {
+  const component = (_props: {
+    readonly children?: ReactNode;
+    readonly [prop: string]: unknown;
+  }) => {
     warn();
     return null;
   };
