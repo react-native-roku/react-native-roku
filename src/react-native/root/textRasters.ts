@@ -259,6 +259,7 @@ export function acquireMask(
     (lease) => {
       if (!pass.accept(entry, lease)) return;
       native.maskUri = lease.image.uri;
+      entry.props.layout?.onMaskBitmap?.(lease.image.width, lease.image.height);
       // A nested mask is placed in the outermost mask's space (see fieldWalk).
       native.maskSize = nested
         ? [rect.width * nested.scaleX, rect.height * nested.scaleY]

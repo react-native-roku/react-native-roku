@@ -380,10 +380,15 @@ export function SurfaceClip({
     dimensions = useRef(new Map<number, { width: boolean; height: boolean }>());
   const masks = host.graphics?.cornerMasks;
   const composed = host.graphics?.composedMasks;
-  const composedDimensions = useRef({ width: false, height: false });
+  const composedDimensions = useRef({ width: 0, height: 0 });
+  const maskSize = useRef<{ width: number; height: number } | undefined>(undefined);
+  const revealed = useRef(false);
   const maskFailed = ready === "unclipped";
   const complete = maskFailed || ready === 15;
-  const [load, setLoad] = useState<"first" | "clear" | "retry">("first");
+  const [attempt, setAttempt] = useState<{ phase: "first" | "clear" | "retry" }>({
+    phase: "first",
+  });
+  const load = attempt.phase;
   // MaskGroup has no loadStatus. Its two positive dimensions acknowledge the bitmap.
   // Clearing and recommitting the address retries that decode without remounting children.
   useEffect(() => {
@@ -395,13 +400,16 @@ export function SurfaceClip({
         if (!active) return;
         if (load === "clear") {
           dimensions.current.clear();
-          composedDimensions.current = { width: false, height: false };
+          composedDimensions.current = { width: 0, height: 0 };
           setReady(0);
-          setLoad("retry");
+          setAttempt({ phase: "retry" });
           return;
         }
         timer = setTimeout(() => {
-          if (load === "first") setLoad("clear");
+          // Native acknowledgement can precede the React commit that retires this timer.
+          const drawn = composedDimensions.current;
+          if (composed && drawn.width > 0 && drawn.height > 0) return;
+          if (load === "first") setAttempt({ phase: "clear" });
           else {
             warnRasterFallback("mask");
             setReady("unclipped");
@@ -414,13 +422,16 @@ export function SurfaceClip({
       active = false;
       clearTimeout(timer);
     };
-  }, [host, composed, masks, complete, load]);
+  }, [host, composed, masks, complete, attempt]);
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
       if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
-      composedDimensions.current[axis] = true;
-      if (composedDimensions.current.width && composedDimensions.current.height)
+      composedDimensions.current[axis] = Number(value);
+      const dimensions = composedDimensions.current;
+      if (dimensions.width > 0 && dimensions.height > 0) {
+        revealed.current = true;
         setReady((previous) => (previous === "unclipped" ? previous : 15));
+      }
     };
     return createElement(
       "maskGroup",
@@ -430,6 +441,19 @@ export function SurfaceClip({
           paintWrapper: true,
           radiusStyle: style,
           composedMask: !maskFailed && load !== "clear",
+          onMaskBitmap: (width, height) => {
+            const previous = maskSize.current;
+            if (previous?.width === width && previous.height === height) return;
+            maskSize.current = { width, height };
+            if (previous) {
+              // Firmware can notify only the axis that changed. A previously
+              // revealed control stays usable while the new bitmap is pending.
+              if (previous.width !== width) composedDimensions.current.width = 0;
+              if (previous.height !== height) composedDimensions.current.height = 0;
+              setReady(0);
+              setAttempt({ phase: "first" });
+            }
+          },
           onRasterFailure: () => setReady("unclipped"),
         },
         events: {
@@ -443,7 +467,7 @@ export function SurfaceClip({
           layout: {
             decoration: "background",
             paintWrapper: true,
-            maskReadiness: maskFailed || ready === 15,
+            maskReadiness: revealed.current || maskFailed || ready === 15,
           },
         },
         children,

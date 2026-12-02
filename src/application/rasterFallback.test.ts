@@ -511,3 +511,73 @@ it("gives a replacement mixed heading its own display deadline after the first b
     vi.useRealTimers();
   }
 });
+
+it.each([true, false])(
+  "keeps revealed children usable through a resized mask (new width observed %s)",
+  async (ready) => {
+    vi.useFakeTimers();
+    let resize!: (width: number) => void;
+    const press = vi.fn();
+    function Card() {
+      const [width, setWidth] = useState(220);
+      resize = setWidth;
+      return createElement(
+        View,
+        { style: { width, height: 70, borderRadius: 10, overflow: "hidden" } },
+        createElement(
+          Pressable,
+          { nativeID: "masked", onPress: press },
+          createElement(Text, {}, "Continue"),
+        ),
+      );
+    }
+    const acquirePixels = vi.fn(async (request: { width: number }) => ({
+      image: { uri: "fixture:/mask-" + request.width, width: request.width, height: 70, inset: 0 },
+      release: vi.fn(),
+    }));
+    const f = mount(createElement(Card), { acquire: vi.fn(), acquirePixels, dispose() {} });
+    const mask = () => f.nodes().find((n) => n.type === "maskGroup")!;
+    const visibleNode = () => f.nodes().find((n) => n.fields.id === "masked");
+    try {
+      await vi.waitFor(() => expect(mask()?.fields.maskUri).toBe("fixture:/mask-220"));
+      f.scene.emit(mask(), "maskBitmapWidth", 220);
+      f.scene.emit(mask(), "maskBitmapHeight", 70);
+      await vi.waitFor(() => expect(mask().children[0].fields.visible).toBe(true));
+      const owner = visibleNode();
+      resize(300);
+      await vi.waitFor(() => expect(mask().fields.maskUri).toBe("fixture:/mask-300"));
+      expect(mask().children[0].fields.visible).toBe(true);
+      await f.app.whenCommitted();
+      const submissions = () =>
+        f.scene.operations.filter(
+          (op) =>
+            op.node === mask().id && op.field === "maskUri" && op.value === "fixture:/mask-300",
+        );
+      if (ready) {
+        f.scene.emit(mask(), "maskBitmapWidth", 300);
+        await f.app.whenCommitted();
+        await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs * 2 + 10);
+        expect(submissions()).toHaveLength(1);
+        expect(mask().fields.maskUri).toBe("fixture:/mask-300");
+        expect(warnings.all()).toEqual([]);
+      } else {
+        await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs + 10);
+        await vi.waitFor(() => expect(submissions()).toHaveLength(2));
+        expect(mask().children[0].fields.visible).toBe(true);
+        await f.app.whenCommitted();
+        await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs + 10);
+        await vi.waitFor(() => expect(mask().fields.maskUri).toBeFalsy());
+        expect(warnings.all()).toEqual([expect.stringContaining("C03_ROUNDED_CLIP")]);
+      }
+      expect(visibleNode()).toBe(owner);
+      f.app.input.observeFocus("masked", true);
+      f.app.remote({ key: "select", phase: "down" });
+      f.app.remote({ key: "select", phase: "up" });
+      expect(press).toHaveBeenCalledOnce();
+      expect(f.nodes().find((n) => n.fields.id === "roku-error-reload")).toBeUndefined();
+    } finally {
+      await f.app.dispose();
+      vi.useRealTimers();
+    }
+  },
+);
