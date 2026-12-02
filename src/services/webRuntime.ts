@@ -44,7 +44,7 @@ export class PortableAbortSignal {
     options?: boolean | AddEventListenerOptions,
   ) {
     if (type === "abort" && listener && !this.listeners.has(listener))
-      this.listeners.set(listener, typeof options === "object" && options.once === true);
+      this.listeners.set(listener, typeof options === "object" && options?.once === true);
   }
   removeEventListener(type: string, listener: AbortListener | null) {
     if (type === "abort" && listener) this.listeners.delete(listener);

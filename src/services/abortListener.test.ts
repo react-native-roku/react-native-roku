@@ -26,3 +26,18 @@ it("still cancels a pending fetch when abort callbacks throw or reject", async (
   expect(cancelled).toHaveBeenCalledOnce();
   expect(warnings.count("RNR_ABORT_LISTENER")).toBe(1);
 });
+
+it("uses the default listener options when null is supplied", () => {
+  const native = new AbortController();
+  const portable = new PortableAbortController();
+  const expected = vi.fn();
+  const observed = vi.fn();
+  native.signal.addEventListener("abort", expected, null as never);
+  portable.signal.addEventListener("abort", observed, null as never);
+  native.abort();
+  portable.abort();
+  expect(expected).toHaveBeenCalledOnce();
+  expect(observed).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ type: "abort", target: portable.signal }),
+  );
+});
