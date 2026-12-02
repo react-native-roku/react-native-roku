@@ -520,6 +520,10 @@
       "tests": ["src/react-native/maskedView.test.ts"],
       "scope": "A full-view packaged PNG stretches to the measured mask rectangle and gates drawing until the bitmap dimensions are observed. Other mask elements or hardware without OpenGL retain the children."
     },
+    "react-native-encrypted-storage-contract": {
+      "tests": ["src/services/libraryCredentials.test.ts"],
+      "scope": "String writes, reads, removal and clear use the private encrypted namespace. The Promise and legacy callback entry points return only after the same operation settles."
+    },
     "react-native-pager-view-subset": {
       "tests": ["src/react-native/pagerView.test.ts"],
       "scope": "Draws the current page only; initialPage, setPage and setPageWithoutAnimation change it at once and report onPageSelected; no touch paging, scroll offsets or overdrag."
@@ -7955,6 +7959,22 @@
         },
         "WebBrowserResultType": {
           "members": ["CANCEL", "DISMISS", "LOCKED", "OPENED"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        }
+      }
+    },
+    "react-native-encrypted-storage": {
+      "adapter": "react-native-roku/encrypted-storage",
+      "source": "src/services/reactNativeEncryptedStorage.ts",
+      "version": "4.0.3",
+      "limitations": "Uses the channel's device-encrypted storage and its registry capacity. Requires a host that provides a credential store.",
+      "contracts": ["react-native-encrypted-storage-contract"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": ["clear", "getItem", "removeItem", "setItem"],
           "props": [],
           "openProps": false,
           "status": "supported"

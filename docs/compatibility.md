@@ -680,6 +680,10 @@ storage. Mixpanel's native autocapture features are unavailable.
 `DatadogProvider` when its mobile telemetry services are absent. The provider
 emits one development warning and leaves initialization callbacks uncalled.
 
+`react-native-encrypted-storage` uses its own encrypted channel registry
+document for get, set, remove and clear. The original package import supports
+both Promises and its legacy callback overloads.
+
 ## React Native's private imports
 
 Libraries import a few files under `react-native/Libraries/` that React Native does
