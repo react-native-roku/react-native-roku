@@ -148,6 +148,45 @@ it("rejects a native error reply at once and runs the next probe", async () => {
 
 const warnings = developmentWarnings();
 
+it("forwards only well-formed native system, memory and route observations", () => {
+  const system = vi.fn(),
+    memory = vi.fn(),
+    routes = vi.fn(),
+    pressure = vi.fn();
+  const facts = new SdkDeviceFacts({} as DomNode, system, memory);
+  facts.addListener("onAudioRouteChanged", routes);
+  facts.addListener("onResourcePressure", pressure);
+  const event = bridge.fields.get("onEvent") as (value: string) => void;
+  const publish = (payload: object) => event(JSON.stringify(payload));
+  try {
+    publish({ type: "system", snapshot: ["active"] });
+    publish({ type: "system", snapshot: { appState: "bogus", network: { connected: "no" } } });
+    publish({ type: "memory", level: { general: "critical" } });
+    publish({ type: "capabilities", routeEpoch: -1 });
+    expect(system).not.toHaveBeenCalled();
+    expect(memory).not.toHaveBeenCalled();
+    expect(pressure).not.toHaveBeenCalled();
+    expect(routes).not.toHaveBeenCalled();
+
+    publish({
+      type: "system",
+      snapshot: { screenReader: false, network: { connected: true, connectionType: "Wired" } },
+    });
+    publish({ type: "memory", level: "low" });
+    publish({ type: "capabilities", routeEpoch: 4 });
+    expect(system).toHaveBeenCalledExactlyOnceWith({
+      screenReader: false,
+      network: { connected: true, connectionType: "Wired" },
+    });
+    expect(memory).toHaveBeenCalledExactlyOnceWith("warning");
+    expect(pressure).toHaveBeenCalledExactlyOnceWith({ level: "warning" });
+    expect(routes).toHaveBeenCalledExactlyOnceWith({ audioRouteEpoch: 4 });
+    expect(warnings.count("C31_DEVICE_FACTS")).toBe(1);
+  } finally {
+    facts.dispose();
+  }
+});
+
 it("ignores malformed native packets without losing the live probe or observer", async () => {
   vi.useFakeTimers();
   const onSystem = vi.fn();

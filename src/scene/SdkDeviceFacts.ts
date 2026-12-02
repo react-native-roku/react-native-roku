@@ -13,6 +13,32 @@ const warnInvalidPacket = () =>
     "Ignored a malformed native device facts packet.",
   );
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isSystemSnapshot(value: unknown): value is Partial<SystemSnapshot> {
+  if (!isRecord(value)) return false;
+  const { appState, colorScheme, appFocused, reduceMotion, screenReader, timeZone, network } =
+    value;
+  if (
+    appState != null &&
+    appState !== "active" &&
+    appState !== "inactive" &&
+    appState !== "background"
+  )
+    return false;
+  if (colorScheme != null && colorScheme !== "light" && colorScheme !== "dark") return false;
+  for (const preference of [appFocused, reduceMotion, screenReader])
+    if (preference !== undefined && typeof preference !== "boolean") return false;
+  if (timeZone !== undefined && typeof timeZone !== "string") return false;
+  if (network === undefined) return true;
+  if (!isRecord(network) || typeof network.connected !== "boolean") return false;
+  if (network.connectionType !== undefined && typeof network.connectionType !== "string")
+    return false;
+  return network.internet === undefined || typeof network.internet === "boolean";
+}
+
 /** Bounded raw DeviceInfo RPC. Codec policy lives in shared playback code. */
 export class SdkDeviceFacts {
   private sequence = 0;
@@ -43,18 +69,19 @@ export class SdkDeviceFacts {
   };
   private readonly event = (value: unknown) => {
     if (this.disposed) return;
-    const packet = nativeJsonRecord<{
-      type?: string;
-      snapshot?: Partial<SystemSnapshot>;
-      routeEpoch?: number;
-      level?: string;
-    }>(value, warnInvalidPacket);
+    const packet = nativeJsonRecord<Record<string, unknown>>(value, warnInvalidPacket);
     if (!packet) return;
-    if (packet.type === "system" && packet.snapshot) this.onSystem(packet.snapshot);
-    else if (packet.type === "capabilities")
+    if (packet.type === "system") {
+      if (!isSystemSnapshot(packet.snapshot)) return warnInvalidPacket();
+      this.onSystem(packet.snapshot);
+    } else if (packet.type === "capabilities") {
+      const { routeEpoch } = packet;
+      if (typeof routeEpoch !== "number" || !Number.isSafeInteger(routeEpoch) || routeEpoch < 0)
+        return warnInvalidPacket();
       for (const listener of this.listeners.get("onAudioRouteChanged") ?? [])
-        listener({ audioRouteEpoch: packet.routeEpoch });
-    else if (packet.type === "memory") {
+        listener({ audioRouteEpoch: routeEpoch });
+    } else if (packet.type === "memory") {
+      if (typeof packet.level !== "string" || !packet.level.trim()) return warnInvalidPacket();
       const level = packet.level === "low" ? "warning" : packet.level;
       this.onMemory(level);
       for (const listener of this.listeners.get("onResourcePressure") ?? []) listener({ level });
