@@ -2,7 +2,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
 import { animationClock, type AnimationClock } from "./clock";
 import { decayStep, springStep } from "./physics";
-import { warnOnce } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 
 export type Animatable = number | string;
 export interface SpringAnimation {
@@ -259,6 +259,7 @@ export function makeMutable<T>(
         index = 0,
         cycle = 0,
         start = clock.now(),
+        cycleStart = start,
         frame: unknown,
         canceled = false;
       if (!plan.length) {
@@ -303,14 +304,24 @@ export function makeMutable<T>(
               } else {
                 publish(initialValue as T);
               }
+              if (canceled) return;
               plan = steps(next, current as Animatable);
               index = 0;
+              if (start === cycleStart) {
+                degraded(
+                  "C06_ANIMATION_LOOP",
+                  "An immediate animation repeat advances one cycle per frame.",
+                );
+                start = cycleStart = now;
+                frame = clock.request(tick);
+                return;
+              }
+              cycleStart = start;
             }
-            if (++transitions > 10_000)
-              throw new RokuHostError(
-                "C06_ANIMATION_LOOP",
-                "Zero-duration infinite animation cannot make progress",
-              );
+            if (++transitions >= 10_000 && index < plan.length) {
+              frame = clock.request(tick);
+              return;
+            }
           }
           if (index === plan.length) {
             canceled = true;

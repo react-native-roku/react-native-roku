@@ -218,6 +218,40 @@ describe("SceneGraph JS animation execution", () => {
     cancelAnimation(value);
     expect(clock.callbacks.size).toBe(0);
   });
+  it("yields immediate repeats to one frame at a time and keeps cancellation available", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    const reached = vi.fn();
+    const completed = vi.fn();
+    value.value = withRepeat(withTiming(1, { duration: 0 }, reached), -1, false, completed);
+    expect(reached).toHaveBeenCalledExactlyOnceWith(true, 1);
+    expect(clock.callbacks.size).toBe(1);
+    clock.advance(16);
+    expect(reached.mock.calls).toEqual([
+      [true, 1],
+      [true, 1],
+    ]);
+    expect(clock.callbacks.size).toBe(1);
+    value.cancel();
+    expect(reached.mock.calls.at(-1)).toEqual([false, 0]);
+    expect(completed).toHaveBeenCalledExactlyOnceWith(false);
+    expect(clock.callbacks.size).toBe(0);
+    expect(warnings.count("C06_ANIMATION_LOOP")).toBe(1);
+  });
+
+  it("finishes a finite sequence whose immediate stages exceed one frame's work budget", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    value.value = withSequence(
+      ...Array.from({ length: 10001 }, (_, i) => withTiming(i + 1, { duration: 0 })),
+    );
+    expect(value.value).toBe(10000);
+    expect(clock.callbacks.size).toBe(1);
+    clock.advance(16);
+    expect(value.value).toBe(10001);
+    expect(clock.callbacks.size).toBe(0);
+  });
+
   it("repeats a spring in reverse and finishes at the original value", () => {
     const clock = new Clock();
     const value = makeMutable(0, clock);
