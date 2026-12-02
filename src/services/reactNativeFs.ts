@@ -1,7 +1,7 @@
 import { degraded } from "../host/degrade";
 import { nativeDeviceServices } from "../react-native/environment";
 import { decodeBase64, encodeBase64 } from "./base64";
-import { filePath, type FileDetails, type FileRequest } from "./deviceFiles";
+import { filePath, tryFileRange, type FileDetails, type FileRequest } from "./deviceFiles";
 import { UnavailabilityError } from "./expoModuleClasses";
 import { legacyFiles } from "./expoFileAccess";
 import { sha1 } from "./sha1";
@@ -9,6 +9,14 @@ import { sha256 } from "./sha256";
 import { toHex } from "./utf8";
 
 const unavailable = (operation: string) => new UnavailabilityError("react-native-fs", operation);
+const digestLengths = new Map([
+  ["md5", 32],
+  ["sha1", 40],
+  ["sha224", 56],
+  ["sha256", 64],
+  ["sha384", 96],
+  ["sha512", 128],
+]);
 
 async function request(packet: FileRequest) {
   const files = nativeDeviceServices().files;
@@ -83,14 +91,10 @@ export const reactNativeFsModule = Object.freeze({
       position < 0
     )
       throw new TypeError("File offsets and lengths must be nonnegative integers");
-    const files = nativeDeviceServices().files;
-    // Roku's ReadFile range overload accepts signed 32-bit offsets and lengths.
-    if (files?.readRange && position <= 0x7fffffff && length <= 0x7fffffff) {
-      const result = await files.readRange(filePath(uri), position, length);
-      if (typeof result !== "string") throw new Error("The file service returned invalid bytes");
-      return result;
-    }
-    return encodeBase64(decodeBase64(await readFile(uri)).subarray(position, position + length));
+    const range = await tryFileRange(nativeDeviceServices().files, uri, position, length);
+    return (
+      range ?? encodeBase64(decodeBase64(await readFile(uri)).subarray(position, position + length))
+    );
   },
   async exists(uri: string) {
     return (await info(uri)).exists;
@@ -128,6 +132,19 @@ export const reactNativeFsModule = Object.freeze({
     await request({ op: "move", uri: filePath(from, true), to: filePath(to, true) });
   },
   async hash(uri: string, algorithm: string) {
+    const expectedLength = digestLengths.get(algorithm);
+    if (expectedLength === undefined) throw unavailable(`a ${algorithm} file hash`);
+    const files = nativeDeviceServices().files;
+    if (files?.hash) {
+      const result = await files.hash(filePath(uri), algorithm);
+      if (
+        typeof result !== "string" ||
+        result.length !== expectedLength ||
+        !/^[0-9a-f]+$/i.test(result)
+      )
+        throw new Error("The file service returned an invalid digest");
+      return result.toLowerCase();
+    }
     if (algorithm !== "sha1" && algorithm !== "sha256")
       throw unavailable(`a ${algorithm} file hash`);
     const bytes = decodeBase64(await readFile(uri));
