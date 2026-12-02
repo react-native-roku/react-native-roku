@@ -731,6 +731,40 @@ test("the DeviceFacts Task can answer queries when optional firmware event regis
   );
 });
 
+test("the generated device facts bridge starts a task only with working observers", (t) => {
+  const source = generatedChannel(t).get("components/RNRDeviceFacts.brs");
+  const startup = source.split("sub startTask(command as string)")[1].split("end sub")[0];
+  const refusal = startup.split("if not observeDeviceFactsTask(m.task)")[1];
+  assert.ok(refusal, "DeviceFacts checks observer admission before issuing RUN");
+  assert.match(
+    refusal,
+    /failedTask = m\.task\s+m\.task = invalid\s+request = m\.lastRequestId\s+m\.lastRequestId = invalid\s+releaseDeviceFactsObservers\(failedTask\)/,
+  );
+  assert.match(
+    refusal,
+    /if request <> invalid\s+m\.top\.reply = FormatJson\(\{ id: request, error: "Device facts task observers are unavailable" \}\)/,
+  );
+  assert.match(
+    refusal,
+    /end if\s+return\s+end if\s+m\.task\.command = command\s+m\.task\.control = "RUN"/,
+  );
+  const observe = source.split("function observeDeviceFactsTask")[1].split("end function")[0];
+  for (const [field, callback] of [
+    ["reply", "onReply"],
+    ["event", "onEvent"],
+    ["state", "onTaskState"],
+  ]) {
+    assert.ok(
+      observe.includes(`if not task.observeField("${field}", "${callback}") then return false`),
+    );
+  }
+  assert.match(observe, /catch failure\s+return false\s+end try\s+return true/);
+  assert.match(
+    source,
+    /for each field in \["reply", "event", "state"\]\s+try\s+task\.unobserveField\(field\)\s+catch failure[^]*?end try\s+end for/,
+  );
+});
+
 test("the focus router keeps the table logic to lookups, setFocus and field writes, and sends every key on", (t) => {
   const files = generatedChannel(t);
   const router = files.get("components/RNRFocusRouter.brs");

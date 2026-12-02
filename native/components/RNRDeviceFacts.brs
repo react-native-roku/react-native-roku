@@ -42,11 +42,43 @@ sub startTask(command as string)
         m.lastRequestId = invalid
         return
     end if
-    m.task.observeField("reply", "onReply")
-    m.task.observeField("event", "onEvent")
-    m.task.observeField("state", "onTaskState")
+    if not observeDeviceFactsTask(m.task)
+        failedTask = m.task
+        m.task = invalid
+        request = m.lastRequestId
+        m.lastRequestId = invalid
+        releaseDeviceFactsObservers(failedTask)
+        if request <> invalid
+            m.top.reply = FormatJson({ id: request, error: "Device facts task observers are unavailable" })
+        else if m.warnedObservers <> true
+            m.warnedObservers = true
+            print "react-native-roku: device facts task observers are unavailable"
+        end if
+        return
+    end if
     m.task.command = command
     m.task.control = "RUN"
+end sub
+
+function observeDeviceFactsTask(task as object) as boolean
+    try
+        if not task.observeField("reply", "onReply") then return false
+        if not task.observeField("event", "onEvent") then return false
+        if not task.observeField("state", "onTaskState") then return false
+    catch failure
+        return false
+    end try
+    return true
+end function
+
+sub releaseDeviceFactsObservers(task as object)
+    for each field in ["reply", "event", "state"]
+        try
+            task.unobserveField(field)
+        catch failure
+            ' Continue cleanup of the retired task's other observers.
+        end try
+    end for
 end sub
 
 sub onReply(event as object)
@@ -67,10 +99,9 @@ sub onTaskState(event as object)
     if not isCurrentTask(event) then return
     state = m.task.state
     if state <> "stop" and state <> "done" then return
-    m.task.unobserveField("reply")
-    m.task.unobserveField("event")
-    m.task.unobserveField("state")
+    task = m.task
     m.task = invalid
+    releaseDeviceFactsObservers(task)
     if m.disposing = true then return
     if m.lastRequestId <> invalid then m.top.reply = FormatJson({ id: m.lastRequestId, error: "Device facts task stopped" })
     m.lastRequestId = invalid
