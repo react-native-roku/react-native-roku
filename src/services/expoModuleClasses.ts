@@ -26,6 +26,23 @@ function warnExpoObserver(): void {
   );
 }
 
+const warnExpoObservation = () =>
+  warnOnce(
+    "expo-native-event-observation",
+    "C03_EXPO_EVENT_OBSERVER",
+    "Expo could not update native event observation. JavaScript subscriptions still work.",
+  );
+
+function updateExpoObservation(work: () => unknown): void {
+  try {
+    const result = work();
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnExpoObservation);
+  } catch {
+    warnExpoObservation();
+  }
+}
+
 /** A runtime-owned notification must give each subscribed listener a turn. */
 export function notifyExpoHostEvent<Events extends EventsMap, Name extends keyof Events>(
   emitter: EventEmitter<Events>,
@@ -51,8 +68,9 @@ export class EventEmitter<Events extends EventsMap = Record<never, never>> {
   addListener<Name extends keyof Events>(name: Name, listener: Events[Name]): EventSubscription {
     let set = this.#listeners.get(name);
     if (!set) this.#listeners.set(name, (set = new Set()));
-    if (!set.size) this.startObserving?.(name);
+    const first = !set.size;
     set.add(listener);
+    if (first) updateExpoObservation(() => this.startObserving?.(name));
     return { remove: () => this.removeListener(name, listener) };
   }
   removeListener<Name extends keyof Events>(name: Name, listener: Events[Name]): void {
@@ -60,11 +78,11 @@ export class EventEmitter<Events extends EventsMap = Record<never, never>> {
     if (!set?.delete(listener)) return;
     if (!set.size) {
       this.#listeners.delete(name);
-      this.stopObserving?.(name);
+      updateExpoObservation(() => this.stopObserving?.(name));
     }
   }
   removeAllListeners(name: keyof Events): void {
-    if (this.#listeners.delete(name)) this.stopObserving?.(name);
+    if (this.#listeners.delete(name)) updateExpoObservation(() => this.stopObserving?.(name));
   }
   emit<Name extends keyof Events>(name: Name, ...args: Parameters<Events[Name]>): void {
     for (const listener of [...(this.#listeners.get(name) ?? [])]) listener(...args);

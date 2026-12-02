@@ -121,6 +121,48 @@ describe("expo-modules-core and expo on Roku", () => {
     root.unmount();
   });
 
+  it.each(["start", "single-stop", "bulk-stop"] as const)(
+    "keeps Expo JavaScript events live through a %s observation failure",
+    async (phase) => {
+      const { root, core } = await load();
+      (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const emitter = new core.EventEmitter<{ tick: (value: number) => void }>();
+      let refusing = true;
+      const start = vi.fn(() => {
+        if (refusing && phase === "start") throw Error("native observation refused");
+      });
+      const stop = vi.fn(() => {
+        if (refusing && phase !== "start") return Promise.reject(Error("native stop rejected"));
+      });
+      emitter.startObserving = start;
+      emitter.stopObserving = stop;
+      const listener = vi.fn();
+      try {
+        const subscription = emitter.addListener("tick", listener);
+        emitter.emit("tick", 1);
+        if (phase === "bulk-stop") emitter.removeAllListeners("tick");
+        else subscription.remove();
+        emitter.emit("tick", 2);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(listener).toHaveBeenCalledExactlyOnceWith(1);
+        expect(start).toHaveBeenCalledExactlyOnceWith("tick");
+        expect(stop).toHaveBeenCalledExactlyOnceWith("tick");
+        expect(warn.mock.calls.filter(([code]) => code === "C03_EXPO_EVENT_OBSERVER")).toHaveLength(
+          1,
+        );
+        refusing = false;
+        const replacement = emitter.addListener("tick", listener);
+        emitter.emit("tick", 3);
+        expect(listener).toHaveBeenLastCalledWith(3);
+        replacement.remove();
+        expect(emitter.listenerCount("tick")).toBe(0);
+      } finally {
+        root.unmount();
+      }
+    },
+  );
+
   it("returns nothing for a module the app expects to be absent, and a stub for one it requires", async () => {
     const { root, core } = await load();
     expect(core.requireOptionalNativeModule("ExpoAppleAuthentication")).toBeNull();
