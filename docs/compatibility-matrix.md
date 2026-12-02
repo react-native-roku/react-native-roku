@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 55
+- [Libraries](#libraries): 56
 
 ## React Native exports
 
@@ -1063,6 +1063,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Tests: [deviceInfo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/deviceInfo.test.ts)
 - Partial APIs (27): `default`, `getApplicationName`, `getBrand`, `getBuildId`, `getBuildIdSync`, `getBuildNumber`, `getBundleId`, `getDeviceId`, `getDeviceName`, `getDeviceNameSync`, `getDeviceType`, `getDeviceTypeSync`, `getInstanceId`, `getInstanceIdSync`, `getManufacturer`, `getManufacturerSync`, `getModel`, `getReadableVersion`, `getSystemName`, `getSystemVersion`, `getUniqueId`, `getUniqueIdSync`, `getVersion`, `isEmulator`, `isEmulatorSync`, `isTablet`, `syncUniqueId`
 - Unsupported APIs (103): `getAndroidId`, `getAndroidIdSync`, `getApiLevel`, `getApiLevelSync`, `getBaseOs`, `getBaseOsSync`, `getBatteryLevel`, `getBatteryLevelSync`, `getBootloader`, `getBootloaderSync`, `getCarrier`, `getCarrierSync`, `getCodename`, `getCodenameSync`, `getDevice`, `getDeviceSync`, `getDisplay`, `getDisplaySync`, `getFingerprint`, `getFingerprintSync`, `getFirstInstallTime`, `getFirstInstallTimeSync`, `getFontScale`, `getFreeDiskStorage`, `getFreeDiskStorageSync`, `getHardware`, `getHardwareSync`, `getHost`, `getHostSync`, `getIncremental`, `getIncrementalSync`, `getInstallerPackageName`, `getInstallerPackageNameSync`, `getIpAddress`, `getIpAddressSync`, `getLastUpdateTime`, `getLastUpdateTimeSync`, `getMacAddress`, `getMacAddressSync`, `getMaxMemory`, `getMaxMemorySync`, `getPowerState`, `getPowerStateSync`, `getPreviewSdkInt`, `getPreviewSdkIntSync`, `getProduct`, `getProductSync`, `getRadioVersion`, `getRadioVersionSync`, `getSecurityPatch`, `getSecurityPatchSync`, `getSerialNumber`, `getSerialNumberSync`, `getSupportedAbis`, `getSupportedAbisSync`, `getSystemAvailableFeatures`, `getSystemAvailableFeaturesSync`, `getTags`, `getTagsSync`, `getTotalDiskCapacity`, and 43 more. Using one throws an error that says what to use on Roku.
+
+### `react-native-encrypted-storage` 4.0.3
+
+- Status: **works** (1 supported)
+- On a Roku: pending; host tests only.
+- Uses the channel's device-encrypted storage and its registry capacity. Requires a host that provides a credential store.
+- Tests: [libraryCredentials.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/libraryCredentials.test.ts)
+- Supported APIs (1): `default`
 
 ### `react-native-fast-image` 10.11.0
 

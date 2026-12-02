@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
 import { TurboModuleRegistry } from "../react-native/nativeModules";
 import { RegistryStorage } from "./RegistryStorage";
+import EncryptedStorage from "./reactNativeEncryptedStorage";
 import type { encryptedStorageModule, keychainModule } from "./libraryCredentials";
 
 const releases: (() => void)[] = [];
@@ -114,4 +115,27 @@ describe("third-party secure storage", () => {
     await encrypted.removeItem("session");
     expect(await encrypted.getItem("session")).toBeNull();
   });
+});
+
+it("keeps the public encrypted-storage promise and legacy callback contracts", async () => {
+  const { registry } = fixture();
+  const written = vi.fn();
+  expect(EncryptedStorage.setItem("session", "one", written)).toBeUndefined();
+  await expect.poll(() => written.mock.lastCall).toEqual([undefined]);
+  await expect(EncryptedStorage.getItem("session")).resolves.toBe("one");
+
+  const observed = vi.fn();
+  expect(EncryptedStorage.getItem("session", observed)).toBeUndefined();
+  await expect.poll(() => observed.mock.lastCall).toEqual(["one"]);
+
+  registry.flush.mockResolvedValueOnce(false);
+  const failure = vi.fn();
+  expect(EncryptedStorage.setItem("session", "two", failure)).toBeUndefined();
+  await expect.poll(() => failure.mock.lastCall?.[0]?.message).toContain("C21_STORAGE_FLUSH");
+  await expect(EncryptedStorage.getItem("session")).resolves.toBe("one");
+  await EncryptedStorage.removeItem("session");
+  await expect(EncryptedStorage.getItem("session")).resolves.toBeNull();
+  await EncryptedStorage.setItem("final", "three");
+  await EncryptedStorage.clear();
+  await expect(EncryptedStorage.getItem("final")).resolves.toBeNull();
 });

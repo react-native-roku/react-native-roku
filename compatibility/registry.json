@@ -496,6 +496,10 @@
       "tests": ["src/interop/noRokuEquivalent.test.ts"],
       "scope": "open rejects with User did not share (or resolves dismissed with failOnCancel false); shareSingle and isPackageInstalled answer not shared and not installed; sheet components draw nothing."
     },
+    "react-native-encrypted-storage-contract": {
+      "tests": ["src/services/libraryCredentials.test.ts"],
+      "scope": "String writes, reads, removal and clear use the private encrypted namespace. The Promise and legacy callback entry points return only after the same operation settles."
+    },
     "react-native-pager-view-subset": {
       "tests": ["src/react-native/pagerView.test.ts"],
       "scope": "Draws the current page only; initialPage, setPage and setPageWithoutAnimation change it at once and report onPageSelected; no touch paging, scroll offsets or overdrag."
@@ -7714,6 +7718,22 @@
         },
         "WebBrowserResultType": {
           "members": ["CANCEL", "DISMISS", "LOCKED", "OPENED"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        }
+      }
+    },
+    "react-native-encrypted-storage": {
+      "adapter": "react-native-roku/encrypted-storage",
+      "source": "src/services/reactNativeEncryptedStorage.ts",
+      "version": "4.0.3",
+      "limitations": "Uses the channel's device-encrypted storage and its registry capacity. Requires a host that provides a credential store.",
+      "contracts": ["react-native-encrypted-storage-contract"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": ["clear", "getItem", "removeItem", "setItem"],
           "props": [],
           "openProps": false,
           "status": "supported"

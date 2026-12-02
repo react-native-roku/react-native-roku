@@ -178,6 +178,10 @@
       "types": "./dist/types/services/asyncStorage.d.ts",
       "default": "./src/services/asyncStorage.ts"
     },
+    "./encrypted-storage": {
+      "types": "./dist/types/services/reactNativeEncryptedStorage.d.ts",
+      "default": "./src/services/reactNativeEncryptedStorage.ts"
+    },
     "./secure-store": {
       "types": "./dist/types/services/secureStore.d.ts",
       "default": "./src/services/secureStore.ts"

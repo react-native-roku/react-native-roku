@@ -632,6 +632,10 @@ use. `expo/devtools` gives an unconnected client, `expo/internal/install-global`
 defines a lazy global, and two `expo-router/build/global-state` files exist so
 `@sentry/react-native` loads and skips route naming.
 
+`react-native-encrypted-storage` uses its own encrypted channel registry
+document for get, set, remove and clear. The original package import supports
+both Promises and its legacy callback overloads.
+
 ## React Native's private imports
 
 Libraries import a few files under `react-native/Libraries/` that React Native does
