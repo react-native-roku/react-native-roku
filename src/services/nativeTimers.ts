@@ -1,3 +1,5 @@
+import { warnOnce } from "../host/degrade";
+
 /** JS turn scheduling only; these callbacks never acknowledge native presentation. */
 const normalizedDisposers = new WeakSet<Function>();
 const intervals = new Map<number, { timer?: ReturnType<typeof setTimeout> }>();
@@ -102,5 +104,29 @@ export function installNativeAnimationFrames(): void {
         16,
       ) as unknown as number;
     globalThis.cancelAnimationFrame = (handle) => clearTimeout(handle);
+  }
+  if (typeof globalThis.requestIdleCallback !== "function") {
+    globalThis.requestIdleCallback = (callback, options) => {
+      if (typeof callback !== "function")
+        throw new TypeError("An idle callback requires a function");
+      warnOnce(
+        "idle-callback",
+        "RNR_IDLE_CALLBACK",
+        "Roku runs idle callbacks on a timer with a short JavaScript budget.",
+      );
+      const requestedAt = performance.now();
+      const timeout = options?.timeout;
+      return setTimeout(() => {
+        const startedAt = performance.now();
+        const didTimeout = timeout !== undefined && startedAt - requestedAt >= timeout;
+        callback({
+          didTimeout,
+          timeRemaining: () => (didTimeout ? 0 : Math.max(0, 4 - (performance.now() - startedAt))),
+        });
+      }, 0) as unknown as number;
+    };
+    globalThis.cancelIdleCallback = (handle) => {
+      if (handle != null) clearTimeout(handle);
+    };
   }
 }

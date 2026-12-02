@@ -1,9 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { installNativeAnimationFrames } from "./nativeTimers";
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+const warnings = developmentWarnings();
 
 it("settles every promise and rejects iterator failures when Hermes lacks allSettled", async () => {
   const descriptor = Object.getOwnPropertyDescriptor(Promise, "allSettled")!;
@@ -86,4 +88,41 @@ it("supplies setImmediate and clearImmediate, as React Native does, and clears a
   vi.runAllTimers();
   expect(order).toEqual(["x", "y"]);
   expect(() => setImmediate(undefined as never)).toThrow("callback");
+});
+
+it("runs fallback idle work on a later turn, with a bounded budget and cancellation", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("requestIdleCallback", undefined);
+  vi.stubGlobal("cancelIdleCallback", undefined);
+  installNativeAnimationFrames();
+  const ordinary = vi.fn();
+  const expired = vi.fn();
+  const cancelled = vi.fn();
+  requestIdleCallback(ordinary, { timeout: 100 });
+  requestIdleCallback(expired, { timeout: 0 });
+  cancelIdleCallback(requestIdleCallback(cancelled));
+  expect(ordinary).not.toHaveBeenCalled();
+  vi.runAllTimers();
+  const normalDeadline = ordinary.mock.calls[0][0] as IdleDeadline;
+  expect(normalDeadline.didTimeout).toBe(false);
+  expect(normalDeadline.timeRemaining()).toBeGreaterThan(0);
+  expect(normalDeadline.timeRemaining()).toBeLessThanOrEqual(4);
+  vi.advanceTimersByTime(5);
+  expect(normalDeadline.timeRemaining()).toBe(0);
+  const expiredDeadline = expired.mock.calls[0][0] as IdleDeadline;
+  expect(expiredDeadline.didTimeout).toBe(true);
+  expect(expiredDeadline.timeRemaining()).toBe(0);
+  expect(cancelled).not.toHaveBeenCalled();
+  expect(warnings.count("RNR_IDLE_CALLBACK")).toBe(1);
+});
+
+it("preserves the host's own idle callback pair", () => {
+  const request = vi.fn();
+  const cancel = vi.fn();
+  vi.stubGlobal("requestIdleCallback", request);
+  vi.stubGlobal("cancelIdleCallback", cancel);
+  installNativeAnimationFrames();
+  expect(globalThis.requestIdleCallback).toBe(request);
+  expect(globalThis.cancelIdleCallback).toBe(cancel);
+  expect(warnings.count("RNR_IDLE_CALLBACK")).toBe(0);
 });
