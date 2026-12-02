@@ -14,8 +14,11 @@ sub runSecureTextSocket()
         end if
         if observing
             request = parseSocketCommand(m.top.command)
-            socket = openTextSocket(request, port)
-            if socket <> invalid then handleSocketEvents(socket, request, port)
+            socket = configureTextSocket(request, port)
+            if socket <> invalid
+                socket.Open()
+                handleSocketEvents(socket, request, port)
+            end if
         end if
     catch failure
         print "react-native-roku: secure text socket failed"
@@ -59,7 +62,7 @@ function parseSocketCommand(value as Dynamic) as Dynamic
     return command
 end function
 
-function openTextSocket(request as Dynamic, port as Object) as Dynamic
+function configureTextSocket(request as Dynamic, port as Object) as Dynamic
     if type(request) <> "roAssociativeArray" then return invalid
     if request.type <> "open" or not isSocketString(request.url) or not isSocketString(request.protocol) then return invalid
     if left(request.url, 6) <> "wss://" or len(request.url) > 2048 then return invalid
@@ -72,7 +75,6 @@ function openTextSocket(request as Dynamic, port as Object) as Dynamic
     if not socket.SetCertificatesFile("common:/certs/ca-bundle.crt") then return invalid
     if not socket.EnablePeerVerification(true) or not socket.EnableHostVerification(true) then return invalid
     if not socket.SetProtocols(request.protocol) or not socket.SetUrl(request.url) then return invalid
-    socket.Open()
     return socket
 end function
 
