@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RegistryStorage, type RegistryPort, type RegistrySectionPort } from "./RegistryStorage";
 import { decodeUtf8, encodeUtf8, fromHex, toHex } from "./utf8";
 import { createNativeRoot } from "../react-native/createNativeRoot";
@@ -6,6 +6,9 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import * as secure from "./secureStore";
 import storage from "./asyncStorage";
 import { getRandomBytes, randomUUID } from "./crypto";
+import { developmentWarnings } from "../host/degrade.fixture";
+
+const warnings = developmentWarnings();
 class Registry implements RegistryPort {
   buffered = new Map<string, string>();
   durable = new Map<string, string>();
@@ -159,6 +162,42 @@ describe("durable Roku device storage", () => {
       expect(registry.flushes).toBe(1);
       await storage.removeItem("connection");
       expect(await storage.getItem("connection")).toBeNull();
+    } finally {
+      root.unmount();
+    }
+  });
+  it("delivers AsyncStorage single-operation callbacks and preserves durable outcomes", async () => {
+    const registry = new Registry();
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 800, height: 600 },
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: 20, width: () => 10 }),
+      },
+      services: {
+        storage: new RegistryStorage(registry),
+        randomUUID: () => "fixture-uuid",
+        randomBytes: (length) => new Uint8Array(length),
+      },
+    });
+    try {
+      await storage.setItem("connection", "original");
+      registry.outcomes.push(false, true);
+      const write = vi.fn().mockRejectedValue(new Error("write observer rejected"));
+      // Exercise the callback-only entry point with no consumer of the promise.
+      void storage.setItem("connection", "rejected", write);
+      await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+      expect(write.mock.calls[0][0]).toMatchObject({ code: "C21_STORAGE_FLUSH" });
+      const read = vi.fn().mockImplementation(() => {
+        throw new Error("read observer threw");
+      });
+      await expect(storage.getItem("connection", read)).resolves.toBe("original");
+      expect(read).toHaveBeenCalledExactlyOnceWith(undefined, "original");
+      const removed = vi.fn();
+      await storage.removeItem("connection", removed);
+      expect(removed).toHaveBeenCalledExactlyOnceWith(undefined);
+      expect(await storage.getItem("connection")).toBeNull();
+      expect(warnings.count("C21_STORAGE_CALLBACK")).toBe(1);
     } finally {
       root.unmount();
     }
