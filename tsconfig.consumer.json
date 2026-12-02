@@ -35,6 +35,7 @@
       "react-native-svg/css": ["./dist/types/vector/svgCss.d.ts"],
       "react-native-nitro-modules": ["./dist/types/interop/nitroModules.d.ts"],
       "react-native-share": ["./dist/types/interop/share.d.ts"],
+      "@react-native-community/slider": ["./dist/types/react-native/slider.d.ts"],
       "react-native-pager-view": ["./dist/types/react-native/pagerView.d.ts"],
       "expo-web-browser": ["./dist/types/services/expoWebBrowser.d.ts"],
       "@shopify/flash-list": ["./dist/types/react-native/shopifyFlashList.d.ts"],
