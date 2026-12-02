@@ -887,9 +887,11 @@ mounted. Move between pages from a key press handler or a tab bar.
 development warning. `PermissionsAndroid.check` resolves `false` and `request`
 resolves `"denied"`, with one warning. `codegenNativeComponent` and
 `codegenNativeCommands` are exported (a component that draws its children, and
-commands that do nothing). `react-native-keyboard-controller` builds without an
-adapter and its views draw their children, but the keyboard events never fire:
-the Roku keyboard is a dialog the system owns.
+commands that do nothing). `react-native-keyboard-controller` provides
+`KeyboardProvider`, `KeyboardAvoidingView` and `KeyboardAwareScrollView`.
+The aware scroll view uses regular scrolling and preserves its children and
+ref. The system text-entry dialog leaves the application's viewport unchanged.
+Phone keyboard animations, hooks and native controller commands are unavailable.
 
 ## React Native Firebase
 

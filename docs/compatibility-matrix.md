@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 55
+- [Libraries](#libraries): 56
 
 ## React Native exports
 
@@ -1123,6 +1123,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Supported APIs (11): `ActiveInputState`, `CastState`, `MediaHlsSegmentFormat`, `MediaHlsVideoSegmentFormat`, `MediaPlayerIdleReason`, `MediaPlayerState`, `MediaQueueType`, `MediaRepeatMode`, `MediaStreamType`, `PlayServicesState`, `StandbyState`
 - Partial APIs (15): `CastChannel`, `CastContext`, `CastSession`, `DiscoveryManager`, `RemoteMediaClient`, `SessionManager`, `default`, `useCastChannel`, `useCastDevice`, `useCastSession`, `useCastState`, `useDevices`, `useMediaStatus`, `useRemoteMediaClient`, `useStreamPosition`
 - Unsupported APIs (1): `CastButton`. Using one throws an error that says what to use on Roku.
+
+### `react-native-keyboard-controller` 1.24.0
+
+- Status: **works, with limits** (3 partial)
+- On a Roku: pending; host tests only.
+- The system text-entry dialog keeps the application viewport unchanged. This adapter covers the provider, avoiding view and aware scroll view. Phone keyboard inset animation, keyboard hooks and native controller commands are unavailable.
+- Tests: [keyboardController.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/keyboardController.test.ts)
+- Partial APIs (3): `KeyboardAvoidingView`, `KeyboardAwareScrollView`, `KeyboardProvider`
 
 ### `react-native-keyevent` 0.3.2
 
