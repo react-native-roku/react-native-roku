@@ -103,7 +103,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-Totals: 119 KEEP, 63 DEGRADE and 20 MIXED, 202 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 207 codes with 122 KEEP, 64 DEGRADE and 21 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -127,7 +127,7 @@ Totals: 119 KEEP, 63 DEGRADE and 20 MIXED, 202 codes. Counts include a few codes
 | `C03_LAYOUT_VALUE`     | KEEP     | Layout values Yoga rejects (`auto` where it is not allowed, non-finite sizes, unimplemented values). `src/layout/flexLayout.ts` is being changed by another agent; revisit after that merges. |
 | `C03_GAP`              | DEGRADE  | A negative `gap`, `rowGap` or `columnGap` is treated as 0, as Yoga does.                                                                                                                      |
 | `C03_TEXT_CHILDREN`    | KEEP     | Measured text that also owns layout children has two owners for its size; a programmer error in the renderer's own tree.                                                                      |
-| `C03_SAFE_AREA`        | KEEP     | Negative or non-numeric insets are invalid arguments.                                                                                                                                         |
+| `C03_SAFE_AREA`        | MIXED    | Negative or non-numeric insets are invalid (KEEP). Relative padding on an inset edge uses available point padding with the actual inset (DEGRADE).                                            |
 | `C03_TRANSFORM`        | DEGRADE  | An operation Roku cannot draw (`rotateX`, `skew`, `matrix`, `perspective`, non-finite numbers), a malformed entry or a string transform is skipped; the other operations still apply.         |
 | `C03_TRANSFORM_ORIGIN` | DEGRADE  | A depth is ignored; an unreadable coordinate or wrong coordinate count uses the center.                                                                                                       |
 | `C03_TRANSFORM_SHEAR`  | DEGRADE  | A skewing result is drawn with its rotation and scale and without the skew.                                                                                                                   |

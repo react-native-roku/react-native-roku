@@ -13,7 +13,7 @@ import { View } from "./primitives";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { warnOnce } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 
 interface Insets {
   readonly top: number;
@@ -68,13 +68,17 @@ export const SafeAreaView = forwardRef<
   for (const edge of edges ?? ["top", "right", "bottom", "left"]) {
     if (!insets[edge]) continue;
     const name = `padding${edge[0].toUpperCase()}${edge.slice(1)}`;
-    const current =
-      style[name] ??
-      style[edge === "top" || edge === "bottom" ? "paddingVertical" : "paddingHorizontal"] ??
-      style.padding ??
-      0;
-    if (typeof current !== "number")
-      throw new RokuHostError("C03_SAFE_AREA", "Nonzero insets require numeric padding");
+    const axis =
+      style[edge === "top" || edge === "bottom" ? "paddingVertical" : "paddingHorizontal"];
+    let current = style[name] ?? axis ?? style.padding ?? 0;
+    if (typeof current !== "number") {
+      degraded(
+        "C03_SAFE_AREA",
+        "A safe-area edge uses point padding and its inset because relative padding cannot be added.",
+        "safe-area-relative-padding",
+      );
+      current = [axis, style.padding].find((value) => typeof value === "number") ?? 0;
+    }
     padding[name] = current + insets[edge];
   }
   return createElement(View, { ...viewProps, ref, style: [style, padding] }, children);
