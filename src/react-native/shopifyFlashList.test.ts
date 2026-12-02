@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Text, View } from "./primitives";
@@ -32,6 +33,43 @@ function mount() {
       .filter((value): value is string => typeof value === "string" && value.startsWith("Row "));
   return { root, input, settle, rows };
 }
+
+const warnings = developmentWarnings();
+
+it("keeps load and subsequent FlashList commits live after lifecycle callback failures", async () => {
+  const app = mount();
+  const loads: number[] = [];
+  let commits = 0;
+  const render = (row: number) =>
+    app.root.render(
+      createElement(FlashList<number>, {
+        data: [row],
+        renderItem: ({ item }) => createElement(Text, {}, `Row ${item}`),
+        onCommitLayoutEffect: () => {
+          commits++;
+          if (commits === 1) throw new Error("commit observer threw");
+        },
+        onLoad: async ({ elapsedTimeInMs }) => {
+          loads.push(elapsedTimeInMs);
+          throw new Error("load observer rejected");
+        },
+      }),
+    );
+  try {
+    render(1);
+    await app.settle();
+    expect(app.rows()).toContain("Row 1");
+    render(2);
+    await app.settle();
+    expect(app.rows()).toContain("Row 2");
+    expect(commits).toBeGreaterThan(1);
+    expect(loads).toHaveLength(1);
+    expect(warnings.count("C03_FLASH_LIST_CALLBACK")).toBe(1);
+  } finally {
+    app.root.unmount();
+    app.input.dispose();
+  }
+});
 
 it("draws a FlashList through FlatList's window, with FlashList's renderItem and ref", async () => {
   const app = mount();

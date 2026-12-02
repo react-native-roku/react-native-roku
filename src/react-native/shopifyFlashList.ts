@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type RefAttributes,
 } from "react";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { FlatList, type FlatListHandle, type FlatListProps } from "./flatList";
 
 /**
@@ -86,6 +86,25 @@ export interface FlashListRef<TItem> {
   getNativeScrollRef(): unknown;
 }
 
+const warnFlashListCallback = () =>
+  warnOnce(
+    "flash-list-lifecycle",
+    "C03_FLASH_LIST_CALLBACK",
+    "A FlashList callback failed. The list can continue to mount and update.",
+  );
+
+function notifyFlashList<Args extends unknown[]>(
+  callback: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
+  if (!callback) return;
+  try {
+    void Promise.resolve(callback(...args)).catch(warnFlashListCallback);
+  } catch {
+    warnFlashListCallback();
+  }
+}
+
 function FlashListInner<TItem>(
   props: FlashListProps<TItem>,
   ref: React.ForwardedRef<FlashListRef<TItem>>,
@@ -120,10 +139,10 @@ function FlashListInner<TItem>(
   const started = useRef(Date.now());
   const loaded = useRef(false);
   useEffect(() => {
-    onCommitLayoutEffect?.();
+    notifyFlashList(onCommitLayoutEffect);
     if (!loaded.current && items.length > 0) {
       loaded.current = true;
-      onLoad?.({ elapsedTimeInMs: Date.now() - started.current });
+      notifyFlashList(onLoad, { elapsedTimeInMs: Date.now() - started.current });
     }
   });
   // FlatList cannot scroll to a row it has not measured; FlashList can. Jump
