@@ -33,6 +33,7 @@ const adapters = Object.freeze({
   "react-native/Libraries/Utilities/PolyfillFunctions": "PolyfillFunctions.ts",
   "react-native/package.json": "reactNativePackage.ts",
   "react-native/Libraries/Components/TextInput/TextInputState": "TextInputState.ts",
+  "react-native/Libraries/Components/TV/TVEventHandler": "TVEventHandler.ts",
 });
 
 export const privateImportAdapters = adapters;

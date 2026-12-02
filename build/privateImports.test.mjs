@@ -4,6 +4,7 @@ import test from "node:test";
 import { build } from "esbuild";
 import { packageRoot } from "./index.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
+import { withRoku } from "./metro.cjs";
 import { privateImportAdapters, resolvePrivateImport } from "./privateImports.mjs";
 
 test("every private import adapter points at a file, and other imports have none", () => {
@@ -83,4 +84,34 @@ test("libraries that read React Native's other internals build against Roku's ve
       inputs.some((path) => path.endsWith("privateImports/" + file)),
       file,
     );
+});
+
+test("the old tvOS TVEventHandler path uses the canonical remote event source", async () => {
+  const name = "react-native/Libraries/Components/TV/TVEventHandler";
+  const result = await build({
+    stdin: {
+      contents: `import { TVEventHandler } from "react-native";
+        const privateHandler = require(${JSON.stringify(name)}).default;
+        export const same = privateHandler === TVEventHandler;
+        export const addListener = typeof privateHandler.addListener;`,
+      resolveDir: packageRoot,
+    },
+    write: false,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    plugins: [rokuPlugin({ root: packageRoot })],
+    logLevel: "silent",
+  });
+  const output = result.outputFiles[0].text;
+  const actual = await import(
+    "data:text/javascript;base64," + Buffer.from(output).toString("base64")
+  );
+  assert.equal(actual.same, true);
+  assert.equal(actual.addListener, "function");
+  const metro = withRoku({ projectRoot: packageRoot }).resolver.resolveRequest;
+  assert.equal(
+    metro({ originModulePath: packageRoot + "/entry.ts" }, name, "roku").filePath,
+    resolvePrivateImport(name),
+  );
 });
