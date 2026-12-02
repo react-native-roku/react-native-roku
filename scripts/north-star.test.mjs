@@ -32,7 +32,11 @@ test("installs never run an app's lifecycle scripts", () => {
   for (const app of loadApps()) {
     const plan = installCommand(app);
     if (plan.command === "npm") assert.ok(plan.args.includes("--ignore-scripts"));
-    else {
+    else if (plan.args[0].startsWith("yarn@1.")) {
+      assert.ok(plan.args.includes("--ignore-scripts"));
+      assert.ok(plan.args.includes("--frozen-lockfile"));
+      assert.equal(plan.env.YARN_IGNORE_SCRIPTS, "true");
+    } else {
       assert.equal(plan.env.YARN_ENABLE_SCRIPTS, "false");
       assert.ok(plan.args.includes("--mode=skip-build"));
     }
@@ -78,7 +82,9 @@ test("the lab treats an app outside examples as external and finds its journeys 
 
 test("immutable Yarn installs keep the tracked app install state and manifests pristine", () => {
   const root = "/tmp/north-star-checkouts";
-  for (const app of loadApps().filter((entry) => entry.install.tool === "yarn")) {
+  for (const app of loadApps().filter(
+    (entry) => entry.install.tool === "yarn" && !/^1\./.test(entry.install.version),
+  )) {
     const plan = installCommand(app, root);
     assert.equal(plan.env.COREPACK_ENABLE_AUTO_PIN, "0");
     assert.equal(

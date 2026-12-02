@@ -141,6 +141,38 @@
       },
       "stack": "Expo TV and React Navigation with native remote focus and local media downloads.",
       "why": "The initial catalog exposes stable, focus-specific test IDs on the original TV controls."
+    },
+    {
+      "id": "tv-input-demo",
+      "name": "TVInputDemo",
+      "url": "https://github.com/react-native-tvos/TVInputDemo",
+      "commit": "2cbd77e7999441b7bbcdbf8f46669b0fbaa244ec",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "stack": "Expo SDK 55, React Navigation 7 native stack, React Native Paper, expo-video and react-native-tvos 0.83.",
+      "why": "The upstream React Native TV demo exercises a real native-stack push, preferred focus and remote Back with local screens.",
+      "install": {
+        "tool": "yarn",
+        "version": "1.22.22",
+        "args": ["install"]
+      }
+    },
+    {
+      "id": "tv-reanimated",
+      "name": "TVReanimated",
+      "url": "https://github.com/react-native-tvos/TVReanimated",
+      "commit": "ef6c61af2bcf966928a1ffdc73ae66f89a69a17b",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "stack": "React Native TV 0.71, Reanimated 3, Expo SDK 48, React Navigation 6 stack, SVG and Gesture Handler.",
+      "why": "The upstream animation demo is an older registered TV app whose scrollable grid of examples tests remote focus over the original component library.",
+      "install": {
+        "tool": "yarn",
+        "version": "1.22.22",
+        "args": ["install"]
+      }
     }
   ]
 }
