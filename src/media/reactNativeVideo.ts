@@ -238,6 +238,8 @@ export interface ReactVideoProps extends Pick<
   readonly onControlsVisibilityChange?: (event: unknown) => void;
   readonly onExternalPlaybackChange?: (event: unknown) => void;
   readonly onAudioBecomingNoisy?: () => void;
+  /** Decoder readiness even when a growing source has no duration yet. */
+  readonly onRokuLoad?: (event: OnLoadData) => void;
   /** Native buffering percentage when SceneGraph reports one. */
   readonly onRokuBufferingProgress?: (percentage: number) => void;
   /** Unfiltered native playhead updates, including updates during a paused seek. */
@@ -457,6 +459,9 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
   const status = useMemo(
     () => ({
       loaded: false,
+      rokuLoaded: false,
+      ended: false,
+      failed: false,
       buffering: false,
       playing: false,
       durationSeen: false,
@@ -545,26 +550,38 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
   );
   const load = (event: VideoObservation) => {
     const state = event.snapshot.state;
-    if (status.loaded || (state !== "playing" && state !== "paused")) return;
-    if (!status.durationSeen && event.kind !== "progress" && event.kind !== "frame") return;
-    status.loaded = true;
-    latest.current.onLoad?.({
+    const decoderReady = state === "playing" || state === "paused" || event.kind === "frame";
+    if (!decoderReady) return;
+    const observed = !status.rokuLoaded && latest.current.onRokuLoad;
+    const normal =
+      !status.loaded &&
+      (status.durationSeen || event.kind === "progress" || event.kind === "frame");
+    if (!observed && !normal) return;
+    const details: OnLoadData = {
       ...(resolved.kind === "ready" && resolved.source.startPosition !== undefined
         ? { startPositionSeconds: resolved.source.startPosition }
         : {}),
       currentTime: event.snapshot.position ?? 0,
       duration: event.snapshot.duration ?? 0,
       naturalSize: { width: 0, height: 0, orientation: "landscape" },
-      audioTracks: audioTracks(tracks, currentTrack.current),
+      audioTracks: audioTracks(reportedTracks.current, currentTrack.current),
       textTracks: [],
       videoTracks: [],
-    });
+    };
+    if (observed) {
+      status.rokuLoaded = true;
+      observed(details);
+    }
+    if (normal && !status.retired) {
+      status.loaded = true;
+      latest.current.onLoad?.(details);
+    }
   };
   const observe = (event: VideoObservation) => {
     const p = latest.current,
       snapshot = event.snapshot;
     const pendingSeek = status.seek;
-    if (status.retired) return;
+    if (status.retired || status.failed) return;
     p.onRokuVideoObservation?.(event);
     if (status.retired) return;
     switch (event.kind) {
@@ -577,7 +594,24 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
         const playing = snapshot.state === "playing";
         if (snapshot.state === "stopped" || snapshot.state === "finished") status.seek = undefined;
         publishPlayback(playing);
-        if (snapshot.state === "finished") p.onEnd?.();
+        if (playing) status.ended = false;
+        if (snapshot.state === "finished" && !status.ended) {
+          status.ended = true;
+          if (
+            resolved.kind === "ready" &&
+            snapshot.renderedPosition === undefined &&
+            (snapshot.position ?? 0) === 0 &&
+            (snapshot.duration ?? 0) > 0
+          ) {
+            status.failed = true;
+            p.onError?.({
+              error: {
+                errorCode: "ROKU_VIDEO",
+                errorString: `Roku ${resolved.source.format.toUpperCase()} ended before playback started`,
+              },
+            });
+          } else p.onEnd?.();
+        }
         load(event);
         break;
       }
@@ -697,7 +731,9 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
           onError: (error: Error) => latest.current.onError?.(hostErrorEvent(error)),
         })
       : null,
-    framed ? null : posterElement(props.poster, props.posterResizeMode),
+    framed || props.renderLoader != null
+      ? null
+      : posterElement(props.poster, props.posterResizeMode),
     loader ?? null,
   );
 });

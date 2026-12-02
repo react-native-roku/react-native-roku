@@ -489,3 +489,39 @@ it("reports downloaded ranges without joining across gaps during a paused seek",
     f.root.unmount();
   }
 });
+
+it("separates decoder readiness from known duration and reports an early finish once", async () => {
+  const f = setup(),
+    onRokuLoad = vi.fn(),
+    onLoad = vi.fn(),
+    onEnd = vi.fn(),
+    onError = vi.fn();
+  try {
+    await f.render({
+      source: { uri: "https://cdn.invalid/live.m3u8", startPosition: 0 },
+      onRokuLoad,
+      onLoad,
+      onEnd,
+      onError,
+    });
+    const video = f.video();
+    f.scene.emit(video, "state", "playing");
+    expect(onRokuLoad).toHaveBeenCalledOnce();
+    expect(onRokuLoad).toHaveBeenCalledWith(
+      expect.objectContaining({ duration: 0, startPositionSeconds: 0 }),
+    );
+    expect(onLoad).not.toHaveBeenCalled();
+    f.scene.emit(video, "duration", 30);
+    expect(onLoad).toHaveBeenCalledWith(expect.objectContaining({ duration: 30 }));
+    expect(onRokuLoad).toHaveBeenCalledOnce();
+    f.scene.emit(video, "state", "finished");
+    f.scene.emit(video, "state", "error");
+    await f.settle();
+    expect(onError).toHaveBeenCalledExactlyOnceWith({
+      error: { errorCode: "ROKU_VIDEO", errorString: "Roku HLS ended before playback started" },
+    });
+    expect(onEnd).not.toHaveBeenCalled();
+  } finally {
+    f.root.unmount();
+  }
+});

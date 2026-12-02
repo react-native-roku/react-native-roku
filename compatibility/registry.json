@@ -7955,6 +7955,7 @@
             "onProgress",
             "onReadyForDisplay",
             "onRokuBufferingProgress",
+            "onRokuLoad",
             "onRokuProgress",
             "onRokuVideoObservation",
             "onSeek",
