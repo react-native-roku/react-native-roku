@@ -10,8 +10,8 @@ export class SdkRequestNode {
     private component: string,
     private task = false,
   ) {}
-  request(request: object): Promise<unknown> {
-    const run = this.next.then(() => this.run(request));
+  request(request: object, progress?: (value: number) => void): Promise<unknown> {
+    const run = this.next.then(() => this.run(request, progress));
     this.next = run.then(
       () => {},
       () => {},
@@ -22,7 +22,7 @@ export class SdkRequestNode {
     this.retired = true;
     this.cancel?.();
   }
-  private run(request: object) {
+  private run(request: object, progress?: (value: number) => void) {
     if (this.retired) throw new Error(this.component + " service has retired");
     return new Promise<unknown>((resolve, reject) => {
       const scene = this.scene,
@@ -63,6 +63,8 @@ export class SdkRequestNode {
             try {
               const answer = JSON.parse(String(value));
               if (answer.ok === true) done(undefined, answer.value);
+              else if (progress && Number.isSafeInteger(answer.progress) && answer.progress >= 0)
+                progress(answer.progress);
               else done(new Error(String(answer.error ?? this.component + " operation failed")));
             } catch (err) {
               done(err instanceof Error ? err : new Error(String(err)));

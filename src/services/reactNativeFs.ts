@@ -1,5 +1,6 @@
 import { degraded } from "../host/degrade";
 import { nativeDeviceServices } from "../react-native/environment";
+import { DeviceEventEmitter } from "../react-native/nativeModules";
 import { decodeBase64, encodeBase64 } from "./base64";
 import {
   fileDownloadRequest,
@@ -7,6 +8,7 @@ import {
   filePath,
   tryFileRange,
   type FileDetails,
+  type FileProgress,
   type FileRequest,
 } from "./deviceFiles";
 import { UnavailabilityError } from "./expoModuleClasses";
@@ -25,10 +27,10 @@ const digestLengths = new Map([
   ["sha512", 128],
 ]);
 
-async function request(packet: FileRequest) {
+async function request(packet: FileRequest, progress?: FileProgress) {
   const files = nativeDeviceServices().files;
   if (!files) throw unavailable(packet.op);
-  return files.request(packet);
+  return progress ? files.request(packet, progress) : files.request(packet);
 }
 
 async function info(uri: string): Promise<FileDetails> {
@@ -53,11 +55,20 @@ type DownloadOptions = {
   readonly hasBeginCallback?: boolean;
   readonly hasProgressCallback?: boolean;
   readonly hasResumableCallback?: boolean;
+  readonly progressInterval?: number;
   readonly readTimeout?: number;
   readonly connectionTimeout?: number;
 };
 function checkProtection(options?: WriteOptions): void {
   if (options?.NSFileProtectionKey != null) throw unavailable("iOS file protection");
+}
+
+function downloadProgress(jobId: number, bytesWritten: number, contentLength: number) {
+  try {
+    DeviceEventEmitter.emit("DownloadProgress", { jobId, bytesWritten, contentLength });
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 function warn(operation: string) {
@@ -98,6 +109,9 @@ export const reactNativeFsModule = Object.freeze({
   RNFSCachesDirectoryPath: "cachefs:/",
   RNFSTemporaryDirectoryPath: "tmp:/",
   RNFSFileProtectionKeys: Object.freeze({}),
+  // NativeEventEmitter keeps the subscriptions on the JavaScript device emitter.
+  addListener(_event: string) {},
+  removeListeners(_count: number) {},
   readFile,
   readDir,
   readFileAssets: (uri: string) => readFile(packageFile(uri)),
@@ -191,8 +205,15 @@ export const reactNativeFsModule = Object.freeze({
   completeHandlerIOS() {
     warn("complete an iOS background transfer");
   },
-  async stat() {
-    throw unavailable("file timestamps and Unix mode");
+  async stat(uri: string) {
+    const details = await info(uri);
+    const originalFilepath = filePath(uri);
+    if (!details.exists) throw new Error("No such file: " + originalFilepath);
+    const type = details.isDirectory ? directoryType : fileType;
+    const size = details.size ?? (details.isDirectory ? 0 : undefined);
+    if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 0)
+      throw new Error("The file service returned an invalid file size");
+    return { type, size, originalFilepath };
   },
   async getFSInfo() {
     throw unavailable("device free space");
@@ -206,8 +227,7 @@ export const reactNativeFsModule = Object.freeze({
   async downloadFile(options: DownloadOptions) {
     if (options.background || options.hasResumableCallback)
       throw unavailable("background or resumable downloads");
-    if (options.hasBeginCallback || options.hasProgressCallback)
-      throw unavailable("download progress or begin callbacks");
+    if (options.hasBeginCallback) throw unavailable("download begin callbacks");
     if ((options.readTimeout ?? 15000) !== 15000 || (options.connectionTimeout ?? 5000) !== 5000)
       throw unavailable("custom download timeouts");
     const { jobId } = options;
@@ -219,7 +239,19 @@ export const reactNativeFsModule = Object.freeze({
       nativeDeviceServices().randomUUID(),
       { headers: options.headers, overwrite: true, reportResult: true },
     );
-    const result = (await request(packet)) as {
+    let lastBytes = 0;
+    let lastReportAt = 0;
+    const reportProgress = options.hasProgressCallback
+      ? (bytesWritten: number) => {
+          const now = Date.now();
+          if (bytesWritten <= lastBytes || now - lastReportAt < (options.progressInterval ?? 0))
+            return;
+          lastBytes = bytesWritten;
+          lastReportAt = now;
+          downloadProgress(jobId, bytesWritten, -1);
+        }
+      : undefined;
+    const result = (await request(packet, reportProgress)) as {
       statusCode?: unknown;
       bytesWritten?: unknown;
     } | null;
@@ -235,6 +267,8 @@ export const reactNativeFsModule = Object.freeze({
       ((statusCode < 200 || statusCode >= 300) && bytesWritten !== 0)
     )
       throw new Error("The file service returned an invalid download result");
+    if (reportProgress && statusCode >= 200 && statusCode < 300)
+      downloadProgress(jobId, bytesWritten, bytesWritten);
     return { jobId, statusCode, bytesWritten };
   },
   async uploadFiles() {

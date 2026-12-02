@@ -21,8 +21,9 @@ export type FileRequest =
       overwrite: boolean;
       reportResult?: true;
     };
+export type FileProgress = (bytesWritten: number) => void;
 export interface DeviceFiles {
-  request(request: FileRequest): Promise<unknown>;
+  request(request: FileRequest, progress?: FileProgress): Promise<unknown>;
   /** A host that can avoid reading the entire file for a byte range. */
   readRange?(uri: string, position: number, length: number): Promise<unknown>;
   /** A host that can digest a file without copying its contents into JavaScript. */
