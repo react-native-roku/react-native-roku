@@ -1,5 +1,5 @@
 import { createElement, useMemo, useRef, type ReactNode } from "react";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { ActivityIndicator } from "./activityIndicator";
 import { Text, TextAncestor, View } from "./primitives";
@@ -27,6 +27,23 @@ function notOnRoku(name: string, advice: string): void {
     `${name} is not available on Roku, so it does what React Native does on a platform without it. ${advice} Guard calls with Platform.OS.`,
     `${PLATFORM_API_ERROR}:${name}`,
   );
+}
+
+function warnFallbackCallback(): void {
+  warnOnce(
+    "platform-fallback-callback",
+    "C32_PLATFORM_CALLBACK",
+    "An optional platform callback failed. Later fallback replies remain available.",
+  );
+}
+
+function notifyFallbackCallback<T>(callback: ((value: T) => void) | undefined, value: T): void {
+  if (!callback) return;
+  try {
+    void Promise.resolve(callback(value)).catch(warnFallbackCallback);
+  } catch {
+    warnFallbackCallback();
+  }
 }
 
 /** A made-up answer would make the app act wrongly, so using this still throws. */
@@ -190,7 +207,7 @@ export const Networking = Object.freeze({
   },
   clearCookies: (callback?: (cleared: boolean) => void): void => {
     notOnRoku("Networking", "Roku keeps no cookies; use fetch.");
-    callback?.(false);
+    notifyFallbackCallback(callback, false);
   },
   sendRequest: ((..._args: unknown[]) =>
     unavailable("Networking.sendRequest", "It is internal to React Native; use fetch.")) as Failing,
@@ -293,7 +310,7 @@ const answer =
   <T>(value: T) =>
   (callback?: (value: T) => void): void => {
     notOnRoku("PushNotificationIOS", pushAdvice);
-    callback?.(value);
+    notifyFallbackCallback(callback, value);
   };
 /** A notification nobody delivered: every accessor is empty. */
 class PushNotificationIOSNotification {
