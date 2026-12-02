@@ -74,7 +74,7 @@ export function Modal({
   const focusedInside = useRef<string | null>(null);
   const [trackFocus] = useState(() => (event: NativeFocusEvent) => {
     focusedInside.current = event.target.nativeID;
-    callbacks.current.onFocusCapture?.(event);
+    return callbacks.current.onFocusCapture?.(event);
   });
   callbacks.current = { onShow, onRequestClose, onDismiss, onFocusCapture };
   // A newly presented sibling belongs above already presented siblings.
