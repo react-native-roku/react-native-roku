@@ -101,7 +101,7 @@ export function installNativeAnimationFrames(): void {
   if (typeof globalThis.setImmediate !== "function") {
     globalThis.setImmediate = ((callback: (...args: unknown[]) => void, ...args: unknown[]) => {
       if (typeof callback !== "function") throw new TypeError("setImmediate requires a callback");
-      return setTimeout(callback, 0, ...args);
+      return setTimeout(() => callback(...args), 0);
     }) as unknown as typeof setImmediate;
     globalThis.clearImmediate = ((handle) => {
       if (handle != null) clearTimeout(handle as never);
