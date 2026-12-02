@@ -146,6 +146,32 @@ it("rejects a native error reply at once and runs the next probe", async () => {
   facts.dispose();
 });
 
+it("rejects unserializable probes and sends an immutable request snapshot with its own id last", async () => {
+  vi.useFakeTimers();
+  const facts = new SdkDeviceFacts({} as DomNode, vi.fn(), vi.fn());
+  const circular: Record<string, unknown> = { audio: [], video: [] };
+  circular.circular = circular;
+  try {
+    const rejected = facts.probe(circular);
+    expect(rejected).toBeInstanceOf(Promise);
+    await expect(rejected).rejects.toMatchObject({ code: "C31_DEVICE_FACTS" });
+    expect(bridge.requests).toHaveLength(0);
+    const video: unknown[] = [];
+    const request = { id: "caller-owned", video, audio: [] };
+    const pending = facts.probe(request);
+    video.push({ id: "added after submission" });
+    await Promise.resolve();
+    expect(bridge.requests).toEqual([{ video: [], audio: [], id: 1 }]);
+    expect(bridge.fields.get("request")).toBe('{"video":[],"audio":[],"id":1}');
+    const reply = bridge.fields.get("onReply") as (value: string) => void;
+    reply(JSON.stringify({ id: 1, facts: { live: true } }));
+    await expect(pending).resolves.toEqual({ live: true });
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    facts.dispose();
+  }
+});
+
 const warnings = developmentWarnings();
 
 it("continues native observation delivery after subscriber throws and rejections", async () => {

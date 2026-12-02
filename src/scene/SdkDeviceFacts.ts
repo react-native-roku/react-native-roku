@@ -117,7 +117,17 @@ export class SdkDeviceFacts {
     inSdkTransaction(work);
   }
   probe(request: Readonly<Record<string, unknown>>): Promise<unknown> {
-    const payload = JSON.stringify(request);
+    let payload: string;
+    try {
+      if (!isRecord(request)) throw new TypeError();
+      // Serialize once, before this request can wait behind another native operation.
+      const { id: _id, toJSON: _toJSON, ...fields } = request;
+      payload = JSON.stringify(fields);
+    } catch {
+      return Promise.reject(
+        new RokuHostError("C31_DEVICE_FACTS", "Decoder request is not a serializable record"),
+      );
+    }
     if (payload.length > 16_384)
       return Promise.reject(
         new RokuHostError("C31_DEVICE_FACTS", "Decoder request exceeds the bridge limit"),
@@ -138,11 +148,9 @@ export class SdkDeviceFacts {
           }, 5000);
           this.current = { id, resolve, reject, timer };
           try {
-            // id stays the last key: native code reads it from the end of the
-            // raw text to answer a request it cannot parse.
-            this.batch(() =>
-              tmTransaction.setProperty(this.node, "request", JSON.stringify({ ...request, id })),
-            );
+            // Native code reads the final id from raw text even when it cannot parse the request.
+            const wire = payload === "{}" ? `{"id":${id}}` : `${payload.slice(0, -1)},"id":${id}}`;
+            this.batch(() => tmTransaction.setProperty(this.node, "request", wire));
           } catch (error) {
             clearTimeout(timer);
             this.current = undefined;
