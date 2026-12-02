@@ -1147,6 +1147,7 @@ export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOp
   const compilation = createSdkTransformCache();
   const plugins = () => [
     { plugin: scriptScopePlugin(runtimeDefines(performance)), position: "first" },
+    { plugin: sdkToolchain.sharedSdkPackages(), position: "first" },
     { plugin: { ...compilation.plugin }, position: { before: "solid" } },
   ];
   const observe = (context) => compilation.observe(context.config);

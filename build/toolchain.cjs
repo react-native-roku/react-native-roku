@@ -100,7 +100,27 @@ function linkToolchain(root, directory) {
   return linked;
 }
 
+// The generated host and react-native-roku can reach distinct physical SDK installs.
+// Resolve shared SDK packages from the host so renderer initialization and rendering
+// access the same state. Keep the SDK's export conditions and external mappings.
+function sharedSdkPackages() {
+  return {
+    name: "react-native-roku:shared-sdk-packages",
+    setup(build) {
+      const root = build.initialOptions.absWorkingDir ?? process.cwd();
+      const fromHost = createRequire(resolve(root, "package.json"));
+      build.onResolve({ filter: /^@roku-sdk\//, namespace: "file" }, (args) => {
+        if (args.resolveDir === root) return;
+        const name = args.path.split("/").slice(0, 2).join("/");
+        if (!manifestFrom(fromHost, name)) return;
+        return build.resolve(args.path, { kind: args.kind, resolveDir: root, with: args.with });
+      });
+    },
+  };
+}
+
 module.exports = {
+  sharedSdkPackages,
   linkToolchain,
   resolveToolchainFile,
   toolchainDirectory,

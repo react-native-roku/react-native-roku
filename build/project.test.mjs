@@ -345,6 +345,7 @@ test("both build paths write the same manifest entries, including the configured
       stage.plugins.map(({ plugin, position }) => [plugin.name, position]),
       [
         ["react-native-roku:script-scope", "first"],
+        ["react-native-roku:shared-sdk-packages", "first"],
         ["react-native-roku:sdk-transform-cache", { before: "solid" }],
       ],
     );
