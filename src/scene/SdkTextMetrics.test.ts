@@ -36,7 +36,7 @@ function setup(timeoutMs?: number) {
   return { scene, fonts };
 }
 
-it("sets preUpdate before the asset and releases its temporary measuring Label", async () => {
+it("attaches an invisible label for native font loading and retires it before using metrics", async () => {
   const { scene, fonts } = setup();
   sdk.height.mockImplementationOnce((font?: SceneNodeRef) => {
     expect(scene.root.children.filter((node) => node.type === "label")).toEqual([
@@ -52,14 +52,7 @@ it("sets preUpdate before the asset and releases its temporary measuring Label",
         ({ operation, value }) => operation === "create" && value === "label",
       ),
     ).toHaveLength(1);
-    const font = fonts.font(style);
-    expect(scene.root.children).toEqual([font]);
-    expect(
-      scene.operations
-        .filter((op) => op.operation === "set")
-        .map((op) => op.field)
-        .slice(0, 3),
-    ).toEqual(["preUpdate", "uri", "size"]);
+    expect(scene.root.children).toEqual([fonts.font(style)]);
     const metrics = fonts.metrics(style);
     expect(metrics.lineHeight).toBe(16);
     expect(metrics.width("Measured typography")).toBe(120);

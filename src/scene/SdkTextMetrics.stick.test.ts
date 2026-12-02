@@ -37,8 +37,7 @@ it.each(["height", "width"] as const)(
     const style = { fontSize: 19 };
     const readiness = new Set<SceneNodeRef>();
     sdk.height.mockImplementation((node) => {
-      if (scene.nodes.get(node.id)?.fields.uri === "font:SystemFontFile")
-        throw { message: "TypeError", stack: "Font is not yet loaded" };
+      if (fonts.usesSystemFont()) throw Error("Fallback must not measure any native Font object");
       if (operation === "height" && loseMeasurements && readiness.has(node)) {
         lostFonts.add(node);
         throw { message: "TypeError", stack: "Font is not yet loaded" };
@@ -47,13 +46,9 @@ it.each(["height", "width"] as const)(
       return 24;
     });
     sdk.width.mockImplementation((node, text) => {
-      if (
-        operation === "width" &&
-        loseMeasurements &&
-        scene.nodes.get(node.id)?.fields.uri !== "font:SystemFontFile"
-      ) {
+      if (operation === "width" && loseMeasurements && !fonts.usesSystemFont()) {
         lostFonts.add(node);
-        throw { message: "TypeError", stack: "Font is not yet loaded" };
+        throw { message: "TypeError", stack: "Invalid Font host object" };
       }
       return text.length * 12;
     });
@@ -106,12 +101,7 @@ it.each(["height", "width"] as const)(
       expect(lostFonts.size).toBe(2);
       expect(app.input.isTargetEnabled("card")).toBe(false);
       expect(app.input.isTargetEnabled("play")).toBe(true);
-      const fallback = fonts.font(style);
-      expect(scene.nodes.get(fallback.id)?.fields).toMatchObject({
-        uri: "font:SystemFontFile",
-        size: 19,
-      });
-      expect(node("heading")?.fields.font).toEqual(fallback);
+      expect(node("heading")?.fields.font).toEqual("font:SmallestSystemFont");
       expect(prepare).not.toHaveBeenCalled();
       expect(warnings.all()).toEqual([expect.stringContaining("C04_FONT_NOT_READY")]);
       press("play");
