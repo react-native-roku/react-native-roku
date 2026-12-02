@@ -18,19 +18,27 @@ const animation: AnimationObject = {
   layers: [],
 };
 
-function fixture(supported = true, request = vi.fn(async (_packet: FileRequest) => undefined)) {
+function fixture(
+  supported = true,
+  request = vi.fn(async (_packet: FileRequest) => undefined),
+  deviceFiles = true,
+) {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {
     strictMode: false,
     viewport: { width: 640, height: 360 },
     graphics: { effects: false, animatedImage: supported },
     text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
-    services: {
-      files: { request },
-      storage: { read: async () => null, write: async () => {} },
-      randomUUID: () => "lottie-test",
-      randomBytes: (length) => new Uint8Array(length),
-    },
+    ...(deviceFiles
+      ? {
+          services: {
+            files: { request },
+            storage: { read: async () => null, write: async () => {} },
+            randomUUID: () => "lottie-test",
+            randomBytes: (length: number) => new Uint8Array(length),
+          },
+        }
+      : {}),
   });
   const node = () => [...scene.nodes.values()].find((value) => value.type === "RNRAnimatedImage");
   return { scene, node, root, request };
@@ -176,5 +184,19 @@ it("reports one native decoder error and leaves the surrounding screen active", 
     vi.unstubAllGlobals();
     warn.mockRestore();
     resetDegradedForTests();
+  }
+});
+
+it("keeps a working layout when a decoder-capable host has no temporary file service", async () => {
+  const { root, node } = fixture(true, undefined, false);
+  const failed = vi.fn();
+  try {
+    root.render(createElement(Lottie, { source: animation, onAnimationFailure: failed }));
+    await expect
+      .poll(() => failed.mock.calls[0]?.[0])
+      .toBe("This host cannot stage animation files.");
+    expect(node()).toBeUndefined();
+  } finally {
+    root.unmount();
   }
 });

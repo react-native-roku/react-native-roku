@@ -3,6 +3,7 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useInsertionEffect,
   useMemo,
   useRef,
   useState,
@@ -150,7 +151,9 @@ const LottieView = forwardRef<LottieViewRef, LottieViewProps>((props, ref) => {
   const [generation, restart] = useState(0);
   const finished = useRef(false);
   const callbacks = useRef(props);
-  callbacks.current = props;
+  useInsertionEffect(() => {
+    callbacks.current = props;
+  }, [props]);
   const fail = (message: string) => {
     degraded("C32_PLATFORM_API", `The Lottie view shows no animation. ${message}`, "lottie-load");
     callbacks.current.onAnimationFailure?.(message);
@@ -163,9 +166,14 @@ const LottieView = forwardRef<LottieViewRef, LottieViewProps>((props, ref) => {
       return;
     }
     if (contents === undefined) return;
-    const device = nativeDeviceServices();
-    const files = device.files;
-    if (!files) {
+    let device: ReturnType<typeof nativeDeviceServices> | undefined;
+    try {
+      device = nativeDeviceServices();
+    } catch {
+      // Custom hosts may provide a decoder without local file services.
+    }
+    const files = device?.files;
+    if (!device || !files) {
       fail("This host cannot stage animation files.");
       return;
     }
