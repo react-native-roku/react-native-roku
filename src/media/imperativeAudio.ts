@@ -1,6 +1,6 @@
 import { createElement, useSyncExternalStore, type ReactNode } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import {
   SceneGraphAudio,
   validateAudioSource,
@@ -83,7 +83,19 @@ export class AudioResources {
       this.queued = false;
       if (this.retired) return;
       this.rendered = Array.from(this.players, (p) => p.element());
-      for (const fn of this.listeners) fn();
+      const warn = () =>
+        warnOnce(
+          "audio-resource-listener",
+          "C31_AUDIO_LISTENER",
+          "An audio resource listener failed. Remaining updates are still delivered.",
+        );
+      for (const fn of this.listeners) {
+        try {
+          void Promise.resolve(fn()).catch(warn);
+        } catch {
+          warn();
+        }
+      }
     });
   }
   remove(player: ImperativeAudio) {

@@ -7,7 +7,8 @@ import { View } from "../react-native/primitives";
 import { requireModule } from "../services/expoNativeModules";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { trackPlayerModule } from "./trackPlayerModule";
-import { audioSource } from "./imperativeAudio";
+import { AudioResources, audioSource } from "./imperativeAudio";
+import { developmentWarnings } from "../host/degrade.fixture";
 
 const text = {
   prepare() {},
@@ -265,4 +266,32 @@ it("loads packaged PCM WAV through SoundEffect and conditions sound status on ac
   const other = [...scene.nodes.values()].find((node) => node.type === "soundEffect")!;
   scene.emit(other, "loadStatus", "failed");
   await expect(missing).rejects.toThrow(/could not be loaded/);
+});
+
+const warnings = developmentWarnings();
+
+it("keeps delivering resource updates when a listener throws or rejects", async () => {
+  const resources = new AudioResources();
+  const syncFailure = () => {
+    throw Error("resource listener threw");
+  };
+  const asyncFailure = async () => {
+    throw Error("resource listener rejected");
+  };
+  const delivered = vi.fn();
+  try {
+    resources.subscribe(syncFailure);
+    resources.subscribe(asyncFailure);
+    resources.subscribe(delivered);
+    resources.update();
+    await Promise.resolve();
+    resources.update();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(delivered).toHaveBeenCalledTimes(2);
+    expect(warnings.count("C31_AUDIO_LISTENER")).toBe(1);
+  } finally {
+    resources.dispose();
+  }
 });
