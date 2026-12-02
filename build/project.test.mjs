@@ -73,6 +73,31 @@ test("channel policy compiles selected fallback codes into its production SDK pr
   }
 });
 
+test("the test store rejects non-object packets and manifests before native commands", (t) => {
+  const source = generatedChannel(t).get("components/RNRTestChannelStore.brs");
+  const submit = source.split("sub submit()")[1].split("end sub")[0];
+  assert.match(
+    submit,
+    /if type\(req\) <> "roAssociativeArray"\s+refuse\("Invalid Roku ChannelStore test request"\)\s+return/,
+  );
+  assert.match(
+    submit,
+    /if GetInterface\(req\.op, "ifString"\) = invalid\s+refuse\("Missing ChannelStore test operation"\)\s+return/,
+  );
+  assert.match(
+    submit,
+    /if m\.store = invalid\s+refuse\("Roku ChannelStore test service is unavailable"\)\s+return/,
+  );
+  assert.match(
+    submit,
+    /if fs = invalid\s+refuse\("Roku ChannelStore tests require a file service"\)\s+return/,
+  );
+  assert.match(
+    submit,
+    /if type\(cfg\) <> "roAssociativeArray"\s+refuse\("Invalid Roku ChannelStore test manifest"\)\s+return/,
+  );
+});
+
 test("config rejects absent entry/assets and generates literal native registration from data", (t) => {
   const root = temporaryRoot(t, "roku-config-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");
@@ -440,7 +465,14 @@ test("the fake store reads its fixtures on the request Task before dispatching a
     source,
     /m\.store\.observeField\(resultFields\[req\.op\], port\)[\s\S]+m\.store\.command = "getCatalog"/i,
   );
-  assert.match(source, /event = wait\(0, port\)\s+emitResult\(event\.getData\(\)\)/i);
+  assert.match(
+    source,
+    /event = wait\(0, port\)\s+if type\(event\) <> "roSGNodeEvent"\s+refuse\("[^"]+"\)\s+return\s+end if\s+emitResult\(event\.getData\(\)\)/i,
+  );
+  assert.match(
+    source,
+    /if GetInterface\(result, "ifSGNodeChildren"\) = invalid[\s\S]+return\s+end if[\s\S]+result\.getChildCount\(\)/i,
+  );
 });
 
 test("the Scene answers the exit signal and owners of native tasks watch it", (t) => {
