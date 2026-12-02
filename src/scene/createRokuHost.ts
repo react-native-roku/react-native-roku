@@ -41,6 +41,8 @@ export type {
 } from "../host/host.types";
 import type { RokuHostOptions, MountedRokuApplication, RokuHostPhase } from "../host/host.types";
 
+let rasterNamespaceSequence = 0;
+
 /** Call inside an SDK defineAnchorNode callback. The consumer keeps its literal
  * anchor/Scene names, application composition and packaged asset configuration. */
 export function createRokuHost(options: RokuHostOptions): JSX.Element {
@@ -227,8 +229,11 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
         text = new SdkTextMetrics(scene, options.fonts);
+        // A channel-local temporary directory needs a distinct owner, without depending
+        // on the application's secure randomness capability.
+        const rasterNamespace = `${Date.now().toString(36)}-${++rasterNamespaceSequence}`;
         textRaster = new TextRasterCache(
-          new SdkTextRasterTransport(raster, options.fonts.assets, services.randomUUID()),
+          new SdkTextRasterTransport(raster, options.fonts.assets, rasterNamespace),
         );
         startupMark("mount-start");
         application = options.mount({
