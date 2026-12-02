@@ -12,6 +12,7 @@ import {
   withDelay,
   withRepeat,
   withSequence,
+  withSpring,
   withTiming,
 } from "./reanimated";
 import { createNativeRoot } from "../react-native/createNativeRoot";
@@ -215,6 +216,39 @@ describe("SceneGraph JS animation execution", () => {
     }
     expect(value.value).toBeCloseTo(0.5);
     cancelAnimation(value);
+    expect(clock.callbacks.size).toBe(0);
+  });
+  it("repeats a spring in reverse and finishes at the original value", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    const reached: unknown[] = [];
+    const complete = vi.fn();
+    value.value = withRepeat(
+      withSpring(1, { stiffness: 200, damping: 22, mass: 1 }, (finished, position) => {
+        reached.push([finished, position]);
+      }),
+      2,
+      true,
+      complete,
+    );
+    for (let time = 16; time < 3000 && clock.callbacks.size > 0; time += 16) clock.advance(time);
+    expect(reached).toEqual([
+      [true, 1],
+      [true, 0],
+    ]);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(true);
+    expect(value.value).toBe(0);
+    expect(clock.callbacks.size).toBe(0);
+  });
+  it("rejects unsupported reverse composition before disturbing an active animation", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    value.value = withTiming(1, { duration: 50 });
+    expect(() => {
+      value.value = withRepeat(withSequence(withTiming(9, { duration: 10 })), 2, true);
+    }).toThrow(/C06_ANIMATION_REPEAT/);
+    clock.advance(50);
+    expect(value.value).toBe(1);
     expect(clock.callbacks.size).toBe(0);
   });
   it("tells the delayed animation it was canceled while it was still waiting", () => {

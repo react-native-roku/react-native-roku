@@ -223,10 +223,21 @@ export function makeMutable<T>(
       return current;
     },
     set value(value: T | Animation) {
+      const animating = isAnimation(value);
+      const repeat = animating && value.kind === "repeat" ? value : undefined;
+      if (
+        repeat?.reverse &&
+        repeat.count !== 1 &&
+        repeat.animation.kind !== "timing" &&
+        repeat.animation.kind !== "spring"
+      )
+        throw new RokuHostError(
+          "C06_ANIMATION_REPEAT",
+          "Reverse repetition requires a timing or spring animation",
+        );
       const request = ++generation;
       // A spring that replaces a running spring keeps its speed.
-      const inherited =
-        isAnimation(value) && value.kind === "spring" ? liveVelocity?.() : undefined;
+      const inherited = animating && value.kind === "spring" ? liveVelocity?.() : undefined;
       liveVelocity = undefined;
       const previous = cancelRun;
       cancelRun = undefined;
@@ -234,7 +245,7 @@ export function makeMutable<T>(
       // Cancellation callbacks may synchronously admit a newer request. That
       // request owns the clock; the interrupted setter must not orphan it.
       if (request !== generation) return;
-      if (!isAnimation(value)) {
+      if (!animating) {
         publish(value);
         return;
       }
@@ -243,8 +254,7 @@ export function makeMutable<T>(
           "C06_ANIMATION_VALUE",
           "Animated values must be numbers, compatible unit strings, or colors",
         );
-      const initialValue = current as Animatable,
-        repeat = value.kind === "repeat" ? value : undefined;
+      const initialValue = current as Animatable;
       let plan = steps(value, initialValue, inherited),
         index = 0,
         cycle = 0,
@@ -284,23 +294,16 @@ export function makeMutable<T>(
               repeat &&
               (++cycle, repeat.count <= 0 || cycle < repeat.count)
             ) {
-              const target = repeat.reverse && cycle % 2 === 1 ? initialValue : originalTarget;
-              const base = repeat.animation;
-              if (repeat.reverse && base.kind !== "timing")
-                throw new RokuHostError(
-                  "C06_ANIMATION_REPEAT",
-                  "Reverse repetition requires a timing animation",
-                );
-              if (!repeat.reverse) publish(initialValue as T);
-              plan = steps(
-                repeat.reverse
-                  ? {
-                      ...(base as Extract<Animation, { kind: "timing" }>),
-                      to: target,
-                    }
-                  : base,
-                current as Animatable,
-              );
+              let next = repeat.animation;
+              if (repeat.reverse) {
+                const target = cycle % 2 === 1 ? initialValue : originalTarget;
+                if (next.kind === "timing") next = { ...next, to: target };
+                // A spring always has a numeric origin and target.
+                else if (next.kind === "spring") next = { ...next, to: target as number };
+              } else {
+                publish(initialValue as T);
+              }
+              plan = steps(next, current as Animatable);
               index = 0;
             }
             if (++transitions > 10_000)
