@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { NativeInput } from "./NativeInput";
 
 afterEach(() => vi.useRealTimers());
@@ -11,6 +12,46 @@ function target() {
     longPress: vi.fn(),
   };
 }
+const warnings = developmentWarnings();
+
+it("keeps remote observers and Back ownership live when callbacks fail", async () => {
+  const input = new NativeInput();
+  const calls: string[] = [];
+  try {
+    input.subscribe(() => {
+      calls.push("observer throws");
+      throw new Error("remote observer threw");
+    });
+    input.subscribe(async () => {
+      calls.push("observer rejects");
+      throw new Error("remote observer rejected");
+    });
+    input.subscribe((event) => {
+      calls.push(event.eventType);
+    });
+    input.addBackHandler(() => {
+      calls.push("handled");
+      return true;
+    });
+    input.addBackHandler(() => {
+      calls.push("back throws");
+      throw new Error("back observer threw");
+    });
+    expect(input.dispatch({ key: "back", phase: "down" })).toBe(true);
+    await Promise.resolve();
+    expect(calls).toEqual([
+      "observer throws",
+      "observer rejects",
+      "back",
+      "back throws",
+      "handled",
+    ]);
+    expect(warnings.count("C07_REMOTE_OBSERVER")).toBe(1);
+  } finally {
+    input.dispose();
+  }
+});
+
 describe("observed native focus and activation", () => {
   it("keeps queued directions through an SDK timer that fires before the observation deadline", async () => {
     vi.useFakeTimers();
