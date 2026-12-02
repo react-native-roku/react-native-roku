@@ -212,7 +212,8 @@ it("keeps raster startup independent of the application's secure UUID service", 
   const context = state.mount.mock.calls[0][0];
   expect(context.textRaster).toBeDefined();
   expect(sdk.randomUUID).not.toHaveBeenCalled();
-  expect(() => context.services.randomUUID()).toThrow(unavailable);
+  expect(context.services).toBeDefined();
+  expect(() => context.services!.randomUUID()).toThrow(unavailable);
   sdk.mounts.length = 0;
   const second = boot(Promise.resolve());
   await vi.waitFor(() => expect(second.ready).toHaveBeenCalledTimes(1));
