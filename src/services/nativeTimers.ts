@@ -37,6 +37,18 @@ function installPerformanceClock(): void {
     };
 }
 
+function invokeFallbackTimerCallback(callback: () => void, code: string, name: string): void {
+  const report = () =>
+    warnOnce(code, code, `A scheduled ${name} callback failed; the channel can continue.`);
+  try {
+    const result: unknown = callback();
+    if ((typeof result === "object" && result !== null) || typeof result === "function")
+      void Promise.resolve(result).catch(report);
+  } catch {
+    report();
+  }
+}
+
 export function installNativeAnimationFrames(): void {
   installPerformanceClock();
   if (typeof Promise.allSettled !== "function")
@@ -80,11 +92,8 @@ export function installNativeAnimationFrames(): void {
       const delay = Math.max(1, Math.min(2_147_483_647, Number(milliseconds) || 0));
       const tick = () => {
         if (intervals.get(id) !== entry) return;
-        try {
-          callback(...args);
-        } finally {
-          if (intervals.get(id) === entry) entry.timer = setTimeout(tick, delay);
-        }
+        invokeFallbackTimerCallback(() => callback(...args), "RNR_INTERVAL_CALLBACK", "interval");
+        if (intervals.get(id) === entry) entry.timer = setTimeout(tick, delay);
       };
       entry.timer = setTimeout(tick, delay);
       return id;
@@ -103,7 +112,15 @@ export function installNativeAnimationFrames(): void {
   if (typeof globalThis.setImmediate !== "function") {
     globalThis.setImmediate = ((callback: (...args: unknown[]) => void, ...args: unknown[]) => {
       if (typeof callback !== "function") throw new TypeError("setImmediate requires a callback");
-      return setTimeout(() => callback(...args), 0);
+      return setTimeout(
+        () =>
+          invokeFallbackTimerCallback(
+            () => callback(...args),
+            "RNR_IMMEDIATE_CALLBACK",
+            "immediate",
+          ),
+        0,
+      );
     }) as unknown as typeof setImmediate;
     globalThis.clearImmediate = ((handle) => {
       if (handle != null) clearTimeout(handle as never);
@@ -125,11 +142,19 @@ export function installNativeAnimationFrames(): void {
     globalThis[name] = dispose as typeof native;
   }
   if (typeof globalThis.requestAnimationFrame !== "function") {
-    globalThis.requestAnimationFrame = (callback) =>
-      setTimeout(
-        () => callback(typeof performance === "undefined" ? Date.now() : performance.now()),
+    globalThis.requestAnimationFrame = (callback) => {
+      if (typeof callback !== "function")
+        throw new TypeError("An animation frame requires a callback");
+      return setTimeout(
+        () =>
+          invokeFallbackTimerCallback(
+            () => callback(typeof performance === "undefined" ? Date.now() : performance.now()),
+            "RNR_FRAME_CALLBACK",
+            "animation frame",
+          ),
         16,
       ) as unknown as number;
+    };
     globalThis.cancelAnimationFrame = (handle) => clearTimeout(handle);
   }
   if (typeof globalThis.requestIdleCallback !== "function") {
@@ -146,10 +171,16 @@ export function installNativeAnimationFrames(): void {
       return setTimeout(() => {
         const startedAt = performance.now();
         const didTimeout = timeout !== undefined && startedAt - requestedAt >= timeout;
-        callback({
-          didTimeout,
-          timeRemaining: () => (didTimeout ? 0 : Math.max(0, 4 - (performance.now() - startedAt))),
-        });
+        invokeFallbackTimerCallback(
+          () =>
+            callback({
+              didTimeout,
+              timeRemaining: () =>
+                didTimeout ? 0 : Math.max(0, 4 - (performance.now() - startedAt)),
+            }),
+          "RNR_IDLE_CALLBACK_FAILURE",
+          "idle",
+        );
       }, 0) as unknown as number;
     };
     globalThis.cancelIdleCallback = (handle) => {
