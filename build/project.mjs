@@ -242,6 +242,7 @@ function rokuManifestEntries(config) {
     ui_resolutions: "fhd",
     rsg_version: "2.0",
     run_as_process: 1,
+    supports_input_launch: 1,
     // Off unless asked for: Home during the first seconds of a launch suspends a channel
     // that has not finished loading, and Roku OS 16 then never finishes resuming it.
     ...(config.instantResume ? { sdk_instant_resume: 1 } : {}),

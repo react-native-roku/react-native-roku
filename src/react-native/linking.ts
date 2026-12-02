@@ -1,21 +1,37 @@
 import { EventEmitter } from "./nativeModules";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { degraded } from "../host/degrade";
-import { canOpenURL, getInitialURL, openURL } from "../services/expoLinking";
+import {
+  addEventListener as listenForURL,
+  canOpenURL,
+  getInitialURL,
+  openURL,
+} from "../services/expoLinking";
 
 export interface LinkingSubscription {
   remove(): void;
 }
 
-/** A Roku channel cannot open another app, a web page or the system settings,
- * and it is launched with routes by the host rather than by a URL. Launch URLs
- * are therefore always absent and `url` events never fire; the subscription
- * exists so shared code can register and clean up normally. */
 const events = new EventEmitter();
-const listen = (type: "url", listener: (event: { url: string }) => void, context?: unknown) =>
-  events.addListener(type, (...args: unknown[]) =>
-    listener.call(context, args[0] as { url: string }),
+let incoming: LinkingSubscription | undefined;
+function disconnectIfIdle() {
+  if (events.listenerCount("url") === 0) {
+    incoming?.remove();
+    incoming = undefined;
+  }
+}
+function listen(type: "url", listener: (event: { url: string }) => void, context?: unknown) {
+  incoming ??= listenForURL("url", (event) => events.emit("url", event));
+  const subscription = events.addListener(type, (event) =>
+    listener.call(context, event as { url: string }),
   );
+  return {
+    remove() {
+      subscription.remove();
+      disconnectIfIdle();
+    },
+  };
+}
 export const Linking = Object.freeze({
   openURL: (url: string): Promise<never> => {
     void url;
@@ -38,7 +54,10 @@ export const Linking = Object.freeze({
   },
   addListener: listen,
   listenerCount: (type: "url") => events.listenerCount(type),
-  removeAllListeners: (type?: "url" | null) => events.removeAllListeners(type ?? undefined),
+  removeAllListeners(type?: "url" | null) {
+    events.removeAllListeners(type ?? undefined);
+    disconnectIfIdle();
+  },
   emit: (type: "url", event: { url: string }) => events.emit(type, event),
   async sendIntent(_action: string, _extras?: readonly unknown[]): Promise<void> {
     throw new RokuHostError("C09_EXTERNAL_URL", "An Android intent has no destination on Roku.");

@@ -8,6 +8,8 @@ import {
   tmTransaction,
   type JSX,
 } from "@roku-sdk/solid";
+import { useLaunchConfig } from "@roku-sdk/runtime/launch-config";
+import { launchURL } from "./launchURL";
 import { useLifecycle } from "@roku-sdk/runtime/lifecycle";
 import { getAudioGuide } from "@roku-sdk/runtime/audio-guide";
 import { getDeviceInfo } from "@roku-sdk/runtime/device-info";
@@ -105,6 +107,12 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     if (application) application.publishSystem(snapshot);
     else system.publish(snapshot);
   };
+  const { launchParams } = useLaunchConfig();
+  createEffect(() => {
+    const url = launchURL(launchParams());
+    if (url && !disposed)
+      publish(application ? { linkingURL: url } : { initialURL: url, linkingURL: url });
+  });
   const testChannelStore = names.TestChannelStore
     ? new SdkRequestNode(scene, names.TestChannelStore)
     : undefined;

@@ -18,6 +18,10 @@ export interface SystemSnapshot {
   readonly screenReader?: boolean;
   readonly timeZone?: string;
   readonly network?: NetworkFacts;
+  /** The URL that opened the channel, when the launcher supplied one. */
+  readonly initialURL?: string;
+  /** The last incoming URL, or null after the app clears it. */
+  readonly linkingURL?: string | null;
 }
 export type SystemEvent = {
   readonly type:
@@ -27,7 +31,8 @@ export type SystemEvent = {
     | "screenReader"
     | "memoryWarning"
     | "timeZone"
-    | "network";
+    | "network"
+    | "url";
   readonly value: unknown;
 };
 
@@ -63,6 +68,8 @@ export class NativeSystemState {
     const previousColor = this.getColorScheme();
     const previous = this.snapshot;
     this.snapshot = Object.freeze({ ...previous, ...next });
+    // Two launches with the same URL are still two incoming events.
+    if (next.linkingURL !== undefined) this.emit({ type: "url", value: next.linkingURL });
     if (previous.appState !== this.snapshot.appState)
       this.emit({ type: "appState", value: this.snapshot.appState });
     if (previousColor !== this.getColorScheme())

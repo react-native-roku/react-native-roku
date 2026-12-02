@@ -2,10 +2,13 @@
 import { createElement } from "react";
 import { afterEach, expect, it } from "vitest";
 import { ExpoRoot, type RouteContext } from "./expoRouter";
+import { developmentWarnings } from "../host/degrade.fixture";
+import { NativeSystemState } from "../react-native/NativeSystemState";
 import { mount } from "./expoRouterFixture";
 
 // The example app's own route files, run on the adapter: what examples/router-stack
 // builds is what these tests drive.
+const warnings = developmentWarnings();
 const files = import.meta.glob("../../examples/router-stack/app/**/*.tsx", { eager: true });
 const context = ((key: string) =>
   files[`../../examples/router-stack/app/${key.slice(2)}`]) as RouteContext;
@@ -52,5 +55,29 @@ it("the example's tab group opens from a link and keeps its tabs", async () => {
   const app = await open("/settings");
   expect(control(app, "Settings")).toBeDefined();
   expect(control(app, "Feed")).toBeDefined();
+  expect(app.errors).toEqual([]);
+});
+
+it("opens the file route from a cold custom-scheme URL and accepts a warm web link into tabs", async () => {
+  const system = new NativeSystemState({ initialURL: "shelf://detail/42?source=search" });
+  const app = await mount(() => createElement(ExpoRoot, { context }), system);
+  apps.push(app);
+  expect(control(app, "Item 42")).toBeDefined();
+  expect(control(app, "Router Stack")).toBeUndefined();
+  system.publish({ linkingURL: "https://example.test/settings" });
+  await app.settle();
+  expect(control(app, "Settings")).toBeDefined();
+  expect(app.errors).toEqual([]);
+});
+
+it("keeps a valid screen when an incoming route has malformed parameters", async () => {
+  const system = new NativeSystemState({ initialURL: "shelf://detail/42?bad=%" });
+  const app = await mount(() => createElement(ExpoRoot, { context }), system);
+  apps.push(app);
+  expect(control(app, "Router Stack")).toBeDefined();
+  system.publish({ linkingURL: "shelf://detail/1?q=%zz" });
+  await app.settle();
+  expect(control(app, "Router Stack")).toBeDefined();
+  expect(warnings.count("RNR_ROUTER_LINK")).toBe(1);
   expect(app.errors).toEqual([]);
 });

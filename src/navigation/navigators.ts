@@ -15,7 +15,9 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { BackHandler } from "../react-native/environment";
+import { warnOnce } from "../host/degrade";
+import { normalizeHref } from "./RouterStore";
+import { BackHandler, nativeLinkingSystem } from "../react-native/environment";
 import { Linking } from "../react-native/linking";
 import type { NativeViewHandle } from "../react-native/nativeViewHandle";
 import { Pressable, Text, View } from "../react-native/primitives";
@@ -606,10 +608,27 @@ export interface ExpoRootProps {
   /** A store made by the caller, to drive navigation from outside. */
   readonly store?: NavigationStore;
 }
-const urlPath = (url: string): string => {
-  const path = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "").replace(/^[a-z][a-z0-9+.-]*:/i, "");
-  return path.startsWith("/") ? path : `/${path}`;
-};
+/** A custom scheme includes its first segment (app://detail/2). A web URL
+ * includes a host before the path (https://example.org/detail/2). */
+function urlPath(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  let path = /^https?:\/\//i.test(url)
+    ? url.replace(/^https?:\/\/[^/?#]*/i, "")
+    : url.replace(/^[a-z][a-z0-9+.-]*:(?:\/\/)?/i, "");
+  if (!path.startsWith("/")) path = "/" + path;
+  try {
+    // An invalid external link leaves the app on the current route.
+    normalizeHref(path, true);
+    return path;
+  } catch {
+    warnOnce(
+      "incoming-href",
+      "RNR_ROUTER_LINK",
+      "The incoming link has an invalid route. The current screen stays open.",
+    );
+    return undefined;
+  }
+}
 
 /** The root of an app with file-based routes: builds the route tree from the context,
  * opens the first route, binds the remote's Back key to the router's back and renders
@@ -628,13 +647,17 @@ export function ExpoRoot({ context, location = "/", store: given }: ExpoRootProp
   const store = useMemo(
     () =>
       given ??
-      new NavigationStore(context.keys(), location, {
-        settings: (layout) => {
-          const settings = modules(layout)?.unstable_settings;
-          const initialRouteName = settings?.initialRouteName ?? settings?.anchor;
-          return initialRouteName ? { initialRouteName } : undefined;
+      new NavigationStore(
+        context.keys(),
+        urlPath(nativeLinkingSystem()?.getSnapshot().initialURL) ?? location,
+        {
+          settings: (layout) => {
+            const settings = modules(layout)?.unstable_settings;
+            const initialRouteName = settings?.initialRouteName ?? settings?.anchor;
+            return initialRouteName ? { initialRouteName } : undefined;
+          },
         },
-      }),
+      ),
     // The first location is read once; later navigation goes through the store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [context, given],
@@ -652,20 +675,17 @@ export function ExpoRoot({ context, location = "/", store: given }: ExpoRootProp
     });
     return () => subscription.remove();
   }, [store]);
-  useEffect(() => {
-    let live = true;
-    Linking.getInitialURL().then(
-      (url) => {
-        if (live && url) store.replace(urlPath(url));
-      },
-      () => undefined,
-    );
-    const subscription = Linking.addEventListener("url", ({ url }) => store.navigate(urlPath(url)));
-    return () => {
-      live = false;
-      subscription.remove();
-    };
-  }, [store]);
+  useLayoutEffect(() => {
+    if (given) {
+      const initial = urlPath(nativeLinkingSystem()?.getSnapshot().initialURL);
+      if (initial) store.replace(initial);
+    }
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      const path = urlPath(url);
+      if (path) store.navigate(path);
+    });
+    return () => subscription.remove();
+  }, [store, given]);
   const identity = useMemo(() => ({ key: store.rootKey, node: store.root }), [store]);
   return createElement(RokuRouterProvider, {
     store,

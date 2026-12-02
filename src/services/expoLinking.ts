@@ -1,12 +1,19 @@
+import { useSyncExternalStore } from "react";
+import { nativeLinkingSystem, subscribeNativeSystem } from "../react-native/environment";
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import expoConstants from "./expoConstants";
 
-// The beta launcher currently supplies application routes directly. No native URL source is installed.
-export const getInitialURL = async (): Promise<null> => null;
-export const getLinkingURL = (): null => null;
-export const clearInitialURL = (): void => undefined;
-export const useLinkingURL = (): null => null;
+export const getInitialURL = async (): Promise<string | null> =>
+  nativeLinkingSystem()?.getSnapshot().initialURL ?? null;
+export const getLinkingURL = (): string | null =>
+  nativeLinkingSystem()?.getSnapshot().linkingURL ?? null;
+export const clearInitialURL = (): void => nativeLinkingSystem()?.publish({ linkingURL: null });
+const subscribe = (changed: () => void) =>
+  subscribeNativeSystem((event) => {
+    if (event.type === "url") changed();
+  });
+export const useLinkingURL = (): string | null => useSyncExternalStore(subscribe, getLinkingURL);
 export const useURL = useLinkingURL;
 export const canOpenURL = async (): Promise<boolean> => false;
 export async function openURL(): Promise<never> {
@@ -52,13 +59,13 @@ export function resolveScheme(options: SchemeOptions = {}): string {
   if (scheme) return scheme.replace(/:\/\/.*$/, "");
   degraded(
     "C09_EXTERNAL_URL",
-    "No URL scheme is configured (expo.scheme) and a Roku channel has no scheme of its own; createURL uses exp, as Expo Go does. Nothing opens these links on a Roku.",
+    "No URL scheme is configured (expo.scheme) and a Roku channel has no scheme of its own; createURL uses exp, as Expo Go does.",
     "linking-scheme",
   );
   return "exp";
 }
 
-/** A deep link into the app. Nothing on a Roku opens it, but the string is built as Expo builds it. */
+/** Build a link using the app's scheme and Expo's path and query conventions. */
 export function createURL(
   path?: string,
   { scheme, queryParams = {}, isTripleSlashed = false }: CreateURLOptions = {},
@@ -108,18 +115,19 @@ export function parse(url: string): ParsedURL {
   return { hostname, path, queryParams, scheme };
 }
 
-/** A development launch URL names the link inside it; a Roku channel is never launched by one. */
+/** Return the link unchanged outside Expo Go. */
 export const unwrapDevLaunchURL = (url: string): string => url;
 
 export async function parseInitialURLAsync(): Promise<ParsedURL> {
-  return { scheme: null, hostname: null, path: null, queryParams: null };
+  const url = await getInitialURL();
+  return url ? parse(url) : { scheme: null, hostname: null, path: null, queryParams: null };
 }
 
-/** A `url` event never fires on a Roku; the subscription exists so shared code registers and cleans up as usual. */
 export function addEventListener(type: "url", handler: URLListener): EmitterSubscription {
-  void type;
-  void handler;
-  return { remove: () => undefined };
+  const remove = subscribeNativeSystem((event) => {
+    if (event.type === type && typeof event.value === "string") handler({ url: event.value });
+  });
+  return { remove };
 }
 
 export async function openSettings(): Promise<void> {

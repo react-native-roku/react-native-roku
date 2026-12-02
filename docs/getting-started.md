@@ -265,7 +265,15 @@ There is no root component to write. With no `src/App.tsx` and no `"entry"` in
 root from it (set `"entry": "expo-router/entry"` to ask for this when
 `src/App.tsx` exists, or `"routes": "src/screens"` for another folder).
 [`examples/router-stack`](https://github.com/react-native-roku/react-native-roku/tree/HEAD/examples/router-stack)
-is a complete app: a stack with a parameter route and a tab group.
+has a stack with a parameter route and a tab group.
+
+Roku launch parameters can carry a URL in `url` or `contentId`. For example,
+`contentId=shelf://detail/42` opens the Expo route `/detail/42`. A web URL
+uses its path. An absolute app path such as `/detail/42` also works. The host
+passes the original string to React Native Linking and expo-linking. React
+Navigation applies the app's existing `linking.prefixes` and `linking.config`.
+A plain launch has a null initial URL. Subsequent URL launches reach listeners
+as `url` events. An opaque media ID needs an app-specific mapping.
 
 On a TV:
 
