@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { Animated } from "../animation/legacyAnimated";
+import { warnOnce } from "../host/degrade";
 import { View } from "./primitives";
 
 /**
@@ -65,6 +66,27 @@ export interface PagerViewProps {
   readonly renderLazyPlaceholder?: (index: number) => ReactNode;
 }
 
+const warnPagerObserver = () =>
+  warnOnce(
+    "pager-observer",
+    "C05_PAGER_CALLBACK",
+    "A PagerView callback failed. The selected page and other notifications remain available.",
+  );
+
+function notifyPagerObserver<Value>(
+  callback: ((event: NativeEvent<Value>) => void) | undefined,
+  nativeEvent: Value,
+): void {
+  if (!callback) return;
+  try {
+    const result: unknown = callback({ nativeEvent });
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnPagerObserver);
+  } catch {
+    warnPagerObserver();
+  }
+}
+
 const PagerView = forwardRef<PagerViewRef, PagerViewProps>((props, ref) => {
   const pages = Children.toArray(props.children);
   const last = Math.max(0, pages.length - 1);
@@ -78,9 +100,9 @@ const PagerView = forwardRef<PagerViewRef, PagerViewProps>((props, ref) => {
     if (next === shown) return;
     latest.current = { ...latest.current, page: next };
     select(next);
-    current.onPageScroll?.({ nativeEvent: { position: next, offset: 0 } });
-    current.onPageSelected?.({ nativeEvent: { position: next } });
-    current.onPageScrollStateChanged?.({ nativeEvent: { pageScrollState: "idle" } });
+    notifyPagerObserver(current.onPageScroll, { position: next, offset: 0 });
+    notifyPagerObserver(current.onPageSelected, { position: next });
+    notifyPagerObserver(current.onPageScrollStateChanged, { pageScrollState: "idle" });
   }, []);
   useImperativeHandle(
     ref,
