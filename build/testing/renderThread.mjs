@@ -7,6 +7,7 @@ import {
   isCallExpression,
   isDottedGetExpression,
   isFunctionStatement,
+  isIndexedGetExpression,
   isLiteralExpression,
   isVariableExpression,
 } from "brighterscript";
@@ -47,8 +48,22 @@ function stringLiteral(node) {
     : undefined;
 }
 
+function indexedReference({ obj, index, additionalIndexes }) {
+  const receiver = reference(obj);
+  if (!receiver || additionalIndexes?.length || !isLiteralExpression(index)) return;
+  const key = stringLiteral(index);
+  if (key !== undefined) {
+    return /^[a-z_][a-z0-9_]*$/.test(key)
+      ? receiver + "." + key
+      : receiver + "[" + JSON.stringify(key) + "]";
+  }
+  if (/^[0-9]+$/.test(index.token.text))
+    return receiver + "[" + String(Number(index.token.text)) + "]";
+}
+
 function reference(node) {
   if (isVariableExpression(node)) return node.name.text.toLowerCase();
+  if (isIndexedGetExpression(node)) return indexedReference(node);
   if (isDottedGetExpression(node)) {
     const receiver = reference(node.obj);
     if (receiver) return receiver + "." + node.name.text.toLowerCase();
@@ -93,6 +108,9 @@ function scanScript(path, ast, lineOffset = 0) {
         DottedSetStatement(node) {
           const receiver = reference(node.obj);
           if (receiver) assignment(receiver + "." + node.name.text.toLowerCase(), node.value);
+        },
+        IndexedSetStatement(node) {
+          assignment(indexedReference(node), node.value);
         },
         ReturnStatement(node) {
           if (node.value) methods.returns.push(node.value);
@@ -164,7 +182,7 @@ function collectAliases(methods, renderMethods, types) {
     for (const method of methods) {
       const local = locals.get(method);
       for (const { target, value } of method.assignments) {
-        const aliases = target.startsWith("m.") ? component : local;
+        const aliases = target.startsWith("m.") || target.startsWith("m[") ? component : local;
         if (!aliases.has(target) && hasType(method, value)) add(aliases, target);
       }
       // Values passed only by a Task entry cannot type a helper's render call.

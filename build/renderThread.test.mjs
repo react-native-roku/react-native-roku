@@ -219,3 +219,29 @@ test("rejects a direct call cycle reachable from generated Scene init", (t) => {
     [["consumerscene", path, "recursive render call auditrecursea()"]],
   );
 });
+
+test("follows literal bracket aliases of registry sections and message ports in generated SceneGraph code", (t) => {
+  const files = generatedChannel(t);
+  const path = "components/ConsumerScene.brs";
+  files.set(
+    path,
+    files.get(path).replace(
+      "sub init()",
+      `sub init()
+    m["registry"] = CreateObject("roRegistrySection", "test")
+    m.registry.Write("key", "value")
+    m.ports = []
+    m.ports[0] = CreateObject("roMessagePort")
+    m["ports"][0].WaitMessage(0)
+    unrelated = {}
+    unrelated["registry"].Delete("key")`,
+    ),
+  );
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component, path, use }) => [component, path, use]),
+    [
+      ["consumerscene", path, "registry write()"],
+      ["consumerscene", path, "message port waitmessage()"],
+    ],
+  );
+});
