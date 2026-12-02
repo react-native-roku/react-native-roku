@@ -16,8 +16,6 @@ export interface FontCancellation {
   removeEventListener(type: "abort", listener: () => void): void;
 }
 export interface FontEngine {
-  configure?(font: SceneNodeRef, uri: string, size: number): void;
-  release?(font: SceneNodeRef): void;
   isUnavailable?(error: unknown): boolean;
   ready(font: SceneNodeRef, signal: FontCancellation): Promise<void>;
   /**
@@ -34,7 +32,6 @@ export interface FontResourcesOptions {
   readonly maximumFonts?: number;
 }
 interface Entry {
-  readonly asset: string;
   ref: SceneNodeRef;
   pending: Promise<void>;
   readiness: "loading" | "ready" | "stale";
@@ -52,7 +49,6 @@ export class FontResources implements TextMetricProvider {
   /** The entry that created each font ref, for checks that only have the ref. */
   private readonly owners = new WeakMap<SceneNodeRef, Entry>();
   private disposed?: RokuHostError;
-  private fallbackAsset?: string;
   private readonly families: FontFamilyGroups;
   constructor(
     private readonly scene: SceneGraphPort,
@@ -78,12 +74,10 @@ export class FontResources implements TextMetricProvider {
   prepare(style: LayoutStyle): void | Promise<void> {
     this.assertActive();
     const { key, family, size } = this.identity(style);
-    const asset = this.fallbackAsset ?? this.options.assets[family];
     const existing = this.entries.get(key);
     if (existing) {
-      if (existing.asset === asset && existing.readiness === "ready") return;
-      if (existing.asset === asset && existing.readiness === "loading") return existing.pending;
-      existing.cancel?.(new RokuHostError("C04_FONT_DISPOSED", "The native font was replaced"));
+      if (existing.readiness === "ready") return;
+      if (existing.readiness === "loading") return existing.pending;
       // Roku can leave the old font permanently unmeasurable after resume.
       // Replace it on demand when the next layout actually needs this face.
       this.release(existing);
@@ -93,7 +87,6 @@ export class FontResources implements TextMetricProvider {
       throw new RokuHostError("C04_FONT_LIMIT", "The font resource budget was exceeded");
     const ref = this.scene.create("font");
     const entry: Entry = {
-      asset,
       ref,
       readiness: "loading",
       retained: true,
@@ -111,8 +104,7 @@ export class FontResources implements TextMetricProvider {
         // field write still has a confirmed parent for release/disposal.
         this.scene.insert(this.scene.root, ref);
         entry.attached = true;
-        this.engine.configure?.(ref, asset, size);
-        this.scene.set(ref, "uri", asset);
+        this.scene.set(ref, "uri", this.options.assets[family]);
         this.scene.set(ref, "size", size);
       });
       this.assertCurrent(entry);
@@ -217,7 +209,6 @@ export class FontResources implements TextMetricProvider {
             (error instanceof RokuHostError && error.code === "C04_FONT_TIMEOUT") ||
             this.engine.isUnavailable?.(error)
           ) {
-            // A later attempt needs a fresh native ref after a readiness failure.
             const key = `${family}\u0000${size}`;
             if (this.entries.get(key) === entry) this.entries.delete(key);
           }
@@ -278,14 +269,7 @@ export class FontResources implements TextMetricProvider {
     return entry;
   }
   fontAsset(style: LayoutStyle): string {
-    const { family } = this.identity(style);
-    return this.fallbackAsset ?? this.options.assets[family];
-  }
-  /** Switch native measurement and labels to the same physical fallback. */
-  protected useFontAsset(asset: string | undefined): void {
-    if (this.fallbackAsset === asset) return;
-    this.fallbackAsset = asset;
-    this.invalidatePreparedFonts();
+    return this.options.assets[this.identity(style).family];
   }
   dispose(): void {
     if (this.disposed && this.entries.size === 0) return;
@@ -364,7 +348,6 @@ export class FontResources implements TextMetricProvider {
     entry.releasing = true;
     try {
       this.scene.batch(() => {
-        this.engine.release?.(entry.ref);
         // An insertion may fail before or after attaching. Explicitly move
         // the retained ref to this root before removal when no attachment was
         // acknowledged; insert supports both unattached and already owned refs.

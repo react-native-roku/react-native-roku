@@ -186,7 +186,7 @@ export function nativeNodeFields(
       // native font line box extends beyond that height.
       fields.displayPartialLines = true;
     }
-    const font = text.font?.(style);
+    const font = text.nativeLabelFont?.(style) ?? text.font?.(style);
     if (font) fields.font = font;
   }
   if (node.type === "multiStyleLabel") {

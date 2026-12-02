@@ -36,7 +36,7 @@ function setup(timeoutMs?: number) {
   return { scene, fonts };
 }
 
-it("sets preUpdate before the asset and keeps the hidden Label alive through native measurement", async () => {
+it("attaches an invisible label for native font loading and retires it before using metrics", async () => {
   const { scene, fonts } = setup();
   sdk.height.mockImplementationOnce((font?: SceneNodeRef) => {
     expect(scene.root.children.filter((node) => node.type === "label")).toEqual([
@@ -52,17 +52,7 @@ it("sets preUpdate before the asset and keeps the hidden Label alive through nat
         ({ operation, value }) => operation === "create" && value === "label",
       ),
     ).toHaveLength(1);
-    const font = fonts.font(style);
-    expect(scene.root.children).toEqual([
-      font,
-      expect.objectContaining({ type: "label", fields: { opacity: 0, text: "", font } }),
-    ]);
-    expect(
-      scene.operations
-        .filter((op) => op.operation === "set")
-        .map((op) => op.field)
-        .slice(0, 3),
-    ).toEqual(["preUpdate", "uri", "size"]);
+    expect(scene.root.children).toEqual([fonts.font(style)]);
     const metrics = fonts.metrics(style);
     expect(metrics.lineHeight).toBe(16);
     expect(metrics.width("Measured typography")).toBe(120);
@@ -105,7 +95,7 @@ it("skips a stalled SDK readiness promise when direct font measurement succeeds"
     );
     await vi.advanceTimersByTimeAsync(101);
     expect(await result).toBe("ready");
-    expect(scene.root.children.map((node) => node.type)).toEqual(["font", "label"]);
+    expect(scene.root.children.map((node) => node.type)).toEqual(["font"]);
   } finally {
     fonts.dispose();
   }
@@ -122,7 +112,7 @@ it("retries native measurement while the attached font is loading", async () => 
     await vi.advanceTimersByTimeAsync(17);
     await prepared;
     expect(sdk.height).toHaveBeenCalledTimes(3);
-    expect(scene.root.children.map((node) => node.type)).toEqual(["font", "label"]);
+    expect(scene.root.children.map((node) => node.type)).toEqual(["font"]);
     expect(vi.getTimerCount()).toBe(0);
   } finally {
     fonts.dispose();
@@ -153,7 +143,7 @@ it("replaces a retained native font that cannot be measured after resume", async
     const freshFont = fonts.font(style);
     expect(freshFont).not.toBe(font);
     expect(fonts.metrics(style).lineHeight).toBe(16);
-    expect(scene.root.children).toEqual([freshFont, expect.objectContaining({ type: "label" })]);
+    expect(scene.root.children).toEqual([freshFont]);
     expect(
       scene.operations.filter(
         ({ operation, value }) => operation === "create" && value === "label",
