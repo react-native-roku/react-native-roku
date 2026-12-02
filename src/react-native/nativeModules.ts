@@ -7,7 +7,7 @@ import {
   type NativeViewHandle,
 } from "./nativeViewHandle";
 import { LayoutAnimation } from "./layoutAnimation";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { unknownNativeComponent } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
 import { nativeModuleStub } from "./nativeModuleStubs";
@@ -54,6 +54,13 @@ export const DeviceEventEmitter = new EventEmitter();
 export function emitDeviceEventFromHost(name: string, invoke: (listener: Listener) => void): void {
   dispatchEvent(emitterListeners.get(DeviceEventEmitter)?.get(name), invoke);
 }
+const warnNativeListenerRemoval = () =>
+  warnOnce(
+    "native-event-emitter-removal",
+    "C03_NATIVE_MODULE",
+    "NativeEventEmitter could not remove native listeners. The JavaScript subscriptions are retired.",
+  );
+
 export class NativeEventEmitter {
   constructor(
     private readonly native?: {
@@ -77,7 +84,7 @@ export class NativeEventEmitter {
         if (!active) return;
         active = false;
         subscription.remove();
-        this.native?.removeListeners?.(1);
+        this.removeNativeListeners(1);
       },
     };
   }
@@ -91,7 +98,16 @@ export class NativeEventEmitter {
   removeAllListeners(name: string): void {
     const count = DeviceEventEmitter.listenerCount(name);
     DeviceEventEmitter.removeAllListeners(name);
-    if (count) this.native?.removeListeners?.(count);
+    if (count) this.removeNativeListeners(count);
+  }
+  private removeNativeListeners(count: number): void {
+    try {
+      const result: unknown = this.native?.removeListeners?.(count);
+      if (result != null && (typeof result === "object" || typeof result === "function"))
+        void Promise.resolve(result).catch(warnNativeListenerRemoval);
+    } catch {
+      warnNativeListenerRemoval();
+    }
   }
 }
 function unsupportedTreeMutation(): never {

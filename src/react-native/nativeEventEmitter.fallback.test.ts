@@ -33,3 +33,43 @@ it("keeps a replacement JavaScript listener when an old subscription is removed"
     replacement.remove();
   }
 });
+
+it.each(["single", "all"] as const)(
+  "retires %s JavaScript subscriptions even when native cleanup fails",
+  async (kind) => {
+    const event = `native-removal-${kind}`;
+    let refusing = true;
+    const remove = vi.fn((_count: number) => {
+      if (!refusing) return;
+      if (kind === "single") throw Error("native unsubscribe refused");
+      return Promise.reject(Error("native bulk unsubscribe rejected"));
+    });
+    const emitter = new NativeEventEmitter({ addListener() {}, removeListeners: remove });
+    const first = vi.fn();
+    const remaining = vi.fn();
+    const removed = emitter.addListener(event, first);
+    emitter.addListener(event, remaining);
+    try {
+      if (kind === "single") {
+        removed.remove();
+        removed.remove();
+      } else emitter.removeAllListeners(event);
+      emitter.emit(event, "after fault");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(first).not.toHaveBeenCalled();
+      expect(remaining).toHaveBeenCalledTimes(kind === "single" ? 1 : 0);
+      expect(remove).toHaveBeenCalledExactlyOnceWith(kind === "single" ? 1 : 2);
+      expect(warnings.count("C03_NATIVE_MODULE")).toBe(1);
+      refusing = false;
+      const successor = vi.fn();
+      emitter.addListener(event, successor);
+      emitter.emit(event, "replacement");
+      expect(successor).toHaveBeenCalledExactlyOnceWith("replacement");
+      emitter.removeAllListeners(event);
+      expect(remove).toHaveBeenLastCalledWith(kind === "single" ? 2 : 1);
+      expect(emitter.listenerCount(event)).toBe(0);
+    } finally {
+      DeviceEventEmitter.removeAllListeners(event);
+    }
+  },
+);
