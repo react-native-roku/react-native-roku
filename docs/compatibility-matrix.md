@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 55
+- [Libraries](#libraries): 56
 
 ## React Native exports
 
@@ -794,6 +794,15 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
 - Partial APIs (7): `default`, `getItem`, `multiGet`, `multiRemove`, `multiSet`, `removeItem`, `setItem`
+
+### `@react-native-clipboard/clipboard` 1.17.1
+
+- Status: **works, with limits** (1 supported, 1 partial)
+- On a Roku: pending; host tests only.
+- Text stays in this JavaScript runtime. There is no operating-system or image clipboard and iOS text pattern detection is unavailable.
+- Tests: [clipboard.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/clipboard.test.ts)
+- Supported APIs (1): `useClipboard`
+- Partial APIs (1): `default`
 
 ### `@react-native-community/netinfo` 12.0.1
 
