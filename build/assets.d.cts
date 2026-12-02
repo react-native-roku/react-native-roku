@@ -24,6 +24,10 @@ export interface RokuPackagedSound {
   uri: string;
   type: "wav";
 }
+export interface RokuPackagedAudio {
+  readonly uri: string;
+  readonly type: "mp3";
+}
 export interface RokuPackagedVideo {
   uri: string;
   type: "mp4";
@@ -41,7 +45,12 @@ export interface RokuMetroRasterAsset {
   name?: string;
   width?: number;
   height?: number;
-  rokuSource?: RokuPackagedImage | RokuPackagedSound | RokuPackagedVideo | RokuPackagedFont;
+  rokuSource?:
+    | RokuPackagedImage
+    | RokuPackagedSound
+    | RokuPackagedAudio
+    | RokuPackagedVideo
+    | RokuPackagedFont;
 }
 export declare function createRokuImageAssets(options: RokuImageAssetsOptions): {
   packageImage(content: Uint8Array, source: string, extension: string): Promise<RokuPackagedImage>;
@@ -62,6 +71,10 @@ export declare function createRokuImageAssets(options: RokuImageAssetsOptions): 
     usedSources: ReadonlySet<string> | undefined,
     options: { includeSounds: true },
   ): Map<string, RokuAssetRecord>;
+  writeAudioAssets(
+    packageDirectory: string,
+    usedSources?: ReadonlySet<string>,
+  ): Map<string, { source: string; type: "mp3" }>;
   writeVideoAssets(
     packageDirectory: string,
     usedSources?: ReadonlySet<string>,
@@ -73,5 +86,12 @@ export declare function packageRokuMetroAsset<T extends RokuMetroRasterAsset>(
   descriptor: T,
   options: RokuImageAssetsOptions,
 ): Promise<
-  T & { rokuSource: RokuPackagedImage | RokuPackagedSound | RokuPackagedVideo | RokuPackagedFont }
+  T & {
+    rokuSource:
+      | RokuPackagedImage
+      | RokuPackagedSound
+      | RokuPackagedAudio
+      | RokuPackagedVideo
+      | RokuPackagedFont;
+  }
 >;

@@ -490,6 +490,11 @@ Both Roku bundlers package a static `require("./video.mp4")` or MP4 import and
 return a source descriptor with its `pkg:/` URI. Pass the descriptor to
 `react-native-video` or `expo-video` as the source.
 
+Both bundlers also package ordinary MP3 imports and return a source
+descriptor with a `pkg:/` audio URI. The existing Expo audio and
+TrackPlayer adapters can use that URI for playback. WAV sound effects
+continue to use Roku's separate sound-effect path.
+
 A new `source` object with the same fields keeps the stream playing; a different
 address starts a new one. On a Roku Ultra, HLS and MP4 fixtures loaded and
 reported `onLoadStart`, `onBuffer`, `onLoad` (duration 60), `onReadyForDisplay`
