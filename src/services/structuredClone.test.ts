@@ -173,6 +173,23 @@ it("reads typed-array and DataView slots without invoking shadow getters", () =>
   expect(result.data.byteLength).toBe(2);
 });
 
+it("rejects Arguments before reading its entries and preserves ordinary array-like records", () => {
+  const args = (function (_id: string, _value: number) {
+    return arguments;
+  })("id", 7);
+  Object.defineProperty(args, "0", {
+    get() {
+      throw new Error("read an Arguments entry");
+    },
+  });
+  for (const serialize of [structuredClone, clone])
+    expect(() => serialize({ args })).toThrow(expect.objectContaining({ name: "DataCloneError" }));
+
+  const record = { 0: "id", 1: 7, callee: "field", length: 2 };
+  expect(clone(record)).toEqual(structuredClone(record));
+  expect(clone(Math)).toEqual(structuredClone(Math));
+});
+
 it("rejects a Promise even when the engine reports an ordinary object tag", () => {
   const input = Promise.resolve(7);
   Object.defineProperty(input, Symbol.toStringTag, { value: "Object" });

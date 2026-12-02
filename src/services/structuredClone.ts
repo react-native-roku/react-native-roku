@@ -140,8 +140,11 @@ export function portableStructuredClone<T>(value: T, options?: StructuredSeriali
     } else if (typeof BigInt === "function" && proto === BigInt.prototype) {
       copy = Object(BigInt.prototype.valueOf.call(input));
     } else {
+      // Arguments inherits directly from Object.prototype but carries its own
+      // engine brand. A plain record's user-defined display tag is not a field
+      // to serialize, and reading it could invoke an application getter.
       const tag =
-        ordinaryRecord || Array.isArray(input)
+        Array.isArray(input) || (ordinaryRecord && Symbol.toStringTag in input)
           ? "Object"
           : Object.prototype.toString.call(input).slice(8, -1);
       if (
