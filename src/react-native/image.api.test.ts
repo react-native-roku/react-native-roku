@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
-import { Image, type ImageErrorEvent, type ImageProps } from "./image";
+import { Image, ImageBackground, type ImageErrorEvent, type ImageProps } from "./image";
 import { imageProbeTimeoutMs } from "./imageProbe";
 import { View } from "./primitives";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
@@ -307,5 +307,113 @@ describe("Image props", () => {
     };
     expect(await show({ alt: "A cat", accessible: true })).toBe("A cat");
     expect(await show({ alt: "A cat", accessibilityLabel: "Our cat" })).toBe("Our cat");
+  });
+});
+
+describe("bitmap decode bounds", () => {
+  it("submits the fitted frame's decode size before the source and caps large frames at the viewport", async () => {
+    const f = mounted();
+    for (const [width, height, expectedWidth, expectedHeight] of [
+      [120, 90, 120, 90],
+      [1600, 300, 800, 150],
+    ]) {
+      const source = "https://example.invalid/" + width + ".jpg";
+      f.render({
+        style: { width, height },
+        source: { uri: source },
+        contentFit: "cover",
+        enforceEarlyResizing: true,
+      });
+      await f.root.whenCommitted();
+      const poster = [...f.scene.nodes.values()].find(
+        (n) => n.type === "poster" && n.fields.uri === source,
+      )!;
+      expect(poster.fields).toMatchObject({
+        width,
+        height,
+        loadWidth: expectedWidth,
+        loadHeight: expectedHeight,
+        loadDisplayMode: "scaleToZoom",
+      });
+      const fields = f.scene.operations
+        .filter((op) => op.node === poster.id && op.operation === "set")
+        .map((op) => op.field);
+      expect(fields.indexOf("loadWidth")).toBeLessThan(fields.indexOf("uri"));
+      expect(fields.indexOf("loadHeight")).toBeLessThan(fields.indexOf("uri"));
+    }
+  });
+
+  it("honors RN resizeMethod on a persistent image when the frame changes", async () => {
+    const f = mounted(),
+      uri = "https://example.invalid/resizing.jpg";
+    let initialID: number | undefined;
+    for (const width of [160, 280]) {
+      f.render({ source: { uri }, resizeMethod: "resize", style: { width, height: 90 } });
+      await f.root.whenCommitted();
+      const poster = [...f.scene.nodes.values()].find(
+        (node) => node.type === "poster" && node.fields.uri === uri,
+      )!;
+      initialID ??= poster.id;
+      expect(poster.id).toBe(initialID);
+      expect(poster.fields).toMatchObject({ loadWidth: width, loadHeight: 90 });
+    }
+  });
+
+  it("uses the fitted bounds of an ImageBackground child for RN resizeMethod", async () => {
+    const f = mounted();
+    f.root.render(
+      createElement(ImageBackground, {
+        source: { uri: "pkg:/large.jpg" },
+        resizeMethod: "resize",
+        style: { width: 220, height: 130 },
+      }),
+    );
+    await f.root.whenCommitted();
+    const image = [...f.scene.nodes.values()].find((node) => node.type === "poster");
+    expect(image?.fields).toMatchObject({ loadWidth: 220, loadHeight: 130 });
+  });
+
+  it("preserves intrinsic decoding for no-scale images and explicit downscaling opt-outs", async () => {
+    const f = mounted();
+    for (const [i, props] of [
+      {},
+      { enforceEarlyResizing: true, contentFit: "none" },
+      { enforceEarlyResizing: true, contentFit: "fill" },
+      { enforceEarlyResizing: true, resizeMethod: "none" },
+      { enforceEarlyResizing: true, resizeMethod: "scale" },
+      { enforceEarlyResizing: true, allowDownscaling: false },
+    ].entries()) {
+      const uri = "https://example.invalid/original-" + i + ".jpg";
+      f.render({ source: { uri }, ...props } as ImageProps);
+      await f.root.whenCommitted();
+      const poster = [...f.scene.nodes.values()].find(
+        (n) => n.type === "poster" && n.fields.uri === uri,
+      )!;
+      expect(poster.fields.loadWidth ?? 0).toBe(0);
+      expect(poster.fields.loadHeight ?? 0).toBe(0);
+    }
+  });
+
+  it("bounds hidden prefetch decoding and keeps intrinsic size lookups independent", async () => {
+    const f = mounted();
+    const uri = "https://example.invalid/original.jpg";
+    const first = Image.prefetch(uri),
+      duplicate = Image.prefetch(uri);
+    const size = Image.getSize(uri) as Promise<{ width: number; height: number }>;
+    const probes = f.probes();
+    expect(probes).toHaveLength(2);
+    const bounded = probes.find((node) => node.fields.loadDisplayMode === "limitSize")!;
+    const intrinsic = probes.find((node) => node !== bounded)!;
+    expect(bounded.fields).toMatchObject({ loadWidth: 800, loadHeight: 600 });
+    expect(intrinsic.fields.loadWidth ?? 0).toBe(0);
+    const order = f.scene.operations
+      .filter((op) => op.node === bounded.id && op.operation === "set")
+      .map((op) => op.field);
+    expect(order.indexOf("loadHeight")).toBeLessThan(order.indexOf("uri"));
+    f.finish(bounded, 800, 450);
+    f.finish(intrinsic, 3840, 2160);
+    await expect(Promise.all([first, duplicate])).resolves.toEqual([true, true]);
+    await expect(size).resolves.toEqual({ width: 3840, height: 2160 });
+    expect(f.probes()).toHaveLength(0);
   });
 });

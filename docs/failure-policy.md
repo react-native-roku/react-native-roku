@@ -275,6 +275,11 @@ Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes
 
 ### Images
 
+A fitted Image with RN `resizeMethod="resize"` or Expo `enforceEarlyResizing`
+asks the native Poster to decode to its layout box, bounded by the viewport.
+Prefetch limits its hidden decode to the viewport. Intrinsic size queries
+continue to return the original dimensions.
+
 | Code                   | Decision | Reason or fallback                                                                                                                                                                                                     |
 | ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C08_IMAGE_ASSET`      | MIXED    | An unresolved numeric asset id draws nothing, as React Native does (DEGRADE). A bad packaged-raster registration, an empty `getSize` address and `Asset.fromModule` of an unresolved id stay invalid arguments (KEEP). |
