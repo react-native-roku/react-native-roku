@@ -8,6 +8,11 @@ sub onRequest()
         ' not start a thread just to stop it while the channel is closing.
         if isDisposeRequest(request) then return
         m.task = CreateObject("roSGNode", "RNRTextRasterTask")
+        if m.task = invalid
+            if m.lastRequestId <> invalid then m.top.reply = FormatJson({ id: m.lastRequestId, version: 3, error: "Native text raster task is unavailable" })
+            m.lastRequestId = invalid
+            return
+        end if
         m.task.namespace = m.top.namespace
         m.task.observeField("reply", "onReply")
         m.task.observeField("state", "onTaskState")
@@ -18,8 +23,9 @@ sub onRequest()
     end if
 end sub
 
-sub onReply()
-    m.top.reply = m.task.reply
+sub onReply(event as object)
+    if not isCurrentTask(event) then return
+    m.top.reply = event.getData()
 end sub
 
 function isDisposeRequest(request as string) as boolean
@@ -53,8 +59,8 @@ end sub
 ' BrightScript. If the task stops, answer the request it was working on so the
 ' caller does not wait for its timeout, and start a new task for the next one.
 ' A stop after dispose produces a reply nobody is waiting for, which is harmless.
-sub onTaskState()
-    if m.task = invalid or m.exiting = true then return
+sub onTaskState(event as object)
+    if not isCurrentTask(event) or m.exiting = true then return
     state = m.task.state
     if state <> "stop" and state <> "done" then return
     m.task.unobserveField("reply")
@@ -65,6 +71,13 @@ sub onTaskState()
     m.top.reply = FormatJson({ id: m.lastRequestId, version: 3, error: "Native text raster task stopped" })
     m.lastRequestId = invalid
 end sub
+
+function isCurrentTask(event as object) as boolean
+    if m.task = invalid then return false
+    source = event.getRoSGNode()
+    if source = invalid then return false
+    return m.task.isSameNode(source)
+end function
 
 ' The JS side writes id as the last key; only the tail of a request is searched.
 function requestId(command as string) as dynamic

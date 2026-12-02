@@ -528,7 +528,7 @@ test("a dispose request never starts a task, and a closing channel never restart
     facts,
     /state <> "stop" and state <> "done" then return[\s\S]*if m\.disposing = true then return[\s\S]*startTask\(""\)/,
   );
-  assert.match(raster, /if m\.task = invalid or m\.exiting = true then return/);
+  assert.match(raster, /if not isCurrentTask\(event\) or m\.exiting = true then return/);
   // Every exit-time command still reaches the task's own dispose branch.
   for (const [name, source] of [
     ["raster", raster],
@@ -558,6 +558,28 @@ test("the packaged file task replies on malformed requests and firmware failures
     task,
     /if fs = invalid then return \{ ok: false, error: "Roku file service is unavailable" \}/,
   );
+});
+
+test("generated task wrappers refuse failed allocation and ignore events from retired tasks", (t) => {
+  const files = generatedChannel(t);
+  for (const kind of ["DeviceFacts", "TextRaster"]) {
+    const source = files.get(`components/RNR${kind}.brs`);
+    const fields =
+      kind === "DeviceFacts" ? ["Reply", "Event", "TaskState"] : ["Reply", "TaskState"];
+    assert.match(
+      source,
+      /m\.task = CreateObject\("roSGNode", "[^"]+"\)\n\s*if m\.task = invalid\n\s*if m\.lastRequestId <> invalid then m\.top\.reply = FormatJson\([^\n]+unavailable[^\n]+\n\s*m\.lastRequestId = invalid\n\s*return\n\s*end if/,
+    );
+    assert.match(
+      source,
+      /function isCurrentTask\(event as object\) as boolean\n\s*if m\.task = invalid then return false\n\s*source = event\.getRoSGNode\(\)\n\s*if source = invalid then return false\n\s*return m\.task\.isSameNode\(source\)/,
+    );
+    for (const field of fields)
+      assert.match(
+        source,
+        new RegExp(`sub on${field}\\(event as object\\)\\n\\s*if not isCurrentTask\\(event\\)`),
+      );
+  }
 });
 
 test("the focus router keeps the table logic to lookups, setFocus and field writes, and sends every key on", (t) => {
