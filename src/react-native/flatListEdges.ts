@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
+import { warnOnce } from "../host/degrade";
 
 /** Distances below this count as exactly at the edge, as upstream does. */
 const EPSILON = 0.001;
@@ -25,6 +26,21 @@ export interface EdgeMetrics {
 export interface EdgeReadiness {
   readonly start: boolean;
   readonly end: boolean;
+}
+
+const warnEdgeCallback = () =>
+  warnOnce(
+    "list-edge-callback",
+    "C05_LIST_EDGE_CALLBACK",
+    "A list edge callback failed. Later edge notifications can still run.",
+  );
+
+function notifyEdge<T>(callback: (info: T) => void, info: T): void {
+  try {
+    void Promise.resolve(callback(info)).catch(warnEdgeCallback);
+  } catch {
+    warnEdgeCallback();
+  }
 }
 
 /** Calls `onEndReached` and `onStartReached` when the visible range comes
@@ -57,11 +73,11 @@ export function useEdgeReached(props: EdgeProps, ready: EdgeReadiness, initialOf
       nearEnd = fromEnd <= endLimit;
     if (onEndReached && readyRef.current.end && nearEnd && content !== sentEnd.current) {
       sentEnd.current = content;
-      onEndReached({ distanceFromEnd: fromEnd });
+      notifyEdge(onEndReached, { distanceFromEnd: fromEnd });
     }
     if (onStartReached && readyRef.current.start && nearStart && content !== sentStart.current) {
       sentStart.current = content;
-      onStartReached({ distanceFromStart: fromStart });
+      notifyEdge(onStartReached, { distanceFromStart: fromStart });
     }
     if (!nearStart) sentStart.current = 0;
     if (!nearEnd) sentEnd.current = 0;

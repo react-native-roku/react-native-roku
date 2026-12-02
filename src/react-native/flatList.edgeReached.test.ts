@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { FlatList, type FlatListHandle, type FlatListProps } from "./flatList";
 import { NativeInput } from "./NativeInput";
@@ -60,6 +61,31 @@ function fixture() {
   };
   return { ref, input, root, ends, starts, render, dispose };
 }
+
+const warnings = developmentWarnings();
+
+it("keeps both edges and later pagination live through failed callbacks", async () => {
+  const f = fixture();
+  const props: Partial<FlatListProps<number>> = {
+    onEndReached: ({ distanceFromEnd }) => {
+      f.ends.push(distanceFromEnd);
+      if (f.ends.length === 1) throw new Error("pagination threw");
+      if (f.ends.length === 2) return Promise.reject(new Error("pagination rejected"));
+    },
+    onStartReached: ({ distanceFromStart }) => f.starts.push(distanceFromStart),
+  };
+  try {
+    await f.render(8, props);
+    await f.render(9, props);
+    await f.render(9, props);
+    await f.render(7, props);
+    expect(f.ends).toEqual([500, 600, 400]);
+    expect(f.starts).toEqual([0, 0, 0]);
+    expect(warnings.count("C05_LIST_EDGE_CALLBACK")).toBe(1);
+  } finally {
+    f.dispose();
+  }
+});
 
 describe("FlatList onEndReached", () => {
   it("fires once at the first layout when the content is within the default two viewports", async () => {
