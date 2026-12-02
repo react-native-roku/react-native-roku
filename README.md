@@ -47,7 +47,7 @@ unclassified ░░░░░░░░░░░░░░░░░░░░    0
 **Props: 3448 of 3448 classified, 0 not yet**
 
 ```text
-classified   ████████████████████ 3448  supported 4, partial 1634, no-op 1810, unsupported 0
+classified   ████████████████████ 3448  supported 4, partial 1633, no-op 1811, unsupported 0
 unclassified ░░░░░░░░░░░░░░░░░░░░    0  not reviewed yet; that is not the same as unsupported
 ```
 
