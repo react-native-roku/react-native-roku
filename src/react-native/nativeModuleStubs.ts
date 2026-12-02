@@ -51,7 +51,7 @@ const loadTimeResults: Record<string, Record<string, () => unknown>> = {
   // @react-native-clipboard/clipboard: the clipboard is empty and setting it does nothing.
   RNCClipboard: {
     getString: resolved(""),
-    getStrings: resolved([]),
+    getStrings: () => Promise.resolve([]),
     getImagePNG: resolved(""),
     getImageJPG: resolved(""),
     getImage: resolved(""),
