@@ -141,6 +141,22 @@
       },
       "stack": "Expo TV and React Navigation with native remote focus and local media downloads.",
       "why": "The initial catalog exposes stable, focus-specific test IDs on the original TV controls."
+    },
+    {
+      "id": "orion-tv",
+      "name": "OrionTV",
+      "url": "https://github.com/orion-lib/OrionTV",
+      "commit": "41c7a6005985e5543b9bf302cdd4233d82f1ead5",
+      "license": "MIT",
+      "licenseFile": "README.md",
+      "appDir": ".",
+      "install": {
+        "tool": "yarn",
+        "version": "1.22.22",
+        "args": ["install"]
+      },
+      "stack": "Expo SDK 51, Expo Router 3, React Native TV 0.74, AsyncStorage, Reanimated and native TCP input.",
+      "why": "Original Chinese TV controls, saved settings, router navigation, and an initial configuration page without a server account."
     }
   ]
 }

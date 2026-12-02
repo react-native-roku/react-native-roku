@@ -1,0 +1,7 @@
+{
+  "name": "OrionTV",
+  "displayName": "OrionTV",
+  "entry": "expo-router/entry",
+  "storageNamespace": "orion-tv",
+  "labFocus": "native"
+}

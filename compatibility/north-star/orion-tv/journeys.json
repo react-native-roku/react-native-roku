@@ -1,0 +1,13 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "live-menu-round-trip": {
+      "description": "Open the unconfigured Live TV screen and return to the original TV Home navigation.",
+      "start": "直播",
+      "steps": [
+        { "key": "Select", "expect": { "relative": "changed" } },
+        { "key": "Back", "expect": "直播" }
+      ]
+    }
+  }
+}
