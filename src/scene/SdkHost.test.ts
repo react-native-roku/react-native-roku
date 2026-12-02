@@ -223,3 +223,486 @@ it("keeps raster startup independent of the application's secure UUID service", 
   for (const namespace of namespaces) expect(namespace).toMatch(/^[a-zA-Z0-9-]{1,80}$/);
   expect(new Set(namespaces).size).toBe(2);
   expect(sdk.randomUUID).toHaveBeenCalledTimes(1);
+});
+
+it("boots an offline SDK host with the documented firmware globals and waits for the application commit", async () => {
+  let commit!: () => void;
+  const state = boot(
+    new Promise((resolve) => {
+      commit = resolve;
+    }),
+  );
+  await vi.waitFor(() => {
+    expect(state.error.mock.calls).toEqual([]);
+    expect(state.mount).toHaveBeenCalledOnce();
+  });
+  expect(typeof state.mount.mock.calls[0][0].webTransport).toBe("function");
+  expect(state.mount.mock.calls[0][0].system.getSnapshot().timeZone).toBe("US/Eastern");
+  expect(state.ready).not.toHaveBeenCalled();
+  commit();
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(state.error).not.toHaveBeenCalled();
+  expect(state.fetch).not.toHaveBeenCalled();
+  expect(state.abort).not.toHaveBeenCalled();
+  for (const cleanup of sdk.cleanups) {
+    cleanup();
+    cleanup();
+  }
+  await vi.waitFor(() => expect(sdk.factsDisposed).toHaveBeenCalledOnce());
+  expect(state.dispose).toHaveBeenCalledOnce();
+  expect(sdk.textDisposed).toHaveBeenCalledOnce();
+  expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+});
+it("signals AppLaunchComplete once the first commit is done, unless the app opts out", async () => {
+  let commit!: () => void;
+  const state = boot(
+    new Promise((resolve) => {
+      commit = resolve;
+    }),
+  );
+  await vi.waitFor(() => expect(state.mount).toHaveBeenCalledOnce());
+  expect(beacon.signal).not.toHaveBeenCalled();
+  commit();
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(beacon.signal.mock.calls).toEqual([["AppLaunchComplete"]]);
+  for (const cleanup of sdk.cleanups) cleanup();
+  await Promise.resolve();
+  sdk.mounts.length = 0;
+  sdk.cleanups.length = 0;
+  beacon.signal.mockClear();
+  const manual = boot(Promise.resolve(), { launchCompleteBeacon: false });
+  await vi.waitFor(() => expect(manual.ready).toHaveBeenCalledOnce());
+  expect(beacon.signal).not.toHaveBeenCalled();
+});
+
+it("keeps the SDK host running when Audio Guide cannot speak", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const system = state.mount.mock.calls[0][0].system;
+  sdk.say.mockImplementationOnce(() => {
+    throw Error("Audio Guide unavailable");
+  });
+  sdk.say.mockImplementationOnce(() => {
+    throw Error("Audio Guide still unavailable");
+  });
+  resetDegradedForTests();
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    expect(() => system.announceForAccessibility("First")).not.toThrow();
+    expect(() => system.announceForAccessibility("Another failed request")).not.toThrow();
+    system.announceForAccessibility("Later", { queue: true });
+    expect(sdk.say.mock.calls).toEqual([
+      ["First", true, true],
+      ["Another failed request", true, true],
+      ["Later", false, true],
+    ]);
+    expect(warn).toHaveBeenCalledExactlyOnceWith("C25_ANNOUNCE", expect.any(String));
+  } finally {
+    warn.mockRestore();
+    resetDegradedForTests();
+  }
+  expect(state.error).not.toHaveBeenCalled();
+});
+it("holds AppLaunchComplete while the app keeps its splash screen, until it hides it", async () => {
+  // An Expo app calls preventAutoHideAsync while its modules load, then
+  // hideAsync once its fonts or data are ready.
+  const state = boot(Promise.resolve(), {
+    onMount: () => void ExpoSplashScreen.preventAutoHideAsync(),
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(beacon.signal).not.toHaveBeenCalled();
+  const tints = () =>
+    sdk.setProperty.mock.calls.filter(
+      ([, field, value]) => field === "color" && value === "0x00000001",
+    );
+  expect(tints()).toHaveLength(0);
+  await ExpoRouterSplashScreen.hideAsync();
+  expect(beacon.signal.mock.calls).toEqual([["AppLaunchComplete"]]);
+  // Roku completes the beacon on the next render pass; the host makes one happen.
+  expect(tints()).toHaveLength(1);
+  ExpoSplashScreen.hide();
+  expect(await ExpoSplashScreen.preventAutoHideAsync()).toBe(false);
+  expect(beacon.signal).toHaveBeenCalledOnce();
+});
+it("retires the native tasks before waiting for open sockets to close", async () => {
+  let socketsClosed!: () => void;
+  sdk.socketsClosing.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      socketsClosed = resolve;
+    }),
+  );
+  const state = boot(Promise.resolve(), {
+    components: { SecureTextSocketTask: "RNRSecureTextSocketTask", Audio: "RNRAudio" },
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  for (const cleanup of sdk.cleanups) cleanup();
+  // Closing a socket can take 1.5 s. A channel that is exiting may be gone by then,
+  // so the other native tasks must already have been told to stop.
+  await vi.waitFor(() => expect(sdk.factsDisposed).toHaveBeenCalledOnce());
+  expect(sdk.socketsClosing).toHaveBeenCalledOnce();
+  expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+  expect(sdk.textDisposed).toHaveBeenCalledOnce();
+  socketsClosed();
+  await Promise.resolve();
+  expect(state.error).not.toHaveBeenCalled();
+});
+it("offers native secure text sockets only when their task is registered", async () => {
+  const plain = boot(Promise.resolve());
+  await vi.waitFor(() => expect(plain.mount).toHaveBeenCalledOnce());
+  expect(plain.mount.mock.calls[0][0].connectSecureTextSocket).toBeUndefined();
+  sdk.mounts.length = 0;
+  const sockets = boot(Promise.resolve(), {
+    components: { SecureTextSocketTask: "RNRSecureTextSocketTask", Audio: "RNRAudio" },
+  });
+  await vi.waitFor(() => expect(sockets.mount).toHaveBeenCalledOnce());
+  expect(typeof sockets.mount.mock.calls[0][0].connectSecureTextSocket).toBe("function");
+  expect(sockets.error).not.toHaveBeenCalled();
+  for (const components of [{ SecureTextSocketTask: "OtherSocket" }, { Audio: "Audio" }])
+    expect(() => boot(Promise.resolve(), { components })).toThrow(
+      "Native task registration differs",
+    );
+});
+it("mounts with unknown device properties when SDK DeviceInfo throws", async () => {
+  sdk.deviceInfoError = new Error("DeviceInfo unavailable");
+  vi.stubGlobal("__DEV__", true);
+  resetDegradedForTests();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const state = boot(Promise.resolve());
+    await vi.waitFor(() => expect(state.ready).toHaveBeenCalledExactlyOnceWith({ device: null }));
+    const context = state.mount.mock.calls[0][0];
+    expect(context.platformVersion).toBeUndefined();
+    expect(context.graphics?.effects).toBe(false);
+    expect(context.system.getSnapshot().timeZone).toBe("US/Eastern");
+    expect(state.error).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([code]) => code === "C31_DEVICE_FACTS")).toEqual([
+      ["C31_DEVICE_FACTS", expect.stringContaining("remain unknown")],
+    ]);
+  } finally {
+    warn.mockRestore();
+    resetDegradedForTests();
+  }
+});
+
+it("publishes the observed SDK time zone when the device facts omit the wire field", async () => {
+  sdk.factsGate = Promise.resolve({ timezone: "US/Eastern" });
+  sdk.sdkTimeZone = "US/Eastern";
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(state.mount.mock.calls[0][0].system.getSnapshot().timeZone).toBe("US/Eastern");
+  expect(state.error).not.toHaveBeenCalled();
+});
+it("does not mount after shutdown while initial device observations are pending", async () => {
+  let finish!: (value: { timeZone: string }) => void;
+  sdk.factsGate = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const state = boot(Promise.resolve());
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(state.mount).not.toHaveBeenCalled();
+  for (const cleanup of sdk.cleanups) cleanup();
+  finish({ timeZone: "US/Eastern" });
+  await vi.waitFor(() => expect(sdk.factsDisposed).toHaveBeenCalledOnce());
+  expect(state.mount).not.toHaveBeenCalled();
+  expect(state.error).not.toHaveBeenCalled();
+});
+it("a retired SDK host cannot publish ready after a late application commit", async () => {
+  let commit!: () => void;
+  const state = boot(
+    new Promise((resolve) => {
+      commit = resolve;
+    }),
+  );
+  await vi.waitFor(() => expect(state.mount).toHaveBeenCalledOnce());
+  for (const cleanup of sdk.cleanups) cleanup();
+  commit();
+  await vi.waitFor(() => expect(sdk.factsDisposed).toHaveBeenCalledOnce());
+  expect(state.ready).not.toHaveBeenCalled();
+  expect(state.dispose).toHaveBeenCalledOnce();
+});
+
+it("shutdown during pending native services never mounts or allocates application resources", async () => {
+  let release!: () => void;
+  sdk.serviceGate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const state = boot(Promise.resolve());
+  for (const cleanup of sdk.cleanups) cleanup();
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(state.mount).not.toHaveBeenCalled();
+  expect(state.ready).not.toHaveBeenCalled();
+  expect(state.error).not.toHaveBeenCalled();
+  expect(sdk.textDisposed).not.toHaveBeenCalled();
+  expect(sdk.rasterDisposed).not.toHaveBeenCalled();
+  expect(sdk.factsDisposed).toHaveBeenCalledOnce();
+});
+
+it("failed mounting retires allocated native resources and reports startup", async () => {
+  const failure = Error("mount failed");
+  const state = boot(Promise.resolve(), { mountError: failure });
+  await vi.waitFor(() => expect(state.error).toHaveBeenCalledWith(failure, "startup"));
+  expect(state.ready).not.toHaveBeenCalled();
+  expect(state.dispose).not.toHaveBeenCalled();
+  expect(sdk.textDisposed).toHaveBeenCalledOnce();
+  expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+  expect(sdk.factsDisposed).toHaveBeenCalledOnce();
+});
+
+it("a late commit rejection after shutdown is silent and cannot dispose twice", async () => {
+  let reject!: (error: Error) => void;
+  const state = boot(
+    new Promise((_resolve, fail) => {
+      reject = fail;
+    }),
+  );
+  await vi.waitFor(() => expect(state.mount).toHaveBeenCalledOnce());
+  for (const cleanup of sdk.cleanups) {
+    cleanup();
+    cleanup();
+  }
+  reject(Error("retired commit"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(state.ready).not.toHaveBeenCalled();
+  expect(state.error).not.toHaveBeenCalled();
+  expect(state.dispose).toHaveBeenCalledOnce();
+  expect(sdk.factsDisposed).toHaveBeenCalledOnce();
+});
+
+it("lifecycle publication resets repeated key phases and completes native acknowledgements", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const key = sdk.keyHandlers[0].onKeyEvent;
+  key({ key: "right", press: true });
+  key({ key: "right", press: true });
+  sdk.suspend = {};
+  for (const effect of sdk.effects) effect();
+  sdk.suspend = undefined;
+  sdk.resume = {};
+  for (const effect of sdk.effects) effect();
+  key({ key: "right", press: true });
+  await Promise.resolve();
+  expect(state.remote.mock.calls.map(([event]) => event.phase)).toEqual(["down", "repeat", "down"]);
+  expect(state.publishSystem).toHaveBeenCalledWith({ appState: "background" });
+  expect(state.publishSystem).toHaveBeenCalledWith({ appState: "active" });
+  expect(sdk.completeSuspend).toHaveBeenCalledOnce();
+  expect(sdk.invalidatePreparedFonts).toHaveBeenCalledExactlyOnceWith();
+  expect(sdk.invalidatePreparedFonts.mock.invocationCallOrder[0]).toBeLessThan(
+    state.publishSystem.mock.invocationCallOrder[1],
+  );
+  expect(sdk.completeResume).toHaveBeenCalledOnce();
+});
+
+it("reports lifecycle publication and acknowledgement failures while later lifecycle events work", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const publicationFailure = new Error("app state publication failed");
+  const acknowledgementFailure = new Error("native suspend acknowledgement failed");
+  state.publishSystem.mockImplementationOnce(() => {
+    throw publicationFailure;
+  });
+  sdk.completeSuspend.mockImplementationOnce(() => {
+    throw acknowledgementFailure;
+  });
+  sdk.suspend = {};
+  expect(() => sdk.effects.forEach((effect) => effect())).not.toThrow();
+  await vi.waitFor(() =>
+    expect(state.error.mock.calls).toEqual([
+      [publicationFailure, "input"],
+      [acknowledgementFailure, "input"],
+    ]),
+  );
+  expect(sdk.completeSuspend).toHaveBeenCalledOnce();
+  sdk.suspend = undefined;
+  sdk.resume = {};
+  sdk.effects.forEach((effect) => effect());
+  await Promise.resolve();
+  expect(sdk.completeResume).toHaveBeenCalledOnce();
+  expect(state.publishSystem).toHaveBeenLastCalledWith({ appState: "active" });
+});
+
+it("reports a failure restoring the held launch beacon's temporary frame", async () => {
+  const state = boot(Promise.resolve(), {
+    onMount: () => void ExpoSplashScreen.preventAutoHideAsync(),
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  await ExpoSplashScreen.hideAsync();
+  const failure = new Error("launch frame write failed");
+  sdk.setProperty.mockImplementationOnce(() => {
+    throw failure;
+  });
+  await vi.waitFor(() => expect(state.error).toHaveBeenCalledExactlyOnceWith(failure, "startup"));
+});
+
+it("a key handler that throws is reported as an input error with its stack, and later keys still arrive", async () => {
+  const state = boot(Promise.resolve(), { remote: () => true });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const key = sdk.keyHandlers[0].onKeyEvent;
+  state.remote.mockImplementationOnce(() => {
+    throw new TypeError("right operand of 'in' is not an object");
+  });
+  expect(() => key({ key: "right", press: true })).not.toThrow();
+  expect(state.error).toHaveBeenCalledOnce();
+  const [error, phase] = state.error.mock.calls[0];
+  expect(phase).toBe("input");
+  expect(error.message).toBe("right operand of 'in' is not an object");
+  expect(error.stack).toContain("TypeError");
+  key({ key: "right", press: false });
+  expect(state.remote).toHaveBeenCalledTimes(2);
+});
+
+it("handled Back stays in the app, unhandled Back down exits, and retired keys do nothing", async () => {
+  const state = boot(Promise.resolve(), { remote: () => true });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const key = sdk.keyHandlers[0].onKeyEvent;
+  key({ key: "back", press: true });
+  key({ key: "back", press: false });
+  expect(sdk.setProperty).not.toHaveBeenCalledWith(expect.anything(), "exitRequested", true);
+  state.remote.mockReturnValue(false);
+  key({ key: "back", press: true });
+  key({ key: "back", press: true });
+  key({ key: "back", press: false });
+  expect(sdk.setProperty.mock.calls.filter(([, field]) => field === "exitRequested")).toHaveLength(
+    1,
+  );
+  for (const cleanup of sdk.cleanups) cleanup();
+  state.remote.mockClear();
+  key({ key: "back", press: true });
+  expect(state.remote).not.toHaveBeenCalled();
+});
+
+it("publication failures still retire every native resource and report disposal once", async () => {
+  const failure = Error("publication failed");
+  const state = boot(Promise.resolve(), {
+    publishSystem: () => {
+      throw failure;
+    },
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  sdk.cleanups[0]();
+  await vi.waitFor(() => expect(state.error).toHaveBeenCalledWith(failure, "dispose"));
+  expect(state.dispose).toHaveBeenCalledOnce();
+  expect(sdk.textDisposed).toHaveBeenCalledOnce();
+  expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+  expect(sdk.factsDisposed).toHaveBeenCalledOnce();
+});
+
+it.each(["publication", "application", "font"] as const)(
+  "preserves the first %s shutdown failure when later native cleanup also fails",
+  async (phase) => {
+    const primary = Error("First " + phase + " failure"),
+      later = Error("Later native cleanup failure");
+    const state = boot(
+      Promise.resolve(),
+      phase === "publication"
+        ? {
+            publishSystem: () => {
+              throw primary;
+            },
+          }
+        : {},
+    );
+    await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+    if (phase !== "font")
+      state.dispose.mockRejectedValueOnce(phase === "application" ? primary : later);
+    sdk.textDisposed.mockImplementationOnce(() => {
+      throw phase === "font" ? primary : later;
+    });
+    sdk.rasterDisposed.mockImplementationOnce(() => {
+      throw later;
+    });
+    sdk.factsDisposed.mockImplementationOnce(() => {
+      throw later;
+    });
+    sdk.cleanups[0]();
+    await vi.waitFor(() => expect(state.error).toHaveBeenCalledWith(primary, "dispose"));
+    expect(state.dispose).toHaveBeenCalledOnce();
+    expect(sdk.textDisposed).toHaveBeenCalledOnce();
+    expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
+    expect(sdk.factsDisposed).toHaveBeenCalledOnce();
+  },
+);
+it("receives the remote through the focus router, with what it did to each key, when the engine is on", async () => {
+  const state = boot(Promise.resolve(), {
+    components: { FocusRouter: "RNRFocusRouter" },
+    focusEngine: true,
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  // The router replaces the SDK KeyHandler as the root.
+  expect(sdk.keyHandlers).toEqual([]);
+  const handler = sdk.setProperty.mock.calls.find(([, field]) => field === "onKeyEvent");
+  expect(handler?.[0]).toMatchObject({ t: "RNRFocusRouter" });
+  const key = handler![2] as (event: Record<string, unknown>) => void;
+  key({ key: "right", press: true });
+  key({
+    key: "right",
+    press: true,
+    session: "s1",
+    generation: 3,
+    moved: true,
+    focus: "b",
+    from: "a",
+    sequence: 7,
+  });
+  key({ key: "down", press: true, generation: 3, forwarded: 4 });
+  key({ key: "OK", press: true, generation: 3 });
+  expect(state.remote.mock.calls.map(([event]) => event)).toEqual([
+    { key: "right", phase: "down" },
+    {
+      key: "right",
+      phase: "repeat",
+      route: {
+        session: "s1",
+        generation: 3,
+        moved: true,
+        focus: { id: "b", sequence: 7, from: "a" },
+      },
+    },
+    { key: "down", phase: "down", route: { generation: 3, forwarded: 4 } },
+    { key: "select", phase: "down", route: { generation: 3 } },
+  ]);
+  // The scene the application renders into hands its tables to the router.
+  const scene = state.mount.mock.calls[0][0].scene;
+  scene.publishFocusTable?.('{"gen":1}');
+  expect(sdk.setProperty).toHaveBeenCalledWith(
+    expect.objectContaining({ t: "RNRFocusRouter" }),
+    "focusTable",
+    '{"gen":1}',
+  );
+});
+
+it("has no focus table without the engine, and refuses the engine without its router", async () => {
+  const plain = boot(Promise.resolve(), { components: { FocusRouter: "RNRFocusRouter" } });
+  await vi.waitFor(() => expect(plain.mount).toHaveBeenCalledOnce());
+  expect(plain.mount.mock.calls[0][0].scene.publishFocusTable).toBeUndefined();
+  expect(sdk.keyHandlers).toHaveLength(1);
+  sdk.mounts.length = 0;
+  expect(() => boot(Promise.resolve(), { focusEngine: true })).toThrow(
+    "focusEngine needs the RNRFocusRouter native component",
+  );
+  expect(() =>
+    boot(Promise.resolve(), { components: { FocusRouter: "Other" }, focusEngine: true }),
+  ).toThrow("Native task registration differs");
+});
+
+it("reports a rejecting memory observer without retiring the ready host", async () => {
+  const failure = Error("synthetic memory observer rejection");
+  const onMemorySnapshot = vi.fn(async () => {
+    throw failure;
+  });
+  sdk.memoryMonitor.mockResolvedValueOnce({
+    getChannelAvailableMemory: () => 2048,
+    getMemoryLimitPercent: () => 42,
+    getChannelMemoryLimit: () => ({}),
+    getTSHeapInfo: () => ({ used: 500 }),
+  });
+  const state = boot(Promise.resolve(), { onMemorySnapshot });
+  await vi.waitFor(() => expect(state.error).toHaveBeenCalledExactlyOnceWith(failure, "memory"));
+  expect(state.ready).toHaveBeenCalledOnce();
+  expect(onMemorySnapshot).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ availableKb: 2048, usagePercent: 42 }),
+  );
+  expect(state.dispose).not.toHaveBeenCalled();
+});
