@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { warnOnce } from "../host/degrade";
 import {
   notifyTestPurchaseListener,
   receiptRows,
@@ -150,7 +151,13 @@ export function useIAP(options: Options = {}) {
         if (live) setConnected(true);
       },
       (e) => {
-        if (live) notifyTestPurchaseListener(() => callbacks.current.onError?.(e));
+        if (!live) return;
+        warnOnce(
+          "channel-store.connection",
+          "RNR_TEST_STORE_CONNECTION",
+          "The automatic Roku test store connection failed. The store stays disconnected and can be retried.",
+        );
+        notifyTestPurchaseListener(() => callbacks.current.onError?.(e));
       },
     );
     return () => {
