@@ -13,6 +13,17 @@ describe("degraded", () => {
     expect(warnings.all()[0]).toContain("drew it plain");
   });
 
+  it("attempts a failed debug sink once and still returns to the caller", () => {
+    warnings.warn.mockImplementation(() => {
+      throw Error("console delivery refused");
+    });
+    expect(() => {
+      warnOnce("sample", "C99_EXAMPLE", "drew it plain");
+      warnOnce("sample", "C99_EXAMPLE", "drew it plain");
+    }).not.toThrow();
+    expect(warnings.count("C99_EXAMPLE")).toBe(1);
+  });
+
   it("warns separately for kinds that share a code", () => {
     degraded("C99_EXAMPLE", "first", "C99_EXAMPLE:a");
     degraded("C99_EXAMPLE", "second", "C99_EXAMPLE:b");

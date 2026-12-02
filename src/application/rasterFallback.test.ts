@@ -69,6 +69,32 @@ const image = () => ({
   release: vi.fn(),
 });
 
+it("keeps a refused heading usable when the attached development console throws", async () => {
+  const reject = vi.fn().mockRejectedValue(timeout());
+  warnings.warn.mockImplementation(() => {
+    throw Error("detached debug console");
+  });
+  const f = mount(createElement(Text, { style: headingStyle }, "Home heading"), {
+    acquire: reject,
+    dispose() {},
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(
+        f.nodes().some((node) => node.type === "label" && node.fields.text === "Home heading"),
+      ).toBe(true),
+    );
+    expect(reject).toHaveBeenCalledTimes(2);
+    expect(warnings.warn).toHaveBeenCalledExactlyOnceWith(
+      "C04_TEXT_RASTER",
+      expect.stringContaining("C04_RASTER_TIMEOUT"),
+    );
+    await f.stillUsable();
+  } finally {
+    await f.app.dispose();
+  }
+});
+
 it("retries a refused heading once and keeps a successful bitmap and working input", async () => {
   const lease = image(),
     acquire = vi.fn().mockRejectedValueOnce(timeout()).mockResolvedValue(lease);

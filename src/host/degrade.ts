@@ -42,7 +42,11 @@ const reported = new Set<string>();
 function report(key: string, code: string, message: string): void {
   if (reported.has(key)) return;
   reported.add(key);
-  console.warn(code, message);
+  try {
+    console.warn(code, message);
+  } catch {
+    // A detached debug console or throwing logger cannot prevent the fallback.
+  }
 }
 
 /** Forget which kinds were reported. Tests use this; applications do not. */

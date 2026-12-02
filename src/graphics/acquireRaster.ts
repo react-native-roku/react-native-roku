@@ -11,9 +11,18 @@ const fallbacks = {
 } as const;
 
 /** Report the visual fallback once whether generation or native decoding refused it. */
-export function warnRasterFallback(kind: keyof typeof fallbacks): void {
+export function warnRasterFallback(kind: keyof typeof fallbacks, cause?: unknown): void {
   const [code, message] = fallbacks[kind];
-  warnOnce(code, code, message);
+  let detail = "";
+  try {
+    // Only a bounded SDK-style code belongs in this warning. Providers can
+    // put URLs or credentials in error messages or expose throwing getters.
+    const reason =
+      cause instanceof Error ? Object.getOwnPropertyDescriptor(cause, "code")?.value : undefined;
+    if (typeof reason === "string" && /^C[0-9]{2}_[A-Z0-9_]{1,60}$/.test(reason))
+      detail = " (" + reason + ")";
+  } catch {}
+  warnOnce(code, code, message + detail);
 }
 
 /** Retry a refused draw once while it is still wanted. The caller owns every delivered lease. */
@@ -35,7 +44,7 @@ export function acquireRaster(
       if (!current()) return;
       if (error instanceof StrictFallbackError) throw error;
       if (retry) return attempt(false);
-      warnRasterFallback(kind);
+      warnRasterFallback(kind, error);
       fallback();
     });
   };
