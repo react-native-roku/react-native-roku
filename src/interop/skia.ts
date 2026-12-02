@@ -16,6 +16,8 @@ import { View } from "../react-native/primitives";
 import { StyleSheet, type NativeStyle } from "../react-native/styleSheet";
 import { NO_ROKU_EQUIVALENT, type BlankViewProps } from "./noRokuEquivalent";
 
+export { Matrix4, multiply4, scale, translate } from "./skiaMatrix";
+
 /**
  * The basic declarative shapes use Roku views and their normal transform and
  * clipping support. The Skia factory, image loaders and effects still have no

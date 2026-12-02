@@ -884,6 +884,8 @@ and opacity, with 2D transforms available on circles, rectangles and groups.
 Circles use Roku's rounded-surface effect where supported. Stroke and shader
 effects, custom clipping, blend modes and Skia image operations are unavailable.
 Loading hooks return `null`, and the Skia factory still returns inert objects.
+The `Matrix4`, `translate`, `scale` and `multiply4` helpers return row-major
+matrices for JavaScript calculations.
 
 `react-native-pager-view` has a real adapter: it draws the current page only
 (`initialPage` first), and `setPage` and `setPageWithoutAnimation` move to

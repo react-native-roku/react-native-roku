@@ -489,8 +489,8 @@
       "scope": "Draws an empty view of the given size; never ready, so onReady, onChangeState and onError do not fire; getters answer 0, false and empty; getYoutubeMeta asks the oEmbed endpoint."
     },
     "shopify-react-native-skia-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
-      "scope": "Canvas clips filled circles and rectangles to the view and reports dimensions. Fill and group colors, native rounding and nested shared-value transforms are host-tested. Unsupported effects and snapshots warn once."
+      "tests": ["src/interop/noRokuEquivalent.test.ts", "src/interop/skiaMatrix.test.ts"],
+      "scope": "Canvas clips filled circles and rectangles to the view and reports dimensions. Colors, native rounding, nested shared-value transforms and the row-major matrix helpers are host-tested. Unsupported effects and snapshots warn once."
     },
     "react-native-share-subset": {
       "tests": ["src/interop/noRokuEquivalent.test.ts"],
@@ -12510,6 +12510,12 @@
           "openProps": false,
           "status": "unsupported"
         },
+        "Matrix4": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "MipmapMode": {
           "members": ["Linear", "Nearest", "None"],
           "props": [],
@@ -12527,6 +12533,12 @@
           "props": ["children"],
           "openProps": true,
           "status": "unsupported"
+        },
+        "multiply4": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
         },
         "neg": {
           "members": [],
@@ -12696,6 +12708,12 @@
           "openProps": false,
           "status": "supported"
         },
+        "scale": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "Shader": {
           "members": [],
           "props": ["children"],
@@ -12853,6 +12871,12 @@
           "status": "supported"
         },
         "topRight": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "translate": {
           "members": [],
           "props": [],
           "openProps": false,
