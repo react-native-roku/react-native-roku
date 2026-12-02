@@ -236,3 +236,22 @@ it("ignores navigation to a blocked route and drops it when a guard turns false"
   store.removeBlocked(store.rootKey);
   expect(here(store)).toBe("/feed");
 });
+
+it.each(["link", "back", "eager"] as const)(
+  "uses the declared tab's original route key on %s",
+  (enter) => {
+    const store = make("/settings");
+    const layout = store.focusedPath()[0];
+    store.setNavigator(layout.node, { type: "tabs", order: ["feed", "settings", "about"] });
+    const peek = () => store.getPublicState(layout.key)!;
+    const feed = peek().routes[0];
+    expect(feed.name).toBe("feed");
+    expect(peek().index).toBe(1);
+    if (enter === "link") store.navigate("/feed");
+    if (enter === "back") store.back();
+    if (enter === "eager") store.instantiateAll(layout.key, ["feed"]);
+    expect(store.getRoute(feed.key)?.node.name).toBe("feed");
+    expect(peek().routes[0].key).toBe(feed.key);
+    expect(peek().index).toBe(enter === "eager" ? 1 : 0);
+  },
+);

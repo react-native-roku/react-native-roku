@@ -64,7 +64,30 @@ export interface NavState {
   readonly history: readonly string[];
 }
 
-export type RouteEvent = "focus" | "blur";
+export interface FacadeRoute {
+  readonly key: string;
+  readonly name: string;
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly state?: FacadeState;
+}
+export interface FacadeState {
+  readonly key: string;
+  readonly type: "stack" | "tab";
+  readonly stale: false;
+  readonly index: number;
+  readonly routeNames: readonly string[];
+  readonly routes: readonly FacadeRoute[];
+}
+
+export type TabEvent = "tabPress" | "tabLongPress";
+export type RouteEvent = "focus" | "blur" | TabEvent;
+export interface NavigationEvent<T extends RouteEvent = RouteEvent> {
+  readonly type: T;
+  readonly target?: string;
+  readonly data?: unknown;
+  readonly defaultPrevented?: boolean;
+  preventDefault?(): void;
+}
 export interface LayoutSettings {
   readonly initialRouteName?: string;
 }
@@ -73,6 +96,8 @@ export interface NavigationOptions {
   readonly settings?: (layout: RouteNode) => LayoutSettings | undefined;
 }
 
+export const lazyTabKey = (owner: string, name: string) =>
+  owner + "/tab/" + encodeURIComponent(name);
 const emptyParams: RouteParams = Object.freeze({});
 const sameValue = (a: string | readonly string[], b: string | readonly string[]) =>
   Array.isArray(a) || Array.isArray(b)
@@ -97,9 +122,13 @@ const sameRoute = (route: NavRoute, entry: RouteChainEntry, query: RouteParams) 
  * `RokuRouterProvider`, as they read a `RouterStore`. */
 export class NavigationStore implements RouterLike {
   readonly root: RouteNode;
+  private publicStates = new WeakMap<NavState, FacadeState>();
   private readonly listeners = new Set<() => void>();
   private readonly navigators = new Map<RouteNode, NavigatorConfig>();
-  private readonly routeListeners = new Map<string, Map<RouteEvent, Set<() => void>>>();
+  private readonly routeListeners = new Map<
+    string,
+    Map<RouteEvent, Set<(event: NavigationEvent) => void>>
+  >();
   private readonly routeOptions = new Map<string, Readonly<Record<string, unknown>>>();
   private sequence = 0;
   private optionsVersion = 0;
@@ -139,6 +168,52 @@ export class NavigationStore implements RouterLike {
   /** The state of the navigator held by a layout route (the root layout's by `rootKey`). */
   getNavigatorState(routeKey: string): NavState | undefined {
     return routeKey === this.rootKey ? this.state : this.byKey.get(routeKey)?.state;
+  }
+  /** React Navigation's public state for a layout, including its nested navigators. */
+  getPublicState(owner = this.rootKey): FacadeState | undefined {
+    const state = this.getNavigatorState(owner);
+    if (!state) return undefined;
+    let result = this.publicStates.get(state);
+    if (!result) {
+      const layout = owner === this.rootKey ? this.root : this.getRoute(owner)?.node;
+      const config = layout && this.navigators.get(layout);
+      const tabs = config?.type === "tabs";
+      const mounted = state.routes.map((route) => ({
+        key: route.key,
+        name: route.node.name,
+        params: route.params,
+        ...(route.state && { state: this.getPublicState(route.key) }),
+      }));
+      const names = layout?.children.map((child) => child.name) ?? [];
+      const routeNames = tabs
+        ? (config.order ?? names).filter((name) => !config.blocked?.includes(name))
+        : names;
+      const routes = tabs
+        ? routeNames.map(
+            (name) =>
+              mounted.find((route) => route.name === name) ?? {
+                key: lazyTabKey(owner, name),
+                name,
+                params: emptyParams,
+              },
+          )
+        : mounted;
+      result = {
+        key: owner,
+        type: tabs ? "tab" : "stack",
+        stale: false,
+        index: tabs
+          ? Math.max(
+              0,
+              routes.findIndex((route) => route.key === mounted[state.index]?.key),
+            )
+          : state.index,
+        routeNames,
+        routes,
+      };
+      this.publicStates.set(state, result);
+    }
+    return result;
   }
   getRoute(key: string): NavRoute | undefined {
     return this.byKey.get(key);
@@ -195,7 +270,13 @@ export class NavigationStore implements RouterLike {
     this.navigators.set(layout, config);
     // A screen that asked what kind of navigator holds it before the navigator
     // mounted gets the answer now.
-    if (before !== config.type) {
+    if (
+      before !== config.type ||
+      (config.type === "tabs" &&
+        (previous?.order?.join("\0") !== config.order?.join("\0") ||
+          previous?.blocked?.join("\0") !== config.blocked?.join("\0")))
+    ) {
+      this.publicStates = new WeakMap();
       this.version++;
       this.publish();
     }
@@ -224,7 +305,13 @@ export class NavigationStore implements RouterLike {
       const parentPath = route?.path ?? emptyParams,
         query = route?.query ?? emptyParams;
       routes = [
-        this.buildRoute([{ node: child, consumed: [], path: parentPath }], 0, query, parentPath),
+        this.buildRoute(
+          [{ node: child, consumed: [], path: parentPath }],
+          0,
+          query,
+          parentPath,
+          config?.type === "tabs" ? lazyTabKey(layoutRouteKey, child.name) : undefined,
+        ),
       ];
     }
     const kept = routes.indexOf(focused);
@@ -261,7 +348,13 @@ export class NavigationStore implements RouterLike {
     const parentPath = route?.path ?? emptyParams,
       query = route?.query ?? emptyParams;
     const added = missing.map((child) =>
-      this.buildRoute([{ node: child, consumed: [], path: parentPath }], 0, query, parentPath),
+      this.buildRoute(
+        [{ node: child, consumed: [], path: parentPath }],
+        0,
+        query,
+        parentPath,
+        lazyTabKey(layoutRouteKey, child.name),
+      ),
     );
     this.commit(
       this.replaceState(layoutRouteKey, { ...state, routes: [...state.routes, ...added] }),
@@ -271,6 +364,8 @@ export class NavigationStore implements RouterLike {
   jumpTo(layoutRouteKey: string, name: string): void {
     this.assertActive();
     const route = layoutRouteKey === this.rootKey ? undefined : this.byKey.get(layoutRouteKey);
+    // The tab listener may have replaced the enclosing stack before the default action runs.
+    if (layoutRouteKey !== this.rootKey && !route?.state) return;
     const state = route ? route.state : this.state,
       layout = route ? route.node : this.root;
     const child = layout.children.find((entry) => entry.name === name);
@@ -289,6 +384,7 @@ export class NavigationStore implements RouterLike {
         0,
         query,
         parentPath,
+        lazyTabKey(layoutRouteKey, child.name),
       );
       next = {
         routes: [...state.routes, created],
@@ -384,7 +480,11 @@ export class NavigationStore implements RouterLike {
   }
 
   // -- route events ---------------------------------------------------------
-  addRouteListener(key: string, event: RouteEvent, listener: () => void): () => void {
+  addRouteListener(
+    key: string,
+    event: RouteEvent,
+    listener: (event: NavigationEvent) => void,
+  ): () => void {
     this.assertActive();
     let events = this.routeListeners.get(key);
     if (!events) this.routeListeners.set(key, (events = new Map()));
@@ -433,11 +533,12 @@ export class NavigationStore implements RouterLike {
     index: number,
     query: RouteParams,
     inherited: RouteParams = emptyParams,
+    key = this.newKey(),
   ): NavRoute {
     const entry = chain[index],
       path = Object.freeze({ ...inherited, ...entry.path }),
       route: NavRoute = {
-        key: this.newKey(),
+        key,
         node: entry.node,
         path,
         query,
@@ -492,6 +593,7 @@ export class NavigationStore implements RouterLike {
     i: number,
     query: RouteParams,
     mode: "push" | "replace" | "navigate" | "singular",
+    owner: string = this.rootKey,
   ): NavState {
     const entry = chain[i],
       leaf = i === chain.length - 1,
@@ -520,12 +622,18 @@ export class NavigationStore implements RouterLike {
             path: entry.path,
             query,
             params: Object.freeze({ ...query, ...entry.path }),
-            state: this.apply(route.node, route.state, chain, i + 1, query, mode),
+            state: this.apply(route.node, route.state, chain, i + 1, query, mode, route.key),
           };
         if (updated !== route)
           routes = routes.map((item, index) => (index === existing ? updated : item));
       } else {
-        const created = this.buildRoute(chain, i, query, parentPath);
+        const created = this.buildRoute(
+          chain,
+          i,
+          query,
+          parentPath,
+          lazyTabKey(owner, entry.node.name),
+        );
         routes = [...routes, created];
         at = routes.length - 1;
       }
@@ -538,7 +646,7 @@ export class NavigationStore implements RouterLike {
     }
     // A stack. A layout that is already in front takes the rest of the path itself.
     if (!leaf && focused && focused.node === entry.node && focused.state) {
-      const inner = this.apply(focused.node, focused.state, chain, i + 1, query, mode);
+      const inner = this.apply(focused.node, focused.state, chain, i + 1, query, mode, focused.key);
       const sameQuery = sameParams(focused.query, query);
       if (inner === focused.state && sameQuery) return state;
       const updated: NavRoute = {
@@ -584,10 +692,11 @@ export class NavigationStore implements RouterLike {
     state: NavState,
     kind: "back" | "dismiss",
     all = false,
+    owner: string = this.rootKey,
   ): NavState | null {
     const focused = state.routes[state.index];
     if (focused?.state) {
-      const inner = this.pop(focused.node, focused.state, kind, all);
+      const inner = this.pop(focused.node, focused.state, kind, all, focused.key);
       if (inner)
         return {
           ...state,
@@ -620,6 +729,7 @@ export class NavigationStore implements RouterLike {
         0,
         query,
         parent,
+        lazyTabKey(owner, child.name),
       );
       return {
         routes: [...state.routes, created],
@@ -812,8 +922,16 @@ export class NavigationStore implements RouterLike {
   }
 
   private emit(key: string, event: RouteEvent): void {
-    const set = this.routeListeners.get(key)?.get(event);
-    if (set) for (const listener of [...set]) listener();
+    this.emitRouteEvent({ type: event, target: key });
+  }
+  emitRouteEvent(event: NavigationEvent, scope?: readonly string[]): void {
+    const listeners =
+      event.target !== undefined
+        ? this.routeListeners.get(event.target)?.get(event.type)
+        : new Set(
+            scope?.flatMap((key) => [...(this.routeListeners.get(key)?.get(event.type) ?? [])]),
+          );
+    if (listeners) for (const listener of [...listeners]) listener(event);
   }
   private publish(): void {
     for (const listener of [...this.listeners]) listener();

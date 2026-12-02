@@ -24,7 +24,14 @@ import type { NativeViewHandle } from "../react-native/nativeViewHandle";
 import { Pressable, Text, View } from "../react-native/primitives";
 import { Screen } from "../react-native/screens";
 import type { NativeStyle } from "../react-native/styleSheet";
-import { NavigationStore, type BackBehavior, type NavRoute } from "./NavigationStore";
+import {
+  NavigationStore,
+  lazyTabKey,
+  type BackBehavior,
+  type NavRoute,
+  type NavigationEvent,
+  type TabEvent,
+} from "./NavigationStore";
 import {
   RokuRouterProvider,
   ScreenContext,
@@ -58,6 +65,13 @@ interface OptionProps {
   readonly navigation: ReturnType<typeof createNavigation>;
 }
 type OptionsInput = Options | ((props: OptionProps) => Options);
+type TabListener = (event: NavigationEvent<TabEvent>) => void;
+type TabListeners = Partial<Record<TabEvent, TabListener>>;
+type TabListenersInput = TabListeners | ((props: OptionProps) => TabListeners);
+type TabEventInput = Pick<NavigationEvent<TabEvent>, "type" | "target" | "data"> & {
+  readonly canPreventDefault?: boolean;
+};
+
 const resolveOptions = (input: OptionsInput | undefined, props: OptionProps): Options =>
   typeof input === "function" ? input(props) : (input ?? {});
 
@@ -206,6 +220,7 @@ function useOwner(name: string): { store: NavigationStore; ownerKey: string; lay
 }
 
 interface DeclaredScreen {
+  readonly listeners?: TabListenersInput;
   readonly name: string;
   readonly options?: OptionsInput;
   readonly initialParams?: Options;
@@ -335,6 +350,7 @@ function StackNavigator({ children, screenOptions }: StackProps) {
   );
 }
 function ScreenNavigatorPart(props: {
+  readonly listeners?: TabListenersInput;
   readonly name?: string;
   readonly options?: OptionsInput;
   readonly initialParams?: Options;
@@ -371,6 +387,7 @@ export function Slot() {
 }
 
 export interface TabsProps {
+  readonly screenListeners?: TabListenersInput;
   readonly children?: ReactNode;
   readonly screenOptions?: OptionsInput;
   readonly backBehavior?: BackBehavior;
@@ -383,8 +400,12 @@ export interface TabBarProps {
     readonly index: number;
     readonly routes: readonly { key: string; name: string }[];
   };
-  readonly descriptors: Record<string, { readonly options: Options; readonly route: RouteInfo }>;
-  readonly navigation: { navigate(name: string): void; jumpTo(name: string): void };
+  readonly descriptors: Record<string, OptionProps & { readonly options: Options }>;
+  readonly navigation: {
+    navigate(name: string): void;
+    jumpTo(name: string): void;
+    emit(input: TabEventInput): NavigationEvent<TabEvent>;
+  };
 }
 
 const tabLabel = (options: Options, node: RouteNode): ReactNode => {
@@ -392,7 +413,14 @@ const tabLabel = (options: Options, node: RouteNode): ReactNode => {
   return typeof label === "string" ? label : label === undefined ? node.name : (label as ReactNode);
 };
 
-function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsProps) {
+function TabsNavigator({
+  children,
+  screenOptions,
+  screenListeners,
+  backBehavior,
+  tabBar,
+  nativeTabEvents,
+}: TabsProps) {
   const { store, ownerKey, layout } = useOwner("Tabs");
   const barFocused = useRef(false);
   const declarations = useMemo(() => declaredScreens(children), [children]),
@@ -416,13 +444,17 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
       const route = state?.routes.find((item) => item.node === node);
       const declaration = declared.get(node.name);
       const params = { ...declaration?.initialParams, ...route?.params };
-      const info = { key: node.id, name: node.name, params };
+      const info = { key: route?.key ?? lazyTabKey(ownerKey, node.name), name: node.name, params };
       const context = {
-        route: { ...info, key: route?.key ?? node.id },
-        navigation: createNavigation(store, { key: route?.key ?? node.id, node }),
+        route: info,
+        navigation: createNavigation(
+          store,
+          { key: info.key, node },
+          { key: ownerKey, node: layout },
+        ),
       };
       descriptors[node.id] = {
-        route: info,
+        ...context,
         options: {
           ...resolveOptions(screenOptions, context),
           ...resolveOptions(declaration?.options, context),
@@ -431,7 +463,7 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
       };
     }
     return descriptors;
-  }, [store, layout, state, declared, screenOptions, optionsVersion]);
+  }, [store, layout, ownerKey, state, declared, screenOptions, optionsVersion]);
   useEffect(() => {
     const eager = layout.children
       .filter((node) => descriptors[node.id].options.lazy === false && !blocked.includes(node.name))
@@ -446,16 +478,52 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
   const common = active ? optionsOf(active) : {};
   const position = String(common.tabBarPosition ?? "bottom");
   const barStyle = common.tabBarStyle as { display?: string } | undefined;
+  const byKey = Object.fromEntries(
+    Object.values(descriptors).map((descriptor) => [descriptor.route.key, descriptor]),
+  );
+  const emit = (input: TabEventInput): NavigationEvent<TabEvent> => {
+    const target = input.target;
+    let prevented = false;
+    const event: NavigationEvent<TabEvent> = {
+      type: input.type,
+      ...(target === undefined ? {} : { target }),
+      ...(input.data === undefined ? {} : { data: input.data }),
+    };
+    if (input.canPreventDefault)
+      Object.defineProperties(event, {
+        defaultPrevented: { enumerable: true, get: () => prevented },
+        preventDefault: {
+          enumerable: true,
+          value: () => {
+            prevented = true;
+          },
+        },
+      });
+    const descriptor = target === undefined ? active && descriptors[active.id] : byKey[target];
+    if (descriptor) {
+      const callbacks = new Set<TabListener>();
+      for (const listeners of [screenListeners, declared.get(descriptor.route.name)?.listeners]) {
+        const callback = (typeof listeners === "function" ? listeners(descriptor) : listeners)?.[
+          input.type
+        ];
+        if (callback) callbacks.add(callback);
+      }
+      for (const callback of callbacks) callback(event);
+      store.emitRouteEvent(event, target === undefined ? Object.keys(byKey) : undefined);
+    }
+    return event;
+  };
   const barProps: TabBarProps = {
     state: {
       index: Math.max(
         0,
         bar.findIndex((node) => node === active),
       ),
-      routes: bar.map((node) => ({ key: node.id, name: node.name })),
+      routes: bar.map((node) => descriptors[node.id].route),
     },
-    descriptors,
+    descriptors: byKey,
     navigation: {
+      emit,
       navigate: (name) => store.jumpTo(ownerKey, name),
       jumpTo: (name) => store.jumpTo(ownerKey, name),
     },
@@ -499,7 +567,27 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
                 optionsOf,
                 nodes: bar,
                 active,
-                onSelect: (name: string) => store.jumpTo(ownerKey, name),
+                onSelect: (node: RouteNode) => {
+                  const target = descriptors[node.id].route.key;
+                  const repeated = optionsOf(node).tabBarRepeatedPressBehavior as
+                    { scrollToTop?: boolean; popToTop?: boolean } | undefined;
+                  const event = emit({
+                    type: "tabPress",
+                    target,
+                    canPreventDefault: !nativeTabEvents,
+                    data: nativeTabEvents
+                      ? { __internalTabsType: "native", isPrevented: false }
+                      : {
+                          behavior: {
+                            scrollToTop: node === active && repeated?.scrollToTop !== false,
+                            popToTop: node === active && repeated?.popToTop !== false,
+                          },
+                        },
+                  });
+                  if (node !== active && !event.defaultPrevented) store.jumpTo(ownerKey, node.name);
+                },
+                onLongPress: (node: RouteNode) =>
+                  emit({ type: "tabLongPress", target: descriptors[node.id].route.key }),
               }),
         );
   const vertical = position === "left" || position === "right";
@@ -519,7 +607,8 @@ interface TabBarViewProps {
   readonly nodes: readonly RouteNode[];
   readonly active: RouteNode | undefined;
   readonly optionsOf: (node: RouteNode) => Options;
-  readonly onSelect: (name: string) => void;
+  readonly onSelect: (node: RouteNode) => void;
+  readonly onLongPress: (node: RouteNode) => void;
 }
 const tabFocusMark = {
   position: "absolute",
@@ -531,7 +620,15 @@ const tabFocusMark = {
 } as const;
 
 /** The default tab bar: one focusable Pressable per tab. */
-function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBarViewProps) {
+function TabBar({
+  common,
+  position,
+  nodes,
+  active,
+  optionsOf,
+  onSelect,
+  onLongPress,
+}: TabBarViewProps) {
   const vertical = position === "left" || position === "right";
   const activeTint = String(common.tabBarActiveTintColor ?? "#0a84ff"),
     inactiveTint = String(common.tabBarInactiveTintColor ?? "#8e8e93");
@@ -590,7 +687,8 @@ function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBar
           typeof options.tabBarAccessibilityLabel === "string"
             ? options.tabBarAccessibilityLabel
             : undefined,
-        onPress: () => onSelect(node.name),
+        onPress: () => onSelect(node),
+        onLongPress: () => onLongPress(node),
         style: [
           {
             flex: 1,

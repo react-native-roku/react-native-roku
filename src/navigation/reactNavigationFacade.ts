@@ -4,17 +4,19 @@
 // library (themes, `NavigationContainer`, the actions) is still the real one. Plain
 // React Navigation apps never see this file.
 import { useContext, useMemo, useRef, useSyncExternalStore } from "react";
-import { NavigationStore, type NavRoute, type NavState, type RouterLike } from "./NavigationStore";
+import {
+  NavigationStore,
+  type FacadeRoute,
+  type FacadeState,
+  type NavRoute,
+  type RouterLike,
+} from "./NavigationStore";
 import { ScreenContext, useStore } from "./routerContext";
 
+export type { FacadeRoute, FacadeState } from "./NavigationStore";
 export { useFocusEffect, useIsFocused, useNavigation } from "./routerContext";
 
 const noParams = Object.freeze({});
-export interface FacadeRoute {
-  readonly key: string;
-  readonly name: string;
-  readonly params: Readonly<Record<string, unknown>>;
-}
 /** The route of the screen that calls it: its key, file name and parameters. */
 export function useRoute(): FacadeRoute {
   const store = useStore(),
@@ -36,36 +38,6 @@ export function useRoute(): FacadeRoute {
   );
 }
 
-export interface FacadeState {
-  readonly key: string;
-  readonly type: "stack" | "tab";
-  readonly stale: false;
-  readonly index: number;
-  readonly routeNames: readonly string[];
-  readonly routes: readonly FacadeRoute[];
-}
-const derived = new WeakMap<NavState, FacadeState>();
-function describe(store: NavigationStore, owner: string, state: NavState): FacadeState {
-  const layout = owner === store.rootKey ? store.root : store.getRoute(owner)?.node,
-    type = layout && store.navigatorType(layout) === "tabs" ? "tab" : "stack";
-  let found = derived.get(state);
-  if (!found || found.type !== type) {
-    found = {
-      key: owner,
-      type,
-      stale: false,
-      index: state.index,
-      routeNames: layout?.children.map((child) => child.name) ?? [],
-      routes: state.routes.map((route) => ({
-        key: route.key,
-        name: route.node.name,
-        params: route.params,
-      })),
-    };
-    derived.set(state, found);
-  }
-  return found;
-}
 /** The state of the navigator that holds the calling screen, in React Navigation's
  * shape: `index`, `routes` (key, name, params) and `routeNames`. */
 export function useNavigationState<T>(selector: (state: FacadeState) => T): T {
@@ -74,9 +46,7 @@ export function useNavigationState<T>(selector: (state: FacadeState) => T): T {
   const tree = store instanceof NavigationStore ? store : undefined;
   const state = useSyncExternalStore(store.subscribe, () => {
     if (!tree || !screen) return undefined;
-    const key = tree.parentOf(screen.key)?.key ?? tree.rootKey,
-      navigator = tree.getNavigatorState(key);
-    return navigator ? describe(tree, key, navigator) : undefined;
+    return tree.getPublicState(tree.parentOf(screen.key)?.key);
   });
   return selector(
     state ?? { key: "", type: "stack", stale: false, index: 0, routeNames: [], routes: [] },
@@ -97,8 +67,7 @@ const facadeRoute = (route: NavRoute): FacadeRoute => {
  * Only a file-based router has one. */
 export function readRootState(store: RouterLike): FacadeState | undefined {
   if (!(store instanceof NavigationStore)) return undefined;
-  const state = store.getNavigatorState(store.rootKey);
-  return state ? describe(store, store.rootKey, state) : undefined;
+  return store.getPublicState();
 }
 /** The deepest route that is in front, as `getCurrentRoute` of a container reports it. */
 export function readCurrentRoute(store: RouterLike): FacadeRoute | undefined {
