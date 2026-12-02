@@ -114,6 +114,41 @@ describe("imperative audio through the application root", () => {
     await settle();
     expect(audio()).toBeUndefined();
   });
+  it("retains Expo AV status and error delivery through sibling listener faults", async () => {
+    const { scene, settle, audio } = setup();
+    const av = requireModule("ExponentAV") as any;
+    const loading = av.loadForSound({ uri: "pkg:/songs/theme.mp3" });
+    await settle();
+    const node = audio();
+    scene.emit(node, "duration", 5);
+    const [key] = await loading;
+    const emitter = new NativeEventEmitter(av);
+    const status = vi.fn(),
+      errors = vi.fn();
+    const subscriptions = [
+      emitter.addListener("didUpdatePlaybackStatus", () => {
+        throw Error("status observer threw");
+      }),
+      emitter.addListener("didUpdatePlaybackStatus", status),
+      emitter.addListener("ExponentAV.onError", async () => {
+        throw Error("error observer rejected");
+      }),
+      emitter.addListener("ExponentAV.onError", errors),
+    ];
+    teardowns.push(() => subscriptions.forEach((subscription) => subscription.remove()));
+    scene.emit(node, "position", 1.5);
+    scene.emit(node, "errorMsg", "audio read unavailable");
+    await settle();
+    expect(status).toHaveBeenCalledExactlyOnceWith({
+      key,
+      status: expect.objectContaining({ isLoaded: true, positionMillis: 1500 }),
+    });
+    expect(errors).toHaveBeenCalledExactlyOnceWith({ key, error: "audio read unavailable" });
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+    expect(audio()).toBeUndefined();
+    await expect(av.getStatusForSound(key)).rejects.toThrow(/unloaded sound/);
+  });
+
   it("rejects AV.Sound decoder failure and forgets the subscription and media node", async () => {
     const { scene, settle, audio } = setup();
     const av = requireModule("ExponentAV") as any;
