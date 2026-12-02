@@ -1,4 +1,5 @@
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/sceneGraph.types";
+import { warnOnce } from "../host/degrade";
 
 /** Loads an image through the device's own Poster node, without showing it. */
 export interface ImageProbe {
@@ -9,6 +10,13 @@ export interface ImageProbe {
 
 /** How long a probe waits for the Poster before it gives up. */
 export const imageProbeTimeoutMs = 30_000;
+
+const warnCleanup = () =>
+  warnOnce(
+    "image-probe-cleanup",
+    "C08_IMAGE_CLEANUP",
+    "Native image probe cleanup failed. The original image result is unchanged.",
+  );
 
 /**
  * Loads one image at a time per address through a Poster that is attached to
@@ -27,54 +35,79 @@ export function createImageProbe(port: SceneGraphPort, active: () => boolean): I
         ready = false,
         done = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      const removePoster = () => {
+        if (node) {
+          const poster = node;
+          try {
+            port.batch(() => port.remove(port.root, poster));
+            node = undefined;
+          } catch {
+            // Retain the attached Poster for another removal at root retirement.
+            warnCleanup();
+            return;
+          }
+        }
+        retirers.delete(retire);
+      };
       const finish = (error?: RokuHostError) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        retirers.delete(retire);
-        for (const release of unsubscribe) release();
+        for (const release of unsubscribe) {
+          try {
+            void Promise.resolve(release()).catch(warnCleanup);
+          } catch {
+            warnCleanup();
+          }
+        }
         if (error) reject(error);
         else resolve({ width, height });
-        if (node) {
-          const poster = node;
-          port.batch(() => port.remove(port.root, poster));
-        }
+        removePoster();
       };
-      const retire = () =>
-        finish(new RokuHostError("C08_IMAGE_RETIRED", `The screen closed while loading ${uri}`));
+      const retire = () => {
+        if (done) removePoster();
+        else
+          finish(new RokuHostError("C08_IMAGE_RETIRED", `The screen closed while loading ${uri}`));
+      };
       const check = () => {
         if (ready && width > 0 && height > 0) finish();
       };
       try {
         retirers.add(retire);
-        const poster = (node = port.create("poster"));
-        unsubscribe.push(
-          port.subscribe(poster, "bitmapWidth", (value) => {
-            width = Number(value);
-            check();
-          }),
-          port.subscribe(poster, "bitmapHeight", (value) => {
-            height = Number(value);
-            check();
-          }),
-          port.subscribe(poster, "loadStatus", (value) => {
-            if (value === "ready") {
-              ready = true;
-              check();
-            } else if (value === "failed")
-              finish(new RokuHostError("C08_IMAGE_LOAD", `Native Poster failed to load ${uri}`));
-          }),
-        );
-        timer = setTimeout(
-          () => finish(new RokuHostError("C08_IMAGE_TIMEOUT", `Loading ${uri} took too long`)),
-          imageProbeTimeoutMs,
-        );
-        // Listeners come first, then the address, so no early report is missed.
         port.batch(() => {
+          const poster = port.create("poster");
+          port.insert(port.root, poster);
+          node = poster;
           port.set(poster, "opacity", 0);
           port.set(poster, "width", 1);
           port.set(poster, "height", 1);
-          port.insert(port.root, poster);
+          // Record each listener as it is admitted. All are installed before
+          // the address is set, so the first native load report cannot be missed.
+          unsubscribe.push(
+            port.subscribe(poster, "bitmapWidth", (value) => {
+              width = Number(value);
+              check();
+            }),
+          );
+          unsubscribe.push(
+            port.subscribe(poster, "bitmapHeight", (value) => {
+              height = Number(value);
+              check();
+            }),
+          );
+          unsubscribe.push(
+            port.subscribe(poster, "loadStatus", (value) => {
+              if (value === "ready") {
+                ready = true;
+                check();
+              } else if (value === "failed")
+                finish(new RokuHostError("C08_IMAGE_LOAD", `Native Poster failed to load ${uri}`));
+            }),
+          );
+          timer = setTimeout(
+            () => finish(new RokuHostError("C08_IMAGE_TIMEOUT", `Loading ${uri} took too long`)),
+            imageProbeTimeoutMs,
+          );
           port.set(poster, "uri", uri);
         });
       } catch (error) {

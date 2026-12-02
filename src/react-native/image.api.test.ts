@@ -164,6 +164,48 @@ describe("Image.getSize and prefetch", () => {
     expect(f.probes()).toHaveLength(0);
   });
 
+  it("settles a measured image and retries Poster removal through native cleanup faults", async () => {
+    const f = mounted();
+    const subscribe = f.scene.subscribe.bind(f.scene);
+    vi.spyOn(f.scene, "subscribe").mockImplementation((node, field, listener) => {
+      const release = subscribe(node, field, listener);
+      if (field === "bitmapWidth")
+        return () => {
+          release();
+          throw new Error("width unsubscribe threw");
+        };
+      if (field === "bitmapHeight")
+        return () => {
+          release();
+          return Promise.reject(new Error("height unsubscribe rejected"));
+        };
+      return release;
+    });
+    vi.spyOn(f.scene, "remove").mockImplementationOnce(() => {
+      throw new Error("native Poster removal refused");
+    });
+    const result = Image.getSize("https://example.invalid/cleanup.png") as Promise<unknown>;
+    f.finish(f.probes()[0], 320, 180);
+    await expect(result).resolves.toEqual({ width: 320, height: 180 });
+    expect(f.scene.listenerCount).toBe(0);
+    expect(f.probes()).toHaveLength(1);
+    expect(warnings.count("C08_IMAGE_CLEANUP")).toBe(1);
+    f.root.unmount();
+    expect(f.probes()).toHaveLength(0);
+  });
+
+  it("retires a partially subscribed Poster when native subscription fails", async () => {
+    const f = mounted();
+    const subscribe = f.scene.subscribe.bind(f.scene);
+    vi.spyOn(f.scene, "subscribe").mockImplementation((node, field, listener) => {
+      if (field === "bitmapHeight") throw new Error("native height subscription failed");
+      return subscribe(node, field, listener);
+    });
+    await expect(Image.prefetch("https://example.invalid/subscribe.png")).resolves.toBe(false);
+    expect(f.scene.listenerCount).toBe(0);
+    expect(f.scene.nodes.size).toBe(1);
+  });
+
   it("resolves prefetch true only after every image loaded", async () => {
     const f = mounted();
     let done: boolean | undefined;
