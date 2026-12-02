@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Image } from "../react-native/image";
+import { warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 /**
@@ -91,7 +92,7 @@ export class Asset {
   }
 }
 
-/** `[assets, undefined]` at once: packaged assets need no loading. */
+/** Packaged assets resolve at once, with unresolved sources reported in the error slot. */
 export function useAssets(
   moduleIds?: ModuleSource | readonly ModuleSource[],
 ): [Asset[] | undefined, Error | undefined] {
@@ -104,7 +105,17 @@ export function useAssets(
   const key = list
     .map((module) => (typeof module === "object" ? module.uri : String(module)))
     .join("\n");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const assets = useMemo(() => list.map((module) => Asset.fromModule(module)), [key]);
-  return [assets, undefined];
+  return useMemo((): [Asset[] | undefined, Error | undefined] => {
+    try {
+      return [list.map((module) => Asset.fromModule(module)), undefined];
+    } catch (cause) {
+      warnOnce(
+        "expo-asset-resolution",
+        "C08_IMAGE_ASSET",
+        "Expo could not resolve an asset. useAssets returns the error to the app.",
+      );
+      return [undefined, cause instanceof Error ? cause : new Error(String(cause))];
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 }
