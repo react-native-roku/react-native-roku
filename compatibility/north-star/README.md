@@ -46,6 +46,8 @@ react-tv-space-navigation to its public focusable view. Use the last mode when
 inactive roots keep their own selected item. Omitting the setting preserves
 the default native-ID device reader.
 
+North-star renders and journeys remove Node’s native `structuredClone` before loading the production frontend. A channel must supply the runtime implementation it would use on the Roku.
+
 For a journey that needs previously cached data, add a host storage fixture in
 `<id>/host-fixtures/<name>.json` and pass `--host-fixture=<name>` to a single
 app's `render` or `journey` command. The output names the fixture. The default
