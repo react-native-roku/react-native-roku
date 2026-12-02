@@ -496,6 +496,10 @@
       "tests": ["src/interop/noRokuEquivalent.test.ts"],
       "scope": "open rejects with User did not share (or resolves dismissed with failOnCancel false); shareSingle and isPackageInstalled answer not shared and not installed; sheet components draw nothing."
     },
+    "lottie-animated-image": {
+      "tests": ["src/interop/lottie.test.ts"],
+      "scope": "Original JSON and URI sources, temporary-file cleanup, native play and pause, actual decoder readiness and completion, and a once-only development warning on unavailable hosts."
+    },
     "react-native-pager-view-subset": {
       "tests": ["src/react-native/pagerView.test.ts"],
       "scope": "Draws the current page only; initialPage, setPage and setPageWithoutAnimation change it at once and report onPageSelected; no touch paging, scroll offsets or overdrag."
@@ -13028,6 +13032,22 @@
           "props": [],
           "openProps": false,
           "status": "supported"
+        }
+      }
+    },
+    "lottie-react-native": {
+      "adapter": "react-native-roku/lottie",
+      "source": "src/interop/lottie.ts",
+      "version": "7.5.1",
+      "limitations": "Roku AnimatedImage decodes small animations on supported hardware. Controlled progress, frame ranges, color filters and altered playback speed are unavailable.",
+      "contracts": ["lottie-animated-image"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     },

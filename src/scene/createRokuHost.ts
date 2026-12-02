@@ -54,6 +54,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     (names.TestChannelStore !== undefined && names.TestChannelStore !== "RNRTestChannelStore") ||
     (names.FileTask !== undefined && names.FileTask !== "RNRFileTask") ||
     (names.Audio !== undefined && names.Audio !== "RNRAudio") ||
+    (names.AnimatedImage !== undefined && names.AnimatedImage !== "RNRAnimatedImage") ||
     (names.FocusRouter !== undefined && names.FocusRouter !== "RNRFocusRouter")
   )
     throw Error("Native task registration differs from the react-native-roku contract");
@@ -220,6 +221,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             : undefined,
           describeDevice: () => describeRokuDevice(device, channelClientId),
           graphics: {
+            animatedImage: names.AnimatedImage !== undefined,
             effects:
               Number(device?.osVersion.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
             composedMasks: device?.graphicsPlatform === "opengl",

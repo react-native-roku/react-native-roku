@@ -16,6 +16,7 @@ export interface NativeComponents {
   readonly DeviceFactsTask: string;
   readonly SecureTextSocketTask: string;
   readonly Audio: string;
+  readonly AnimatedImage: string;
 }
 export declare const nativeComponents: NativeComponents;
 export declare function prepareNativeComponents(generatedDirectory: string): {

@@ -632,6 +632,15 @@ use. `expo/devtools` gives an unconnected client, `expo/internal/install-global`
 defines a lazy global, and two `expo-router/build/global-state` files exist so
 `@sentry/react-native` loads and skips route naming.
 
+`lottie-react-native` uses Roku's AnimatedImage decoder for small animations.
+Pass animation JSON, a packaged URI, or an HTTP URL through the normal Lottie
+source prop. The host stages in-memory JSON in temporary storage and removes it
+when the view releases it. Play, pause, resume and reset control the native
+node. Loaded and finish callbacks come from its playback observations. If the
+decoder or file port is unavailable, the view keeps its space and warns once
+in development. Controlled progress, frame ranges, recoloring, and custom
+speed or duration are unavailable.
+
 ## React Native's private imports
 
 Libraries import a few files under `react-native/Libraries/` that React Native does

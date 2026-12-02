@@ -2668,6 +2668,17 @@ export const sceneGraphSchema = {
     ]
   },
   "native": {
+    "RNRAnimatedImage": {
+      "extends": "Group",
+      "fields": [
+        "animationState",
+        "control",
+        "height",
+        "loadDisplayMode",
+        "uri",
+        "width"
+      ]
+    },
     "RNRAppControl": {
       "extends": "Group",
       "fields": [

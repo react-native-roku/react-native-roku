@@ -148,6 +148,10 @@
       "types": "./dist/types/interop/share.d.ts",
       "default": "./src/interop/share.ts"
     },
+    "./lottie": {
+      "types": "./dist/types/interop/lottie.d.ts",
+      "default": "./src/interop/lottie.ts"
+    },
     "./pager-view": {
       "types": "./dist/types/react-native/pagerView.d.ts",
       "default": "./src/react-native/pagerView.ts"
