@@ -40,8 +40,9 @@ test("the recording host resolves packaged inline fonts and replays the same nam
       for(const [id,node] of [["native-card",card],["native-detail",detail]]) { scene.set(node,"id",id); scene.insert(scene.root,node); }
       const focus=(node,selector)=>{scene.set(node,"gainFocus",true); console.log("RNR_LAB_FOCUS",JSON.stringify({mode:"native",focus:{id:node.fields.id,selector}}));};
       focus(card,"Poster");
-      let confirmed, longTimer, longFired = false;
+      let confirmed, longTimer, longFired = false, repeats = 0;
       return {whenCommitted:()=>Promise.resolve(),async dispose(){},remote({key,phase,selectTiming}){
+        if(phase==="repeat" && key==="select") repeats++;
         if(phase==="down" && key==="select") {
           selectTiming?.confirm(ms=>{confirmed=ms;});
           if(!scene.publishFocusTable) {
@@ -55,7 +56,7 @@ test("the recording host resolves packaged inline fonts and replays the same nam
           if(longFired) throw Error("physical release delivered after a later JS timer");
           if(scene.publishFocusTable) {
             const elapsed=selectTiming?.elapsedMs;
-            if(!((elapsed===50 && confirmed===undefined) || (elapsed===300 && confirmed>0)))
+            if(!((elapsed===50 && confirmed===undefined) || (elapsed===300 && confirmed>0) || (elapsed===720 && confirmed>0 && repeats===0)))
               throw Error("wrong physical Select duration or while-down confirmation");
           }
           focus(detail,"Play");
@@ -84,6 +85,10 @@ test("the recording host resolves packaged inline fonts and replays the same nam
       { deviceTiming: journeyTiming() },
       { deviceTiming: journeyTiming(), focusEngine: true },
       { deviceTiming: journeyTiming({ keyHoldMs: 300, renderLatencyMs: 2 }), focusEngine: true },
+      {
+        deviceTiming: journeyTiming({ keyHoldMs: 720, renderLatencyMs: 2, repeatMode: "edges" }),
+        focusEngine: true,
+      },
     ]) {
       await buildRenderHarness(consumer, harness, {
         config: {
@@ -262,12 +267,12 @@ test("a timed journey sends no key before its own cold-start guard is satisfied"
 });
 
 test("a timed tap has no repeats and a held remote key follows its physical cadence", async () => {
-  async function phases(keyHoldMs) {
+  async function phases(keyHoldMs, profile = {}) {
     let ms = 0;
     const seen = [];
     await sendTimedKey(
       (press) => seen.push([ms, press]),
-      journeyTiming({ keyHoldMs, firstRepeatMs: 400, repeatMs: 90 }),
+      journeyTiming({ keyHoldMs, firstRepeatMs: 400, repeatMs: 90, ...profile }),
       async (delay) => {
         ms += delay;
       },
@@ -285,6 +290,11 @@ test("a timed tap has no repeats and a held remote key follows its physical cade
     [490, true],
     [580, false],
   ]);
+  assert.deepEqual(await phases(1409, { repeatMode: "edges" }), [
+    [0, true],
+    [1409, false],
+  ]);
+  assert.throws(() => journeyTiming({ repeatMode: "sometimes" }), /repeatMode/);
   assert.throws(() => journeyTiming({ repeatMs: 0 }), /repeatMs/);
   assert.throws(() => journeyTiming({ unknownMs: 30 }), /Unknown device timing/);
 });

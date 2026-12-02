@@ -1,8 +1,9 @@
-/** Timing inputs for a recording host journey. Values are simulated milliseconds. */
+/** Timing inputs for a recording host journey. Delays and key holds are simulated milliseconds. */
 export function journeyTiming(overrides = {}) {
   const defaults = {
     keyHoldMs: 50,
     firstRepeatMs: 450,
+    repeatMode: "cadence",
     repeatMs: 90,
     focusSettleMs: 75,
     renderLatencyMs: 32,
@@ -11,6 +12,10 @@ export function journeyTiming(overrides = {}) {
     throw Error("Device timing needs a JSON object");
   for (const [key, value] of Object.entries(overrides)) {
     if (!Object.hasOwn(defaults, key)) throw Error("Unknown device timing parameter: " + key);
+    if (key === "repeatMode") {
+      if (value !== "edges" && value !== "cadence") throw Error("Invalid device timing repeatMode");
+      continue;
+    }
     if (
       !Number.isSafeInteger(value) ||
       value < 0 ||
@@ -72,9 +77,11 @@ export async function sendTimedKey(emit, timing, sleep, now = Date.now) {
     if (remaining > 0) return sleep(remaining);
   };
   emit(true, 0, start);
-  for (let offset = timing.firstRepeatMs; offset < timing.keyHoldMs; offset += timing.repeatMs) {
-    await until(offset);
-    emit(true, offset, start + offset);
+  if (timing.repeatMode !== "edges") {
+    for (let offset = timing.firstRepeatMs; offset < timing.keyHoldMs; offset += timing.repeatMs) {
+      await until(offset);
+      emit(true, offset, start + offset);
+    }
   }
   await until(timing.keyHoldMs);
   emit(false, timing.keyHoldMs, start + timing.keyHoldMs);
