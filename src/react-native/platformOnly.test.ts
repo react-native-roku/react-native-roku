@@ -188,6 +188,17 @@ describe("modules answer as React Native does on a platform without them", () =>
     expect(warnings.count("C32_PLATFORM_API")).toBe(2);
   });
 
+  it("gives each notification query its own empty snapshot", () => {
+    const push = R.PushNotificationIOS;
+    for (const name of ["getDeliveredNotifications", "getScheduledLocalNotifications"]) {
+      push[name]((notifications: unknown[]) => notifications.push({ fixture: name }));
+      const next = vi.fn();
+      push[name](next);
+      expect(next).toHaveBeenCalledExactlyOnceWith([]);
+    }
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+  });
+
   it("the Touchable mixin is empty and draws no debug view", () => {
     expect(R.Touchable.Mixin).toEqual({});
     expect(R.Touchable.renderDebugView()).toBeNull();

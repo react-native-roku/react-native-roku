@@ -307,10 +307,10 @@ InputAccessoryView.displayName = "InputAccessoryView";
 const pushAdvice = "Roku channels have no push notifications, so nothing is delivered.";
 const push = (..._args: unknown[]): void => notOnRoku("PushNotificationIOS", pushAdvice);
 const answer =
-  <T>(value: T) =>
+  <T>(value: () => T) =>
   (callback?: (value: T) => void): void => {
     notOnRoku("PushNotificationIOS", pushAdvice);
-    notifyFallbackCallback(callback, value);
+    if (callback) notifyFallbackCallback(callback, value());
   };
 /** A notification nobody delivered: every accessor is empty. */
 class PushNotificationIOSNotification {
@@ -335,15 +335,15 @@ export const PushNotificationIOS = Object.assign(PushNotificationIOSNotification
   addEventListener: push,
   cancelAllLocalNotifications: push,
   cancelLocalNotifications: push,
-  checkPermissions: answer(none),
-  getApplicationIconBadgeNumber: answer(0),
-  getAuthorizationStatus: answer(0),
-  getDeliveredNotifications: answer<unknown[]>([]),
+  checkPermissions: answer(() => none),
+  getApplicationIconBadgeNumber: answer(() => 0),
+  getAuthorizationStatus: answer(() => 0),
+  getDeliveredNotifications: answer<unknown[]>(() => []),
   getInitialNotification: (): Promise<null> => {
     notOnRoku("PushNotificationIOS", pushAdvice);
     return Promise.resolve(null);
   },
-  getScheduledLocalNotifications: answer<unknown[]>([]),
+  getScheduledLocalNotifications: answer<unknown[]>(() => []),
   presentLocalNotification: push,
   removeAllDeliveredNotifications: push,
   removeDeliveredNotifications: push,
