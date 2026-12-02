@@ -34,7 +34,7 @@ import {
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { InteractionManager } from "./interactionManager";
 import { useEdgeReached } from "./flatListEdges";
@@ -452,6 +452,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     );
   const initialIndex = initialUsable ? requestedIndex : 0;
   const initialPending = useRef(initialIndex !== 0);
+  const nativeOffset = useRef(0);
   const anchorMinimum = props.maintainVisibleContentPosition?.minIndexForVisible ?? 0;
   if (!Number.isSafeInteger(anchorMinimum) || anchorMinimum < 0)
     throw new RokuHostError(
@@ -694,11 +695,22 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
         if (cancelled || !live.current || !host.active || !initialPending.current) return;
         const current = windowState.current,
           frame = current.layout.frames[initialIndex];
-        if (frame)
+        if (!frame) return;
+        const generation = endGeneration.current + 1;
+        try {
           scrollToOffset({
             offset: current.header + current.padding + frame.offset,
             animated: false,
           });
+        } catch {
+          if (!live.current || !host.active || endGeneration.current !== generation) return;
+          setOffset(nativeOffset.current);
+          warnOnce(
+            "flat-list-initial-scroll",
+            "C05_LIST_SCROLL_COMMAND",
+            "FlatList could not apply its initial scroll. It keeps the last observed position.",
+          );
+        }
       },
       () => {},
     );
@@ -855,6 +867,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
   );
   const receiveScroll = (event: ScrollEvent) => {
     const value = event.nativeEvent.contentOffset[axis];
+    nativeOffset.current = value;
     host.runSync(() => setOffset(value));
     observeEdges({ offset: value });
     notifyScrollObserver(latest.current.onScroll, event);
