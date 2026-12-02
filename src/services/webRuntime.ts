@@ -51,7 +51,7 @@ export class PortableAbortSignal {
     const registration: AbortRegistration = { once: configuration?.once === true };
     this.listeners.set(listener, registration);
     if (!owner) return;
-    const retire = () => this.removeEventListener("abort", listener);
+    const retire = () => this.removeAbortListener(listener);
     registration.release = () => owner.removeEventListener("abort", retire);
     try {
       owner.addEventListener("abort", retire, { once: true });
@@ -62,7 +62,9 @@ export class PortableAbortSignal {
     if (owner.aborted) retire();
   }
   removeEventListener(type: string, listener: AbortListener | null) {
-    if (type !== "abort" || !listener) return;
+    if (type === "abort" && listener) this.removeAbortListener(listener);
+  }
+  private removeAbortListener(listener: AbortListener) {
     const registration = this.listeners.get(listener);
     this.listeners.delete(listener);
     if (registration?.release) deliverAbortListener(registration.release);
@@ -82,14 +84,14 @@ export class PortableAbortSignal {
     deliverAbortListener(() => this.onabort?.(event));
     for (const [listener, registration] of [...this.listeners]) {
       if (this.listeners.get(listener) !== registration) continue;
-      if (registration.once) this.removeEventListener("abort", listener);
+      if (registration.once) this.removeAbortListener(listener);
       deliverAbortListener(() =>
         typeof listener === "function"
           ? listener.call(this as unknown as EventTarget, event)
           : listener.handleEvent(event),
       );
     }
-    for (const listener of this.listeners.keys()) this.removeEventListener("abort", listener);
+    for (const listener of this.listeners.keys()) this.removeAbortListener(listener);
   }
   static abort(reason?: unknown) {
     const signal = new PortableAbortSignal();
