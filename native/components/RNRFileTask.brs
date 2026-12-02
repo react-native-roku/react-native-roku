@@ -45,6 +45,8 @@ function performFileRequest(packet as object) as object
     else if op = "read"
         bytes = CreateObject("roByteArray")
         if bytes.ReadFile(path) then return { ok: true, value: bytes.ToBase64String() }
+    else if op = "readRange"
+        return readFileRange(fs, packet, path)
     else if op = "write"
         if GetInterface(packet.base64, "ifString") = invalid then return { ok: false, error: "Expected base64 file data" }
         bytes = CreateObject("roByteArray")
@@ -69,4 +71,20 @@ function performFileRequest(packet as object) as object
         end if
     end if
     return { ok: false, error: "Roku file operation failed: " + op }
+end function
+
+
+function readFileRange(fs as object, packet as object, path as string) as object
+    if GetInterface(packet.position, "ifInt") = invalid or GetInterface(packet.length, "ifInt") = invalid then return { ok: false, error: "Expected integer range coordinates" }
+    if packet.position < 0 or packet.length < 0 then return { ok: false, error: "Expected nonnegative range coordinates" }
+    info = fs.Stat(path)
+    if info = invalid then return { ok: false, error: "Cannot read a missing file" }
+    if info.type <> "file" or not info.DoesExist("size") then return { ok: false, error: "Cannot read a range from this path" }
+    remaining = info.size - packet.position
+    if remaining <= 0 or packet.length = 0 then return { ok: true, value: "" }
+    length = packet.length
+    if length > remaining then length = remaining
+    bytes = CreateObject("roByteArray")
+    if bytes.ReadFile(path, packet.position, length) then return { ok: true, value: bytes.ToBase64String() }
+    return { ok: false, error: "Roku could not read the requested file range" }
 end function
