@@ -54,3 +54,48 @@ it("awaits async function tasks, reports rejection and continues the queue", asy
   expect(later).toHaveBeenCalledOnce();
   expect(warnings.count("RNR_INTERACTION_TASK")).toBe(1);
 });
+
+it("keeps interaction handles and deferred work live when lifecycle observers fail", async () => {
+  vi.useFakeTimers();
+  const order: string[] = [];
+  const observers = [
+    manager.addListener("interactionStart", () => {
+      order.push("start threw");
+      throw Error("start observer threw");
+    }),
+    manager.addListener("interactionStart", async () => {
+      order.push("start rejected");
+      throw Error("start observer rejected");
+    }),
+    manager.addListener("interactionStart", () => order.push("start")),
+    manager.addListener("interactionComplete", () => {
+      order.push("complete threw");
+      throw Error("complete observer threw");
+    }),
+    manager.addListener("interactionComplete", () => order.push("complete")),
+  ];
+  let handle: number | undefined;
+  try {
+    handle = manager.createInteractionHandle();
+    const work = manager.runAfterInteractions(() => order.push("work"));
+    await vi.runAllTimersAsync();
+    expect(order).toEqual(["start threw", "start rejected", "start"]);
+    manager.clearInteractionHandle(handle);
+    handle = undefined;
+    await vi.runAllTimersAsync();
+    await work;
+    expect(order).toEqual([
+      "start threw",
+      "start rejected",
+      "start",
+      "complete threw",
+      "complete",
+      "work",
+    ]);
+    expect(warnings.count("RNR_INTERACTION_LISTENER")).toBe(1);
+  } finally {
+    for (const observer of observers) observer.remove();
+    if (handle !== undefined) manager.clearInteractionHandle(handle);
+    await vi.runAllTimersAsync();
+  }
+});

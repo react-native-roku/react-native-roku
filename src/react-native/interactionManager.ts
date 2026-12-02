@@ -1,6 +1,24 @@
 import { EventEmitter } from "./nativeModules";
 import { warnOnce } from "../host/degrade";
-const events = new EventEmitter();
+const warnObserver = () =>
+  warnOnce(
+    "interaction-observer",
+    "RNR_INTERACTION_LISTENER",
+    "An InteractionManager observer failed. Handles and later queued work remain active.",
+  );
+
+class InteractionObservers extends EventEmitter {
+  publish(name: string): void {
+    this.dispatch(name, (listener) => {
+      try {
+        void Promise.resolve(listener()).catch(warnObserver);
+      } catch {
+        warnObserver();
+      }
+    });
+  }
+}
+const events = new InteractionObservers();
 const clock = () => performance.now();
 let deadline = 0;
 type Task = (() => unknown) | { gen(): Promise<unknown> };
@@ -69,19 +87,13 @@ export const InteractionManager = Object.freeze({
   createInteractionHandle(): number {
     const handle = ++sequence;
     interactions.add(handle);
-    try {
-      if (interactions.size === 1) events.emit("interactionStart");
-    } catch (error) {
-      interactions.delete(handle);
-      schedule();
-      throw error;
-    }
+    if (interactions.size === 1) events.publish("interactionStart");
     return handle;
   },
   clearInteractionHandle(handle: number): void {
     const last = interactions.delete(handle) && interactions.size === 0;
     schedule();
-    if (last) events.emit("interactionComplete");
+    if (last) events.publish("interactionComplete");
   },
   runAfterInteractions(task?: Task) {
     let entry: (typeof queue)[number];
