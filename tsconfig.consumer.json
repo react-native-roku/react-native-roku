@@ -38,6 +38,7 @@
       "react-native-share": ["./dist/types/interop/share.d.ts"],
       "@react-native-community/slider": ["./dist/types/react-native/slider.d.ts"],
       "react-native-keyboard-controller": ["./dist/types/react-native/keyboardController.d.ts"],
+      "lottie-react-native": ["./dist/types/interop/lottie.d.ts"],
       "react-native-pager-view": ["./dist/types/react-native/pagerView.d.ts"],
       "react-native-permissions": ["./dist/types/services/reactNativePermissions.d.ts"],
       "expo-web-browser": ["./dist/types/services/expoWebBrowser.d.ts"],

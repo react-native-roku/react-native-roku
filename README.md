@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 62 libraries verified on a Roku Ultra (Roku OS 16). Library status: 1 works, 46 work with limits, 14 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 63 libraries verified on a Roku Ultra (Roku OS 16). Library status: 1 works, 47 work with limits, 14 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -53,7 +53,7 @@ unclassified ░░░░░░░░░░░░░░░░░░░░    0  
 
 Members (the methods and values of APIs such as `Platform` or `Animated`): 426 of 426 classified.
 
-**Libraries: 62** (26 verified on a Roku, 36 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+**Libraries: 63** (26 verified on a Roku, 37 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
 | Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -92,6 +92,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 426 o
 | `expo-web-browser`                                        | 57.0.3  | partly unavailable | 4 supported, 5 partial, 2 unsupported            | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo/devtools`                                           | 58.1.0  | works, with limits | 7 partial                                        | pending (host tests only)                                                                                                            |
 | `expo/internal/install-global`                            | 58.1.0  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
+| `lottie-react-native`                                     | 7.5.1   | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
 | `react-native-device-info`                                | 15.0.2  | partly unavailable | 27 partial, 103 unsupported                      | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-encrypted-storage`                          | 4.0.3   | works              | 1 supported                                      | pending (host tests only)                                                                                                            |
 | `react-native-fast-image`                                 | 10.11.0 | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |

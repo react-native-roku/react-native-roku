@@ -199,6 +199,7 @@ const HOST_TYPES = new Set([
   "video",
   "audio",
   "soundEffect",
+  "RNRAnimatedImage",
   "contentNode",
   "effect",
   "maskGroup",

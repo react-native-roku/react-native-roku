@@ -7,6 +7,7 @@
   "SecureTextSocketTask": "RNRSecureTextSocketTask",
   "FileTask": "RNRFileTask",
   "Audio": "RNRAudio",
+  "AnimatedImage": "RNRAnimatedImage",
   "FocusRouter": "RNRFocusRouter",
   "TestChannelStore": "RNRTestChannelStore"
 }

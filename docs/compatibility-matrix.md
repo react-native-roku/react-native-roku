@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 62
+- [Libraries](#libraries): 63
 
 ## React Native exports
 
@@ -1079,6 +1079,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Defines a lazy global; nothing else.
 - Tests: [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
 - Partial APIs (1): `installGlobal`
+
+### `lottie-react-native` 7.5.1
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- Roku AnimatedImage decodes small animations on supported hardware. Controlled progress, frame ranges, color filters and altered playback speed are unavailable.
+- Tests: [lottie.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/lottie.test.ts)
+- Partial APIs (1): `default`
 
 ### `react-native-device-info` 15.0.2
 

@@ -3,6 +3,7 @@ import type { LayoutStyle } from "../layout/flexLayout";
 import { RokuHostError } from "../scene/sceneGraph.types";
 export interface NativeGraphics {
   readonly effects: boolean;
+  readonly animatedImage?: boolean;
   /** The standalone hosts provide a bounded bitmap transport for composed masks. */
   readonly composedMasks?: boolean;
   /** Four alpha corner rasters in TL, TR, BR, BL order, generated from the same circle geometry. */

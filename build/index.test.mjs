@@ -10,7 +10,7 @@ import {
   runtimeInputs,
 } from "./index.mjs";
 test("public adapter manifest resolves every supported integration", () => {
-  assert.equal(Object.keys(adapterModules).length, 63);
+  assert.equal(Object.keys(adapterModules).length, 64);
   for (const name of [
     "@react-native-community/slider",
     "@react-native-clipboard/clipboard",
@@ -27,6 +27,7 @@ test("public adapter manifest resolves every supported integration", () => {
     "react-native-keyboard-controller",
     "@react-native-masked-view/masked-view",
     "react-native-encrypted-storage",
+    "lottie-react-native",
   ])
     assert.ok(adapterModules[name], name);
   assert.ok(adapterModules["react-native-video"]);

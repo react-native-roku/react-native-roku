@@ -364,6 +364,7 @@ export function hasCrossReferences(node: SceneTreeElement): boolean {
 }
 
 const paintTypes: ReadonlySet<string> = new Set([
+  "RNRAnimatedImage",
   "rectangle",
   "poster",
   "effect",

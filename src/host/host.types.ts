@@ -53,6 +53,7 @@ export interface RokuHostOptions {
     readonly SecureTextSocketTask?: string;
     /** Native Audio component that holds seeks until playback can take them. */
     readonly Audio?: string;
+    readonly AnimatedImage?: string;
     /** Native key router for the render-thread focus engine (`focusEngine`). */
     readonly FocusRouter?: string;
   };
