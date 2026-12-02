@@ -13,7 +13,7 @@ import {
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, relative, resolve, sep } from "node:path";
+import { basename, dirname, relative, resolve, sep } from "node:path";
 import {
   adaptedPackageOf,
   adaptedSubpathMessage,
@@ -396,6 +396,23 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
                 resolveDir: args.resolveDir,
                 pluginData: builtinResolution,
               });
+              // Neutral esbuild resolves a bare import without applying the target
+              // package's object map to its own entry file (for example qrcode).
+              if (bare && !first.errors.length && !first.external && first.path) {
+                const directory = dirname(first.path);
+                const mapped = browserRemap(`./${basename(first.path)}`, directory);
+                if (mapped?.disabled) return { path: first.path, namespace: "roku-disabled" };
+                if (mapped) {
+                  const redirected = await builder.resolve(mapped.path, {
+                    kind: args.kind,
+                    importer: first.path,
+                    resolveDir: directory,
+                    pluginData: builtinResolution,
+                  });
+                  if (!redirected.errors.length)
+                    return { ...redirected, pluginData: args.pluginData };
+                }
+              }
               if (first.errors.length) {
                 let file = null;
                 for (const base of bases) {

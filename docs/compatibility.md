@@ -791,7 +791,8 @@ does, so a library that works in a React Native app resolves without changes.
   for the SDK stage. `@types/react` and `@types/node` still come from the app.
 - **Path maps.** An object-form `react-native` or `browser` field swaps one file
   for another inside the package (`"./lib/node.js": "./lib/browser.js"`), and
-  `false` makes an empty module. esbuild applies them to every package, as Metro does.
+  `false` makes an empty module. They apply to a package's entry and its internal
+  imports. For example, `qrcode` uses the browser entry for QR matrix generation.
 - **Node modules.** A library that still reaches `events`, `util`, `fs`, `http`,
   `stream`, `zlib`, `crypto`, `buffer` and the rest never stops the build.
   An installed package of that name wins (an app's `events` or `buffer`, a

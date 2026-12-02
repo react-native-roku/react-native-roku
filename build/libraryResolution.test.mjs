@@ -248,6 +248,32 @@ test("browserRemap reads the react-native map before the browser map", () => {
   }
 });
 
+test("esbuild applies object-form path maps to a bare package entry", async () => {
+  const { exports, inputs } = await run({
+    ...pkg(
+      "mapped-entry",
+      { main: "./lib/index.js", browser: { "./lib/index.js": "./lib/browser.js" } },
+      {
+        "lib/index.js": 'throw new Error("the Node entry must never run");',
+        "lib/browser.js": 'module.exports = "browser entry";',
+      },
+    ),
+    ...pkg(
+      "disabled-entry",
+      { main: "./index.js", browser: { "./index.js": false } },
+      { "index.js": 'throw new Error("the disabled entry must never run");' },
+    ),
+    "entry.js": `
+      import imported from "mapped-entry";
+      export const values = [imported, require("mapped-entry")];
+      export const disabled = require("disabled-entry");
+    `,
+  });
+  assert.deepEqual(Array.from(exports.values), ["browser entry", "browser entry"]);
+  assert.deepEqual(Object.keys(exports.disabled), []);
+  assert.equal(inputs.some((name) => name.endsWith("/mapped-entry/lib/index.js")), false);
+});
+
 test("esbuild: Node modules never fail the build; small ones are real, the rest warn once when used", async () => {
   const { exports, warnings } = await run({
     "entry.js": `
