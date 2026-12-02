@@ -8,8 +8,11 @@ interface SoundInfo {
   numberOfChannels: number;
 }
 type Loaded = (error: Error | null, info?: SoundInfo) => void;
+type SoundFile = string | number | { readonly uri: string };
 
-function soundUri(name: string, base?: string): string {
+function soundUri(file: SoundFile, base?: string): string {
+  const name = typeof file === "object" && file !== null ? file.uri : file;
+  if (typeof name !== "string" || !name) return "";
   if (/^(?:https?:\/\/|pkg:\/)/.test(name)) return name;
   if (!base && /^[^/:][^:]*$/.test(name)) return `pkg:/${name}`;
   if (base) return `${base.replace(/\/$/, "")}/${name}`;
@@ -39,7 +42,7 @@ export default class Sound {
   private remainingLoops = 0;
 
   constructor(
-    filename: string,
+    filename: SoundFile,
     basePath?: string | Loaded,
     onLoad?: Loaded,
     options?: { speed?: number; loadSync?: boolean },

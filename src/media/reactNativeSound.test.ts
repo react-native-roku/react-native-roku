@@ -107,4 +107,21 @@ describe("react-native-sound", () => {
       f.root.unmount();
     }
   });
+
+  it("opens the resolved asset descriptor returned by a static require", async () => {
+    const f = fixture();
+    const loaded = vi.fn();
+    const sound = new Sound({ uri: "pkg:/sounds/select.wav" }, loaded);
+    try {
+      await f.commit();
+      expect(sound.getFilename()).toBe("pkg:/sounds/select.wav");
+      const wav = f.media("soundEffect")!;
+      expect(wav.fields.uri).toBe("pkg:/sounds/select.wav");
+      f.scene.emit(wav, "loadStatus", "ready");
+      expect(loaded.mock.calls[0]?.[0]).toBeNull();
+    } finally {
+      sound.release();
+      f.root.unmount();
+    }
+  });
 });
