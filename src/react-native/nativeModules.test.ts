@@ -97,7 +97,7 @@ describe("TurboModuleRegistry", () => {
       expect(required.getConstants()).toEqual({});
       await expect(required.fetchValue()).resolves.toBeUndefined();
       expect(TurboModuleRegistry.getEnforcing(name)).toBe(required);
-      expect(warn.mock.calls.map(([code]) => code)).toEqual([
+      expect(warn.mock.calls.map((call: unknown[]) => call[0])).toEqual([
         "RNR_NATIVE_MODULE_UNAVAILABLE",
         "RNR_NATIVE_MODULE_CALL",
       ]);

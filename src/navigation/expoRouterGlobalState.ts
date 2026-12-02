@@ -25,7 +25,7 @@ export function getRouteInfoFromState(state: NavigationState) {
   const visited = new Set<NavigationState>();
   let params: Record<string, unknown> = {};
   for (let current: NavigationState | undefined = state; current;) {
-    const routes = current.routes;
+    const routes: NavigationState["routes"] = current.routes;
     if (routes === undefined) break;
     if (!Array.isArray(routes) || visited.has(current)) {
       warnRouteState();
@@ -33,8 +33,8 @@ export function getRouteInfoFromState(state: NavigationState) {
     }
     if (!routes.length) break;
     visited.add(current);
-    const requestedIndex = current.index ?? 0;
-    const index = Number.isInteger(requestedIndex)
+    const requestedIndex: number = current.index ?? 0;
+    const index: number = Number.isInteger(requestedIndex)
       ? Math.max(0, Math.min(requestedIndex, routes.length - 1))
       : 0;
     if (index !== requestedIndex) warnRouteState();
