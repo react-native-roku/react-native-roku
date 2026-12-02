@@ -129,23 +129,49 @@ end function
 ' BrightScript lowercases unquoted keys in a literal. Quote the camelCase keys
 ' that the JS side reads.
 sub publishDeviceEvent(info as dynamic)
-    if type(info) <> "roAssociativeArray" then return
-    if info.audioCodecCapabilityChanged = true or info.videoCodecCapabilityChanged = true
+    if type(info) <> "roAssociativeArray"
+        warnInvalidDeviceEvent()
+        return
+    end if
+    audioChanged = eventBoolean(info, "audioCodecCapabilityChanged")
+    videoChanged = eventBoolean(info, "videoCodecCapabilityChanged")
+    if audioChanged = true or videoChanged = true
         m.routeEpoch = m.routeEpoch + 1
         m.top.event = FormatJson({ type: "capabilities", "routeEpoch": m.routeEpoch })
     end if
-    if info.doesExist("audioGuideEnabled")
-        m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": info.audioGuideEnabled } })
+    screenReader = eventBoolean(info, "audioGuideEnabled")
+    if screenReader <> invalid
+        m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": screenReader } })
     end if
-    if info.doesExist("appFocused")
+    focused = eventBoolean(info, "appFocused")
+    if focused <> invalid
         appState = "inactive"
-        if info.appFocused = true then appState = "active"
-        m.top.event = FormatJson({ type: "system", snapshot: { "appState": appState, "appFocused": info.appFocused } })
+        if focused = true then appState = "active"
+        m.top.event = FormatJson({ type: "system", snapshot: { "appState": appState, "appFocused": focused } })
     end if
     if info.doesExist("generalMemoryLevel")
-        m.top.event = FormatJson({ type: "memory", level: info.generalMemoryLevel })
+        memoryLevel = info.generalMemoryLevel
+        if isString(memoryLevel) or GetInterface(memoryLevel, "ifInt") <> invalid or GetInterface(memoryLevel, "ifLongInt") <> invalid
+            m.top.event = FormatJson({ type: "memory", level: memoryLevel })
+        else
+            warnInvalidDeviceEvent()
+        end if
     end if
     if info.doesExist("linkStatus") or info.doesExist("internetStatus") then publishNetwork()
+end sub
+
+function eventBoolean(info as object, name as string) as dynamic
+    if not info.doesExist(name) then return invalid
+    value = info[name]
+    if GetInterface(value, "ifBoolean") <> invalid then return value
+    warnInvalidDeviceEvent()
+    return invalid
+end function
+
+sub warnInvalidDeviceEvent()
+    if m.warnedMalformedEvent = true then return
+    m.warnedMalformedEvent = true
+    print "react-native-roku: ignored a malformed device event field"
 end sub
 
 ' Whether the device has a network link, which kind, and whether Roku last

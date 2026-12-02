@@ -628,6 +628,36 @@ test("the generated device facts bridge bounds render and Task parsing", (t) => 
   );
 });
 
+test("the generated DeviceFacts Task validates optional firmware fields independently", (t) => {
+  const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
+  const publish = source.split("sub publishDeviceEvent(info as dynamic)")[1].split("end sub")[0];
+  assert.match(
+    publish,
+    /audioChanged = eventBoolean\(info, "audioCodecCapabilityChanged"\)\s+videoChanged = eventBoolean\(info, "videoCodecCapabilityChanged"\)\s+if audioChanged = true or videoChanged = true/,
+  );
+  assert.match(
+    publish,
+    /screenReader = eventBoolean\(info, "audioGuideEnabled"\)\s+if screenReader <> invalid/,
+  );
+  assert.match(publish, /focused = eventBoolean\(info, "appFocused"\)\s+if focused <> invalid/);
+  assert.match(
+    publish,
+    /if isString\(memoryLevel\) or GetInterface\(memoryLevel, "ifInt"\) <> invalid or GetInterface\(memoryLevel, "ifLongInt"\) <> invalid/,
+  );
+  assert.match(
+    publish,
+    /if info\.doesExist\("linkStatus"\) or info\.doesExist\("internetStatus"\) then publishNetwork\(\)/,
+  );
+  assert.match(
+    source,
+    /if GetInterface\(value, "ifBoolean"\) <> invalid then return value\s+warnInvalidDeviceEvent\(\)\s+return invalid/,
+  );
+  assert.match(
+    source,
+    /if m\.warnedMalformedEvent = true then return\s+m\.warnedMalformedEvent = true/,
+  );
+});
+
 test("the DeviceFacts Task can answer queries when optional firmware event registration fails", (t) => {
   const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
   const run = source.split("sub runDeviceFacts()")[1].split("end sub")[0];
