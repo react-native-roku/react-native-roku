@@ -331,7 +331,10 @@ it("moves one control per press while a commit waits for text rasters", async ()
       expect(input.dispatch({ key: "right", phase: "down" })).toBe(true);
       input.dispatch({ key: "right", phase: "up" });
     }
-    expect(requests()).toEqual([]);
+    // The target is already committed. A background title raster cannot hold the remote.
+    // Physical focus is still reported only by the native focus observer.
+    expect(requests()).toEqual(["second"]);
+    expect(input.focusedID).toBe("first");
     await settle();
     expect(requests()).toEqual(["second"]);
     for (const label of ["second", "third"]) {

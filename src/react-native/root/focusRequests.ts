@@ -509,9 +509,9 @@ export function createFocusRequests(context: FocusContext) {
 
   /**
    * `fromCommitted` marks a request the engine makes from the committed layout
-   * (recovery of lost focus), which a commit still being prepared cannot change
-   * the eligibility of: it need not wait for that commit. An application's
-   * request is made from a render, which may be that commit's.
+   * (a directional move or recovery). Its native target is already on screen,
+   * so unrelated raster work need not hold the remote. An application request
+   * can refer to a render whose native controls have not been published yet.
    */
   const requestNow = (
     id: string,
@@ -746,7 +746,7 @@ export function createFocusRequests(context: FocusContext) {
       }
       remember(id);
       const { handled, target } = destination(id, direction);
-      if (target) requestFocus(target, undefined, undefined, "directional");
+      if (target) requestNow(target, undefined, undefined, "directional", usable(target));
       return handled;
     },
   };
