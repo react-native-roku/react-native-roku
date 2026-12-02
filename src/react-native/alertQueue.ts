@@ -1,4 +1,5 @@
 import { createElement, useSyncExternalStore, type ComponentType, type ReactElement } from "react";
+import { warnOnce } from "../host/degrade";
 
 export interface AlertButton {
   readonly text?: string;
@@ -49,7 +50,18 @@ export function clearAlerts(): void {
 export function resolveAlert(request: AlertRequest, after?: () => void): void {
   if (head() !== request) return;
   publish(queue.slice(1));
-  after?.();
+  if (!after) return;
+  const warn = () =>
+    warnOnce(
+      "alert-callback",
+      "C03_ALERT_CALLBACK",
+      "An alert callback failed. The alert is closed and other alerts can still open.",
+    );
+  try {
+    void Promise.resolve(after()).catch(warn);
+  } catch {
+    warn();
+  }
 }
 
 let dialog: ComponentType<{ request: AlertRequest }> | undefined;

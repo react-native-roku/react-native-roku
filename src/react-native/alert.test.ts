@@ -55,6 +55,51 @@ describe("Alert", () => {
     expect(warnings.all()[0]).toContain("at most 3 buttons");
     expect(warnings.all()[1]).toContain("use TextInput");
   });
+  it("continues queued alerts through button and Back callback failures", async () => {
+    const { scene, input, root } = setup();
+    const presses = vi.fn(),
+      dismissals = vi.fn();
+    try {
+      root.render(createElement(AlertHost));
+      await settle(root);
+      Alert.alert("First", undefined, [
+        {
+          text: "Continue",
+          onPress: () => {
+            presses();
+            throw new Error("alert button failed");
+          },
+        },
+      ]);
+      Alert.alert("Second", undefined, undefined, {
+        cancelable: true,
+        onDismiss: async () => {
+          dismissals();
+          throw new Error("alert dismissal rejected");
+        },
+      });
+      Alert.alert("Third");
+      await settle(root);
+      focus(scene, "Continue");
+      press(input);
+      await settle(root);
+      expect(labels(scene)).toContain("Second");
+      input.dispatch({ key: "back", phase: "down" });
+      await settle(root);
+      expect(labels(scene)).toContain("Third");
+      expect(presses).toHaveBeenCalledTimes(1);
+      expect(dismissals).toHaveBeenCalledTimes(1);
+      expect(warnings.count("C03_ALERT_CALLBACK")).toBe(1);
+      focus(scene, "OK");
+      press(input);
+      await settle(root);
+      expect(labels(scene)).toEqual([]);
+    } finally {
+      root.unmount();
+      input.dispose();
+    }
+  });
+
   it("shows a default OK button for a plain alert and dismisses it", async () => {
     const { scene, input, root } = setup();
     try {
