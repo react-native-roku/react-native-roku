@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import {
   createElement,
   forwardRef,
@@ -10,6 +11,7 @@ import {
 import { View } from "../react-native/primitives";
 import { findNodeHandle, type NativeViewHandle } from "../react-native/nativeViewHandle";
 import type { NativeStyle } from "../react-native/styleSheet";
+import { notifyMediaObserver } from "./mediaObserver";
 import { Video, type ReactVideoSource, type VideoRef, type OnLoadData } from "./reactNativeVideo";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
@@ -223,8 +225,23 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
     };
   }, []);
   useEffect(() => {
-    if (props.status?.positionMillis !== undefined)
+    if (props.status?.positionMillis === undefined) return;
+    try {
       video.current?.seek(props.status.positionMillis / 1000);
+    } catch (error) {
+      if (error instanceof RokuHostError && error.code === "C30_VIDEO_SEEK") throw error;
+      if (props.onError) {
+        notifyMediaObserver(props.onError, {
+          nativeEvent: { error: error instanceof Error ? error.message : String(error) },
+        });
+      } else {
+        warnOnce(
+          "video-control",
+          "C30_VIDEO_CONTROL",
+          "Roku could not apply a video control. Playback may continue in its previous state.",
+        );
+      }
+    }
   }, [props.status?.positionMillis]);
   const notify = () => props.onStatusUpdate?.({ nativeEvent: status() });
   return createElement(

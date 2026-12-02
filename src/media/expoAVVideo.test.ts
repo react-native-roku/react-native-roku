@@ -7,6 +7,56 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { requireNativeViewManager } from "../services/expoModulesCore";
 import { requireModule } from "../services/expoNativeModules";
 
+const controlledSeekWarnings = developmentWarnings();
+
+it("keeps the mounted decoder live when a controlled Expo AV seek is refused", async () => {
+  const scene = new RecordingSceneGraph();
+  const renderError = vi.fn();
+  const root = createNativeRoot(scene, {
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
+    viewport: { width: 640, height: 360 },
+    onError: renderError,
+  });
+  const View = requireNativeViewManager("ExpoVideoView") as any;
+  const source = { uri: "pkg:/clips/trailer.mp4" };
+  const nativeError = new Error("Roku decoder refused the seek");
+  const onError = vi.fn().mockRejectedValueOnce(Error("seek observer rejected"));
+  const set = scene.set.bind(scene);
+  const writer = vi.spyOn(scene, "set").mockImplementation((node, field, value) => {
+    if (node.type === "video" && field === "seek" && value === 2) throw nativeError;
+    set(node, field, value);
+  });
+  const render = async (positionMillis?: number, observe = true) => {
+    root.render(
+      createElement(View, {
+        source,
+        style: { width: 480, height: 270 },
+        status: { shouldPlay: true, positionMillis },
+        onError: observe ? onError : undefined,
+      }),
+    );
+    await root.whenCommitted();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  try {
+    await render();
+    const video = () => [...scene.nodes.values()].find((node) => node.type === "video")!;
+    await render(2000);
+    expect(writer).toHaveBeenCalledWith(video(), "seek", 2);
+    expect(video().fields).toMatchObject({ control: "play" });
+    expect(onError).toHaveBeenCalledWith({ nativeEvent: { error: nativeError.message } });
+    await render(3000);
+    expect(video().fields.seek).toBe(3);
+    expect(renderError).not.toHaveBeenCalled();
+    expect(controlledSeekWarnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+    await render(2000, false);
+    expect(controlledSeekWarnings.count("C30_VIDEO_CONTROL")).toBe(1);
+    expect(video().fields.control).toBe("play");
+  } finally {
+    root.unmount();
+  }
+});
+
 it("reports real Expo AV Video state, reloads the same URI and rejects interrupted or failed requests", async () => {
   const scene = new RecordingSceneGraph(),
     root = createNativeRoot(scene, {
