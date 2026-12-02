@@ -50,17 +50,24 @@ export class ExpoAudioPlayer extends SharedObject<Record<string, (...args: any[]
   private get native() {
     return this.decoder?.snapshot ?? initial;
   }
+  private get failure() {
+    const { state, errorCode, errorMessage } = this.native;
+    if (this.failed !== undefined) return this.failed || "Audio source failed";
+    if (errorMessage) return errorMessage;
+    if (errorCode) return `Audio decoder error (${errorCode})`;
+    if (state === "error") return "Audio decoder error";
+  }
   get playing() {
-    return this.native.state === "playing";
+    return !this.failure && this.native.state === "playing";
   }
   get paused() {
     return !this.playing;
   }
   get isLoaded() {
-    return !this.failed && decoderLoaded(this.native);
+    return this.failed === undefined && decoderLoaded(this.native);
   }
   get isBuffering() {
-    return this.native.state === "buffering";
+    return !this.failure && this.native.state === "buffering";
   }
   get currentTime() {
     return this.native.position ?? 0;
@@ -97,18 +104,19 @@ export class ExpoAudioPlayer extends SharedObject<Record<string, (...args: any[]
     else audioWarning("per-player volume between mute and full volume");
   }
   get currentStatus() {
-    const error = this.failed ?? this.native.errorMessage;
+    const error = this.failure;
     return {
       id: this.id,
       currentTime: this.currentTime,
       duration: this.duration,
       mute: this.muted,
-      playbackState: error ? "error" : this.native.state,
+      // Expo’s Apple TV player uses "failed" for decoder errors.
+      playbackState: error ? "failed" : this.native.state,
       timeControlStatus: this.isBuffering ? "waiting" : this.playing ? "playing" : "paused",
       reasonForWaitingToPlay: this.isBuffering ? "buffering" : "",
       playing: this.playing,
       loop: this.loop,
-      didJustFinish: this.native.state === "finished",
+      didJustFinish: !error && this.native.state === "finished",
       isBuffering: this.isBuffering,
       isLoaded: this.isLoaded,
       playbackRate: 1,
