@@ -427,3 +427,51 @@ test("both bundlers give WAV imports an immutable native sound URI and stage the
   assert.match(readFileSync(module, "utf8"), /import sound0 from ".*\.wav";/);
   assert.deepEqual(readFileSync(resolve(generatedDirectory, "assets", name)), wav);
 });
+
+test("ordinary MP4 imports stage only the used video bytes under the channel package", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-video-assets-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const generatedDirectory = resolve(root, "generated");
+  const packageDirectory = resolve(root, "pkg");
+  const bytes = Buffer.from("00000014667479706d703432000000006d703432", "hex");
+  const name = "asset-" + sha(bytes) + ".mp4";
+  const expected = { uri: "pkg:/videos/rnr-assets/" + name, type: "mp4" };
+  const asset = resolve(root, "clip.mp4");
+  writeFileSync(asset, bytes);
+  const compiler = createRokuImageAssets({ root, generatedDirectory });
+  const result = await build({
+    absWorkingDir: root,
+    stdin: { contents: 'export default require("./clip.mp4");', resolveDir: root },
+    write: false,
+    bundle: true,
+    format: "esm",
+    plugins: [compiler.esbuildPlugin()],
+    metafile: true,
+  });
+  assert.ok(Object.hasOwn(result.metafile.inputs, "clip.mp4"));
+  const bundled = await import(
+    "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].text).toString("base64")
+  );
+  assert.deepEqual(bundled.default, expected);
+  const descriptor = { type: "mp4", name: "clip", scales: [1], files: [asset] };
+  const prepared = await packageRokuMetroAsset(descriptor, { root, generatedDirectory });
+  assert.deepEqual(prepared.rokuSource, expected);
+  const config = compiler.metroConfiguration();
+  const { registerAsset } = await import(pathToFileURL(config.assetRegistryPath).href);
+  assert.deepEqual(registerAsset(prepared), expected);
+  assert.throws(() =>
+    registerAsset({ rokuSource: { ...expected, uri: "https://fixture.invalid/clip.mp4" } }),
+  );
+  const used = new Set(["clip.mp4"]);
+  assert.deepEqual(
+    [...compiler.writeVideoAssets(packageDirectory, used)],
+    [[name, { source: "clip.mp4", type: "mp4" }]],
+  );
+  const target = resolve(packageDirectory, "videos/rnr-assets", name);
+  assert.deepEqual(readFileSync(target), bytes);
+  const sdk = resolve(generatedDirectory, "sdk-assets.ts");
+  assert.equal(compiler.writeSdkModule(sdk, used, { includeSounds: true }).size, 0);
+  assert.doesNotMatch(readFileSync(sdk, "utf8"), /\.mp4/);
+  assert.equal(compiler.writeVideoAssets(packageDirectory, new Set()).size, 0);
+  assert.throws(() => readFileSync(target), { code: "ENOENT" });
+});

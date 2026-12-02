@@ -143,6 +143,7 @@ export declare function prepareRokuProject(
   fonts: ReturnType<typeof import("./fontVariants.mjs").prepareRokuFontAssets>;
   imageAssets: Record<string, import("./assets.cjs").RokuImageAssetRecord>;
   soundAssets: Record<string, { source: string; type: "wav" }>;
+  videoAssets: Record<string, { source: string; type: "mp4" }>;
   imageDirectory: string;
   refreshGraph?: import("./metroRefresh.mjs").RokuMetroRefreshGraph;
   native: { anchor: string; scene: string; entry: string; mainSource: string };
