@@ -30,6 +30,8 @@ to retain the per-app source, runtime and receipt references. Repeat
 journals, queues and reports for a release. Without explicit paths the tool
 reads the Dec 1 host rollup and the workspace's test-later and burn device
 records, including request-specific registrations beside their journals.
+Launch snapshot requests use their sealed registration and the lab report
+referenced by the recomputed device chunk.
 
 The host rollup's `apps` rows carry `app`, `commit`, `framework` (the runtime
 commit), `built`, the ZIP `sha256`, and the source check `sourceAfter` with

@@ -146,6 +146,7 @@ function* evidenceFiles(directory) {
       (entry.name === "results.jsonl" ||
         entry.name === "report.json" ||
         entry.name === "registered.json" ||
+        /^recomputed-chunk-\d+[.]json$/.test(entry.name) ||
         /(?:^queue.*|[.]queue)[.]json$/.test(entry.name))
     )
       yield file;
@@ -175,6 +176,54 @@ const registrationKey = (row) =>
     row.appConfigSha256,
   ].join("/");
 
+// Launch snapshot requests seal their registration and record the actual lab
+// report in a recomputed chunk. Their candidate never appears in results.jsonl.
+function snapshotRecords(file, readReport) {
+  const directory = dirname(file);
+  const registration = join(directory, "registered.json");
+  const seal = join(directory, "registered.sha256");
+  if (
+    !existsSync(registration) ||
+    !existsSync(seal) ||
+    readFileSync(seal, "utf8").trim() !== sha256(registration)
+  )
+    return [];
+  const { captures } = readJson(registration);
+  if (!Array.isArray(captures)) return [];
+  const results = readJson(file).results ?? {};
+  return captures.flatMap((capture) => {
+    const journey = capture.precedingJourney;
+    if (
+      capture.type !== "capture" ||
+      capture.protocol !== "lab-launch-snapshot" ||
+      journey?.type !== "journey" ||
+      journey.id !== capture.id ||
+      journey.sha256 !== capture.sha256 ||
+      journey.journeysSha256 !== capture.planSha256 ||
+      journey.commits?.app !== capture.commits?.app ||
+      journey.commits?.rnr !== capture.commits?.rnr
+    )
+      return [];
+    const result = results[capture.id];
+    const receipt = result?.deviceEvidence;
+    const report = typeof receipt === "string" ? readReport(receipt) : undefined;
+    if (!report || typeof report.app?.path !== "string") return [];
+    return [
+      {
+        source: file,
+        launch: journey,
+        row: {
+          ...journey,
+          role: "candidate",
+          ok: result.verdict === "pass",
+          appConfig: join(report.app.path, "roku.config.json"),
+          sample: { receipt },
+        },
+      },
+    ];
+  });
+}
+
 function deviceInput(sources) {
   const files = new Set();
   for (const source of sources) {
@@ -201,6 +250,8 @@ function deviceInput(sources) {
   for (const file of [...files].sort()) {
     if (file.endsWith(".jsonl")) journals.push(...journalRecords(file));
     else if (basename(file) === "report.json") readReport(file);
+    else if (/^recomputed-chunk-\d+[.]json$/.test(basename(file)))
+      journals.push(...snapshotRecords(file, readReport));
     else {
       const { entries } = readJson(file);
       for (const row of Array.isArray(entries) ? entries : [])
@@ -211,7 +262,7 @@ function deviceInput(sources) {
 }
 
 function deviceEvidence(app, input, runtime, zipDigests) {
-  return input.journals.flatMap(({ row, source, line }) => {
+  return input.journals.flatMap(({ row, source, line, launch }) => {
     if (
       row.commits?.app !== app.commit ||
       !runtimeMatches(row.commits.rnr, runtime) ||
@@ -220,7 +271,7 @@ function deviceEvidence(app, input, runtime, zipDigests) {
       !shaPattern.test(row.journeysSha256 ?? "")
     )
       return [];
-    const registration = input.queue.get(registrationKey(row));
+    const registration = launch ?? input.queue.get(registrationKey(row));
     if (!registration || !Array.isArray(registration.names) || !registration.names.length)
       return [];
     // Request registrations can point to a staged lab application rather than a live
@@ -263,7 +314,7 @@ function deviceEvidence(app, input, runtime, zipDigests) {
     const ready = Number.isFinite(report?.startup?.launchToReadyMs);
     return [
       {
-        source: `${source}:${line}`,
+        source: line === undefined ? source : `${source}:${line}`,
         receipt: report ? file : null,
         runtime: row.commits.rnr,
         sha256: row.sha256,
