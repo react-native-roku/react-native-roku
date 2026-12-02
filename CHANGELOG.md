@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- `mountApplication` takes `createWebTransport(context)` to build the portable web runtime's
+  transport from host ports such as the secure text socket (retired after the content, and when
+  startup fails), and the mounted application offers `select()` and a read-only `inputSnapshot()`.
+  `bindIntlTimeZone(system)` from `/intl/en` follows the observed device time zone.
+- `/preview` exports `bindPreviewRemote`, `observePreviewFocus`, `previewSceneSnapshot` and
+  `injectPreviewVideoSample`, the remote, focus and status fixtures a custom browser preview needs.
+
 ### Changed
 
 - A commit that shows or hides a screen that also changed (a card's focus ring as
