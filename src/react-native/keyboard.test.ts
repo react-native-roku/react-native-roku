@@ -1,5 +1,6 @@
 import { createElement, createRef, Fragment } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { Keyboard, DeviceEventEmitter } from "./nativeModules";
 import { trackKeyboardSession } from "./keyboard";
@@ -191,6 +192,48 @@ it("fences an old dialog's hide across replacement and retires keyboard ownershi
     f.root.unmount();
   }
   expect(f.scene.nodes.size).toBe(1);
+});
+
+const warnings = developmentWarnings();
+
+it("retains native keyboard visibility and peer notifications through listener faults", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const calls: string[] = [];
+  const subscriptions = [
+    Keyboard.addListener("keyboardDidShow", () => {
+      calls.push("show throws");
+      throw new Error("keyboard listener threw");
+    }),
+    Keyboard.addListener("keyboardDidShow", () => calls.push("shown")),
+    Keyboard.addListener("keyboardDidHide", async () => {
+      calls.push("hide rejects");
+      throw new Error("keyboard listener rejected");
+    }),
+    Keyboard.addListener("keyboardDidHide", () => calls.push("hidden")),
+  ];
+  let acknowledge!: (value: boolean) => void;
+  const untrack = trackKeyboardSession(
+    {
+      result: Promise.resolve("typed"),
+      closed: new Promise<boolean>((resolve) => (acknowledge = resolve)),
+      close() {},
+    },
+    () => {},
+    () => true,
+  );
+  try {
+    expect(Keyboard.isVisible()).toBe(true);
+    acknowledge(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(Keyboard.isVisible()).toBe(false);
+    expect(calls).toEqual(["show throws", "shown", "hide rejects", "hidden"]);
+    expect(warnings.count("C07_KEYBOARD_LISTENER")).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    untrack();
+    for (const subscription of subscriptions) subscription.remove();
+    vi.useRealTimers();
+  }
 });
 
 it("reports Roku's keyboard dialog through the Android keyboard events", async () => {
