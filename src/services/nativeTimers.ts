@@ -58,10 +58,12 @@ export function installNativeAnimationFrames(): void {
       if (typeof callback !== "function") throw new TypeError("A microtask requires a callback");
       void Promise.resolve()
         .then(callback)
-        .catch((error) =>
-          setTimeout(() => {
-            throw error;
-          }, 0),
+        .catch(() =>
+          warnOnce(
+            "microtask-callback",
+            "RNR_MICROTASK_CALLBACK",
+            "A queued microtask failed; the Roku channel can keep running.",
+          ),
         );
     };
   if (typeof globalThis.setInterval !== "function") {
