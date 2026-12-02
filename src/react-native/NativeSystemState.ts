@@ -47,6 +47,19 @@ const warnAnnouncement = () =>
     "Roku could not submit an accessibility announcement. Other announcements can continue.",
   );
 
+function snapshotUpdate(update: Partial<SystemSnapshot>): Partial<SystemSnapshot> {
+  const copy = { ...update };
+  if (Object.hasOwn(copy, "network") && copy.network) {
+    const { connected, connectionType, internet } = copy.network;
+    copy.network = Object.freeze({
+      connected,
+      ...(typeof connectionType === "string" ? { connectionType } : {}),
+      ...(typeof internet === "boolean" ? { internet } : {}),
+    });
+  }
+  return copy;
+}
+
 /** Facts are published by a lifecycle/accessibility adapter, never inferred from renderer identity. */
 export class NativeSystemState {
   private snapshot: SystemSnapshot;
@@ -59,7 +72,7 @@ export class NativeSystemState {
     this.snapshot = Object.freeze({
       appState: null,
       colorScheme: null,
-      ...initial,
+      ...snapshotUpdate(initial),
     });
   }
   getSnapshot(): SystemSnapshot {
@@ -78,7 +91,7 @@ export class NativeSystemState {
   publish(next: Partial<SystemSnapshot>): void {
     const previousColor = this.getColorScheme();
     const previous = this.snapshot;
-    this.snapshot = Object.freeze({ ...previous, ...next });
+    this.snapshot = Object.freeze({ ...previous, ...snapshotUpdate(next) });
     if (previous.appState !== this.snapshot.appState)
       this.emit({ type: "appState", value: this.snapshot.appState });
     if (
@@ -94,8 +107,13 @@ export class NativeSystemState {
       this.emit({ type: "screenReader", value: this.snapshot.screenReader });
     if (previous.timeZone !== this.snapshot.timeZone)
       this.emit({ type: "timeZone", value: this.snapshot.timeZone });
-    if (JSON.stringify(previous.network) !== JSON.stringify(this.snapshot.network))
-      this.emit({ type: "network", value: this.snapshot.network });
+    const network = this.snapshot.network;
+    if (
+      previous.network?.connected !== network?.connected ||
+      previous.network?.connectionType !== network?.connectionType ||
+      previous.network?.internet !== network?.internet
+    )
+      this.emit({ type: "network", value: network });
   }
   setColorScheme(scheme: ColorSchemeName | "unspecified"): void {
     const before = this.getColorScheme();

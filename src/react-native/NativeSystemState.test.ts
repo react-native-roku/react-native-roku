@@ -27,3 +27,39 @@ it("keeps native listeners and later changed fields live through callback failur
   system.publish({ colorScheme: "light" });
   expect(received).toHaveBeenCalledTimes(4);
 });
+
+it("publishes real network transitions from a mutable device facts producer", () => {
+  const facts = { connected: false, connectionType: "" };
+  const system = new NativeSystemState({ network: facts });
+  const before = system.getSnapshot().network;
+  const delivered = vi.fn();
+  system.subscribe(delivered);
+  facts.connected = true;
+  facts.connectionType = "WiFiConnection";
+  system.publish({ network: facts });
+  expect(before).toEqual({ connected: false, connectionType: "" });
+  expect(delivered).toHaveBeenCalledExactlyOnceWith({
+    type: "network",
+    value: { connected: true, connectionType: "WiFiConnection" },
+  });
+  facts.connected = false;
+  expect(system.getSnapshot().network?.connected).toBe(true);
+  expect(Object.isFrozen(system.getSnapshot().network)).toBe(true);
+});
+
+it("compares only published network fields when a producer includes circular metadata", () => {
+  const system = new NativeSystemState();
+  const delivered = vi.fn();
+  system.subscribe(delivered);
+  type FactsWithMetadata = { connected: boolean; internet: boolean; trace?: FactsWithMetadata };
+  const facts: FactsWithMetadata = { internet: true, connected: true };
+  facts.trace = facts;
+  system.publish({ appState: "active", network: facts });
+  system.publish({ network: { connected: true, internet: true } });
+  expect(delivered.mock.calls.map(([event]) => event)).toEqual([
+    { type: "appState", value: "active" },
+    { type: "network", value: { connected: true, internet: true } },
+  ]);
+  system.publish({ network: undefined });
+  expect(delivered).toHaveBeenLastCalledWith({ type: "network", value: undefined });
+});
