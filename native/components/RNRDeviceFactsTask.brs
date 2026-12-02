@@ -4,8 +4,11 @@ end sub
 
 sub runDeviceFacts()
     m.device = CreateObject("roDeviceInfo")
+    if m.device = invalid then return
     m.routeEpoch = 0
     port = CreateObject("roMessagePort")
+    if port = invalid then return
+    if not m.top.observeField("command", port) then return
     m.device.setMessagePort(port)
     m.device.enableCodecCapChangedEvent(true)
     m.device.enableAudioGuideChangedEvent(true)
@@ -20,7 +23,6 @@ sub runDeviceFacts()
     catch failure
         print "react-native-roku: no internet status events: "; failure.message
     end try
-    m.top.observeField("command", port)
     m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": m.device.isAudioGuideEnabled() } })
     command = m.top.command
     running = true
@@ -114,11 +116,22 @@ end sub
 ' Whether the device has a network link, which kind, and whether Roku last
 ' found the internet reachable. No addresses or network names cross.
 sub publishNetwork()
-    network = { connected: m.device.getLinkStatus() = true, "connectionType": m.device.getConnectionType() }
+    try
+        network = { connected: m.device.getLinkStatus() = true, "connectionType": m.device.getConnectionType() }
+    catch failure
+        if m.warnedNetwork <> true
+            m.warnedNetwork = true
+            print "react-native-roku: network link facts are unavailable"
+        end if
+        return
+    end try
     try
         network.internet = m.device.getInternetStatus() = true
     catch failure
-        print "react-native-roku: no internet check: "; failure.message
+        if m.warnedInternet <> true
+            m.warnedInternet = true
+            print "react-native-roku: internet reachability facts are unavailable"
+        end if
     end try
     m.top.event = FormatJson({ type: "system", snapshot: { network: network } })
 end sub
@@ -141,6 +154,7 @@ function probeDeviceFacts(request as object) as object
         audio[query.id] = m.device.canDecodeAudio(query.format)
     end for
     display = m.device.getDisplayProperties()
+    if type(display) <> "roAssociativeArray" then display = {}
     hdcp22 = false
     hdmi = CreateObject("roHdmiStatus")
     if hdmi <> invalid then hdcp22 = hdmi.isHdcpActive("2.2")

@@ -582,6 +582,26 @@ test("generated task wrappers refuse failed allocation and ignore events from re
   }
 });
 
+test("the device-facts Task checks startup resources and contains missing network facts", (t) => {
+  const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
+  assert.match(
+    source,
+    /m\.device = CreateObject\("roDeviceInfo"\)\s+if m\.device = invalid then return/,
+  );
+  assert.match(
+    source,
+    /port = CreateObject\("roMessagePort"\)\s+if port = invalid then return\s+if not m\.top\.observeField\("command", port\) then return\s+m\.device\.setMessagePort\(port\)/,
+  );
+  assert.match(
+    source,
+    /sub publishNetwork\(\)\s+try\s+network = [^\n]+getLinkStatus[^\n]+\s+catch failure\s+if m\.warnedNetwork <> true\s+m\.warnedNetwork = true[^]*?return\s+end try/,
+  );
+  assert.match(
+    source,
+    /display = m\.device\.getDisplayProperties\(\)\s+if type\(display\) <> "roAssociativeArray" then display = \{\}/,
+  );
+});
+
 test("the focus router keeps the table logic to lookups, setFocus and field writes, and sends every key on", (t) => {
   const files = generatedChannel(t);
   const router = files.get("components/RNRFocusRouter.brs");
