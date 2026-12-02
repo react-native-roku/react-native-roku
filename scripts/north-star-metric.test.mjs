@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { measureNorthStar, playerRokuLines } from "./north-star-metric.mjs";
@@ -154,5 +154,77 @@ test("separates host and TV evidence and requires every registered journey in on
   f.write("device/requests/REQ-fixture-1/plans/roku.config.json", "tampered");
   assert.deepEqual(measureNorthStar(input).device, { built: 1, ran: 1, passed: 1 });
   f.write("device/plan.json", "tampered");
+  assert.deepEqual(measureNorthStar(input).device, { built: 0, ran: 0, passed: 0 });
+});
+
+test("reads a sealed launch snapshot paired with its recomputed device receipt", (t) => {
+  const f = fixture(t);
+  const app = { id: "catalog-app", commit: "4".repeat(40), appDir: "." };
+  const rnr = "5".repeat(40);
+  const digest = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+  const request = "device/requests/REQ-fixture-2";
+  const config = f.json(request + "/lab-launch-snapshot/inputs/roku.config.json", {
+    entry: "App.tsx",
+  });
+  const plan = f.json(request + "/lab-launch-snapshot/inputs/journeys.json", { journeys: {} });
+  const zip = f.write(request + "/candidate.zip", "archive bytes");
+  const launch = {
+    id: "REQ-fixture-2",
+    type: "journey",
+    zip,
+    sha256: digest(zip),
+    names: ["open", "back"],
+    commits: { app: app.commit, rnr },
+    app: dirname(config),
+    appConfigSha256: digest(config),
+    journeysFile: plan,
+    journeysSha256: digest(plan),
+  };
+  const registration = f.json(request + "/registered.json", {
+    entries: [],
+    captures: [
+      {
+        id: launch.id,
+        type: "capture",
+        protocol: "lab-launch-snapshot",
+        zip,
+        sha256: launch.sha256,
+        commits: launch.commits,
+        plan,
+        planSha256: launch.journeysSha256,
+        precedingJourney: launch,
+      },
+    ],
+  });
+  f.write(request + "/registered.sha256", digest(registration) + "\n");
+  const report = f.json(request + "/lab-launch-snapshot/runs/test/lab/report.json", {
+    schema: "react-native-roku-lab-device/v1",
+    build: { zipSha256: launch.sha256 },
+    app: { path: dirname(config), journeysFile: plan },
+    startup: { launchToReadyMs: 900 },
+    journeys: launch.names.map((name) => ({
+      name,
+      status: "passed",
+      steps: { key: { n: 1 } },
+      detail: [{ status: "passed" }],
+    })),
+  });
+  const recomputed = f.json(request + "/recomputed-chunk-1.json", {
+    results: { [launch.id]: { verdict: "pass", deviceEvidence: report } },
+  });
+  const input = { apps: [app], host: [], devices: [join(f.directory, "device")] };
+  const metrics = measureNorthStar(input);
+  assert.deepEqual(metrics.device, { built: 1, ran: 1, passed: 1 });
+  assert.equal(metrics.apps[0].device[0].source, realpathSync(recomputed));
+  assert.equal(realpathSync(metrics.apps[0].device[0].receipt), realpathSync(report));
+  assert.deepEqual(measureNorthStar({ ...input, runtime: "6".repeat(8) }).device, {
+    built: 0,
+    ran: 0,
+    passed: 0,
+  });
+  f.write(request + "/lab-launch-snapshot/inputs/roku.config.json", "tampered");
+  assert.deepEqual(measureNorthStar(input).device, { built: 0, ran: 0, passed: 0 });
+  f.json(request + "/lab-launch-snapshot/inputs/roku.config.json", { entry: "App.tsx" });
+  f.write(request + "/registered.sha256", "0".repeat(64));
   assert.deepEqual(measureNorthStar(input).device, { built: 0, ran: 0, passed: 0 });
 });
