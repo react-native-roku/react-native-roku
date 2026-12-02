@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
 import { textRasterSpec } from "./textRasterGeometry";
 import type { TextRasterRequest, TextRasterSpec } from "./textRaster.types";
@@ -316,3 +317,49 @@ it.each(["left", "center", "right"] as const)(
     cache.dispose();
   },
 );
+
+const textureWarnings = developmentWarnings();
+
+it("downscales generated text and portable bitmaps inside 720p with one warning", async () => {
+  const measured = (text: string) => text.length * 32;
+  const draw = vi.fn(
+    async (_spec: readonly import("./textRaster.types").TextRasterSpec[], name: string) =>
+      "fixture:/" + name,
+  );
+  const write = vi.fn(async (name: string, _bytes: Uint8Array) => "fixture:/" + name);
+  const cache = new TextRasterCache(
+    { draw, mask: vi.fn(), write, delete: vi.fn(async () => {}), dispose: vi.fn() },
+    undefined,
+    { width: 1280, height: 720 },
+  );
+  try {
+    const text = "A wide catalogue heading".repeat(4);
+    const request = {
+      width: 1600,
+      height: 94,
+      style: { fontSize: 32 },
+      metrics: { lineHeight: 36, width: measured },
+      layout: { width: 1600, height: 94, text, lines: [text] },
+    };
+    const title = await cache.acquire(request);
+    const spec = draw.mock.calls[0][0][0];
+    expect(spec.width).toBeLessThanOrEqual(1280);
+    expect(spec.height).toBeLessThanOrEqual(720);
+    expect(title.image.width).toBeGreaterThan(1600);
+    const image = await cache.acquirePixels({
+      key: "poster-sized",
+      width: 1600,
+      height: 800,
+      pixels: () => new Uint8Array(1600 * 800 * 4),
+    });
+    const bytes = write.mock.calls[0][1];
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([1280, 640]);
+    expect(image.image).toMatchObject({ width: 1280, height: 640 });
+    expect(textureWarnings.count("C03_TEXTURE_BOUNDS")).toBe(1);
+    title.release();
+    image.release();
+  } finally {
+    cache.dispose();
+  }
+});

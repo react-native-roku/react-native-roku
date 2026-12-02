@@ -477,7 +477,11 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     throw error;
   }
   const releaseImageProbe = registerImageProbe(
-    createImageProbe(port, () => !lifetime.retired, options.viewport),
+    createImageProbe(
+      port,
+      () => !lifetime.retired,
+      options.graphics?.textureBounds ?? options.viewport,
+    ),
   );
   const syncActivity = () => {
     const active = systemAllowsInput(options);

@@ -1,3 +1,4 @@
+import { textureDecodeSize, warnTextureReduction } from "../../graphics/textureBounds";
 import type { LayoutRect } from "../../layout/flexLayout";
 import {
   affineBounds,
@@ -499,13 +500,15 @@ export function planFields(
     if (entry.props.layout?.limitImageDecode) {
       const viewport = options.viewport;
       const frame = solvedRect.width > 0 && solvedRect.height > 0 ? solvedRect : viewport;
-      const scale = Math.min(
-        1,
-        viewport.width / (frame.width || 1),
-        viewport.height / (frame.height || 1),
-      );
-      native.loadWidth = Math.max(1, Math.round(frame.width * scale));
-      native.loadHeight = Math.max(1, Math.round(frame.height * scale));
+      const bounds = options.graphics?.textureBounds ?? viewport;
+      const target = textureDecodeSize(frame, viewport, bounds);
+      if (
+        options.graphics?.textureBounds &&
+        (target.width < frame.width || target.height < frame.height)
+      )
+        warnTextureReduction(bounds);
+      native.loadWidth = target.width;
+      native.loadHeight = target.height;
     }
     const scrollTranslation = entry.props.layout?.scrollTranslation as
       readonly [number, number] | undefined;

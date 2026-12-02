@@ -290,14 +290,18 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
       `Image fit "${String(requestedFit)}" is not available; the image is drawn with "cover".`,
     );
   const fit = requestedFit in modes ? requestedFit : "cover";
+  const bounds = host.graphics?.textureBounds;
+  const compactUI =
+    !!bounds && (bounds.width < host.viewport.width || bounds.height < host.viewport.height);
   const limitDecode =
-    fit !== "none" &&
-    props.allowDownscaling !== false &&
-    (props.resizeMethod === "resize" ||
-      (props.enforceEarlyResizing === true &&
-        fit !== "fill" &&
-        props.resizeMethod !== "none" &&
-        props.resizeMethod !== "scale"));
+    compactUI ||
+    (fit !== "none" &&
+      props.allowDownscaling !== false &&
+      (props.resizeMethod === "resize" ||
+        (props.enforceEarlyResizing === true &&
+          fit !== "fill" &&
+          props.resizeMethod !== "none" &&
+          props.resizeMethod !== "scale")));
   const resourceKey = JSON.stringify([props.recyclingKey ?? "", source]);
   const live = useRef(false);
   useLayoutEffect(() => {
@@ -333,7 +337,8 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
             fields: generatedSceneFields({
               // The field planner fills in these bounds. Keep them before uri, which starts decoding.
               ...(limitDecode ? { loadWidth: 0, loadHeight: 0 } : {}),
-              loadDisplayMode: modes[fit as keyof typeof modes],
+              loadDisplayMode:
+                compactUI && fit === "none" ? "limitSize" : modes[fit as keyof typeof modes],
               loadingBitmapUri: placeholder,
               ...(tint != null && { blendColor: rokuColor(tint) }),
               shaderCompatible: rounded,

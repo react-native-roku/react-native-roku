@@ -260,6 +260,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           atCommit = false;
         }
         await options.onReady?.({
+          ...(textureBounds && { textureBounds }),
           device: device
             ? {
                 model: device.model,
