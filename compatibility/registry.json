@@ -531,6 +531,10 @@
     "react-native-svg-css-subset": {
       "tests": ["src/vector/svgCss.test.ts"],
       "scope": "SvgXml, SvgUri, SvgCss, SvgCssUri, LocalSvg and WithLocalSvg draw an empty view of the given size with one development warning each; an SVG document that arrives as text or a file at run time is not rasterized."
+    },
+    "watermelon-sqlite-unavailable": {
+      "tests": ["src/services/watermelonSQLite.test.ts"],
+      "scope": "The SQLite adapter reports a failed setup and returns read and write failures through WatermelonDB callbacks without an orphaned initialization rejection."
     }
   },
   "nativeLibrarySupport": {
@@ -13999,6 +14003,22 @@
           "props": ["height", "style", "width"],
           "openProps": true,
           "status": "partial"
+        }
+      }
+    },
+    "@nozbe/watermelondb/adapters/sqlite": {
+      "adapter": "react-native-roku/watermelon-sqlite",
+      "source": "src/services/watermelonSQLite.ts",
+      "version": "0.28.0",
+      "limitations": "Roku has no SQLite storage. Setup and operations return a storage-unavailable error.",
+      "contracts": ["watermelon-sqlite-unavailable"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": ["adapterType"],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
         }
       }
     }

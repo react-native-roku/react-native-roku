@@ -357,7 +357,11 @@
       "default": "./src/services/intlEnglish.ts"
     },
     "./build/frontend": "./build/frontend.mjs",
-    "./build/assets": "./build/assets.cjs"
+    "./build/assets": "./build/assets.cjs",
+    "./watermelon-sqlite": {
+      "types": "./dist/types/services/watermelonSQLite.d.ts",
+      "default": "./src/services/watermelonSQLite.ts"
+    }
   },
   "sideEffects": [
     "./src/services/intlEnglish.ts",
