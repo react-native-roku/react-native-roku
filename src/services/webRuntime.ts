@@ -17,6 +17,7 @@ export function abortReason(signal: { readonly reason?: unknown } | null | undef
 }
 
 type AbortListener = EventListenerOrEventListenerObject;
+type AbortRegistration = { once: boolean; release?: () => void };
 function reportAbortListenerFailure(): void {
   warnOnce(
     "abort-listener",
@@ -37,17 +38,34 @@ export class PortableAbortSignal {
   aborted = false;
   reason: unknown;
   onabort: ((event: Event) => void) | null = null;
-  private readonly listeners = new Map<AbortListener, boolean>();
+  private readonly listeners = new Map<AbortListener, AbortRegistration>();
   addEventListener(
     type: string,
     listener: AbortListener | null,
     options?: boolean | AddEventListenerOptions,
   ) {
-    if (type === "abort" && listener && !this.listeners.has(listener))
-      this.listeners.set(listener, typeof options === "object" && options?.once === true);
+    if (type !== "abort" || !listener || this.aborted || this.listeners.has(listener)) return;
+    const configuration = typeof options === "object" ? options : undefined;
+    const owner = configuration?.signal;
+    if (owner?.aborted || Object.is(owner, this)) return;
+    const registration: AbortRegistration = { once: configuration?.once === true };
+    this.listeners.set(listener, registration);
+    if (!owner) return;
+    const retire = () => this.removeEventListener("abort", listener);
+    registration.release = () => owner.removeEventListener("abort", retire);
+    try {
+      owner.addEventListener("abort", retire, { once: true });
+    } catch (error) {
+      retire();
+      throw error;
+    }
+    if (owner.aborted) retire();
   }
   removeEventListener(type: string, listener: AbortListener | null) {
-    if (type === "abort" && listener) this.listeners.delete(listener);
+    if (type !== "abort" || !listener) return;
+    const registration = this.listeners.get(listener);
+    this.listeners.delete(listener);
+    if (registration?.release) deliverAbortListener(registration.release);
   }
   throwIfAborted() {
     if (this.aborted) throw this.reason;
@@ -62,16 +80,16 @@ export class PortableAbortSignal {
       currentTarget: this,
     } as unknown as Event;
     deliverAbortListener(() => this.onabort?.(event));
-    for (const [listener, once] of [...this.listeners]) {
-      if (!this.listeners.has(listener)) continue;
-      if (once) this.listeners.delete(listener);
+    for (const [listener, registration] of [...this.listeners]) {
+      if (this.listeners.get(listener) !== registration) continue;
+      if (registration.once) this.removeEventListener("abort", listener);
       deliverAbortListener(() =>
         typeof listener === "function"
           ? listener.call(this as unknown as EventTarget, event)
           : listener.handleEvent(event),
       );
     }
-    this.listeners.clear();
+    for (const listener of this.listeners.keys()) this.removeEventListener("abort", listener);
   }
   static abort(reason?: unknown) {
     const signal = new PortableAbortSignal();

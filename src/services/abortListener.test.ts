@@ -41,3 +41,30 @@ it("uses the default listener options when null is supplied", () => {
     expect.objectContaining({ type: "abort", target: portable.signal }),
   );
 });
+
+it("retires an abort listener with its owner signal and releases surviving owner subscriptions", () => {
+  const source = new PortableAbortController();
+  const cancelled = new PortableAbortController();
+  const active = new AbortController();
+  const release = vi.spyOn(active.signal, "removeEventListener");
+  const calls: string[] = [];
+  const cancelledOwner = cancelled.signal as unknown as AbortSignal;
+  source.signal.addEventListener("abort", () => calls.push("cancelled"), {
+    signal: cancelledOwner,
+  });
+  cancelled.abort();
+  source.signal.addEventListener("abort", () => calls.push("already cancelled"), {
+    signal: cancelledOwner,
+  });
+  source.signal.addEventListener("abort", () => calls.push("self-owned"), {
+    signal: source.signal as unknown as AbortSignal,
+  });
+  source.signal.addEventListener("abort", () => calls.push("live"), {
+    signal: active.signal,
+  });
+  source.abort();
+  expect(calls).toEqual(["live"]);
+  expect(release).toHaveBeenCalledExactlyOnceWith("abort", expect.any(Function));
+  active.abort();
+  expect(calls).toEqual(["live"]);
+});
