@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## [0.86.0-rc.3.1] - 2026-12-02
+
+- Apply the channel build profile to SDK-loaded dependencies in custom Roku
+  projects so their startup needs no Node process global.
+- Preserve and recover native font failures on low-end devices. Bound decoded
+  artwork and generated textures to the physical UI and wait for visible
+  poster layout before submitting fitted images.
+
 ## [0.86.0-rc.3] - 2026-12-02
 
 - Recover text, decorative raster and mask failures with a bounded retry and a
