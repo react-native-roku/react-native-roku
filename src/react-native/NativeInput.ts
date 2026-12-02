@@ -11,7 +11,7 @@ export type NativeRemoteKey =
   | "rewind"
   | "fastForward"
   | "options";
-export type NativeFocusRequestOrigin = "imperative" | "directional";
+export type NativeFocusRequestOrigin = "imperative" | "directional" | "preferred";
 type NativeDirection = Extract<NativeRemoteKey, "up" | "down" | "left" | "right">;
 const directions: readonly NativeRemoteKey[] = ["up", "right", "down", "left"];
 const MAX_QUEUED_DIRECTIONS = 8;
@@ -124,7 +124,7 @@ export class NativeInput {
   private queuedSelect: object | null = null;
   /** Focus requests the renderer has not sent yet. */
   private directionHolds = 0;
-  private deferredDirectionalMoves = 0;
+  private preferredHolds = 0;
   private selectDown = false;
   private blockedSelect = false;
   private renderer: ((work: () => void) => void) | undefined;
@@ -208,7 +208,7 @@ export class NativeInput {
       (id === this.focused && this.requestedFocus === null && this.recovery === null)
     )
       return;
-    if (origin === "imperative") this.clearQueuedInput(keepQueued);
+    if (origin !== "directional") this.clearQueuedInput(keepQueued);
     this.echoes.clear();
     this.expired = null;
     this.clearFocusRequest();
@@ -779,18 +779,18 @@ export class NativeInput {
   }
   /**
    * Apply the same directional ordering before a request is sent as after it.
-   * A previous remote move must land before the next one. A speculative
-   * programmatic request only holds the remote when no usable control has focus.
+   * Both explicit focus changes and previous remote moves retain their ordering.
+   * A mounting preferred card only holds keys when no usable control has focus.
    */
   holdDirections(origin: NativeFocusRequestOrigin = "imperative"): () => void {
     this.directionHolds++;
-    if (origin === "directional") this.deferredDirectionalMoves++;
+    if (origin === "preferred") this.preferredHolds++;
     let held = true;
     return () => {
       if (!held) return;
       held = false;
       this.directionHolds--;
-      if (origin === "directional") this.deferredDirectionalMoves--;
+      if (origin === "preferred") this.preferredHolds--;
       // A held move that was never sent leaves focus where it is: resume from it.
       if (!this.retired) this.replayQueuedDirections();
       this.notifySettled();
@@ -801,7 +801,7 @@ export class NativeInput {
     // request when no usable control has focus to move from (a screen that has
     // just mounted and asked for its first focus): it is replayed once the
     // device reports the requested focus, instead of being dropped.
-    if (this.deferredDirectionalMoves > 0 || this.requestedFocus?.origin === "directional")
+    if (this.directionHolds > this.preferredHolds || this.requestedFocus?.origin === "directional")
       return true;
     if (!this.directionHolds && !this.requestedFocus) return false;
     const origin = this.navigationFocusID;

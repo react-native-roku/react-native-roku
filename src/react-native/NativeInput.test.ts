@@ -21,11 +21,11 @@ describe("observed native focus and activation", () => {
       return true;
     });
     try {
-      const release = input.holdDirections("imperative");
+      const release = input.holdDirections("preferred");
       input.dispatch({ key: "right", phase: "down" });
       input.dispatch({ key: "right", phase: "up" });
       expect(moves).toEqual([]);
-      input.requestFocus("initial", "imperative", undefined, input.queuedDirectionCount);
+      input.requestFocus("initial", "preferred", undefined, input.queuedDirectionCount);
       release();
       expect(moves).toEqual([]);
       input.observeFocus("initial", true);
