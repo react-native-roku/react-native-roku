@@ -107,6 +107,24 @@ test("the generated host links only what the application lacks", (t) => {
   assert.deepEqual(toolchain.linkToolchain(full, resolve(full, ".roku")), []);
 });
 
+test("a rebuilt host uses the application's newly installed SDK renderer", (t) => {
+  const root = bareApplication(t);
+  const host = resolve(root, ".roku");
+  const name = "@roku-sdk/solid";
+  assert.ok(toolchain.linkToolchain(root, host).includes(name));
+  const fromHost = resolve(host, "node_modules", name);
+  assert.equal(realpathSync(fromHost), realpathSync(own(name)));
+
+  // Adding an application-visible SDK after the initial build must retire the
+  // generated fallback. Two Solid modules hold two independent renderer hooks.
+  const installed = resolve(root, "node_modules", name);
+  mkdirSync(installed, { recursive: true });
+  writeFileSync(resolve(installed, "package.json"), JSON.stringify({ name }));
+  assert.ok(!toolchain.linkToolchain(root, host).includes(name));
+  assert.equal(existsSync(fromHost), false);
+  assert.equal(realpathSync(toolchain.toolchainDirectory(host, name)), realpathSync(installed));
+});
+
 test("preparing a project in an application without the SDK packages makes the SDK stage resolvable", async (t) => {
   const root = bareApplication(t);
   const result = await prepareRokuProject(root, { frontend: false });

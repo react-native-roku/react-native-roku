@@ -6,6 +6,7 @@
 const { createRequire } = require("node:module");
 const {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   realpathSync,
@@ -81,10 +82,15 @@ function linkToolchain(root, directory) {
     if (!source) continue;
     for (const entry of readdirSync(source)) {
       const name = `${scope}/${entry}`;
-      if (manifestFrom(applicationRequire, name)) continue;
+      const link = resolve(directory, "node_modules", scope, entry);
+      if (manifestFrom(applicationRequire, name)) {
+        // A previous build may have needed the fallback. Leaving it in front of
+        // an app-provided SDK can initialize one Solid renderer and call another.
+        if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) rmSync(link);
+        continue;
+      }
       const target = realpathSync(resolve(source, entry));
       if (!existsSync(resolve(target, "package.json"))) continue;
-      const link = resolve(directory, "node_modules", scope, entry);
       mkdirSync(dirname(link), { recursive: true });
       rmSync(link, { force: true, recursive: true });
       symlinkSync(target, link, "dir");
