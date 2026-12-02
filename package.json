@@ -425,6 +425,7 @@
     "test:parity": "node scripts/qualify-core-ui.mjs",
     "scan:libraries": "node scripts/library-scan.mjs",
     "north-star": "node scripts/north-star.mjs",
+    "north-star:metric": "node scripts/north-star-metric.mjs",
     "north-star:player": "node scripts/player-roku-metric.mjs",
     "prepack": "node scripts/release.mjs --prepack",
     "postpack": "node scripts/release.mjs --postpack"

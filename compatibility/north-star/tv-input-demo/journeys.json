@@ -1,0 +1,19 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "simple-button-open-back": {
+      "description": "Open the first example, focus its preferred button, then return to the first demo.",
+      "start": "(1) Simple button example",
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "Button 2 gets preferred focus"
+        },
+        {
+          "key": "Back",
+          "expect": "(1) Simple button example"
+        }
+      ]
+    }
+  }
+}
