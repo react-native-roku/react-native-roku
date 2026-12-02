@@ -51,7 +51,7 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     const pending = this.current;
     if (!pending || reply.id !== pending.id) return;
     this.current = undefined;
-    clearTimeout(pending.timer);
+    clearRequestDeadline(pending.timer);
     // Native error replies reject at once instead of waiting for the timeout.
     if (reply.version !== textRasterProtocol)
       pending.reject(
@@ -111,8 +111,8 @@ export class SdkTextRasterTransport implements TextRasterTransport {
               ),
             );
           } catch (error) {
-            clearTimeout(timer);
             if (this.current?.id === id) this.current = undefined;
+            clearRequestDeadline(timer);
             reject(error);
           }
         }),
@@ -258,6 +258,18 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     // Submission and observer detachment are separate owned mechanics. Retry
     // only a failed step; neither a failed step nor a late reply reopens input.
     if (failures.length) throw failures[0];
+  }
+}
+
+function clearRequestDeadline(timer: ReturnType<typeof setTimeout>): void {
+  try {
+    clearTimeout(timer);
+  } catch {
+    warnOnce(
+      "native-raster-timer-cleanup",
+      "C04_RASTER_TIMER_CLEANUP",
+      "Roku could not clear a retired raster deadline. The operation's result is still available.",
+    );
   }
 }
 

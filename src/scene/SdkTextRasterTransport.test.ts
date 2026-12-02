@@ -229,6 +229,53 @@ it("rejects a native error reply at once and runs the next request", async () =>
   port.dispose();
 });
 
+it("settles the actual native reply when deadline cleanup is refused", async () => {
+  vi.useFakeTimers();
+  const port = fixture();
+  const completed = port.mask(maskSpec(1, 1));
+  const clear = vi.spyOn(globalThis, "clearTimeout").mockImplementationOnce(() => {
+    throw Error("Cannot clear native timer");
+  });
+  try {
+    const first = await submitted();
+    expect(() =>
+      answer({ id: first.id, version: 3, format: "alpha8", pixels: base64([255]) }),
+    ).not.toThrow();
+    expect([...(await completed)]).toEqual([255]);
+    await vi.advanceTimersByTimeAsync(1);
+    const next = port.delete("tmp:/next.png");
+    const second = await submitted();
+    expect(second.id).not.toBe(first.id);
+    await vi.advanceTimersByTimeAsync(19_999);
+    answer({ id: second.id, version: 3 });
+    await next;
+    expect(warnings.count("C04_RASTER_TIMER_CLEANUP")).toBe(1);
+  } finally {
+    clear.mockRestore();
+    port.dispose();
+  }
+});
+
+it("preserves a refused submission when its deadline also cannot be cleared", async () => {
+  vi.useFakeTimers();
+  const port = fixture();
+  const submission = Error("Native request field refused");
+  boundary.faults.set("request", submission);
+  const clear = vi.spyOn(globalThis, "clearTimeout").mockImplementationOnce(() => {
+    throw Error("Cannot clear native timer");
+  });
+  try {
+    await expect(port.delete("tmp:/failed.png")).rejects.toBe(submission);
+    const next = port.delete("tmp:/next.png");
+    answer({ id: (await submitted()).id, version: 3 });
+    await next;
+    await vi.advanceTimersByTimeAsync(20_000);
+  } finally {
+    clear.mockRestore();
+    port.dispose();
+  }
+});
+
 it("rejects replies from native components built for another protocol version", async () => {
   const port = fixture();
   for (const version of [undefined, 2, 4]) {
