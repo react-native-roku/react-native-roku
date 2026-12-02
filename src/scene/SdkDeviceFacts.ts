@@ -54,6 +54,15 @@ function isSystemSnapshot(value: unknown): value is Partial<SystemSnapshot> {
   return network.internet === undefined || typeof network.internet === "boolean";
 }
 
+function observedMemoryLevel(level: unknown): string | undefined {
+  if (typeof level === "string") return level.trim() ? level : undefined;
+  if (typeof level !== "number" || typeof roku === "undefined") return;
+  const levels = roku.MemoryLevel;
+  if (level === levels?.NORMAL) return "normal";
+  if (level === levels?.LOW) return "low";
+  if (level === levels?.CRITICAL) return "critical";
+}
+
 /** Bounded raw DeviceInfo RPC. Codec policy lives in shared playback code. */
 export class SdkDeviceFacts {
   private sequence = 0;
@@ -96,8 +105,9 @@ export class SdkDeviceFacts {
       for (const listener of this.listeners.get("onAudioRouteChanged") ?? [])
         notifyObserver(listener, { audioRouteEpoch: routeEpoch });
     } else if (packet.type === "memory") {
-      if (typeof packet.level !== "string" || !packet.level.trim()) return warnInvalidPacket();
-      const level = packet.level === "low" ? "warning" : packet.level;
+      const observed = observedMemoryLevel(packet.level);
+      if (!observed) return warnInvalidPacket();
+      const level = observed === "low" ? "warning" : observed;
       notifyObserver(this.onMemory, level);
       for (const listener of this.listeners.get("onResourcePressure") ?? [])
         notifyObserver(listener, { level });

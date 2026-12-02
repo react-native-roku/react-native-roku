@@ -206,6 +206,27 @@ it("continues native observation delivery after subscriber throws and rejections
   }
 });
 
+it("maps numeric memory observations using the pinned firmware enum", () => {
+  vi.stubGlobal("roku", { MemoryLevel: { NORMAL: 12, LOW: 34, CRITICAL: 56 } });
+  const memory = vi.fn();
+  const pressure = vi.fn();
+  const facts = new SdkDeviceFacts({} as DomNode, () => {}, memory);
+  facts.addListener("onResourcePressure", pressure);
+  const event = bridge.fields.get("onEvent") as (value: string) => void;
+  try {
+    for (const level of [12, 34, 56, 99, 100]) event(JSON.stringify({ type: "memory", level }));
+    expect(memory.mock.calls).toEqual([["normal"], ["warning"], ["critical"]]);
+    expect(pressure.mock.calls).toEqual([
+      [{ level: "normal" }],
+      [{ level: "warning" }],
+      [{ level: "critical" }],
+    ]);
+    expect(warnings.count("C31_DEVICE_FACTS")).toBe(1);
+  } finally {
+    facts.dispose();
+  }
+});
+
 it("forwards only well-formed native system, memory and route observations", () => {
   const system = vi.fn(),
     memory = vi.fn(),
