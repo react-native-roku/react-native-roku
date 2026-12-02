@@ -94,16 +94,22 @@ test("separates host and TV evidence and requires every registered journey in on
   const plan = "{}";
   const planFile = f.write("device/plan.json", plan);
   const journeysSha256 = createHash("sha256").update(plan).digest("hex");
+  const config = f.write(
+    "device/requests/REQ-fixture-1/plans/roku.config.json",
+    '{"entry":"App.tsx"}',
+  );
+  const appConfigSha256 = createHash("sha256").update('{"entry":"App.tsx"}').digest("hex");
   const entries = apps.slice(0, 2).map((app, index) => ({
     id: app.id,
     type: "journey",
-    appSource: "/app/" + app.id,
+    ...(index === 0 ? { appSource: "/app/" + app.id } : { app: dirname(config), appConfigSha256 }),
     commits: { app: app.commit, rnr: frameworks[index] },
     sha256: String(index + 1).repeat(64),
     names: ["open", "back"],
     journeysSha256,
   }));
-  f.json("device/queue.json", { entries });
+  f.json("device/queue-verify.json", { entries: [entries[0]] });
+  f.json("device/requests/REQ-fixture-1/registered.json", { entries: [entries[1]] });
   const rows = entries.map((entry, index) => ({
     ...entry,
     role: "candidate",
@@ -112,6 +118,7 @@ test("separates host and TV evidence and requires every registered journey in on
     // The outer result can include restoration. The metric counts journey observations.
     ok: index === 1,
     journeysFile: planFile,
+    ...(index === 1 ? { appConfig: config } : {}),
     sample: {
       receipt: f.json("device/run-" + index + "/report.json", {
         schema: "react-native-roku-lab-device/v1",
@@ -144,6 +151,8 @@ test("separates host and TV evidence and requires every registered journey in on
     passed: 0,
   });
 
+  f.write("device/requests/REQ-fixture-1/plans/roku.config.json", "tampered");
+  assert.deepEqual(measureNorthStar(input).device, { built: 1, ran: 1, passed: 1 });
   f.write("device/plan.json", "tampered");
   assert.deepEqual(measureNorthStar(input).device, { built: 0, ran: 0, passed: 0 });
 });

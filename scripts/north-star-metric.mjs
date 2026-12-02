@@ -145,7 +145,8 @@ function* evidenceFiles(directory) {
       entry.isFile() &&
       (entry.name === "results.jsonl" ||
         entry.name === "report.json" ||
-        /^queue.*[.]json$/.test(entry.name))
+        entry.name === "registered.json" ||
+        /(?:^queue.*|[.]queue)[.]json$/.test(entry.name))
     )
       yield file;
   }
@@ -179,7 +180,7 @@ function deviceInput(sources) {
   for (const source of sources) {
     if (!existsSync(source)) continue;
     for (const file of statSync(source).isDirectory() ? evidenceFiles(source) : [source])
-      files.add(file);
+      files.add(realpathSync(file));
   }
   const journals = [];
   const queue = new Map();
@@ -220,10 +221,18 @@ function deviceEvidence(app, input, runtime, zipDigests) {
     )
       return [];
     const registration = input.queue.get(registrationKey(row));
+    if (!registration || !Array.isArray(registration.names) || !registration.names.length)
+      return [];
+    // Request registrations can point to a staged lab application rather than a live
+    // source checkout. The queue copies its config into the run and fences it by hash.
+    const config = row.appConfig;
     if (
-      !registration?.appSource ||
-      !Array.isArray(registration.names) ||
-      !registration.names.length
+      !registration.appSource &&
+      (!registration.app ||
+        !config ||
+        !shaPattern.test(row.appConfigSha256 ?? "") ||
+        !existsSync(config) ||
+        sha256(config) !== row.appConfigSha256)
     )
       return [];
     const direct = row.sample?.receipt ?? (row.runDir && join(row.runDir, "lab/report.json"));
