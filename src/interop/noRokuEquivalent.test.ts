@@ -261,7 +261,7 @@ describe("@shopify/react-native-skia", () => {
     expect(box?.fields).toMatchObject({ width: 30, height: 22 });
     expect(box?.parent?.fields.translation).toEqual([28, 30]);
     expect(box?.parent?.parent?.fields).toMatchObject({
-      rotation: Math.PI / 2,
+      rotation: -Math.PI / 2,
       scaleRotateCenter: [10, 15],
     });
     expect(nodes().find((node) => node.fields.color === "0xFF0000FF")?.fields).toMatchObject({
