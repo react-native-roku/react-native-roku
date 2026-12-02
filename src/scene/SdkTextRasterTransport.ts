@@ -1,3 +1,5 @@
+import { warnOnce } from "../host/degrade";
+import { nativeJsonRecord } from "./nativeJsonRecord";
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
 import type { TextRasterTransport } from "../graphics/TextRasterCache";
@@ -38,12 +40,14 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     timer: ReturnType<typeof setTimeout>;
   };
   private readonly listener = (value: unknown) => {
-    let reply: Reply;
-    try {
-      reply = JSON.parse(String(value)) as Reply;
-    } catch {
-      return;
-    }
+    const reply = nativeJsonRecord<Reply>(value, () =>
+      warnOnce(
+        "native-raster-invalid-reply",
+        "C04_RASTER_PROTOCOL",
+        "Ignored a malformed native text raster reply.",
+      ),
+    );
+    if (!reply) return;
     const pending = this.current;
     if (!pending || reply.id !== pending.id) return;
     this.current = undefined;

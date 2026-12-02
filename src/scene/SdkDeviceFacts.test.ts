@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import type { DomNode } from "@roku-sdk/interfaces";
 const bridge = vi.hoisted(() => ({
   fields: new Map<string, unknown>(),
@@ -143,4 +144,31 @@ it("rejects a native error reply at once and runs the next probe", async () => {
   // Neither probe waited for its timeout.
   expect(vi.getTimerCount()).toBe(0);
   facts.dispose();
+});
+
+const warnings = developmentWarnings();
+
+it("ignores malformed native packets without losing the live probe or observer", async () => {
+  vi.useFakeTimers();
+  const onSystem = vi.fn();
+  const facts = new SdkDeviceFacts({} as DomNode, onSystem, vi.fn());
+  const pending = facts.probe({ video: [], audio: [] });
+  const reply = bridge.fields.get("onReply") as (value: string) => void;
+  const event = bridge.fields.get("onEvent") as (value: string) => void;
+  await Promise.resolve();
+  try {
+    for (const packet of ["null", "[]", "123", "{"]) {
+      expect(() => reply(packet)).not.toThrow();
+      expect(() => event(packet)).not.toThrow();
+    }
+    expect(vi.getTimerCount()).toBe(1);
+    reply(JSON.stringify({ id: 1, facts: { live: true } }));
+    event(JSON.stringify({ type: "system", snapshot: { appState: "active" } }));
+    expect(await pending).toEqual({ live: true });
+    expect(onSystem).toHaveBeenCalledExactlyOnceWith({ appState: "active" });
+    expect(warnings.count("C31_DEVICE_FACTS")).toBe(1);
+  } finally {
+    facts.dispose();
+    await pending.catch(() => {});
+  }
 });

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import type { DomNode } from "@roku-sdk/interfaces";
 const boundary = vi.hoisted(() => ({
   fields: new Map<string, unknown>(),
@@ -312,4 +313,25 @@ it("asks the native side to draw unshadowed runs and accepts only its own tempor
     "C04_RASTER_PIXELS",
   );
   port.dispose();
+});
+
+const warnings = developmentWarnings();
+
+it("ignores malformed task replies while waiting for its current operation", async () => {
+  vi.useFakeTimers();
+  const port = fixture();
+  const pending = port.delete("tmp:/current.png");
+  const reply = boundary.fields.get("onReply") as (value: string) => void;
+  await Promise.resolve();
+  try {
+    for (const packet of ["null", "[]", "123", "{"]) expect(() => reply(packet)).not.toThrow();
+    expect(vi.getTimerCount()).toBe(1);
+    reply(JSON.stringify({ id: 1, version: 3 }));
+    await expect(pending).resolves.toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(warnings.count("C04_RASTER_PROTOCOL")).toBe(1);
+  } finally {
+    port.dispose();
+    await pending.catch(() => {});
+  }
 });

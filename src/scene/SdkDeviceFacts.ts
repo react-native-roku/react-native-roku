@@ -1,8 +1,17 @@
+import { warnOnce } from "../host/degrade";
+import { nativeJsonRecord } from "./nativeJsonRecord";
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
 import { RokuHostError } from "./sceneGraph.types";
 import { inSdkTransaction } from "./SdkTransaction";
 import type { SystemSnapshot } from "../react-native/NativeSystemState";
+
+const warnInvalidPacket = () =>
+  warnOnce(
+    "device-facts-invalid-packet",
+    "C31_DEVICE_FACTS",
+    "Ignored a malformed native device facts packet.",
+  );
 
 /** Bounded raw DeviceInfo RPC. Codec policy lives in shared playback code. */
 export class SdkDeviceFacts {
@@ -20,12 +29,11 @@ export class SdkDeviceFacts {
     Set<(event: Readonly<Record<string, unknown>>) => void>
   >();
   private readonly reply = (value: unknown) => {
-    let packet: { id?: number; facts?: unknown; error?: string };
-    try {
-      packet = JSON.parse(String(value));
-    } catch {
-      return;
-    }
+    const packet = nativeJsonRecord<{ id?: number; facts?: unknown; error?: string }>(
+      value,
+      warnInvalidPacket,
+    );
+    if (!packet) return;
     if (!this.current || packet.id !== this.current.id) return;
     const pending = this.current;
     this.current = undefined;
@@ -35,17 +43,13 @@ export class SdkDeviceFacts {
   };
   private readonly event = (value: unknown) => {
     if (this.disposed) return;
-    let packet: {
+    const packet = nativeJsonRecord<{
       type?: string;
       snapshot?: Partial<SystemSnapshot>;
       routeEpoch?: number;
       level?: string;
-    };
-    try {
-      packet = JSON.parse(String(value));
-    } catch {
-      return;
-    }
+    }>(value, warnInvalidPacket);
+    if (!packet) return;
     if (packet.type === "system" && packet.snapshot) this.onSystem(packet.snapshot);
     else if (packet.type === "capabilities")
       for (const listener of this.listeners.get("onAudioRouteChanged") ?? [])
