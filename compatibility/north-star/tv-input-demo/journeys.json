@@ -1,17 +1,21 @@
 {
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
-    "simple-button-open-back": {
-      "description": "Open the first example, focus its preferred button, then return to the first demo.",
-      "start": "(1) Simple button example",
+    "about-open-dismiss": {
+      "description": "Open the About dialog, move to its Dismiss button and return focus to About.",
+      "start": "About",
       "steps": [
         {
           "key": "Select",
-          "expect": "Button 2 gets preferred focus"
+          "expect": "Show TV events"
         },
         {
-          "key": "Back",
-          "expect": "(1) Simple button example"
+          "key": "Down",
+          "expect": "Dismiss"
+        },
+        {
+          "key": "Select",
+          "expect": "About"
         }
       ]
     }
