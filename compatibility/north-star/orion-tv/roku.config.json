@@ -4,7 +4,9 @@
   "entry": "expo-router/entry",
   "rendererReact": true,
   "fonts": {
+    "defaultFamily": "Inter",
     "assets": {
+      "Inter": "@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
       "SpaceMono": "./assets/fonts/SpaceMono-Regular.ttf"
     }
   },
