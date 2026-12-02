@@ -349,3 +349,72 @@ it("moves one control per press while a commit waits for text rasters", async ()
     input.dispose();
   }
 });
+
+it("keeps the visible tab bar navigable while an incoming preferred card waits for a raster", async () => {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  let releaseRaster: (() => void) | undefined;
+  const root = createNativeRoot(scene, {
+    input,
+    viewport: { width: 1920, height: 1080 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
+    textRaster: {
+      acquire: () =>
+        new Promise((resolve) => {
+          releaseRaster = () =>
+            resolve({
+              image: { uri: "fixture:/library-title", width: 120, height: 20, inset: 0 },
+              release() {},
+            });
+        }),
+      dispose() {},
+    },
+  });
+  const screen = (loadingCard: boolean) =>
+    createElement(
+      View,
+      { style: { width: 1920, height: 1080 } },
+      tile("home", 0, 992),
+      tile("live-tv", 480, 992),
+      loadingCard &&
+        createElement(
+          Pressable,
+          {
+            key: "library",
+            nativeID: "library",
+            hasTVPreferredFocus: true,
+            style: { position: "absolute", left: 0, top: 100, width: 120, height: 40 },
+          },
+          createElement(Text, { style: { width: 120, height: 20, letterSpacing: 1 } }, "Library"),
+        ),
+    );
+  const requests = () =>
+    scene.operations
+      .filter((op) => op.field === "gainFocus")
+      .map((op) => scene.nodes.get(op.node)?.fields.id);
+  try {
+    root.render(screen(false));
+    await root.whenCommitted();
+    input.observeFocus("home", true);
+    scene.operations.length = 0;
+    input.dispatch({ key: "right", phase: "down" });
+    input.dispatch({ key: "right", phase: "up" });
+    expect(requests()).toEqual(["live-tv"]);
+    input.observeFocus("live-tv", true);
+    root.render(screen(true));
+    for (let i = 0; !releaseRaster && i < 20; i++) await new Promise((done) => setTimeout(done, 1));
+    expect(releaseRaster).toBeDefined();
+    input.dispatch({ key: "left", phase: "down" });
+    input.dispatch({ key: "left", phase: "up" });
+    expect(requests()).toEqual(["live-tv", "home"]);
+    input.observeFocus("home", true);
+    releaseRaster?.();
+    await root.whenCommitted();
+    // The older, speculative programmatic request cannot reclaim the user's destination.
+    expect(requests()).toEqual(["live-tv", "home"]);
+  } finally {
+    releaseRaster?.();
+    root.unmount();
+    input.dispose();
+  }
+});

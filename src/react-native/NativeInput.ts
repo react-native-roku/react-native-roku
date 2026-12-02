@@ -122,8 +122,9 @@ export class NativeInput {
     directions: { key: NativeDirection; repeat: boolean }[];
   } | null = null;
   private queuedSelect: object | null = null;
-  /** Directional moves waiting for the renderer to send them (see holdDirections). */
+  /** Focus requests the renderer has not sent yet. */
   private directionHolds = 0;
+  private deferredDirectionalMoves = 0;
   private selectDown = false;
   private blockedSelect = false;
   private renderer: ((work: () => void) => void) | undefined;
@@ -777,38 +778,37 @@ export class NativeInput {
     });
   }
   /**
-   * Hold directions behind a directional move the renderer has not sent yet
-   * (it waits for the commit in progress, such as text rasters). Until the
-   * returned release runs, directions queue exactly as behind a sent request,
-   * so each press moves on from the card the previous press reaches instead of
-   * resolving again from the card that still has native focus.
+   * Apply the same directional ordering before a request is sent as after it.
+   * A previous remote move must land before the next one. A speculative
+   * programmatic request only holds the remote when no usable control has focus.
    */
-  holdDirections(): () => void {
+  holdDirections(origin: NativeFocusRequestOrigin = "imperative"): () => void {
     this.directionHolds++;
+    if (origin === "directional") this.deferredDirectionalMoves++;
     let held = true;
     return () => {
       if (!held) return;
       held = false;
       this.directionHolds--;
+      if (origin === "directional") this.deferredDirectionalMoves--;
       // A held move that was never sent leaves focus where it is: resume from it.
-      if (this.directionHolds === 0 && this.requestedFocus === null && !this.retired)
-        this.replayQueuedDirections();
+      if (!this.retired) this.replayQueuedDirections();
       this.notifySettled();
     };
   }
-  private navigate(key: NativeDirection, repeat: boolean): boolean {
+  private directionMustWait(): boolean {
     // A direction waits for a pending directional move, and for any pending
     // request when no usable control has focus to move from (a screen that has
     // just mounted and asked for its first focus): it is replayed once the
     // device reports the requested focus, instead of being dropped.
+    if (this.deferredDirectionalMoves > 0 || this.requestedFocus?.origin === "directional")
+      return true;
+    if (!this.directionHolds && !this.requestedFocus) return false;
     const origin = this.navigationFocusID;
-    const waits =
-      this.directionHolds > 0 ||
-      (this.requestedFocus !== null &&
-        (this.requestedFocus.origin === "directional" ||
-          origin === null ||
-          !this.isTargetEnabled(origin)));
-    if (!waits) return this.navigation?.(key) ?? false;
+    return origin === null || !this.isTargetEnabled(origin);
+  }
+  private navigate(key: NativeDirection, repeat: boolean): boolean {
+    if (!this.directionMustWait()) return this.navigation?.(key) ?? false;
     if (
       this.queuedDirections.filter((entry) => entry.key !== "select").length <
         MAX_QUEUED_DIRECTIONS &&
@@ -827,7 +827,7 @@ export class NativeInput {
       this.active &&
       !this.retired &&
       this.requestedFocus === null &&
-      this.directionHolds === 0
+      !this.directionMustWait()
     ) {
       const next = this.queuedDirections.shift();
       if (!next) return;

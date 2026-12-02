@@ -12,6 +12,28 @@ function target() {
   };
 }
 describe("observed native focus and activation", () => {
+  it("keeps keys in order while the first programmatic focus waits for placement", () => {
+    const input = new NativeInput();
+    const moves: string[] = [];
+    input.register("initial", target());
+    input.bindNavigation((key) => {
+      moves.push(key);
+      return true;
+    });
+    try {
+      const release = input.holdDirections("imperative");
+      input.dispatch({ key: "right", phase: "down" });
+      input.dispatch({ key: "right", phase: "up" });
+      expect(moves).toEqual([]);
+      input.requestFocus("initial", "imperative", undefined, input.queuedDirectionCount);
+      release();
+      expect(moves).toEqual([]);
+      input.observeFocus("initial", true);
+      expect(moves).toEqual(["right"]);
+    } finally {
+      input.dispose();
+    }
+  });
   it("keeps queued directions through an SDK timer that fires before the observation deadline", async () => {
     vi.useFakeTimers();
     const realSchedule = globalThis.setTimeout;

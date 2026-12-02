@@ -603,7 +603,7 @@ export function createFocusRequests(context: FocusContext) {
       // Layout effects can still see the previous native eligibility. Recheck
       // after attachment, modal dismissal and asynchronous text preparation.
       // Directions pressed meanwhile wait for the request too, as for a sent one.
-      releaseDirections = options.input?.holdDirections();
+      releaseDirections = options.input?.holdDirections(origin);
       queuedBefore = options.input?.queuedDirectionCount ?? 0;
       deferred.add(submit);
       void context.whenCommitted().then(
