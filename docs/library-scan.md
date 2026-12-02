@@ -25,7 +25,7 @@ pnpm scan:libraries --bundler=metro --top=30      # the 30 most downloaded, thro
 pnpm scan:libraries --label=after --compare=compatibility/library-scan/results.json
 ```
 
-Useful options: `--resume` (continue an interrupted run of the same archive),
+Useful options: `--resume` (reuse finished rows from the same archive and scan mode),
 `--max-minutes=N` (stop starting libraries after N minutes), `--min-free-gib=N`
 (stop when the disk is nearly full; also `RNR_SCAN_MIN_FREE_GIB`), `--keep` (keep
 scratch consumers), `--no-render` (build only), `--no-dev-warnings`, `--top=N` (the N most downloaded),
@@ -33,11 +33,23 @@ scratch consumers), `--no-render` (build only), `--no-dev-warnings`, `--top=N` (
 Run `node scripts/library-scan.mjs --help` for all of them. A full scan takes about 25 minutes
 and needs the network for the installs; use `heavy` on a shared machine. It writes a package store of
 about 1 GiB under `.local/library-scan`, which it deletes when a full scan finishes, and each scratch
-consumer is deleted as soon as its result is recorded. The render step adds about 1 s per library to
+consumer is deleted after measuring it. The render step adds about 1 s per library to
 a scan (two builds and two runs of a small app, no install). A Metro run installs the Metro tool
 cohort once (its own store, `store-metro`, deleted at the end like the other) and builds more slowly:
 plan on about 20 minutes and 1.5 GiB for 30 libraries. `--resume`, `--max-minutes`, `--min-free-gib`
 and `--archive` apply to both kinds of run; their records are kept apart.
+
+`--work=DIR` sets the location for scan records, archives and the default store. The base app and
+each library consumer run in a fresh physical directory under the system temporary directory so
+resolution cannot climb into a checkout surrounding `--work`. If the configured temporary
+directory sits under a project, the scan tries `/tmp` on Unix and fails before installing if no
+isolated location is available. The store and consumers share hardlinks on the same filesystem.
+The scan copies packages across filesystems.
+
+With `--keep` or `--keep-store`, the scan prints a link under `WORK/scratch/` to the retained
+consumers or base install. Each run has its own directory. Remove its physical directory and link
+when done. `--resume` uses the isolated records keyed by archive SHA-256, bundler and render mode.
+Records written by the previous layout stay on disk and are outside that lookup.
 
 Several scans can share one package store: `--store=DIR` (or `RNR_SCAN_STORE`) points at it. A shared
 store is never pruned or deleted by the scan, so it keeps growing; delete it yourself when the work is

@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -38,6 +51,138 @@ const fixture = (files) => {
   }
   return root;
 };
+
+test("scan consumers never resolve packages from the checkout enclosing the work directory", (t) => {
+  const library = "fixture-library";
+  const root = fixture({
+    "node_modules/scan-ambient-fixture/index.js": "module.exports = true;",
+    "checkout/compatibility/library-scan/libraries.json": JSON.stringify({
+      source: {},
+      libraries: [{ name: library, tv: 0, packages: [], imports: "" }],
+    }),
+    "package/package.json": '{"name":"react-native-roku","version":"1.0.0"}',
+    "package/compatibility/registry.json": JSON.stringify({ modules: { [library]: {} } }),
+    "package/examples/hello-roku/package.template.json":
+      '{"dependencies":{"react":"1.0.0","@expo-google-fonts/inter":"1.0.0"},"devDependencies":{"esbuild":"1.0.0"}}',
+    "package/build/index.mjs": "export const adapterModules = {};",
+    "package/build/project.mjs": `
+      import { createRequire } from "node:module";
+      import { resolve } from "node:path";
+      export async function prepareRokuProject(root) {
+        try {
+          createRequire(resolve(root, "package.json")).resolve("scan-ambient-fixture");
+        } catch (error) {
+          if (error.code === "MODULE_NOT_FOUND") return { generated: root };
+          throw error;
+        }
+        throw Error("resolved the package from the enclosing checkout");
+      }`,
+    "bin/pnpm": `#!/usr/bin/env node
+      const fs = require("node:fs");
+      const { createRequire } = require("node:module");
+      const { resolve } = require("node:path");
+      if (process.argv[2] !== "install") process.exit(2);
+      const requireFromConsumer = createRequire(resolve("package.json"));
+      try {
+        requireFromConsumer.resolve("scan-ambient-fixture");
+        throw Error("resolved the package from the enclosing checkout");
+      } catch (error) {
+        if (error.code !== "MODULE_NOT_FOUND") throw error;
+      }
+      fs.cpSync(process.env.SCAN_FIXTURE_RUNTIME, "node_modules/react-native-roku", { recursive: true });
+      fs.appendFileSync(process.env.SCAN_FIXTURE_INSTALLS, process.cwd() + "\\n");`,
+  });
+  const checkout = join(root, "checkout");
+  const work = join(checkout, ".local/library-scan");
+  const archive = join(root, "fixture.tgz");
+  const installs = join(root, "installs.log");
+  const env = {
+    ...process.env,
+    PATH: join(root, "bin") + ":" + process.env.PATH,
+    TMPDIR: join(checkout, "tmp"),
+    SCAN_FIXTURE_RUNTIME: join(root, "package"),
+    SCAN_FIXTURE_INSTALLS: installs,
+  };
+  t.after(() => {
+    if (existsSync(installs)) {
+      for (const consumer of readFileSync(installs, "utf8").trim().split("\n")) {
+        const scratch = dirname(consumer.endsWith("/keeper") ? consumer : dirname(consumer));
+        if (scratch.split("/").at(-1).startsWith("rnr-library-scan-"))
+          rmSync(scratch, { recursive: true, force: true });
+      }
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+  mkdirSync(env.TMPDIR);
+  chmodSync(join(root, "bin/pnpm"), 0o755);
+  mkdirSync(join(checkout, "scripts"));
+  for (const script of [
+    "library-scan.mjs",
+    "library-scan-build.mjs",
+    "libraryScan.mjs",
+    "hostRender.mjs",
+    "renderProcess.mjs",
+  ])
+    copyFileSync(new URL(script, import.meta.url), join(checkout, "scripts", script));
+  symlinkSync(
+    fileURLToPath(new URL("../node_modules/typescript", import.meta.url)),
+    join(root, "node_modules/typescript"),
+    "junction",
+  );
+  const tar = spawnSync("tar", ["-czf", archive, "-C", root, "package"]);
+  assert.equal(tar.status, 0, tar.stderr.toString());
+
+  // Old records came from consumers whose lookup could climb out of the work directory.
+  const hash = createHash("sha256").update(readFileSync(archive)).digest("hex");
+  const oldRecords = join(work, "records", `${hash.slice(0, 12)}-1.0.0-norender-nodev`);
+  const oldRow = join(oldRecords, library + ".json");
+  mkdirSync(oldRecords, { recursive: true });
+  writeFileSync(oldRow, JSON.stringify({ name: library, class: "fails-other", weight: 1 }));
+
+  function scan(directory, ...flags) {
+    const run = spawnSync(
+      process.execPath,
+      [
+        join(checkout, "scripts/library-scan.mjs"),
+        `--archive=${archive}`,
+        `--only=${library}`,
+        `--store=${join(root, "store")}`,
+        "--no-render",
+        "--min-free-gib=0",
+        ...flags,
+      ],
+      { cwd: checkout, env, encoding: "utf8" },
+    );
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    const result = JSON.parse(readFileSync(join(directory, "only/results.json"), "utf8"));
+    assert.equal(result.results[0].class, "builds-adapted", run.stdout);
+  }
+
+  const explicit = join(checkout, "explicit-work");
+  scan(explicit, `--work=${explicit}`, "--keep");
+  const retained = realpathSync(
+    join(explicit, "scratch", readdirSync(join(explicit, "scratch"))[0]),
+  );
+  assert.ok(existsSync(join(retained, "consumers", library, "scan-build.json")));
+  assert.ok(!existsSync(join(retained, "keeper")));
+
+  scan(work, "--resume", "--keep", "--keep-store");
+  const firstInstalls = readFileSync(installs, "utf8");
+  const [keeper, consumer] = firstInstalls.trim().split("\n").slice(2);
+  assert.equal(dirname(keeper), dirname(dirname(consumer)));
+  assert.ok(!keeper.startsWith(realpathSync(root) + "/"), keeper);
+  assert.equal(
+    realpathSync(join(work, "scratch", readdirSync(join(work, "scratch"))[0])),
+    dirname(keeper),
+  );
+  assert.ok(existsSync(join(keeper, "node_modules/react-native-roku/package.json")));
+  assert.ok(existsSync(join(consumer, "scan-build.json")));
+  assert.equal(JSON.parse(readFileSync(oldRow, "utf8")).class, "fails-other");
+
+  scan(work, "--resume");
+  assert.equal(readFileSync(installs, "utf8"), firstInstalls);
+  assert.ok(existsSync(join(consumer, "scan-build.json")));
+});
 
 test("a top-level getEnforcing or requireNativeComponent call is an import-time call", () => {
   const calls = importTimeNativeCalls(
