@@ -25,7 +25,7 @@ export class EventEmitter {
         if (!active) return;
         active = false;
         entries.delete(listener);
-        if (!entries.size) this.listeners.delete(name);
+        if (!entries.size && this.listeners.get(name) === entries) this.listeners.delete(name);
       },
     };
   }
@@ -47,7 +47,14 @@ export class NativeEventEmitter {
       addListener?(name: string): void;
       removeListeners?(count: number): void;
     } | null,
-  ) {}
+  ) {
+    if (arguments.length && native == null)
+      degraded(
+        "C03_NATIVE_MODULE",
+        "NativeEventEmitter has no native module on Roku; it receives JavaScript events only.",
+        "C03_NATIVE_MODULE:NativeEventEmitter",
+      );
+  }
   addListener(name: string, listener: Listener) {
     this.native?.addListener?.(name);
     const subscription = DeviceEventEmitter.addListener(name, listener);
