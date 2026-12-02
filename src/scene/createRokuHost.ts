@@ -1,5 +1,6 @@
 declare const __RNR_PERF_TRACE__: boolean;
 import { KeyHandler } from "@roku-sdk/components";
+import { classicKeyHandlerFields } from "./classicKeyHandler";
 import {
   createElement,
   createEffect,
@@ -325,8 +326,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   return KeyHandler({
     // The Scene initially focuses the anchor above this handler. Spatial navigators
     // can keep selection entirely in JS, so no descendant takes focus for them.
-    gainFocus: true,
-    handleAllKeys: true,
+    ...classicKeyHandlerFields,
     children: wrapper as unknown as JSX.Element,
     onKeyEvent: (event) => onKeyEvent({ key: event.key, press: event.press }),
   });

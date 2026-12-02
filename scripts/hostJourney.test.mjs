@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { journeyTiming, sendTimedKey } from "./journeyTiming.mjs";
 import { hostStorage } from "./hostStorage.mjs";
 import { buildRenderHarness, renderApplication } from "./hostRender.mjs";
 
@@ -52,36 +53,67 @@ test("the recording host resolves packaged inline fonts and replays the same nam
         guarded: { start: "Unrelated", steps: [{ key: "Select", expect: "Play" }] },
       },
     };
-    await buildRenderHarness(consumer, harness, {
-      config: {
-        hostStorage: {
-          schema: "react-native-roku-host-storage/v1",
-          entries: [{ section: "preferences", key: "profile", value: "cached" }],
+    for (const deviceTiming of [undefined, journeyTiming()]) {
+      await buildRenderHarness(consumer, harness, {
+        config: {
+          hostStorage: {
+            schema: "react-native-roku-host-storage/v1",
+            entries: [{ section: "preferences", key: "profile", value: "cached" }],
+          },
+          deviceTiming,
+          journeyNames: ["open", "guarded"],
+          viewport: { width: 1920, height: 1080 },
+          fonts: { defaultFamily: "Inter" },
+          labFocus: "native",
         },
-        journeyNames: ["open", "guarded"],
-        viewport: { width: 1920, height: 1080 },
-        fonts: { defaultFamily: "Inter" },
-        labFocus: "native",
-      },
-      journeys,
-    });
-    const result = renderApplication(consumer, { application, harness }, [consumer]);
-    assert.equal(result.status, "ok", JSON.stringify(result));
-    assert.deepEqual(
-      result.journeys.map((j) => j.status),
-      ["passed", "failed"],
-    );
-    assert.deepEqual(
-      result.journeys[0].steps.map((s) => [s.before, s.observed]),
-      [
-        ["Poster", "Play"],
-        ["Play", "Poster"],
-      ],
-    );
-    assert.deepEqual(result.journeys[1].steps, []);
+        journeys,
+      });
+      const result = renderApplication(consumer, { application, harness }, [consumer]);
+      assert.equal(result.status, "ok", JSON.stringify(result));
+      assert.deepEqual(
+        result.journeys.map((j) => j.status),
+        ["passed", "failed"],
+      );
+      assert.deepEqual(
+        result.journeys[0].steps.map((s) => [s.before, s.observed]),
+        [
+          ["Poster", "Play"],
+          ["Play", "Poster"],
+        ],
+      );
+      assert.deepEqual(result.journeys[1].steps, []);
+    }
   } finally {
     rmSync(consumer, { recursive: true, force: true });
   }
+});
+
+test("a timed tap has no repeats and a held remote key follows its physical cadence", async () => {
+  async function phases(keyHoldMs) {
+    let ms = 0;
+    const seen = [];
+    await sendTimedKey(
+      (press) => seen.push([ms, press]),
+      journeyTiming({ keyHoldMs, firstRepeatMs: 400, repeatMs: 90 }),
+      async (delay) => {
+        ms += delay;
+      },
+      () => ms,
+    );
+    return seen;
+  }
+  assert.deepEqual(await phases(50), [
+    [0, true],
+    [50, false],
+  ]);
+  assert.deepEqual(await phases(580), [
+    [0, true],
+    [400, true],
+    [490, true],
+    [580, false],
+  ]);
+  assert.throws(() => journeyTiming({ repeatMs: 0 }), /repeatMs/);
+  assert.throws(() => journeyTiming({ unknownMs: 30 }), /Unknown device timing/);
 });
 
 test("cached storage is fresh at each mount and does not share mutations or accept duplicate keys", () => {

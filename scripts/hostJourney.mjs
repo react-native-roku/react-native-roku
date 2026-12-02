@@ -1,5 +1,7 @@
 // Injected only into the north-star harness. A scan of an older runtime keeps
 // using its own RecordingSceneGraph without depending on the focus model.
+import { classicKeyHandlerFields } from "../src/scene/classicKeyHandler.ts";
+import { sendTimedKey } from "./journeyTiming.mjs";
 import { hostResponses } from "./hostResponses.mjs";
 import { hostStorage } from "./hostStorage.mjs";
 import { RoutedSceneGraph } from "../src/testing/FocusRouterModel.ts";
@@ -42,11 +44,35 @@ export function createNorthStarScenario(config, document) {
       },
       routeOf(event),
     );
-  const scene = new RoutedSceneGraph(dispatch);
+  const timing = config.deviceTiming;
+  const timers = new Set();
+  const later = (work, ms) => {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      work();
+    }, ms);
+    timers.add(timer);
+  };
+  const transport = timing
+    ? {
+        classicHandler: config.focusEngine !== true,
+        render: (work) => later(work, timing.renderLatencyMs),
+        observeFocus: (work) => later(work, timing.focusSettleMs),
+      }
+    : undefined;
+  const scene = new RoutedSceneGraph(
+    timing ? (event) => later(() => dispatch(event), timing.renderLatencyMs) : dispatch,
+    transport,
+  );
   if (config.focusEngine !== true) scene.publishFocusTable = undefined;
   // The key handler starts in the native focus chain, including for a JS-only
   // navigator that never gives SceneGraph focus to a child.
-  scene.router.focusLost();
+  if (timing && config.focusEngine !== true) {
+    transport.render(() => {
+      if (!scene.router.physical)
+        scene.router.onRouter = classicKeyHandlerFields.gainFocus === true;
+    });
+  } else scene.router.focusLost();
   const resources = new FontResources(scene, {}, { ...config.fonts, assets: fontAssets });
   const driver = {
     now: Date.now,
@@ -59,6 +85,19 @@ export function createNorthStarScenario(config, document) {
     },
     async key(name) {
       const key = deviceKeys[name];
+      if (timing) {
+        await sendTimedKey(
+          (press) => {
+            scene.router.press(key, press);
+            scene.router.flush();
+          },
+          timing,
+          sleep,
+        );
+        // Let the last key-up traverse the bridge before the next journey step.
+        await sleep(timing.renderLatencyMs);
+        return;
+      }
       for (const press of [true, false]) {
         scene.router.press(key, press);
         scene.router.flush();
@@ -94,7 +133,11 @@ export function createNorthStarScenario(config, document) {
       validateJourneys(document);
       const deadline = Date.now() + 2500;
       while (!(await driver.focus()) && Date.now() < deadline) await sleep(25);
-      return runJourneys(document, planJourneys(document, config.journeyNames), driver);
+      try {
+        return await runJourneys(document, planJourneys(document, config.journeyNames), driver);
+      } finally {
+        for (const timer of timers) clearTimeout(timer);
+      }
     },
   };
 }

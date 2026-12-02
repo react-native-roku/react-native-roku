@@ -1,6 +1,14 @@
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { RecordingSceneGraph, type RecordedSceneNode } from "./RecordingSceneGraph";
 
+/** A host journey can delay native focus writes and the observations crossing
+ * back to JS. Unit tests use synchronous writes and explicitly flush reports. */
+export interface JourneyFocusTransport {
+  render?(work: () => void): void;
+  observeFocus?(work: () => void): void;
+  readonly classicHandler?: boolean;
+}
+
 interface Write {
   readonly node: string;
   readonly fields: Readonly<Record<string, SceneValue>>;
@@ -57,6 +65,7 @@ export class FocusRouterModel {
   constructor(
     private readonly scene: RecordingSceneGraph,
     private readonly keyEvent: (event: Record<string, unknown>) => void,
+    private readonly transport?: JourneyFocusTransport,
   ) {}
 
   private find(id: string): RecordedSceneNode | undefined {
@@ -121,7 +130,7 @@ export class FocusRouterModel {
 
   /** retakeFocus: focus is taken only when it is outside the router and no dialog has it. */
   private retake(): void {
-    if (this.physical || this.onRouter || this.dialog) return;
+    if (this.transport?.classicHandler || this.physical || this.onRouter || this.dialog) return;
     this.onRouter = true;
   }
 
@@ -182,7 +191,9 @@ export class FocusRouterModel {
   }
 
   private report(node: RecordedSceneNode, value: string): void {
-    this.outbox.push(() => this.scene.emit(node, "focusedChild", value));
+    const notify = () => this.scene.emit(node, "focusedChild", value);
+    if (this.transport?.observeFocus) this.transport.observeFocus(notify);
+    else this.outbox.push(notify);
   }
 
   /** Deliver what the device reported, oldest first: all of it, or the first `count`. */
@@ -204,13 +215,20 @@ export class RoutedSceneGraph extends RecordingSceneGraph {
   readonly router: FocusRouterModel;
   /** Tables as published, for tests. */
   readonly published: string[] = [];
-  constructor(keyEvent: (event: Record<string, unknown>) => void) {
+  constructor(
+    keyEvent: (event: Record<string, unknown>) => void,
+    private readonly transport?: JourneyFocusTransport,
+  ) {
     super();
-    this.router = new FocusRouterModel(this, keyEvent);
+    this.router = new FocusRouterModel(this, keyEvent, transport);
+  }
+  private render(work: () => void): void {
+    if (this.transport?.render) this.transport.render(work);
+    else work();
   }
   publishFocusTable = (table: string): void => {
     this.published.push(table);
-    this.router.receive(table);
+    this.render(() => this.router.receive(table));
   };
   override remove(
     parent: Parameters<RecordingSceneGraph["remove"]>[0],
@@ -220,10 +238,25 @@ export class RoutedSceneGraph extends RecordingSceneGraph {
     let holds = false;
     for (let at = focused; at; at = at.parent ?? undefined) if (at.id === child.id) holds = true;
     super.remove(parent, child);
-    if (holds) this.router.focusLost();
+    if (holds)
+      this.render(() => {
+        if (this.router.physical === focused) this.router.focusLost();
+      });
   }
   override set(ref: Parameters<RecordingSceneGraph["set"]>[0], field: string, value: SceneValue) {
     super.set(ref, field, value);
-    if (field === "gainFocus" && value === true) this.router.setFocus(this.nodes.get(ref.id));
+    if (field === "gainFocus" && value === true) {
+      const node = this.nodes.get(ref.id);
+      this.render(() => {
+        // A focus write may reach the render thread after its target was removed.
+        if (!this.transport?.render || (node && this.attached(node))) this.router.setFocus(node);
+      });
+    }
+  }
+  private attached(node: RecordedSceneNode): boolean {
+    for (let at: RecordedSceneNode | null = node; at; at = at.parent) {
+      if (at === this.root) return true;
+    }
+    return false;
   }
 }

@@ -303,6 +303,14 @@ recipes in the
 which also documents the
 [Solid scorecard](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard).
 
+#### Replay a host journey with device timing
+
+`pnpm north-star journey --app=hoppix-tv --journey=explore --device-timing` sends physical press and release packets through the recording host's key handler. Focus writes and focus tables take a render-thread turn to arrive. The physical focus changes before its observer reaches JavaScript. A classic handler can receive a key only when it or a descendant has focus.
+
+The default profile simulates a 50 ms tap, a first repeat at 450 ms, subsequent repeats every 90 ms, 32 ms for render writes and key delivery, and 75 ms for focus observations. The JSON report includes the applied profile. These inputs exercise timing sensitivity. Use the device lab for hardware timings.
+
+Pass `--device-timing=FILE` to override the millisecond values in a JSON object. For example, `{"keyHoldMs":720,"focusSettleMs":180}` also sends the repeats for a held key. The remaining fields are `firstRepeatMs`, `repeatMs` and `renderLatencyMs`.
+
 #### Run journeys on a device
 
 Set `ROKU_BENCHMARK_HOST` to the device address and `ROKU_LEASE_DIR` to the
