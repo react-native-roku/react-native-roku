@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 59
+- [Libraries](#libraries): 60
 
 ## React Native exports
 
@@ -1141,6 +1141,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Partial APIs (15): `CastChannel`, `CastContext`, `CastSession`, `DiscoveryManager`, `RemoteMediaClient`, `SessionManager`, `default`, `useCastChannel`, `useCastDevice`, `useCastSession`, `useCastState`, `useDevices`, `useMediaStatus`, `useRemoteMediaClient`, `useStreamPosition`
 - Unsupported APIs (1): `CastButton`. Using one throws an error that says what to use on Roku.
 
+### `react-native-keyboard-controller` 1.24.0
+
+- Status: **works, with limits** (3 partial)
+- On a Roku: pending; host tests only.
+- The system text-entry dialog keeps the application viewport unchanged. This adapter covers the provider, avoiding view and aware scroll view. Phone keyboard inset animation, keyboard hooks and native controller commands are unavailable.
+- Tests: [keyboardController.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/keyboardController.test.ts)
+- Partial APIs (3): `KeyboardAvoidingView`, `KeyboardAwareScrollView`, `KeyboardProvider`
+
 ### `react-native-keyevent` 0.3.2
 
 - Status: **works, with limits** (8 partial)
@@ -1212,11 +1220,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `react-native-reanimated` 4.5.3
 
-- Status: **works, with limits** (145 partial)
+- Status: **works, with limits** (146 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - JavaScript-host animation subset; no native UI worklet thread.
 - Tests: [animation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/animation.test.ts), [easing.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/easing.test.ts), [reanimatedLibraries.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/reanimatedLibraries.test.ts)
-- Partial APIs (145): `BaseAnimationBuilder`, `BounceIn`, `BounceInDown`, `BounceInLeft`, `BounceInRight`, `BounceInUp`, `BounceOut`, `BounceOutDown`, `BounceOutLeft`, `BounceOutRight`, `BounceOutUp`, `ComplexAnimationBuilder`, `CurvedTransition`, `Easing`, `EntryExitTransition`, `Extrapolate`, `Extrapolation`, `FadeIn`, `FadeInDown`, `FadeInLeft`, `FadeInRight`, `FadeInUp`, `FadeOut`, `FadeOutDown`, `FadeOutLeft`, `FadeOutRight`, `FadeOutUp`, `FadingTransition`, `FlipInEasyX`, `FlipInEasyY`, `FlipInXDown`, `FlipInXUp`, `FlipInYLeft`, `FlipInYRight`, `FlipOutEasyX`, `FlipOutEasyY`, `FlipOutXDown`, `FlipOutXUp`, `FlipOutYLeft`, `FlipOutYRight`, `GentleSpringConfig`, `GentleSpringConfigWithDuration`, `JumpingTransition`, `KeyboardState`, `Keyframe`, `Layout`, `LayoutAnimationConfig`, `LightSpeedInLeft`, `LightSpeedInRight`, `LightSpeedOutLeft`, `LightSpeedOutRight`, `LinearTransition`, `PinwheelIn`, `PinwheelOut`, `Reanimated3DefaultSpringConfig`, `ReanimatedLogLevel`, `ReduceMotion`, `ReducedMotionConfig`, `RollInLeft`, `RollInRight`, `RollOutLeft`, `RollOutRight`, `RotateInDownLeft`, `RotateInDownRight`, `RotateInUpLeft`, `RotateInUpRight`, `RotateOutDownLeft`, `RotateOutDownRight`, `RotateOutUpLeft`, `RotateOutUpRight`, `SequencedTransition`, `SharedTransition`, `SlideInDown`, `SlideInLeft`, `SlideInRight`, `SlideInUp`, `SlideOutDown`, `SlideOutLeft`, `SlideOutRight`, `SlideOutUp`, `SnappySpringConfig`, `StretchInX`, `StretchInY`, `StretchOutX`, `StretchOutY`, `WigglySpringConfig`, `ZoomIn`, `ZoomInDown`, `ZoomInEasyDown`, `ZoomInEasyUp`, `ZoomInLeft`, `ZoomInRight`, `ZoomInRotate`, `ZoomInUp`, `ZoomOut`, `ZoomOutDown`, `ZoomOutEasyDown`, `ZoomOutEasyUp`, `ZoomOutLeft`, `ZoomOutRight`, `ZoomOutRotate`, `ZoomOutUp`, `addWhitelistedNativeProps`, `addWhitelistedUIProps`, `cancelAnimation`, `clamp`, `configureReanimatedLogger`, `createAnimatedComponent`, `createWorkletRuntime`, `default`, `dispatchCommand`, `enableLayoutAnimations`, `executeOnUIRuntimeSync`, `interpolate`, `interpolateColor`, `isConfigured`, `isReanimated3`, `isSharedValue`, `isWorkletFunction`, `makeMutable`, `makeShareableCloneRecursive`, `measure`, `reanimatedVersion`, `runOnJS`, `runOnRuntime`, `runOnUI`, `scrollTo`, `useAnimatedKeyboard`, `useAnimatedProps`, `useAnimatedReaction`, `useAnimatedRef`, `useAnimatedScrollHandler`, `useAnimatedStyle`, `useDerivedValue`, `useEvent`, `useFrameCallback`, `useHandler`, `useReducedMotion`, `useSharedValue`, `withDecay`, `withDelay`, `withRepeat`, `withSequence`, `withSpring`, `withTiming`
+- Partial APIs (146): `BaseAnimationBuilder`, `BounceIn`, `BounceInDown`, `BounceInLeft`, `BounceInRight`, `BounceInUp`, `BounceOut`, `BounceOutDown`, `BounceOutLeft`, `BounceOutRight`, `BounceOutUp`, `ComplexAnimationBuilder`, `CurvedTransition`, `Easing`, `EntryExitTransition`, `Extrapolate`, `Extrapolation`, `FadeIn`, `FadeInDown`, `FadeInLeft`, `FadeInRight`, `FadeInUp`, `FadeOut`, `FadeOutDown`, `FadeOutLeft`, `FadeOutRight`, `FadeOutUp`, `FadingTransition`, `FlipInEasyX`, `FlipInEasyY`, `FlipInXDown`, `FlipInXUp`, `FlipInYLeft`, `FlipInYRight`, `FlipOutEasyX`, `FlipOutEasyY`, `FlipOutXDown`, `FlipOutXUp`, `FlipOutYLeft`, `FlipOutYRight`, `GentleSpringConfig`, `GentleSpringConfigWithDuration`, `JumpingTransition`, `KeyboardState`, `Keyframe`, `Layout`, `LayoutAnimationConfig`, `LightSpeedInLeft`, `LightSpeedInRight`, `LightSpeedOutLeft`, `LightSpeedOutRight`, `LinearTransition`, `PinwheelIn`, `PinwheelOut`, `Reanimated3DefaultSpringConfig`, `ReanimatedLogLevel`, `ReduceMotion`, `ReducedMotionConfig`, `RollInLeft`, `RollInRight`, `RollOutLeft`, `RollOutRight`, `RotateInDownLeft`, `RotateInDownRight`, `RotateInUpLeft`, `RotateInUpRight`, `RotateOutDownLeft`, `RotateOutDownRight`, `RotateOutUpLeft`, `RotateOutUpRight`, `SequencedTransition`, `SharedTransition`, `SlideInDown`, `SlideInLeft`, `SlideInRight`, `SlideInUp`, `SlideOutDown`, `SlideOutLeft`, `SlideOutRight`, `SlideOutUp`, `SnappySpringConfig`, `StretchInX`, `StretchInY`, `StretchOutX`, `StretchOutY`, `WigglySpringConfig`, `ZoomIn`, `ZoomInDown`, `ZoomInEasyDown`, `ZoomInEasyUp`, `ZoomInLeft`, `ZoomInRight`, `ZoomInRotate`, `ZoomInUp`, `ZoomOut`, `ZoomOutDown`, `ZoomOutEasyDown`, `ZoomOutEasyUp`, `ZoomOutLeft`, `ZoomOutRight`, `ZoomOutRotate`, `ZoomOutUp`, `addWhitelistedNativeProps`, `addWhitelistedUIProps`, `cancelAnimation`, `clamp`, `configureReanimatedLogger`, `createAnimatedComponent`, `createWorkletRuntime`, `default`, `dispatchCommand`, `enableLayoutAnimations`, `executeOnUIRuntimeSync`, `interpolate`, `interpolateColor`, `isConfigured`, `isReanimated3`, `isSharedValue`, `isWorkletFunction`, `makeMutable`, `makeShareableCloneRecursive`, `measure`, `reanimatedVersion`, `runOnJS`, `runOnRuntime`, `runOnUI`, `scrollTo`, `useAnimatedGestureHandler`, `useAnimatedKeyboard`, `useAnimatedProps`, `useAnimatedReaction`, `useAnimatedRef`, `useAnimatedScrollHandler`, `useAnimatedStyle`, `useDerivedValue`, `useEvent`, `useFrameCallback`, `useHandler`, `useReducedMotion`, `useSharedValue`, `withDecay`, `withDelay`, `withRepeat`, `withSequence`, `withSpring`, `withTiming`
 
 ### `react-native-safe-area-context` 5.8.1
 
@@ -1278,11 +1286,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `react-native-video` 6.20.0
 
-- Status: **works, with limits** (6 supported, 2 partial)
+- Status: **works, with limits** (7 supported, 2 partial)
 - On a Roku: pending; host tests only.
 - Bounded adapter contract: Roku letterboxes video, plays at normal speed, and this adapter shows no built-in controls, subtitles or DRM.
 - Tests: [reactNativeVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/reactNativeVideo.test.ts), [SceneGraphVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/SceneGraphVideo.test.ts)
-- Supported APIs (6): `DRMType`, `ResizeMode`, `SelectedTrackType`, `SelectedVideoTrackType`, `TextTrackType`, `ViewType`
+- Supported APIs (7): `DRMType`, `ResizeMode`, `SelectedTrackType`, `SelectedVideoTrackType`, `TextTrackType`, `ViewType`, `resolveRokuVideoFormat`
 - Partial APIs (2): `Video`, `default`
 
 ### `react-native-webview` 14.0.1

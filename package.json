@@ -148,6 +148,10 @@
       "types": "./dist/types/interop/share.d.ts",
       "default": "./src/interop/share.ts"
     },
+    "./keyboard-controller": {
+      "types": "./dist/types/react-native/keyboardController.d.ts",
+      "default": "./src/react-native/keyboardController.ts"
+    },
     "./pager-view": {
       "types": "./dist/types/react-native/pagerView.d.ts",
       "default": "./src/react-native/pagerView.ts"
