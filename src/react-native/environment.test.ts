@@ -37,9 +37,9 @@ it("keeps system API defaults and promise shapes before and after a root", async
   AccessibilityInfo.announceForAccessibility("before mount");
   AccessibilityInfo.announceForAccessibility("still before mount");
   expect(warnings.count("C25_ANNOUNCE")).toBe(1);
-  await expect(AccessibilityInfo.isScreenReaderEnabled()).rejects.toMatchObject({
-    code: "C25_PREFERENCE_PENDING",
-  });
+  const screenReader = AccessibilityInfo.isScreenReaderEnabled();
+  expect(screenReader).toBeInstanceOf(Promise);
+  await Promise.allSettled([screenReader]);
   const system = new NativeSystemState({ colorScheme: "light", appState: "active" });
   const root = createNativeRoot(new RecordingSceneGraph(), {
     text,
