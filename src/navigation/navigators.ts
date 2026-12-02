@@ -1,5 +1,6 @@
 import {
   Children,
+  Fragment,
   Component,
   createContext,
   createElement,
@@ -510,6 +511,15 @@ interface TabBarViewProps {
   readonly optionsOf: (node: RouteNode) => Options;
   readonly onSelect: (name: string) => void;
 }
+const tabFocusMark = {
+  position: "absolute",
+  left: 12,
+  right: 12,
+  bottom: 4,
+  height: 4,
+  backgroundColor: "#ffffff",
+} as const;
+
 /** The default tab bar: one focusable Pressable per tab. */
 function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBarViewProps) {
   const vertical = position === "left" || position === "right";
@@ -589,7 +599,22 @@ function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBar
         const Button = options.tabBarButton as ComponentType<Record<string, unknown>>;
         return createElement(Button, { ...itemProps, children: content });
       }
-      return createElement(Pressable, itemProps as never, ...content);
+      return createElement(Pressable, {
+        ...itemProps,
+        children: ({ focused: remoteFocus }: { focused: boolean }) =>
+          createElement(
+            Fragment,
+            null,
+            ...content,
+            remoteFocus
+              ? createElement(View, {
+                  pointerEvents: "none",
+                  accessible: false,
+                  style: tabFocusMark,
+                })
+              : null,
+          ),
+      } as never);
     }),
   );
 }

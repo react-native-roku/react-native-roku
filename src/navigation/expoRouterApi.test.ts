@@ -214,6 +214,39 @@ it("tabs hide a tab with href null, and lazy false mounts every tab at once", as
   expect(app.visible("one")).toBe(true);
 });
 
+it("shows which default tab the remote will select before the screen changes", async () => {
+  const app = await open({
+    "./_layout.tsx": {
+      default: () =>
+        createElement(Tabs, {
+          screenOptions: ({ route }: { route: { name: string } }) => ({
+            tabBarButtonTestID: "tab-" + route.name,
+          }),
+        }),
+    },
+    "./index.tsx": { default: page(button("feed-control")) },
+    "./settings.tsx": { default: page(button("settings-control")) },
+  });
+  const marked = (tab: string) =>
+    [...app.subtree(tab)].some((id) => {
+      const node = app.scene.nodes.get(id);
+      return node?.type === "rectangle" && node.fields.color === "0xFFFFFFFF";
+    });
+  app.input.observeFocus("tab-index", true);
+  await app.settle();
+  expect(marked("tab-index")).toBe(true);
+  expect(marked("tab-settings")).toBe(false);
+  app.input.observeFocus("tab-index", false);
+  app.input.observeFocus("tab-settings", true);
+  await app.settle();
+  expect(marked("tab-index")).toBe(false);
+  expect(marked("tab-settings")).toBe(true);
+  expect(app.focusable("feed-control")).toBe(true);
+  expect(app.node("settings-control")).toBeUndefined();
+  await app.press("tab-settings");
+  expect(app.focusable("settings-control")).toBe(true);
+});
+
 it("a tab bar can sit at the top and be hidden", async () => {
   const top = await open(
     {
