@@ -250,6 +250,34 @@ describe("durable Roku device storage", () => {
       root.unmount();
     }
   });
+  it("preserves a stored credential through invalid set values until explicit deletion", async () => {
+    const registry = new Registry();
+    const service = new RegistryStorage(registry, fixtureCodec);
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 800, height: 600 },
+      text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+      services: {
+        storage: service,
+        randomUUID: () => "fixture-uuid",
+        randomBytes: (size) => new Uint8Array(size),
+      },
+    });
+    try {
+      await secure.setItemAsync("credential", "existing");
+      const before = [...registry.durable];
+      for (const value of [null, undefined, 42]) {
+        await expect(secure.setItemAsync("credential", value as never)).rejects.toThrow(/string/);
+        expect(await secure.getItemAsync("credential")).toBe("existing");
+        expect([...registry.durable]).toEqual(before);
+      }
+      expect(registry.flushes).toBe(1);
+      await secure.deleteItemAsync("credential");
+      expect(await secure.getItemAsync("credential")).toBeNull();
+      expect(registry.durable.size).toBe(0);
+    } finally {
+      root.unmount();
+    }
+  });
   it("matches standard UTF-8 encoding, round-trips Unicode, and rejects corrupt encodings", () => {
     const samples = ["", "ASCII", "Crème brûlée", "日本語", "👩🏽‍💻", "a\ud800b"];
     let seed = 123;

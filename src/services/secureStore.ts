@@ -17,6 +17,7 @@ export async function setItemAsync(
       "C21_SECRET_POLICY",
       "This secure-store policy requires a device capability that Roku does not provide",
     );
+  if (typeof value !== "string") throw new TypeError("SecureStore values must be strings");
   await nativeDeviceServices().storage.write("secure", key, value);
 }
 export const deleteItemAsync = async (key: string) =>
