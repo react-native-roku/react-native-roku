@@ -315,6 +315,20 @@ export const useMMKVNumber = createHook((instance, key) => instance.getNumber(ke
 export const useMMKVBoolean = createHook((instance, key) => instance.getBoolean(key));
 export const useMMKVBuffer = createHook((instance, key) => instance.getBuffer(key));
 
+function decodeStoredObject<T>(json: string | undefined): T | undefined {
+  if (json === undefined) return undefined;
+  try {
+    return JSON.parse(json) as T;
+  } catch {
+    warnOnce(
+      "mmkv-invalid-json",
+      "C21_MMKV_JSON",
+      "An MMKV value is not valid JSON. The object hook returns undefined and preserves the stored bytes.",
+    );
+    return undefined;
+  }
+}
+
 /** An object kept as JSON under `key`. */
 export function useMMKVObject<T>(
   key: string,
@@ -327,13 +341,13 @@ export function useMMKVObject<T>(
   // The parsed object is stable while the stored text is.
   const parsed = useRef<{ json: string | undefined; value: T | undefined } | undefined>(undefined);
   if (!parsed.current || parsed.current.json !== json)
-    parsed.current = { json, value: json == null ? undefined : (JSON.parse(json) as T) };
+    parsed.current = { json, value: decodeStoredObject<T>(json) };
   const setValue = useCallback(
     (next: T | undefined | ((previous: T | undefined) => T | undefined)) => {
       if (typeof next === "function")
         setJson((current) => {
           const result = (next as (previous: T | undefined) => T | undefined)(
-            current == null ? undefined : (JSON.parse(current as string) as T),
+            decodeStoredObject<T>(current),
           );
           return result != null ? JSON.stringify(result) : undefined;
         });

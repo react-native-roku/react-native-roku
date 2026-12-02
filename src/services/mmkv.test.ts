@@ -291,3 +291,40 @@ it("keeps accepted registry writes and notifies later listeners after callback f
     vi.unstubAllGlobals();
   }
 });
+
+it("renders an absent object for invalid persisted JSON and replaces it only on an explicit write", async () => {
+  const { root, mmkv, registry } = await mount();
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const storage = new mmkv.MMKV({ id: "decode" });
+  const invalid = "{invalid";
+  storage.set("object", invalid);
+  await settle();
+  const { Text } = await import("../react-native/primitives");
+  let update!: (set: (old?: { visits: number }) => { visits: number }) => void;
+  const rendered: unknown[] = [];
+  function Screen() {
+    const [object, setObject] = mmkv.useMMKVObject<{ visits: number }>("object", storage);
+    update = setObject;
+    rendered.push(object);
+    return createElement(Text, {}, String(object?.visits ?? 0));
+  }
+  try {
+    root.render(createElement(Screen));
+    await root.whenCommitted();
+    expect(rendered).toEqual([undefined]);
+    expect(storage.getString("object")).toBe(invalid);
+    expect(registry.flushes).toBe(1);
+    const replace = vi.fn((old?: { visits: number }) => ({ visits: (old?.visits ?? 0) + 1 }));
+    update(replace);
+    await root.whenCommitted();
+    await settle();
+    expect(replace).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(storage.getString("object")).toBe('{"visits":1}');
+    expect(rendered.at(-1)).toEqual({ visits: 1 });
+    expect(warn.mock.calls.filter((call) => call[0] === "C21_MMKV_JSON")).toHaveLength(1);
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+  }
+});
