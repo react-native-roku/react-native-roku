@@ -465,3 +465,49 @@ it("retries packaged corner masks and reveals their children only after all four
     vi.useRealTimers();
   }
 });
+
+it("gives a replacement mixed heading its own display deadline after the first bitmap was ready", async () => {
+  vi.useFakeTimers();
+  let changeTitle!: (value: string) => void;
+  const Heading = () => {
+    const [title, setTitle] = useState("First");
+    changeTitle = setTitle;
+    return createElement(
+      Text,
+      { style: headingStyle, nativeID: "heading" },
+      createElement(Text, {}, title),
+      " heading",
+    );
+  };
+  const acquireInline = vi.fn(async (request: { runs: readonly { text: string }[] }) => ({
+    image: {
+      uri: "fixture:/" + request.runs.map((run) => run.text).join("") + ".png",
+      width: 100,
+      height: 32,
+      inset: 0,
+    },
+    release: vi.fn(),
+  }));
+  const f = mount(createElement(Heading), { acquire: vi.fn(), acquireInline, dispose() {} });
+  const poster = () => f.nodes().find((n) => n.type === "poster" && n.fields.id === "heading");
+  try {
+    await vi.waitFor(() => expect(poster()?.fields.uri).toBe("fixture:/First heading.png"));
+    f.scene.emit(poster()!, "loadStatus", "ready");
+    changeTitle("Second");
+    await vi.waitFor(() => expect(poster()?.fields.uri).toBe("fixture:/Second heading.png"));
+    const id = poster()!.id;
+    await f.app.whenCommitted();
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs + 10);
+    await vi.waitFor(() => expect(poster()?.id).not.toBe(id));
+    await f.app.whenCommitted();
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs + 10);
+    await vi.waitFor(() =>
+      expect(f.nodes().some((n) => n.fields.text === "Second heading")).toBe(true),
+    );
+    expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]);
+    await f.stillUsable();
+  } finally {
+    await f.app.dispose();
+    vi.useRealTimers();
+  }
+});

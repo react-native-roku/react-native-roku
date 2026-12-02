@@ -75,6 +75,8 @@ export interface NativeDecorationLayout {
   readonly composedMask?: boolean;
   /** Draw this element without its bitmap after both attempts fail. */
   readonly onRasterFailure?: () => void;
+  /** A generated text address is ready to commit to its Poster. */
+  readonly onRasterSource?: (uri: string) => void;
   /** Rounded clip corner drawn with a per-corner mask, 0 to 3 clockwise from top left. */
   readonly corner?: number;
   /** Style supplying corner radii. */

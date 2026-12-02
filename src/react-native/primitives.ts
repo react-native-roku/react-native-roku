@@ -574,8 +574,7 @@ function RasterText({
       if (current?.retry) warnRasterFallback("text");
       set(!current?.retry);
     },
-    current ?? (typeof props.children === "string" ? props.children : undefined),
-    current?.retry !== false,
+    current,
     host.whenCommitted,
   );
   return textNode(
@@ -593,7 +592,7 @@ function textNode(
   element: ReturnType<typeof useNativeElement>,
   onRasterFailure?: () => void,
   plainFallback = false,
-  decode?: SceneElementProps["events"],
+  decode?: ReturnType<typeof useRasterLoadStatus>,
   posterKey?: string,
 ) {
   const mode = usableEllipsizeMode(props.ellipsizeMode);
@@ -624,7 +623,7 @@ function textNode(
   const layout = Object.assign(onRasterFailure ? { ...element.layout } : element.layout, {
     textRaster: raster,
     inlineRaster: inline && raster,
-    ...(raster ? { onRasterFailure } : {}),
+    ...(raster ? { onRasterFailure, onRasterSource: decode?.source } : {}),
     ...(plainFallback
       ? {
           plainInlineText: inline,
@@ -656,7 +655,7 @@ function textNode(
     return createElement(PressableTextNode, {
       key: ellipsisKey,
       posterKey,
-      decode: raster ? decode : undefined,
+      decode: raster ? decode?.events : undefined,
       type,
       id: element.id,
       fields: element.fields,
@@ -667,7 +666,12 @@ function textNode(
     });
   return sceneElement(
     type,
-    { fields: element.fields, ...(raster && { events: decode }), layout, children: content },
+    {
+      fields: element.fields,
+      ...(raster && { events: decode?.events }),
+      layout,
+      children: content,
+    },
     posterKey ?? ellipsisKey,
   );
 }

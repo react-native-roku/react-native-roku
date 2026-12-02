@@ -31,8 +31,8 @@ export function BitmapLayer({
       setFailed({ identity, retry: !current?.retry });
     },
     current ?? identity,
-    !exhausted && state?.identity === identity && "uri" in state,
     host.whenCommitted,
+    !exhausted && state?.identity === identity && "uri" in state ? state.uri : undefined,
   );
   useEffect(() => {
     if (exhausted) return;
@@ -77,7 +77,7 @@ export function BitmapLayer({
   return !exhausted && state?.identity === identity && "uri" in state
     ? createElement("poster", {
         key: current?.retry ? "retry" : identity,
-        events: decode,
+        events: decode.events,
         fields: { uri: state.uri, loadDisplayMode: "scaleToFit" },
         layout: { decoration: "background" },
       })

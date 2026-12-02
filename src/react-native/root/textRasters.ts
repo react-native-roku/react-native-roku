@@ -214,6 +214,7 @@ export function acquireTextRaster(
     (lease) => {
       if (!pass.accept(entry, lease)) return;
       native.uri = lease.image.uri;
+      entry.props.layout?.onRasterSource?.(lease.image.uri);
       native.loadDisplayMode = "scaleToFill";
       native.width = lease.image.width;
       native.height = lease.image.height;
