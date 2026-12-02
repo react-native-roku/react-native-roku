@@ -1082,3 +1082,19 @@ test("the secure text task validates native event data before comparing or forwa
     /if not verified or not isSocketString\(info\.Text\) then exit while\s+if len\(info\.Text\) > 1048576 then exit while/,
   );
 });
+
+test("the native file task guards byte allocation and admits append before decoding", (t) => {
+  const source = generatedChannel(t).get("components/RNRFileTask.brs");
+  assert.match(
+    source,
+    /if op = "read"\s+bytes = CreateObject\("roByteArray"\)\s+if bytes = invalid then return \{ ok: false, error: "Roku file buffer is unavailable" \}\s+if bytes\.ReadFile\(path\)/,
+  );
+  assert.match(
+    source,
+    /append = false\s+if packet\.DoesExist\("append"\)\s+kind = type\(packet\.append\)\s+if kind <> "Boolean" and kind <> "roBoolean" then return \{ ok: false, error: "Expected a boolean append option" \}\s+append = packet\.append\s+end if\s+bytes = CreateObject\("roByteArray"\)\s+if bytes = invalid then return \{ ok: false, error: "Roku file buffer is unavailable" \}\s+bytes\.FromBase64String\(packet\.base64\)/,
+  );
+  assert.match(
+    source,
+    /if append\s+success = bytes\.AppendFile\(path\)\s+else\s+success = bytes\.WriteFile\(path\)/,
+  );
+});

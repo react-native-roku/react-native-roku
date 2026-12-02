@@ -51,13 +51,21 @@ function performFileRequest(packet as object) as object
         if listing <> invalid then return { ok: true, value: listing }
     else if op = "read"
         bytes = CreateObject("roByteArray")
+        if bytes = invalid then return { ok: false, error: "Roku file buffer is unavailable" }
         if bytes.ReadFile(path) then return { ok: true, value: bytes.ToBase64String() }
     else if op = "write"
         if GetInterface(packet.base64, "ifString") = invalid then return { ok: false, error: "Expected base64 file data" }
+        append = false
+        if packet.DoesExist("append")
+            kind = type(packet.append)
+            if kind <> "Boolean" and kind <> "roBoolean" then return { ok: false, error: "Expected a boolean append option" }
+            append = packet.append
+        end if
         bytes = CreateObject("roByteArray")
+        if bytes = invalid then return { ok: false, error: "Roku file buffer is unavailable" }
         bytes.FromBase64String(packet.base64)
         if bytes.ToBase64String() <> packet.base64 then return { ok: false, error: "Invalid base64 file data" }
-        if packet.append = true
+        if append
             success = bytes.AppendFile(path)
         else
             success = bytes.WriteFile(path)
