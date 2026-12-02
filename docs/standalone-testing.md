@@ -311,7 +311,7 @@ Timed journeys check the declared start selector after the render harness settle
 
 The default profile simulates a 50 ms tap, a first repeat at 450 ms, subsequent repeats every 90 ms, 32 ms for render writes and key delivery, and 75 ms for focus observations. Key delivery is timed from each simulated physical edge. A release already waiting when JavaScript becomes available keeps its place ahead of later timers. With the focus engine enabled, the simulated Select duration follows the configured hold even when the application blocks JavaScript. A long-press check receives confirmation only while that same press is still down. The JSON report includes the applied profile. These inputs exercise timing sensitivity. Use the device lab for hardware timings.
 
-Pass `--device-timing=FILE` to override the millisecond values in a JSON object. For example, `{"keyHoldMs":720,"focusSettleMs":180}` also sends the repeats for a held key. The remaining fields are `firstRepeatMs`, `repeatMs` and `renderLatencyMs`.
+Pass `--device-timing=FILE` to override the profile in a JSON object. For example, `{"keyHoldMs":720,"focusSettleMs":180}` also sends the repeats for a held key. Set `repeatMode` to `"edges"` to replay an ECP keydown/keyup pair with the configured hold duration. Captures of held Select and Right on the Ultra contained just those two edges. The default `"cadence"` mode exercises repeated downs with `firstRepeatMs` and `repeatMs`. Use `renderLatencyMs` to change the bridge delay.
 
 #### Run journeys on a device
 
