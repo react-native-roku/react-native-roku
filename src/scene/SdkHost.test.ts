@@ -12,6 +12,7 @@ const sdk = vi.hoisted(() => ({
   factsGate: undefined as Promise<{ timeZone?: string; timezone?: string }> | undefined,
   sdkTimeZone: undefined as string | undefined,
   effects: [] as Array<() => void>,
+  launch: {} as Record<string, string>,
   suspend: undefined as object | undefined,
   resume: undefined as object | undefined,
   completeSuspend: vi.fn(),
@@ -40,6 +41,9 @@ vi.mock("@roku-sdk/solid", () => ({
     },
     setProperty: sdk.setProperty,
   },
+}));
+vi.mock("@roku-sdk/runtime/launch-config", () => ({
+  useLaunchConfig: () => ({ launchParams: () => sdk.launch }),
 }));
 vi.mock("@roku-sdk/runtime/lifecycle", () => ({
   useLifecycle: () => ({
@@ -111,6 +115,7 @@ afterEach(async () => {
   sdk.serviceGate = undefined;
   sdk.factsGate = undefined;
   sdk.sdkTimeZone = undefined;
+  sdk.launch = {};
   sdk.suspend = undefined;
   sdk.resume = undefined;
   vi.unstubAllGlobals();
@@ -195,6 +200,18 @@ it("boots an offline SDK host with the documented firmware globals and waits for
   expect(sdk.textDisposed).toHaveBeenCalledOnce();
   expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
 });
+it("mounts with the SDK launch URL and sends a later link to the mounted app", async () => {
+  sdk.launch = { contentId: "shelf://item/42" };
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const system = state.mount.mock.calls[0][0].system;
+  expect(system.getSnapshot().initialURL).toBe("shelf://item/42");
+  sdk.launch = { url: "shelf://item/7" };
+  for (const effect of sdk.effects) effect();
+  expect(state.publishSystem).toHaveBeenCalledWith({ linkingURL: "shelf://item/7" });
+  expect(state.mount).toHaveBeenCalledOnce();
+});
+
 it("signals AppLaunchComplete once the first commit is done, unless the app opts out", async () => {
   let commit!: () => void;
   const state = boot(
