@@ -1,51 +1,95 @@
-import { useMemo, type ReactNode } from "react";
-import { makeMutable, type MutableValue } from "../animation/sharedValue";
-import { noRokuEquivalent, blankView, type BlankViewProps } from "./noRokuEquivalent";
+import {
+  createContext,
+  createElement,
+  forwardRef,
+  useContext,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
+import { isSharedValue, useAnimatedStyle } from "../animation/reanimated";
+import { makeMutable, type MutableValue, type SharedValue } from "../animation/sharedValue";
+import { degraded } from "../host/degrade";
+import { findNodeHandle, type NativeViewHandle } from "../react-native/nativeViewHandle";
+import { View } from "../react-native/primitives";
+import { StyleSheet, type NativeStyle } from "../react-native/styleSheet";
+import { NO_ROKU_EQUIVALENT, type BlankViewProps } from "./noRokuEquivalent";
 
 /**
- * `@shopify/react-native-skia` on Roku. Skia draws with a native GPU canvas
- * that a Roku channel does not have. `Canvas` draws an empty view with its
- * style, so the screen around it still lays out, and every drawing component
- * inside it (`Circle`, `Path`, `Group`, `Image`, the gradients and filters)
- * draws nothing. Loading hooks answer "not loaded": `useImage`, `useFont`,
- * `useSVG` and the others return `null`, as they do before a file loads. The
- * `Skia` factory answers with inert objects, so code that builds paths and
- * paints at import time runs without drawing anything. On Roku use `react-native-svg`
- * for shapes and paths, `expo-linear-gradient` for gradients, and `Image` for
- * pictures.
+ * The basic declarative shapes use Roku views and their normal transform and
+ * clipping support. The Skia factory, image loaders and effects still have no
+ * native implementation. They keep their import surface so the rest of the
+ * screen can render.
  */
-const ADVICE =
-  "Roku has no Skia canvas: draw shapes with react-native-svg, gradients with expo-linear-gradient and pictures with Image.";
-const warn = () => noRokuEquivalent("@shopify/react-native-skia", ADVICE);
+const warn = () =>
+  degraded(
+    NO_ROKU_EQUIVALENT,
+    "@shopify/react-native-skia draws basic filled shapes on Roku. Other drawing effects and snapshots are unavailable. Use react-native-svg for paths, expo-linear-gradient for gradients, and Image for pictures.",
+    `${NO_ROKU_EQUIVALENT}:@shopify/react-native-skia`,
+  );
+
+interface CanvasSize {
+  width: number;
+  height: number;
+}
 
 export interface CanvasProps extends BlankViewProps {
   readonly opaque?: boolean;
-  readonly onSize?: unknown;
+  readonly onSize?: SharedValue<CanvasSize>;
   readonly [prop: string]: unknown;
 }
-/** What a Canvas ref exposes; nothing is drawn, so there is no snapshot. */
+/** Mounted Canvas bounds are measurable. There is no Skia image snapshot. */
 export interface CanvasHandle {
   makeImageSnapshot(rect?: unknown): null;
   makeImageSnapshotAsync(rect?: unknown): Promise<null>;
   getNativeId(): number;
   redraw(): void;
-  measure(callback?: (...values: number[]) => void): void;
+  measure: NativeViewHandle["measure"];
 }
-const canvasHandle = (): CanvasHandle => ({
-  makeImageSnapshot: () => null,
-  makeImageSnapshotAsync: async () => null,
-  getNativeId: () => 0,
-  redraw: () => undefined,
-  measure: () => undefined,
-});
-export const Canvas = blankView<CanvasProps>("@shopify/react-native-skia", ADVICE, {
-  withChildren: true,
-  methods: canvasHandle,
+export const Canvas = forwardRef<CanvasHandle, CanvasProps>((props, ref) => {
+  const view = useRef<NativeViewHandle>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      makeImageSnapshot: () => {
+        warn();
+        return null;
+      },
+      makeImageSnapshotAsync: async () => {
+        warn();
+        return null;
+      },
+      getNativeId: () => findNodeHandle(view.current) ?? 0,
+      redraw: () => undefined,
+      measure: (callback) => view.current?.measure(callback),
+    }),
+    [],
+  );
+  return createElement(
+    View,
+    {
+      ref: view,
+      style: [props.style as NativeStyle, { overflow: "hidden" }],
+      testID: props.testID,
+      nativeID: props.nativeID,
+      pointerEvents: props.pointerEvents ?? "none",
+      onLayout: (event) => {
+        const { width, height } = (event as { nativeEvent: { layout: CanvasSize } }).nativeEvent
+          .layout;
+        const size = props.onSize;
+        if (size && (size.value.width !== width || size.value.height !== height))
+          size.value = { width, height };
+        props.onLayout?.(event as never);
+      },
+    },
+    props.children,
+  );
 });
 export function useCanvasRef(): { current: CanvasHandle | null } {
   return useMemo(() => ({ current: null }), []);
 }
-/** The canvas size as a shared value, which stays 0 by 0 because nothing is laid out for Skia. */
+/** Pass the returned ref and shared size to Canvas to observe its dimensions. */
 export function useCanvasSize(): {
   ref: { current: CanvasHandle | null };
   size: MutableValue<{ width: number; height: number }>;
@@ -56,16 +100,142 @@ export function useCanvasSize(): {
   );
 }
 
-/** A drawing component: with no canvas it draws nothing. */
+type Input<T> = T | SharedValue<T>;
+const current = <T>(value: Input<T>): T => (isSharedValue(value) ? value.value : value) as T;
+type Transform = readonly Readonly<Record<string, string | number>>[];
+type Color = string | number;
+interface DrawProps {
+  readonly children?: ReactNode;
+  readonly color?: Input<Color>;
+  readonly opacity?: Input<number>;
+  readonly transform?: Input<Transform>;
+  readonly origin?: Input<Vector>;
+  readonly [prop: string]: unknown;
+}
+const paintContext = createContext<Input<Color>>("black");
+const originAt = (origin: Vector | undefined, x: number, y: number) => [
+  (origin?.x ?? 0) - x,
+  (origin?.y ?? 0) - y,
+];
+function viewTransform(transform: Transform | undefined) {
+  return transform?.map((step) => {
+    const [key, value] = Object.entries(step)[0] ?? [];
+    return (key === "rotate" || key === "rotateZ") && typeof value === "number"
+      ? { [key]: `${value}rad` }
+      : step;
+  });
+}
+function warnUnsupportedDrawProps(props: DrawProps) {
+  if (
+    (props.blendMode != null && props.blendMode !== "srcOver") ||
+    (props.style != null && props.style !== "fill") ||
+    props.clip != null ||
+    props.invertClip ||
+    props.matrix != null ||
+    props.layer ||
+    props.paint != null
+  )
+    warn();
+}
+function useShape(props: DrawProps, bounds: () => Rect & { radius?: number }) {
+  const inheritedColor = useContext(paintContext);
+  warnUnsupportedDrawProps(props);
+  return useAnimatedStyle(() => {
+    const { x, y, width, height, radius } = bounds();
+    return {
+      position: "absolute",
+      left: x,
+      top: y,
+      width,
+      height,
+      borderRadius: radius,
+      opacity: current(props.opacity),
+      backgroundColor: current(props.color ?? inheritedColor),
+      transform: viewTransform(current(props.transform)),
+      transformOrigin: originAt(current(props.origin), x, y),
+    };
+  });
+}
+interface CircleProps extends DrawProps {
+  readonly c?: Input<Vector>;
+  readonly cx?: Input<number>;
+  readonly cy?: Input<number>;
+  readonly r?: Input<number>;
+}
+export function Circle(props: CircleProps) {
+  const style = useShape(props, () => {
+    const center = current(props.c);
+    const radius = current(props.r) ?? 0;
+    return {
+      x: (center?.x ?? current(props.cx) ?? 0) - radius,
+      y: (center?.y ?? current(props.cy) ?? 0) - radius,
+      width: radius * 2,
+      height: radius * 2,
+      radius,
+    };
+  });
+  return props.style !== "stroke" && style.width > 0
+    ? createElement(View, { style, pointerEvents: "none" }, props.children)
+    : null;
+}
+interface RectProps extends DrawProps {
+  readonly rect?: Input<Rect>;
+  readonly x?: Input<number>;
+  readonly y?: Input<number>;
+  readonly width?: Input<number>;
+  readonly height?: Input<number>;
+}
+export function Rect(props: RectProps) {
+  const style = useShape(
+    props,
+    () =>
+      current(props.rect) ?? {
+        x: current(props.x) ?? 0,
+        y: current(props.y) ?? 0,
+        width: current(props.width) ?? 0,
+        height: current(props.height) ?? 0,
+      },
+  );
+  return props.style !== "stroke" && style.width > 0 && style.height > 0
+    ? createElement(View, { style, pointerEvents: "none" }, props.children)
+    : null;
+}
+export function Fill(props: DrawProps) {
+  const inheritedColor = useContext(paintContext);
+  warnUnsupportedDrawProps(props);
+  const style = useAnimatedStyle(() => ({
+    ...StyleSheet.absoluteFill,
+    opacity: current(props.opacity),
+    backgroundColor: current(props.color ?? inheritedColor),
+  }));
+  return createElement(View, { style, pointerEvents: "none" }, props.children);
+}
+export function Group(props: DrawProps) {
+  const inheritedColor = useContext(paintContext);
+  warnUnsupportedDrawProps(props);
+  const style = useAnimatedStyle(() => ({
+    ...StyleSheet.absoluteFill,
+    opacity: current(props.opacity),
+    transform: viewTransform(current(props.transform)),
+    transformOrigin: originAt(current(props.origin), 0, 0),
+  }));
+  return createElement(
+    View,
+    { style, pointerEvents: "none" },
+    createElement(paintContext.Provider, { value: props.color ?? inheritedColor }, props.children),
+  );
+}
+
+/** Unsupported drawing components keep their public export and warn once. */
 function node(name: string) {
-  const component = (_props: { readonly children?: ReactNode; readonly [prop: string]: unknown }) =>
-    null;
+  const component = (_props: DrawProps) => {
+    warn();
+    return null;
+  };
   Object.defineProperty(component, "name", { value: name });
   return component;
 }
 
-export const Circle = node("Circle");
-export const Rect = node("Rect");
 export const RoundedRect = node("RoundedRect");
 export const DiffRect = node("DiffRect");
 export const Line = node("Line");
@@ -74,7 +244,6 @@ export const Oval = node("Oval");
 export const Points = node("Points");
 export const Patch = node("Patch");
 export const Vertices = node("Vertices");
-export const Fill = node("Fill");
 export const FitBox = node("FitBox");
 export const BoxShadow = node("BoxShadow");
 export const Box = node("Box");
@@ -118,7 +287,6 @@ export const Line2DPathEffect = node("Line2DPathEffect");
 export const Path1DPathEffect = node("Path1DPathEffect");
 export const Path2DPathEffect = node("Path2DPathEffect");
 export const Picture = node("Picture");
-export const Group = node("Group");
 export const Mask = node("Mask");
 export const Paint = node("Paint");
 export const Blend = node("Blend");
@@ -186,6 +354,12 @@ export interface RRect {
 }
 export const vec = (x: number = 0, y: number = x): Vector => ({ x, y });
 export const point = (x: number, y: number): Vector => ({ x, y });
+export function polar2Canvas(
+  { radius, theta }: { radius: number; theta: number },
+  center: Vector,
+): Vector {
+  return { x: center.x + radius * Math.cos(theta), y: center.y - radius * Math.sin(theta) };
+}
 export const rect = (x: number, y: number, width: number, height: number): Rect => ({
   x,
   y,
