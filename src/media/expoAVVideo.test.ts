@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
 import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { findNodeHandle, type NativeViewHandle } from "../react-native/nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -68,6 +69,54 @@ it("reports real Expo AV Video state, reloads the same URI and rejects interrupt
     await expect(failed).rejects.toThrow(/HTTP or packaged/);
     root.unmount();
     await expect(av.getStatusForVideo(tag)).rejects.toThrow(/mounted/);
+  } finally {
+    root.unmount();
+  }
+});
+
+const warnings = developmentWarnings();
+
+it("keeps the Expo AV decoder live when notification callbacks reject", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (text: string) => text.length * 8 }),
+    },
+    viewport: { width: 640, height: 360 },
+  });
+  const View = requireNativeViewManager("ExpoVideoView") as any;
+  const av = requireModule("ExponentAV") as any;
+  const ref = createRef<NativeViewHandle>();
+  const onLoad = vi.fn().mockRejectedValueOnce(new Error("load notification rejected"));
+  const onStatusUpdate = vi.fn().mockRejectedValueOnce(new Error("status notification rejected"));
+  try {
+    root.render(
+      createElement(View, {
+        ref,
+        source: { uri: "pkg:/clips/trailer.mp4" },
+        status: { shouldPlay: true },
+        onLoad,
+        onStatusUpdate,
+      }),
+    );
+    await root.whenCommitted();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const video = [...scene.nodes.values()].find((node) => node.type === "video")!;
+    scene.emit(video, "state", "playing");
+    scene.emit(video, "duration", 5);
+    scene.emit(video, "position", 1.5);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onLoad).toHaveBeenCalledTimes(1);
+    expect(onStatusUpdate).toHaveBeenLastCalledWith({
+      nativeEvent: expect.objectContaining({ positionMillis: 1500 }),
+    });
+    await expect(av.getStatusForVideo(findNodeHandle(ref.current))).resolves.toMatchObject({
+      isLoaded: true,
+      isPlaying: true,
+      positionMillis: 1500,
+    });
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
   } finally {
     root.unmount();
   }

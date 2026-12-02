@@ -250,7 +250,7 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
         resizeMode: props.resizeMode,
         onLoadStart: () => {
           reset();
-          props.onLoadStart?.();
+          return props.onLoadStart?.();
         },
         onLoad: (e) => {
           if (generation.current !== revision) return;
@@ -261,19 +261,19 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
           const loaded = status();
           wait.current?.resolve(loaded);
           wait.current = undefined;
-          props.onLoad?.({ nativeEvent: loaded });
+          return props.onLoad?.({ nativeEvent: loaded });
         },
         onBuffer: (e) => {
           sample.current.buffering = e.isBuffering;
-          notify();
+          return notify();
         },
         onPlaybackStateChanged: (e) => {
           sample.current.playing = e.isPlaying;
-          notify();
+          return notify();
         },
         onProgress: (e) => {
           sample.current.position = Math.round(e.currentTime * 1000);
-          notify();
+          return notify();
         },
         onReadyForDisplay: () =>
           props.onReadyForDisplay?.({
@@ -281,14 +281,14 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
           }),
         onEnd: () => {
           sample.current.playing = false;
-          props.onStatusUpdate?.({ nativeEvent: status(true) });
+          return props.onStatusUpdate?.({ nativeEvent: status(true) });
         },
         onError: (e) => {
           if (generation.current !== revision) return;
           reset();
           wait.current?.reject(new Error(e.error.errorString));
           wait.current = undefined;
-          props.onError?.({ nativeEvent: { error: e.error.errorString } });
+          return props.onError?.({ nativeEvent: { error: e.error.errorString } });
         },
       }),
   );
