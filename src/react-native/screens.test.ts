@@ -19,7 +19,9 @@ import {
   useTransitionProgress,
 } from "./screens";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { developmentWarnings } from "../host/degrade.fixture";
 
+const warnings = developmentWarnings();
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
@@ -188,6 +190,54 @@ it("announces a screen appearing and disappearing", async () => {
     expect(events.slice(2)).toEqual(["willDisappear", "disappear"]);
     await view.rerender(screen(2));
     expect(events.slice(4)).toEqual(["willAppear", "appear"]);
+  } finally {
+    view.dispose();
+  }
+});
+
+it("keeps screen appearance, retirement and focus eligibility live through callback failures", async () => {
+  const events: string[] = [];
+  const failure = new Error("screen observer failed");
+  const screen = (activityState: 0 | 2) => () =>
+    createElement(
+      Screen,
+      {
+        activityState,
+        onWillAppear() {
+          events.push("will appear");
+          if (events.length === 1) throw failure;
+        },
+        onAppear() {
+          events.push("appear");
+          if (events.length === 2) return Promise.reject(failure);
+        },
+        onWillDisappear() {
+          events.push("will disappear");
+          return Promise.reject(failure);
+        },
+        onDisappear: () => events.push("disappear"),
+      },
+      button("observed-screen"),
+    );
+  const view = await mount(screen(0));
+  try {
+    expect(view.focusable("observed-screen")).toBe(false);
+    expect(events).toEqual([]);
+    await view.rerender(screen(2));
+    expect(view.focusable("observed-screen")).toBe(true);
+    await view.rerender(screen(0));
+    expect(view.focusable("observed-screen")).toBe(false);
+    await view.rerender(screen(2));
+    expect(view.focusable("observed-screen")).toBe(true);
+    expect(events).toEqual([
+      "will appear",
+      "appear",
+      "will disappear",
+      "disappear",
+      "will appear",
+      "appear",
+    ]);
+    expect(warnings.count("C07_SCREEN_CALLBACK")).toBe(1);
   } finally {
     view.dispose();
   }
