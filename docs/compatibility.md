@@ -334,6 +334,18 @@ gaps between rows. `trapFocusUp`, `trapFocusDown`, `trapFocusLeft` and
 `trapFocusRight` keep focus from leaving in that direction. Explicit
 `nextFocus*` links are not changed, and `safePadding` is accepted and ignored.
 
+## Sliders
+
+`@react-native-community/slider` resolves to `react-native-roku/slider`. Select
+starts adjustment. Left and Right change a horizontal slider, and Up and Down
+change a vertical slider. Select, Back or loss of focus completes adjustment.
+A press moves by `step` or one twentieth of the range when `step` is zero, and
+stops at `lowerLimit` or `upperLimit`. Values set through props or `ref.updateValue`
+move the thumb without calling the user input callbacks. The slider draws its
+track, fill and thumb and exposes the current value to accessibility. Tap-to-seek,
+separate track images and custom step marks are ignored with one development
+warning. Remote adjustment is host-tested.
+
 ## Remote keys
 
 `useTVEventHandler` and `TVEventHandler` receive `up`, `down`, `left`,

@@ -496,6 +496,10 @@
       "tests": ["src/interop/noRokuEquivalent.test.ts"],
       "scope": "open rejects with User did not share (or resolves dismissed with failOnCancel false); shareSingle and isPackageInstalled answer not shared and not installed; sheet components draw nothing."
     },
+    "react-native-community-slider-subset": {
+      "tests": ["src/react-native/slider.test.ts"],
+      "scope": "A focused range control enters adjustment on Select, accepts axis-appropriate remote keys, exits on Select, Back or blur, and reports its range and current value."
+    },
     "react-native-pager-view-subset": {
       "tests": ["src/react-native/pagerView.test.ts"],
       "scope": "Draws the current page only; initialPage, setPage and setPageWithoutAnimation change it at once and report onPageSelected; no touch paging, scroll offsets or overdrag."
@@ -581,6 +585,22 @@
     }
   },
   "modules": {
+    "@react-native-community/slider": {
+      "adapter": "react-native-roku/slider",
+      "source": "src/react-native/slider.ts",
+      "version": "5.2.2",
+      "limitations": "Select puts the slider in adjustment mode. Directional input moves by step until Select, Back or loss of focus. Tap-to-seek, separate track images and custom step marks are unavailable.",
+      "contracts": ["react-native-community-slider-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
     "react-native": {
       "adapter": "react-native-roku/react-native",
       "source": "src/react-native/index.ts",

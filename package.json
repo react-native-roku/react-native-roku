@@ -152,6 +152,10 @@
       "types": "./dist/types/react-native/pagerView.d.ts",
       "default": "./src/react-native/pagerView.ts"
     },
+    "./slider": {
+      "types": "./dist/types/react-native/slider.d.ts",
+      "default": "./src/react-native/slider.ts"
+    },
     "./reanimated/package.json": "./src/animation/reanimatedPackage.json",
     "./worklets/package.json": "./src/animation/workletsPackage.json",
     "./image": {
