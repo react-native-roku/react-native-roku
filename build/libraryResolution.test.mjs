@@ -271,7 +271,10 @@ test("esbuild applies object-form path maps to a bare package entry", async () =
   });
   assert.deepEqual(Array.from(exports.values), ["browser entry", "browser entry"]);
   assert.deepEqual(Object.keys(exports.disabled), []);
-  assert.equal(inputs.some((name) => name.endsWith("/mapped-entry/lib/index.js")), false);
+  assert.equal(
+    inputs.some((name) => name.endsWith("/mapped-entry/lib/index.js")),
+    false,
+  );
 });
 
 test("esbuild: Node modules never fail the build; small ones are real, the rest warn once when used", async () => {
