@@ -201,21 +201,27 @@ Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes
 
 ### Text rasters and bitmaps
 
-| Code                   | Decision | Reason or fallback                                                                              |
-| ---------------------- | -------- | ----------------------------------------------------------------------------------------------- |
-| `C04_NATIVE_RASTER`    | KEEP     | The native raster reported an error.                                                            |
-| `C04_PNG`              | KEEP     | Internal: invalid bitmap geometry.                                                              |
-| `C04_RASTER_BUDGET`    | KEEP     | Visible text beyond the raster budget; memory safety. Owner may want a smaller-bitmap fallback. |
-| `C04_RASTER_DISPOSED`  | KEEP     | Using retired raster resources is a lifecycle error.                                            |
-| `C04_RASTER_ENCODING`  | KEEP     | Corrupt native bitmap data.                                                                     |
-| `C04_RASTER_FONT_SIZE` | KEEP     | The native font cannot fit the bitmap budget.                                                   |
-| `C04_RASTER_GEOMETRY`  | KEEP     | Non-finite raster geometry is invalid.                                                          |
-| `C04_RASTER_NAMESPACE` | KEEP     | Internal: invalid temporary raster namespace.                                                   |
-| `C04_RASTER_PATH`      | KEEP     | Internal: invalid temporary raster path.                                                        |
-| `C04_RASTER_PIXELS`    | KEEP     | Corrupt or mismatched native bitmap data.                                                       |
-| `C04_RASTER_PROTOCOL`  | KEEP     | Native components built for another package version; rebuild.                                   |
-| `C04_RASTER_SIZE`      | DEGRADE  | A text raster over 2048 px is drawn from a smaller bitmap (softer text) instead of throwing.    |
-| `C04_RASTER_TIMEOUT`   | KEEP     | The native raster operation timed out: a device failure.                                        |
+The raster provider rejects a draw that it cannot produce within its native limits.
+The renderer retries that draw once. If both attempts fail, text uses a plain native
+label, a decorative graphic leaves its box empty, and a rounded mask shows its
+children unclipped. Each fallback reports one development warning per kind.
+The provider decisions below still protect callers from invalid or oversized bitmaps.
+
+| Code                   | Decision | Reason or fallback                                                                           |
+| ---------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `C04_NATIVE_RASTER`    | KEEP     | The native raster reported an error.                                                         |
+| `C04_PNG`              | KEEP     | Internal: invalid bitmap geometry.                                                           |
+| `C04_RASTER_BUDGET`    | KEEP     | The provider refuses allocations beyond the raster budget.                                   |
+| `C04_RASTER_DISPOSED`  | KEEP     | Using retired raster resources is a lifecycle error.                                         |
+| `C04_RASTER_ENCODING`  | KEEP     | Corrupt native bitmap data.                                                                  |
+| `C04_RASTER_FONT_SIZE` | KEEP     | The native font cannot fit the bitmap budget.                                                |
+| `C04_RASTER_GEOMETRY`  | KEEP     | Non-finite raster geometry is invalid.                                                       |
+| `C04_RASTER_NAMESPACE` | KEEP     | Internal: invalid temporary raster namespace.                                                |
+| `C04_RASTER_PATH`      | KEEP     | Internal: invalid temporary raster path.                                                     |
+| `C04_RASTER_PIXELS`    | KEEP     | Corrupt or mismatched native bitmap data.                                                    |
+| `C04_RASTER_PROTOCOL`  | KEEP     | Native components built for another package version; rebuild.                                |
+| `C04_RASTER_SIZE`      | DEGRADE  | A text raster over 2048 px is drawn from a smaller bitmap (softer text) instead of throwing. |
+| `C04_RASTER_TIMEOUT`   | KEEP     | The native raster operation timed out: a device failure.                                     |
 
 ### Lists and scrolling
 
@@ -306,7 +312,7 @@ Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes
 | Code                | Decision | Reason or fallback                                                                                                                                  |
 | ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C09_RASTER_BUDGET` | KEEP     | An SVG over the raster budget; memory safety.                                                                                                       |
-| `C09_RASTER_PORT`   | KEEP     | Vector graphics need the bitmap port; a host setup mistake.                                                                                         |
+| `C09_RASTER_PORT`   | DEGRADE  | Graphics without a bitmap port leave the decoration empty.                                                                                          |
 | `C09_RASTER_SIZE`   | KEEP     | Invalid vector bitmap sizes.                                                                                                                        |
 | `C09_SVG_CHILD`     | DEGRADE  | Svg children that are not vector shapes are left out.                                                                                               |
 | `C09_SVG_CONTEXT`   | KEEP     | A shape outside `Svg` is a programmer error.                                                                                                        |

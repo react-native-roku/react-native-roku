@@ -18,7 +18,6 @@ function fixture() {
   const state = {
     fontFailures: 0,
     rasterFailures: 0,
-    maskFailure: undefined as Error | undefined,
     onTextDispose: undefined as (() => void) | undefined,
   };
   const textDispose = vi.fn(() => {
@@ -36,10 +35,7 @@ function fixture() {
   });
   const cache = new TextRasterCache(
     {
-      mask: async (spec) => {
-        if (state.maskFailure) throw state.maskFailure;
-        return new Uint8Array(spec.width * spec.height);
-      },
+      mask: async (spec) => new Uint8Array(spec.width * spec.height),
       write: async (name) => "fixture:/" + name,
       delete: async () => {},
       dispose: transportDispose,
@@ -111,8 +107,10 @@ it("attempts both provider disposers while preserving the first cleanup failure"
 
 it("preserves a latched render failure ahead of later cleanup failures", async () => {
   const f = fixture(),
-    primary = Error("Original mask preparation failed");
-  f.state.maskFailure = primary;
+    primary = Error("Scene allocation failed");
+  vi.spyOn(f.scene, "create").mockImplementationOnce(() => {
+    throw primary;
+  });
   f.root.render(element("failed"));
   await expect(f.root.whenCommitted()).rejects.toBe(primary);
   f.state.fontFailures = 1;

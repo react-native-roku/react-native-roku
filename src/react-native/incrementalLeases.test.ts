@@ -91,36 +91,32 @@ it("releases bitmaps that arrive after the screen was unmounted", async () => {
   expect(f.scene.nodes.size).toBe(1);
 });
 
-it("keeps the committed bitmaps when an incremental commit cannot draw its text, and recovers", async () => {
+it("replaces a failed text bitmap with its label and draws a later title normally", async () => {
   const onError = vi.fn();
   const f = screenFixture({ onError });
   try {
-    let props: ScreenProps = defaultScreen;
-    await f.render(props);
-    const committed = f.snapshot();
+    await f.render(defaultScreen);
     f.rasters.failing.add("Cannot draw");
-    await expect(f.render({ ...props, titles: { 3: "Cannot draw" } })).rejects.toThrow(
-      "cannot draw Cannot draw",
+    await f.render({ ...defaultScreen, titles: { 3: "Cannot draw" } });
+    await vi.waitFor(() =>
+      expect(
+        [...f.scene.nodes.values()].some(
+          (node) => node.type === "label" && node.fields.text === "Cannot draw",
+        ),
+      ).toBe(true),
     );
-    expect(onError).toHaveBeenCalled();
-    // Nothing shown was released and the native tree is unchanged.
     expectBalanced(f);
-    expect(f.snapshot()).toEqual(committed);
+    expect(onError).not.toHaveBeenCalled();
     f.rasters.failing.clear();
-    props = { ...props, titles: { 3: "Drawn now" }, focused: 1 };
-    // The root reports the failed commit once more on its next render.
-    await f.render(props).catch(() => undefined);
+    const props = { ...defaultScreen, titles: { 3: "Drawn now" }, focused: 1 };
     await f.render(props);
-    expectBalanced(f);
     await matchesFresh(f, props);
+    expectBalanced(f);
+    expect(onError).not.toHaveBeenCalled();
   } finally {
-    try {
-      f.root.unmount();
-    } catch {
-      // Retirement reports the failed generation again.
-    }
-    f.input.dispose();
+    f.dispose();
   }
   expect(f.rasters.live).toBe(0);
+  expect(f.rasters.released).toBe(f.rasters.acquired);
   expect(f.rasters.doubleReleases).toBe(0);
 });

@@ -1,6 +1,7 @@
 import { createElement, useEffect, useState, useRef } from "react";
 import { useNativeHost } from "../react-native/nativeHostContext";
-import { RokuHostError } from "../scene/sceneGraph.types";
+import { acquireRaster } from "./acquireRaster";
+import { warnOnce } from "../host/degrade";
 import type { TextRasterLease } from "./textRaster.types";
 export function BitmapLayer({
   identity,
@@ -25,34 +26,34 @@ export function BitmapLayer({
       lease: TextRasterLease | undefined;
     const port = host.raster?.acquirePixels;
     if (!port) {
-      setState({
-        identity,
-        error: new RokuHostError(
-          "C09_RASTER_PORT",
-          "Vector graphics require the bounded bitmap resource port",
-        ),
-      });
+      warnOnce(
+        "C09_RASTER_PORT",
+        "C09_RASTER_PORT",
+        "No bitmap provider is installed; leaving the graphic empty.",
+      );
       return;
     }
-    void port
-      .call(host.raster, {
-        key: identity,
-        width,
-        height,
-        pixels: () => render.current(),
-      })
-      .then(
-        (value) => {
-          if (!active) value.release();
-          else {
-            lease = value;
-            setState({ identity, uri: value.image.uri });
-          }
-        },
-        (error) => {
-          if (active) setState({ identity, error });
-        },
-      );
+    void acquireRaster(
+      "graphic",
+      () =>
+        port.call(host.raster, {
+          key: identity,
+          width,
+          height,
+          pixels: () => render.current(),
+        }),
+      () => active,
+      (value) => {
+        if (!active) value.release();
+        else {
+          lease = value;
+          setState({ identity, uri: value.image.uri });
+        }
+      },
+      () => setState(undefined),
+    ).catch((error) => {
+      if (active) setState({ identity, error });
+    });
     return () => {
       active = false;
       lease?.release();

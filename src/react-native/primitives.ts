@@ -373,16 +373,18 @@ export function SurfaceClip({
   readonly children?: ReactNode;
 }) {
   const host = useNativeHost(),
-    [ready, setReady] = useState(0),
+    [ready, setReady] = useState<number | "unclipped">(0),
     dimensions = useRef(new Map<number, { width: boolean; height: boolean }>());
   const masks = host.graphics?.cornerMasks;
   const composed = host.graphics?.composedMasks;
   const composedDimensions = useRef({ width: false, height: false });
+  const maskFailed = ready === "unclipped";
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
       if (!(Number(value) > 0)) return;
       composedDimensions.current[axis] = true;
-      if (composedDimensions.current.width && composedDimensions.current.height) setReady(15);
+      if (composedDimensions.current.width && composedDimensions.current.height)
+        setReady((previous) => (previous === "unclipped" ? previous : 15));
     };
     return createElement(
       "maskGroup",
@@ -391,7 +393,8 @@ export function SurfaceClip({
           decoration: "background",
           paintWrapper: true,
           radiusStyle: style,
-          composedMask: true,
+          composedMask: !maskFailed,
+          onRasterFailure: () => setReady("unclipped"),
         },
         events: {
           maskBitmapWidth: (value) => observe("width", value),
@@ -400,7 +403,13 @@ export function SurfaceClip({
       } satisfies SceneElementProps,
       createElement(
         "group",
-        { layout: { decoration: "background", paintWrapper: true, maskReadiness: ready === 15 } },
+        {
+          layout: {
+            decoration: "background",
+            paintWrapper: true,
+            maskReadiness: maskFailed || ready === 15,
+          },
+        },
         children,
       ),
     );
@@ -433,7 +442,8 @@ export function SurfaceClip({
       };
       entry[axis] = true;
       dimensions.current.set(current, entry);
-      if (entry.width && entry.height) setReady((previous) => previous | (1 << current));
+      if (entry.width && entry.height)
+        setReady((previous) => (previous === "unclipped" ? previous : previous | (1 << current)));
     };
     content = createElement(
       "maskGroup",
@@ -464,20 +474,43 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     (typeof props.children === "string" || typeof props.children === "number");
   const host = useNativeHost();
   const element = useNativeElement(host, props, ref, props.style, props.disabled, plain);
-  const mode = usableEllipsizeMode(props.ellipsizeMode);
-  const ellipsizeMode = mode === "tail" ? undefined : mode;
   const wantsRaster =
     Number(element.style.letterSpacing ?? 0) !== 0 ||
     element.style.textShadowColor != null ||
     element.style.textShadowRadius != null;
   // Tracking and shadows are drawn as a bitmap. A root without a raster
   // provider draws the line whole in the native font instead.
-  const raster = wantsRaster && host.raster != null;
-  if (wantsRaster && !raster)
+  if (wantsRaster && host.raster) return createElement(RasterText, { props, element });
+  if (wantsRaster)
     degraded(
       "C04_TEXT_RASTER",
       "Letter spacing and text shadows need a text raster provider, which this root lacks; the text is drawn without them.",
     );
+  return textNode(props, element);
+});
+Text.displayName = "RokuText";
+
+function RasterText({
+  props,
+  element,
+}: {
+  props: NativeTextProps;
+  element: ReturnType<typeof useNativeElement>;
+}) {
+  const [failed, setFailed] = useState<{ children: ReactNode }>();
+  const plainFallback = failed !== undefined && failed.children === props.children;
+  return textNode(props, element, () => setFailed({ children: props.children }), plainFallback);
+}
+
+function textNode(
+  props: NativeTextProps,
+  element: ReturnType<typeof useNativeElement>,
+  onRasterFailure?: () => void,
+  plainFallback = false,
+) {
+  const mode = usableEllipsizeMode(props.ellipsizeMode);
+  const ellipsizeMode = mode === "tail" ? undefined : mode;
+  const raster = onRasterFailure !== undefined && !plainFallback;
   let inline = false;
   const children = props.children;
   const scalarText =
@@ -493,16 +526,28 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
   }
   const directText = raster ? undefined : scalarText;
   const type =
-    inline && !raster
+    inline && !raster && !plainFallback
       ? props.numberOfLines === 1
         ? "multiStyleLabel"
         : "inlineText"
       : raster
         ? "poster"
         : "label";
-  const layout = Object.assign(element.layout, {
+  const layout = Object.assign(onRasterFailure ? { ...element.layout } : element.layout, {
     textRaster: raster,
     inlineRaster: inline && raster,
+    ...(raster ? { onRasterFailure } : {}),
+    ...(plainFallback
+      ? {
+          plainInlineText: inline,
+          style: {
+            ...element.style,
+            letterSpacing: 0,
+            textShadowColor: undefined,
+            textShadowRadius: undefined,
+          },
+        }
+      : {}),
     numberOfLines: props.numberOfLines ?? 0,
     scalarText: directText,
     ...(ellipsizeMode ? { ellipsizeMode } : {}),
@@ -531,8 +576,7 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
       children: content,
     });
   return sceneElement(type, { fields: element.fields, layout, children: content }, ellipsisKey);
-});
-Text.displayName = "RokuText";
+}
 
 export const TextAncestor = createContext(false);
 

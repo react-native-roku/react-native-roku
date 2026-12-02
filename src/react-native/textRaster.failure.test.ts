@@ -51,40 +51,47 @@ function fixture() {
   return { pending, scene, errors, root, element, lease, tick, cleanup };
 }
 
-it("releases already prepared sibling rasters when a preparation fails", async () => {
+it("holds a ready sibling while a refused draw retries and releases both on unmount", async () => {
   const f = fixture(),
-    first = f.lease("first");
+    first = f.lease("first"),
+    retry = f.lease("retry");
   try {
     f.root.render(createElement(Fragment, {}, f.element("first"), f.element("second")));
     f.pending[0].resolve(first);
+    f.pending[1].reject(Error("second preparation failed"));
     await f.tick();
     expect(first.release).not.toHaveBeenCalled();
-    f.pending[1].reject(Error("second preparation failed"));
-    await expect(f.root.whenCommitted()).rejects.toThrow("second preparation failed");
-    expect(first.release).toHaveBeenCalledTimes(1);
-    expect(f.errors).toHaveBeenCalledTimes(1);
-    expect(f.scene.nodes.size).toBe(1);
+    expect(f.pending.map((request) => request.text)).toEqual(["first", "second", "second"]);
+    f.pending[2].resolve(retry);
+    await f.root.whenCommitted();
+    expect(f.scene.root.children.map((node) => node.fields.uri)).toEqual([
+      "fixture:/first",
+      "fixture:/retry",
+    ]);
+    expect(f.errors).not.toHaveBeenCalled();
   } finally {
     f.cleanup();
   }
-  expect(first.release).toHaveBeenCalledTimes(1);
+  expect(first.release).toHaveBeenCalledOnce();
+  expect(retry.release).toHaveBeenCalledOnce();
 });
 
-it("releases a late sibling lease after another raster has already failed", async () => {
+it("releases a late sibling and ignores a pending retry after unmount", async () => {
   const f = fixture(),
-    late = f.lease("late");
-  try {
-    f.root.render(createElement(Fragment, {}, f.element("first"), f.element("second")));
-    f.pending[0].reject(Error("first preparation failed"));
-    await expect(f.root.whenCommitted()).rejects.toThrow("first preparation failed");
-    f.pending[1].resolve(late);
-    await f.tick();
-    expect(late.release).toHaveBeenCalledTimes(1);
-    expect(f.scene.nodes.size).toBe(1);
-  } finally {
-    f.cleanup();
-  }
-  expect(late.release).toHaveBeenCalledTimes(1);
+    late = f.lease("late"),
+    retry = f.lease("retry");
+  f.root.render(createElement(Fragment, {}, f.element("first"), f.element("second")));
+  f.pending[0].reject(Error("first preparation failed"));
+  await f.tick();
+  expect(f.pending).toHaveLength(3);
+  f.cleanup();
+  f.pending[1].resolve(late);
+  f.pending[2].resolve(retry);
+  await f.tick();
+  expect(f.errors).not.toHaveBeenCalled();
+  expect(late.release).toHaveBeenCalledOnce();
+  expect(retry.release).toHaveBeenCalledOnce();
+  expect(f.scene.nodes.size).toBe(1);
 });
 
 it("retires pending rasters when a later synchronous layout walk fails", async () => {
@@ -187,18 +194,20 @@ it("preserves the preceding visible cohort until a failed replacement is recover
     f.pending[1].resolve(partial);
     await f.tick();
     f.pending[2].reject(Error("replacement failed"));
-    await expect(f.root.whenCommitted()).rejects.toThrow("replacement failed");
-    expect(partial.release).toHaveBeenCalledTimes(1);
+    await f.tick();
+    expect(f.pending[3].text).toBe("failed");
+    expect(partial.release).not.toHaveBeenCalled();
     expect(previous.release).not.toHaveBeenCalled();
     expect(f.scene.nodes.get(node.id)).toBe(node);
-    // Existing root contract: the next synchronous flush surfaces the latched
-    // failure even though its new asynchronous preparation has been queued.
-    expect(() => f.root.render(f.element("recovered"))).toThrow("replacement failed");
     f.pending[3].resolve(recovered);
     await f.root.whenCommitted();
-    expect(previous.release).toHaveBeenCalledTimes(1);
+    expect(f.scene.root.children.map((child) => child.fields.uri)).toEqual([
+      "fixture:/partial",
+      "fixture:/recovered",
+    ]);
+    expect(previous.release).toHaveBeenCalledOnce();
     expect(recovered.release).not.toHaveBeenCalled();
-    expect(f.errors).toHaveBeenCalledTimes(1);
+    expect(f.errors).not.toHaveBeenCalled();
   } finally {
     f.cleanup();
   }

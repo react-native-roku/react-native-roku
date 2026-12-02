@@ -3,6 +3,9 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 declare const __DEV__: boolean;
 declare const __RNR_STRICT_FALLBACK_CODES__: false | readonly string[];
 
+/** A channel explicitly requires this compatibility fallback to fail qualification. */
+export class StrictFallbackError extends RokuHostError {}
+
 /**
  * Rule 1 (docs/failure-policy.md): a feature that only changes appearance, or
  * that React Native apps use in ways Roku can only approximate, does the
@@ -22,7 +25,7 @@ export function degraded(code: string, did: string, kind: string = code): void {
     __RNR_STRICT_FALLBACK_CODES__ &&
     __RNR_STRICT_FALLBACK_CODES__.includes(code)
   )
-    throw new RokuHostError(
+    throw new StrictFallbackError(
       code,
       "This channel requires strict handling for this compatibility fallback.",
     );
