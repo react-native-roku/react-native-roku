@@ -426,7 +426,11 @@ export function SurfaceClip({
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
       if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
-      composedDimensions.current[axis] = Number(value);
+      // A retired bitmap can finish decoding after its replacement was submitted.
+      // MaskGroup reports the decoded bitmap dimensions, before maskSize scaling.
+      const decoded = Number(value);
+      if (maskSize.current && decoded !== maskSize.current[axis]) return;
+      composedDimensions.current[axis] = decoded;
       const dimensions = composedDimensions.current;
       if (dimensions.width > 0 && dimensions.height > 0) {
         revealed.current = true;

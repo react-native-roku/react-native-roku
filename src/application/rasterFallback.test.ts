@@ -561,6 +561,9 @@ it.each([true, false])(
         expect(mask().fields.maskUri).toBe("fixture:/mask-300");
         expect(warnings.all()).toEqual([]);
       } else {
+        // A late positive observation from the retired 220px bitmap
+        // cannot acknowledge the replacement that the decoder never displayed.
+        f.scene.emit(mask(), "maskBitmapWidth", 220);
         await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs + 10);
         await vi.waitFor(() => expect(submissions()).toHaveLength(2));
         expect(mask().children[0].fields.visible).toBe(true);
