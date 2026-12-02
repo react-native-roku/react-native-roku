@@ -1,6 +1,7 @@
 import { createElement, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
+import { State } from "../react-native/gestureHandler";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -24,6 +25,7 @@ import {
   makeMutable,
   runOnUI,
   scrollTo,
+  useAnimatedGestureHandler,
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedScrollHandler,
@@ -429,4 +431,50 @@ describe("running work on the UI runtime", () => {
     expect(counter.getBlocking()).toBe(2);
     expect(counter.getDirty()).toBe(2);
   });
+});
+
+it("keeps legacy gesture callbacks and their shared context across a render", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+  const events: unknown[] = [];
+  type Pan = { state: number; oldState: number; translationX: number };
+  let handler: ((event: Pan | { nativeEvent: Pan }) => void) | undefined;
+  function App({ label }: { label: string }) {
+    handler = useAnimatedGestureHandler<Pan, { origin?: number }>({
+      onStart: (event, context) => {
+        context.origin = event.translationX;
+      },
+      onActive: (event, context) =>
+        events.push([label, "active", event.translationX, context.origin]),
+      onEnd: (_event, context) => events.push([label, "end", context.origin]),
+      onCancel: () => events.push(["cancel"]),
+      onFail: () => events.push(["fail"]),
+      onFinish: (_event, _context, interrupted) => events.push(["finish", interrupted]),
+    });
+    return createElement(View);
+  }
+  try {
+    root.render(createElement(App, { label: "initial" }));
+    await root.whenCommitted();
+    const emit = handler!;
+    emit({ nativeEvent: { oldState: 0, state: State.BEGAN, translationX: 3 } });
+    root.render(createElement(App, { label: "updated" }));
+    await root.whenCommitted();
+    expect(handler).toBe(emit);
+    emit({ oldState: State.BEGAN, state: State.ACTIVE, translationX: 14 });
+    emit({ oldState: State.ACTIVE, state: State.END, translationX: 17 });
+    emit({ oldState: State.BEGAN, state: State.FAILED, translationX: 0 });
+    emit({ oldState: State.ACTIVE, state: State.CANCELLED, translationX: 0 });
+    expect(events).toEqual([
+      ["updated", "active", 14, 3],
+      ["updated", "end", 3],
+      ["finish", false],
+      ["fail"],
+      ["finish", true],
+      ["cancel"],
+      ["finish", true],
+    ]);
+  } finally {
+    root.unmount();
+  }
 });
