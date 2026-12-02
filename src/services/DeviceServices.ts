@@ -59,6 +59,7 @@ export interface DeviceServices {
     request(packet: { op: "catalog" | "purchase" | "restore"; sku?: string }): Promise<unknown>;
   };
   readonly files?: import("./deviceFiles").DeviceFiles;
+  readonly vectorIcons?: import("./vectorIconImages").VectorIconImages;
   readonly textEntry?: TextEntryPort;
   /** Raw platform facts; shared playback code owns capability policy. */
   readonly nativeCapabilities?: {

@@ -578,6 +578,11 @@
       "source": "src/media/trackPlayerModule.ts",
       "supported": "TrackPlayerModule plays and advances a queue using Roku audio observations.",
       "limitations": "Background playback services and lock-screen controls are unavailable."
+    },
+    "react-native-vector-icons": {
+      "source": "src/services/vectorIconImages.ts",
+      "supported": "Packaged icon fonts render as text or produce asynchronous native PNG images through RNVectorIcons.",
+      "limitations": "Synchronous extraction and loading fonts outside the package are unavailable. Returned images remain valid within a bounded channel cache."
     }
   },
   "modules": {

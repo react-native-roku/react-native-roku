@@ -22,6 +22,7 @@ import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
 import { SdkTextRasterTransport } from "./SdkTextRasterTransport";
+import { createVectorIconImages } from "../services/vectorIconImages";
 import { createSdkDeviceServices } from "./SdkDeviceServices";
 import { createSdkWebTransport } from "./SdkWebTransport";
 import { createSecureTextSockets } from "./SdkSecureTextSocket";
@@ -195,8 +196,14 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
         text = new SdkTextMetrics(scene, options.fonts);
-        textRaster = new TextRasterCache(
-          new SdkTextRasterTransport(raster, options.fonts.assets, services.randomUUID()),
+        const rasterTransport = new SdkTextRasterTransport(
+          raster,
+          options.fonts.assets,
+          services.randomUUID(),
+        );
+        textRaster = new TextRasterCache(rasterTransport);
+        const vectorIcons = createVectorIconImages(text, (specs, name) =>
+          rasterTransport.draw(specs, name),
         );
         startupMark("mount-start");
         application = options.mount({
@@ -209,6 +216,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             files,
             testChannelStore,
             nativeCapabilities: deviceFacts,
+            vectorIcons,
             textEntry,
           },
           webTransport: createSdkWebTransport(),

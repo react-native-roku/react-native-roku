@@ -14,7 +14,7 @@ sub runRaster()
     m.fs = CreateObject("roFileSystem")
     m.fs.createDirectory(m.directory)
     m.fonts = {}
-    m.assetName = CreateObject("roRegex", "^text-[0-9]+\.png$", "")
+    m.assetName = CreateObject("roRegex", "^(text|icon)-[0-9]+\.png$", "")
     port = CreateObject("roMessagePort")
     m.top.observeField("command", port)
     command = m.top.command
@@ -299,7 +299,7 @@ function writeTextAsset(request as object) as object
     return { uri: path }
 end function
 
-' Only files written by this transport (text-N.png in its own directory) can be
+' Only files written by this transport in its own directory can be
 ' removed. Removing a file that is already gone succeeds.
 function deleteTextAsset(request as object) as object
     prefix = m.directory + "/"
