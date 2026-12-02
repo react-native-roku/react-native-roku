@@ -234,6 +234,11 @@ How this works:
 
 ### Expo Router
 
+Expo Router entry points receive deep links while the channel is running by default.
+For a React Navigation or custom entry point, set `"inputLaunch": true` in
+`roku.config.json` to enable delivery to the running channel. Set it to `false`
+to disable warm links. Cold launch links still work.
+
 An Expo Router app keeps its route files. Put them in `app` (or `src/app`), with
 `_layout` files that render `Stack`, `Tabs` or `Slot`, as for a phone:
 

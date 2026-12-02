@@ -62,6 +62,8 @@ export interface RokuProjectConfig {
    * leaves a resumed channel that never finishes starting.
    */
   instantResume?: boolean;
+  /** Receive links in a running channel. Defaults to true for Expo Router entry points. */
+  inputLaunch?: boolean;
   storageNamespace?: string;
   mountOptions?: Record<string, unknown>;
   background?: string;

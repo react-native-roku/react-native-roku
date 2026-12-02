@@ -487,7 +487,9 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
   const { resolved } = props;
   useEffect(() => {
     if (resolved.kind === "ready" && !status.retired && subtitles)
-      notifyMediaObserver(latest.current.onTextTracks, { textTracks: describeTextTracks(subtitles, activeSubtitle) });
+      notifyMediaObserver(latest.current.onTextTracks, {
+        textTracks: describeTextTracks(subtitles, activeSubtitle),
+      });
   }, [resolved, status, subtitles, activeSubtitle]);
   useLayoutEffect(() => {
     status.retired = false;
@@ -512,8 +514,12 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
     const rateChanged = playing !== status.playing;
     status.playing = playing;
     status.reportedSeeking = seeking;
-    notifyMediaObserver(latest.current.onPlaybackStateChanged, { isPlaying: playing, isSeeking: seeking });
-    if (rateChanged) notifyMediaObserver(latest.current.onPlaybackRateChange, { playbackRate: playing ? 1 : 0 });
+    notifyMediaObserver(latest.current.onPlaybackStateChanged, {
+      isPlaying: playing,
+      isSeeking: seeking,
+    });
+    if (rateChanged)
+      notifyMediaObserver(latest.current.onPlaybackRateChange, { playbackRate: playing ? 1 : 0 });
   };
   useImperativeHandle(
     ref,
@@ -739,7 +745,8 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
           onBufferingProgress:
             props.onRokuBufferingProgress &&
             ((percentage: number) => {
-              if (!status.retired) notifyMediaObserver(latest.current.onRokuBufferingProgress, percentage);
+              if (!status.retired)
+                notifyMediaObserver(latest.current.onRokuBufferingProgress, percentage);
             }),
           onAudioTracks: (value: unknown) => {
             const next = rokuTracks(value);

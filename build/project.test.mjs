@@ -382,7 +382,6 @@ test("both build paths write the same manifest entries, including the configured
     ui_resolutions: "fhd",
     rsg_version: "2.0",
     run_as_process: 1,
-    supports_input_launch: 1,
     splash_color: "0x123456FF",
     splash_min_time: 0,
   };
@@ -407,6 +406,10 @@ test("both build paths write the same manifest entries, including the configured
       ],
     );
   assert.equal(custom.app.entryPoint, "src/generated/entry.ts");
+  writeConfig({ ...config, inputLaunch: true });
+  assert.deepEqual(await generatedManifest(), { ...expected, supports_input_launch: 1 });
+  writeConfig({ ...config, inputLaunch: "yes" });
+  await assert.rejects(generatedManifest(), /"inputLaunch" must be a boolean/);
   writeConfig({ ...config, instantResume: true });
   assert.deepEqual(await generatedManifest(), { ...expected, sdk_instant_resume: 1 });
   writeConfig({ ...config, instantResume: "yes" });

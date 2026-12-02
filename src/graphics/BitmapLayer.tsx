@@ -3,7 +3,6 @@ import { warnOnce } from "../host/degrade";
 import { useNativeHost } from "../react-native/nativeHostContext";
 import { acquireRaster, warnRasterFallback } from "./acquireRaster";
 import { useRasterLoadStatus } from "./useRasterLoadStatus";
-import { warnOnce } from "../host/degrade";
 import type { TextRasterLease } from "./textRaster.types";
 const warnBitmapRelease = () =>
   warnOnce(

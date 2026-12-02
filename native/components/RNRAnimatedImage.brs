@@ -7,6 +7,10 @@ sub updateAnimationBounds()
         loadAnimation()
         return
     end if
+    applyAnimationBounds()
+end sub
+
+sub applyAnimationBounds()
     m.animation.width = m.top.width
     m.animation.height = m.top.height
     m.animation.loadWidth = m.top.width
@@ -33,7 +37,7 @@ sub loadAnimation()
         m.top.animationState = "error:AnimatedImage is unavailable on this Roku."
         return
     end if
-    updateAnimationBounds()
+    applyAnimationBounds()
     m.animation.ObserveFieldScoped("state", "receiveAnimationState")
     m.top.AppendChild(m.animation)
     m.animation.mimeType = "video/lottie+json"

@@ -211,22 +211,22 @@ fallback. MaskGroup reports positive bitmap dimensions instead of a load status.
 A mask retries its address in a separate commit, so its children keep their mounted
 state and focus. The provider still checks invalid and oversized bitmaps.
 
-| Code                   | Decision | Reason or fallback                                                                           |
-| ---------------------- | -------- | -------------------------------------------------------------------------------------------- |
-| `C04_NATIVE_RASTER`    | KEEP     | The native raster reported an error.                                                         |
-| `C04_PNG`              | KEEP     | Internal: invalid bitmap geometry.                                                           |
-| `C04_RASTER_BUDGET`    | KEEP     | The provider refuses allocations beyond the raster budget.                                   |
-| `C04_RASTER_DISPOSED`  | KEEP     | Using retired raster resources is a lifecycle error.                                         |
-| `C04_RASTER_ENCODING`  | KEEP     | Corrupt native bitmap data.                                                                  |
-| `C04_RASTER_FONT_SIZE` | KEEP     | The native font cannot fit the bitmap budget.                                                |
-| `C04_RASTER_GEOMETRY`  | KEEP     | Non-finite raster geometry is invalid.                                                       |
-| `C04_RASTER_NAMESPACE` | KEEP     | Internal: invalid temporary raster namespace.                                                |
-| `C04_RASTER_PATH`      | KEEP     | Internal: invalid temporary raster path.                                                     |
-| `C04_RASTER_PIXELS`    | KEEP     | Corrupt or mismatched native bitmap data.                                                    |
-| `C04_RASTER_PROTOCOL`  | KEEP     | Native components built for another package version; rebuild.                                |
-| `C04_RASTER_SIZE`      | DEGRADE  | A text raster over 2048 px is drawn from a smaller bitmap (softer text) instead of throwing. |
-| `C04_RASTER_TIMEOUT`   | KEEP     | The native raster operation timed out: a device failure.                                     |
-| `C04_RASTER_TIMER_CLEANUP` | DEGRADE  | A retired deadline could not be cleared. The actual raster operation result is preserved.       |
+| Code                       | Decision | Reason or fallback                                                                           |
+| -------------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `C04_NATIVE_RASTER`        | KEEP     | The native raster reported an error.                                                         |
+| `C04_PNG`                  | KEEP     | Internal: invalid bitmap geometry.                                                           |
+| `C04_RASTER_BUDGET`        | KEEP     | The provider refuses allocations beyond the raster budget.                                   |
+| `C04_RASTER_DISPOSED`      | KEEP     | Using retired raster resources is a lifecycle error.                                         |
+| `C04_RASTER_ENCODING`      | KEEP     | Corrupt native bitmap data.                                                                  |
+| `C04_RASTER_FONT_SIZE`     | KEEP     | The native font cannot fit the bitmap budget.                                                |
+| `C04_RASTER_GEOMETRY`      | KEEP     | Non-finite raster geometry is invalid.                                                       |
+| `C04_RASTER_NAMESPACE`     | KEEP     | Internal: invalid temporary raster namespace.                                                |
+| `C04_RASTER_PATH`          | KEEP     | Internal: invalid temporary raster path.                                                     |
+| `C04_RASTER_PIXELS`        | KEEP     | Corrupt or mismatched native bitmap data.                                                    |
+| `C04_RASTER_PROTOCOL`      | KEEP     | Native components built for another package version; rebuild.                                |
+| `C04_RASTER_SIZE`          | DEGRADE  | A text raster over 2048 px is drawn from a smaller bitmap (softer text) instead of throwing. |
+| `C04_RASTER_TIMEOUT`       | KEEP     | The native raster operation timed out: a device failure.                                     |
+| `C04_RASTER_TIMER_CLEANUP` | DEGRADE  | A retired deadline could not be cleared. The actual raster operation result is preserved.    |
 
 ### Lists and scrolling
 
