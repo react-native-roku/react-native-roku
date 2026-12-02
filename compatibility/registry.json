@@ -534,6 +534,11 @@
     }
   },
   "nativeLibrarySupport": {
+    "mixpanel-react-native": {
+      "source": "src/react-native/nativeModuleStubs.ts",
+      "supported": "Mixpanel selects its upstream JavaScript SDK for event tracking and storage.",
+      "limitations": "Mixpanel's native SDK and native-only autocapture features are unavailable."
+    },
     "@sentry/react-native": {
       "source": "src/services/sentryCrash.ts",
       "supported": "The SDK sends JavaScript events through its fetch transport.",

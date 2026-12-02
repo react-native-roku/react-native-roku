@@ -130,10 +130,14 @@ export function withNativeModuleStubs<T extends object>(known: T): T {
     get(target, property, receiver) {
       if (typeof property !== "string" || Reflect.has(target, property))
         return Reflect.get(target, property, receiver);
-      // Sentry selects the real JavaScript fetch transport when native capture is absent.
-      // Both are capability probes. A truthy fallback would select the native crash
-      // transport or the Rork browser billing sandbox on Roku.
-      if (property === "RNSentry" || property === "RorkSandbox") return null;
+      // These probes choose the SDK's JavaScript path or select a host-specific
+      // implementation. A truthy stub would select the unsupported native path.
+      if (
+        property === "RNSentry" ||
+        property === "RorkSandbox" ||
+        property === "MixpanelReactNative"
+      )
+        return null;
       if (probes.has(property) || property.startsWith("_")) return undefined;
       return nativeModuleStub(property);
     },

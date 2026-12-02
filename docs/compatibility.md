@@ -639,6 +639,9 @@ hashes are available. The Roku task cannot supply a persistent documents
 directory, file timestamps, positional writes, iOS protection or the mobile
 transfer services. Operations that require those features reject.
 
+`mixpanel-react-native` selects its JavaScript SDK for event tracking and
+storage. Mixpanel's native autocapture features are unavailable.
+
 ## React Native's private imports
 
 Libraries import a few files under `react-native/Libraries/` that React Native does

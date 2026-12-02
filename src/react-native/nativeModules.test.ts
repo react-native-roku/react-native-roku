@@ -112,6 +112,12 @@ describe("TurboModuleRegistry", () => {
 });
 
 describe("NativeModules", () => {
+  it("lets Mixpanel choose its JavaScript SDK when the native SDK is absent", () => {
+    const modules = NativeModules as Record<string, unknown>;
+    expect(modules.MixpanelReactNative).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("returns a stub for a module Roku lacks", () => {
     const stub = (NativeModules as Record<string, any>).RNFoo;
     expect(stub).toBeTypeOf("object");
