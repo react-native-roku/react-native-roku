@@ -84,7 +84,10 @@ end function
 
 ' The JS side writes id as the last key; only the tail of a request is searched.
 function requestId(command as string) as dynamic
-    match = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "").match(Right(command, 32))
+    pattern = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "")
+    if pattern = invalid then return invalid
+    match = pattern.match(Right(command, 32))
+    if type(match) <> "roArray" then return invalid
     if match.count() = 2 then return ParseJson(match[1])
     return invalid
 end function

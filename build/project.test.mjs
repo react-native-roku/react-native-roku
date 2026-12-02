@@ -649,6 +649,21 @@ test("the generated device facts bridge bounds render and Task parsing", (t) => 
   );
 });
 
+test("generated request identifiers guard regex allocation and matching", (t) => {
+  const files = generatedChannel(t);
+  for (const name of ["DeviceFacts", "DeviceFactsTask", "TextRaster", "TextRasterTask"]) {
+    const source = files.get(`components/RNR${name}.brs`);
+    const id = source
+      .split("function requestId(command as string) as dynamic")[1]
+      .split("end function")[0];
+    assert.match(
+      id,
+      /pattern = CreateObject\("roRegex"[^\n]+\n\s*if pattern = invalid then return invalid\s+match = pattern\.match\(Right\(command, 32\)\)\s+if type\(match\) <> "roArray" then return invalid\s+if match\.count\(\) = 2 then return ParseJson\(match\[1\]\)/,
+      name,
+    );
+  }
+});
+
 test("the generated DeviceFacts Task validates optional firmware fields independently", (t) => {
   const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
   const publish = source.split("sub publishDeviceEvent(info as dynamic)")[1].split("end sub")[0];
