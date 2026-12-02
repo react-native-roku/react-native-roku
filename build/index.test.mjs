@@ -95,3 +95,71 @@ test("package.json of Reanimated and Worklets resolves to the reviewed version, 
   // Other subpaths of an adapted package still fail with the explanation.
   assert.equal(resolveAdapter("react-native-reanimated/plugin"), null);
 });
+
+test("both bundlers read the consumer's Expo package metadata alongside the runtime adapters", async (t) => {
+  const { build } = await import("esbuild");
+  const { rokuPlugin } = await import("./esbuild.mjs");
+  const { withRoku } = await import("./metro.cjs");
+  const { mkdirSync, realpathSync } = await import("node:fs");
+  const root = mkdtempSync(resolve(tmpdir(), "roku-expo-metadata-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(resolve(root, "package.json"), '{"name":"fixture","private":true}');
+  const entry = resolve(root, "entry.mjs");
+  writeFileSync(
+    entry,
+    'import { version as expo } from "expo/package.json";\n' +
+      'import { version as router } from "expo-router/package.json";\n' +
+      "export { expo, router };\n",
+  );
+  for (const [name, version] of [
+    ["expo", "56.0.14"],
+    ["expo-router", "56.2.5"],
+  ]) {
+    const directory = resolve(root, "node_modules", name);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(resolve(directory, "package.json"), JSON.stringify({ name, version }));
+  }
+  const bundled = await build({
+    absWorkingDir: root,
+    entryPoints: [entry],
+    bundle: true,
+    format: "esm",
+    write: false,
+    logLevel: "silent",
+    plugins: [rokuPlugin({ root })],
+  });
+  const result = await import(
+    "data:text/javascript;base64," + Buffer.from(bundled.outputFiles[0].text).toString("base64")
+  );
+  assert.equal(result.expo, "56.0.14");
+  assert.equal(result.router, "56.2.5");
+
+  const config = withRoku({ projectRoot: root });
+  const resolveFor = (name) =>
+    config.resolver.resolveRequest({ originModulePath: entry }, name, "roku");
+  for (const name of ["expo", "expo-router"]) {
+    const specifier = name + "/package.json";
+    assert.equal(
+      resolveFor(specifier).filePath,
+      realpathSync(resolve(root, "node_modules", specifier)),
+    );
+    assert.equal(resolveFor(name).filePath, resolveAdapter(name));
+  }
+  assert.throws(() => resolveFor("expo-router/internal"), /part of expo-router/);
+  const hidden = resolve(root, "deep");
+  mkdirSync(resolve(hidden, "node_modules/expo"), { recursive: true });
+  writeFileSync(
+    resolve(hidden, "node_modules/expo/package.json"),
+    '{"name":"expo","exports":{"./package.json":"./code.js"}}',
+  );
+  writeFileSync(resolve(hidden, "node_modules/expo/code.js"), "throw Error('native code');");
+  assert.throws(
+    () =>
+      config.resolver.resolveRequest(
+        { originModulePath: resolve(hidden, "entry.mjs") },
+        "expo/package.json",
+        "roku",
+      ),
+    /part of expo/,
+  );
+});

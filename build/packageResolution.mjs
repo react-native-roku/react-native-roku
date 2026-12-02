@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 /**
  * How a Roku build chooses a package's entry file. It follows React Native and
@@ -131,6 +132,15 @@ export function findPackage(name, directory) {
     }
     if (dirname(current) === current) return undefined;
   }
+}
+
+/** Expo's published manifests expose the installed versions without loading mobile code. */
+export function installedExpoManifest(specifier, fromDirectory) {
+  if (specifier !== "expo/package.json" && specifier !== "expo-router/package.json") return;
+  try {
+    const file = createRequire(resolve(fromDirectory, "package.json")).resolve(specifier);
+    if (basename(file) === "package.json") return file;
+  } catch {}
 }
 
 /**
