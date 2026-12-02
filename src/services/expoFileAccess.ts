@@ -1,7 +1,7 @@
 import { nativeDeviceServices } from "../react-native/environment";
 import { decodeBase64, encodeBase64 } from "./base64";
 import { encodeUtf8, decodeUtf8 } from "./utf8";
-import { type FileDetails, type FileRequest, filePath } from "./deviceFiles";
+import { type FileDetails, type FileRequest, filePath, tryFileRange } from "./deviceFiles";
 import { UnavailabilityError } from "./expoModuleClasses";
 
 function request(packet: FileRequest) {
@@ -79,6 +79,15 @@ export const legacyFiles = {
     uri: string,
     options: Encoding & { length?: number; position?: number } = {},
   ) {
+    if (options.encoding === "base64" && options.length !== undefined) {
+      const range = await tryFileRange(
+        nativeDeviceServices().files,
+        uri,
+        options.position ?? 0,
+        options.length,
+      );
+      if (range !== undefined) return range;
+    }
     const encoded = await read(uri);
     if (
       options.encoding === "base64" &&

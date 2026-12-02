@@ -94,3 +94,42 @@ it("round-trips text and binary data in Expo's async and legacy APIs without cla
     release();
   }
 });
+
+it("reads an Expo legacy base64 slice directly on hosts with native range support", async () => {
+  const ranges: unknown[][] = [];
+  const unbind = bindNativeEnvironment({
+    viewport: { width: 640, height: 360 },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "fixture",
+      randomBytes: (n) => new Uint8Array(n),
+      files: {
+        async request() {
+          throw Error("Requested the full file");
+        },
+        async readRange(...args) {
+          ranges.push(args);
+          return "AP8=";
+        },
+      },
+    },
+  });
+  try {
+    const legacy = requireModule("ExponentFileSystem") as {
+      readAsStringAsync(
+        uri: string,
+        options: { encoding: string; position: number; length: number },
+      ): Promise<string>;
+    };
+    await expect(
+      legacy.readAsStringAsync("pkg:/a%20b.mp4", {
+        encoding: "base64",
+        position: 4_000_000,
+        length: 2,
+      }),
+    ).resolves.toBe("AP8=");
+    expect(ranges).toEqual([["pkg:/a%20b.mp4", 4_000_000, 2]]);
+  } finally {
+    unbind();
+  }
+});

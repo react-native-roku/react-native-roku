@@ -15,6 +15,20 @@ export interface DeviceFiles {
   readRange?(uri: string, position: number, length: number): Promise<unknown>;
 }
 
+/** Return undefined for hosts or coordinates that need the caller's legacy read. */
+export async function tryFileRange(
+  files: DeviceFiles | undefined,
+  uri: string,
+  position: number,
+  length: number,
+): Promise<string | undefined> {
+  const isInt = (value: number) => Number.isInteger(value) && value >= 0 && value <= 0x7fffffff;
+  if (!files?.readRange || !isInt(position) || !isInt(length)) return undefined;
+  const result = await files.readRange(filePath(uri), position, length);
+  if (typeof result !== "string") throw new Error("The file service returned invalid bytes");
+  return result;
+}
+
 /** Keep file operations in channel storage, and keep application assets read only. */
 export function filePath(input: string, writing = false, native = false): string {
   if (typeof input !== "string") throw new Error("Expected a Roku file URI");
