@@ -10,6 +10,12 @@ const fallbacks = {
   graphic: ["C09_RASTER_PORT", "The graphic bitmap could not be drawn; leaving its space empty."],
 } as const;
 
+/** Report the visual fallback once whether generation or native decoding refused it. */
+export function warnRasterFallback(kind: keyof typeof fallbacks): void {
+  const [code, message] = fallbacks[kind];
+  warnOnce(code, code, message);
+}
+
 /** Retry a refused draw once while it is still wanted. The caller owns every delivered lease. */
 export function acquireRaster(
   kind: keyof typeof fallbacks,
@@ -29,8 +35,7 @@ export function acquireRaster(
       if (!current()) return;
       if (error instanceof StrictFallbackError) throw error;
       if (retry) return attempt(false);
-      const [code, message] = fallbacks[kind];
-      warnOnce(code, code, message);
+      warnRasterFallback(kind);
       fallback();
     });
   };

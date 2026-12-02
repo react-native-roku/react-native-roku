@@ -205,7 +205,11 @@ The raster provider rejects a draw that it cannot produce within its native limi
 The renderer retries that draw once. If both attempts fail, text uses a plain native
 label, a decorative graphic leaves its box empty, and a rounded mask shows its
 children unclipped. Each fallback reports one development warning per kind.
-The provider decisions below still protect callers from invalid or oversized bitmaps.
+If the native Poster refuses the generated image or fails to report readiness within
+the image decoder deadline, the renderer retries its display once and uses the same
+fallback. MaskGroup reports positive bitmap dimensions instead of a load status.
+A mask retries its address in a separate commit, so its children keep their mounted
+state and focus. The provider still checks invalid and oversized bitmaps.
 
 | Code                   | Decision | Reason or fallback                                                                           |
 | ---------------------- | -------- | -------------------------------------------------------------------------------------------- |

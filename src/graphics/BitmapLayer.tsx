@@ -1,6 +1,7 @@
 import { createElement, useEffect, useState, useRef } from "react";
 import { useNativeHost } from "../react-native/nativeHostContext";
-import { acquireRaster } from "./acquireRaster";
+import { acquireRaster, warnRasterFallback } from "./acquireRaster";
+import { useRasterLoadStatus } from "./useRasterLoadStatus";
 import { warnOnce } from "../host/degrade";
 import type { TextRasterLease } from "./textRaster.types";
 export function BitmapLayer({
@@ -21,7 +22,20 @@ export function BitmapLayer({
   const [state, setState] = useState<
     { identity: string; uri: string } | { identity: string; error: unknown }
   >();
+  const [failed, setFailed] = useState<{ identity: string; retry: boolean }>();
+  const current = failed?.identity === identity ? failed : undefined;
+  const exhausted = current?.retry === false;
+  const decode = useRasterLoadStatus(
+    () => {
+      if (current?.retry) warnRasterFallback("graphic");
+      setFailed({ identity, retry: !current?.retry });
+    },
+    current ?? identity,
+    !exhausted && state?.identity === identity && "uri" in state,
+    host.whenCommitted,
+  );
   useEffect(() => {
+    if (exhausted) return;
     let active = true,
       lease: TextRasterLease | undefined;
     const port = host.raster?.acquirePixels;
@@ -58,10 +72,12 @@ export function BitmapLayer({
       active = false;
       lease?.release();
     };
-  }, [host, identity, width, height]);
+  }, [host, identity, width, height, exhausted]);
   if (state?.identity === identity && "error" in state) throw state.error;
-  return state?.identity === identity && "uri" in state
+  return !exhausted && state?.identity === identity && "uri" in state
     ? createElement("poster", {
+        key: current?.retry ? "retry" : identity,
+        events: decode,
         fields: { uri: state.uri, loadDisplayMode: "scaleToFit" },
         layout: { decoration: "background" },
       })

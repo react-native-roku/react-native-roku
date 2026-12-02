@@ -1,8 +1,10 @@
-import { createElement, type ReactNode } from "react";
+import { createElement, useState, type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { TextRasterCache } from "../graphics/TextRasterCache";
+import type { NativeGraphics } from "../graphics/surfaces";
 import { BitmapLayer } from "../graphics/BitmapLayer";
 import type { TextRasterProvider } from "../graphics/textRaster.types";
+import { imageProbeTimeoutMs } from "../react-native/imageProbe";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { Pressable, Text, View } from "../react-native/primitives";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -10,7 +12,11 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { mountApplication } from "./mountApplication";
 
 const warnings = developmentWarnings();
-function mount(element: ReactNode, raster: TextRasterProvider) {
+function mount(
+  element: ReactNode,
+  raster: TextRasterProvider,
+  graphics: NativeGraphics = { effects: true, composedMasks: true },
+) {
   const scene = new RecordingSceneGraph();
   const onError = vi.fn();
   const selected = vi.fn();
@@ -18,7 +24,7 @@ function mount(element: ReactNode, raster: TextRasterProvider) {
     {
       scene,
       viewport: { width: 640, height: 360 },
-      graphics: { effects: true, composedMasks: true },
+      graphics,
       text: {
         prepare() {},
         metrics: () => ({ lineHeight: 20, width: (text) => text.length * 10 }),
@@ -219,5 +225,243 @@ it("preserves a pressable heading and its focus identity silently in production"
     expect(warnings.warn).not.toHaveBeenCalled();
   } finally {
     await f.app.dispose();
+  }
+});
+
+it("does not restart an exhausted mixed heading when an unrelated sibling updates", async () => {
+  const acquireInline = vi.fn().mockRejectedValue(timeout());
+  let update!: (count: number) => void;
+  function Screen() {
+    const [count, setCount] = useState(0);
+    update = setCount;
+    return createElement(
+      View,
+      {},
+      createElement(
+        Text,
+        { style: headingStyle },
+        count < 2 ? "Home" : "New",
+        createElement(Text, { style: { color: "red" } }, " heading"),
+      ),
+      createElement(Text, {}, String(count)),
+    );
+  }
+  const f = mount(createElement(Screen), { acquire: vi.fn(), acquireInline, dispose() {} });
+  try {
+    await vi.waitFor(() =>
+      expect(f.nodes().some((n) => n.fields.text === "Home heading")).toBe(true),
+    );
+    expect(acquireInline).toHaveBeenCalledTimes(2);
+    update(1);
+    await vi.waitFor(() => expect(f.nodes().some((n) => n.fields.text === "1")).toBe(true));
+    await f.app.whenCommitted();
+    expect(f.nodes().some((n) => n.fields.text === "Home heading")).toBe(true);
+    expect(acquireInline).toHaveBeenCalledTimes(2);
+    expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]);
+    const lease = image();
+    acquireInline.mockResolvedValue(lease);
+    update(2);
+    await vi.waitFor(() =>
+      expect(f.nodes().some((n) => n.fields.uri === lease.image.uri)).toBe(true),
+    );
+    expect(acquireInline).toHaveBeenCalledTimes(3);
+    await f.stillUsable();
+  } finally {
+    await f.app.dispose();
+  }
+});
+
+it("retries native display of a generated heading and shows readable text if both Poster decodes fail", async () => {
+  const lease = image();
+  const acquire = vi.fn().mockResolvedValue(lease);
+  const f = mount(createElement(Text, { nativeID: "heading", style: headingStyle }, "Home"), {
+    acquire,
+    dispose() {},
+  });
+  const poster = () => f.nodes().find((n) => n.type === "poster" && n.fields.id === "heading");
+  try {
+    await f.app.whenCommitted();
+    const first = poster()!;
+    expect(first.fields.uri).toBe(lease.image.uri);
+    f.scene.emit(first, "loadStatus", "failed");
+    await vi.waitFor(() => expect(poster()?.id).not.toBe(first.id));
+    const second = poster()!;
+    expect(second.fields.uri).toBe(lease.image.uri);
+    f.scene.emit(second, "loadStatus", "failed");
+    await vi.waitFor(() =>
+      expect(f.nodes().some((n) => n.type === "label" && n.fields.text === "Home")).toBe(true),
+    );
+    expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]);
+    await f.stillUsable();
+  } finally {
+    await f.app.dispose();
+  }
+});
+
+it.each([true, false])(
+  "retries a stalled graphic and releases its lease (native loading event %s)",
+  async (reportsLoading) => {
+    vi.useFakeTimers();
+    const lease = image(),
+      acquirePixels = vi.fn().mockResolvedValue(lease);
+    const f = mount(
+      createElement(BitmapLayer, {
+        identity: "tiles",
+        width: 10,
+        height: 10,
+        pixels: () => new Uint8Array(400),
+      }),
+      { acquire: vi.fn(), acquirePixels, dispose() {} },
+    );
+    const poster = () => f.nodes().find((n) => n.fields.uri === lease.image.uri);
+    try {
+      await vi.waitFor(() => expect(poster()).toBeDefined());
+      const first = poster()!;
+      if (reportsLoading) f.scene.emit(first, "loadStatus", "loading");
+      await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs);
+      await vi.waitFor(() => expect(poster()?.id).not.toBe(first.id));
+      if (reportsLoading) f.scene.emit(poster()!, "loadStatus", "loading");
+      await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs);
+      await vi.waitFor(() => expect(poster()).toBeUndefined());
+      expect(lease.release).toHaveBeenCalledTimes(1);
+      expect(acquirePixels).toHaveBeenCalledTimes(1);
+      expect(warnings.all()).toEqual([expect.stringContaining("C09_RASTER_PORT")]);
+      await f.stillUsable();
+    } finally {
+      await f.app.dispose();
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("uncovers the same mounted controls after a mask never reports decoded dimensions on either load", async () => {
+  vi.useFakeTimers();
+  const lease = image(),
+    acquirePixels = vi.fn().mockResolvedValue(lease),
+    press = vi.fn();
+  const f = mount(
+    createElement(
+      View,
+      { style: { width: 220, height: 70, borderRadius: 10, overflow: "hidden" } },
+      createElement(
+        Pressable,
+        { nativeID: "masked", hasTVPreferredFocus: true, onPress: press },
+        createElement(Text, {}, "Inside"),
+      ),
+    ),
+    { acquire: vi.fn(), acquirePixels, dispose() {} },
+  );
+  const mask = () => f.nodes().find((n) => n.type === "maskGroup");
+  try {
+    await vi.waitFor(() => expect(mask()?.fields.maskUri).toBe(lease.image.uri));
+    const masked = f.nodes().find((n) => n.fields.id === "masked")!;
+    expect(mask()?.children[0]?.fields.visible).toBe(false);
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs);
+    const submissions = () =>
+      f.scene.operations
+        .filter((op) => op.node === mask()?.id && op.operation === "set" && op.field === "maskUri")
+        .map((op) => op.value);
+    await vi.waitFor(() =>
+      expect(submissions().filter((uri) => uri === lease.image.uri)).toHaveLength(2),
+    );
+    expect(submissions()).toContain(null);
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs);
+    await vi.waitFor(() => expect(mask()?.children[0]?.fields.visible).toBe(true));
+    expect(mask()?.fields.maskUri).toBeFalsy();
+    expect(f.nodes().find((n) => n.fields.id === "masked")).toBe(masked);
+    expect(warnings.all()).toEqual([expect.stringContaining("C03_ROUNDED_CLIP")]);
+    await f.app.whenCommitted();
+    expect(f.nodes().some((node) => node.fields.id === "roku-error-reload")).toBe(false);
+    f.app.input.observeFocus("masked", true);
+    f.app.remote({ key: "select", phase: "down" });
+    f.app.remote({ key: "select", phase: "up" });
+    expect(press).toHaveBeenCalledOnce();
+  } finally {
+    await f.app.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("keeps a generated pressable heading when its second native display succeeds", async () => {
+  vi.useFakeTimers();
+  const lease = image(),
+    press = vi.fn();
+  const f = mount(
+    createElement(Text, { style: headingStyle, onPress: press, nativeID: "heading" }, "Home"),
+    { acquire: vi.fn().mockResolvedValue(lease), dispose() {} },
+  );
+  const poster = () => f.nodes().find((n) => n.type === "poster" && n.fields.id === "heading");
+  try {
+    await vi.waitFor(() => expect(poster()?.fields.uri).toBe(lease.image.uri));
+    const first = poster()!;
+    f.scene.emit(first, "loadStatus", "failed");
+    await vi.waitFor(() => expect(poster()?.id).not.toBe(first.id));
+    f.scene.emit(poster()!, "loadStatus", "loading");
+    f.scene.emit(poster()!, "loadStatus", "ready");
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs * 2);
+    expect(poster()?.fields.uri).toBe(lease.image.uri);
+    expect(warnings.warn).not.toHaveBeenCalled();
+    await f.app.whenCommitted();
+    f.app.input.observeFocus("heading", true);
+    f.app.remote({ key: "select", phase: "down" });
+    f.app.remote({ key: "select", phase: "up" });
+    expect(press).toHaveBeenCalledOnce();
+    expect(f.nodes().some((n) => n.fields.id === "roku-error-reload")).toBe(false);
+  } finally {
+    await f.app.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("retries packaged corner masks and reveals their children only after all four fresh decoder acknowledgements", async () => {
+  vi.useFakeTimers();
+  const uris = ["pkg:/tl.png", "pkg:/tr.png", "pkg:/br.png", "pkg:/bl.png"] as const;
+  const f = mount(
+    createElement(
+      View,
+      { style: { width: 240, height: 100, borderRadius: 8, overflow: "hidden" } },
+      createElement(Text, {}, "Content"),
+    ),
+    { acquire: vi.fn(), dispose() {} },
+    { effects: true, cornerMasks: uris },
+  );
+  const masks = () => f.nodes().filter((n) => n.type === "maskGroup");
+  const tell = (node: ReturnType<typeof masks>[number]) => {
+    f.scene.emit(node, "maskBitmapWidth", 64);
+    f.scene.emit(node, "maskBitmapHeight", 64);
+  };
+  try {
+    await f.app.whenCommitted();
+    expect(masks()).toHaveLength(4);
+    const child = f.nodes().find((n) => n.fields.text === "Content")!;
+    for (const node of masks().slice(0, 3)) tell(node);
+    expect(child.parent!.fields.visible).toBe(false);
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs);
+    await vi.waitFor(() =>
+      expect(
+        f.scene.operations.filter(
+          (op) =>
+            op.operation === "set" &&
+            op.field === "maskUri" &&
+            uris.includes(op.value as (typeof uris)[number]),
+        ),
+      ).toHaveLength(8),
+    );
+    tell(masks()[3]!);
+    await f.app.whenCommitted();
+    expect(child.parent!.fields.visible).toBe(false);
+    for (const node of masks().slice(0, 3)) tell(node);
+    await vi.waitFor(() => expect(child.parent!.fields.visible).toBe(true));
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs);
+    expect(warnings.warn).not.toHaveBeenCalled();
+    expect(
+      masks()
+        .map((node) => node.fields.maskUri)
+        .sort(),
+    ).toEqual([...uris].sort());
+    await f.stillUsable();
+  } finally {
+    await f.app.dispose();
+    vi.useRealTimers();
   }
 });
