@@ -24335,19 +24335,15 @@
       "members": {
         "cancel": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemModules.test.ts"],
+          "limitations": ["Cancellation does nothing because Roku channels do not start vibration."]
         },
         "vibrate": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Roku has no vibration motor. Vibration requests do nothing and warn once in development."
+          ]
         }
       }
     },

@@ -133,9 +133,13 @@ describe("accepted no-op system modules", () => {
     expect(I18nManager.getConstants()).toEqual({ isRTL: false, doLeftAndRightSwapInRTL: true });
   });
 
-  it("vibrates nothing", () => {
+  it("vibrates nothing and warns once when vibration is requested", () => {
+    expect(Vibration.cancel()).toBeUndefined();
+    expect(warnings.count("C32_PLATFORM_API")).toBe(0);
     expect(Vibration.vibrate()).toBeUndefined();
     expect(Vibration.vibrate([0, 100, 200], true)).toBeUndefined();
     expect(Vibration.cancel()).toBeUndefined();
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+    expect(warnings.all()[0]).toContain("Vibration.vibrate does nothing");
   });
 });
