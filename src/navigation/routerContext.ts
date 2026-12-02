@@ -18,6 +18,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   NavigationStore,
   type FacadeState,
+  type NavigationEvent,
   type RouteEvent,
   type RouterLike,
 } from "./NavigationStore";
@@ -195,7 +196,10 @@ export interface RokuNavigation {
   setParams(params: Parameters<RouterLike["setParams"]>[0]): void;
   isFocused(): boolean;
   jumpTo(name: string): void;
-  addListener(type: RouteEvent | "beforeRemove", listener: () => void): () => void;
+  addListener(
+    type: RouteEvent | "beforeRemove",
+    listener: (event: NavigationEvent) => void,
+  ): () => void;
   getParent(): RokuNavigation | undefined;
   getState(): FacadeState | undefined;
   dispatch(action: { readonly type: string; readonly payload?: unknown }): void;

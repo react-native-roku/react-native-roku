@@ -79,7 +79,15 @@ export interface FacadeState {
   readonly routes: readonly FacadeRoute[];
 }
 
-export type RouteEvent = "focus" | "blur";
+export type TabEvent = "tabPress" | "tabLongPress";
+export type RouteEvent = "focus" | "blur" | TabEvent;
+export interface NavigationEvent<T extends RouteEvent = RouteEvent> {
+  readonly type: T;
+  readonly target?: string;
+  readonly data?: unknown;
+  readonly defaultPrevented?: boolean;
+  preventDefault?(): void;
+}
 export interface LayoutSettings {
   readonly initialRouteName?: string;
 }
@@ -117,7 +125,10 @@ export class NavigationStore implements RouterLike {
   private publicStates = new WeakMap<NavState, FacadeState>();
   private readonly listeners = new Set<() => void>();
   private readonly navigators = new Map<RouteNode, NavigatorConfig>();
-  private readonly routeListeners = new Map<string, Map<RouteEvent, Set<() => void>>>();
+  private readonly routeListeners = new Map<
+    string,
+    Map<RouteEvent, Set<(event: NavigationEvent) => void>>
+  >();
   private readonly routeOptions = new Map<string, Readonly<Record<string, unknown>>>();
   private sequence = 0;
   private optionsVersion = 0;
@@ -353,6 +364,8 @@ export class NavigationStore implements RouterLike {
   jumpTo(layoutRouteKey: string, name: string): void {
     this.assertActive();
     const route = layoutRouteKey === this.rootKey ? undefined : this.byKey.get(layoutRouteKey);
+    // The tab listener may have replaced the enclosing stack before the default action runs.
+    if (layoutRouteKey !== this.rootKey && !route?.state) return;
     const state = route ? route.state : this.state,
       layout = route ? route.node : this.root;
     const child = layout.children.find((entry) => entry.name === name);
@@ -467,7 +480,11 @@ export class NavigationStore implements RouterLike {
   }
 
   // -- route events ---------------------------------------------------------
-  addRouteListener(key: string, event: RouteEvent, listener: () => void): () => void {
+  addRouteListener(
+    key: string,
+    event: RouteEvent,
+    listener: (event: NavigationEvent) => void,
+  ): () => void {
     this.assertActive();
     let events = this.routeListeners.get(key);
     if (!events) this.routeListeners.set(key, (events = new Map()));
@@ -905,8 +922,16 @@ export class NavigationStore implements RouterLike {
   }
 
   private emit(key: string, event: RouteEvent): void {
-    const set = this.routeListeners.get(key)?.get(event);
-    if (set) for (const listener of [...set]) listener();
+    this.emitRouteEvent({ type: event, target: key });
+  }
+  emitRouteEvent(event: NavigationEvent, scope?: readonly string[]): void {
+    const listeners =
+      event.target !== undefined
+        ? this.routeListeners.get(event.target)?.get(event.type)
+        : new Set(
+            scope?.flatMap((key) => [...(this.routeListeners.get(key)?.get(event.type) ?? [])]),
+          );
+    if (listeners) for (const listener of [...listeners]) listener(event);
   }
   private publish(): void {
     for (const listener of [...this.listeners]) listener();

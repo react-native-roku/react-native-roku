@@ -1,5 +1,5 @@
 import { createElement, useCallback, useEffect } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { RouterStore } from "./RouterStore";
 import {
@@ -393,4 +393,207 @@ it("passes the route and navigation to options for active and unvisited tabs", a
   await app.press("bar-two");
   expect(app.focusable("second")).toBe(true);
   expect(seen).toContain("two:true");
+});
+
+it("lets a tab listener prevent Select and tells both the navigator and the pressed screen on reselection", async () => {
+  const events: string[] = [];
+  let blocked = true;
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            {
+              screenListeners: ({ route }) => ({
+                tabPress: (event) => {
+                  events.push("layout:" + route.name);
+                  expect(event.target).toBe(route.key);
+                },
+              }),
+            },
+            createElement(Tabs.Screen, { name: "one", options: { tabBarButtonTestID: "tab-one" } }),
+            createElement(Tabs.Screen, {
+              name: "two",
+              options: { tabBarButtonTestID: "tab-two" },
+              listeners: {
+                tabPress: (event) => {
+                  events.push("screen:two");
+                  if (blocked) event.preventDefault?.();
+                },
+              },
+            }),
+          ),
+      },
+      "./one.tsx": { default: page(button("one")) },
+      "./two.tsx": {
+        default: () => {
+          const navigation = useNavigation();
+          useEffect(
+            () => navigation.addListener("tabPress", () => events.push("hook:two")),
+            [navigation],
+          );
+          return button("two");
+        },
+      },
+    },
+    "/one",
+  );
+  await app.press("tab-two");
+  expect(app.visible("one")).toBe(true);
+  expect(app.node("two")).toBeUndefined();
+  blocked = false;
+  await app.press("tab-two");
+  expect(app.focusable("two")).toBe(true);
+  await app.press("tab-two");
+  expect(events).toEqual([
+    "layout:two",
+    "screen:two",
+    "layout:two",
+    "screen:two",
+    "layout:two",
+    "screen:two",
+    "hook:two",
+  ]);
+  expect(app.errors).toEqual([]);
+});
+
+it("supports the normal custom tab bar emit, preventDefault and navigate sequence", async () => {
+  let stop = true;
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(Tabs, {
+            screenListeners: {
+              tabPress: (event) => {
+                if (stop) event.preventDefault?.();
+              },
+            },
+            tabBar: ({ state, navigation }) =>
+              createElement(
+                View,
+                {},
+                ...state.routes.map((route) =>
+                  button("custom-" + route.name, {
+                    onPress: () => {
+                      const event = navigation.emit({
+                        type: "tabPress",
+                        target: route.key,
+                        canPreventDefault: true,
+                      });
+                      if (!event.defaultPrevented) navigation.navigate(route.name);
+                    },
+                  }),
+                ),
+              ),
+          }),
+      },
+      "./one.tsx": { default: page(button("one")) },
+      "./two.tsx": { default: page(button("two")) },
+    },
+    "/one",
+  );
+  await app.press("custom-two");
+  expect(app.focusable("one")).toBe(true);
+  stop = false;
+  await app.press("custom-two");
+  expect(app.focusable("two")).toBe(true);
+  expect(app.errors).toEqual([]);
+});
+
+it("leaves the replacement screen in front if a tab press removes its navigator", async () => {
+  const app = await open(
+    {
+      "./_layout.tsx": { default: () => createElement(Stack) },
+      "./(tabs)/_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            {
+              screenListeners: { tabPress: () => router.replace("/login") },
+            },
+            createElement(Tabs.Screen, { name: "two", options: { tabBarButtonTestID: "tab-two" } }),
+          ),
+      },
+      "./(tabs)/one.tsx": { default: page(button("one")) },
+      "./(tabs)/two.tsx": { default: page(button("two")) },
+      "./login.tsx": { default: page(button("login")) },
+    },
+    "/one",
+  );
+  await app.press("tab-two");
+  expect(app.focusable("login")).toBe(true);
+  expect(app.errors).toEqual([]);
+});
+
+it("delivers a held Select as tabLongPress without activating the tab", async () => {
+  const events: string[] = [];
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            {
+              screenListeners: {
+                tabLongPress: (event) => events.push(event.type),
+                tabPress: (event) => events.push(event.type),
+              },
+            },
+            createElement(Tabs.Screen, { name: "two", options: { tabBarButtonTestID: "tab-two" } }),
+          ),
+      },
+      "./one.tsx": { default: page(button("one")) },
+      "./two.tsx": { default: page(button("two")) },
+    },
+    "/one",
+  );
+  app.input.observeFocus("tab-two", true);
+  await app.settle();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    app.input.dispatch({ key: "select", phase: "down" });
+    vi.advanceTimersByTime(650);
+    app.input.dispatch({ key: "select", phase: "up" });
+  } finally {
+    vi.useRealTimers();
+  }
+  await app.settle();
+  expect(events).toEqual(["tabLongPress"]);
+  expect(app.focusable("one")).toBe(true);
+});
+
+it("broadcasts an untargeted custom bar event to listeners in that tab navigator", async () => {
+  const calls: string[] = [];
+  const renderPage = (name: string) => () => {
+    const navigation = useNavigation();
+    useEffect(
+      () =>
+        navigation.addListener("tabPress", (event) => {
+          expect(event.target).toBeUndefined();
+          calls.push(name);
+        }),
+      [navigation],
+    );
+    return button(name);
+  };
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(Tabs, {
+            screenOptions: { lazy: false },
+            tabBar: ({ navigation }) =>
+              button("notify", { onPress: () => navigation.emit({ type: "tabPress" }) }),
+          }),
+      },
+      "./one.tsx": { default: renderPage("one") },
+      "./two.tsx": { default: renderPage("two") },
+    },
+    "/one",
+  );
+  await app.press("notify");
+  expect(calls.sort()).toEqual(["one", "two"]);
+  expect(app.focusable("one")).toBe(true);
 });
