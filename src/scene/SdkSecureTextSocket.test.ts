@@ -144,3 +144,21 @@ it("closes when a message observer rejects without leaking that rejection", asyn
   expect(scene.root.children).toHaveLength(0);
   expect(onClose).toHaveBeenCalledOnce();
 });
+
+it("preserves an explicit null abort reason before admission and during the native handshake", async () => {
+  const preAborted = new AbortController();
+  preAborted.abort(null);
+  const unavailable = bridge(preAborted.signal);
+  await expect(unavailable.pending).rejects.toBeNull();
+  expect(unavailable.scene.operations).toEqual([]);
+
+  const running = new AbortController();
+  const connection = bridge(running.signal);
+  expect(connection.node.fields.control).toBe("RUN");
+  const rejected = expect(connection.pending).rejects.toBeNull();
+  running.abort(null);
+  connection.emit({ type: "closed" });
+  await rejected;
+  expect(connection.scene.root.children).toHaveLength(0);
+  expect(connection.scene.listenerCount).toBe(0);
+});

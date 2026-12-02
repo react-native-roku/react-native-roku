@@ -23,6 +23,11 @@ export type ConnectSecureTextSocket = (
 type NativeEvent = { type: string; url?: string; protocol?: string; text?: string };
 
 const error = (message: string) => new RokuHostError("C22_SECURE_SOCKET", message);
+function cancellationReason(signal: AbortSignal | undefined): unknown {
+  const reason = signal?.reason;
+  return reason === undefined ? error("The socket was cancelled") : reason;
+}
+
 const maxSendBytes = 256 * 1024;
 const maxReceiveBytes = 1024 * 1024;
 // SDK-only applications do not install the React Native web globals.
@@ -104,8 +109,7 @@ class NativeTextSocket implements SecureTextSocket {
     return this.terminal.promise;
   }
 
-  private readonly abort = () =>
-    this.disconnect(this.options.signal?.reason ?? error("The socket was cancelled"));
+  private readonly abort = () => this.disconnect(cancellationReason(this.options.signal));
 
   private readonly receive = (value: unknown) => {
     if (this.phase === "closed" || typeof value !== "string" || value === "") return;
@@ -244,7 +248,7 @@ export function createSecureTextSockets(scene: SceneGraphPort, taskType: string)
   const connect: ConnectSecureTextSocket = async (options) => {
     if (disposed || active.size >= 4)
       throw error("The native socket owner has no available connections");
-    if (options.signal?.aborted) throw options.signal.reason ?? error("The socket was cancelled");
+    if (options.signal?.aborted) throw cancellationReason(options.signal);
     const url = options.url.length <= 2048 && secureEndpoint.exec(options.url);
     if (!url || url[0] !== options.url)
       throw error("An absolute WSS endpoint without credentials, query, or fragment is required");
