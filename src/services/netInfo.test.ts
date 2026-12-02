@@ -222,6 +222,48 @@ it("reports unknown when first-report timing is refused and recovers on a real n
   }
 });
 
+it("settles the network report when timer cancellation is refused and fences the old deadline", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const firstSystem = new NativeSystemState();
+  const firstApp = mount(firstSystem);
+  const schedule = vi.spyOn(globalThis, "setTimeout");
+  const clear = globalThis.clearTimeout;
+  let replacement: ReturnType<typeof mount> | undefined;
+  try {
+    const pending = NetInfo.fetch();
+    const firstIndex = schedule.mock.calls.findIndex(([, delay]) => delay === firstReportTimeout);
+    const firstTimer = schedule.mock.results[firstIndex].value;
+    let received: NetInfoState | undefined;
+    void pending.then((state) => {
+      received = state;
+    });
+    vi.spyOn(globalThis, "clearTimeout").mockImplementation((id) => {
+      if (id === firstTimer) throw Error("timer cancellation refused");
+      clear(id);
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    firstSystem.publish({ network: { connected: true, connectionType: "WiFiConnection" } });
+    await Promise.resolve();
+    expect(received).toMatchObject({ type: "wifi", isConnected: true });
+    expect(warnings.count("C21_NETWORK")).toBe(1);
+
+    firstApp.root.unmount();
+    const secondSystem = new NativeSystemState();
+    replacement = mount(secondSystem);
+    const second = NetInfo.refresh();
+    await vi.advanceTimersByTimeAsync(firstReportTimeout - 1000);
+    expect(NetInfo.fetch()).toBe(second);
+    secondSystem.publish({ network: { connected: false } });
+    await expect(second).resolves.toMatchObject({ type: "none", isConnected: false });
+    expect(warnings.count("C21_NETWORK")).toBe(1);
+  } finally {
+    replacement?.root.unmount();
+    firstApp.root.unmount();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
+});
+
 it("contains throwing and rejecting network listeners during startup and later observations", async () => {
   const system = new NativeSystemState({ network: { connected: true } });
   const app = mount(system);

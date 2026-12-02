@@ -166,9 +166,18 @@ function known(): Promise<NetInfoState> {
       if (current() !== unknown) finish();
     });
     finish = () => {
-      clearTimeout(timer);
+      finish = () => {};
       release();
       waiting = undefined;
+      try {
+        clearTimeout(timer);
+      } catch {
+        warnOnce(
+          "netinfo-first-report-clear",
+          "C21_NETWORK",
+          "NetInfo could not cancel its first-report timer. It keeps the received network state.",
+        );
+      }
       resolve(current());
     };
   }));
