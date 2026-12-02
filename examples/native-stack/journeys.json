@@ -1,0 +1,17 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "scroll-push-back": {
+      "start": "card-0",
+      "steps": [
+        { "key": "Right", "expect": "card-1" },
+        { "key": "Right", "expect": "card-2" },
+        { "key": "Right", "expect": "card-3" },
+        { "key": "Right", "expect": "card-4" },
+        { "key": "Select", "expect": "close-4" },
+        { "key": "Back", "expect": "card-4" },
+        { "key": "Right", "expect": "card-5" }
+      ]
+    }
+  }
+}
