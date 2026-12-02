@@ -135,6 +135,9 @@ let scene;
 try {
   if (!application) throw Error("no --application");
   scene = scenario?.scene ?? new RecordingSceneGraph();
+  // The isolated north-star process starts with the Roku engine's clone surface.
+  // Let the packaged runtime install it before any application dependency runs.
+  if (scenario) delete globalThis.structuredClone;
   const { mountApplication } = await import(application);
   const mounted = mountApplication({
     scene,
