@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { KeyboardAvoidingView } from "./keyboardAvoidingView";
@@ -12,6 +13,8 @@ const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
 };
+
+const warnings = developmentWarnings();
 
 describe("StatusBar", () => {
   it("renders nothing and accepts every upstream prop", async () => {
@@ -36,6 +39,7 @@ describe("StatusBar", () => {
       await root.whenCommitted();
       const group = scene.root.children[0];
       expect(group.children).toEqual([]);
+      expect(warnings.count("C32_PLATFORM_API")).toBe(1);
     } finally {
       root.unmount();
     }
@@ -56,6 +60,8 @@ describe("StatusBar", () => {
     const next = StatusBar.replaceStackEntry(entry, { barStyle: "default" });
     expect(next).toEqual({ barStyle: "default" });
     expect(StatusBar.popStackEntry(next)).toBeUndefined();
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+    expect(warnings.all()[0]).toContain("StatusBar has no effect");
   });
 });
 

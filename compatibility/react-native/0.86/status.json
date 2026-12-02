@@ -16937,75 +16937,64 @@
       "members": {
         "currentHeight": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemModules.test.ts"],
+          "limitations": ["The status bar height is undefined on Roku."]
         },
         "popStackEntry": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar. Stack operations keep their documented token shape and share one development warning."
+          ]
         },
         "pushStackEntry": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar. Stack operations keep their documented token shape and share one development warning."
+          ]
         },
         "replaceStackEntry": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar. Stack operations keep their documented token shape and share one development warning."
+          ]
         },
         "setBackgroundColor": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         },
         "setBarStyle": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         },
         "setHidden": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         },
         "setNetworkActivityIndicatorVisible": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         },
         "setTranslucent": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         }
       },
       "instanceMembers": {
