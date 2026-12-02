@@ -166,6 +166,10 @@
       "types": "./dist/types/react-native/image.d.ts",
       "default": "./src/react-native/image.ts"
     },
+    "./masked-view": {
+      "types": "./dist/types/react-native/maskedView.d.ts",
+      "default": "./src/react-native/maskedView.ts"
+    },
     "./linear-gradient": {
       "types": "./dist/types/react-native/linearGradient.d.ts",
       "default": "./src/react-native/linearGradient.ts"

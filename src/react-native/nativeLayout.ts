@@ -71,6 +71,8 @@ export interface NativeDecorationLayout {
   readonly maskReadiness?: boolean;
   /** Rounded clip drawn with one composed mask bitmap. */
   readonly composedMask?: boolean;
+  /** Packaged bitmap scaled to the bounds of the view. */
+  readonly fillBitmapMask?: boolean;
   /** Rounded clip corner drawn with a per-corner mask, 0 to 3 clockwise from top left. */
   readonly corner?: number;
   /** Style supplying corner radii. */

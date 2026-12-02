@@ -516,6 +516,10 @@
       "tests": ["src/react-native/keyboardController.test.ts"],
       "scope": "The provider renders its children. The avoiding view preserves layout and the aware scroll view delegates regular scrolling and refs without an in-app keyboard inset."
     },
+    "react-native-masked-view-png": {
+      "tests": ["src/react-native/maskedView.test.ts"],
+      "scope": "A full-view packaged PNG stretches to the measured mask rectangle and gates drawing until the bitmap dimensions are observed. Other mask elements or hardware without OpenGL retain the children."
+    },
     "react-native-pager-view-subset": {
       "tests": ["src/react-native/pagerView.test.ts"],
       "scope": "Draws the current page only; initialPage, setPage and setPageWithoutAnimation change it at once and report onPageSelected; no touch paging, scroll offsets or overdrag."
@@ -8350,6 +8354,22 @@
           "status": "partial"
         },
         "useNetInfoInstance": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "@react-native-masked-view/masked-view": {
+      "adapter": "react-native-roku/masked-view",
+      "source": "src/react-native/maskedView.ts",
+      "version": "0.3.2",
+      "limitations": "OpenGL only. Accepts a packaged PNG as a React Native Image with StyleSheet.absoluteFill and resizeMode stretch. Other mask views preserve children without masking. Capturing arbitrary React subtrees is unavailable.",
+      "contracts": ["react-native-masked-view-png"],
+      "device": "pending",
+      "exports": {
+        "default": {
           "members": [],
           "props": [],
           "openProps": false,
