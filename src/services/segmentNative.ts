@@ -1,8 +1,8 @@
 import {
-  Dimensions,
   nativeDeviceDescription,
   nativeNetworkFacts,
   nativeTimeZone,
+  nativeViewportDimensions,
 } from "../react-native/environment";
 
 const connections: ReadonlyMap<string, string> = new Map([
@@ -14,7 +14,7 @@ const connections: ReadonlyMap<string, string> = new Map([
 export const analyticsReactNative = Object.freeze({
   async getContextInfo(config?: { collectDeviceId?: boolean }) {
     const device = nativeDeviceDescription();
-    const screen = Dimensions.get("screen");
+    const screen = nativeViewportDimensions();
     const network = nativeNetworkFacts();
     const networkType =
       network &&
@@ -28,9 +28,9 @@ export const analyticsReactNative = Object.freeze({
       networkType,
       osName: "Roku OS",
       osVersion: device.osVersion,
-      screenWidth: screen.width,
-      screenHeight: screen.height,
-      screenDensity: screen.scale,
+      screenWidth: screen?.width,
+      screenHeight: screen?.height,
+      screenDensity: screen?.scale,
       timezone: nativeTimeZone(),
       manufacturer: device.vendor,
       model: device.model,

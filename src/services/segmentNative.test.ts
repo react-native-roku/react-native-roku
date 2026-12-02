@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 
@@ -49,5 +49,21 @@ it("reports Segment context from the mounted environment and respects device ID 
     });
   } finally {
     release();
+  }
+});
+
+it("omits retired screen facts without invoking the pre-root viewport fallback", async () => {
+  const retire = bindNativeEnvironment({ viewport: { width: 800, height: 450 } });
+  retire();
+  vi.stubGlobal("__RNR_STRICT_FALLBACK_CODES__", ["C01_ENVIRONMENT"]);
+  try {
+    await expect(NativeModules.AnalyticsReactNative.getContextInfo()).resolves.toMatchObject({
+      deviceType: "tv",
+      screenWidth: undefined,
+      screenHeight: undefined,
+      screenDensity: undefined,
+    });
+  } finally {
+    vi.unstubAllGlobals();
   }
 });

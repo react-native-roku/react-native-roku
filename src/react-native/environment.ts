@@ -205,6 +205,11 @@ export function nativeTimeZone(): string | undefined {
   return bindings.length ? system().getSnapshot().timeZone : undefined;
 }
 
+/** Logical viewport metrics supplied by a mounted root. */
+export function nativeViewportDimensions(): ScaledSize | undefined {
+  return size;
+}
+
 /** The device's network facts, or undefined before a root mounts or the device reports them. */
 export function nativeNetworkFacts(): NetworkFacts | undefined {
   return bindings.length ? system().getSnapshot().network : undefined;
