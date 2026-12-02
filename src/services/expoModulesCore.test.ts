@@ -684,4 +684,41 @@ describe("expo/devtools, expo/internal/install-global and the router internals",
       "function",
     );
   });
+
+  it("names the available Expo route when a restored navigation index or child route is invalid", async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { getRouteInfoFromState } = await import("../navigation/expoRouterGlobalState");
+    for (const index of [-3, NaN]) {
+      expect(
+        getRouteInfoFromState({
+          index,
+          routes: [
+            { name: "home", params: { id: 1 }, state: { routes: [undefined as never] } },
+            { name: "other" },
+          ],
+        }),
+      ).toMatchObject({ segments: ["home"], pathname: "/home", params: { id: 1 } });
+    }
+    expect(warn.mock.calls.filter(([code]) => code === "RNR_EXPO_ROUTE_STATE")).toHaveLength(1);
+  });
+
+  it("stops route naming before following a repeated Expo navigation state", async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { getRouteInfoFromState } = await import("../navigation/expoRouterGlobalState");
+    const state: Parameters<typeof getRouteInfoFromState>[0] = {};
+    let lookups = 0;
+    const route = { name: "dashboard" };
+    Object.defineProperty(route, "state", {
+      get: () => (++lookups < 4 ? state : undefined),
+    });
+    state.routes = [route];
+    expect(getRouteInfoFromState(state)).toMatchObject({
+      segments: ["dashboard"],
+      pathname: "/dashboard",
+    });
+    expect(lookups).toBe(1);
+    expect(warn.mock.calls.filter(([code]) => code === "RNR_EXPO_ROUTE_STATE")).toHaveLength(1);
+  });
 });
