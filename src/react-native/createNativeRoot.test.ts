@@ -1,3 +1,4 @@
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createElement, createRef, useLayoutEffect, useState, type ElementRef } from "react";
 import { describe, expect, it } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
@@ -585,6 +586,58 @@ it("preserves View ref, native identity and measurement across collapse hints", 
     root.unmount();
   }
   expect(scene.nodes.size).toBe(1);
+});
+
+const layoutWarnings = developmentWarnings();
+
+it("continues a committed layout batch through observer throws and rejections", async () => {
+  const scene = new RecordingSceneGraph();
+  const errors: Error[] = [];
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text,
+    onError: (error) => errors.push(error),
+  });
+  const measured: number[] = [];
+  const render = (height: number) =>
+    root.render(
+      createElement(
+        View,
+        {},
+        createElement(View, {
+          style: { height },
+          onLayout: () => {
+            throw new Error("layout observer threw");
+          },
+        }),
+        createElement(View, {
+          style: { height },
+          onLayout: async () => {
+            throw new Error("layout observer rejected");
+          },
+        }),
+        createElement(View, {
+          style: { height },
+          onLayout: (event) =>
+            measured.push(
+              (event as { nativeEvent: { layout: { height: number } } }).nativeEvent.layout.height,
+            ),
+        }),
+      ),
+    );
+  try {
+    render(20);
+    await root.whenCommitted();
+    render(20);
+    await root.whenCommitted();
+    render(30);
+    await root.whenCommitted();
+    expect(measured).toEqual([20, 30]);
+    expect(errors).toEqual([]);
+    expect(layoutWarnings.count("C03_LAYOUT_CALLBACK")).toBe(1);
+  } finally {
+    root.unmount();
+  }
 });
 
 it("delivers every pending onLayout of a publication in one synchronous commit", async () => {

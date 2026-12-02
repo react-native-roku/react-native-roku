@@ -10,7 +10,9 @@ import { TVTextScrollView } from "./tvTextScrollView";
 import { SectionList } from "./sectionList";
 import type { NativeFocusEvent } from "./focusEvents";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { developmentWarnings } from "../host/degrade.fixture";
 
+const warnings = developmentWarnings();
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
@@ -43,6 +45,8 @@ function row(
     horizontal?: boolean;
     scrollEnabled?: boolean;
     onFocus?: (event: NativeFocusEvent, id: string) => void;
+    onScrollFocus?: (event: NativeFocusEvent) => void;
+    onScrollFocusCapture?: (event: NativeFocusEvent) => void;
     offsets: number[];
     ref?: React.Ref<ScrollViewHandle>;
   } = { offsets: [] },
@@ -54,6 +58,8 @@ function row(
       ref: options.ref,
       horizontal,
       scrollEnabled: options.scrollEnabled,
+      onFocus: options.onScrollFocus,
+      onFocusCapture: options.onScrollFocusCapture,
       style: horizontal
         ? { width: 300, height: 100, flexGrow: 0 }
         : { width: 100, height: 300, flexGrow: 0 },
@@ -74,6 +80,35 @@ function row(
 const last = (values: number[]) => values.at(-1) ?? 0;
 
 describe("scrolling focused descendants into view", () => {
+  it("reveals the focused card through throwing and rejecting ScrollView focus callbacks", () =>
+    withRoot(async (root, input) => {
+      const offsets: number[] = [];
+      const failure = new Error("scroll focus observer failed");
+      root.render(
+        row({
+          offsets,
+          onScrollFocusCapture(event) {
+            if (event.target.nativeID === "card-3") return Promise.reject(failure);
+          },
+          onScrollFocus(event) {
+            if (event.target.nativeID === "card-3") throw failure;
+            if (event.target.nativeID === "card-4") event.preventDefault();
+          },
+        }),
+      );
+      await settle(root);
+      input.observeFocus("card-3", true);
+      await settle(root);
+      expect(last(offsets)).toBe(100);
+      input.observeFocus("card-4", true);
+      await settle(root);
+      expect(last(offsets)).toBe(100);
+      input.observeFocus("card-5", true);
+      await settle(root);
+      expect(last(offsets)).toBe(300);
+      expect(warnings.count("C05_SCROLL_CALLBACK")).toBe(1);
+    }));
+
   it("moves a horizontal list just far enough to show the focused card, in both directions", () =>
     withRoot(async (root, input) => {
       const offsets: number[] = [];

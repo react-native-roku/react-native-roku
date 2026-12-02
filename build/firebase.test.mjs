@@ -34,13 +34,16 @@ export function setReactNativeModule(moduleName, nativeModule) {
 }
 `;
 
-async function load(development) {
+async function load(development, initialize = undefined) {
   const directory = mkdtempSync(join(tmpdir(), "rnr-firebase-"));
   try {
     mkdirSync(join(directory, "web"));
+    const fixture =
+      initialize ??
+      "async function (options, appConfig) { this.calls?.push(appConfig.name); return { options, appConfig }; }";
     writeFileSync(
       join(directory, "web/RNFBAppModule.js"),
-      `export default { NATIVE_FIREBASE_APPS: [], FIREBASE_RAW_JSON: "{}", calls: [], async initializeApp(options, appConfig) { this.calls?.push(appConfig.name); return { options, appConfig }; } };`,
+      `export default { NATIVE_FIREBASE_APPS: [], FIREBASE_RAW_JSON: "{}", calls: [], initializeApp: ${fixture} };`,
     );
     writeFileSync(
       join(directory, "constants.js"),
@@ -146,6 +149,35 @@ test("an app that initializes [DEFAULT] itself keeps the library's behavior; pro
     assert.equal(warnings.length, 0, "production builds are silent");
     await other.getReactNativeModule("NativeRNFBTurboApp").initializeApp({}, { name: "second" });
     assert.equal(other.getReactNativeModule("NativeRNFBTurboApp").NATIVE_FIREBASE_APPS.length, 1);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("a failed configured default app leaves optional Firebase diagnostics available", async () => {
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+  try {
+    const web = await load(
+      true,
+      `async function (options, appConfig) {
+      await Promise.resolve();
+      if (!options.apiKey) throw Error("configuration unavailable");
+      return { options, appConfig };
+    }`,
+    );
+    const app = web.getReactNativeModule("NativeRNFBTurboApp");
+    const failed = app.initializeApp({}, { name: "[DEFAULT]" });
+    assert.deepEqual(app.NATIVE_FIREBASE_APPS, []);
+    await assert.rejects(failed, /configuration unavailable/);
+    assert.equal(app.NATIVE_FIREBASE_APPS.length, 1);
+    assert.equal(app.NATIVE_FIREBASE_APPS.length, 1);
+    assert.equal(warnings.filter((args) => args[0] === "RNR_FIREBASE_UNAVAILABLE").length, 1);
+    await app.initializeApp({ apiKey: "fixture" }, { name: "[DEFAULT]" });
+    assert.deepEqual(app.NATIVE_FIREBASE_APPS, []);
+    await assert.rejects(app.initializeApp({}, { name: "[DEFAULT]" }), /configuration unavailable/);
+    assert.deepEqual(app.NATIVE_FIREBASE_APPS, []);
   } finally {
     console.warn = warn;
   }

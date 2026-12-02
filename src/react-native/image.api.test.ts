@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { Image, type ImageErrorEvent, type ImageProps } from "./image";
 import { imageProbeTimeoutMs } from "./imageProbe";
@@ -147,6 +148,64 @@ describe("Image.getSize and prefetch", () => {
     });
   });
 
+  it("retries the same image after synchronous Poster allocation failure", async () => {
+    const f = mounted();
+    const url = "https://example.invalid/retry.png";
+    vi.spyOn(f.scene, "create").mockImplementationOnce((type) => {
+      expect(type).toBe("poster");
+      throw new Error("Poster was unavailable");
+    });
+    await expect(Image.prefetch(url)).resolves.toBe(false);
+    expect(f.probes()).toHaveLength(0);
+    const retry = Image.getSize(url) as Promise<unknown>;
+    expect(f.probes()).toHaveLength(1);
+    f.finish(f.probes()[0], 320, 180);
+    await expect(retry).resolves.toEqual({ width: 320, height: 180 });
+    expect(f.probes()).toHaveLength(0);
+  });
+
+  it("settles a measured image and retries Poster removal through native cleanup faults", async () => {
+    const f = mounted();
+    const subscribe = f.scene.subscribe.bind(f.scene);
+    vi.spyOn(f.scene, "subscribe").mockImplementation((node, field, listener) => {
+      const release = subscribe(node, field, listener);
+      if (field === "bitmapWidth")
+        return () => {
+          release();
+          throw new Error("width unsubscribe threw");
+        };
+      if (field === "bitmapHeight")
+        return () => {
+          release();
+          return Promise.reject(new Error("height unsubscribe rejected"));
+        };
+      return release;
+    });
+    vi.spyOn(f.scene, "remove").mockImplementationOnce(() => {
+      throw new Error("native Poster removal refused");
+    });
+    const result = Image.getSize("https://example.invalid/cleanup.png") as Promise<unknown>;
+    f.finish(f.probes()[0], 320, 180);
+    await expect(result).resolves.toEqual({ width: 320, height: 180 });
+    expect(f.scene.listenerCount).toBe(0);
+    expect(f.probes()).toHaveLength(1);
+    expect(warnings.count("C08_IMAGE_CLEANUP")).toBe(1);
+    f.root.unmount();
+    expect(f.probes()).toHaveLength(0);
+  });
+
+  it("retires a partially subscribed Poster when native subscription fails", async () => {
+    const f = mounted();
+    const subscribe = f.scene.subscribe.bind(f.scene);
+    vi.spyOn(f.scene, "subscribe").mockImplementation((node, field, listener) => {
+      if (field === "bitmapHeight") throw new Error("native height subscription failed");
+      return subscribe(node, field, listener);
+    });
+    await expect(Image.prefetch("https://example.invalid/subscribe.png")).resolves.toBe(false);
+    expect(f.scene.listenerCount).toBe(0);
+    expect(f.scene.nodes.size).toBe(1);
+  });
+
   it("resolves prefetch true only after every image loaded", async () => {
     const f = mounted();
     let done: boolean | undefined;
@@ -167,6 +226,26 @@ describe("Image.getSize and prefetch", () => {
     f.scene.emit(f.probes()[0], "loadStatus", "failed");
     expect(await result).toBe(false);
     expect(await Image.prefetch([])).toBe(false);
+  });
+
+  it("uses the same Poster load and result for prefetchWithMetadata and prefetch", async () => {
+    const f = mounted();
+    const url = "https://example.invalid/metadata.png";
+    const withMetadata = Image.prefetchWithMetadata(url, "catalog", 42);
+    const withoutMetadata = Image.prefetch(url);
+    expect(f.probes()).toHaveLength(1);
+    expect(f.probes()[0].fields.uri).toBe(url);
+    f.finish(f.probes()[0]);
+    await expect(Promise.all([withMetadata, withoutMetadata])).resolves.toEqual([true, true]);
+    expect(f.probes()).toHaveLength(0);
+
+    const missing = Image.prefetchWithMetadata(
+      "https://example.invalid/missing.png",
+      "catalog",
+      42,
+    );
+    f.scene.emit(f.probes()[0], "loadStatus", "failed");
+    await expect(missing).resolves.toBe(false);
   });
 
   it("gives up on an image that never reports", async () => {
@@ -308,4 +387,30 @@ describe("Image props", () => {
     expect(await show({ alt: "A cat", accessible: true })).toBe("A cat");
     expect(await show({ alt: "A cat", accessibilityLabel: "Our cat" })).toBe("Our cat");
   });
+});
+
+const warnings = developmentWarnings();
+
+it("owns image-size callback errors independently of the image load outcome", async () => {
+  const f = mounted();
+  const loadFailure = vi.fn();
+  const success = vi.fn(() => {
+    throw Error("size callback failed");
+  });
+  Image.getSize("https://example.invalid/fault-success.png", success, loadFailure);
+  f.finish(f.probes()[0], 32, 24);
+  const failedObserver = vi.fn(async () => {
+    throw Error("failure callback rejected");
+  });
+  Image.getSize("https://example.invalid/fault-error.png", vi.fn(), failedObserver);
+  f.scene.emit(f.probes()[0], "loadStatus", "failed");
+  await vi.waitFor(() => {
+    expect(success).toHaveBeenCalledExactlyOnceWith(32, 24);
+    expect(failedObserver).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: "C08_IMAGE_LOAD" }),
+    );
+    expect(warnings.count("C08_IMAGE_CALLBACK")).toBe(1);
+  });
+  expect(loadFailure).not.toHaveBeenCalled();
+  expect(f.probes()).toHaveLength(0);
 });

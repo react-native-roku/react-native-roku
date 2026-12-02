@@ -59,3 +59,34 @@ it("useAssets returns the assets at once", async () => {
     root.unmount();
   }
 });
+
+it("returns an unresolved asset error to the app and accepts a later valid asset", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 640, height: 360 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: (v: string) => v.length * 8 }) },
+  });
+  function App({ module }: { module: number | string }) {
+    const [assets, error] = useAssets(module);
+    return createElement(Text, {}, error?.message ?? assets?.[0]?.name ?? "loading");
+  }
+  try {
+    root.render(createElement(App, { module: 42 }));
+    await root.whenCommitted();
+    expect(
+      [...scene.nodes.values()].some((node) =>
+        String(node.fields.text).includes("C08_IMAGE_ASSET"),
+      ),
+    ).toBe(true);
+    await expect(Asset.loadAsync(42)).rejects.toThrow("C08_IMAGE_ASSET");
+    root.render(createElement(App, { module: cover }));
+    await root.whenCommitted();
+    expect(
+      [...scene.nodes.values()].some(
+        (node) => node.fields.text === "asset-0123456789abcdef01234567",
+      ),
+    ).toBe(true);
+  } finally {
+    root.unmount();
+  }
+});

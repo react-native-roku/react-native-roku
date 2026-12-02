@@ -7,7 +7,7 @@ import {
   type DependencyList,
   type RefObject,
 } from "react";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { Platform as RokuPlatform } from "../react-native/environment";
 import { NativeEventEmitter } from "../react-native/nativeModules";
 import { ExpoBlurView } from "./expoBlurView";
@@ -88,33 +88,80 @@ export function createPermissionHook<
   return function usePermission(
     options: PermissionHookOptions<Options> = {} as PermissionHookOptions<Options>,
   ): [Permission | null, () => Promise<Permission>, () => Promise<Permission>] {
-    const mounted = useRef(true);
+    const mounted = useRef<object | null>({});
     const [status, setStatus] = useState<Permission | null>(null);
+    const opaqueOptions = useRef<Record<string, unknown> | undefined>(undefined);
+    const latestRequest = useRef<object | undefined>(undefined);
     const { get = true, request = false, ...rest } = options;
-    const methodOptions = Object.keys(rest).length ? (rest as unknown as Options) : undefined;
-    const optionsKey = JSON.stringify(rest);
-    const getPermission = useCallback(async () => {
-      const response = await methods.getMethod(methodOptions);
-      if (mounted.current) setStatus(response);
-      return response;
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [optionsKey]);
-    const requestPermission = useCallback(async () => {
-      const response = await methods.requestMethod(methodOptions);
-      if (mounted.current) setStatus(response);
-      return response;
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [optionsKey]);
-    useEffect(() => {
-      if (request) requestPermission().catch(() => {});
-      else if (get) getPermission().catch(() => {});
-    }, [get, request, requestPermission, getPermission]);
-    useEffect(
-      () => () => {
-        mounted.current = false;
+    const names = Object.keys(rest);
+    const methodOptions = names.length ? (rest as unknown as Options) : undefined;
+    let optionsKey: string | Record<string, unknown> | undefined;
+    try {
+      optionsKey = JSON.stringify(rest);
+    } catch {
+      // Providers can accept opaque JavaScript values such as BigInt or cycles.
+      const values = rest as Record<string, unknown>;
+      const previous = opaqueOptions.current;
+      if (
+        !previous ||
+        names.length !== Object.keys(previous).length ||
+        names.some(
+          (name) =>
+            !Object.prototype.hasOwnProperty.call(previous, name) ||
+            !Object.is(previous[name], values[name]),
+        )
+      )
+        opaqueOptions.current = values;
+      optionsKey = opaqueOptions.current;
+    }
+    const beginPermission = useCallback(
+      (method: "getMethod" | "requestMethod") => {
+        const mount = mounted.current;
+        const issued = {};
+        latestRequest.current = issued;
+        const result = (async () => {
+          const response = await methods[method](methodOptions);
+          if (mount && mounted.current === mount && latestRequest.current === issued)
+            setStatus(response);
+          return response;
+        })();
+        return { issued, result };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
       },
-      [],
+      [optionsKey],
     );
+    const getPermission = useCallback(() => beginPermission("getMethod").result, [beginPermission]);
+    const requestPermission = useCallback(
+      () => beginPermission("requestMethod").result,
+      [beginPermission],
+    );
+    useEffect(() => {
+      mounted.current ??= {};
+      return () => {
+        mounted.current = null;
+      };
+    }, []);
+    useEffect(() => {
+      const mount = mounted.current;
+      const pending = request
+        ? beginPermission("requestMethod")
+        : get
+          ? beginPermission("getMethod")
+          : undefined;
+      if (!pending) return;
+      const { issued, result } = pending;
+      void result.catch(() => {
+        if (mount && mounted.current === mount && latestRequest.current === issued)
+          warnOnce(
+            "expo-permission-query",
+            "C03_EXPO_PERMISSION",
+            "An automatic permission check failed. The app can retry the permission operation.",
+          );
+      });
+      return () => {
+        if (latestRequest.current === issued) latestRequest.current = undefined;
+      };
+    }, [get, request, beginPermission]);
     return [status, requestPermission, getPermission];
   };
 }
@@ -183,6 +230,22 @@ export function createSnapshotFriendlyRef<T>(): RefObject<T | null> {
 const sameDependencies = (a: DependencyList, b: DependencyList) =>
   a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
 
+function runSharedObjectEffect(phase: "update" | "release", callback: () => void | Promise<void>) {
+  const report = () => {
+    const code = phase === "update" ? "C03_SHARED_OBJECT_UPDATE" : "C03_SHARED_OBJECT_RELEASE";
+    warnOnce(
+      code,
+      code,
+      `A shared object lifecycle ${phase} failed. The application can continue.`,
+    );
+  };
+  try {
+    void Promise.resolve(callback()).catch(report);
+  } catch {
+    report();
+  }
+}
+
 /** A shared object that is released when the component unmounts or `dependencies` change. */
 export function useReleasingSharedObject<T extends SharedObject>(
   factory: () => T,
@@ -192,7 +255,7 @@ export function useReleasingSharedObject<T extends SharedObject>(
   if (!current.current || !sameDependencies(current.current.dependencies, dependencies))
     current.current = { object: factory(), dependencies };
   const object = current.current.object;
-  useEffect(() => () => object.release(), [object]);
+  useEffect(() => () => runSharedObjectEffect("release", () => object.release()), [object]);
   return object;
 }
 
@@ -231,12 +294,14 @@ export function useReleasingSharedObjectWithLifecycle<T extends SharedObject>(
     const context = pending.current;
     if (!context) return;
     pending.current = null;
-    Promise.resolve(latest.current.update?.(object, context)).catch((error) =>
-      console.error(error),
-    );
+    runSharedObjectEffect("update", () => latest.current.update?.(object, context));
   });
   useEffect(
-    () => () => (latest.current.release ?? ((value: T) => value.release()))(object),
+    () => () =>
+      runSharedObjectEffect("release", () => {
+        const release = latest.current.release;
+        return release ? release(object) : object.release();
+      }),
     [object],
   );
   return object;

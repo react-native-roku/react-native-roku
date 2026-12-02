@@ -1,4 +1,4 @@
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import type { TextEntrySession } from "../services/DeviceServices";
 
 export type KeyboardEventName =
@@ -31,16 +31,18 @@ const keyboardEvent: KeyboardEvent = Object.freeze({
   isEventFromThisApp: true,
 });
 const listeners = new Map<KeyboardEventName, Set<(event: KeyboardEvent) => void>>();
+const warnKeyboardListener = () =>
+  warnOnce(
+    "keyboard-listener",
+    "C07_KEYBOARD_LISTENER",
+    "A keyboard listener failed. The keyboard and other listeners can still continue.",
+  );
 const emit = (name: KeyboardEventName) => {
   for (const listener of [...(listeners.get(name) ?? [])])
     try {
-      listener(keyboardEvent);
-    } catch (error) {
-      // A failing listener must not leave the keyboard's state half updated;
-      // report it the way an uncaught timer error is reported.
-      setTimeout(() => {
-        throw error;
-      }, 0);
+      void Promise.resolve(listener(keyboardEvent)).catch(warnKeyboardListener);
+    } catch {
+      warnKeyboardListener();
     }
 };
 let visible = false;

@@ -1,11 +1,12 @@
 import { createElement as h, createRef, StrictMode, type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import type { NativeViewHandle } from "./nativeViewHandle";
-import { Text, View } from "./primitives";
+import { Pressable, Text, View } from "./primitives";
 import { rokuColor } from "./styleSheet";
 import { TouchableHighlight, TouchableOpacity, TouchableWithoutFeedback } from "./touchables";
 
@@ -55,6 +56,51 @@ function fixture(strictMode = false) {
     },
   };
 }
+
+const warnings = developmentWarnings();
+
+it("keeps short and held Select gestures consistent through press callback failures", async () => {
+  const f = fixture();
+  const events: string[] = [];
+  try {
+    await f.render(
+      h(
+        Pressable,
+        {
+          nativeID: "action",
+          delayLongPress: 10,
+          onPressIn: () => {
+            events.push("in");
+            throw new Error("press in threw");
+          },
+          onPressOut: async () => {
+            events.push("out");
+            throw new Error("press out rejected");
+          },
+          onPress: () => events.push("press"),
+          onLongPress: async () => {
+            events.push("long");
+            throw new Error("long press rejected");
+          },
+        },
+        h(Text, null, "Action"),
+      ),
+    );
+    await f.focus("action");
+    vi.useFakeTimers();
+    f.select();
+    expect(events).toEqual(["in", "out", "press"]);
+    f.input.dispatch({ key: "select", phase: "down" });
+    await vi.advanceTimersByTimeAsync(10);
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(events).toEqual(["in", "out", "press", "in", "long", "out"]);
+    await Promise.resolve();
+    expect(warnings.count("C07_PRESS_CALLBACK")).toBe(1);
+  } finally {
+    vi.useRealTimers();
+    f.dispose();
+  }
+});
 
 it.each([false, true])(
   "dims TouchableOpacity while focused and activates it on Select with StrictMode %s",
@@ -174,6 +220,77 @@ it("shows the TouchableHighlight underlay while focused and reports it", async (
     expect(f.background("episode")).toBe(rokuColor("#202020"));
     // A removed field is written as null.
     expect(f.node("title").fields.opacity ?? 1).toBe(1);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("honors TouchableHighlight's long-press delay and consumes the subsequent release", async () => {
+  const f = fixture();
+  const press = vi.fn();
+  const longPress = vi.fn();
+  try {
+    await f.render(
+      h(
+        TouchableHighlight,
+        { nativeID: "held", delayLongPress: 125, onPress: press, onLongPress: longPress },
+        h(Text, null, "Hold"),
+      ),
+    );
+    await f.focus("held");
+    vi.useFakeTimers();
+    f.input.dispatch({ key: "select", phase: "down" });
+    vi.advanceTimersByTime(124);
+    expect(longPress).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(longPress).toHaveBeenCalledTimes(1);
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(press).not.toHaveBeenCalled();
+    f.select();
+    expect(press).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+    f.dispose();
+  }
+});
+
+it("keeps TouchableHighlight focus, underlay and Select live through observer faults", async () => {
+  const f = fixture(),
+    events: string[] = [];
+  const failed = new Error("underlay observer unavailable");
+  try {
+    await f.render(
+      h(
+        TouchableHighlight,
+        {
+          nativeID: "episode",
+          style: { width: 200, height: 50, backgroundColor: "#202020" },
+          underlayColor: "#4488ff",
+          onShowUnderlay: () => {
+            events.push("show");
+            throw failed;
+          },
+          onHideUnderlay: async () => {
+            events.push("hide");
+            throw failed;
+          },
+          onFocus: async () => {
+            events.push("focus");
+            throw failed;
+          },
+          onBlur: () => events.push("blur"),
+          onPress: () => events.push("press"),
+        },
+        h(Text, null, "Episode 1"),
+      ),
+    );
+    await f.focus("episode");
+    expect(f.background("episode")).toBe(rokuColor("#4488ff"));
+    f.select();
+    await f.focus("episode", false);
+    expect(f.background("episode")).toBe(rokuColor("#202020"));
+    expect(events).toEqual(["show", "focus", "press", "hide", "blur"]);
+    expect(warnings.count("C07_FOCUS_CALLBACK")).toBe(1);
   } finally {
     f.dispose();
   }

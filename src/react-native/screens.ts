@@ -1,5 +1,5 @@
 import { noteTransitionOptions } from "../navigation/stackOptions";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import {
   Children,
   createContext,
@@ -96,6 +96,22 @@ function isActive({ activityState, active }: ScreenProps): boolean {
 
 const ANIMATED_STATE_POLL_MS = 50;
 
+const warnScreenObserver = () =>
+  warnOnce(
+    "screen-observer",
+    "C07_SCREEN_CALLBACK",
+    "A screen visibility callback failed. The screen and later visibility notifications remain active.",
+  );
+
+function notifyScreenObserver(callback: ((event: unknown) => void) | undefined, event: unknown) {
+  if (!callback) return;
+  try {
+    void Promise.resolve(callback(event)).catch(warnScreenObserver);
+  } catch {
+    warnScreenObserver();
+  }
+}
+
 export const Screen = forwardRef<NativeViewHandle, ScreenProps>(function Screen(props, ref) {
   const {
     children,
@@ -164,11 +180,11 @@ export const Screen = forwardRef<NativeViewHandle, ScreenProps>(function Screen(
     const { onAppear, onWillAppear, onDisappear, onWillDisappear } = callbacks.current;
     const event = { nativeEvent: { target: undefined } };
     if (visible) {
-      onWillAppear?.(event);
-      onAppear?.(event);
+      notifyScreenObserver(onWillAppear, event);
+      notifyScreenObserver(onAppear, event);
     } else {
-      onWillDisappear?.(event);
-      onDisappear?.(event);
+      notifyScreenObserver(onWillDisappear, event);
+      notifyScreenObserver(onDisappear, event);
     }
   }, [visible]);
   return createElement(

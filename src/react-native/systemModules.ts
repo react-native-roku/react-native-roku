@@ -1,3 +1,5 @@
+import { degraded } from "../host/degrade";
+
 /** Phone and gamepad-oriented React Native modules that apps call without
  * checking the platform. A Roku remote has no equivalent, so each call is an
  * accepted no-op. Nothing here reports device state it does not have. */
@@ -49,6 +51,12 @@ export const I18nManager = Object.freeze({
 
 /** Roku remotes and TVs have no vibration motor. */
 export const Vibration = Object.freeze({
-  vibrate: noop as (pattern?: number | number[], repeat?: boolean) => void,
+  vibrate(_pattern?: number | number[], _repeat?: boolean): void {
+    degraded(
+      "C32_PLATFORM_API",
+      "Roku remotes and TVs have no vibration motor; Vibration.vibrate does nothing.",
+      "Vibration",
+    );
+  },
   cancel: noop,
 });

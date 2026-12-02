@@ -21,13 +21,12 @@ export function fileURI(...parts: unknown[]) {
       .join("/"),
   );
 }
-function read(uri: string) {
-  return request({ op: "read", uri }).then((result) => {
-    if (typeof result !== "string") throw new Error("File service returned invalid bytes");
-    return result;
-  });
+async function read(uri: string) {
+  const result = await request({ op: "read", uri });
+  if (typeof result !== "string") throw new Error("File service returned invalid bytes");
+  return result;
 }
-export function writeFile(
+export async function writeFile(
   uri: string,
   value: string | Uint8Array | ArrayBuffer,
   options: Write = {},
@@ -38,9 +37,7 @@ export function writeFile(
   else if (value instanceof ArrayBuffer) bytes = new Uint8Array(value);
   else if (value instanceof Uint8Array) bytes = value;
   else throw new TypeError("Expected file text or bytes");
-  return request({ op: "write", uri, base64: encodeBase64(bytes), append: options.append }).then(
-    () => undefined,
-  );
+  await request({ op: "write", uri, base64: encodeBase64(bytes), append: options.append });
 }
 
 export function noSynchronousFileInfo<T>(member: string, fallback: T): T {
@@ -69,11 +66,27 @@ export const legacyFiles = {
   documentDirectory: null,
   bundleDirectory: "pkg:/",
   async getInfoAsync(uri: string) {
-    const info = (await request({ op: "info", uri })) as FileDetails;
+    const result = await request({ op: "info", uri });
+    if (!result || typeof result !== "object" || Array.isArray(result))
+      throw new Error("File service returned invalid file metadata");
+    const info = result as FileDetails;
+    if (
+      typeof info.exists !== "boolean" ||
+      (info.isDirectory !== undefined && typeof info.isDirectory !== "boolean") ||
+      (info.size !== undefined && (!Number.isSafeInteger(info.size) || info.size < 0))
+    )
+      throw new Error("File service returned invalid file metadata");
     return { ...info, uri: filePath(uri) };
   },
   async readDirectoryAsync(uri: string) {
-    return (await request({ op: "list", uri })) as string[];
+    const result = await request({ op: "list", uri });
+    if (!Array.isArray(result))
+      throw new Error("File service returned an invalid directory listing");
+    for (const name of result) {
+      if (typeof name !== "string")
+        throw new Error("File service returned an invalid directory listing");
+    }
+    return result as string[];
   },
   async readAsStringAsync(
     uri: string,

@@ -1,13 +1,15 @@
 import { createElement, useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "../react-native/createNativeRoot";
-import { NativeModules } from "../react-native/environment";
+import { NativeModules, nativeAudioResources } from "../react-native/environment";
 import { DeviceEventEmitter, NativeEventEmitter } from "../react-native/nativeModules";
 import { View } from "../react-native/primitives";
 import { requireModule } from "../services/expoNativeModules";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { trackPlayerModule } from "./trackPlayerModule";
-import { audioSource } from "./imperativeAudio";
+import type { AudioObservation } from "./audioSession";
+import { AudioResources, audioSource } from "./imperativeAudio";
+import { developmentWarnings } from "../host/degrade.fixture";
 
 const text = {
   prepare() {},
@@ -113,6 +115,127 @@ describe("imperative audio through the application root", () => {
     await settle();
     expect(audio()).toBeUndefined();
   });
+  it("retains Expo AV status and error delivery through sibling listener faults", async () => {
+    const { scene, settle, audio } = setup();
+    const av = requireModule("ExponentAV") as any;
+    const loading = av.loadForSound({ uri: "pkg:/songs/theme.mp3" });
+    await settle();
+    const node = audio();
+    scene.emit(node, "duration", 5);
+    const [key] = await loading;
+    const emitter = new NativeEventEmitter(av);
+    const status = vi.fn(),
+      errors = vi.fn();
+    const subscriptions = [
+      emitter.addListener("didUpdatePlaybackStatus", () => {
+        throw Error("status observer threw");
+      }),
+      emitter.addListener("didUpdatePlaybackStatus", status),
+      emitter.addListener("ExponentAV.onError", async () => {
+        throw Error("error observer rejected");
+      }),
+      emitter.addListener("ExponentAV.onError", errors),
+    ];
+    teardowns.push(() => subscriptions.forEach((subscription) => subscription.remove()));
+    scene.emit(node, "position", 1.5);
+    scene.emit(node, "errorMsg", "audio read unavailable");
+    await settle();
+    expect(status).toHaveBeenCalledExactlyOnceWith({
+      key,
+      status: expect.objectContaining({ isLoaded: true, positionMillis: 1500 }),
+    });
+    expect(errors).toHaveBeenCalledExactlyOnceWith({ key, error: "audio read unavailable" });
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+    expect(audio()).toBeUndefined();
+    await expect(av.getStatusForSound(key)).rejects.toThrow(/unloaded sound/);
+  });
+
+  it("preserves the last accepted sound intent when the native pause command fails", async () => {
+    const { scene, settle, audio } = setup();
+    const av = requireModule("ExponentAV") as any;
+    const loading = av.loadForSound({ uri: "pkg:/songs/theme.mp3" }, { shouldPlay: true });
+    await settle();
+    const node = audio();
+    scene.emit(node, "state", "playing");
+    scene.emit(node, "duration", 5);
+    const [key] = await loading;
+    const failure = new Error("native pause was refused");
+    const set = scene.set.bind(scene);
+    const port = vi.spyOn(scene, "set").mockImplementation((ref, field, value) => {
+      if (ref === node && field === "control" && value === "pause") throw failure;
+      set(ref, field, value);
+    });
+    await expect(av.setStatusForSound(key, { shouldPlay: false })).rejects.toBe(failure);
+    expect(node.fields.control).toBe("play");
+    await expect(av.getStatusForSound(key)).resolves.toMatchObject({
+      isPlaying: true,
+      shouldPlay: true,
+    });
+    port.mockRestore();
+    await expect(av.setStatusForSound(key, { shouldPlay: false })).resolves.toMatchObject({
+      shouldPlay: false,
+    });
+    expect(node.fields.control).toBe("pause");
+  });
+
+  it("pauses other Expo Audio players when one decoder refuses deactivation", async () => {
+    const { scene, settle } = setup();
+    const expo = requireModule("ExpoAudio") as any;
+    const first = new expo.AudioPlayer("pkg:/music/one.mp3");
+    const second = new expo.AudioPlayer("pkg:/music/two.mp3");
+    first.play();
+    second.play();
+    await settle();
+    const nodes = [...scene.nodes.values()].filter((node) => node.type === "audio");
+    expect(nodes).toHaveLength(2);
+    const [refused, peer] = nodes;
+    expect(nodes.map((node) => node.fields.control)).toEqual(["play", "play"]);
+    const failure = new Error("Roku decoder refused deactivation");
+    const set = scene.set.bind(scene);
+    const writer = vi.spyOn(scene, "set").mockImplementation((node, field, value) => {
+      if (node === refused && field === "control" && value === "pause") throw failure;
+      set(node, field, value);
+    });
+    await expect(expo.setIsAudioActiveAsync(false)).rejects.toBe(failure);
+    expect(refused.fields.control).toBe("play");
+    expect(peer.fields.control).toBe("pause");
+    writer.mockRestore();
+    await expo.setIsAudioActiveAsync(false);
+    expect(nodes.map((node) => node.fields.control)).toEqual(["pause", "pause"]);
+    first.remove();
+    second.remove();
+  });
+
+  it("pauses other Expo AV sounds when one decoder refuses deactivation", async () => {
+    const { scene, settle } = setup();
+    const av = requireModule("ExponentAV") as any;
+    const first = av.loadForSound({ uri: "pkg:/music/one.mp3" }, { shouldPlay: true });
+    const second = av.loadForSound({ uri: "pkg:/music/two.mp3" }, { shouldPlay: true });
+    await settle();
+    const nodes = [...scene.nodes.values()].filter((node) => node.type === "audio");
+    expect(nodes).toHaveLength(2);
+    for (const node of nodes) scene.emit(node, "duration", 5);
+    const [[firstKey], [secondKey]] = await Promise.all([first, second]);
+    const [refused, peer] = nodes;
+    expect(nodes.map((node) => node.fields.control)).toEqual(["play", "play"]);
+    const failure = new Error("Roku decoder refused deactivation");
+    const set = scene.set.bind(scene);
+    const writer = vi.spyOn(scene, "set").mockImplementation((node, field, value) => {
+      if (node === refused && field === "control" && value === "pause") throw failure;
+      set(node, field, value);
+    });
+    await expect(av.setAudioIsEnabled(false)).rejects.toBe(failure);
+    expect(refused.fields.control).toBe("play");
+    expect(peer.fields.control).toBe("pause");
+    await expect(av.getStatusForSound(firstKey)).resolves.toMatchObject({ shouldPlay: true });
+    await expect(av.getStatusForSound(secondKey)).resolves.toMatchObject({ shouldPlay: false });
+    writer.mockRestore();
+    await av.setAudioIsEnabled(false);
+    expect(nodes.map((node) => node.fields.control)).toEqual(["pause", "pause"]);
+    await av.unloadForSound(firstKey);
+    await av.unloadForSound(secondKey);
+  });
+
   it("rejects AV.Sound decoder failure and forgets the subscription and media node", async () => {
     const { scene, settle, audio } = setup();
     const av = requireModule("ExponentAV") as any;
@@ -149,7 +272,7 @@ describe("imperative audio through the application root", () => {
     expect(unmounted).toHaveBeenCalledTimes(1);
     expect(scene.nodes.size).toBe(1);
   });
-  it("advances TrackPlayer's queue on a real finish event and reports the observed playhead", async () => {
+  it("advances TrackPlayer's queue on a real finish event through listener faults", async () => {
     const { scene, audio, settle } = setup();
     const tp = NativeModules.TrackPlayerModule as typeof trackPlayerModule;
     await tp.setupPlayer();
@@ -157,6 +280,20 @@ describe("imperative audio through the application root", () => {
     const changes = vi.fn(),
       sub = DeviceEventEmitter.addListener("playback-active-track-changed", changes);
     teardowns.push(() => sub.remove());
+    const observe = vi.fn();
+    const ended = (value: unknown) => (value as { state?: string }).state === "ended";
+    const throwing = DeviceEventEmitter.addListener("playback-state", (value) => {
+      if (ended(value)) throw Error("state observer threw");
+    });
+    const rejecting = DeviceEventEmitter.addListener("playback-state", async (value) => {
+      if (ended(value)) throw Error("state observer rejected");
+    });
+    const healthy = DeviceEventEmitter.addListener("playback-state", observe);
+    teardowns.push(
+      () => throwing.remove(),
+      () => rejecting.remove(),
+      () => healthy.remove(),
+    );
     await tp.add([
       { id: "a", url: "pkg:/music/a.mp3" },
       { id: "b", url: "pkg:/music/b.mp3" },
@@ -178,6 +315,8 @@ describe("imperative audio through the application root", () => {
     expect(changes).toHaveBeenLastCalledWith(
       expect.objectContaining({ lastIndex: 0, index: 1, lastPosition: 1.4 }),
     );
+    expect(observe).toHaveBeenCalledWith({ state: "ended" });
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
     expect(scene.nodes.has(first.id)).toBe(false);
     expect(audio().fields.content).toMatchObject({ fields: { url: "pkg:/music/b.mp3" } });
     await tp.reset();
@@ -265,4 +404,87 @@ it("loads packaged PCM WAV through SoundEffect and conditions sound status on ac
   const other = [...scene.nodes.values()].find((node) => node.type === "soundEffect")!;
   scene.emit(other, "loadStatus", "failed");
   await expect(missing).rejects.toThrow(/could not be loaded/);
+});
+
+const warnings = developmentWarnings();
+
+it("keeps delivering resource updates when a listener throws or rejects", async () => {
+  const resources = new AudioResources();
+  const syncFailure = () => {
+    throw Error("resource listener threw");
+  };
+  const asyncFailure = async () => {
+    throw Error("resource listener rejected");
+  };
+  const delivered = vi.fn();
+  try {
+    resources.subscribe(syncFailure);
+    resources.subscribe(asyncFailure);
+    resources.subscribe(delivered);
+    resources.update();
+    await Promise.resolve();
+    resources.update();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(delivered).toHaveBeenCalledTimes(2);
+    expect(warnings.count("C31_AUDIO_LISTENER")).toBe(1);
+  } finally {
+    resources.dispose();
+  }
+});
+
+it("retires every media resource when earlier release observers fail", async () => {
+  const owner = new AudioResources();
+  const released: string[] = [];
+  const players = [
+    owner.create(
+      () => undefined,
+      () => {
+        released.push("threw");
+        throw Error("release observer failed");
+      },
+    ),
+    owner.create(
+      () => undefined,
+      async () => {
+        released.push("rejected");
+        throw Error("release observer rejected");
+      },
+    ),
+    owner.create(
+      () => undefined,
+      () => released.push("released"),
+    ),
+  ];
+  for (const player of players) player.replace(audioSource("pkg:/music/example.mp3"));
+  await Promise.resolve();
+  expect(owner.snapshot()).toHaveLength(3);
+  expect(() => owner.dispose()).not.toThrow();
+  await Promise.resolve();
+  expect(released).toEqual(["threw", "rejected", "released"]);
+  expect(owner.snapshot()).toEqual([]);
+  for (const player of players) expect(() => player.seek(1)).toThrow("C31_AUDIO_RETIRED");
+  expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+});
+
+it("forwards imperative audio observer results while preserving native observations", async () => {
+  const { scene, settle, audio } = setup();
+  const observed: AudioObservation[] = [];
+  const player = nativeAudioResources()!.create(async (event) => {
+    observed.push(event);
+    throw Error("imperative observer rejected");
+  });
+  player.replace(audioSource("pkg:/songs/example.mp3"));
+  player.setPaused(false);
+  await settle();
+  const decoder = audio();
+  scene.emit(decoder, "state", "playing");
+  scene.emit(decoder, "position", 5);
+  scene.emit(decoder, "errorMsg", "decoder lost its data");
+  await settle();
+  expect(observed.map(({ kind }) => kind)).toEqual(["state", "progress", "error"]);
+  expect(observed[1].snapshot).toMatchObject({ state: "playing", position: 5 });
+  expect(player.snapshot.errorMessage).toBe("decoder lost its data");
+  expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
 });

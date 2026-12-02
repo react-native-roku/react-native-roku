@@ -1,3 +1,5 @@
+import { warnOnce } from "../host/degrade";
+import { nativeJsonRecord } from "./nativeJsonRecord";
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
 import type { TextRasterTransport } from "../graphics/TextRasterCache";
@@ -38,16 +40,18 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     timer: ReturnType<typeof setTimeout>;
   };
   private readonly listener = (value: unknown) => {
-    let reply: Reply;
-    try {
-      reply = JSON.parse(String(value)) as Reply;
-    } catch {
-      return;
-    }
+    const reply = nativeJsonRecord<Reply>(value, () =>
+      warnOnce(
+        "native-raster-invalid-reply",
+        "C04_RASTER_PROTOCOL",
+        "Ignored a malformed native text raster reply.",
+      ),
+    );
+    if (!reply) return;
     const pending = this.current;
     if (!pending || reply.id !== pending.id) return;
     this.current = undefined;
-    clearTimeout(pending.timer);
+    clearRequestDeadline(pending.timer);
     // Native error replies reject at once instead of waiting for the timeout.
     if (reply.version !== textRasterProtocol)
       pending.reject(
@@ -107,8 +111,8 @@ export class SdkTextRasterTransport implements TextRasterTransport {
               ),
             );
           } catch (error) {
-            clearTimeout(timer);
             if (this.current?.id === id) this.current = undefined;
+            clearRequestDeadline(timer);
             reject(error);
           }
         }),
@@ -254,6 +258,18 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     // Submission and observer detachment are separate owned mechanics. Retry
     // only a failed step; neither a failed step nor a late reply reopens input.
     if (failures.length) throw failures[0];
+  }
+}
+
+function clearRequestDeadline(timer: ReturnType<typeof setTimeout>): void {
+  try {
+    clearTimeout(timer);
+  } catch {
+    warnOnce(
+      "native-raster-timer-cleanup",
+      "C04_RASTER_TIMER_CLEANUP",
+      "Roku could not clear a retired raster deadline. The operation's result is still available.",
+    );
   }
 }
 

@@ -1,8 +1,10 @@
 import { createElement, createRef, StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { SceneGraphAudio } from "./SceneGraphAudio";
 import { SceneGraphVideo, type SceneGraphVideoRef } from "./SceneGraphVideo";
 import { createVideoSession, type VideoObservation } from "./videoSession";
 
@@ -364,3 +366,153 @@ it.each(["frame", "deadline", "play", "unmount"])(
     }
   },
 );
+
+it.each(["presented", "deadline"])(
+  "reports a rejected decoder pause during seek recovery (%s)",
+  async (completion) => {
+    const scene = new RecordingSceneGraph();
+    const ref = createRef<SceneGraphVideoRef>();
+    const error = new Error("decoder refused pause");
+    const report = vi.fn();
+    const observe = vi.fn();
+    const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+    try {
+      root.render(
+        createElement(SceneGraphVideo, {
+          source: { uri: "https://fixture.invalid/complete.mp4", format: "mp4" },
+          ref,
+          onError: report,
+          onObservation: observe,
+        }),
+      );
+      await root.whenCommitted();
+      await tick();
+      vi.useFakeTimers();
+      const video = [...scene.nodes.values()].find((node) => node.type === "video")!;
+      scene.emit(video, "state", "playing");
+      ref.current!.pause();
+      scene.emit(video, "state", "paused");
+      scene.emit(video, "videoFormat", "hevc");
+      ref.current!.seek(9);
+      scene.emit(video, "state", "playing");
+      const set = scene.set.bind(scene);
+      const fault = vi.spyOn(scene, "set").mockImplementation((node, field, value) => {
+        if (node === video && field === "control" && value === "pause") throw error;
+        set(node, field, value);
+      });
+      if (completion === "presented") scene.emit(video, "positionInfo", { epoch: 0, video: 9.034 });
+      vi.advanceTimersByTime(2_600);
+      expect(report).toHaveBeenCalledExactlyOnceWith(error);
+      scene.emit(video, "position", 10);
+      expect(observe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ snapshot: expect.objectContaining({ position: 10 }) }),
+      );
+      fault.mockRestore();
+      const count = scene.operations.length;
+      ref.current!.pause();
+      expect(scene.operations.slice(count)).toContainEqual({
+        operation: "set",
+        node: video.id,
+        field: "control",
+        value: "pause",
+      });
+    } finally {
+      vi.useRealTimers();
+      root.unmount();
+    }
+  },
+);
+
+const warnings = developmentWarnings();
+
+it("keeps media observations live when a callback throws or rejects", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+  const videoObserve = vi.fn().mockImplementationOnce(() => {
+    throw Error("video observer threw");
+  });
+  const audioObserve = vi.fn().mockImplementationOnce(async () => {
+    throw Error("audio observer rejected");
+  });
+  try {
+    root.render(
+      createElement(
+        View,
+        {},
+        createElement(SceneGraphVideo, {
+          source: { uri: "https://fixture.invalid/video.m3u8", format: "hls" },
+          onObservation: videoObserve,
+        }),
+        createElement(SceneGraphAudio, {
+          source: { uri: "https://fixture.invalid/audio.mp3", format: "mp3" },
+          onObservation: audioObserve,
+        }),
+      ),
+    );
+    await root.whenCommitted();
+    await tick();
+    const video = [...scene.nodes.values()].find((node) => node.type === "video")!;
+    const audio = [...scene.nodes.values()].find((node) => node.type === "audio")!;
+    expect(() => scene.emit(video, "state", "playing")).not.toThrow();
+    scene.emit(audio, "state", "playing");
+    scene.emit(video, "position", 3);
+    scene.emit(audio, "position", 4);
+    await tick();
+    expect(videoObserve).toHaveBeenLastCalledWith(
+      expect.objectContaining({ snapshot: expect.objectContaining({ position: 3 }) }),
+    );
+    expect(audioObserve).toHaveBeenLastCalledWith(
+      expect.objectContaining({ snapshot: expect.objectContaining({ position: 4 }) }),
+    );
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("settles a deferred native video command when the media error observer rejects", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+  const nativeError = Error("deferred decoder command failed");
+  const errors: Error[] = [];
+  const onError = async (error: Error) => {
+    errors.push(error);
+    throw Error("the decoder error observer rejected");
+  };
+  const order: string[] = [];
+  const set = scene.set.bind(scene);
+  vi.spyOn(scene, "set").mockImplementation((node, field, value) => {
+    if (node.type === "video" && field === "seek" && value === 2) {
+      order.push("native");
+      throw nativeError;
+    }
+    set(node, field, value);
+  });
+  const videoRef = createRef<SceneGraphVideoRef>();
+  try {
+    root.render(
+      createElement(SceneGraphVideo, {
+        source: { uri: "https://fixture.invalid/deferred.mp4", format: "mp4" },
+        onError,
+        ref: (handle) => {
+          if (!handle) return;
+          videoRef.current = handle;
+          order.push("mount");
+          handle.seek(2);
+          order.push("queued");
+        },
+      }),
+    );
+    await root.whenCommitted();
+    await tick();
+    expect(order).toEqual(["mount", "queued", "native"]);
+    expect(errors).toEqual([nativeError]);
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+    expect(videoRef.current).not.toBeNull();
+    videoRef.current?.seek(3);
+    const video = [...scene.nodes.values()].find((node) => node.type === "video")!;
+    expect(video.fields.seek).toBe(3);
+  } finally {
+    root.unmount();
+  }
+});

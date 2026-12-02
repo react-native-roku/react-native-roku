@@ -1,10 +1,12 @@
 sub onRequest()
     request = m.top.request
     m.lastRequestId = requestId(request)
-    ' Requests are small (the JS side caps them at 16 KB), so parsing here is cheap.
-    parsed = ParseJson(request)
-    if type(parsed) = "roAssociativeArray"
-        if GetInterface(parsed.type, "ifString") <> invalid and parsed.type = "dispose" then m.disposing = true
+    ' Only the tiny disposal command needs to be classified on render.
+    if request.Len() <= 128
+        parsed = ParseJson(request)
+        if type(parsed) = "roAssociativeArray"
+            if GetInterface(parsed.type, "ifString") <> invalid and parsed.type = "dispose" then m.disposing = true
+        end if
     end if
     watchSceneExit()
     if m.disposing = true and m.task = invalid then return
@@ -35,33 +37,71 @@ end sub
 sub startTask(command as string)
     if m.disposing = true then return
     m.task = CreateObject("roSGNode", "RNRDeviceFactsTask")
-    m.task.observeField("reply", "onReply")
-    m.task.observeField("event", "onEvent")
-    m.task.observeField("state", "onTaskState")
+    if m.task = invalid
+        if m.lastRequestId <> invalid then m.top.reply = FormatJson({ id: m.lastRequestId, error: "Device facts task is unavailable" })
+        m.lastRequestId = invalid
+        return
+    end if
+    if not observeDeviceFactsTask(m.task)
+        failedTask = m.task
+        m.task = invalid
+        request = m.lastRequestId
+        m.lastRequestId = invalid
+        releaseDeviceFactsObservers(failedTask)
+        if request <> invalid
+            m.top.reply = FormatJson({ id: request, error: "Device facts task observers are unavailable" })
+        else if m.warnedObservers <> true
+            m.warnedObservers = true
+            print "react-native-roku: device facts task observers are unavailable"
+        end if
+        return
+    end if
     m.task.command = command
     m.task.control = "RUN"
 end sub
 
-sub onReply()
-    m.top.reply = m.task.reply
+function observeDeviceFactsTask(task as object) as boolean
+    try
+        if not task.observeField("reply", "onReply") then return false
+        if not task.observeField("event", "onEvent") then return false
+        if not task.observeField("state", "onTaskState") then return false
+    catch failure
+        return false
+    end try
+    return true
+end function
+
+sub releaseDeviceFactsObservers(task as object)
+    for each field in ["reply", "event", "state"]
+        try
+            task.unobserveField(field)
+        catch failure
+            ' Continue cleanup of the retired task's other observers.
+        end try
+    end for
 end sub
 
-sub onEvent()
-    m.top.event = m.task.event
+sub onReply(event as object)
+    if not isCurrentTask(event) then return
+    m.top.reply = event.getData()
+end sub
+
+sub onEvent(event as object)
+    if not isCurrentTask(event) then return
+    m.top.event = event.getData()
 end sub
 
 ' The task answers every request itself, but some failures cannot be caught in
 ' BrightScript. If the task stops unexpectedly, answer the request it was
 ' working on so the caller does not wait for its timeout, and restart it (at
 ' most three times) so system and memory events keep arriving.
-sub onTaskState()
-    if m.task = invalid then return
+sub onTaskState(event as object)
+    if not isCurrentTask(event) then return
     state = m.task.state
     if state <> "stop" and state <> "done" then return
-    m.task.unobserveField("reply")
-    m.task.unobserveField("event")
-    m.task.unobserveField("state")
+    task = m.task
     m.task = invalid
+    releaseDeviceFactsObservers(task)
     if m.disposing = true then return
     if m.lastRequestId <> invalid then m.top.reply = FormatJson({ id: m.lastRequestId, error: "Device facts task stopped" })
     m.lastRequestId = invalid
@@ -71,9 +111,19 @@ sub onTaskState()
     startTask("")
 end sub
 
+function isCurrentTask(event as object) as boolean
+    if m.task = invalid then return false
+    source = event.getRoSGNode()
+    if source = invalid then return false
+    return m.task.isSameNode(source)
+end function
+
 ' The JS side writes id as the last key; only the tail of a request is searched.
 function requestId(command as string) as dynamic
-    match = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "").match(Right(command, 32))
+    pattern = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "")
+    if pattern = invalid then return invalid
+    match = pattern.match(Right(command, 32))
+    if type(match) <> "roArray" then return invalid
     if match.count() = 2 then return ParseJson(match[1])
     return invalid
 end function

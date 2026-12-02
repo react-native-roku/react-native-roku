@@ -1,3 +1,5 @@
+import { notifyMediaObserver } from "./mediaObserver";
+import { warnOnce } from "../host/degrade";
 import {
   createElement,
   forwardRef,
@@ -86,6 +88,20 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
     const pauseAfterSeek = useRef<"playing" | "presented" | undefined>(undefined);
     const pauseDeadline = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const lastControl = useRef<SceneMediaControl | undefined>(undefined);
+    const reportCommandError = (cause: unknown) => {
+      if (latest.current.onError) {
+        notifyMediaObserver(
+          latest.current.onError,
+          cause instanceof Error ? cause : new Error(String(cause)),
+        );
+      } else {
+        warnOnce(
+          "video-control",
+          "C30_VIDEO_CONTROL",
+          "Roku could not apply a video control. Playback may continue in its previous state.",
+        );
+      }
+    };
     const command = (fields: Readonly<Record<string, string | number | boolean>>) => {
       const owner = generation.current;
       // Retirement must reach the native transaction before the OS freezes JS.
@@ -101,8 +117,7 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
             host.videoCommand(element.id, fields);
         })
         .catch((error) => {
-          if (alive.current)
-            latest.current.onError?.(error instanceof Error ? error : new Error(String(error)));
+          if (alive.current && owner === generation.current) reportCommandError(error);
         });
     };
     const clearPauseDeadline = () => {
@@ -119,6 +134,15 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
       } catch (error) {
         lastControl.current = previous;
         throw error;
+      }
+    };
+    const restorePauseAfterSeek = () => {
+      try {
+        submitControl("pause");
+      } catch (error) {
+        // The seek resumed playback, so the previous pause is no longer authoritative.
+        lastControl.current = undefined;
+        reportCommandError(error);
       }
     };
     const setPaused = (paused: boolean, preload = false) => {
@@ -139,18 +163,15 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
           pauseAfterSeek.current === "playing" &&
           (event.kind === "state" || event.kind === "seek")
         )
-          submitControl("pause");
+          restorePauseAfterSeek();
         else if (
           pauseAfterSeek.current === "presented" &&
           event.kind === "state" &&
           pauseDeadline.current === undefined
         )
-          pauseDeadline.current = setTimeout(
-            () => submitControl("pause"),
-            HEVC_SYNC_FRAME_CATCHUP_MS,
-          );
+          pauseDeadline.current = setTimeout(restorePauseAfterSeek, HEVC_SYNC_FRAME_CATCHUP_MS);
       }
-      latest.current.onObservation?.(event);
+      notifyMediaObserver(latest.current.onObservation, event);
     };
     useImperativeHandle(ref, () => ({
       seek(time) {
@@ -240,7 +261,7 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
                     percentage >= 0 &&
                     percentage <= 100
                   )
-                    latest.current.onBufferingProgress?.(percentage);
+                    notifyMediaObserver(latest.current.onBufferingProgress, percentage);
                 },
               }
             : {}),
@@ -256,8 +277,9 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
           positionInfo: (value) => session.observe("positionInfo", value),
           errorCode: (value) => session.observe("errorCode", value),
           errorInfo: (value) => session.observe("errorInfo", value),
-          availableAudioTracks: (value) => latest.current.onAudioTracks?.(value),
-          currentAudioTrack: (value) => latest.current.onCurrentAudioTrack?.(value),
+          availableAudioTracks: (value) => notifyMediaObserver(latest.current.onAudioTracks, value),
+          currentAudioTrack: (value) =>
+            notifyMediaObserver(latest.current.onCurrentAudioTrack, value),
         },
       } satisfies SceneElementProps,
       createElement("contentNode", {

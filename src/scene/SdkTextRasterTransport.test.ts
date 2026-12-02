@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import type { DomNode } from "@roku-sdk/interfaces";
 const boundary = vi.hoisted(() => ({
   fields: new Map<string, unknown>(),
@@ -228,6 +229,53 @@ it("rejects a native error reply at once and runs the next request", async () =>
   port.dispose();
 });
 
+it("settles the actual native reply when deadline cleanup is refused", async () => {
+  vi.useFakeTimers();
+  const port = fixture();
+  const completed = port.mask(maskSpec(1, 1));
+  const clear = vi.spyOn(globalThis, "clearTimeout").mockImplementationOnce(() => {
+    throw Error("Cannot clear native timer");
+  });
+  try {
+    const first = await submitted();
+    expect(() =>
+      answer({ id: first.id, version: 3, format: "alpha8", pixels: base64([255]) }),
+    ).not.toThrow();
+    expect([...(await completed)]).toEqual([255]);
+    await vi.advanceTimersByTimeAsync(1);
+    const next = port.delete("tmp:/next.png");
+    const second = await submitted();
+    expect(second.id).not.toBe(first.id);
+    await vi.advanceTimersByTimeAsync(19_999);
+    answer({ id: second.id, version: 3 });
+    await next;
+    expect(warnings.count("C04_RASTER_TIMER_CLEANUP")).toBe(1);
+  } finally {
+    clear.mockRestore();
+    port.dispose();
+  }
+});
+
+it("preserves a refused submission when its deadline also cannot be cleared", async () => {
+  vi.useFakeTimers();
+  const port = fixture();
+  const submission = Error("Native request field refused");
+  boundary.faults.set("request", submission);
+  const clear = vi.spyOn(globalThis, "clearTimeout").mockImplementationOnce(() => {
+    throw Error("Cannot clear native timer");
+  });
+  try {
+    await expect(port.delete("tmp:/failed.png")).rejects.toBe(submission);
+    const next = port.delete("tmp:/next.png");
+    answer({ id: (await submitted()).id, version: 3 });
+    await next;
+    await vi.advanceTimersByTimeAsync(20_000);
+  } finally {
+    clear.mockRestore();
+    port.dispose();
+  }
+});
+
 it("rejects replies from native components built for another protocol version", async () => {
   const port = fixture();
   for (const version of [undefined, 2, 4]) {
@@ -312,4 +360,25 @@ it("asks the native side to draw unshadowed runs and accepts only its own tempor
     "C04_RASTER_PIXELS",
   );
   port.dispose();
+});
+
+const warnings = developmentWarnings();
+
+it("ignores malformed task replies while waiting for its current operation", async () => {
+  vi.useFakeTimers();
+  const port = fixture();
+  const pending = port.delete("tmp:/current.png");
+  const reply = boundary.fields.get("onReply") as (value: string) => void;
+  await Promise.resolve();
+  try {
+    for (const packet of ["null", "[]", "123", "{"]) expect(() => reply(packet)).not.toThrow();
+    expect(vi.getTimerCount()).toBe(1);
+    reply(JSON.stringify({ id: 1, version: 3 }));
+    await expect(pending).resolves.toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(warnings.count("C04_RASTER_PROTOCOL")).toBe(1);
+  } finally {
+    port.dispose();
+    await pending.catch(() => {});
+  }
 });

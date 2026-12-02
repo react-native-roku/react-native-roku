@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import { encodeUtf8 } from "../services/utf8";
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "./sceneGraph.types";
 
@@ -22,6 +23,11 @@ export type ConnectSecureTextSocket = (
 type NativeEvent = { type: string; url?: string; protocol?: string; text?: string };
 
 const error = (message: string) => new RokuHostError("C22_SECURE_SOCKET", message);
+function cancellationReason(signal: AbortSignal | undefined): unknown {
+  const reason = signal?.reason;
+  return reason === undefined ? error("The socket was cancelled") : reason;
+}
+
 const maxSendBytes = 256 * 1024;
 const maxReceiveBytes = 1024 * 1024;
 // SDK-only applications do not install the React Native web globals.
@@ -63,8 +69,8 @@ class NativeTextSocket implements SecureTextSocket {
       () => this.disconnect(error("TLS or subprotocol negotiation timed out")),
       7000,
     );
-    options.signal?.addEventListener("abort", this.abort, { once: true });
     try {
+      options.signal?.addEventListener("abort", this.abort, { once: true });
       scene.batch(() => {
         scene.insert(scene.root, node);
         this.unsubscribe = scene.subscribe(node, "event", this.receive);
@@ -103,8 +109,7 @@ class NativeTextSocket implements SecureTextSocket {
     return this.terminal.promise;
   }
 
-  private readonly abort = () =>
-    this.disconnect(this.options.signal?.reason ?? error("The socket was cancelled"));
+  private readonly abort = () => this.disconnect(cancellationReason(this.options.signal));
 
   private readonly receive = (value: unknown) => {
     if (this.phase === "closed" || typeof value !== "string" || value === "") return;
@@ -160,10 +165,12 @@ class NativeTextSocket implements SecureTextSocket {
         this.disconnect(error("Invalid or oversized WebSocket message"));
         return;
       }
-      try {
-        this.options.onMessage(event.text);
-      } catch {
+      const rejectMessage = () =>
         this.disconnect(error("The WebSocket consumer rejected a message"));
+      try {
+        void Promise.resolve(this.options.onMessage(event.text)).catch(rejectMessage);
+      } catch {
+        rejectMessage();
       }
     }
   };
@@ -191,23 +198,46 @@ class NativeTextSocket implements SecureTextSocket {
     if (this.phase === "closed") return;
     this.phase = "closed";
     clearTimeout(this.timer);
-    this.options.signal?.removeEventListener("abort", this.abort);
     this.ready.reject(reason);
     this.write?.reject(reason);
     this.write = undefined;
-    try {
+    const warnCleanup = () =>
+      warnOnce(
+        "secure-socket-cleanup",
+        "C22_SECURE_SOCKET",
+        "A native socket cleanup operation failed. The connection has been retired.",
+      );
+    const cleanup = (operation: () => void) => {
+      try {
+        operation();
+      } catch {
+        warnCleanup();
+      }
+    };
+    cleanup(() => this.options.signal?.removeEventListener("abort", this.abort));
+    cleanup(() =>
       this.scene.batch(() => {
-        this.unsubscribe?.();
-        this.scene.set(this.node, "command", "");
-        this.scene.set(this.node, "event", "");
-        this.scene.set(this.node, "control", "STOP");
-        this.scene.remove(this.scene.root, this.node);
-      });
-    } finally {
-      this.retire();
-      this.terminal.resolve(undefined);
+        cleanup(() => this.unsubscribe?.());
+        cleanup(() => this.scene.set(this.node, "command", ""));
+        cleanup(() => this.scene.set(this.node, "event", ""));
+        cleanup(() => this.scene.set(this.node, "control", "STOP"));
+        cleanup(() => this.scene.remove(this.scene.root, this.node));
+      }),
+    );
+    this.retire();
+    this.terminal.resolve(undefined);
+    if (!this.reachedOpen) return;
+    const warnObserver = () =>
+      warnOnce(
+        "secure-socket-close-listener",
+        "C22_SECURE_SOCKET",
+        "The native socket close observer failed after the connection was retired.",
+      );
+    try {
+      void Promise.resolve(this.options.onClose()).catch(warnObserver);
+    } catch {
+      warnObserver();
     }
-    if (this.reachedOpen) this.options.onClose();
   }
 }
 
@@ -218,7 +248,7 @@ export function createSecureTextSockets(scene: SceneGraphPort, taskType: string)
   const connect: ConnectSecureTextSocket = async (options) => {
     if (disposed || active.size >= 4)
       throw error("The native socket owner has no available connections");
-    if (options.signal?.aborted) throw options.signal.reason ?? error("The socket was cancelled");
+    if (options.signal?.aborted) throw cancellationReason(options.signal);
     const url = options.url.length <= 2048 && secureEndpoint.exec(options.url);
     if (!url || url[0] !== options.url)
       throw error("An absolute WSS endpoint without credentials, query, or fragment is required");

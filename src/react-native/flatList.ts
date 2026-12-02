@@ -26,6 +26,7 @@ import {
   type CollectionLayoutState,
 } from "./flatListFrames";
 import {
+  notifyScrollObserver,
   ScrollView,
   type ScrollEvent,
   type ScrollViewHandle,
@@ -33,7 +34,7 @@ import {
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { InteractionManager } from "./interactionManager";
 import { useEdgeReached } from "./flatListEdges";
@@ -455,6 +456,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     );
   const initialIndex = initialUsable ? requestedIndex : 0;
   const initialPending = useRef(initialIndex !== 0);
+  const nativeOffset = useRef(0);
   const anchorMinimum = props.maintainVisibleContentPosition?.minIndexForVisible ?? 0;
   if (!Number.isSafeInteger(anchorMinimum) || anchorMinimum < 0)
     throw new RokuHostError(
@@ -673,6 +675,26 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     },
     [host, axis],
   );
+  const scrollToAnchor = useCallback(
+    (desired: number, preserveAnchorWindow = false) => {
+      const generation = endGeneration.current + 1;
+      try {
+        scrollToOffset({ offset: desired, animated: false }, preserveAnchorWindow);
+        return live.current && host.active && generation === endGeneration.current;
+      } catch {
+        if (live.current && host.active && generation === endGeneration.current) {
+          setOffset(nativeOffset.current);
+          warnOnce(
+            "flat-list-anchor-scroll",
+            "C05_LIST_SCROLL_COMMAND",
+            "FlatList could not keep its visible anchor. It keeps the last observed position.",
+          );
+        }
+        return false;
+      }
+    },
+    [host, scrollToOffset],
+  );
   useLayoutEffect(() => {
     live.current = true;
     return () => {
@@ -697,11 +719,22 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
         if (cancelled || !live.current || !host.active || !initialPending.current) return;
         const current = windowState.current,
           frame = current.layout.frames[initialIndex];
-        if (frame)
+        if (!frame) return;
+        const generation = endGeneration.current + 1;
+        try {
           scrollToOffset({
             offset: current.header + current.padding + frame.offset,
             animated: false,
           });
+        } catch {
+          if (!live.current || !host.active || endGeneration.current !== generation) return;
+          setOffset(nativeOffset.current);
+          warnOnce(
+            "flat-list-initial-scroll",
+            "C05_LIST_SCROLL_COMMAND",
+            "FlatList could not apply its initial scroll. It keeps the last observed position.",
+          );
+        }
       },
       () => {},
     );
@@ -723,27 +756,34 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
   useLayoutEffect(() => {
     if (!endJump) return;
     const token = ++endGeneration.current;
-    void host.whenCommitted().then(
-      () => {
-        if (
-          !live.current ||
-          token !== endGeneration.current ||
-          !layout.frames.slice(first, last).every((frame) => frame.measured)
-        )
-          return;
-        // Measured tail rows can correct the estimated total. Submit End against
-        // that committed content before releasing the forced destination window.
-        scroll.current?.scrollToEnd({ animated: false });
-        void host.whenCommitted().then(
-          () => {
-            if (live.current && token === endGeneration.current)
-              host.runSync(() => setEndJump(false));
-          },
-          () => {},
+    const isCurrent = () => live.current && host.active && token === endGeneration.current;
+    void host
+      .whenCommitted()
+      .then(
+        () => {
+          if (!isCurrent() || !layout.frames.slice(first, last).every((frame) => frame.measured))
+            return;
+          // Submit End against measured content before releasing the forced window.
+          scroll.current?.scrollToEnd({ animated: false });
+          return host.whenCommitted().then(
+            () => {
+              if (isCurrent()) host.runSync(() => setEndJump(false));
+            },
+            () => {},
+          );
+        },
+        () => {},
+      )
+      .catch(() => {
+        if (!isCurrent()) return;
+        setOffset(nativeOffset.current);
+        setEndJump(false);
+        warnOnce(
+          "flat-list-end-scroll",
+          "C05_LIST_SCROLL_COMMAND",
+          "FlatList could not correct its end scroll. It keeps the last observed position.",
         );
-      },
-      () => {},
-    );
+      });
   }, [endJump, first, last, layout, host]);
   useLayoutEffect(() => {
     const currentKeys = new Set(keys);
@@ -811,8 +851,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     // The selected keyed anchor already uses the arriving layout. Preserve
     // that window until its new native content measurement can apply the
     // pending command against the grown extent.
-    scrollToOffset({ offset: desired, animated: false }, true);
-    pendingAnchor.current = desired;
+    if (scrollToAnchor(desired, true)) pendingAnchor.current = desired;
   }, [
     keys,
     props.data,
@@ -826,7 +865,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     props.maintainVisibleContentPosition,
     anchorMinimum,
     viewport,
-    scrollToOffset,
+    scrollToAnchor,
   ]);
   const observeEdges = useEdgeReached(
     props,
@@ -858,9 +897,10 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
   );
   const receiveScroll = (event: ScrollEvent) => {
     const value = event.nativeEvent.contentOffset[axis];
+    nativeOffset.current = value;
     host.runSync(() => setOffset(value));
     observeEdges({ offset: value });
-    latest.current.onScroll?.(event);
+    notifyScrollObserver(latest.current.onScroll, event);
   };
   useImperativeHandle(forwardedRef, () => {
     const scrollToIndex = (options: Parameters<FlatListHandle["scrollToIndex"]>[0]) => {
@@ -870,7 +910,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       if (!frame || !Number.isFinite(options.index) || index !== options.index)
         throw new RokuHostError("C05_LIST_INDEX", "Collection index is outside the current data");
       if (index >= layout.firstUnmeasured) {
-        latest.current.onScrollToIndexFailed?.({
+        notifyScrollObserver(latest.current.onScrollToIndexFailed, {
           averageItemLength: layout.average,
           index,
           highestMeasuredFrameIndex: layout.firstUnmeasured - 1,
@@ -921,16 +961,16 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       unstable_onScroll: receiveScroll,
       unstable_onScrollBeginDrag(event) {
         recordInteraction();
-        latest.current.onScrollBeginDrag?.(event);
+        notifyScrollObserver(latest.current.onScrollBeginDrag, event);
       },
       unstable_onScrollEndDrag(event) {
-        latest.current.onScrollEndDrag?.(event);
+        notifyScrollObserver(latest.current.onScrollEndDrag, event);
       },
       unstable_onMomentumScrollBegin(event) {
-        latest.current.onMomentumScrollBegin?.(event);
+        notifyScrollObserver(latest.current.onMomentumScrollBegin, event);
       },
       unstable_onMomentumScrollEnd(event) {
-        latest.current.onMomentumScrollEnd?.(event);
+        notifyScrollObserver(latest.current.onMomentumScrollEnd, event);
       },
       measureLayoutRelativeToContainingList() {
         degraded(
@@ -984,15 +1024,15 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
         setViewportMeasured(true);
         observeEdges({ viewport: length });
       }
-      props.onLayout?.(event);
+      return props.onLayout?.(event);
     },
     onScroll: receiveScroll,
     onContentSizeChange(width, height) {
       contentExtent.current = horizontal ? width : height;
       observeEdges({ content: contentExtent.current });
       const desired = pendingAnchor.current;
-      if (desired != null) scrollToOffset({ offset: desired, animated: false });
-      props.onContentSizeChange?.(width, height);
+      if (desired != null) scrollToAnchor(desired);
+      return props.onContentSizeChange?.(width, height);
     },
     children: createElement(
       Fragment,
@@ -1181,7 +1221,7 @@ function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef
             return { ...token, item, index, key: (props.keyExtractor ?? itemKey)(item, index) };
           }),
         );
-      props.onViewableItemsChanged?.({
+      return props.onViewableItemsChanged?.({
         viewableItems: expand(info.viewableItems),
         changed: expand(info.changed),
       });

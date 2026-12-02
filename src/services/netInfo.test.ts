@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { NativeSystemState } from "../react-native/NativeSystemState";
@@ -182,4 +183,146 @@ describe("@react-native-community/netinfo on Roku", () => {
       app.root.unmount();
     }
   });
+});
+
+const warnings = developmentWarnings();
+
+it.each(["configure", "hook", "instance"] as const)(
+  "warns once when %s requests JavaScript reachability and keeps real Roku reports",
+  async (entry) => {
+    NetInfo.configure({ useNativeReachability: true });
+    expect(warnings.count("C21_NETWORK")).toBe(0);
+    const check = vi.fn(async () => false);
+    const configuration = { useNativeReachability: false, reachabilityTest: check };
+    const system = new NativeSystemState({
+      network: { connected: true, connectionType: "WiredConnection", internet: true },
+    });
+    function Shared() {
+      const state = useNetInfo(entry === "hook" ? configuration : undefined);
+      return createElement(Text, {}, state.type);
+    }
+    function Isolated() {
+      const { netInfo } = useNetInfoInstance(false, configuration);
+      return createElement(Text, {}, netInfo.type);
+    }
+    if (entry === "configure") NetInfo.configure(configuration);
+    const app = mount(system, createElement(entry === "instance" ? Isolated : Shared));
+    try {
+      await app.settle();
+      expect(app.labels()).toEqual(["ethernet"]);
+      expect((await NetInfo.fetch()).isInternetReachable).toBe(true);
+      expect(warnings.count("C21_NETWORK")).toBe(1);
+      system.publish({ network: { connected: false } });
+      await app.settle();
+      expect(app.labels()).toEqual(["none"]);
+      expect(check).not.toHaveBeenCalled();
+      expect(warnings.count("C21_NETWORK")).toBe(1);
+    } finally {
+      app.root.unmount();
+    }
+  },
+);
+
+it("reports unknown when first-report timing is refused and recovers on a real network report", async () => {
+  const system = new NativeSystemState();
+  const app = mount(system);
+  const delivered = vi.fn();
+  const nativeTimeout = globalThis.setTimeout;
+  let refusing = true;
+  const timeout = vi
+    .spyOn(globalThis, "setTimeout")
+    .mockImplementation((callback, delay, ...args) => {
+      if (refusing && delay === firstReportTimeout) throw Error("timer unavailable");
+      return nativeTimeout(callback, delay, ...args);
+    });
+  const unsubscribe = NetInfo.addEventListener(delivered);
+  try {
+    await expect(NetInfo.fetch()).resolves.toMatchObject({ type: "unknown", isConnected: null });
+    await tick();
+    expect(delivered).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "unknown" }));
+    expect(warnings.count("C21_NETWORK")).toBe(1);
+    refusing = false;
+    const pending = NetInfo.refresh();
+    expect(timeout.mock.calls.filter(([, delay]) => delay === firstReportTimeout)).toHaveLength(3);
+    system.publish({ network: { connected: true, connectionType: "WiredConnection" } });
+    const actual = await pending;
+    expect(actual).toMatchObject({ type: "ethernet", isConnected: true });
+    expect(delivered).toHaveBeenLastCalledWith(actual);
+    unsubscribe();
+    system.publish({ network: { connected: false } });
+    expect(delivered).toHaveBeenCalledTimes(2);
+  } finally {
+    unsubscribe();
+    timeout.mockRestore();
+    app.root.unmount();
+  }
+});
+
+it("settles the network report when timer cancellation is refused and fences the old deadline", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const firstSystem = new NativeSystemState();
+  const firstApp = mount(firstSystem);
+  const schedule = vi.spyOn(globalThis, "setTimeout");
+  const clear = globalThis.clearTimeout;
+  let replacement: ReturnType<typeof mount> | undefined;
+  try {
+    const pending = NetInfo.fetch();
+    const firstIndex = schedule.mock.calls.findIndex(([, delay]) => delay === firstReportTimeout);
+    const firstTimer = schedule.mock.results[firstIndex].value;
+    let received: NetInfoState | undefined;
+    void pending.then((state) => {
+      received = state;
+    });
+    vi.spyOn(globalThis, "clearTimeout").mockImplementation((id) => {
+      if (id === firstTimer) throw Error("timer cancellation refused");
+      clear(id);
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    firstSystem.publish({ network: { connected: true, connectionType: "WiFiConnection" } });
+    await Promise.resolve();
+    expect(received).toMatchObject({ type: "wifi", isConnected: true });
+    expect(warnings.count("C21_NETWORK")).toBe(1);
+
+    firstApp.root.unmount();
+    const secondSystem = new NativeSystemState();
+    replacement = mount(secondSystem);
+    const second = NetInfo.refresh();
+    await vi.advanceTimersByTimeAsync(firstReportTimeout - 1000);
+    expect(NetInfo.fetch()).toBe(second);
+    secondSystem.publish({ network: { connected: false } });
+    await expect(second).resolves.toMatchObject({ type: "none", isConnected: false });
+    expect(warnings.count("C21_NETWORK")).toBe(1);
+  } finally {
+    replacement?.root.unmount();
+    firstApp.root.unmount();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
+});
+
+it("contains throwing and rejecting network listeners during startup and later observations", async () => {
+  const system = new NativeSystemState({ network: { connected: true } });
+  const app = mount(system);
+  const delivered = vi.fn();
+  const subscriptions = [
+    NetInfo.addEventListener(() => {
+      throw Error("Listener threw");
+    }),
+    NetInfo.addEventListener(async () => {
+      throw Error("Listener rejected");
+    }),
+    NetInfo.addEventListener(delivered),
+  ];
+  try {
+    await tick();
+    expect(delivered).toHaveBeenCalledWith(expect.objectContaining({ isConnected: true }));
+    expect(() => system.publish({ network: { connected: false } })).not.toThrow();
+    await tick();
+    expect(delivered).toHaveBeenCalledTimes(2);
+    expect(delivered).toHaveBeenLastCalledWith(expect.objectContaining({ type: "none" }));
+    expect(warnings.count("C21_NETWORK")).toBe(1);
+  } finally {
+    for (const unsubscribe of subscriptions) unsubscribe();
+    app.root.unmount();
+  }
 });

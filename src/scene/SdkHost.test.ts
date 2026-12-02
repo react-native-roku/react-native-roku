@@ -1,17 +1,22 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
-import type { RokuHostContext, MountedRokuApplication } from "../host/host.types";
+import { resetDegradedForTests } from "../host/degrade";
+import type { RokuHostContext, RokuHostOptions, MountedRokuApplication } from "../host/host.types";
 const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
+  memoryMonitor: vi.fn(),
   cleanups: [] as Array<() => void>,
   textDisposed: vi.fn(),
   invalidatePreparedFonts: vi.fn(),
   rasterDisposed: vi.fn(),
+  randomUUID: vi.fn(() => "fixture"),
   factsDisposed: vi.fn(),
+  say: vi.fn(),
   socketsClosing: vi.fn(async () => {}),
   serviceGate: undefined as Promise<void> | undefined,
   factsGate: undefined as Promise<{ timeZone?: string; timezone?: string }> | undefined,
   sdkTimeZone: undefined as string | undefined,
+  deviceInfoError: undefined as Error | undefined,
   effects: [] as Array<() => void>,
   launch: {} as Record<string, string>,
   inputParams: null as Record<string, string> | null,
@@ -63,14 +68,16 @@ vi.mock("@roku-sdk/runtime/lifecycle", () => ({
     completeResume: sdk.completeResume,
   }),
 }));
-vi.mock("@roku-sdk/runtime/audio-guide", () => ({ getAudioGuide: () => ({ say() {} }) }));
+vi.mock("@roku-sdk/runtime/audio-guide", () => ({ getAudioGuide: () => ({ say: sdk.say }) }));
 vi.mock("@roku-sdk/runtime/device-info", () => ({
-  getDeviceInfo: () =>
-    sdk.sdkTimeZone === undefined
+  getDeviceInfo: () => {
+    if (sdk.deviceInfoError) throw sdk.deviceInfoError;
+    return sdk.sdkTimeZone === undefined
       ? null
-      : { model: "4850X", osVersion: { major: 16, minor: 0 }, timezone: sdk.sdkTimeZone },
+      : { model: "4850X", osVersion: { major: 16, minor: 0 }, timezone: sdk.sdkTimeZone };
+  },
 }));
-vi.mock("@roku-sdk/runtime/app-memory-monitor", () => ({ getAppMemoryMonitor: vi.fn() }));
+vi.mock("@roku-sdk/runtime/app-memory-monitor", () => ({ getAppMemoryMonitor: sdk.memoryMonitor }));
 const beacon = vi.hoisted(() => ({ signal: vi.fn() }));
 vi.mock("@roku-sdk/runtime/signal-beacon", () => ({ getSignalBeacon: () => beacon }));
 vi.mock("./SdkDeviceServices", () => ({
@@ -78,7 +85,7 @@ vi.mock("./SdkDeviceServices", () => ({
     await sdk.serviceGate;
     return {
       storage: { read: async () => null, write: async () => {} },
-      randomUUID: () => "fixture",
+      randomUUID: sdk.randomUUID,
       randomBytes: (size: number) => new Uint8Array(size),
     };
   },
@@ -123,10 +130,12 @@ afterEach(async () => {
   sdk.effects.length = 0;
   sdk.keyHandlers.length = 0;
   sdk.serviceGate = undefined;
+  sdk.randomUUID.mockReset();
   sdk.factsGate = undefined;
   sdk.sdkTimeZone = undefined;
   sdk.launch = {};
   sdk.inputParams = null;
+  sdk.deviceInfoError = undefined;
   sdk.suspend = undefined;
   sdk.resume = undefined;
   vi.unstubAllGlobals();
@@ -144,6 +153,7 @@ function boot(
     focusEngine?: boolean;
     launchCompleteBeacon?: boolean;
     onMount?: () => void;
+    onMemorySnapshot?: RokuHostOptions["onMemorySnapshot"];
   } = {},
 ) {
   const fetch = vi.fn(),
@@ -177,6 +187,7 @@ function boot(
     mount,
     onReady: ready,
     onError: error,
+    ...(behavior.onMemorySnapshot ? { onMemorySnapshot: behavior.onMemorySnapshot } : {}),
     ...(behavior.focusEngine === undefined ? {} : { focusEngine: behavior.focusEngine }),
     ...(behavior.launchCompleteBeacon === undefined
       ? {}
@@ -200,6 +211,33 @@ it("starts a per-request fake store Task and stops it when the catalog reply arr
   reply(JSON.stringify({ ok: true, value: [] }));
   await expect(catalog).resolves.toEqual([]);
   expect(sdk.setProperty).toHaveBeenCalledWith(node, "control", "STOP");
+});
+
+it("keeps raster startup independent of the application's secure UUID service", async () => {
+  const unavailable = new Error("native secure entropy unavailable");
+  sdk.randomUUID.mockImplementation(() => {
+    throw unavailable;
+  });
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => {
+    expect(state.error).not.toHaveBeenCalled();
+    expect(state.ready).toHaveBeenCalledTimes(1);
+  });
+  const context = state.mount.mock.calls[0][0];
+  expect(context.textRaster).toBeDefined();
+  expect(sdk.randomUUID).not.toHaveBeenCalled();
+  expect(context.services).toBeDefined();
+  expect(() => context.services!.randomUUID()).toThrow(unavailable);
+  sdk.mounts.length = 0;
+  const second = boot(Promise.resolve());
+  await vi.waitFor(() => expect(second.ready).toHaveBeenCalledTimes(1));
+  const namespaces = sdk.setProperty.mock.calls
+    .filter(([, field]) => field === "namespace")
+    .map(([, , value]) => value);
+  expect(namespaces).toHaveLength(2);
+  for (const namespace of namespaces) expect(namespace).toMatch(/^[a-zA-Z0-9-]{1,80}$/);
+  expect(new Set(namespaces).size).toBe(2);
+  expect(sdk.randomUUID).toHaveBeenCalledTimes(1);
 });
 
 it("boots an offline SDK host with the documented firmware globals and waits for the application commit", async () => {
@@ -279,6 +317,36 @@ it("signals AppLaunchComplete once the first commit is done, unless the app opts
   await vi.waitFor(() => expect(manual.ready).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
 });
+
+it("keeps the SDK host running when Audio Guide cannot speak", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const system = state.mount.mock.calls[0][0].system;
+  sdk.say.mockImplementationOnce(() => {
+    throw Error("Audio Guide unavailable");
+  });
+  sdk.say.mockImplementationOnce(() => {
+    throw Error("Audio Guide still unavailable");
+  });
+  resetDegradedForTests();
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    expect(() => system.announceForAccessibility("First")).not.toThrow();
+    expect(() => system.announceForAccessibility("Another failed request")).not.toThrow();
+    system.announceForAccessibility("Later", { queue: true });
+    expect(sdk.say.mock.calls).toEqual([
+      ["First", true, true],
+      ["Another failed request", true, true],
+      ["Later", false, true],
+    ]);
+    expect(warn).toHaveBeenCalledExactlyOnceWith("C25_ANNOUNCE", expect.any(String));
+  } finally {
+    warn.mockRestore();
+    resetDegradedForTests();
+  }
+  expect(state.error).not.toHaveBeenCalled();
+});
 it("holds AppLaunchComplete while the app keeps its splash screen, until it hides it", async () => {
   // An Expo app calls preventAutoHideAsync while its modules load, then
   // hideAsync once its fonts or data are ready.
@@ -338,6 +406,28 @@ it("offers native secure text sockets only when their task is registered", async
       "Native task registration differs",
     );
 });
+it("mounts with unknown device properties when SDK DeviceInfo throws", async () => {
+  sdk.deviceInfoError = new Error("DeviceInfo unavailable");
+  vi.stubGlobal("__DEV__", true);
+  resetDegradedForTests();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const state = boot(Promise.resolve());
+    await vi.waitFor(() => expect(state.ready).toHaveBeenCalledExactlyOnceWith({ device: null }));
+    const context = state.mount.mock.calls[0][0];
+    expect(context.platformVersion).toBeUndefined();
+    expect(context.graphics?.effects).toBe(false);
+    expect(context.system.getSnapshot().timeZone).toBe("US/Eastern");
+    expect(state.error).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([code]) => code === "C31_DEVICE_FACTS")).toEqual([
+      ["C31_DEVICE_FACTS", expect.stringContaining("remain unknown")],
+    ]);
+  } finally {
+    warn.mockRestore();
+    resetDegradedForTests();
+  }
+});
+
 it("publishes the observed SDK time zone when the device facts omit the wire field", async () => {
   sdk.factsGate = Promise.resolve({ timezone: "US/Eastern" });
   sdk.sdkTimeZone = "US/Eastern";
@@ -465,6 +555,47 @@ it("delivers the first arrow to a JS-only navigator with no focused SceneGraph c
     { key: "right", phase: "down" },
     { key: "right", phase: "up" },
   ]);
+});
+
+it("reports lifecycle publication and acknowledgement failures while later lifecycle events work", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const publicationFailure = new Error("app state publication failed");
+  const acknowledgementFailure = new Error("native suspend acknowledgement failed");
+  state.publishSystem.mockImplementationOnce(() => {
+    throw publicationFailure;
+  });
+  sdk.completeSuspend.mockImplementationOnce(() => {
+    throw acknowledgementFailure;
+  });
+  sdk.suspend = {};
+  expect(() => sdk.effects.forEach((effect) => effect())).not.toThrow();
+  await vi.waitFor(() =>
+    expect(state.error.mock.calls).toEqual([
+      [publicationFailure, "input"],
+      [acknowledgementFailure, "input"],
+    ]),
+  );
+  expect(sdk.completeSuspend).toHaveBeenCalledOnce();
+  sdk.suspend = undefined;
+  sdk.resume = {};
+  sdk.effects.forEach((effect) => effect());
+  await Promise.resolve();
+  expect(sdk.completeResume).toHaveBeenCalledOnce();
+  expect(state.publishSystem).toHaveBeenLastCalledWith({ appState: "active" });
+});
+
+it("reports a failure restoring the held launch beacon's temporary frame", async () => {
+  const state = boot(Promise.resolve(), {
+    onMount: () => void ExpoSplashScreen.preventAutoHideAsync(),
+  });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  await ExpoSplashScreen.hideAsync();
+  const failure = new Error("launch frame write failed");
+  sdk.setProperty.mockImplementationOnce(() => {
+    throw failure;
+  });
+  await vi.waitFor(() => expect(state.error).toHaveBeenCalledExactlyOnceWith(failure, "startup"));
 });
 
 it("a key handler that throws is reported as an input error with its stack, and later keys still arrive", async () => {
@@ -650,4 +781,24 @@ it("has no focus table without the engine, and refuses the engine without its ro
   expect(() =>
     boot(Promise.resolve(), { components: { FocusRouter: "Other" }, focusEngine: true }),
   ).toThrow("Native task registration differs");
+});
+
+it("reports a rejecting memory observer without retiring the ready host", async () => {
+  const failure = Error("synthetic memory observer rejection");
+  const onMemorySnapshot = vi.fn(async () => {
+    throw failure;
+  });
+  sdk.memoryMonitor.mockResolvedValueOnce({
+    getChannelAvailableMemory: () => 2048,
+    getMemoryLimitPercent: () => 42,
+    getChannelMemoryLimit: () => ({}),
+    getTSHeapInfo: () => ({ used: 500 }),
+  });
+  const state = boot(Promise.resolve(), { onMemorySnapshot });
+  await vi.waitFor(() => expect(state.error).toHaveBeenCalledExactlyOnceWith(failure, "memory"));
+  expect(state.ready).toHaveBeenCalledOnce();
+  expect(onMemorySnapshot).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ availableKb: 2048, usagePercent: 42 }),
+  );
+  expect(state.dispose).not.toHaveBeenCalled();
 });

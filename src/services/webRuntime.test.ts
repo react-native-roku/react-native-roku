@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import {
   createPortableFetch,
   PortableAbortController,
@@ -9,6 +10,8 @@ import {
   type WebRequest,
 } from "./webRuntime";
 import { installWebRuntime } from "./installWebRuntime";
+
+const warnings = developmentWarnings();
 
 describe("application web API compatibility", () => {
   it("publishes a standard timeout reason once and retires its timer", async () => {
@@ -29,6 +32,101 @@ describe("application web API compatibility", () => {
       vi.useRealTimers();
     }
   });
+  it("splits long AbortSignal deadlines into bounded native timers", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+    const set = vi.spyOn(globalThis, "setTimeout");
+    try {
+      const nativeLimit = 2_147_483_647;
+      const signal = PortableAbortSignal.timeout(nativeLimit + 25);
+      const onabort = vi.fn();
+      signal.addEventListener("abort", onabort, { once: true });
+      await vi.advanceTimersByTimeAsync(nativeLimit);
+      expect(signal.aborted).toBe(false);
+      expect(set.mock.calls.map(([, delay]) => delay)).toEqual([nativeLimit, 25]);
+      await vi.advanceTimersByTimeAsync(24);
+      expect(signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(signal.reason).toMatchObject({ name: "TimeoutError" });
+      expect(onabort).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+      const cancelled = PortableAbortSignal.timeout(nativeLimit + 25);
+      cancelled.abort("closed");
+      expect(cancelled.reason).toBe("closed");
+      expect(vi.getTimerCount()).toBe(0);
+      expect(() => PortableAbortSignal.timeout(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+    } finally {
+      set.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+  it.each(["initial", "rearm", "missing handle"] as const)(
+    "cancels a real portable fetch when timeout scheduling fails at %s",
+    async (phase) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+      const schedule = globalThis.setTimeout;
+      const set = vi
+        .spyOn(globalThis, "setTimeout")
+        .mockImplementation((callback, delay, ...args) => {
+          if (delay === 25) {
+            if (phase === "missing handle") return undefined as never;
+            throw Error("timeout scheduler unavailable");
+          }
+          return schedule(callback, delay, ...args);
+        });
+      let signal: PortableAbortSignal | undefined;
+      try {
+        const nativeLimit = 2_147_483_647;
+        signal = PortableAbortSignal.timeout(phase === "rearm" ? nativeLimit + 25 : 25);
+        const send = vi.fn(() => new Promise<never>(() => {}));
+        const fetch = createPortableFetch(send);
+        const result = fetch("https://fixture.invalid/", {
+          signal: signal as unknown as AbortSignal,
+        }).catch((error: unknown) => error);
+        if (phase === "rearm") await vi.advanceTimersByTimeAsync(nativeLimit);
+        expect(signal.aborted).toBe(true);
+        expect(signal.reason).toMatchObject({ name: "AbortError" });
+        expect(await result).toBe(signal.reason);
+        expect(send).toHaveBeenCalledTimes(phase === "rearm" ? 1 : 0);
+        expect(warnings.count("RNR_ABORT_TIMEOUT")).toBe(1);
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        signal?.abort();
+        set.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
+  it.each(["initial", "rearm"] as const)(
+    "keeps the scheduled abort deadline when the performance clock fails at %s",
+    (phase) => {
+      const now = vi.fn(() => 0);
+      if (phase === "rearm") now.mockReturnValueOnce(0);
+      now.mockImplementationOnce(() => {
+        throw Error("performance clock unavailable");
+      });
+      vi.stubGlobal("performance", { now });
+      const scheduled: Array<() => void> = [];
+      const set = vi.spyOn(globalThis, "setTimeout").mockImplementation((callback) => {
+        scheduled.push(() => callback());
+        return {} as ReturnType<typeof setTimeout>;
+      });
+      try {
+        const nativeLimit = 2_147_483_647;
+        const signal = PortableAbortSignal.timeout(nativeLimit + 25);
+        expect(signal.aborted).toBe(false);
+        scheduled.shift()!();
+        expect(signal.aborted).toBe(false);
+        expect(set.mock.calls.map(([, delay]) => delay)).toEqual([nativeLimit, 25]);
+        scheduled.shift()!();
+        expect(signal.reason).toMatchObject({ name: "TimeoutError" });
+        expect(warnings.count("RNR_ABORT_TIMEOUT_CLOCK")).toBe(1);
+        expect(scheduled).toEqual([]);
+      } finally {
+        set.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
   it("does not dispatch when aborted while an existing Request body is being read", async () => {
     const controller = new PortableAbortController();
     let finish!: (body: string) => void;
@@ -54,6 +152,41 @@ describe("application web API compatibility", () => {
     await expect(result).rejects.toMatchObject({ name: "AbortError" });
     expect(sends).toBe(0);
   });
+  it("settles an aborted fetch while its cloned request body remains pending", async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new PortableAbortController();
+      const remove = vi.spyOn(controller.signal, "removeEventListener");
+      const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "" }));
+      const fetch = createPortableFetch(transport);
+      let failBody!: (reason: Error) => void;
+      const body = new Promise<string>((_resolve, reject) => {
+        failBody = reject;
+      });
+      const request = {
+        url: "https://fixture.invalid/upload",
+        method: "POST",
+        signal: controller.signal,
+        clone: () => ({ text: () => body }),
+      };
+      const rejected = vi.fn();
+      const pending = fetch(request as unknown as Request);
+      void pending.catch(rejected);
+      controller.abort();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(rejected).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ name: "AbortError" }),
+      );
+      expect(remove).toHaveBeenCalledOnce();
+      expect(transport).not.toHaveBeenCalled();
+      failBody(new Error("body failed after cancellation"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(rejected).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("round-trips API URLs, repeated search parameters, relative routes and packaged URIs without Node globals", () => {
     const target: Record<string, unknown> = {},
       release = installWebRuntime(undefined, target);
@@ -128,6 +261,46 @@ describe("application web API compatibility", () => {
     expect(response.headers.get("content-type")).toBe("application/json");
     expect(response.url).toBe("https://fixture.invalid/api/write");
   });
+  it("lets an explicit null signal detach a previously aborted Request", async () => {
+    const controller = new PortableAbortController();
+    controller.abort("source cancelled");
+    const source = new PortableRequest("https://fixture.invalid/api", {
+      signal: controller.signal as unknown as AbortSignal,
+    });
+    const detached = new PortableRequest(source, { signal: null });
+    expect(source.signal.aborted).toBe(true);
+    expect(detached.signal.aborted).toBe(false);
+    const transport = vi.fn(async (_request: WebRequest) => ({
+      status: 200,
+      headers: {},
+      body: "ok",
+    }));
+    const fetch = createPortableFetch(transport);
+    await expect(fetch(source as unknown as Request)).rejects.toBe("source cancelled");
+    await expect(fetch(source as unknown as Request, { signal: null })).resolves.toMatchObject({
+      status: 200,
+    });
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport.mock.calls[0][0].signal).toBeUndefined();
+  });
+
+  it("preserves an explicit null abort reason before or during a request", async () => {
+    const transport = vi.fn(() => new Promise<never>(() => {}));
+    const fetch = createPortableFetch(transport);
+    const before = new PortableAbortController();
+    before.abort(null);
+    await expect(
+      fetch("https://fixture.invalid", { signal: before.signal as unknown as AbortSignal }),
+    ).rejects.toBeNull();
+    expect(transport).not.toHaveBeenCalled();
+    const during = new PortableAbortController();
+    const pending = fetch("https://fixture.invalid", {
+      signal: during.signal as unknown as AbortSignal,
+    });
+    during.abort(null);
+    await expect(pending).rejects.toBeNull();
+    expect(transport).toHaveBeenCalledOnce();
+  });
   it("cancels immediately, ignores a late response and removes the forwarding listener", async () => {
     let finish!: (value: { status: number; headers: {}; body: string }) => void;
     const controller = new PortableAbortController();
@@ -171,6 +344,21 @@ describe("application web API compatibility", () => {
         signal: signal as unknown as AbortSignal,
       }),
     ).rejects.toMatchObject({ name: "AbortError" });
+  });
+  it("observes cancellation when a transport aborts and throws before returning a promise", async () => {
+    const controller = new PortableAbortController();
+    const failure = new Error("transport unavailable");
+    const signal = controller.signal;
+    const remove = vi.spyOn(signal, "removeEventListener");
+    const fetch = createPortableFetch(() => {
+      controller.abort();
+      throw failure;
+    });
+
+    await expect(
+      fetch("https://fixture.invalid/api", { signal: signal as unknown as AbortSignal }),
+    ).rejects.toBe(failure);
+    expect(remove).toHaveBeenCalledExactlyOnceWith("abort", expect.any(Function));
   });
 });
 

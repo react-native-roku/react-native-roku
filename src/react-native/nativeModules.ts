@@ -7,14 +7,22 @@ import {
   type NativeViewHandle,
 } from "./nativeViewHandle";
 import { LayoutAnimation } from "./layoutAnimation";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { unknownNativeComponent } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
 import { nativeModuleStub } from "./nativeModuleStubs";
 type Listener = (...values: unknown[]) => void;
+const emitterListeners = new WeakMap<EventEmitter, Map<string, Set<Listener>>>();
+
+function dispatchEvent(listeners: Set<Listener> | undefined, invoke: (listener: Listener) => void) {
+  for (const listener of [...(listeners ?? [])]) invoke(listener);
+}
 /** JavaScript event delivery; native capabilities still require an explicit installed port. */
 export class EventEmitter {
   private readonly listeners = new Map<string, Set<Listener>>();
+  constructor() {
+    emitterListeners.set(this, this.listeners);
+  }
   addListener(name: string, listener: Listener) {
     const entries = this.listeners.get(name) ?? new Set();
     entries.add(listener);
@@ -25,12 +33,12 @@ export class EventEmitter {
         if (!active) return;
         active = false;
         entries.delete(listener);
-        if (!entries.size) this.listeners.delete(name);
+        if (!entries.size && this.listeners.get(name) === entries) this.listeners.delete(name);
       },
     };
   }
   emit(name: string, ...values: unknown[]): void {
-    for (const listener of [...(this.listeners.get(name) ?? [])]) listener(...values);
+    dispatchEvent(this.listeners.get(name), (listener) => listener(...values));
   }
   removeAllListeners(name?: string): void {
     if (name == null) this.listeners.clear();
@@ -41,13 +49,32 @@ export class EventEmitter {
   }
 }
 export const DeviceEventEmitter = new EventEmitter();
+
+/** Native adapters can own their subscription error policy without changing JS emit(). */
+export function emitDeviceEventFromHost(name: string, invoke: (listener: Listener) => void): void {
+  dispatchEvent(emitterListeners.get(DeviceEventEmitter)?.get(name), invoke);
+}
+const warnNativeListenerRemoval = () =>
+  warnOnce(
+    "native-event-emitter-removal",
+    "C03_NATIVE_MODULE",
+    "NativeEventEmitter could not remove native listeners. The JavaScript subscriptions are retired.",
+  );
+
 export class NativeEventEmitter {
   constructor(
     private readonly native?: {
       addListener?(name: string): void;
       removeListeners?(count: number): void;
     } | null,
-  ) {}
+  ) {
+    if (arguments.length && native == null)
+      degraded(
+        "C03_NATIVE_MODULE",
+        "NativeEventEmitter has no native module on Roku; it receives JavaScript events only.",
+        "C03_NATIVE_MODULE:NativeEventEmitter",
+      );
+  }
   addListener(name: string, listener: Listener) {
     this.native?.addListener?.(name);
     const subscription = DeviceEventEmitter.addListener(name, listener);
@@ -56,8 +83,9 @@ export class NativeEventEmitter {
       remove: () => {
         if (!active) return;
         active = false;
+        const before = DeviceEventEmitter.listenerCount(name);
         subscription.remove();
-        this.native?.removeListeners?.(1);
+        if (DeviceEventEmitter.listenerCount(name) < before) this.removeNativeListeners(1);
       },
     };
   }
@@ -71,7 +99,16 @@ export class NativeEventEmitter {
   removeAllListeners(name: string): void {
     const count = DeviceEventEmitter.listenerCount(name);
     DeviceEventEmitter.removeAllListeners(name);
-    if (count) this.native?.removeListeners?.(count);
+    if (count) this.removeNativeListeners(count);
+  }
+  private removeNativeListeners(count: number): void {
+    try {
+      const result: unknown = this.native?.removeListeners?.(count);
+      if (result != null && (typeof result === "object" || typeof result === "function"))
+        void Promise.resolve(result).catch(warnNativeListenerRemoval);
+    } catch {
+      warnNativeListenerRemoval();
+    }
   }
 }
 function unsupportedTreeMutation(): never {
@@ -187,7 +224,8 @@ export const TurboModuleRegistry = Object.freeze({
   getEnforcing(name: string): object {
     let own: unknown;
     try {
-      own = (NativeModules as Record<string, unknown>)[name];
+      if (Object.hasOwn(NativeModules, name))
+        own = (NativeModules as Record<string, unknown>)[name];
     } catch {
       // Roku's own modules need a mounted root; a library importing earlier gets a stub.
     }

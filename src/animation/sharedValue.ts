@@ -2,6 +2,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
 import { animationClock, type AnimationClock } from "./clock";
 import { decayStep, springStep } from "./physics";
+import { degraded, warnOnce } from "../host/degrade";
 
 export type Animatable = number | string;
 export interface SpringAnimation {
@@ -124,6 +125,28 @@ export type Step = {
   settled?: boolean;
   velocity?: () => number;
 };
+
+const warnAnimationObserver = () =>
+  warnOnce(
+    "shared-animation-observer",
+    "C06_ANIMATION_CALLBACK",
+    "A shared-value callback failed. The animation and remaining notifications continue.",
+  );
+
+function notifyAnimation<Args extends unknown[]>(
+  callback: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
+  if (!callback) return;
+  try {
+    const result: unknown = callback(...args);
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnAnimationObserver);
+  } catch {
+    warnAnimationObserver();
+  }
+}
+
 function steps(animation: Animation, initial: Animatable, inherited?: number): Step[] {
   if (animation.kind === "spring") return [springStep(animation, initial, inherited)];
   if (animation.kind === "decay") return [decayStep(animation, initial)];
@@ -150,7 +173,7 @@ function steps(animation: Animation, initial: Animatable, inherited?: number): S
         target: initial,
         // Stopping during the wait still tells the animation that follows.
         finish: (finished, value) => {
-          if (!finished) inner[0]?.finish?.(false, value);
+          if (!finished) return inner[0]?.finish?.(false, value);
         },
       },
       ...inner,
@@ -191,7 +214,7 @@ export function makeMutable<T>(
     }
     for (const listener of [...identified.values()]) {
       if (version !== publication) return;
-      listener(value);
+      notifyAnimation(listener, value);
     }
   };
   const mutable: MutableValue<T> = {
@@ -200,10 +223,21 @@ export function makeMutable<T>(
       return current;
     },
     set value(value: T | Animation) {
+      const animating = isAnimation(value);
+      const repeat = animating && value.kind === "repeat" ? value : undefined;
+      if (
+        repeat?.reverse &&
+        repeat.count !== 1 &&
+        repeat.animation.kind !== "timing" &&
+        repeat.animation.kind !== "spring"
+      )
+        throw new RokuHostError(
+          "C06_ANIMATION_REPEAT",
+          "Reverse repetition requires a timing or spring animation",
+        );
       const request = ++generation;
       // A spring that replaces a running spring keeps its speed.
-      const inherited =
-        isAnimation(value) && value.kind === "spring" ? liveVelocity?.() : undefined;
+      const inherited = animating && value.kind === "spring" ? liveVelocity?.() : undefined;
       liveVelocity = undefined;
       const previous = cancelRun;
       cancelRun = undefined;
@@ -211,7 +245,7 @@ export function makeMutable<T>(
       // Cancellation callbacks may synchronously admit a newer request. That
       // request owns the clock; the interrupted setter must not orphan it.
       if (request !== generation) return;
-      if (!isAnimation(value)) {
+      if (!animating) {
         publish(value);
         return;
       }
@@ -220,16 +254,16 @@ export function makeMutable<T>(
           "C06_ANIMATION_VALUE",
           "Animated values must be numbers, compatible unit strings, or colors",
         );
-      const initialValue = current as Animatable,
-        repeat = value.kind === "repeat" ? value : undefined;
+      const initialValue = current as Animatable;
       let plan = steps(value, initialValue, inherited),
         index = 0,
         cycle = 0,
         start = clock.now(),
+        cycleStart = start,
         frame: unknown,
         canceled = false;
       if (!plan.length) {
-        repeat?.callback?.(true);
+        notifyAnimation(repeat?.callback, true);
         return;
       }
       const originalTarget = plan[plan.length - 1].target;
@@ -237,8 +271,8 @@ export function makeMutable<T>(
         if (canceled) return;
         canceled = true;
         if (frame != null) clock.cancel(frame);
-        plan[index]?.finish?.(false, current as Animatable);
-        repeat?.callback?.(false);
+        notifyAnimation(plan[index]?.finish, false, current as Animatable);
+        notifyAnimation(repeat?.callback, false);
       };
       cancelRun = stop;
       const tick = () => {
@@ -253,7 +287,7 @@ export function makeMutable<T>(
           ) {
             const step = plan[index++];
             publish(step.target as T);
-            step.finish?.(true, step.target);
+            notifyAnimation(step.finish, true, step.target);
             if (canceled) return;
             start = Number.isFinite(step.duration) ? start + step.duration : now;
             if (
@@ -261,36 +295,39 @@ export function makeMutable<T>(
               repeat &&
               (++cycle, repeat.count <= 0 || cycle < repeat.count)
             ) {
-              const target = repeat.reverse && cycle % 2 === 1 ? initialValue : originalTarget;
-              const base = repeat.animation;
-              if (repeat.reverse && base.kind !== "timing")
-                throw new RokuHostError(
-                  "C06_ANIMATION_REPEAT",
-                  "Reverse repetition requires a timing animation",
-                );
-              if (!repeat.reverse) publish(initialValue as T);
-              plan = steps(
-                repeat.reverse
-                  ? {
-                      ...(base as Extract<Animation, { kind: "timing" }>),
-                      to: target,
-                    }
-                  : base,
-                current as Animatable,
-              );
+              let next = repeat.animation;
+              if (repeat.reverse) {
+                const target = cycle % 2 === 1 ? initialValue : originalTarget;
+                if (next.kind === "timing") next = { ...next, to: target };
+                // A spring always has a numeric origin and target.
+                else if (next.kind === "spring") next = { ...next, to: target as number };
+              } else {
+                publish(initialValue as T);
+              }
+              if (canceled) return;
+              plan = steps(next, current as Animatable);
               index = 0;
+              if (start === cycleStart) {
+                degraded(
+                  "C06_ANIMATION_LOOP",
+                  "An immediate animation repeat advances one cycle per frame.",
+                );
+                start = cycleStart = now;
+                frame = clock.request(tick);
+                return;
+              }
+              cycleStart = start;
             }
-            if (++transitions > 10_000)
-              throw new RokuHostError(
-                "C06_ANIMATION_LOOP",
-                "Zero-duration infinite animation cannot make progress",
-              );
+            if (++transitions >= 10_000 && index < plan.length) {
+              frame = clock.request(tick);
+              return;
+            }
           }
           if (index === plan.length) {
             canceled = true;
             cancelRun = undefined;
             liveVelocity = undefined;
-            repeat?.callback?.(true);
+            notifyAnimation(repeat?.callback, true);
             return;
           }
           const step = plan[index],

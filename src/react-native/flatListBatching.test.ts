@@ -1,5 +1,7 @@
-import { createElement, createRef } from "react";
+import { createElement, createRef, forwardRef, useImperativeHandle, useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
+import { ScrollView, type ScrollViewHandle, type ScrollViewProps } from "./scrollView";
 import { createNativeRoot } from "./createNativeRoot";
 import { FlatList, type FlatListHandle } from "./flatList";
 import { View, Pressable } from "./primitives";
@@ -8,6 +10,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { InteractionManager } from "./interactionManager";
 import type { NativeViewHandle } from "./nativeViewHandle";
 
+const warnings = developmentWarnings();
 const settle = async (root: ReturnType<typeof createNativeRoot>) => {
   for (let index = 0; index < 5; index++) {
     await root.whenCommitted();
@@ -486,4 +489,174 @@ describe("incremental keyed collection rendering", () => {
       f.root.unmount();
     }
   });
+});
+
+it("uses the actual window after a deferred initial scroll command is refused", async () => {
+  const f = fixture();
+  const offsets: number[] = [],
+    attempted: number[] = [];
+  let refusing = true;
+  const FaultyScroll = forwardRef<ScrollViewHandle, ScrollViewProps>((props, ref) => {
+    const native = useRef<ScrollViewHandle>(null);
+    useImperativeHandle(ref, () => ({
+      ...native.current!,
+      scrollTo(options, y, animated) {
+        if (typeof options === "object" && options?.y !== undefined) {
+          attempted.push(options.y);
+          if (refusing) throw Error("initial scroll command was refused");
+        }
+        native.current!.scrollTo(options, y, animated);
+      },
+    }));
+    return createElement(ScrollView, { ...props, ref: native });
+  });
+  try {
+    f.root.render(
+      createElement(FlatList<string>, {
+        ref: f.list,
+        data: f.items,
+        initialScrollIndex: 50,
+        initialNumToRender: 2,
+        getItemLayout: (_data, index) => ({ index, length: 20, offset: index * 20 }),
+        renderItem: ({ item }) =>
+          createElement(View, {
+            nativeID: `row-${item}`,
+            style: { height: 20 },
+          }),
+        renderScrollComponent: (props) => createElement(FaultyScroll, props),
+        onScroll: (event) => offsets.push(event.nativeEvent.contentOffset.y),
+        showsVerticalScrollIndicator: false,
+        style: { width: 400, height: 40 },
+      }),
+    );
+    await settle(f.root);
+    expect(attempted).toEqual([1000]);
+    expect(offsets.at(-1) ?? 0).toBe(0);
+    const visible = f.rows().map((node) => node.fields.id);
+    expect(visible).toContain("row-0");
+    expect(visible).not.toContain("row-50");
+    expect(warnings.count("C05_LIST_SCROLL_COMMAND")).toBe(1);
+    refusing = false;
+    f.list.current!.scrollToOffset({ offset: 120, animated: false });
+    await settle(f.root);
+    expect(attempted).toEqual([1000, 120]);
+    expect(offsets.at(-1)).toBe(120);
+  } finally {
+    f.root.unmount();
+    f.input.dispose();
+  }
+});
+
+it("releases the forced end window if a measured end correction is refused", async () => {
+  const f = fixture();
+  const offsets: number[] = [];
+  let endCalls = 0;
+  const FaultyScroll = forwardRef<ScrollViewHandle, ScrollViewProps>((props, ref) => {
+    const native = useRef<ScrollViewHandle>(null);
+    useImperativeHandle(ref, () => ({
+      ...native.current!,
+      scrollToEnd() {
+        if (++endCalls > 1) throw Error("the measured end correction was refused");
+        native.current!.scrollTo({ y: 120, animated: false });
+      },
+    }));
+    return createElement(ScrollView, { ...props, ref: native });
+  });
+  try {
+    f.root.render(
+      createElement(FlatList<string>, {
+        ref: f.list,
+        data: f.items,
+        initialNumToRender: 2,
+        windowSize: 1,
+        getItemLayout: (_data, index) => ({ index, length: 20, offset: index * 20 }),
+        renderItem: ({ item }) =>
+          createElement(View, { nativeID: `row-${item}`, style: { height: 20 } }),
+        renderScrollComponent: (props) => createElement(FaultyScroll, props),
+        onScroll: (event) => offsets.push(event.nativeEvent.contentOffset.y),
+        showsVerticalScrollIndicator: false,
+        style: { width: 400, height: 40 },
+      }),
+    );
+    await settle(f.root);
+    f.list.current!.scrollToEnd({ animated: false });
+    await settle(f.root);
+    expect(endCalls).toBe(2);
+    expect(offsets.at(-1)).toBe(120);
+    expect(warnings.count("C05_LIST_SCROLL_COMMAND")).toBe(1);
+    await vi.waitFor(() => expect(f.rows().some((node) => node.fields.id === "row-6")).toBe(true));
+    expect(f.rows().map((node) => node.fields.id)).not.toContain("row-99");
+    f.list.current!.scrollToOffset({ offset: 300, animated: false });
+    await settle(f.root);
+    expect(offsets.at(-1)).toBe(300);
+  } finally {
+    f.root.unmount();
+    f.input.dispose();
+  }
+});
+
+it.each([
+  { refusal: "initial", command: 2, actual: 120, row: "new-6", attempts: [120, 360] },
+  { refusal: "remeasured", command: 3, actual: 360, row: "6", attempts: [120, 360, 360] },
+])("keeps list observations live when $refusal anchor scrolling is refused", async (fault) => {
+  const f = fixture();
+  const offsets: number[] = [];
+  const contentSizes: number[] = [];
+  const attempted: number[] = [];
+  const FaultyScroll = forwardRef<ScrollViewHandle, ScrollViewProps>((props, ref) => {
+    const native = useRef<ScrollViewHandle>(null);
+    useImperativeHandle(ref, () => ({
+      ...native.current!,
+      scrollTo(options, y, animated) {
+        if (typeof options === "object" && options?.y !== undefined) {
+          attempted.push(options.y);
+          if (attempted.length === fault.command) throw Error("keyed anchor scroll refused");
+        }
+        native.current!.scrollTo(options, y, animated);
+      },
+    }));
+    return createElement(ScrollView, { ...props, ref: native });
+  });
+  const render = (data: string[]) =>
+    f.root.render(
+      createElement(FlatList<string>, {
+        ref: f.list,
+        data,
+        keyExtractor: (item) => item,
+        initialNumToRender: 2,
+        windowSize: 1,
+        maintainVisibleContentPosition: { minIndexForVisible: 0 },
+        getItemLayout: (_data, index) => ({ index, length: 20, offset: index * 20 }),
+        renderItem: ({ item }) =>
+          createElement(View, { nativeID: `row-${item}`, style: { height: 20 } }),
+        renderScrollComponent: (props) => createElement(FaultyScroll, props),
+        onScroll: (event) => offsets.push(event.nativeEvent.contentOffset.y),
+        onContentSizeChange: (_width, height) => contentSizes.push(height),
+        showsVerticalScrollIndicator: false,
+        style: { width: 400, height: 40 },
+      }),
+    );
+  try {
+    render(f.items);
+    await settle(f.root);
+    f.list.current!.scrollToOffset({ offset: 120, animated: false });
+    await settle(f.root);
+    expect(offsets.at(-1)).toBe(120);
+    const prepended = Array.from({ length: 12 }, (_, index) => `new-${index}`);
+    render([...prepended, ...f.items]);
+    await settle(f.root);
+    expect(attempted).toEqual(fault.attempts);
+    expect(offsets.at(-1)).toBe(fault.actual);
+    expect(warnings.count("C05_LIST_SCROLL_COMMAND")).toBe(1);
+    expect(contentSizes.at(-1)).toBe(2240);
+    await vi.waitFor(() =>
+      expect(f.rows().some((node) => node.fields.id === `row-${fault.row}`)).toBe(true),
+    );
+    f.list.current!.scrollToOffset({ offset: 300, animated: false });
+    await settle(f.root);
+    expect(offsets.at(-1)).toBe(300);
+  } finally {
+    f.root.unmount();
+    f.input.dispose();
+  }
 });

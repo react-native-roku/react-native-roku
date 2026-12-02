@@ -103,7 +103,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 209 codes with 121 KEEP, 68 DEGRADE and 20 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -127,7 +127,7 @@ Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes
 | `C03_LAYOUT_VALUE`     | KEEP     | Layout values Yoga rejects (`auto` where it is not allowed, non-finite sizes, unimplemented values). `src/layout/flexLayout.ts` is being changed by another agent; revisit after that merges. |
 | `C03_GAP`              | DEGRADE  | A negative `gap`, `rowGap` or `columnGap` is treated as 0, as Yoga does.                                                                                                                      |
 | `C03_TEXT_CHILDREN`    | KEEP     | Measured text that also owns layout children has two owners for its size; a programmer error in the renderer's own tree.                                                                      |
-| `C03_SAFE_AREA`        | KEEP     | Negative or non-numeric insets are invalid arguments.                                                                                                                                         |
+| `C03_SAFE_AREA`        | MIXED    | Negative or non-numeric insets are invalid (KEEP). Relative padding on an inset edge uses available point padding with the actual inset (DEGRADE).                                            |
 | `C03_TRANSFORM`        | DEGRADE  | An operation Roku cannot draw (`rotateX`, `skew`, `matrix`, `perspective`, non-finite numbers), a malformed entry or a string transform is skipped; the other operations still apply.         |
 | `C03_TRANSFORM_ORIGIN` | DEGRADE  | A depth is ignored; an unreadable coordinate or wrong coordinate count uses the center.                                                                                                       |
 | `C03_TRANSFORM_SHEAR`  | DEGRADE  | A skewing result is drawn with its rotation and scale and without the skew.                                                                                                                   |
@@ -154,14 +154,14 @@ Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes
 
 ### Expo, device and native modules
 
-| Code                    | Decision | Reason or fallback                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C03_EXPO_APPLICATION`  | MIXED    | `getAndroidId` and `getInstallReferrerAsync` answer an empty string (DEGRADE); install and update times are unknown and still reject, because a made-up date would be acted on.                                                                                                                                                                                                                                                        |
-| `C03_EXPO_DEVICE`       | KEEP     | Uptime and memory limits are unknown on Roku; a made-up number would be acted on.                                                                                                                                                                                                                                                                                                                                                      |
-| `C03_LOCALIZE_SETTINGS` | DEGRADE  | `openAppLanguageSettings` opens nothing and resolves.                                                                                                                                                                                                                                                                                                                                                                                  |
-| `C03_NATIVE_COMPONENT`  | DEGRADE  | A native component without a Roku view manager (`requireNativeComponent`, `codegenNativeComponent`, `NativeComponentRegistry`, and the private `react-native/Libraries/...` paths that alias them) draws its children in a View; commands are dropped.                                                                                                                                                                                 |
-| `C03_NATIVE_MANAGER`    | DEGRADE  | `UIManager.dispatchViewManagerCommand` has no view to send to and is dropped.                                                                                                                                                                                                                                                                                                                                                          |
-| `C03_NATIVE_MODULE`     | MIXED    | `registerCallableModule` has no native caller and only warns (DEGRADE). `TurboModuleRegistry.getEnforcing` and `NativeModules.Name` give a warning stub that does nothing, so a library that asks for its Android or iOS module at import time still loads (DEGRADE, `RNR_NATIVE_MODULE_UNAVAILABLE` and `RNR_NATIVE_MODULE_CALL`). Expo's `requireNativeModule` still throws: it is the one native-module entry point without a stub. |
+| Code                    | Decision | Reason or fallback                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C03_EXPO_APPLICATION`  | MIXED    | `getAndroidId` and `getInstallReferrerAsync` answer an empty string (DEGRADE); install and update times are unknown and still reject, because a made-up date would be acted on.                                                                                                                                                                           |
+| `C03_EXPO_DEVICE`       | KEEP     | Uptime and memory limits are unknown on Roku; a made-up number would be acted on.                                                                                                                                                                                                                                                                         |
+| `C03_LOCALIZE_SETTINGS` | DEGRADE  | `openAppLanguageSettings` opens nothing and resolves.                                                                                                                                                                                                                                                                                                     |
+| `C03_NATIVE_COMPONENT`  | DEGRADE  | A native component without a Roku view manager (`requireNativeComponent`, `codegenNativeComponent`, `NativeComponentRegistry`, and the private `react-native/Libraries/...` paths that alias them) draws its children in a View; commands are dropped.                                                                                                    |
+| `C03_NATIVE_MANAGER`    | DEGRADE  | `UIManager.dispatchViewManagerCommand` has no view to send to and is dropped.                                                                                                                                                                                                                                                                             |
+| `C03_NATIVE_MODULE`     | DEGRADE  | `registerCallableModule` warns and leaves the registration inactive. Missing React Native modules give a warning stub (`RNR_NATIVE_MODULE_UNAVAILABLE` and `RNR_NATIVE_MODULE_CALL`). Expo's `requireNativeModule` supplies a fallback for a missing module and warns on first use. Explicitly missing native event modules use JavaScript subscriptions. |
 
 ### Text and fonts
 
@@ -226,6 +226,7 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 | `C04_RASTER_PROTOCOL`  | KEEP     | Native components built for another package version; rebuild.                                |
 | `C04_RASTER_SIZE`      | DEGRADE  | A text raster over 2048 px is drawn from a smaller bitmap (softer text) instead of throwing. |
 | `C04_RASTER_TIMEOUT`   | KEEP     | The native raster operation timed out: a device failure.                                     |
+| `C04_RASTER_TIMER_CLEANUP` | DEGRADE  | A retired deadline could not be cleared. The actual raster operation result is preserved.       |
 
 ### Lists and scrolling
 
@@ -259,8 +260,8 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 | `C06_ANIMATED_EVENT`   | KEEP     | `Animated.event` values must be numeric, as in React Native.                                                                                                                            |
 | `C06_ANIMATION_CONFIG` | KEEP     | Invalid animation configuration is an invalid argument.                                                                                                                                 |
 | `C06_ANIMATION_CYCLE`  | KEEP     | A derived value that depends on itself never settles.                                                                                                                                   |
-| `C06_ANIMATION_LOOP`   | KEEP     | A zero-duration infinite loop would spin forever.                                                                                                                                       |
-| `C06_ANIMATION_REPEAT` | KEEP     | Invalid repeat counts, and reverse on a non-timing animation; arguments Reanimated also rejects.                                                                                        |
+| `C06_ANIMATION_LOOP`   | DEGRADE  | An animation that repeatedly finishes immediately advances one cycle per frame, with one warning.                                                                                       |
+| `C06_ANIMATION_REPEAT` | KEEP     | Invalid repeat counts, or reverse repetition of a composed animation or decay. Timing and spring can both reverse.                                                                      |
 | `C06_ANIMATION_VALUE`  | MIXED    | `Animated.divide` by zero gives 0 with a warning (DEGRADE); values that cannot be animated or interpolated stay invalid arguments (KEEP).                                               |
 | `C06_COMMAND`          | DEGRADE  | A native command a view lacks is not sent, as Reanimated's `dispatchCommand` does.                                                                                                      |
 | `C06_DURATION`         | KEEP     | Invalid durations are invalid arguments.                                                                                                                                                |
@@ -372,34 +373,35 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 
 ### Accessibility
 
-| Code                      | Decision | Reason or fallback                                                                                                                                                             |
-| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `C25_ACCESSIBILITY_EVENT` | DEGRADE  | Accessibility events other than focus do nothing.                                                                                                                              |
-| `C25_ACCESSIBILITY_FOCUS` | DEGRADE  | `setAccessibilityFocus` with a tag that is not a view does nothing, as in React Native.                                                                                        |
-| `C25_ANNOUNCE`            | DEGRADE  | `announceForAccessibility` without a capability speaks nothing.                                                                                                                |
-| `C25_PREFERENCE_PENDING`  | KEEP     | The device has not reported its reduce-motion or screen-reader setting yet; a made-up answer would be device evidence that does not exist. Owner may want `false` until known. |
+| Code                      | Decision | Reason or fallback                                                                                                                                                                                          |
+| ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C25_ACCESSIBILITY_EVENT` | DEGRADE  | Accessibility events other than focus do nothing.                                                                                                                                                           |
+| `C25_ACCESSIBILITY_FOCUS` | DEGRADE  | `setAccessibilityFocus` with a tag that is not a view does nothing, as in React Native.                                                                                                                     |
+| `C25_ANNOUNCE`            | DEGRADE  | `announceForAccessibility` without a capability speaks nothing.                                                                                                                                             |
+| `C25_PREFERENCE_PENDING`  | MIXED    | React Native's AccessibilityInfo uses reduced motion and no screen reader as defaults until Roku reports those settings (DEGRADE). The raw NativeSystemState still rejects when the fact is missing (KEEP). |
 
 ### Media
 
-| Code                    | Decision | Reason or fallback                                                                                                                                        |
-| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C30_VIDEO_DRM`         | KEEP     | DRM content that cannot be decrypted must not be reported as playing.                                                                                     |
-| `C30_VIDEO_FORMAT`      | KEEP     | Without a format Roku cannot choose a player, and guessing misleads.                                                                                      |
-| `C30_VIDEO_HEADER`      | KEEP     | An invalid media request header.                                                                                                                          |
-| `C30_VIDEO_POSITION`    | KEEP     | No position has been observed; none is invented.                                                                                                          |
-| `C30_VIDEO_RETIRED`     | KEEP     | Using a retired media session is a lifecycle error.                                                                                                       |
-| `C30_VIDEO_SEEK`        | KEEP     | A seek target that is not finite and nonnegative is an invalid argument.                                                                                  |
-| `C30_VIDEO_START`       | KEEP     | An invalid start position.                                                                                                                                |
-| `C30_VIDEO_UNSUPPORTED` | MIXED    | expo-video `startPictureInPicture` resolves and does nothing (DEGRADE); react-native-video `save` still rejects, because there is no file to give (KEEP). |
-| `C30_VIDEO_URI`         | KEEP     | A video file that is not packaged or not HTTP cannot play.                                                                                                |
-| `C31_AUDIO_FORMAT`      | KEEP     | Without a format Roku cannot choose a player.                                                                                                             |
-| `C31_AUDIO_HEADER`      | KEEP     | An invalid media request header.                                                                                                                          |
-| `C31_AUDIO_INTERVAL`    | KEEP     | An invalid notification interval is an invalid argument.                                                                                                  |
-| `C31_AUDIO_POSITION`    | KEEP     | No position has been observed; none is invented.                                                                                                          |
-| `C31_AUDIO_RETIRED`     | KEEP     | Using a retired audio session is a lifecycle error.                                                                                                       |
-| `C31_AUDIO_SEEK`        | KEEP     | A seek target that is not finite and nonnegative is an invalid argument.                                                                                  |
-| `C31_AUDIO_URI`         | KEEP     | Audio that is not HTTP or packaged cannot play.                                                                                                           |
-| `C31_DEVICE_FACTS`      | KEEP     | Device facts the bridge could not read; none are invented.                                                                                                |
+| Code                             | Decision | Reason or fallback                                                                                                                                        |
+| -------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C30_VIDEO_DRM`                  | KEEP     | DRM content that cannot be decrypted must not be reported as playing.                                                                                     |
+| `C30_VIDEO_FORMAT`               | KEEP     | Without a format Roku cannot choose a player, and guessing misleads.                                                                                      |
+| `C30_VIDEO_HEADER`               | KEEP     | An invalid media request header.                                                                                                                          |
+| `C30_VIDEO_POSITION`             | KEEP     | No position has been observed; none is invented.                                                                                                          |
+| `C30_VIDEO_RETIRED`              | KEEP     | Using a retired media session is a lifecycle error.                                                                                                       |
+| `C30_VIDEO_SEEK`                 | KEEP     | A seek target that is not finite and nonnegative is an invalid argument.                                                                                  |
+| `C30_VIDEO_START`                | KEEP     | An invalid start position.                                                                                                                                |
+| `C30_VIDEO_UNSUPPORTED`          | MIXED    | expo-video `startPictureInPicture` resolves and does nothing (DEGRADE); react-native-video `save` still rejects, because there is no file to give (KEEP). |
+| `C30_VIDEO_URI`                  | KEEP     | A video file that is not packaged or not HTTP cannot play.                                                                                                |
+| `C31_AUDIO_FORMAT`               | KEEP     | Without a format Roku cannot choose a player.                                                                                                             |
+| `C31_AUDIO_HEADER`               | KEEP     | An invalid media request header.                                                                                                                          |
+| `C31_AUDIO_INTERVAL`             | KEEP     | An invalid notification interval is an invalid argument.                                                                                                  |
+| `C31_AUDIO_POSITION`             | KEEP     | No position has been observed; none is invented.                                                                                                          |
+| `C31_AUDIO_RETIRED`              | KEEP     | Using a retired audio session is a lifecycle error.                                                                                                       |
+| `C31_AUDIO_SEEK`                 | KEEP     | A seek target that is not finite and nonnegative is an invalid argument.                                                                                  |
+| `C31_AUDIO_URI`                  | KEEP     | Audio that is not HTTP or packaged cannot play.                                                                                                           |
+| `C31_DEVICE_FACTS`               | KEEP     | Device facts the bridge could not read; none are invented.                                                                                                |
+| `C31_DEVICE_FACTS_TIMER_CLEANUP` | DEGRADE  | A retired deadline could not be cleared. The probe still settles with the actual device result.                                                           |
 
 ### Android and iOS only APIs
 

@@ -19,6 +19,7 @@ import { getAppInfo } from "@roku-sdk/runtime/app-info";
 import { getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
 import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
 import { beginLaunch, launchCommitted } from "../application/launchComplete";
+import { degraded } from "../host/degrade";
 import { routeOf, RouterSelectHold } from "./focusRouterEvent";
 import { SdkRequestNode } from "./SdkRequestNode";
 import { SdkFileTask } from "./SdkFileTask";
@@ -43,6 +44,8 @@ export type {
   RokuMemorySnapshot,
 } from "../host/host.types";
 import type { RokuHostOptions, MountedRokuApplication, RokuHostPhase } from "../host/host.types";
+
+let rasterNamespaceSequence = 0;
 
 /** Call inside an SDK defineAnchorNode callback. The consumer keeps its literal
  * anchor/Scene names, application composition and packaged asset configuration. */
@@ -96,9 +99,16 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const secureSockets = names.SecureTextSocketTask
     ? createSecureTextSockets(new SdkSceneGraph(wrapper), names.SecureTextSocketTask)
     : undefined;
-  const system = new NativeSystemState({}, (message, options) =>
-    getAudioGuide().say(message, options?.queue !== true, true),
-  );
+  const system = new NativeSystemState({}, (message, options) => {
+    try {
+      getAudioGuide().say(message, options?.queue !== true, true);
+    } catch {
+      degraded(
+        "C25_ANNOUNCE",
+        "The Roku Audio Guide is unavailable; the announcement was skipped.",
+      );
+    }
+  });
   const lifecycle = useLifecycle();
   let channelClientId: string | undefined;
   let application: MountedRokuApplication | undefined,
@@ -107,8 +117,13 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   let text: SdkTextMetrics | undefined, textRaster: TextRasterCache | undefined;
   const report = (error: unknown, phase: RokuHostPhase) => {
     const value = error instanceof Error ? error : Error(String(error));
-    if (options.onError) options.onError(value, phase);
-    else console.error("ROKU_HOST_ERROR", phase, value.message);
+    const log = () => console.error("ROKU_HOST_ERROR", phase, value.message);
+    if (!options.onError) return log();
+    try {
+      void Promise.resolve(options.onError(value, phase)).catch(log);
+    } catch {
+      log();
+    }
   };
   const publish = (snapshot: Partial<SystemSnapshot>) => {
     if (snapshot.appState && snapshot.appState !== "active") resetKeys();
@@ -147,12 +162,20 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   ] as const)
     createEffect(() => {
       if (!params() || disposed) return;
-      resetKeys();
-      // Roku can drop native font readiness while the app is suspended.
-      if (state === "active") text?.invalidatePreparedFonts();
-      publish({ appState: state });
+      try {
+        resetKeys();
+        // Roku can drop native font readiness while the app is suspended.
+        if (state === "active") text?.invalidatePreparedFonts();
+        publish({ appState: state });
+      } catch (error) {
+        report(error, "input");
+      }
       // Complete after the SDK's queued Tree transaction has submitted.
-      void Promise.resolve().then(complete);
+      void Promise.resolve()
+        .then(() => {
+          if (!disposed) return complete();
+        })
+        .catch((error) => report(error, "input"));
     });
   scene.batch(() => {
     tmTransaction.setProperty(launchFrame, "width", 1);
@@ -206,7 +229,18 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       .then(async (services) => {
         startupMark("services");
         if (disposed) return;
-        const device = getDeviceInfo();
+        let device: ReturnType<typeof getDeviceInfo> = null;
+        try {
+          device = getDeviceInfo();
+        } catch {
+          // The DeviceFacts task can still provide observations independently.
+        }
+        if (!device)
+          degraded(
+            "C31_DEVICE_FACTS",
+            "The Roku DeviceInfo service is unavailable; its device properties remain unknown.",
+          );
+        const osVersion = device?.osVersion;
         try {
           const facts = await deviceFacts.probe({ video: [], audio: [] });
           startupMark("facts");
@@ -224,8 +258,11 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
         text = new SdkTextMetrics(scene, options.fonts);
+        // A channel-local temporary directory needs a distinct owner, without depending
+        // on the application's secure randomness capability.
+        const rasterNamespace = `${Date.now().toString(36)}-${++rasterNamespaceSequence}`;
         textRaster = new TextRasterCache(
-          new SdkTextRasterTransport(raster, options.fonts.assets, services.randomUUID()),
+          new SdkTextRasterTransport(raster, options.fonts.assets, rasterNamespace),
         );
         startupMark("mount-start");
         application = options.mount({
@@ -244,13 +281,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           connectSecureTextSocket: secureSockets?.connect,
           svgAtlas: options.svgAtlas,
           requestExit,
-          platformVersion: device
-            ? `${device.osVersion.major}.${device.osVersion.minor}`
-            : undefined,
+          platformVersion: osVersion ? `${osVersion.major}.${osVersion.minor}` : undefined,
           describeDevice: () => describeRokuDevice(device, channelClientId),
           graphics: {
-            effects:
-              Number(device?.osVersion.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
+            effects: Number(osVersion?.major ?? 0) >= 16 && device?.graphicsPlatform === "opengl",
             composedMasks: device?.graphicsPlatform === "opengl",
             cornerMasks: device?.graphicsPlatform === "opengl" ? options.cornerMasks : undefined,
           },
@@ -271,8 +305,12 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
               // Released later: make sure a render pass follows the signal.
               scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000001"));
               setTimeout(() => {
-                if (!disposed)
+                if (disposed) return;
+                try {
                   scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000000"));
+                } catch (error) {
+                  report(error, "startup");
+                }
               }, 100);
             } catch (error) {
               report(error, "startup");
@@ -281,19 +319,20 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           atCommit = false;
         }
         await options.onReady?.({
-          device: device
-            ? {
-                model: device.model,
-                osVersion: { ...device.osVersion },
-                graphicsPlatform: device.graphicsPlatform,
-              }
-            : null,
+          device:
+            device && osVersion
+              ? {
+                  model: device.model,
+                  osVersion: { ...osVersion },
+                  graphicsPlatform: device.graphicsPlatform,
+                }
+              : null,
         });
         if (options.onMemorySnapshot && !disposed)
           void getAppMemoryMonitor()
             .then((monitor) => {
               if (disposed) return;
-              options.onMemorySnapshot?.({
+              return options.onMemorySnapshot?.({
                 availableKb: monitor.getChannelAvailableMemory(),
                 usagePercent: monitor.getMemoryLimitPercent(),
                 limits: monitor.getChannelMemoryLimit(),

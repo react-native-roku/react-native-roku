@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { NativeSystemState } from "./NativeSystemState";
 import { AccessibilityInfo, Appearance, AppState } from "./environment";
@@ -14,11 +15,14 @@ const text = {
     width: (value: string) => value.length * 8,
   }),
 };
+const warnings = developmentWarnings();
 describe("host system facts and safe-area geometry", () => {
-  it("keeps unknown preferences pending and forwards actual system changes with cleanup", async () => {
+  it("uses safe AccessibilityInfo defaults and forwards actual system changes with cleanup", async () => {
     const announcements: string[] = [],
       events: unknown[] = [];
     const system = new NativeSystemState({}, (message) => announcements.push(message));
+    await expect(AccessibilityInfo.isScreenReaderEnabled()).resolves.toBe(false);
+    await expect(AccessibilityInfo.isReduceMotionEnabled()).resolves.toBe(true);
     const root = createNativeRoot(new RecordingSceneGraph(), {
       viewport: { width: 800, height: 600 },
       text,
@@ -26,12 +30,16 @@ describe("host system facts and safe-area geometry", () => {
     });
     expect(AppState.currentState).toBeNull();
     expect(Appearance.getColorScheme()).toBeNull();
-    await expect(AccessibilityInfo.isReduceMotionEnabled()).rejects.toThrow(
-      /C25_PREFERENCE_PENDING/,
-    );
-    await expect(AccessibilityInfo.isScreenReaderEnabled()).rejects.toThrow(
-      /C25_PREFERENCE_PENDING/,
-    );
+    await expect(AccessibilityInfo.isReduceMotionEnabled()).resolves.toBe(true);
+    await expect(AccessibilityInfo.isScreenReaderEnabled()).resolves.toBe(false);
+    await expect(AccessibilityInfo.isAccessibilityServiceEnabled()).resolves.toBe(false);
+    await expect(system.isReduceMotionEnabled()).rejects.toMatchObject({
+      code: "C25_PREFERENCE_PENDING",
+    });
+    await expect(system.isScreenReaderEnabled()).rejects.toMatchObject({
+      code: "C25_PREFERENCE_PENDING",
+    });
+    expect(warnings.count("C25_PREFERENCE_PENDING")).toBe(2);
     const subscriptions = [
       AppState.addEventListener("change", (value) => events.push(["state", value])),
       Appearance.addChangeListener((value) => events.push(["appearance", value.colorScheme])),
@@ -50,6 +58,7 @@ describe("host system facts and safe-area geometry", () => {
     });
     expect(await AccessibilityInfo.isReduceMotionEnabled()).toBe(false);
     expect(await AccessibilityInfo.isScreenReaderEnabled()).toBe(true);
+    expect(await AccessibilityInfo.isAccessibilityServiceEnabled()).toBe(true);
     Appearance.setColorScheme("light");
     system.publish({ colorScheme: "light" }); // Override already light: no duplicate effective appearance.
     Appearance.setColorScheme("unspecified");
@@ -106,6 +115,86 @@ describe("host system facts and safe-area geometry", () => {
     await root.whenCommitted();
     expect(reports).toHaveLength(2);
     expect((reports[1] as { insets: { top: number } }).insets.top).toBe(20);
+  });
+
+  it("keeps later safe-area measurements live after callbacks throw or reject", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+    const observed: Array<[number, number]> = [];
+    const failure = new Error("safe-area observer failed");
+    const draw = (top: number) =>
+      createElement(
+        SafeAreaProvider,
+        {
+          initialMetrics: {
+            insets: { top, right: 0, bottom: 0, left: 0 },
+            frame: { x: 0, y: 0, width: 800, height: 600 - top },
+          },
+        },
+        createElement(SafeAreaListener, {
+          onChange({ insets, frame }) {
+            observed.push([insets.top, frame.height]);
+            if (top === 12) throw failure;
+            if (top === 20) return Promise.reject(failure);
+          },
+        }),
+      );
+    try {
+      for (const top of [12, 20, 24]) {
+        root.render(draw(top));
+        await root.whenCommitted();
+      }
+      expect(observed).toEqual([
+        [12, 588],
+        [20, 580],
+        [24, 576],
+      ]);
+      expect(warnings.count("C03_SAFE_AREA_CALLBACK")).toBe(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("uses the inset and point padding when a safe-area edge uses percentage padding", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+    const draw = (top: number) =>
+      createElement(
+        SafeAreaProvider,
+        {
+          initialMetrics: {
+            insets: { top, right: 0, bottom: 0, left: 8 },
+            frame: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        },
+        createElement(
+          SafeAreaView,
+          {
+            edges: ["top", "left"],
+            style: {
+              width: 200,
+              height: 100,
+              paddingTop: "10%",
+              paddingLeft: "20%",
+              paddingVertical: 5,
+            },
+          },
+          createElement(View, { nativeID: "safe-content", style: { width: 20, height: 10 } }),
+        ),
+      );
+    const content = () =>
+      [...scene.nodes.values()].find((node) => node.fields.id === "safe-content");
+    try {
+      root.render(draw(12));
+      await root.whenCommitted();
+      expect(content()?.fields.translation).toEqual([8, 17]);
+      root.render(draw(20));
+      await root.whenCommitted();
+      expect(content()?.fields.translation).toEqual([8, 25]);
+      expect(warnings.count("C03_SAFE_AREA")).toBe(1);
+    } finally {
+      root.unmount();
+    }
   });
 
   it("adds only selected safe-area edges to existing padding and keeps decoration bounds independent", async () => {

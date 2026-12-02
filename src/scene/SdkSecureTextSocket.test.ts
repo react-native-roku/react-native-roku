@@ -1,3 +1,4 @@
+import { developmentWarnings } from "../host/degrade.fixture";
 import { describe, expect, it, vi } from "vitest";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createSecureTextSockets } from "./SdkSecureTextSocket";
@@ -103,4 +104,61 @@ describe("native secure text socket", () => {
     await disposal;
     expect(scene.listenerCount).toBe(0);
   });
+});
+
+const warnings = developmentWarnings();
+
+it("retires native work and the close observer after a cleanup step throws", async () => {
+  const { scene, node, pending, emit, onClose } = bridge();
+  emit({ type: "open", url: endpoint, protocol });
+  const socket = await pending;
+  const set = scene.set.bind(scene);
+  vi.spyOn(scene, "set").mockImplementation((ref, field, value) => {
+    if (field === "command" && value === "") throw Error("native field write failed");
+    return set(ref, field, value);
+  });
+  onClose.mockImplementation(async () => {
+    throw Error("close observer rejected");
+  });
+  const closing = socket.close();
+  expect(() => emit({ type: "closed" })).not.toThrow();
+  await closing;
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(node.fields.control).toBe("STOP");
+  expect(scene.root.children).toHaveLength(0);
+  expect(scene.listenerCount).toBe(0);
+  expect(warnings.count("C22_SECURE_SOCKET")).toBe(2);
+});
+
+it("closes when a message observer rejects without leaking that rejection", async () => {
+  const { scene, node, pending, emit, onMessage, onClose } = bridge();
+  emit({ type: "open", url: endpoint, protocol });
+  await pending;
+  onMessage.mockImplementation(async () => {
+    throw Error("message handler rejected");
+  });
+  emit({ type: "text", text: "sample" });
+  await Promise.resolve();
+  expect(JSON.parse(String(node.fields.command))).toEqual({ type: "close" });
+  emit({ type: "closed" });
+  expect(scene.root.children).toHaveLength(0);
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("preserves an explicit null abort reason before admission and during the native handshake", async () => {
+  const preAborted = new AbortController();
+  preAborted.abort(null);
+  const unavailable = bridge(preAborted.signal);
+  await expect(unavailable.pending).rejects.toBeNull();
+  expect(unavailable.scene.operations).toEqual([]);
+
+  const running = new AbortController();
+  const connection = bridge(running.signal);
+  expect(connection.node.fields.control).toBe("RUN");
+  const rejected = expect(connection.pending).rejects.toBeNull();
+  running.abort(null);
+  connection.emit({ type: "closed" });
+  await rejected;
+  expect(connection.scene.root.children).toHaveLength(0);
+  expect(connection.scene.listenerCount).toBe(0);
 });

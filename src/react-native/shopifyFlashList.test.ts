@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Text, View } from "./primitives";
@@ -7,6 +8,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import {
   FlashList,
   useMappingHelper,
+  useRecyclingState,
   type FlashListRef,
   type ListRenderItemInfo,
 } from "./shopifyFlashList";
@@ -32,6 +34,74 @@ function mount() {
       .filter((value): value is string => typeof value === "string" && value.startsWith("Row "));
   return { root, input, settle, rows };
 }
+
+const warnings = developmentWarnings();
+
+it("keeps load and subsequent FlashList commits live after lifecycle callback failures", async () => {
+  const app = mount();
+  const loads: number[] = [];
+  let commits = 0;
+  const render = (row: number) =>
+    app.root.render(
+      createElement(FlashList<number>, {
+        data: [row],
+        renderItem: ({ item }) => createElement(Text, {}, `Row ${item}`),
+        onCommitLayoutEffect: () => {
+          commits++;
+          if (commits === 1) throw new Error("commit observer threw");
+        },
+        onLoad: async ({ elapsedTimeInMs }) => {
+          loads.push(elapsedTimeInMs);
+          throw new Error("load observer rejected");
+        },
+      }),
+    );
+  try {
+    render(1);
+    await app.settle();
+    expect(app.rows()).toContain("Row 1");
+    render(2);
+    await app.settle();
+    expect(app.rows()).toContain("Row 2");
+    expect(commits).toBeGreaterThan(1);
+    expect(loads).toHaveLength(1);
+    expect(warnings.count("C03_FLASH_LIST_CALLBACK")).toBe(1);
+  } finally {
+    app.root.unmount();
+    app.input.dispose();
+  }
+});
+
+it("keeps recycled cell state current when reset callbacks throw or reject", async () => {
+  const app = mount();
+  const calls: number[] = [];
+  const failure = new Error("recycling reset observer unavailable");
+  function Cell({ item }: { item: number }) {
+    const [value] = useRecyclingState(item, [item], () => {
+      calls.push(item);
+      if (item === 2) return Promise.reject(failure);
+      if (item === 3) throw failure;
+    });
+    return createElement(Text, {}, `Row ${value}`);
+  }
+  const render = async (item: number) => {
+    app.root.render(createElement(Cell, { item }));
+    await app.settle();
+    expect(app.rows()).toEqual([`Row ${item}`]);
+  };
+  try {
+    await render(1);
+    await render(2);
+    await render(3);
+    await render(4);
+    await render(4);
+    expect(calls).toEqual([2, 3, 4]);
+    expect(warnings.count("C03_FLASH_LIST_CALLBACK")).toBe(1);
+  } finally {
+    app.root.unmount();
+    app.input.dispose();
+  }
+});
 
 it("draws a FlashList through FlatList's window, with FlashList's renderItem and ref", async () => {
   const app = mount();
@@ -87,6 +157,53 @@ it("draws a FlashList through FlatList's window, with FlashList's renderItem and
     app.input.dispose();
   }
 });
+
+it.each(["index", "item"] as const)(
+  "settles a FlashList scroll-to-%s retry when the target is removed",
+  async (mode) => {
+    const app = mount();
+    const ref = createRef<FlashListRef<number>>();
+    const data = Array.from({ length: 500 }, (_, index) => index);
+    const render = (items: number[]) =>
+      app.root.render(
+        createElement(FlashList<number>, {
+          ref,
+          data: items,
+          estimatedItemSize: 60,
+          style: { width: 600, height: 300 },
+          renderItem: ({ item }) =>
+            createElement(View, { style: { height: 60 } }, createElement(Text, {}, `Row ${item}`)),
+        }),
+      );
+    try {
+      render(data);
+      await app.settle();
+      expect(app.rows()).not.toContain("Row 400");
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const timers = vi.getTimerCount();
+      const observed =
+        mode === "index"
+          ? expect(
+              ref.current!.scrollToIndex({ index: 400, animated: false }),
+            ).rejects.toMatchObject({
+              code: "C05_LIST_INDEX",
+            })
+          : undefined;
+      if (mode === "item") ref.current!.scrollToItem({ item: 400, animated: false });
+      expect(vi.getTimerCount()).toBeGreaterThan(timers);
+      render([0]);
+      await app.root.whenCommitted();
+      await vi.advanceTimersByTimeAsync(16);
+      await observed;
+      expect(warnings.count("C05_FLASH_LIST_SCROLL")).toBe(mode === "item" ? 1 : 0);
+      expect(app.rows()).toEqual(["Row 0"]);
+    } finally {
+      vi.useRealTimers();
+      app.root.unmount();
+      app.input.dispose();
+    }
+  },
+);
 
 it("draws FlashList's masonry layout as a grid instead of throwing", async () => {
   const app = mount();

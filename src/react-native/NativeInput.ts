@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 export type NativeRemoteKey =
@@ -24,6 +25,28 @@ type QueuedSelect = {
   gesture: object;
   selectTiming?: NativeSelectTiming;
 };
+
+const warnRemoteObserver = () =>
+  warnOnce(
+    "remote-observer",
+    "C07_REMOTE_OBSERVER",
+    "A remote event callback failed. The remaining handlers can still process the key.",
+  );
+
+function notifyRemoteObserver<Args extends unknown[]>(
+  observer: (...args: Args) => unknown,
+  ...args: Args
+): boolean {
+  try {
+    const result = observer(...args);
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnRemoteObserver);
+    return result === true;
+  } catch {
+    warnRemoteObserver();
+    return false;
+  }
+}
 
 /**
  * How the renderer runs observation handlers so that their React render, and
@@ -339,7 +362,7 @@ export class NativeInput {
     return () => this.activityListeners.delete(listener);
   }
   private notifyActivity(kind: "key" | "focus" | "settled"): void {
-    for (const listener of [...this.activityListeners]) listener(kind);
+    for (const listener of [...this.activityListeners]) notifyRemoteObserver(listener, kind);
   }
   /** Tells listeners, once per turn, that input may have stopped waiting: a
    * key was handled or a request ended. The router's table is published then. */
@@ -652,7 +675,7 @@ export class NativeInput {
     notify: for (const tvEvent of events)
       for (const observer of [...this.observers]) {
         if (!this.currentGesture(revision)) break notify;
-        handled = observer(tvEvent) === true || handled;
+        handled = notifyRemoteObserver(observer, tvEvent) || handled;
       }
     return handled;
   }
@@ -738,7 +761,7 @@ export class NativeInput {
       if (event.key === "back" && event.phase === "down" && !handled) {
         for (const [handler, registration] of [...this.backHandlers].reverse()) {
           if (this.backHandlers.get(handler) !== registration) continue;
-          if (handler() || this.retired || !this.active || revision !== this.gestureRevision) {
+          if (notifyRemoteObserver(handler) || !this.currentGesture(revision)) {
             handled = true;
             break;
           }

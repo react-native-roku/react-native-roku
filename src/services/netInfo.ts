@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { warnOnce } from "../host/degrade";
 import { nativeNetworkFacts, subscribeNativeSystem } from "../react-native/environment";
 import type { NetworkFacts } from "../react-native/NativeSystemState";
 
@@ -147,22 +148,59 @@ let waiting: Promise<NetInfoState> | undefined;
 function known(): Promise<NetInfoState> {
   const state = current();
   if (state !== unknown) return Promise.resolve(state);
-  return (waiting ??= new Promise<NetInfoState>((resolve) => {
-    const finish = () => {
-      clearTimeout(timer);
-      release();
-      waiting = undefined;
-      resolve(current());
-    };
-    const timer = setTimeout(finish, firstReportTimeout);
+  if (waiting) return waiting;
+  let finish = () => {};
+  let timer: ReturnType<typeof setTimeout>;
+  try {
+    timer = setTimeout(() => finish(), firstReportTimeout);
+  } catch {
+    warnOnce(
+      "netinfo-first-report-timer",
+      "C21_NETWORK",
+      "NetInfo could not start its first-report timer. It uses the current state until a new report arrives.",
+    );
+    return Promise.resolve(state);
+  }
+  return (waiting = new Promise<NetInfoState>((resolve) => {
     const release = subscribe(() => {
       if (current() !== unknown) finish();
     });
+    finish = () => {
+      finish = () => {};
+      release();
+      waiting = undefined;
+      try {
+        clearTimeout(timer);
+      } catch {
+        warnOnce(
+          "netinfo-first-report-clear",
+          "C21_NETWORK",
+          "NetInfo could not cancel its first-report timer. It keeps the received network state.",
+        );
+      }
+      resolve(current());
+    };
   }));
 }
 
+function warnIgnoredConfiguration(configuration?: NetInfoConfiguration): void {
+  if (
+    configuration &&
+    Object.entries(configuration).some(
+      ([key, value]) => value !== undefined && (key !== "useNativeReachability" || value !== true),
+    )
+  )
+    warnOnce(
+      "netinfo-reachability-config",
+      "C21_NETWORK",
+      "Roku uses its device internet check for NetInfo. JavaScript reachability settings are unavailable.",
+    );
+}
+
 /** Accepted; Roku's internet check replaces NetInfo's reachability requests. */
-export function configure(_configuration: NetInfoConfiguration): void {}
+export function configure(configuration: NetInfoConfiguration): void {
+  warnIgnoredConfiguration(configuration);
+}
 
 /**
  * The device's state. Before its first report this waits for it (at most
@@ -177,6 +215,14 @@ export function refresh(): Promise<NetInfoState> {
   return known();
 }
 
+function reportListenerFailure() {
+  warnOnce(
+    "netinfo-listener",
+    "C21_NETWORK",
+    "A NetInfo listener failed. Network observations continue.",
+  );
+}
+
 /**
  * Calls `listener` with the device's state once it is known (as `fetch`
  * resolves), then whenever it changes. Returns the unsubscribe function.
@@ -189,7 +235,11 @@ export function addEventListener(listener: NetInfoChangeHandler): NetInfoSubscri
     const state = current();
     if (!active || state === last) return;
     last = state;
-    listener(state);
+    try {
+      void Promise.resolve(listener(state)).catch(reportListenerFailure);
+    } catch {
+      reportListenerFailure();
+    }
   };
   const release = subscribe(() => {
     if (started) deliver();
@@ -204,14 +254,16 @@ export function addEventListener(listener: NetInfoChangeHandler): NetInfoSubscri
   };
 }
 
-export function useNetInfo(_configuration?: NetInfoConfiguration): NetInfoState {
+export function useNetInfo(configuration?: NetInfoConfiguration): NetInfoState {
+  warnIgnoredConfiguration(configuration);
   return useSyncExternalStore(subscribe, current, current);
 }
 
 export function useNetInfoInstance(
   isPaused = false,
-  _configuration?: NetInfoConfiguration,
+  configuration?: NetInfoConfiguration,
 ): { netInfo: NetInfoState; refresh: () => void } {
+  warnIgnoredConfiguration(configuration);
   const [netInfo, setNetInfo] = useState(current);
   const paused = useRef(isPaused);
   paused.current = isPaused;

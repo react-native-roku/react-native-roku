@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import type { NativeHostContextValue, NativePlacement } from "./nativeHostContext";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { affineBounds, inverseAffine, multiplyAffine } from "../layout/affine";
@@ -146,6 +147,27 @@ export function findNodeHandle(instance: unknown): number | null {
   return entry?.active && entry.host.active ? entry.tag : null;
 }
 
+const warnMeasurementCallback = () =>
+  warnOnce(
+    "measurement-callback",
+    "C03_MEASUREMENT_CALLBACK",
+    "A native measurement callback failed. The view remains measurable.",
+  );
+
+function notifyMeasurement<Args extends number[]>(
+  callback: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
+  if (!callback) return;
+  try {
+    const result: unknown = callback(...args);
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnMeasurementCallback);
+  } catch {
+    warnMeasurementCallback();
+  }
+}
+
 export function createNativeViewHandle(id: string, host: NativeHostContextValue): NativeViewHandle {
   const lifetime = { tag: ++nextNativeTag, host, active: true, generation: 0 };
   const active = (generation = lifetime.generation) =>
@@ -174,37 +196,49 @@ export function createNativeViewHandle(id: string, host: NativeHostContextValue)
     },
     measure(callback) {
       read(({ local, global }) =>
-        callback(local.x, local.y, global.width, global.height, global.x, global.y),
+        notifyMeasurement(
+          callback,
+          local.x,
+          local.y,
+          global.width,
+          global.height,
+          global.x,
+          global.y,
+        ),
       );
     },
     measureInWindow(callback) {
-      read(({ global }) => callback(global.x, global.y, global.width, global.height));
+      read(({ global }) =>
+        notifyMeasurement(callback, global.x, global.y, global.width, global.height),
+      );
     },
     measureLayout(relative, success, failure) {
+      const fail = () => notifyMeasurement(failure);
       if (tags.get(relative)?.host !== host || !tags.get(relative)?.active) {
-        failure?.();
+        fail();
         return;
       }
       read(({ global, local, world }) => {
         if (!tags.get(relative)?.active) {
-          failure?.();
+          fail();
           return;
         }
         const other = host.placement(relative.nativeID);
         const inverse = other?.world && inverseAffine(other.world);
         if (world && inverse) {
           const rect = affineBounds(multiplyAffine(inverse, world), local.width, local.height);
-          success(rect.x, rect.y, rect.width, rect.height);
-        } else if (world && other?.world) failure?.();
+          notifyMeasurement(success, rect.x, rect.y, rect.width, rect.height);
+        } else if (world && other?.world) fail();
         else if (other)
-          success(
+          notifyMeasurement(
+            success,
             global.x - other.global.x,
             global.y - other.global.y,
             global.width,
             global.height,
           );
-        else failure?.();
-      }, failure);
+        else fail();
+      }, fail);
     },
     requestTVFocus() {
       const generation = lifetime.generation;

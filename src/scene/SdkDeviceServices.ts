@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import { getRegistry } from "@roku-sdk/runtime/registry";
 import { getRandomBytes, randomUUID, subtle } from "@roku-sdk/runtime/crypto";
 import type { CryptoKey } from "@roku-sdk/interfaces";
@@ -14,8 +15,27 @@ const deviceKey: CryptoKey = {
 export async function createSdkDeviceServices(
   options: { readonly namespace?: string } = {},
 ): Promise<DeviceServices> {
-  const registry = await getRegistry();
-  if (!registry) throw new RokuHostError("C21_STORAGE_HOST", "The device registry is unavailable");
+  let registry: Awaited<ReturnType<typeof getRegistry>> | undefined;
+  try {
+    registry = await getRegistry();
+  } catch {
+    // The renderer and unrelated device services can start without persistence.
+  }
+  const random = {
+    randomUUID,
+    randomBytes: (length: number) => new Uint8Array(getRandomBytes(length)),
+  };
+  if (!registry) {
+    warnOnce(
+      "device-registry-unavailable",
+      "C21_STORAGE_HOST",
+      "The Roku registry is unavailable. The app can start, and persistent storage operations will reject.",
+    );
+    const unavailable = async (): Promise<never> => {
+      throw new RokuHostError("C21_STORAGE_HOST", "The device registry is unavailable");
+    };
+    return { ...random, storage: { read: unavailable, write: unavailable } };
+  }
   const storage = new RegistryStorage(
     registry,
     {
@@ -64,9 +84,5 @@ export async function createSdkDeviceServices(
     },
     options.namespace,
   );
-  return {
-    storage,
-    randomUUID,
-    randomBytes: (length) => new Uint8Array(getRandomBytes(length)),
-  };
+  return { storage, ...random };
 }

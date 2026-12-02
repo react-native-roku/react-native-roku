@@ -119,6 +119,23 @@ it("keeps one listener per kind, removes it, and never consumes a key", () => {
   expect(second).toEqual([4]);
 });
 
+it("observes async Android-style listeners without giving them key ownership", async () => {
+  const app = mounted();
+  close = app.close;
+  onKeyDownListener(() => true);
+  expect(app.input.dispatch({ key: "back", phase: "down" })).toBe(false);
+  const keys: number[] = [];
+  onKeyDownListener(async (event) => {
+    keys.push(event.keyCode);
+    if (keys.length === 1) throw new Error("key observer rejected");
+  });
+  expect(app.input.dispatch({ key: "back", phase: "down" })).toBe(false);
+  app.input.dispatch({ key: "right", phase: "down" });
+  await Promise.resolve();
+  expect(keys).toEqual([4, 22]);
+  expect(warnings.count("C07_REMOTE_OBSERVER")).toBe(1);
+});
+
 it("warns once and delivers nothing when no Roku app is mounted", () => {
   // Runs outside any mounted root: the listener cannot read the remote.
   onKeyDownListener(() => {});

@@ -1,6 +1,10 @@
+import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
+import { createNativeRoot } from "../react-native/createNativeRoot";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { resetDevWarnings } from "../host/degrade";
+import { DeviceEventEmitter } from "../react-native/nativeModules";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 import type { DeviceServices } from "./DeviceServices";
 import * as iap from "./rokuIap";
@@ -133,3 +137,139 @@ it("restores only observed nonexpired test subscriptions, including SKU filterin
   ]);
   await expect(iap.hasActiveSubscriptions(["expired"])).resolves.toBe(false);
 });
+
+it("reports an automatic IAP connection failure and remains available for retry", async () => {
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("store unavailable"))
+    .mockResolvedValue([]);
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    viewport: { width: 640, height: 360 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (text: string) => text.length * 8 }),
+    },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomBytes: (n) => new Uint8Array(n),
+      randomUUID: () => "fixture",
+      testChannelStore: { request },
+    },
+  });
+  let state!: ReturnType<typeof iap.useIAP>;
+  function App() {
+    state = iap.useIAP();
+    return null;
+  }
+  try {
+    root.render(createElement(App));
+    await root.whenCommitted();
+    await vi.waitFor(() => expect(request).toHaveBeenCalledExactlyOnceWith({ op: "catalog" }));
+    expect(state.connected).toBe(false);
+    await vi.waitFor(() =>
+      expect(warn.mock.calls.filter(([code]) => code === "RNR_TEST_STORE_CONNECTION")).toHaveLength(
+        1,
+      ),
+    );
+    await expect(state.reconnect()).resolves.toBe(true);
+    await vi.waitFor(() => expect(state.connected).toBe(true));
+    expect(request).toHaveBeenCalledTimes(2);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("keeps completed purchases and original failures when purchase listeners throw or reject", async () => {
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  mount({
+    request: async ({ sku, op }) => {
+      if (sku === "missing") throw Error("store unavailable");
+      return op === "catalog" ? [product] : [receipt];
+    },
+  });
+  const fail = () => {
+    throw Error("listener threw");
+  };
+  const reject = async () => {
+    throw Error("listener rejected");
+  };
+  const successes = vi.fn();
+  const errors = vi.fn();
+  const updates = vi.fn();
+  const name = "Purchases-CustomerInfoUpdated";
+  const subscriptions = [
+    iap.purchaseUpdatedListener(fail),
+    iap.purchaseUpdatedListener(reject),
+    iap.purchaseUpdatedListener(successes),
+    iap.purchaseErrorListener(fail),
+    iap.purchaseErrorListener(reject),
+    iap.purchaseErrorListener(errors),
+    DeviceEventEmitter.addListener(name, fail),
+    DeviceEventEmitter.addListener(name, reject),
+    DeviceEventEmitter.addListener(name, updates),
+  ];
+  try {
+    await expect(iap.requestPurchase({ request: { roku: { sku: "pro" } } })).resolves.toMatchObject(
+      { transactionId: "fake-001" },
+    );
+    expect(successes).toHaveBeenCalledTimes(1);
+    await expect(iap.requestPurchase({ request: { roku: { sku: "missing" } } })).rejects.toThrow(
+      "store unavailable",
+    );
+    expect(errors).toHaveBeenCalledWith({ code: "purchase-error", message: "store unavailable" });
+    await expect(rc.purchaseProduct("pro")).resolves.toMatchObject({
+      transaction: { transactionIdentifier: "fake-001" },
+    });
+    expect(updates).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.filter((args) => args[0] === "RNR_TEST_STORE_LISTENER")).toHaveLength(1);
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+  }
+});
+
+it.each(["account", "root"] as const)(
+  "keeps pending test-store results owned by the original %s",
+  async (changed) => {
+    let complete!: (rows: (typeof receipt)[]) => void;
+    const order = new Promise<(typeof receipt)[]>((resolve) => {
+      complete = resolve;
+    });
+    const firstStore = vi.fn(async ({ op }: { op: string }) =>
+      op === "purchase" ? order : [receipt],
+    );
+    const nextStore = vi.fn(async () => []);
+    mount({ request: firstStore });
+    const closeOriginal = clear;
+    rc.setupPurchases("test-only", "original");
+    const pending = rc.purchaseProduct("pro");
+    const pendingInfo = rc.getCustomerInfo();
+    const delivered = vi.fn();
+    const subscription = DeviceEventEmitter.addListener("Purchases-CustomerInfoUpdated", delivered);
+    try {
+      if (changed === "root") {
+        closeOriginal?.();
+        mount({ request: nextStore });
+      }
+      rc.setupPurchases("test-only", "replacement");
+      complete([receipt]);
+      await expect(pending).resolves.toMatchObject({
+        customerInfo: { originalAppUserId: "original" },
+        transaction: { transactionIdentifier: receipt.purchaseId },
+      });
+      await expect(pendingInfo).resolves.toMatchObject({ originalAppUserId: "original" });
+      expect(firstStore.mock.calls.map(([request]) => request.op)).toEqual([
+        "purchase",
+        "restore",
+        "restore",
+      ]);
+      expect(nextStore).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
+      await expect(rc.getAppUserID()).resolves.toBe("replacement");
+    } finally {
+      subscription.remove();
+    }
+  },
+);

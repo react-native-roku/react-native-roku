@@ -1,8 +1,73 @@
+import { warnOnce } from "../host/degrade";
+
 /** JS turn scheduling only; these callbacks never acknowledge native presentation. */
 const normalizedDisposers = new WeakSet<Function>();
 const intervals = new Map<number, { timer?: ReturnType<typeof setTimeout> }>();
 let intervalSequence = 0;
+
+function retireFallbackInterval(handle: unknown): boolean {
+  // Keep retired fallback IDs in the same negative range without retaining timer entries.
+  if (
+    typeof handle !== "number" ||
+    !Number.isSafeInteger(handle) ||
+    handle >= 0 ||
+    handle < intervalSequence
+  )
+    return false;
+  const entry = intervals.get(handle);
+  if (entry) {
+    intervals.delete(handle);
+    clearTimeout(entry.timer);
+  }
+  return true;
+}
+
+function installPerformanceClock(): void {
+  let clock = globalThis.performance;
+  if (!clock) globalThis.performance = clock = {} as Performance;
+  if (typeof clock.now !== "function") {
+    const origin = typeof clock.timeOrigin === "number" ? clock.timeOrigin : Date.now();
+    let last = 0;
+    // This is a JavaScript scheduling clock; it cannot observe device presentation.
+    if (typeof clock.timeOrigin !== "number")
+      Object.defineProperty(clock, "timeOrigin", { value: origin, configurable: true });
+    clock.now = () => (last = Math.max(last, Date.now() - origin));
+  }
+  if (typeof clock.mark !== "function")
+    clock.mark = (name, options) => {
+      const startTime = options?.startTime ?? clock.now();
+      if (!Number.isFinite(startTime) || startTime < 0)
+        throw new TypeError("A performance mark requires a finite nonnegative startTime");
+      warnOnce(
+        "performance-mark",
+        "RNR_PERFORMANCE_MARK",
+        "Roku returns a JavaScript timestamp for performance.mark without retaining timeline entries.",
+      );
+      const data = {
+        name: String(name),
+        entryType: "mark",
+        startTime,
+        duration: 0,
+        detail: options?.detail ?? null,
+      };
+      return { ...data, toJSON: () => ({ ...data }) };
+    };
+}
+
+function invokeFallbackTimerCallback(callback: () => void, code: string, name: string): void {
+  const report = () =>
+    warnOnce(code, code, `A scheduled ${name} callback failed; the channel can continue.`);
+  try {
+    const result: unknown = callback();
+    if ((typeof result === "object" && result !== null) || typeof result === "function")
+      void Promise.resolve(result).catch(report);
+  } catch {
+    report();
+  }
+}
+
 export function installNativeAnimationFrames(): void {
+  installPerformanceClock();
   if (typeof Promise.allSettled !== "function")
     Object.defineProperty(Promise, "allSettled", {
       configurable: true,
@@ -22,10 +87,12 @@ export function installNativeAnimationFrames(): void {
       if (typeof callback !== "function") throw new TypeError("A microtask requires a callback");
       void Promise.resolve()
         .then(callback)
-        .catch((error) =>
-          setTimeout(() => {
-            throw error;
-          }, 0),
+        .catch(() =>
+          warnOnce(
+            "microtask-callback",
+            "RNR_MICROTASK_CALLBACK",
+            "A queued microtask failed; the Roku channel can keep running.",
+          ),
         );
     };
   if (typeof globalThis.setInterval !== "function") {
@@ -36,49 +103,59 @@ export function installNativeAnimationFrames(): void {
       ...args: unknown[]
     ) => {
       if (typeof callback !== "function") throw new TypeError("Intervals require a callback");
+      const delay = Math.max(1, Math.min(2_147_483_647, Number(milliseconds) || 0));
       const id = --intervalSequence,
         entry: { timer?: ReturnType<typeof setTimeout> } = {};
-      intervals.set(id, entry);
-      const delay = Math.max(1, Math.min(2_147_483_647, Number(milliseconds) || 0));
+      function arm() {
+        try {
+          entry.timer = setTimeout(tick, delay);
+        } catch (error) {
+          intervals.delete(id);
+          throw error;
+        }
+      }
       const tick = () => {
         if (intervals.get(id) !== entry) return;
+        invokeFallbackTimerCallback(() => callback(...args), "RNR_INTERVAL_CALLBACK", "interval");
+        if (intervals.get(id) !== entry) return;
         try {
-          callback(...args);
-        } finally {
-          if (intervals.get(id) === entry) entry.timer = setTimeout(tick, delay);
+          arm();
+        } catch {
+          warnOnce(
+            "fallback-interval-scheduler",
+            "RNR_INTERVAL_SCHEDULER",
+            "The Roku timer could not schedule another interval turn. The interval has stopped.",
+          );
         }
       };
-      entry.timer = setTimeout(tick, delay);
+      intervals.set(id, entry);
+      arm();
       return id;
     }) as typeof setInterval;
     globalThis.clearInterval = ((handle) => {
-      const entry = intervals.get(handle as number);
-      if (entry) {
-        intervals.delete(handle as number);
-        clearTimeout(entry.timer);
-      } else if (handle != null && typeof nativeClearInterval === "function")
+      if (retireFallbackInterval(handle) || handle == null) return;
+      if (typeof nativeClearInterval === "function")
         (nativeClearInterval as (value: unknown) => void)(handle);
-      else if (handle != null) (clearTimeout as (value: unknown) => void)(handle);
+      else (clearTimeout as (value: unknown) => void)(handle);
     }) as typeof clearInterval;
   }
   // React Native defines these two; apps and libraries call them as bare globals.
   if (typeof globalThis.setImmediate !== "function") {
     globalThis.setImmediate = ((callback: (...args: unknown[]) => void, ...args: unknown[]) => {
       if (typeof callback !== "function") throw new TypeError("setImmediate requires a callback");
-      return setTimeout(callback, 0, ...args);
+      return setTimeout(
+        () =>
+          invokeFallbackTimerCallback(
+            () => callback(...args),
+            "RNR_IMMEDIATE_CALLBACK",
+            "immediate",
+          ),
+        0,
+      );
     }) as unknown as typeof setImmediate;
     globalThis.clearImmediate = ((handle) => {
       if (handle != null) clearTimeout(handle as never);
     }) as typeof clearImmediate;
-  }
-  if (typeof globalThis.performance === "undefined") {
-    const origin = Date.now();
-    let last = 0;
-    // Elapsed JS scheduling clock only, not native frame or device timing.
-    globalThis.performance = {
-      timeOrigin: origin,
-      now: () => (last = Math.max(last, Date.now() - origin)),
-    } as Performance;
   }
   for (const name of ["clearTimeout", "clearInterval"] as const) {
     const native = globalThis[name];
@@ -86,21 +163,55 @@ export function installNativeAnimationFrames(): void {
     // Browser/RN callers routinely clear an optional timer. Bare Hermes and
     // firmware bindings accept a numeric handle and may throw for undefined.
     const dispose = (handle: Parameters<typeof clearTimeout>[0]) => {
-      const interval = intervals.get(handle as number);
-      if (interval) {
-        intervals.delete(handle as number);
-        globalThis.clearTimeout(interval.timer);
-      } else if (handle != null) native(handle);
+      if (!retireFallbackInterval(handle) && handle != null) native(handle);
     };
     normalizedDisposers.add(dispose);
     globalThis[name] = dispose as typeof native;
   }
   if (typeof globalThis.requestAnimationFrame !== "function") {
-    globalThis.requestAnimationFrame = (callback) =>
-      setTimeout(
-        () => callback(typeof performance === "undefined" ? Date.now() : performance.now()),
+    globalThis.requestAnimationFrame = (callback) => {
+      if (typeof callback !== "function")
+        throw new TypeError("An animation frame requires a callback");
+      return setTimeout(
+        () =>
+          invokeFallbackTimerCallback(
+            () => callback(typeof performance === "undefined" ? Date.now() : performance.now()),
+            "RNR_FRAME_CALLBACK",
+            "animation frame",
+          ),
         16,
       ) as unknown as number;
+    };
     globalThis.cancelAnimationFrame = (handle) => clearTimeout(handle);
+  }
+  if (typeof globalThis.requestIdleCallback !== "function") {
+    globalThis.requestIdleCallback = (callback, options) => {
+      if (typeof callback !== "function")
+        throw new TypeError("An idle callback requires a function");
+      warnOnce(
+        "idle-callback",
+        "RNR_IDLE_CALLBACK",
+        "Roku runs idle callbacks on a timer with a short JavaScript budget.",
+      );
+      const requestedAt = performance.now();
+      const timeout = options?.timeout;
+      return setTimeout(() => {
+        const startedAt = performance.now();
+        const didTimeout = timeout !== undefined && startedAt - requestedAt >= timeout;
+        invokeFallbackTimerCallback(
+          () =>
+            callback({
+              didTimeout,
+              timeRemaining: () =>
+                didTimeout ? 0 : Math.max(0, 4 - (performance.now() - startedAt)),
+            }),
+          "RNR_IDLE_CALLBACK_FAILURE",
+          "idle",
+        );
+      }, 0) as unknown as number;
+    };
+    globalThis.cancelIdleCallback = (handle) => {
+      if (handle != null) clearTimeout(handle);
+    };
   }
 }

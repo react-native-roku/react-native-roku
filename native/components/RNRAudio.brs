@@ -108,9 +108,17 @@ end sub
 sub onSeekBufferStatus()
     if m.seekMode <> "hold" or not m.pauseAtBufferReady or m.top.state <> "buffering" then return
     status = m.top.bufferingStatus
-    if status <> invalid and status.percentage <> invalid and status.percentage >= 100
-        reassertSeekPause()
+    if status = invalid then return
+    percentage = status.percentage
+    if percentage = invalid then return
+    if GetInterface(percentage, "ifInt") = invalid and GetInterface(percentage, "ifLongInt") = invalid and GetInterface(percentage, "ifFloat") = invalid and GetInterface(percentage, "ifDouble") = invalid
+        if m.warnedBufferPercentage <> true
+            m.warnedBufferPercentage = true
+            print "react-native-roku: audio buffering percentage is not numeric"
+        end if
+        return
     end if
+    if percentage >= 100 then reassertSeekPause()
 end sub
 
 sub reassertSeekPause()

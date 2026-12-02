@@ -543,10 +543,20 @@
     }
   },
   "nativeLibrarySupport": {
+    "@amplitude/analytics-react-native": {
+      "source": "src/services/amplitudeNative.ts",
+      "supported": "Amplitude's JavaScript client gets observed Roku device and network metadata.",
+      "limitations": "There are no mobile native session remnants, advertising identifiers or native autocapture."
+    },
     "@sentry/react-native": {
       "source": "src/services/sentryCrash.ts",
       "supported": "The SDK sends JavaScript events through its fetch transport.",
       "limitations": "Native crash capture is unavailable. nativeCrash emits a development warning."
+    },
+    "@segment/analytics-react-native": {
+      "source": "src/services/segmentNative.ts",
+      "supported": "The JavaScript analytics client receives channel, device, network and viewport facts on Roku.",
+      "limitations": "The library uses its JavaScript storage and delivery. Native Segment plugins and native Sovran store actions are unavailable."
     },
     "expo-audio": {
       "source": "src/services/expoAudioPlayer.ts",
@@ -1538,7 +1548,15 @@
           "status": "partial"
         },
         "NativeModules": {
-          "members": ["RNPurchases", "RokuCapabilities", "TrackPlayerModule"],
+          "members": [
+            "AmplitudeReactNative",
+            "AmplitudeReactNativeConnectivity",
+            "AnalyticsReactNative",
+            "RNPurchases",
+            "RokuCapabilities",
+            "Sovran",
+            "TrackPlayerModule"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"

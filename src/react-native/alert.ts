@@ -43,6 +43,7 @@ export const Alert = Object.freeze({
     degraded(
       "C03_ALERT",
       "Roku does not present an iOS text-entry alert; use TextInput to collect a response.",
+      "C03_ALERT:prompt",
     );
   },
 });

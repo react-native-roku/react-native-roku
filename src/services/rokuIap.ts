@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { warnOnce } from "../host/degrade";
 import {
+  notifyTestPurchaseListener,
   receiptRows,
   storeProduct,
   testStore,
@@ -109,14 +111,14 @@ export async function requestPurchase({ request }: Order) {
     if (!sku) throw Error("Choose one Roku test SKU in request.roku.sku");
     const row = receiptRows(await testStore("purchase", sku)).find((r) => r.code === sku)!;
     const result = purchase(row);
-    for (const listener of purchases) listener(result);
+    for (const listener of purchases) notifyTestPurchaseListener(() => listener(result));
     return result;
   } catch (error) {
     const failure = {
       code: "purchase-error",
       message: error instanceof Error ? error.message : String(error),
     };
-    for (const listener of errors) listener(failure);
+    for (const listener of errors) notifyTestPurchaseListener(() => listener(failure));
     throw Object.assign(new Error(failure.message), failure);
   }
 }
@@ -149,7 +151,13 @@ export function useIAP(options: Options = {}) {
         if (live) setConnected(true);
       },
       (e) => {
-        if (live) callbacks.current.onError?.(e);
+        if (!live) return;
+        warnOnce(
+          "channel-store.connection",
+          "RNR_TEST_STORE_CONNECTION",
+          "The automatic Roku test store connection failed. The store stays disconnected and can be retried.",
+        );
+        notifyTestPurchaseListener(() => callbacks.current.onError?.(e));
       },
     );
     return () => {

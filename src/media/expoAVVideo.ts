@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import {
   createElement,
   forwardRef,
@@ -10,6 +11,7 @@ import {
 import { View } from "../react-native/primitives";
 import { findNodeHandle, type NativeViewHandle } from "../react-native/nativeViewHandle";
 import type { NativeStyle } from "../react-native/styleSheet";
+import { notifyMediaObserver } from "./mediaObserver";
 import { Video, type ReactVideoSource, type VideoRef, type OnLoadData } from "./reactNativeVideo";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
@@ -101,6 +103,8 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
   const outer = useRef<NativeViewHandle>(null),
     video = useRef<VideoRef>(null);
   const generation = useRef(0);
+  // This position is part of the decoder's content identity. Later positions are seek commands.
+  const startPosition = useRef(props.status?.positionMillis);
   const dimensions = useRef<OnLoadData["naturalSize"]>({
     width: 0,
     height: 0,
@@ -152,6 +156,7 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
   };
   if (signature !== previous.current) {
     previous.current = signature;
+    startPosition.current = props.status?.positionMillis;
     generation.current++;
     interrupt();
     reset();
@@ -174,6 +179,7 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
       reset();
       generation.current++;
       if (!next?.uri) return Promise.reject(new Error("Expo video load needs a source URI"));
+      startPosition.current = settings.positionMillis ?? props.status?.positionMillis;
       setOverride({ source: next, intent: settings });
       setCommands({});
       return new Promise<Status>((resolve, reject) => {
@@ -223,8 +229,23 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
     };
   }, []);
   useEffect(() => {
-    if (props.status?.positionMillis !== undefined)
+    if (props.status?.positionMillis === undefined) return;
+    try {
       video.current?.seek(props.status.positionMillis / 1000);
+    } catch (error) {
+      if (error instanceof RokuHostError && error.code === "C30_VIDEO_SEEK") throw error;
+      if (props.onError) {
+        notifyMediaObserver(props.onError, {
+          nativeEvent: { error: error instanceof Error ? error.message : String(error) },
+        });
+      } else {
+        warnOnce(
+          "video-control",
+          "C30_VIDEO_CONTROL",
+          "Roku could not apply a video control. Playback may continue in its previous state.",
+        );
+      }
+    }
   }, [props.status?.positionMillis]);
   const notify = () => props.onStatusUpdate?.({ nativeEvent: status() });
   return createElement(
@@ -237,7 +258,7 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
         source: {
           ...source,
           type: source.overrideFileExtensionAndroid ?? source.type,
-          startPosition: override?.intent.positionMillis ?? props.status?.positionMillis,
+          startPosition: startPosition.current,
         },
         style: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
         paused: !intent.shouldPlay,
@@ -250,7 +271,7 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
         resizeMode: props.resizeMode,
         onLoadStart: () => {
           reset();
-          props.onLoadStart?.();
+          return props.onLoadStart?.();
         },
         onLoad: (e) => {
           if (generation.current !== revision) return;
@@ -261,19 +282,19 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
           const loaded = status();
           wait.current?.resolve(loaded);
           wait.current = undefined;
-          props.onLoad?.({ nativeEvent: loaded });
+          return props.onLoad?.({ nativeEvent: loaded });
         },
         onBuffer: (e) => {
           sample.current.buffering = e.isBuffering;
-          notify();
+          return notify();
         },
         onPlaybackStateChanged: (e) => {
           sample.current.playing = e.isPlaying;
-          notify();
+          return notify();
         },
         onProgress: (e) => {
           sample.current.position = Math.round(e.currentTime * 1000);
-          notify();
+          return notify();
         },
         onReadyForDisplay: () =>
           props.onReadyForDisplay?.({
@@ -281,14 +302,14 @@ export const ExpoAVVideo = forwardRef<NativeViewHandle, Props>((props, ref) => {
           }),
         onEnd: () => {
           sample.current.playing = false;
-          props.onStatusUpdate?.({ nativeEvent: status(true) });
+          return props.onStatusUpdate?.({ nativeEvent: status(true) });
         },
         onError: (e) => {
           if (generation.current !== revision) return;
           reset();
           wait.current?.reject(new Error(e.error.errorString));
           wait.current = undefined;
-          props.onError?.({ nativeEvent: { error: e.error.errorString } });
+          return props.onError?.({ nativeEvent: { error: e.error.errorString } });
         },
       }),
   );

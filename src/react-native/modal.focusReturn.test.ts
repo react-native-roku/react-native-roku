@@ -1,5 +1,7 @@
 import { createElement, createRef, Fragment, useState, type ReactElement } from "react";
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
+import type { NativeFocusHandlers } from "./focusEvents";
 import { createNativeRoot } from "./createNativeRoot";
 import { Modal } from "./modal";
 import { Pressable } from "./primitives";
@@ -7,6 +9,7 @@ import { NativeInput } from "./NativeInput";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
+const warnings = developmentWarnings();
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
@@ -18,7 +21,11 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
   }
 };
 
-async function scenario(options: { onDismissFocus?: boolean; moveOutside?: boolean }) {
+async function scenario(options: {
+  onDismissFocus?: boolean;
+  moveOutside?: boolean;
+  onFocusCapture?: NativeFocusHandlers["onFocusCapture"];
+}) {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput();
   const root = createNativeRoot(scene, { input, text, viewport: { width: 800, height: 600 } });
@@ -41,6 +48,7 @@ async function scenario(options: { onDismissFocus?: boolean; moveOutside?: boole
         {
           visible,
           transparent: true,
+          onFocusCapture: options.onFocusCapture,
           onDismiss: options.onDismissFocus ? () => elsewhere.current?.requestTVFocus() : undefined,
         },
         createElement(Pressable, {
@@ -87,6 +95,20 @@ async function scenario(options: { onDismissFocus?: boolean; moveOutside?: boole
 
 it("returns focus to the control that opened a modal when it closes", async () => {
   expect(await scenario({})).toEqual({ opener: 1, elsewhere: 0 });
+});
+
+it("restores the opener after a modal focus-capture rejection", async () => {
+  const targets: string[] = [];
+  expect(
+    await scenario({
+      onFocusCapture: async (event) => {
+        targets.push(event.target.nativeID);
+        throw new Error("modal focus observer unavailable");
+      },
+    }),
+  ).toEqual({ opener: 1, elsewhere: 0 });
+  expect(targets).toEqual(["inside"]);
+  expect(warnings.count("C07_FOCUS_CALLBACK")).toBe(1);
 });
 
 it("leaves focus that onDismiss moved itself", async () => {

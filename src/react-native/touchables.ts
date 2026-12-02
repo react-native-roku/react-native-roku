@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { NativeFocusEvent } from "./focusEvents";
+import { observeNativeFocusCallback, type NativeFocusEvent } from "./focusEvents";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { Pressable, View, type NativePressableProps, type PressableState } from "./primitives";
 import type { NativeStyle } from "./styleSheet";
@@ -94,16 +94,16 @@ export function TouchableHighlight(props: TouchableHighlightProps) {
   const showFocus = (event: NativeFocusEvent) => {
     if (hasPressHandler) {
       setUnderlay(true);
-      onShowUnderlay?.();
+      if (onShowUnderlay) observeNativeFocusCallback(onShowUnderlay);
     }
-    onFocus?.(event);
+    return onFocus?.(event);
   };
   const hideFocus = (event: NativeFocusEvent) => {
     if (hasPressHandler) {
       setUnderlay(false);
-      onHideUnderlay?.();
+      if (onHideUnderlay) observeNativeFocusCallback(onHideUnderlay);
     }
-    onBlur?.(event);
+    return onBlur?.(event);
   };
   return createElement(
     Pressable,

@@ -7,6 +7,9 @@ import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext"
 import { NativeInput } from "./NativeInput";
 import { InteractionManager } from "./interactionManager";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { developmentWarnings } from "../host/degrade.fixture";
+
+const warnings = developmentWarnings();
 
 type Item = { id: string; width: number };
 const settle = async (root: ReturnType<typeof createNativeRoot>) => {
@@ -192,6 +195,59 @@ it("measures variable-width tails, reports unknown index geometry and retires ol
     await settle(f.root);
     expect(f.rect("horizontal-0")?.x).toBe(0);
     expect(f.rect("horizontal-1000")).toBeUndefined();
+  } finally {
+    f.dispose();
+  }
+});
+
+it("guards imperative scroll observers and keeps later index and scroll observations live", async () => {
+  const f = fixture(1001);
+  const failure = new Error("list observer failed");
+  const onScrollToIndexFailed = vi
+    .fn()
+    .mockImplementationOnce(() => {
+      throw failure;
+    })
+    .mockRejectedValueOnce(failure);
+  const onScrollBeginDrag = vi.fn().mockRejectedValueOnce(failure);
+  const onScrollEndDrag = vi.fn();
+  const onMomentumScrollBegin = vi.fn().mockImplementationOnce(() => {
+    throw failure;
+  });
+  const onMomentumScrollEnd = vi.fn();
+  const event = {
+    nativeEvent: {
+      contentOffset: { x: 0, y: 0 },
+      contentSize: { width: 4000, height: 20 },
+      layoutMeasurement: { width: 100, height: 40 },
+    },
+  };
+  const offsets: number[] = [];
+  try {
+    await f.render({
+      onScrollToIndexFailed,
+      onScrollBeginDrag,
+      onScrollEndDrag,
+      onMomentumScrollBegin,
+      onMomentumScrollEnd,
+      onScroll(observed) {
+        if (observed === event) return Promise.reject(failure);
+        offsets.push(observed.nativeEvent.contentOffset.x);
+      },
+    });
+    for (const index of [500, 501, 502]) f.ref.current!.scrollToIndex({ index, animated: false });
+    expect(onScrollToIndexFailed.mock.calls.map(([value]) => value.index)).toEqual([500, 501, 502]);
+    f.ref.current!.unstable_onScroll(event);
+    f.ref.current!.unstable_onScrollBeginDrag(event);
+    f.ref.current!.unstable_onScrollEndDrag(event);
+    f.ref.current!.unstable_onMomentumScrollBegin(event);
+    f.ref.current!.unstable_onMomentumScrollEnd(event);
+    expect(onScrollEndDrag).toHaveBeenCalledExactlyOnceWith(event);
+    expect(onMomentumScrollEnd).toHaveBeenCalledExactlyOnceWith(event);
+    f.ref.current!.scrollToOffset({ offset: 30, animated: false });
+    await settle(f.root);
+    expect(offsets.at(-1)).toBe(30);
+    expect(warnings.count("C05_SCROLL_CALLBACK")).toBe(1);
   } finally {
     f.dispose();
   }

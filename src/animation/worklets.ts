@@ -1,3 +1,5 @@
+import { warnOnce } from "../host/degrade";
+
 /**
  * `react-native-worklets` on Roku. SceneGraph and React share one JavaScript
  * runtime, so there is no UI thread to move work to. Work that the library
@@ -8,9 +10,17 @@
  */
 type Work<TArgs extends unknown[], TResult> = (...args: TArgs) => TResult;
 
+function warnTaskFailure() {
+  warnOnce(
+    "worklet-scheduled-task",
+    "C32_WORKLET_TASK",
+    "A scheduled worklet failed. Later work still runs.",
+  );
+}
+
 /** Run `task` after the current JavaScript turn, in scheduling order. */
-function later(task: () => void): void {
-  void Promise.resolve().then(task);
+function later(task: () => unknown): void {
+  void Promise.resolve().then(task).catch(warnTaskFailure);
 }
 
 /** The kinds of JavaScript runtime the library names; Roku has only the first. */
@@ -50,7 +60,11 @@ export function scheduleOnRN<TArgs extends unknown[]>(
   work: (...args: TArgs) => unknown,
   ...args: TArgs
 ): void {
-  work(...args);
+  try {
+    void Promise.resolve(work(...args)).catch(warnTaskFailure);
+  } catch {
+    warnTaskFailure();
+  }
 }
 export function runOnJS<TArgs extends unknown[], TResult>(
   work: Work<TArgs, TResult>,
@@ -62,7 +76,7 @@ export function scheduleOnUI<TArgs extends unknown[]>(
   work: (...args: TArgs) => unknown,
   ...args: TArgs
 ): void {
-  later(() => void work(...args));
+  later(() => work(...args));
 }
 export function runOnUI<TArgs extends unknown[]>(
   work: (...args: TArgs) => unknown,

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { degraded } from "../host/degrade";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { degraded, warnOnce } from "../host/degrade";
 import { nativeDeviceServices } from "../react-native/environment";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { DeviceStorageSync } from "./DeviceServices";
@@ -52,7 +52,7 @@ const defaultId = "mmkv.default";
 class Store {
   readonly values = new Map<string, string>();
   readonly listeners = new Set<(key: string) => void>();
-  failure: unknown;
+  private failure?: { reason: unknown };
   constructor(
     readonly storage: DeviceStorageSync,
     readonly prefix: string,
@@ -64,18 +64,31 @@ class Store {
       }
   }
   put(key: string, value: string | null): void {
-    if (this.failure !== undefined)
+    if (this.failure)
       throw new RokuHostError(
         "C21_MMKV_PERSIST",
-        `An earlier write to MMKV could not be made persistent (${String(this.failure)}); data written since may be lost on restart`,
+        `An earlier write to MMKV could not be made persistent (${String(this.failure.reason)}); data written since may be lost on restart`,
       );
     this.storage.write(section, this.prefix + key, value).catch((error) => {
-      this.failure = error;
+      if (this.failure) return;
+      this.failure = { reason: error };
       console.error("C21_MMKV_PERSIST", "MMKV could not persist a write:", error);
     });
     if (value === null) this.values.delete(key);
     else this.values.set(key, value);
-    for (const listener of [...this.listeners]) listener(key);
+    const warn = () =>
+      warnOnce(
+        "mmkv-value-listener",
+        "C21_MMKV_LISTENER",
+        "An MMKV listener failed after the write was accepted. Other listeners still receive the change.",
+      );
+    for (const listener of [...this.listeners]) {
+      try {
+        void Promise.resolve(listener(key)).catch(warn);
+      } catch {
+        warn();
+      }
+    }
   }
 }
 const stores = new Map<string, Store>();
@@ -110,6 +123,23 @@ const encode = (value: Value): string =>
 const fail = (value: unknown): never => {
   throw new Error(`MMKV: Type ${typeof value} is not supported!`);
 };
+
+const encodedBuffer = Symbol("MMKV buffer encoding");
+
+function decodeStoredBuffer(value: string | undefined): ArrayBuffer | undefined {
+  if (value === undefined) return undefined;
+  try {
+    const bytes = decodeBase64(value.slice(1));
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  } catch {
+    warnOnce(
+      "mmkv-invalid-buffer",
+      "C21_MMKV_BUFFER",
+      "An MMKV buffer has invalid bytes. The read returns undefined and preserves the stored value.",
+    );
+    return undefined;
+  }
+}
 
 export class MMKV {
   readonly id: string;
@@ -169,10 +199,11 @@ export class MMKV {
     return value?.[0] === "n" ? Number(value.slice(1)) : undefined;
   }
   getBuffer(key: string): ArrayBuffer | undefined {
+    return decodeStoredBuffer(this[encodedBuffer](key));
+  }
+  [encodedBuffer](key: string): string | undefined {
     const value = this.#data.values.get(key);
-    if (value?.[0] !== "a") return undefined;
-    const bytes = decodeBase64(value.slice(1));
-    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    return value?.[0] === "a" ? value : undefined;
   }
   contains(key: string): boolean {
     return this.#data.values.has(key);
@@ -261,12 +292,16 @@ export function useMMKV(configuration?: Configuration): MMKV {
   return instance.current;
 }
 
-function createHook<T>(read: (instance: MMKV, key: string) => T) {
+function createHook<T>(
+  read: (instance: MMKV, key: string) => T,
+  snapshot: (instance: MMKV, key: string) => () => T = (instance, key) => () => read(instance, key),
+) {
   return (
     key: string,
     instance?: MMKV,
   ): [value: T, setValue: (value: T | ((current: T) => T) | undefined) => void] => {
     const mmkv = instance ?? getDefaultMMKVInstance();
+    const getSnapshot = useMemo(() => snapshot(mmkv, key), [key, mmkv]);
     const value = useSyncExternalStore(
       useCallback(
         (onChange) => {
@@ -277,8 +312,8 @@ function createHook<T>(read: (instance: MMKV, key: string) => T) {
         },
         [key, mmkv],
       ),
-      useCallback(() => read(mmkv, key), [key, mmkv]),
-      useCallback(() => read(mmkv, key), [key, mmkv]),
+      getSnapshot,
+      getSnapshot,
     );
     const set = useCallback(
       (next: T | ((current: T) => T) | undefined) => {
@@ -301,7 +336,35 @@ function createHook<T>(read: (instance: MMKV, key: string) => T) {
 export const useMMKVString = createHook((instance, key) => instance.getString(key));
 export const useMMKVNumber = createHook((instance, key) => instance.getNumber(key));
 export const useMMKVBoolean = createHook((instance, key) => instance.getBoolean(key));
-export const useMMKVBuffer = createHook((instance, key) => instance.getBuffer(key));
+export const useMMKVBuffer = createHook(
+  (instance, key) => instance.getBuffer(key),
+  (instance, key) => {
+    let previous: string | undefined;
+    let value: ArrayBuffer | undefined;
+    return () => {
+      const encoded = instance[encodedBuffer](key);
+      if (encoded !== previous) {
+        previous = encoded;
+        value = decodeStoredBuffer(encoded);
+      }
+      return value;
+    };
+  },
+);
+
+function decodeStoredObject<T>(json: string | undefined): T | undefined {
+  if (json === undefined) return undefined;
+  try {
+    return JSON.parse(json) as T;
+  } catch {
+    warnOnce(
+      "mmkv-invalid-json",
+      "C21_MMKV_JSON",
+      "An MMKV value is not valid JSON. The object hook returns undefined and preserves the stored bytes.",
+    );
+    return undefined;
+  }
+}
 
 /** An object kept as JSON under `key`. */
 export function useMMKVObject<T>(
@@ -315,13 +378,13 @@ export function useMMKVObject<T>(
   // The parsed object is stable while the stored text is.
   const parsed = useRef<{ json: string | undefined; value: T | undefined } | undefined>(undefined);
   if (!parsed.current || parsed.current.json !== json)
-    parsed.current = { json, value: json == null ? undefined : (JSON.parse(json) as T) };
+    parsed.current = { json, value: decodeStoredObject<T>(json) };
   const setValue = useCallback(
     (next: T | undefined | ((previous: T | undefined) => T | undefined)) => {
       if (typeof next === "function")
         setJson((current) => {
           const result = (next as (previous: T | undefined) => T | undefined)(
-            current == null ? undefined : (JSON.parse(current as string) as T),
+            decodeStoredObject<T>(current),
           );
           return result != null ? JSON.stringify(result) : undefined;
         });

@@ -4,24 +4,18 @@ end sub
 
 sub runDeviceFacts()
     m.device = CreateObject("roDeviceInfo")
+    if m.device = invalid then return
     m.routeEpoch = 0
     port = CreateObject("roMessagePort")
-    m.device.setMessagePort(port)
-    m.device.enableCodecCapChangedEvent(true)
-    m.device.enableAudioGuideChangedEvent(true)
-    m.device.enableAppFocusEvent(true)
-    m.device.enableLowGeneralMemoryEvent(true)
-    m.device.enableLinkStatusEvent(true)
-    ' Older firmware may not have this event; link changes still publish.
-    m.internetEvents = false
-    try
-        m.device.enableInternetStatusEvent(true)
-        m.internetEvents = true
-    catch failure
-        print "react-native-roku: no internet status events: "; failure.message
-    end try
-    m.top.observeField("command", port)
-    m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": m.device.isAudioGuideEnabled() } })
+    if port = invalid then return
+    if not m.top.observeField("command", port) then return
+    enabledEvents = []
+    if attachDeviceEventPort(port)
+        for each eventName in ["codec", "audioGuide", "focus", "memory", "link", "internet"]
+            if configureDeviceEvent(eventName, true) then enabledEvents.push(eventName)
+        end for
+    end if
+    publishInitialScreenReader()
     command = m.top.command
     running = true
     networkPending = true
@@ -47,12 +41,50 @@ sub runDeviceFacts()
             end if
         end if
     end while
-    m.device.enableCodecCapChangedEvent(false)
-    m.device.enableAudioGuideChangedEvent(false)
-    m.device.enableAppFocusEvent(false)
-    m.device.enableLowGeneralMemoryEvent(false)
-    m.device.enableLinkStatusEvent(false)
-    if m.internetEvents then m.device.enableInternetStatusEvent(false)
+    for each eventName in enabledEvents
+        configureDeviceEvent(eventName, false)
+    end for
+end sub
+
+function attachDeviceEventPort(port as object) as boolean
+    try
+        m.device.setMessagePort(port)
+        return true
+    catch failure
+        print "react-native-roku: device events are unavailable"
+        return false
+    end try
+end function
+
+function configureDeviceEvent(eventName as string, enabled as boolean) as boolean
+    accepted = true
+    try
+        if eventName = "codec"
+            m.device.enableCodecCapChangedEvent(enabled)
+        else if eventName = "audioGuide"
+            m.device.enableAudioGuideChangedEvent(enabled)
+        else if eventName = "focus"
+            m.device.enableAppFocusEvent(enabled)
+        else if eventName = "memory"
+            m.device.enableLowGeneralMemoryEvent(enabled)
+        else if eventName = "link"
+            accepted = m.device.enableLinkStatusEvent(enabled)
+        else if eventName = "internet"
+            accepted = m.device.enableInternetStatusEvent(enabled)
+        end if
+    catch failure
+        accepted = false
+    end try
+    if enabled and not accepted then print "react-native-roku: device event unavailable: "; eventName
+    return accepted
+end function
+
+sub publishInitialScreenReader()
+    try
+        m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": m.device.isAudioGuideEnabled() } })
+    catch failure
+        print "react-native-roku: initial audio guide state unavailable"
+    end try
 end sub
 
 ' Answers one request, always with a reply, so a bad request fails on its own
@@ -62,6 +94,11 @@ function handleCommand(command as string) as boolean
     reply = invalid
     running = true
     try
+        ' Allow the JS side's 16,384 UTF-16 units as UTF-8 plus the final id.
+        if command.Len() > 65536
+            m.top.reply = FormatJson({ id: id, error: "Device facts request exceeds the bridge limit" })
+            return true
+        end if
         request = ParseJson(command)
         if type(request) <> "roAssociativeArray"
             reply = { error: "Malformed device facts request" }
@@ -84,7 +121,10 @@ end function
 ' The JS side writes id as the last key, so it can be read even from a request
 ' that does not parse.
 function requestId(command as string) as dynamic
-    match = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "").match(Right(command, 32))
+    pattern = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "")
+    if pattern = invalid then return invalid
+    match = pattern.match(Right(command, 32))
+    if type(match) <> "roArray" then return invalid
     if match.count() = 2 then return ParseJson(match[1])
     return invalid
 end function
@@ -92,34 +132,89 @@ end function
 ' BrightScript lowercases unquoted keys in a literal. Quote the camelCase keys
 ' that the JS side reads.
 sub publishDeviceEvent(info as dynamic)
-    if type(info) <> "roAssociativeArray" then return
-    if info.audioCodecCapabilityChanged = true or info.videoCodecCapabilityChanged = true
+    if type(info) <> "roAssociativeArray"
+        warnInvalidDeviceEvent()
+        return
+    end if
+    audioChanged = eventBoolean(info, "audioCodecCapabilityChanged")
+    videoChanged = eventBoolean(info, "videoCodecCapabilityChanged")
+    if audioChanged = true or videoChanged = true
         m.routeEpoch = m.routeEpoch + 1
         m.top.event = FormatJson({ type: "capabilities", "routeEpoch": m.routeEpoch })
     end if
-    if info.doesExist("audioGuideEnabled")
-        m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": info.audioGuideEnabled } })
+    screenReader = eventBoolean(info, "audioGuideEnabled")
+    if screenReader <> invalid
+        m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": screenReader } })
     end if
-    if info.doesExist("appFocused")
+    focused = eventBoolean(info, "appFocused")
+    if focused <> invalid
         appState = "inactive"
-        if info.appFocused = true then appState = "active"
-        m.top.event = FormatJson({ type: "system", snapshot: { "appState": appState } })
+        if focused = true then appState = "active"
+        m.top.event = FormatJson({ type: "system", snapshot: { "appState": appState, "appFocused": focused } })
     end if
     if info.doesExist("generalMemoryLevel")
-        m.top.event = FormatJson({ type: "memory", level: info.generalMemoryLevel })
+        memoryLevel = info.generalMemoryLevel
+        if isString(memoryLevel) or GetInterface(memoryLevel, "ifInt") <> invalid or GetInterface(memoryLevel, "ifLongInt") <> invalid
+            m.top.event = FormatJson({ type: "memory", level: memoryLevel })
+        else
+            warnInvalidDeviceEvent()
+        end if
     end if
     if info.doesExist("linkStatus") or info.doesExist("internetStatus") then publishNetwork()
+end sub
+
+function eventBoolean(info as object, name as string) as dynamic
+    if not info.doesExist(name) then return invalid
+    value = info[name]
+    if GetInterface(value, "ifBoolean") <> invalid then return value
+    warnInvalidDeviceEvent()
+    return invalid
+end function
+
+sub warnInvalidDeviceEvent()
+    if m.warnedMalformedEvent = true then return
+    m.warnedMalformedEvent = true
+    print "react-native-roku: ignored a malformed device event field"
 end sub
 
 ' Whether the device has a network link, which kind, and whether Roku last
 ' found the internet reachable. No addresses or network names cross.
 sub publishNetwork()
-    network = { connected: m.device.getLinkStatus() = true, "connectionType": m.device.getConnectionType() }
     try
-        network.internet = m.device.getInternetStatus() = true
+        linked = m.device.getLinkStatus()
     catch failure
-        print "react-native-roku: no internet check: "; failure.message
+        linked = invalid
     end try
+    if GetInterface(linked, "ifBoolean") = invalid
+        if m.warnedNetwork <> true
+            m.warnedNetwork = true
+            print "react-native-roku: network link facts are unavailable"
+        end if
+        return
+    end if
+    network = { connected: linked }
+    try
+        connection = m.device.getConnectionType()
+    catch failure
+        connection = invalid
+    end try
+    if isString(connection)
+        network["connectionType"] = connection
+    else if m.warnedConnection <> true
+        m.warnedConnection = true
+        print "react-native-roku: network connection type is unavailable"
+    end if
+    try
+        internet = m.device.getInternetStatus()
+    catch failure
+        internet = invalid
+    end try
+    if GetInterface(internet, "ifBoolean") <> invalid
+        network.internet = internet
+    else if m.warnedInternet <> true
+        m.warnedInternet = true
+        print "react-native-roku: internet reachability facts are unavailable"
+    end if
     m.top.event = FormatJson({ type: "system", snapshot: { network: network } })
 end sub
 
@@ -141,6 +236,7 @@ function probeDeviceFacts(request as object) as object
         audio[query.id] = m.device.canDecodeAudio(query.format)
     end for
     display = m.device.getDisplayProperties()
+    if type(display) <> "roAssociativeArray" then display = {}
     hdcp22 = false
     hdmi = CreateObject("roHdmiStatus")
     if hdmi <> invalid then hdcp22 = hdmi.isHdcpActive("2.2")

@@ -10,7 +10,7 @@ import {
 import { View } from "../react-native/primitives";
 import type { NativeStyle } from "../react-native/styleSheet";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { EventEmitter } from "../services/expoCore";
+import { EventEmitter, notifyExpoHostEvent } from "../services/expoModuleClasses";
 import {
   SceneGraphVideo,
   videoHeaderError,
@@ -19,6 +19,7 @@ import {
 } from "./SceneGraphVideo";
 import { degraded } from "../host/degrade";
 import { videoFormat, warnOnce } from "./reactNativeVideoSupport";
+import { notifyMediaObserver } from "./mediaObserver";
 import type { VideoObservation } from "./videoSession";
 
 /**
@@ -196,7 +197,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
     const oldMuted = state.muted;
     state.muted = muted;
     state.view?.update();
-    this.emit("mutedChange", { muted, oldMuted });
+    notifyExpoHostEvent(this, "mutedChange", { muted, oldMuted });
   }
   /** 0 mutes; Roku has no volume for one video, so other values play at full level. */
   get volume(): number {
@@ -213,7 +214,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
     const oldVolume = state.volume;
     state.volume = volume;
     state.view?.update();
-    this.emit("volumeChange", { volume, oldVolume });
+    notifyExpoHostEvent(this, "volumeChange", { volume, oldVolume });
   }
   get loop(): boolean {
     return stateOf(this).loop;
@@ -251,7 +252,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
     setPlaying(this, false);
     setStatus(this, "idle");
     state.view?.update();
-    this.emit("sourceChange", { source, oldSource });
+    notifyExpoHostEvent(this, "sourceChange", { source, oldSource });
   }
   replaceAsync(source: VideoSource): Promise<void> {
     this.replace(source);
@@ -281,13 +282,13 @@ function setStatus(player: VideoPlayer, status: VideoPlayerStatus, error?: Playe
   if (state.status === status && !error) return;
   state.status = status;
   state.error = error;
-  player.emit("statusChange", error ? { status, error } : { status });
+  notifyExpoHostEvent(player, "statusChange", error ? { status, error } : { status });
 }
 function setPlaying(player: VideoPlayer, playing: boolean) {
   const state = stateOf(player);
   if (state.playing === playing) return;
   state.playing = playing;
-  player.emit("playingChange", { isPlaying: playing, oldIsPlaying: !playing });
+  notifyExpoHostEvent(player, "playingChange", { isPlaying: playing, oldIsPlaying: !playing });
 }
 function observe(player: VideoPlayer, event: VideoObservation) {
   const state = stateOf(player),
@@ -304,13 +305,16 @@ function observe(player: VideoPlayer, event: VideoObservation) {
         }
       }
       setPlaying(player, snapshot.state === "playing");
-      if (snapshot.state === "finished") player.emit("playToEnd");
+      if (snapshot.state === "finished") notifyExpoHostEvent(player, "playToEnd");
       break;
     case "duration":
       state.duration = snapshot.duration ?? 0;
       if (!state.loaded && state.duration > 0) {
         state.loaded = true;
-        player.emit("sourceLoad", { videoSource: state.source, duration: state.duration });
+        notifyExpoHostEvent(player, "sourceLoad", {
+          videoSource: state.source,
+          duration: state.duration,
+        });
       }
       break;
     case "progress":
@@ -322,7 +326,7 @@ function observe(player: VideoPlayer, event: VideoObservation) {
           Math.abs(state.time - state.lastTimeUpdate) >= player.timeUpdateEventInterval)
       ) {
         state.lastTimeUpdate = state.time;
-        player.emit("timeUpdate", {
+        notifyExpoHostEvent(player, "timeUpdate", {
           currentTime: state.time,
           currentLiveTimestamp: null,
           currentOffsetFromLive: null,
@@ -355,7 +359,7 @@ export function useVideoPlayer(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const player = useMemo(() => {
     const created = new VideoPlayer(source);
-    latestSetup.current?.(created);
+    notifyMediaObserver(latestSetup.current, created);
     return created;
   }, [key]);
   // StrictMode runs the effect twice: release only if it does not come back.
@@ -464,7 +468,7 @@ export const VideoView = forwardRef<VideoViewRef, VideoViewProps>((props, ref) =
           repeat: state.loop,
           onObservation: (event: VideoObservation) => {
             observe(player, event);
-            if (event.kind === "frame") latest.current.onFirstFrameRender?.();
+            if (event.kind === "frame") notifyMediaObserver(latest.current.onFirstFrameRender);
           },
           onError: (error: Error) => setStatus(player, "error", { message: error.message }),
         })

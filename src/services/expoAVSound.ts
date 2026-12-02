@@ -1,6 +1,12 @@
 import { nativeAudioResources } from "../react-native/environment";
-import { DeviceEventEmitter } from "../react-native/nativeModules";
-import { audioSource, audioWarning, type ImperativeAudio } from "../media/imperativeAudio";
+import { emitDeviceEventFromHost } from "../react-native/nativeModules";
+import {
+  audioSource,
+  audioWarning,
+  runAudioCommands,
+  type ImperativeAudio,
+} from "../media/imperativeAudio";
+import { notifyMediaObserver } from "../media/mediaObserver";
 import { configureAudioMode, decoderLoaded, unsupportedAudio } from "./expoAudioPlayer";
 
 interface Intent {
@@ -55,6 +61,10 @@ function apply(sound: Sound, intent: Intent) {
   if (intent.positionMillis !== undefined) player.seek(intent.positionMillis / 1000);
 }
 
+function emitSoundEvent(name: string, value: unknown): void {
+  emitDeviceEventFromHost(name, (listener) => notifyMediaObserver(listener, value));
+}
+
 /** ExponentAV is the native side of upstream Audio.Sound. Keys identify decoder lifetimes. */
 export function expoAVSound() {
   const sounds = new Map<number, Sound>();
@@ -67,7 +77,7 @@ export function expoAVSound() {
     stopObserving() {},
     setAudioMode: configureAudioMode,
     async setAudioIsEnabled(enabled: boolean) {
-      if (!enabled) for (const { player } of sounds.values()) player.setPaused(true);
+      if (!enabled) runAudioCommands(sounds.values(), ({ player }) => player.setPaused(true));
     },
     async loadForSound(source: unknown, initial: Intent = {}) {
       const host = nativeAudioResources();
@@ -82,7 +92,7 @@ export function expoAVSound() {
           clearTimeout(timer);
           sounds.delete(key);
           sound.player.release();
-          if (sound.loaded) DeviceEventEmitter.emit("ExponentAV.onError", { key, error: message });
+          if (sound.loaded) emitSoundEvent("ExponentAV.onError", { key, error: message });
           else reject(new Error(message));
         };
         const player = host.create(
@@ -97,7 +107,7 @@ export function expoAVSound() {
               sound.loaded = true;
               resolve([key, status(sound)]);
             } else if (sound.loaded) {
-              DeviceEventEmitter.emit("didUpdatePlaybackStatus", {
+              emitSoundEvent("didUpdatePlaybackStatus", {
                 key,
                 status: status(sound, event.kind === "state" && sample.state === "finished"),
               });

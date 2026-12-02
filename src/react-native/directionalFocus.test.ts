@@ -2,9 +2,11 @@ import { createElement, createRef, type ReactNode } from "react";
 import { expect, it } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
+import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { Pressable, Text, View } from "./primitives";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { ScrollView } from "./scrollView";
 
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
 const tile = (id: string, x: number, y: number, extra: Record<string, unknown> = {}) =>
@@ -18,14 +20,22 @@ function fixture() {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput();
   const root = createNativeRoot(scene, { input, text, viewport: { width: 640, height: 360 } });
+  let host: NativeHostContextValue;
+  function Probe() {
+    host = useNativeHost();
+    return null;
+  }
   return {
     scene,
     input,
     async render(children: ReactNode) {
-      root.render(createElement(View, { style: { width: 640, height: 360 } }, children));
+      root.render(
+        createElement(View, { style: { width: 640, height: 360 } }, createElement(Probe), children),
+      );
       await root.whenCommitted();
       scene.operations.length = 0;
     },
+    placement: (id: string) => host.placement(id),
     observe(id: string) {
       input.observeFocus(id, true);
     },
@@ -41,6 +51,34 @@ function fixture() {
     },
   };
 }
+
+it("publishes and updates ScrollView's nextFocusUp link on its outer viewport", async () => {
+  const f = fixture();
+  const destination = createRef<NativeViewHandle>();
+  const render = (tag?: number | null) =>
+    f.render([
+      tile("destination", 20, 10, { ref: destination }),
+      createElement(ScrollView, {
+        key: "scroll",
+        nativeID: "scroll",
+        style: { width: 200, height: 100 },
+        ...(tag === undefined ? {} : { nextFocusUp: tag }),
+      }),
+    ]);
+  try {
+    await render();
+    const tag = findNodeHandle(destination.current);
+    expect(typeof tag).toBe("number");
+    await render(tag);
+    expect(f.placement("scroll")?.focusTargets?.up).toBe(tag);
+    await render(null);
+    expect(f.placement("scroll")?.focusTargets?.up).toBeNull();
+    await render();
+    expect(f.placement("scroll")?.focusTargets).toBeUndefined();
+  } finally {
+    f.close();
+  }
+});
 
 it.each(["up", "right", "down", "left"] as const)(
   "requests the committed spatial %s neighbor without fabricating focus",

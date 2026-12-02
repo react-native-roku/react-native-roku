@@ -15,10 +15,11 @@ afterEach(() => {
 });
 
 /** Loads the adapter the way an app does, after its native root exists. */
-async function load() {
+async function load(strictMode = false) {
   vi.resetModules();
   const { createNativeRoot } = await import("../react-native/createNativeRoot");
   const root = createNativeRoot(new RecordingSceneGraph(), {
+    strictMode,
     viewport: { width: 640, height: 360 },
     text,
     services: {
@@ -120,6 +121,74 @@ describe("expo-modules-core and expo on Roku", () => {
     root.unmount();
   });
 
+  it.each(["start", "single-stop", "bulk-stop"] as const)(
+    "keeps Expo JavaScript events live through a %s observation failure",
+    async (phase) => {
+      const { root, core } = await load();
+      (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const emitter = new core.EventEmitter<{ tick: (value: number) => void }>();
+      let refusing = true;
+      const start = vi.fn(() => {
+        if (refusing && phase === "start") throw Error("native observation refused");
+      });
+      const stop = vi.fn(() => {
+        if (refusing && phase !== "start") return Promise.reject(Error("native stop rejected"));
+      });
+      emitter.startObserving = start;
+      emitter.stopObserving = stop;
+      const listener = vi.fn();
+      try {
+        const subscription = emitter.addListener("tick", listener);
+        emitter.emit("tick", 1);
+        if (phase === "bulk-stop") emitter.removeAllListeners("tick");
+        else subscription.remove();
+        emitter.emit("tick", 2);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(listener).toHaveBeenCalledExactlyOnceWith(1);
+        expect(start).toHaveBeenCalledExactlyOnceWith("tick");
+        expect(stop).toHaveBeenCalledExactlyOnceWith("tick");
+        expect(warn.mock.calls.filter(([code]) => code === "C03_EXPO_EVENT_OBSERVER")).toHaveLength(
+          1,
+        );
+        refusing = false;
+        const replacement = emitter.addListener("tick", listener);
+        emitter.emit("tick", 3);
+        expect(listener).toHaveBeenLastCalledWith(3);
+        replacement.remove();
+        expect(emitter.listenerCount("tick")).toBe(0);
+      } finally {
+        root.unmount();
+      }
+    },
+  );
+
+  it.each(["direct", "bulk"] as const)(
+    "keeps a replacement Expo observer after %s retirement of an old handle",
+    async (kind) => {
+      const { root, core } = await load();
+      const emitter = new core.EventEmitter<{ tick: (value: number) => void }>();
+      const received = vi.fn();
+      const sibling = vi.fn();
+      const retired = emitter.addListener("tick", received);
+      const peer = emitter.addListener("tick", sibling);
+      try {
+        if (kind === "direct") emitter.removeListener("tick", received);
+        else emitter.removeAllListeners("tick");
+        const replacement = emitter.addListener("tick", received);
+        retired.remove();
+        emitter.emit("tick", 9);
+        expect(received).toHaveBeenCalledExactlyOnceWith(9);
+        expect(sibling).toHaveBeenCalledTimes(kind === "direct" ? 1 : 0);
+        replacement.remove();
+        peer.remove();
+        expect(emitter.listenerCount("tick")).toBe(0);
+      } finally {
+        root.unmount();
+      }
+    },
+  );
+
   it("returns nothing for a module the app expects to be absent, and a stub for one it requires", async () => {
     const { root, core } = await load();
     expect(core.requireOptionalNativeModule("ExpoAppleAuthentication")).toBeNull();
@@ -145,6 +214,25 @@ describe("expo-modules-core and expo on Roku", () => {
     expect(warn.mock.calls[0][0]).toBe("C03_NATIVE_MODULE");
     root.unmount();
   });
+
+  it.each(["constructor", "toString", "__proto__"])(
+    "uses the missing Expo module fallback for the unregistered name %s",
+    async (name) => {
+      const { root, core } = await load();
+      (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        expect(core.requireOptionalNativeModule(name)).toBeNull();
+        const required = core.requireNativeModule<{ hasFeatureAsync(): Promise<boolean> }>(name);
+        expect(required).toBeInstanceOf(core.NativeModule);
+        await expect(required.hasFeatureAsync()).resolves.toBe(false);
+        expect(core.requireNativeModule(name)).toBe(required);
+        expect(warn.mock.calls.filter(([code]) => code === "C03_NATIVE_MODULE")).toHaveLength(1);
+      } finally {
+        root.unmount();
+      }
+    },
+  );
 
   it("answers each Expo module the way a platform without the feature does", async () => {
     const { root, core } = await load();
@@ -244,22 +332,30 @@ describe("expo-modules-core and expo on Roku", () => {
 
   it("maps expo-file-system's directories, finds nothing, and rejects any write or read of content", async () => {
     const { root, core } = await load();
-    const system = core.requireNativeModule("FileSystem");
-    expect(system.bundleDirectory).toBe("pkg:/");
-    expect(system.cacheDirectory).toBe("cachefs:/");
-    class File extends (system.FileSystemFile as new (...parts: unknown[]) => any) {}
-    class Directory extends (system.FileSystemDirectory as new (...parts: unknown[]) => any) {}
-    const file = new File(new Directory(system.cacheDirectory), "a", "b.txt");
-    expect(file.uri).toBe("cachefs:/a/b.txt");
-    expect(file.exists).toBe(false);
-    expect(file.info()).toEqual({ exists: false, uri: file.uri });
-    expect(() => file.write("data")).toThrow(/not available/);
-    expect(() => file.textSync()).toThrow(/not available/);
-    expect(() => file.create()).toThrow(/not available/);
-    expect(new Directory("tmp:/").list()).toEqual([]);
-    expect(() => new Directory("tmp:/").create()).toThrow(/not available/);
-    expect(system.info("tmp:/x")).toEqual({ exists: false, uri: "tmp:/x" });
-    root.unmount();
+    try {
+      const system = core.requireNativeModule("FileSystem");
+      expect(system.bundleDirectory).toBe("pkg:/");
+      expect(system.cacheDirectory).toBe("cachefs:/");
+      class File extends (system.FileSystemFile as new (...parts: unknown[]) => any) {}
+      class Directory extends (system.FileSystemDirectory as new (...parts: unknown[]) => any) {}
+      const file = new File(new Directory(system.cacheDirectory), "a", "b.txt");
+      expect(file.uri).toBe("cachefs:/a/b.txt");
+      expect(file.exists).toBe(false);
+      expect(file.info()).toEqual({ exists: false, uri: file.uri });
+      const unavailable = {
+        code: "ERR_UNAVAILABLE",
+        message: expect.stringMatching(/not available/),
+      };
+      await expect(file.write("data")).rejects.toMatchObject(unavailable);
+      await expect(file.text()).rejects.toMatchObject(unavailable);
+      expect(() => file.textSync()).toThrow(/not available/);
+      expect(() => file.create()).toThrow(/not available/);
+      expect(new Directory("tmp:/").list()).toEqual([]);
+      expect(() => new Directory("tmp:/").create()).toThrow(/not available/);
+      expect(system.info("tmp:/x")).toEqual({ exists: false, uri: "tmp:/x" });
+    } finally {
+      root.unmount();
+    }
   });
 
   it("refuses to open a database, because every write would be lost", async () => {
@@ -331,6 +427,215 @@ describe("expo-modules-core and expo on Roku", () => {
     expect(released).toEqual(["a", "b"]);
   });
 
+  it("keeps a shared object active when a lifecycle update throws or rejects", async () => {
+    const { root, core } = await load();
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const object = new core.SharedObject();
+    const update = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error("native update threw");
+      })
+      .mockRejectedValueOnce(new Error("native update rejected"));
+    const release = vi.fn().mockRejectedValue(new Error("native release rejected"));
+    function Screen({ version }: { version: number }) {
+      core.useReleasingSharedObjectWithLifecycle(
+        { factory: () => object, shouldRecreate: () => false, update, release },
+        [version],
+      );
+      return null;
+    }
+    try {
+      for (const version of [0, 1, 2, 3]) {
+        root.render(createElement(Screen, { version }));
+        await root.whenCommitted();
+      }
+      expect(update.mock.calls).toEqual([
+        [object, { previousDependencies: [0], dependencies: [1] }],
+        [object, { previousDependencies: [1], dependencies: [2] }],
+        [object, { previousDependencies: [2], dependencies: [3] }],
+      ]);
+      expect(warn.mock.calls.map(([code]) => code)).toEqual(["C03_SHARED_OBJECT_UPDATE"]);
+      expect(release).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
+    }
+    await Promise.resolve();
+    expect(release).toHaveBeenCalledExactlyOnceWith(object);
+    expect(warn.mock.calls.map(([code]) => code)).toEqual([
+      "C03_SHARED_OBJECT_UPDATE",
+      "C03_SHARED_OBJECT_RELEASE",
+    ]);
+  });
+
+  it("keeps a failed automatic permission query unknown and allows an explicit retry", async () => {
+    const { root, core } = await load();
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const denied = {
+      status: core.PermissionStatus.DENIED,
+      granted: false,
+      canAskAgain: true,
+      expires: "never" as const,
+    };
+    const failure = new Error("permission transport unavailable");
+    let queries = 0;
+    const usePermission = core.createPermissionHook({
+      getMethod: async () => {
+        if (++queries < 3) throw failure;
+        return denied;
+      },
+      requestMethod: async () => denied,
+    });
+    let permission!: ReturnType<typeof usePermission>;
+    function Screen() {
+      permission = usePermission();
+      return null;
+    }
+    try {
+      root.render(createElement(Screen));
+      await root.whenCommitted();
+      await Promise.resolve();
+      expect(permission[0]).toBeNull();
+      expect(queries).toBe(1);
+      await expect(permission[2]()).rejects.toBe(failure);
+      await expect(permission[2]()).resolves.toEqual(denied);
+      await vi.waitFor(() => expect(permission[0]).toEqual(denied));
+      expect(warn.mock.calls.filter(([code]) => code === "C03_EXPO_PERMISSION")).toHaveLength(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("keeps opaque permission options intact without repeating an unchanged automatic query", async () => {
+    const { root, core } = await load();
+    const denied = {
+      status: core.PermissionStatus.DENIED,
+      granted: false,
+      canAskAgain: true,
+      expires: "never" as const,
+    };
+    type Scope = { self?: Scope };
+    type Options = { scope: Scope; revision: bigint };
+    const scope: Scope = {};
+    scope.self = scope;
+    const getMethod = vi.fn(async (_options?: Options) => denied);
+    const requestMethod = vi.fn(async (_options?: Options) => denied);
+    const usePermission = core.createPermissionHook({ getMethod, requestMethod });
+    let permission!: ReturnType<typeof usePermission>;
+    function Screen({ revision }: { revision: bigint }) {
+      permission = usePermission({ scope, revision });
+      return null;
+    }
+    const render = async (revision: bigint) => {
+      root.render(createElement(Screen, { revision }));
+      await root.whenCommitted();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    try {
+      await render(1n);
+      expect(permission[0]).toEqual(denied);
+      expect(getMethod).toHaveBeenCalledExactlyOnceWith({ scope, revision: 1n });
+      expect(getMethod.mock.calls[0][0]?.scope).toBe(scope);
+      await render(1n);
+      expect(getMethod).toHaveBeenCalledTimes(1);
+      await render(2n);
+      expect(getMethod).toHaveBeenCalledTimes(2);
+      expect(getMethod).toHaveBeenLastCalledWith({ scope, revision: 2n });
+      await expect(permission[1]()).resolves.toEqual(denied);
+      expect(requestMethod).toHaveBeenCalledExactlyOnceWith({ scope, revision: 2n });
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("keeps the newest permission after a query for retired options finishes", async () => {
+    const { root, core } = await load();
+    const denied = {
+      status: core.PermissionStatus.DENIED,
+      granted: false,
+      canAskAgain: true,
+      expires: "never" as const,
+    };
+    const granted = { ...denied, status: core.PermissionStatus.GRANTED, granted: true };
+    let resolveOlder!: (permission: typeof granted) => void;
+    const older = new Promise<typeof granted>((resolve) => {
+      resolveOlder = resolve;
+    });
+    type Options = { scope: "earlier" | "current" };
+    const getMethod = vi.fn(async (options?: Options) =>
+      options?.scope === "earlier" ? older : denied,
+    );
+    const usePermission = core.createPermissionHook({
+      getMethod,
+      requestMethod: async () => granted,
+    });
+    let permission!: ReturnType<typeof usePermission>;
+    function Screen(options: Options) {
+      permission = usePermission(options);
+      return null;
+    }
+    try {
+      root.render(createElement(Screen, { scope: "earlier" }));
+      await root.whenCommitted();
+      expect(getMethod).toHaveBeenCalledExactlyOnceWith({ scope: "earlier" });
+      root.render(createElement(Screen, { scope: "current" }));
+      await root.whenCommitted();
+      await vi.waitFor(() => expect(permission[0]).toEqual(denied));
+      resolveOlder(granted);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await root.whenCommitted();
+      expect(permission[0]).toEqual(denied);
+      expect(getMethod).toHaveBeenCalledTimes(2);
+      await expect(permission[1]()).resolves.toEqual(granted);
+      await vi.waitFor(() => expect(permission[0]).toEqual(granted));
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("keeps the current permission after StrictMode restarts the effect", async () => {
+    const { root, core } = await load(true);
+    const denied = {
+      status: core.PermissionStatus.DENIED,
+      granted: false,
+      canAskAgain: true,
+      expires: "never" as const,
+    };
+    const granted = { ...denied, status: core.PermissionStatus.GRANTED, granted: true };
+    let finishFirst!: (permission: typeof denied | typeof granted) => void;
+    const first = new Promise<typeof denied | typeof granted>((resolve) => {
+      finishFirst = resolve;
+    });
+    const getMethod = vi
+      .fn<() => typeof first>()
+      .mockReturnValueOnce(first)
+      .mockResolvedValue(denied);
+    const usePermission = core.createPermissionHook({
+      getMethod,
+      requestMethod: async () => denied,
+    });
+    const observations: Array<ReturnType<typeof usePermission>[0]> = [];
+    function Screen() {
+      observations.push(usePermission()[0]);
+      return null;
+    }
+    try {
+      root.render(createElement(Screen));
+      await root.whenCommitted();
+      expect(getMethod).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() => expect(observations.at(-1)).toEqual(denied));
+      finishFirst(granted);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await root.whenCommitted();
+      expect(observations).not.toContain(granted);
+      expect(observations.at(-1)).toEqual(denied);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("registers a web module under its name, and reload does nothing", async () => {
     const { root, core } = await load();
     class Web extends core.NativeModule {
@@ -397,5 +702,42 @@ describe("expo/devtools, expo/internal/install-global and the router internals",
     expect(internalNavigationEvents.addListener("actionDispatched", () => {}).remove).toBeTypeOf(
       "function",
     );
+  });
+
+  it("names the available Expo route when a restored navigation index or child route is invalid", async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { getRouteInfoFromState } = await import("../navigation/expoRouterGlobalState");
+    for (const index of [-3, NaN]) {
+      expect(
+        getRouteInfoFromState({
+          index,
+          routes: [
+            { name: "home", params: { id: 1 }, state: { routes: [undefined as never] } },
+            { name: "other" },
+          ],
+        }),
+      ).toMatchObject({ segments: ["home"], pathname: "/home", params: { id: 1 } });
+    }
+    expect(warn.mock.calls.filter(([code]) => code === "RNR_EXPO_ROUTE_STATE")).toHaveLength(1);
+  });
+
+  it("stops route naming before following a repeated Expo navigation state", async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { getRouteInfoFromState } = await import("../navigation/expoRouterGlobalState");
+    const state: Parameters<typeof getRouteInfoFromState>[0] = {};
+    let lookups = 0;
+    const route = { name: "dashboard" };
+    Object.defineProperty(route, "state", {
+      get: () => (++lookups < 4 ? state : undefined),
+    });
+    state.routes = [route];
+    expect(getRouteInfoFromState(state)).toMatchObject({
+      segments: ["dashboard"],
+      pathname: "/dashboard",
+    });
+    expect(lookups).toBe(1);
+    expect(warn.mock.calls.filter(([code]) => code === "RNR_EXPO_ROUTE_STATE")).toHaveLength(1);
   });
 });

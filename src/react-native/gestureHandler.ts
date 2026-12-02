@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { Pressable, View, type NativeElementProps } from "./primitives";
+import { degraded } from "../host/degrade";
 
 // A TV remote has no touch surface, so a touch gesture never starts. The
 // gesture handlers here keep an app's component tree working: they render
@@ -74,8 +75,18 @@ interface HandlerProps {
   readonly enabled?: boolean;
   readonly [callback: `on${string}`]: unknown;
 }
+const warnTouchGesture = () =>
+  degraded(
+    "C32_PLATFORM_API",
+    "Touch gestures are unavailable on Roku. Gesture handlers still render their children.",
+    "C32_PLATFORM_API:GestureHandler",
+  );
+
 const handler = (name: string) => {
-  const Handler = ({ children }: HandlerProps) => createElement(Fragment, null, children);
+  const Handler = ({ children, enabled = true }: HandlerProps) => {
+    if (enabled) warnTouchGesture();
+    return createElement(Fragment, null, children);
+  };
   Handler.displayName = `Roku${name}`;
   return Handler;
 };
@@ -119,10 +130,12 @@ export const Gesture = Object.freeze(builders);
 
 export function GestureDetector({
   children,
+  gesture,
 }: {
   readonly gesture?: Gesture;
   readonly children?: ReactNode;
 }): ReactElement {
+  if (gesture) warnTouchGesture();
   return createElement(Fragment, null, children);
 }
 

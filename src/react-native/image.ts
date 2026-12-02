@@ -8,7 +8,7 @@ import {
   type Ref,
 } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import {
   generatedSceneFields,
   plainImageLayout,
@@ -179,6 +179,27 @@ type ImageLoadSession = Readonly<
   Record<"bitmapWidth" | "bitmapHeight" | "loadStatus", (value: unknown) => void>
 >;
 
+const warnImageLoadListener = () =>
+  warnOnce(
+    "image-load-callback",
+    "C08_IMAGE_CALLBACK",
+    "An Image load callback failed. Remaining load and display notifications can still run.",
+  );
+
+function notifyImageLoadListener<Args extends unknown[]>(
+  listener: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
+  if (!listener) return;
+  try {
+    const result: unknown = listener(...args);
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnImageLoadListener);
+  } catch {
+    warnImageLoadListener();
+  }
+}
+
 function createImageLoadSession(
   source: string,
   currentProps: (session: ImageLoadSession) => ImageProps | undefined,
@@ -192,15 +213,15 @@ function createImageLoadSession(
   const finish = (props: ImageProps) => {
     if (!ready || loaded || failed || !(width > 0 && height > 0) || !currentProps(session)) return;
     loaded = true;
-    props.onLoad?.({
+    notifyImageLoadListener(props.onLoad, {
       source: { url: source, uri: source, width, height },
       nativeEvent: { source: { uri: source, width, height } },
     });
     if (!currentProps(session)) return;
     // Poster readiness is a loaded renderable raster, not a physical frame acknowledgement.
-    props.onDisplay?.();
+    notifyImageLoadListener(props.onDisplay);
     if (!currentProps(session)) return;
-    props.onLoadEnd?.();
+    notifyImageLoadListener(props.onLoadEnd);
   };
   const session: ImageLoadSession = Object.freeze({
     bitmapWidth(value) {
@@ -220,14 +241,17 @@ function createImageLoadSession(
       if (!props || loaded || failed) return;
       if (value === "loading" && !started) {
         started = true;
-        props.onLoadStart?.();
+        notifyImageLoadListener(props.onLoadStart);
       } else if (value === "ready") {
         ready = true;
         finish(props);
       } else if (value === "failed") {
         failed = true;
-        props.onError?.(imageError(`Native Poster failed to load ${source}`));
-        if (currentProps(session)) props.onLoadEnd?.();
+        notifyImageLoadListener(
+          props.onError,
+          imageError(`Native Poster failed to load ${source}`),
+        );
+        if (currentProps(session)) notifyImageLoadListener(props.onLoadEnd);
       }
     },
   });
@@ -363,9 +387,18 @@ function answerSize(
   failure?: (error: unknown) => void,
 ): Promise<ImageSize> | void {
   if (typeof success !== "function") return promise;
-  promise
-    .then(({ width, height }) => success(width, height))
-    .catch(failure ?? (() => console.warn("Failed to get size for image: " + url)));
+  void promise
+    .then(
+      ({ width, height }) => success(width, height),
+      failure ?? (() => console.warn("Failed to get size for image: " + url)),
+    )
+    .catch(() =>
+      warnOnce(
+        "image-size-callback",
+        "C08_IMAGE_CALLBACK",
+        "An Image size callback failed. The original image load result is unchanged.",
+      ),
+    );
 }
 async function prefetch(urls: string | readonly string[], _policy?: unknown): Promise<boolean> {
   const list = typeof urls === "string" ? [urls] : urls;

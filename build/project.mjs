@@ -502,7 +502,7 @@ export function generateSdkEntry({
   );
   write(
     resolve(directory, `native/${scene}.brs`),
-    `sub init()\n m.top.backgroundColor = "0x${background.slice(1)}FF"\n m.top.findNode("reactRoot").setFocus(true)\n m.top.observeField("exiting", "onExiting")\nend sub\n\n' Main sets "exiting" once the channel is closing. Native components watch the same\n' field and stop their tasks. The reply tells Main that the Scene has seen it.\nsub onExiting()\n if m.top.exiting then m.top.exitAcknowledged = true\nend sub\n`,
+    `sub init()\n m.top.backgroundColor = "0x${background.slice(1)}FF"\n root = m.top.findNode("reactRoot")\n if root = invalid\n  print "react-native-roku: generated Scene could not find reactRoot"\n else\n  root.setFocus(true)\n end if\n m.top.observeField("exiting", "onExiting")\nend sub\n\n' Main sets "exiting" once the channel is closing. Native components watch the same\n' field and stop their tasks. The reply tells Main that the Scene has seen it.\nsub onExiting()\n if m.top.exiting then m.top.exitAcknowledged = true\nend sub\n`,
   );
   return {
     anchor,
@@ -1106,8 +1106,16 @@ function rokuMainSource(scene) {
     "sub Main()",
     ' screen=CreateObject("roSGScreen")',
     ' port=CreateObject("roMessagePort")',
+    " if screen=invalid or port=invalid",
+    '  print "react-native-roku: could not create channel screen and message port"',
+    "  return",
+    " end if",
     " screen.setMessagePort(port)",
     ` scene=screen.CreateScene("${scene}")`,
+    " if scene=invalid",
+    '  print "react-native-roku: could not create channel Scene"',
+    "  return",
+    " end if",
     " screen.show()",
     ' scene.observeField("exitRequested",port)',
     " while scene.exitRequested<>true",

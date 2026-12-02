@@ -18,39 +18,58 @@ function permittedPath(path as dynamic, writing as boolean) as boolean
 end function
 
 sub runFileRequest()
-    packet = ParseJson(m.top.request)
-    if packet = invalid
-        m.top.reply = FormatJson({ ok: false, error: "Invalid file request" })
-        return
-    end if
-    m.top.reply = FormatJson(performFileRequest(packet))
+    try
+        packet = ParseJson(m.top.request)
+        if type(packet) <> "roAssociativeArray"
+            m.top.reply = FormatJson({ ok: false, error: "Invalid file request" })
+            return
+        end if
+        m.top.reply = FormatJson(performFileRequest(packet))
+    catch failure
+        ' Reply even when a firmware operation throws, so the caller can recover.
+        m.top.reply = FormatJson({ ok: false, error: "Roku file request failed" })
+    end try
 end sub
 
 function performFileRequest(packet as object) as object
     op = packet.op
+    if GetInterface(op, "ifString") = invalid then return { ok: false, error: "Expected a file operation" }
     path = packet.uri
     writing = op = "write" or op = "delete" or op = "mkdir" or op = "move"
     if not permittedPath(path, writing) then return { ok: false, error: "Unsupported file path" }
     fs = CreateObject("roFileSystem")
+    if fs = invalid then return { ok: false, error: "Roku file service is unavailable" }
     if op = "info"
         info = fs.Stat(path)
         if info = invalid then return { ok: true, value: { exists: false, uri: path } }
-        if not info.DoesExist("type") then return { ok: true, value: { exists: false, uri: path } }
+        if type(info) <> "roAssociativeArray" then return { ok: false, error: "Invalid Roku file metadata" }
+        if GetInterface(info.type, "ifString") = invalid then return { ok: false, error: "Invalid Roku file metadata" }
         details = { exists: true, uri: path, "isDirectory": info.type = "directory" }
-        if info.DoesExist("size") then details.size = info.size
+        kind = type(info.size)
+        if kind = "Integer" or kind = "roInt" or kind = "LongInteger" or kind = "roLongInteger"
+            if info.size >= 0 then details.size = info.size
+        end if
         return { ok: true, value: details }
     else if op = "list"
         listing = fs.GetDirectoryListing(path)
         if listing <> invalid then return { ok: true, value: listing }
     else if op = "read"
         bytes = CreateObject("roByteArray")
+        if bytes = invalid then return { ok: false, error: "Roku file buffer is unavailable" }
         if bytes.ReadFile(path) then return { ok: true, value: bytes.ToBase64String() }
     else if op = "write"
         if GetInterface(packet.base64, "ifString") = invalid then return { ok: false, error: "Expected base64 file data" }
+        append = false
+        if packet.DoesExist("append")
+            kind = type(packet.append)
+            if kind <> "Boolean" and kind <> "roBoolean" then return { ok: false, error: "Expected a boolean append option" }
+            append = packet.append
+        end if
         bytes = CreateObject("roByteArray")
+        if bytes = invalid then return { ok: false, error: "Roku file buffer is unavailable" }
         bytes.FromBase64String(packet.base64)
         if bytes.ToBase64String() <> packet.base64 then return { ok: false, error: "Invalid base64 file data" }
-        if packet.append = true
+        if append
             success = bytes.AppendFile(path)
         else
             success = bytes.WriteFile(path)

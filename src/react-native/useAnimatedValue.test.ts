@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { Animated, Value } from "../animation/legacyAnimated";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
@@ -10,6 +11,7 @@ const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
 };
+const warnings = developmentWarnings();
 
 it("returns one Animated.Value across renders and ignores later initial values", async () => {
   const scene = new RecordingSceneGraph(),
@@ -29,6 +31,7 @@ it("returns one Animated.Value across renders and ignores later initial values",
     expect(seen.every((value) => value === seen[0])).toBe(true);
     expect(seen[0]).toBeInstanceOf(Animated.Value);
     expect(seen[0].__getValue()).toBe(8);
+    expect(warnings.count("RNR_JS_ANIMATION_DRIVER")).toBe(1);
   } finally {
     root.unmount();
   }

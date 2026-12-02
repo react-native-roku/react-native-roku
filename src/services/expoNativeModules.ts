@@ -431,7 +431,8 @@ function instance(name: string, make: () => object): object {
 
 /** `requireNativeModule`: the module's Roku answers, or a stub that follows the general rules. */
 export function requireModule(name: string): object {
-  return instance(name, known[name] ?? (() => stubModule(name)));
+  const factory = Object.hasOwn(known, name) ? known[name] : undefined;
+  return instance(name, factory ?? (() => stubModule(name)));
 }
 
 /** `requireOptionalNativeModule`: only the modules a package expects to exist, otherwise `null`. */

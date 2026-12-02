@@ -51,7 +51,7 @@ const loadTimeResults: Record<string, Record<string, () => unknown>> = {
   // @react-native-clipboard/clipboard: the clipboard is empty and setting it does nothing.
   RNCClipboard: {
     getString: resolved(""),
-    getStrings: resolved([]),
+    getStrings: () => Promise.resolve([]),
     getImagePNG: resolved(""),
     getImageJPG: resolved(""),
     getImage: resolved(""),
@@ -82,11 +82,16 @@ export const isAsyncMethodName = (name: string): boolean => asyncMethod.test(nam
 export function nativeModuleStub(name: string): object {
   let stub = stubs.get(name);
   if (stub) return stub;
+  const moduleResults = Object.hasOwn(loadTimeResults, name) ? loadTimeResults[name] : undefined;
+  const moduleConstants = Object.hasOwn(knownConstants, name)
+    ? knownConstants[name]
+    : emptyConstants;
   const methods = new Map<string, (...args: unknown[]) => unknown>();
   const method = (property: string) => {
     let made = methods.get(property);
     if (made) return made;
-    const result = loadTimeResults[name]?.[property];
+    const result =
+      moduleResults && Object.hasOwn(moduleResults, property) ? moduleResults[property] : undefined;
     const returnsPromise = isAsyncMethodName(property);
     made = (): unknown => {
       // The literal __DEV__ test lets a production bundle drop the message.
@@ -104,7 +109,7 @@ export function nativeModuleStub(name: string): object {
   stub = new Proxy(Object.create(null) as Record<string, unknown>, {
     get(_target, property) {
       if (typeof property !== "string") return undefined;
-      if (property === "getConstants") return () => knownConstants[name] ?? emptyConstants;
+      if (property === "getConstants") return () => moduleConstants;
       if (probes.has(property) || property.startsWith("_") || constantName.test(property))
         return undefined;
       return method(property);

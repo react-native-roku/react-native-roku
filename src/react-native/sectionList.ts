@@ -374,7 +374,7 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
           section: row.section,
         };
       };
-      onViewableItemsChanged?.({
+      return onViewableItemsChanged?.({
         viewableItems: info.viewableItems.map(convert),
         changed: info.changed.map(convert),
       });

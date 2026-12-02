@@ -1,4 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { getRegistry } from "@roku-sdk/runtime/registry";
+import { randomUUID } from "@roku-sdk/runtime/crypto";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createSdkDeviceServices } from "./SdkDeviceServices";
 import { encodeUtf8 } from "../services/utf8";
 
@@ -12,7 +15,7 @@ const native = vi.hoisted(() => ({
   flush: vi.fn(),
 }));
 vi.mock("@roku-sdk/runtime/registry", () => ({
-  getRegistry: async () => ({
+  getRegistry: vi.fn(async () => ({
     create: (section: string) => ({
       read: (key: string) => native.values.get(`${section}/${key}`) ?? "",
       exists: (key: string) => native.values.has(`${section}/${key}`),
@@ -23,7 +26,7 @@ vi.mock("@roku-sdk/runtime/registry", () => ({
       delete: (key: string) => native.values.delete(`${section}/${key}`),
     }),
     flush: native.flush,
-  }),
+  })),
 }));
 vi.mock("@roku-sdk/runtime/crypto", () => ({
   subtle: { encrypt: native.encrypt, decrypt: native.decrypt },
@@ -171,4 +174,28 @@ it("restores the prior ciphertext when a replacement flush fails", async () => {
   await expect(services.storage.write("secure", "key", "")).rejects.toThrow("C21_STORAGE_FLUSH");
   expect(native.values.get("fixture-secure/key")).toBe(before);
   expect(await services.storage.read("secure", "key")).toBe("old");
+});
+
+const warnings = developmentWarnings();
+const registry = vi.mocked(getRegistry);
+
+it("keeps device services available when the registry is missing or rejects", async () => {
+  registry.mockResolvedValueOnce(null as never);
+  registry.mockRejectedValueOnce(Error("registry offline"));
+  for (let index = 0; index < 2; index++) {
+    const services = await createSdkDeviceServices({ namespace: "fixture" });
+    expect(services.randomUUID).toBe(randomUUID);
+    expect(services.storage.sync).toBeUndefined();
+    await expect(services.storage.read("preferences", "test")).rejects.toThrow("C21_STORAGE_HOST");
+    await expect(services.storage.write("secure", "test", "credential")).rejects.toThrow(
+      "C21_STORAGE_HOST",
+    );
+  }
+  expect(warnings.count("C21_STORAGE_HOST")).toBe(1);
+  expect(native.flush).not.toHaveBeenCalled();
+  expect(native.encrypt).not.toHaveBeenCalled();
+
+  const restored = await createSdkDeviceServices({ namespace: "fixture" });
+  await restored.storage.write("preferences", "test", "recovered");
+  await expect(restored.storage.read("preferences", "test")).resolves.toBe("recovered");
 });

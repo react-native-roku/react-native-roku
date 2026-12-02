@@ -9,14 +9,23 @@ end sub
 
 sub runRaster()
     namespace = m.top.namespace
-    if not CreateObject("roRegex", "^[a-zA-Z0-9-]{1,80}$", "").isMatch(namespace) then return
+    namespacePattern = CreateObject("roRegex", "^[a-zA-Z0-9-]{1,80}$", "")
+    if namespacePattern = invalid then return
+    if not namespacePattern.isMatch(namespace) then return
+    m.assetName = CreateObject("roRegex", "^text-[0-9]+\.png$", "")
+    if m.assetName = invalid then return
     m.directory = "tmp:/react-native-roku-text-" + namespace
     m.fs = CreateObject("roFileSystem")
-    m.fs.createDirectory(m.directory)
+    if m.fs = invalid then return
+    if not m.fs.createDirectory(m.directory)
+        stat = m.fs.stat(m.directory)
+        if stat = invalid then return
+        if stat.type <> "directory" then return
+    end if
     m.fonts = {}
-    m.assetName = CreateObject("roRegex", "^text-[0-9]+\.png$", "")
     port = CreateObject("roMessagePort")
-    m.top.observeField("command", port)
+    if port = invalid then return
+    if not m.top.observeField("command", port) then return
     command = m.top.command
     running = true
     while running
@@ -63,7 +72,10 @@ end function
 ' The JS side writes id as the last key, so it can be read even from a request
 ' that does not parse. Only the tail is searched; write requests can be large.
 function requestId(command as string) as dynamic
-    match = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "").match(Right(command, 32))
+    pattern = CreateObject("roRegex", """id"":([0-9]{1,15})\}$", "")
+    if pattern = invalid then return invalid
+    match = pattern.match(Right(command, 32))
+    if type(match) <> "roArray" then return invalid
     if match.count() = 2 then return ParseJson(match[1])
     return invalid
 end function
@@ -169,20 +181,24 @@ function prepareTextRun(textRun as object) as object
     registry = m.fonts[textRun.font]
     if registry = invalid
         registry = CreateObject("roFontRegistry")
+        if registry = invalid then return { error: "Native raster font service unavailable" }
         if not registry.register(textRun.font) then return { error: "Native raster font registration failed" }
         m.fonts[textRun.font] = registry
     end if
     families = registry.getFamilies()
+    if type(families) <> "roArray" then return { error: "Native raster font families are unavailable" }
     if families.count() <> 1 then return { error: "Native raster font family is ambiguous" }
-    font = registry.getFont(families[0], textRun.size, false, false)
+    family = families[0]
+    if not isString(family) then return { error: "Invalid native raster font family" }
+    font = registry.getFont(family, textRun.size, false, false)
     if font = invalid then return { error: "Native raster font creation failed" }
     ' Native font engines round metrics at each size, so compare the face at the
     ' size the Label was measured with, not at the bitmap's scaled size.
     layoutFont = font
-    if textRun.layoutSize <> textRun.size then layoutFont = registry.getFont(families[0], textRun.layoutSize, false, false)
+    if textRun.layoutSize <> textRun.size then layoutFont = registry.getFont(family, textRun.layoutSize, false, false)
     if layoutFont = invalid then return { error: "Native raster font creation failed" }
     if Abs(layoutFont.getOneLineHeight() - textRun.layoutLineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
-    return fitTextRun(registry, families[0], font, textRun.size, commands)
+    return fitTextRun(registry, family, font, textRun.size, commands)
 end function
 
 ' Hinted advances do not scale exactly: Inter at twice the measured size runs
@@ -263,25 +279,27 @@ function drawTextShadow(canvas as object, prepared as object, shadow as object) 
         lower = CreateObject("roBitmap", { width: w, height: h, alphaEnable: true })
         if lower = invalid then return { error: "Native text shadow allocation failed" }
         lower.clear(clear)
-        scaleSmoothly(lower, upper, w / upper.w, h / upper.h)
+        if not scaleSmoothly(lower, upper, w / upper.w, h / upper.h) then return { error: "Native text shadow scaling failed" }
         chain.push({ bitmap: lower, w: w, h: h })
     end for
     for level = chain.count() - 1 to 1 step -1
         upper = chain[level - 1]
         upper.bitmap.clear(clear)
-        scaleSmoothly(upper.bitmap, chain[level], upper.w / chain[level].w, upper.h / chain[level].h)
+        if not scaleSmoothly(upper.bitmap, chain[level], upper.w / chain[level].w, upper.h / chain[level].h) then return { error: "Native text shadow scaling failed" }
     end for
-    canvas.bitmap.drawObject(0, 0, layer)
+    if not canvas.bitmap.drawObject(0, 0, layer) then return { error: "Native text shadow composition failed" }
     return {}
 end function
 
 ' Draws source (a { bitmap, w, h } entry) onto target with bilinear filtering.
-sub scaleSmoothly(target as object, source as object, scaleX as float, scaleY as float)
+function scaleSmoothly(target as object, source as object, scaleX as float, scaleY as float) as boolean
     region = CreateObject("roRegion", source.bitmap, 0, 0, source.w, source.h)
+    if region = invalid then return false
     region.setScaleMode(1)
-    target.drawScaledObject(0, 0, scaleX, scaleY, region)
+    if not target.drawScaledObject(0, 0, scaleX, scaleY, region) then return false
     target.finish()
-end sub
+    return true
+end function
 
 function maskPixels(bitmap as object, width as integer, height as integer) as object
     rgba = bitmap.getByteArray(0, 0, width, height)
@@ -294,6 +312,7 @@ function writeTextAsset(request as object) as object
     if not isString(request.data) then return { error: "Invalid native text asset data" }
     path = m.directory + "/" + request.name
     bytes = CreateObject("roByteArray")
+    if bytes = invalid then return { error: "Native text asset buffer is unavailable" }
     bytes.fromBase64String(request.data)
     if not bytes.writeFile(path) then return { error: "Native text asset write failed" }
     return { uri: path }

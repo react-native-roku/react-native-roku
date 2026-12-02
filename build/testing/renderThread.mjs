@@ -2,11 +2,19 @@ import {
   Parser,
   ParseMode,
   Program,
+  TokenKind,
   WalkMode,
   createVisitor,
+  isAALiteralExpression,
+  isAAMemberExpression,
+  isArrayLiteralExpression,
+  isBinaryExpression,
   isCallExpression,
+  isCommentStatement,
   isDottedGetExpression,
   isFunctionStatement,
+  isGroupingExpression,
+  isIndexedGetExpression,
   isLiteralExpression,
   isVariableExpression,
 } from "brighterscript";
@@ -36,18 +44,46 @@ const blockingCalls = new Set([
   "matchfiles",
   "createdirectory",
 ]);
+const messagePortTypes = new Set(["romessageport"]);
 const registryTypes = new Set(["roregistry", "roregistrysection"]);
 const registryMutations = new Set(["write", "writemulti", "delete", "flush"]);
 const observers = new Set(["observefield", "observefieldscoped", "observefieldscopedex"]);
 
+function literalName(text) {
+  return (text.startsWith('"') ? text.slice(1, -1).replaceAll('""', '"') : text).toLowerCase();
+}
+
 function stringLiteral(node) {
+  if (isGroupingExpression(node)) return stringLiteral(node.expression);
+  if (isBinaryExpression(node) && node.operator.kind === TokenKind.Plus) {
+    const left = stringLiteral(node.left);
+    const right = stringLiteral(node.right);
+    if (left !== undefined && right !== undefined) return left + right;
+    return;
+  }
   return isLiteralExpression(node) && node.token.text.startsWith('"')
-    ? node.token.text.slice(1, -1).replaceAll('""', '"').toLowerCase()
+    ? literalName(node.token.text)
     : undefined;
+}
+
+function propertyReference(receiver, key) {
+  return /^[a-z_][a-z0-9_]*$/.test(key)
+    ? receiver + "." + key
+    : receiver + "[" + JSON.stringify(key) + "]";
+}
+
+function indexedReference({ obj, index, additionalIndexes }) {
+  const receiver = reference(obj);
+  if (!receiver || additionalIndexes?.length) return;
+  const key = stringLiteral(index);
+  if (key !== undefined) return propertyReference(receiver, key);
+  if (isLiteralExpression(index) && /^[0-9]+$/.test(index.token.text))
+    return receiver + "[" + String(Number(index.token.text)) + "]";
 }
 
 function reference(node) {
   if (isVariableExpression(node)) return node.name.text.toLowerCase();
+  if (isIndexedGetExpression(node)) return indexedReference(node);
   if (isDottedGetExpression(node)) {
     const receiver = reference(node.obj);
     if (receiver) return receiver + "." + node.name.text.toLowerCase();
@@ -65,8 +101,10 @@ function scanScript(path, ast, lineOffset = 0) {
       name: name.text.toLowerCase(),
       path,
       lineOffset,
+      parameters: func.parameters.map((parameter) => parameter.name.text.toLowerCase()),
       calls: [],
       assignments: [],
+      returns: [],
       taskEntries: [],
       observers: [],
       issues: [],
@@ -74,9 +112,25 @@ function scanScript(path, ast, lineOffset = 0) {
     const issue = (node, use) => {
       methods.issues.push({ path, line: lineOffset + node.range.start.line + 1, use });
     };
+    const recordAliases = (target, value) => {
+      methods.assignments.push({ target, value });
+      if (isAALiteralExpression(value)) {
+        for (const member of value.elements) {
+          if (isAAMemberExpression(member))
+            recordAliases(
+              propertyReference(target, literalName(member.keyToken.text)),
+              member.value,
+            );
+        }
+      } else if (isArrayLiteralExpression(value) && !value.hasSpread) {
+        value.elements
+          .filter((element) => !isCommentStatement(element))
+          .forEach((element, index) => recordAliases(target + "[" + index + "]", element));
+      }
+    };
     const assignment = (target, value) => {
       if (!target) return;
-      methods.assignments.push({ target, value });
+      recordAliases(target, value);
       if (target === "m.top.functionname") {
         const entry = stringLiteral(value);
         if (entry) methods.taskEntries.push(entry);
@@ -91,6 +145,12 @@ function scanScript(path, ast, lineOffset = 0) {
           const receiver = reference(node.obj);
           if (receiver) assignment(receiver + "." + node.name.text.toLowerCase(), node.value);
         },
+        IndexedSetStatement(node) {
+          assignment(indexedReference(node), node.value);
+        },
+        ReturnStatement(node) {
+          if (node.value) methods.returns.push(node.value);
+        },
         CallExpression(node) {
           const { callee, args } = node;
           if (isVariableExpression(callee)) {
@@ -104,12 +164,8 @@ function scanScript(path, ast, lineOffset = 0) {
             }
           } else if (isDottedGetExpression(callee)) {
             const name = callee.name.text.toLowerCase();
-            const receiver = reference(callee.obj);
-            methods.calls.push({ name, node, receiver, receiverType: constructorType(callee.obj) });
-            if (observers.has(name)) {
-              const callback = stringLiteral(args[1]);
-              if (callback) methods.observers.push(callback);
-            }
+            methods.calls.push({ name, node, receiver: callee.obj });
+            if (observers.has(name) && args[1]) methods.observers.push(args[1]);
           }
         },
       }),
@@ -134,30 +190,102 @@ function reachable(entries, methods) {
   return visited;
 }
 
-function collectRegistryAliases(methods) {
+function collectAliases(methods, renderMethods, types) {
   const component = new Set();
+  const returns = new Set();
   const locals = new Map(methods.map((method) => [method, new Set()]));
+  const hasType = (method, value) => {
+    if (!value) return false;
+    const source = reference(value);
+    return (
+      types.has(constructorType(value)) ||
+      component.has(source) ||
+      locals.get(method).has(source) ||
+      (isCallExpression(value) && returns.has(reference(value.callee)))
+    );
+  };
   let changed = true;
+  const add = (aliases, target) => {
+    if (aliases.has(target)) return;
+    aliases.add(target);
+    changed = true;
+  };
   while (changed) {
     changed = false;
     for (const method of methods) {
       const local = locals.get(method);
       for (const { target, value } of method.assignments) {
-        const aliases = target.startsWith("m.") ? component : local;
-        const source = reference(value);
-        if (aliases.has(target)) continue;
-        if (
-          !registryTypes.has(constructorType(value)) &&
-          !component.has(source) &&
-          !local.has(source)
-        )
-          continue;
-        aliases.add(target);
-        changed = true;
+        const aliases = target.startsWith("m.") || target.startsWith("m[") ? component : local;
+        if (!aliases.has(target) && hasType(method, value)) add(aliases, target);
+      }
+      // Values passed only by a Task entry cannot type a helper's render call.
+      if (!renderMethods.has(method.name)) continue;
+      if (method.returns.some((value) => hasType(method, value))) add(returns, method.name);
+      for (const { name, node } of method.calls) {
+        if (!isVariableExpression(node.callee)) continue;
+        const callee = renderMethods.get(name);
+        callee?.parameters.forEach((parameter, i) => {
+          if (hasType(method, node.args[i])) add(locals.get(callee), parameter);
+        });
       }
     }
   }
-  return { component, locals };
+  return (method, { receiver }) => hasType(method, receiver);
+}
+
+/** A generated render callback must not grow the BrightScript stack through a local call cycle. */
+function recursiveRenderCalls(methods) {
+  const open = new Set();
+  const checked = new Set();
+  const errors = [];
+  const visit = (name) => {
+    const method = methods.get(name);
+    checked.add(name);
+    open.add(name);
+    for (const call of method.calls) {
+      if (!isVariableExpression(call.node.callee) || !methods.has(call.name)) continue;
+      if (open.has(call.name)) {
+        errors.push({
+          path: method.path,
+          line: method.lineOffset + call.node.range.start.line + 1,
+          use: "recursive render call " + call.name + "()",
+        });
+      } else if (!checked.has(call.name)) {
+        visit(call.name);
+      }
+    }
+    open.delete(name);
+  };
+  for (const name of methods.keys()) if (!checked.has(name)) visit(name);
+  return errors;
+}
+
+function observerCallbacks(methods) {
+  const callbacks = new Set();
+  const parameters = new Map();
+  for (const method of methods) {
+    for (const observer of method.observers) {
+      const callback = stringLiteral(observer);
+      if (callback) callbacks.add(callback);
+      else {
+        const index = method.parameters.indexOf(reference(observer));
+        if (index === -1) continue;
+        const forwarded = parameters.get(method.name) ?? new Set();
+        forwarded.add(index);
+        parameters.set(method.name, forwarded);
+      }
+    }
+  }
+  for (const method of methods) {
+    for (const call of method.calls) {
+      if (!isVariableExpression(call.node.callee)) continue;
+      for (const index of parameters.get(call.name) ?? []) {
+        const callback = stringLiteral(call.node.args[index]);
+        if (callback) callbacks.add(callback);
+      }
+    }
+  }
+  return callbacks;
 }
 
 function componentViolations(component, methods, hierarchy, scriptPaths) {
@@ -167,7 +295,7 @@ function componentViolations(component, methods, hierarchy, scriptPaths) {
       if (field.onChange) callbacks.add(field.onChange.toLowerCase());
     for (const fn of api?.functions ?? []) if (fn.name) callbacks.add(fn.name.toLowerCase());
   }
-  for (const method of methods) for (const callback of method.observers) callbacks.add(callback);
+  for (const callback of observerCallbacks(methods)) callbacks.add(callback);
   const byName = new Map(methods.map((method) => [method.name, method]));
   if (byName.size !== methods.length) {
     return [
@@ -181,24 +309,36 @@ function componentViolations(component, methods, hierarchy, scriptPaths) {
         byName,
       )
     : new Set();
-  const aliases = collectRegistryAliases(methods);
-  const errors = [];
-  for (const method of methods) {
-    if (task.has(method.name) && !render.has(method.name)) continue;
+  const renderMethods = new Map(
+    methods
+      .filter(({ name }) => !task.has(name) || render.has(name))
+      .map((method) => [method.name, method]),
+  );
+  const isTaskOnly = collectAliases(methods, renderMethods, mainOrTaskObjects);
+  const isRegistry = collectAliases(methods, renderMethods, registryTypes);
+  const isMessagePort = collectAliases(methods, renderMethods, messagePortTypes);
+  const errors = recursiveRenderCalls(renderMethods);
+  for (const method of renderMethods.values()) {
     errors.push(...method.issues);
-    for (const { name, node, receiver, receiverType } of method.calls) {
-      if (
-        registryMutations.has(name) &&
-        (registryTypes.has(receiverType) ||
-          aliases.component.has(receiver) ||
-          aliases.locals.get(method).has(receiver))
+    for (const call of method.calls) {
+      const { name, node } = call;
+      let use;
+      if (name === "waitmessage" && isMessagePort(method, call)) {
+        use = "message port waitmessage()";
+      } else if (registryMutations.has(name) && isRegistry(method, call)) {
+        use = "registry " + name + "()";
+      } else if (
+        isTaskOnly(method, call) &&
+        !mainOrTaskObjects.has(constructorType(call.receiver))
       ) {
+        use = "Main/Task-only receiver " + name + "()";
+      }
+      if (use)
         errors.push({
           path: method.path,
           line: method.lineOffset + node.range.start.line + 1,
-          use: "registry " + name + "()",
+          use,
         });
-      }
     }
   }
   return errors.map((error) => ({ component, ...error }));

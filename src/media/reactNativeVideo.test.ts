@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetDegradedForTests } from "../host/degrade";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import Video, {
@@ -36,6 +37,44 @@ afterEach(() => {
   resetVideoWarnings();
   delete (globalThis as { __DEV__?: boolean }).__DEV__;
   vi.restoreAllMocks();
+});
+
+it("delivers subsequent video events after public callbacks throw or reject", async () => {
+  resetDegradedForTests();
+  (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const f = setup();
+  const state = vi.fn().mockImplementationOnce(() => {
+    throw new Error("playback state observer threw");
+  });
+  const rate = vi.fn(),
+    progress = vi.fn(),
+    error = vi.fn().mockRejectedValueOnce(new Error("error observer rejected"));
+  try {
+    await f.render({
+      source: { uri: "https://cdn.invalid/clip.mp4" },
+      onLoadStart: async () => {
+        throw new Error("load start observer rejected");
+      },
+      onPlaybackStateChanged: state,
+      onPlaybackRateChange: rate,
+      onProgress: progress,
+      onError: error,
+    });
+    f.scene.emit(f.video(), "state", "playing");
+    expect(rate).toHaveBeenCalledExactlyOnceWith({ playbackRate: 1 });
+    f.scene.emit(f.video(), "position", 5);
+    expect(progress).toHaveBeenCalledWith(expect.objectContaining({ currentTime: 5 }));
+    f.scene.emit(f.video(), "state", "error");
+    f.scene.emit(f.video(), "errorCode", -3);
+    await tick();
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ error: expect.objectContaining({ errorCode: "-3" }) }),
+    );
+    expect(warn.mock.calls.filter(([code]) => code === "C31_MEDIA_OBSERVER")).toHaveLength(1);
+  } finally {
+    f.root.unmount();
+  }
 });
 
 describe("react-native-video on Roku", () => {

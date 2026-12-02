@@ -11,11 +11,11 @@ import { FlatList } from "../react-native/flatList";
 import { ScrollView } from "../react-native/scrollView";
 import { SectionList } from "../react-native/sectionList";
 import { styleComponent } from "../react-native/styleInterop";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 export { Easing };
-let listenerID = 0,
-  warned = false;
+let listenerID = 0;
+type NativeDriverConfig = { useNativeDriver?: boolean };
 class AnimatedNode<T extends number | string = number> {
   private readonly forwarded = new Map<string, Array<[AnimatedNode<number | string>, string]>>();
   constructor(
@@ -70,13 +70,14 @@ export class Value extends AnimatedNode {
   private readonly offset: MutableValue<number>;
   private readonly startingValue: number;
   private readonly listenerIDs = new Set<number>();
-  constructor(initial: number, _config?: { useNativeDriver?: boolean }) {
+  constructor(initial: number, config?: NativeDriverConfig) {
     const value = makeMutable(initial),
       offset = makeMutable(0);
     super(() => value.value + offset.value);
     this.mutable = value;
     this.offset = offset;
     this.startingValue = initial;
+    warnNativeDriver(config);
   }
   setValue(value: number): void {
     this.mutable.value = value;
@@ -94,7 +95,7 @@ export class Value extends AnimatedNode {
   }
   stopAnimation(callback?: (value: number) => void): void {
     this.mutable.cancel();
-    callback?.(this.read());
+    if (callback) notifyAnimationEnd(callback, this.read());
   }
   /** Stops any animation and puts the value back to what it was created with. */
   resetAnimation(callback?: (value: number) => void): void {
@@ -127,7 +128,10 @@ export class ValueXY {
   readonly x: Value;
   readonly y: Value;
   private readonly listeners = new Map<string, [string, string]>();
-  constructor(initial: { x: number | Value; y: number | Value } = { x: 0, y: 0 }) {
+  constructor(
+    initial: { x: number | Value; y: number | Value } = { x: 0, y: 0 },
+    config?: NativeDriverConfig,
+  ) {
     const axis = (value: number | Value) => {
       if (typeof value === "number") return new Value(value);
       if (value instanceof Value) return value;
@@ -138,6 +142,7 @@ export class ValueXY {
     };
     this.x = axis(initial.x);
     this.y = axis(initial.y);
+    warnNativeDriver(config);
   }
   setValue(value: XY): void {
     this.x.setValue(value.x);
@@ -161,12 +166,12 @@ export class ValueXY {
   resetAnimation(callback?: (value: XY) => void): void {
     this.x.resetAnimation();
     this.y.resetAnimation();
-    callback?.(this.__getValue());
+    if (callback) notifyAnimationEnd(callback, this.__getValue());
   }
   stopAnimation(callback?: (value: XY) => void): void {
     this.x.stopAnimation();
     this.y.stopAnimation();
-    callback?.(this.__getValue());
+    if (callback) notifyAnimationEnd(callback, this.__getValue());
   }
   addListener(callback: (value: XY) => void): string {
     const id = String(++listenerID),
@@ -227,7 +232,7 @@ export class Color extends AnimatedNode<string> {
   readonly g: Value;
   readonly b: Value;
   readonly a: Value;
-  constructor(valueIn?: ColorInput) {
+  constructor(valueIn?: ColorInput, config?: NativeDriverConfig) {
     const channels = channelsOf(valueIn);
     const axis = (value: number | Value) => {
       if (typeof value === "number") return new Value(value);
@@ -250,6 +255,7 @@ export class Color extends AnimatedNode<string> {
     this.g = g;
     this.b = b;
     this.a = a;
+    warnNativeDriver(config);
   }
   /** Sets every channel from a color string or channel values. */
   setValue(value: ColorInput): void {
@@ -261,11 +267,11 @@ export class Color extends AnimatedNode<string> {
   }
   stopAnimation(callback?: (value: string) => void): void {
     for (const channel of [this.r, this.g, this.b, this.a]) channel.stopAnimation();
-    callback?.(this.__getValue());
+    if (callback) notifyAnimationEnd(callback, this.__getValue());
   }
   resetAnimation(callback?: (value: string) => void): void {
     for (const channel of [this.r, this.g, this.b, this.a]) channel.resetAnimation();
-    callback?.(this.__getValue());
+    if (callback) notifyAnimationEnd(callback, this.__getValue());
   }
 }
 /** Animates the four channels of a `Color` toward the target color. */
@@ -305,6 +311,25 @@ export interface CompositeAnimation {
   reset(): void;
 }
 type EndCallback = (result: { finished: boolean }) => void;
+const warnCompletionCallback = () =>
+  warnOnce(
+    "animated-completion",
+    "C06_ANIMATED_CALLBACK",
+    "An Animated completion callback failed. Other animations and notifications can continue.",
+  );
+
+function notifyAnimationEnd<Result>(
+  callback: ((result: Result) => void) | null | undefined,
+  result: Result,
+): void {
+  if (!callback) return;
+  try {
+    void Promise.resolve(callback(result)).catch(warnCompletionCallback);
+  } catch {
+    warnCompletionCallback();
+  }
+}
+
 interface DrivenConfig {
   /** Accepted for upstream compatibility; the Roku JS executor always runs the animation. */
   useNativeDriver?: boolean;
@@ -339,14 +364,13 @@ const defaultEasing = Easing.inOut(Easing.ease);
 const configError = (message: string): never => {
   throw new RokuHostError("C06_ANIMATION_CONFIG", message);
 };
-function warnNativeDriver(config: DrivenConfig) {
-  if (config.useNativeDriver && !warned) {
-    warned = true;
-    console.warn(
+function warnNativeDriver(config?: NativeDriverConfig): void {
+  if (config?.useNativeDriver)
+    warnOnce(
+      "animated-native-driver",
       "RNR_JS_ANIMATION_DRIVER",
-      "Native-thread animation performance is not qualified; using the Roku JS executor",
+      "Roku runs Animated on the JavaScript thread; useNativeDriver is ignored.",
     );
-  }
 }
 function target(toValue: unknown): number {
   if (typeof toValue !== "number")
@@ -366,8 +390,8 @@ function driven(
     start(callback) {
       warnNativeDriver(config);
       const report = (finished: boolean) => {
-        config.onComplete?.({ finished });
-        callback?.({ finished });
+        notifyAnimationEnd(config.onComplete, { finished });
+        notifyAnimationEnd(callback, { finished });
       };
       const animation = create(report);
       value.mutable.value = config.delay ? withDelay(config.delay, animation) : animation;
@@ -478,7 +502,7 @@ function parallel(
   const result: CompositeAnimation = {
     start(callback) {
       if (doneCount === animations.length) {
-        callback?.({ finished: true });
+        notifyAnimationEnd(callback, { finished: true });
         return;
       }
       ended.length = 0;
@@ -488,7 +512,7 @@ function parallel(
           doneCount++;
           if (doneCount === animations.length) {
             doneCount = 0;
-            callback?.(end);
+            notifyAnimationEnd(callback, end);
             return;
           }
           if (!end.finished && stopTogether) result.stop();
@@ -517,18 +541,18 @@ function sequence(animations: CompositeAnimation[]): CompositeAnimation {
     start(callback) {
       const onComplete = (result: { finished: boolean }) => {
         if (!result.finished) {
-          callback?.(result);
+          notifyAnimationEnd(callback, result);
           return;
         }
         if (++current === animations.length) {
           // Starting again without a reset begins from the first animation.
           current = 0;
-          callback?.(result);
+          notifyAnimationEnd(callback, result);
           return;
         }
         animations[current].start(onComplete);
       };
-      if (!animations.length) callback?.({ finished: true });
+      if (!animations.length) notifyAnimationEnd(callback, { finished: true });
       else animations[current].start(onComplete);
     },
     stop() {
@@ -560,25 +584,56 @@ function loop(
 ): CompositeAnimation {
   let isFinished = false,
     iterationsSoFar = 0;
+  let queued:
+    { timer: ReturnType<typeof setTimeout>; callback: EndCallback | undefined } | undefined;
+  const takeQueued = () => {
+    const previous = queued;
+    queued = undefined;
+    if (previous) clearTimeout(previous.timer);
+    return previous;
+  };
   return {
     start(callback) {
+      const previous = takeQueued();
+      if (previous) notifyAnimationEnd(previous.callback, { finished: false });
       const restart = (result: { finished: boolean } = { finished: true }): void => {
         if (isFinished || iterationsSoFar === iterations || result.finished === false) {
-          callback?.(result);
-        } else {
-          iterationsSoFar++;
-          if (resetBeforeIteration) animation.reset();
-          animation.start(restart);
+          notifyAnimationEnd(callback, result);
+          return;
+        }
+        iterationsSoFar++;
+        if (resetBeforeIteration) animation.reset();
+        let starting = true;
+        try {
+          animation.start((end) => {
+            if (!starting || !end.finished || isFinished || iterationsSoFar === iterations) {
+              restart(end);
+              return;
+            }
+            // An animation such as timing with duration 0 can finish in start().
+            // Let the next iteration run in a later turn without growing the JS stack.
+            const timer = setTimeout(() => {
+              if (queued?.timer !== timer) return;
+              queued = undefined;
+              restart(end);
+            }, 16);
+            queued = { timer, callback };
+          });
+        } finally {
+          starting = false;
         }
       };
-      if (!animation || iterations === 0) callback?.({ finished: true });
+      if (!animation || iterations === 0) notifyAnimationEnd(callback, { finished: true });
       else restart();
     },
     stop() {
       isFinished = true;
-      animation.stop();
+      const previous = takeQueued();
+      if (previous) notifyAnimationEnd(previous.callback, { finished: false });
+      else animation.stop();
     },
     reset() {
+      takeQueued();
       iterationsSoFar = 0;
       isFinished = false;
       animation.reset();
@@ -623,8 +678,7 @@ class AnimatedEvent {
       dispatch(...values);
       for (const listener of [...this.listeners]) listener(...values);
     };
-    if (options.useNativeDriver)
-      degraded("C06_ANIMATED_EVENT", "Roku maps Animated events in JavaScript.");
+    warnNativeDriver(options);
   }
   __getHandler() {
     return this.handler;

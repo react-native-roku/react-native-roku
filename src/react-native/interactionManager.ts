@@ -1,8 +1,16 @@
 import { EventEmitter } from "./nativeModules";
+import { warnOnce } from "../host/degrade";
+const warnObserver = () =>
+  warnOnce(
+    "interaction-observer",
+    "RNR_INTERACTION_LISTENER",
+    "An InteractionManager observer failed. Handles and later queued work remain active.",
+  );
+
 const events = new EventEmitter();
 const clock = () => performance.now();
 let deadline = 0;
-type Task = (() => void) | { gen(): Promise<unknown> };
+type Task = (() => unknown) | { gen(): Promise<unknown> };
 let sequence = 0,
   timer: ReturnType<typeof setTimeout> | undefined,
   flushing = false;
@@ -20,6 +28,13 @@ function schedule() {
     void flush();
   }, 0);
 }
+function reportTaskFailure() {
+  warnOnce(
+    "interaction-task",
+    "RNR_INTERACTION_TASK",
+    "An InteractionManager task failed; the remaining queued tasks can still run.",
+  );
+}
 async function flush() {
   if (interactions.size) return;
   flushing = true;
@@ -29,11 +44,15 @@ async function flush() {
       const next = queue.shift()!;
       if (next.cancelled) continue;
       try {
-        if (typeof next.task === "function") next.task();
-        else if (next.task) await next.task.gen();
+        if (typeof next.task === "function") {
+          const result = next.task();
+          if (typeof (result as PromiseLike<unknown> | null | undefined)?.then === "function")
+            await result;
+        } else if (next.task) await next.task.gen();
         next.resolve();
       } catch (error) {
         next.reject(error);
+        reportTaskFailure();
       }
       if (deadline > 0 && clock() - start >= deadline) break;
     }
@@ -49,7 +68,13 @@ export const InteractionManager = Object.freeze({
     interactionComplete: "interactionComplete",
   } as const),
   addListener(type: string, listener: (...args: unknown[]) => unknown, context?: unknown) {
-    return events.addListener(type, (...values: unknown[]) => listener.apply(context, values));
+    return events.addListener(type, (...values: unknown[]) => {
+      try {
+        void Promise.resolve(listener.apply(context, values)).catch(warnObserver);
+      } catch {
+        warnObserver();
+      }
+    });
   },
   setDeadline(value: number) {
     deadline = value;
@@ -57,13 +82,7 @@ export const InteractionManager = Object.freeze({
   createInteractionHandle(): number {
     const handle = ++sequence;
     interactions.add(handle);
-    try {
-      if (interactions.size === 1) events.emit("interactionStart");
-    } catch (error) {
-      interactions.delete(handle);
-      schedule();
-      throw error;
-    }
+    if (interactions.size === 1) events.emit("interactionStart");
     return handle;
   },
   clearInteractionHandle(handle: number): void {
@@ -78,10 +97,13 @@ export const InteractionManager = Object.freeze({
       queue.push(entry);
       schedule();
     });
+    // This queue also accepts fire-and-forget work. Keep its original failure
+    // available to callers of `then` without leaving ignored tasks unhandled.
+    void promise.catch(() => undefined);
     return {
       then: promise.then.bind(promise),
       done: (resolve?: () => void, reject?: (error: unknown) => void) => {
-        void promise.then(resolve, reject);
+        void promise.then(resolve, reject).catch(reportTaskFailure);
       },
       cancel() {
         if (!entry.cancelled) {

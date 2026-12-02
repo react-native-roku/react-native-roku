@@ -1,5 +1,6 @@
 import { createElement, createRef, StrictMode, useLayoutEffect, useRef } from "react";
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Pressable, Text, View } from "./primitives";
@@ -270,7 +271,9 @@ it("a retired native ref cannot focus, measure or mutate a replacement with the 
     await root.whenCommitted();
     expect(scene.operations.length).toBe(count);
     expect(measurements).toBe(0);
-    ref.current!.measure((_x, _y, width) => expect(width).toBe(200));
+    let measuredWidth: number | undefined;
+    ref.current!.measure((_x, _y, width) => (measuredWidth = width));
+    expect(measuredWidth).toBe(200);
     ref.current!.focus();
     expect(
       [...scene.nodes.values()].find((node) => node.fields.id === "same")?.fields.gainFocus,
@@ -329,5 +332,56 @@ it("pending focus/measurement from a removed ref is fenced through delayed nativ
     release();
     root.unmount();
     input.dispose();
+  }
+});
+
+const warnings = developmentWarnings();
+
+it("contains failed measurement callbacks before and after native placement", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeViewHandle>();
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => (release = resolve));
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { ...text, prepare: () => ready },
+  });
+  const dimensions: Array<[number, number]> = [];
+  let failed = false;
+  try {
+    root.render(
+      createElement(
+        View,
+        { ref, style: { width: 100, height: 20 } },
+        createElement(Text, {}, "measured"),
+      ),
+    );
+    expect(scene.root.children).toHaveLength(0);
+    const handle = ref.current!;
+    handle.measureInWindow((_x, _y, width, height) => {
+      dimensions.push([width, height]);
+      throw new Error("measurement callback threw");
+    });
+    handle.measureLayout(
+      {} as NativeViewHandle,
+      () => {},
+      async () => {
+        failed = true;
+        throw new Error("measurement failure rejected");
+      },
+    );
+    release();
+    await root.whenCommitted();
+    await Promise.resolve();
+    expect(failed).toBe(true);
+    handle.measure((_x, _y, width, height) => dimensions.push([width, height]));
+    expect(dimensions).toEqual([
+      [100, 20],
+      [100, 20],
+    ]);
+    expect(warnings.count("C03_MEASUREMENT_CALLBACK")).toBe(1);
+  } finally {
+    release();
+    root.unmount();
   }
 });

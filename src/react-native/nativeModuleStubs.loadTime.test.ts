@@ -33,6 +33,14 @@ it("answers what @react-native-clipboard/clipboard awaits: an empty clipboard th
   ).toBeUndefined();
 });
 
+it("keeps unsupported clipboard snapshots empty after a caller edits an earlier result", async () => {
+  const clipboard = nativeModuleStub("RNCClipboard") as { getStrings(): Promise<string[]> };
+  const local = await clipboard.getStrings();
+  local.push("edited by the application");
+  await expect(clipboard.getStrings()).resolves.toEqual([]);
+  expect(local).toEqual(["edited by the application"]);
+});
+
 it("answers what react-native-bootsplash reads: no splash is showing, and hide resolves", async () => {
   resetNativeModuleStubs();
   const splash = nativeModuleStub("RNBootSplash") as {

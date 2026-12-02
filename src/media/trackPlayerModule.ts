@@ -1,6 +1,7 @@
 import { nativeAudioResources } from "../react-native/environment";
-import { DeviceEventEmitter } from "../react-native/nativeModules";
+import { emitDeviceEventFromHost } from "../react-native/nativeModules";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { notifyMediaObserver } from "./mediaObserver";
 import {
   audioSource,
   audioWarning,
@@ -24,7 +25,7 @@ let repeatMode = 0;
 let progressInterval = 0;
 
 function emit(name: string, data: unknown) {
-  DeviceEventEmitter.emit(name, data);
+  emitDeviceEventFromHost(name, (listener) => notifyMediaObserver(listener, data));
 }
 function active() {
   if (!decoder || host !== nativeAudioResources())

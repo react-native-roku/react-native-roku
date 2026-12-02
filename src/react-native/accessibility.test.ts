@@ -1,4 +1,4 @@
-import { createElement, createRef } from "react";
+import { createElement, createRef, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetDegradedForTests } from "../host/degrade";
 import { normalizeAccessibility } from "./accessibility";
@@ -7,10 +7,14 @@ import { NativeSystemState } from "./NativeSystemState";
 import { NativeInput } from "./NativeInput";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { View, Text, Pressable } from "./primitives";
-import type { NativeViewHandle } from "./nativeViewHandle";
+import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { FlatList } from "./flatList";
+import { Image } from "./image";
 import { TextInput } from "./textInput";
+import { ScrollView } from "./scrollView";
+import { SectionList } from "./sectionList";
+import { TouchableHighlight } from "./touchables";
 
 const text = {
   prepare() {},
@@ -60,6 +64,80 @@ function fixture() {
 }
 
 describe("committed accessibility semantics (host contracts; firmware speech pending)", () => {
+  it("uses ARIA range and disabled values on Text before their React Native aliases", async () => {
+    const f = fixture();
+    try {
+      await f.render(
+        createElement(
+          Text,
+          {
+            nativeID: "range",
+            accessibilityValue: { min: 0, now: 3, max: 10 },
+            accessibilityState: { disabled: true },
+            "aria-valuemax": 5,
+            "aria-disabled": false,
+          },
+          "Progress",
+        ),
+      );
+      const semantics = f.host.placement("range")?.accessibility;
+      expect(semantics?.value).toMatchObject({ min: 0, now: 3, max: 5 });
+      expect(semantics?.state.disabled).toBe(false);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  it("updates Text announcements using the React Native live-region modes", async () => {
+    const f = fixture();
+    const render = (mode: "polite" | "assertive" | "none", message: string) =>
+      f.render(createElement(Text, { nativeID: "notice", accessibilityLiveRegion: mode }, message));
+    try {
+      await render("polite", "Ready");
+      await render("polite", "Ready");
+      await render("assertive", "Failed");
+      await render("none", "Silent");
+      expect(f.speech).toEqual([
+        { message: "Ready", queue: true },
+        { message: "Failed", queue: false },
+      ]);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  it("keeps Image rendered while aria-hidden toggles its accessibility exposure", async () => {
+    const f = fixture();
+    const render = (hidden: boolean) =>
+      f.render(
+        createElement(
+          View,
+          { accessible: true },
+          createElement(Image, {
+            nativeID: "poster",
+            source: "pkg:/poster.png",
+            accessible: true,
+            "aria-hidden": hidden,
+            accessibilityElementsHidden: true,
+            style: { width: 80, height: 60 },
+          }),
+        ),
+      );
+    try {
+      await render(false);
+      expect(f.host.placement("poster")?.accessibilityHidden).toBe(false);
+      const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster");
+      expect(poster?.fields.uri).toBe("pkg:/poster.png");
+      await render(true);
+      expect(f.host.placement("poster")?.accessibilityHidden).toBe(true);
+      await render(false);
+      expect(f.host.placement("poster")?.accessibilityHidden).toBe(false);
+      expect([...f.scene.nodes.values()].find((node) => node.type === "poster")).toBe(poster);
+    } finally {
+      f.dispose();
+    }
+  });
+
   it("parses ARIA IDREF whitespace separately from explicit RN label identities", () => {
     expect(
       normalizeAccessibility({
@@ -865,4 +943,160 @@ describe("committed accessibility semantics (host contracts; firmware speech pen
       f.dispose();
     }
   });
+});
+
+it("commits label overrides for list and image and the scroll live region", async () => {
+  const f = fixture();
+  try {
+    await f.render(
+      createElement(
+        View,
+        {},
+        createElement(FlatList<string>, {
+          nativeID: "audit-list",
+          data: ["row"],
+          renderItem: ({ item }) => createElement(Text, {}, item),
+          accessibilityLabel: "Long list label",
+          "aria-label": "Results",
+        }),
+        createElement(Image, {
+          nativeID: "audit-image",
+          source: "pkg:/poster.png",
+          accessibilityLabel: "Long image label",
+          "aria-label": "Poster",
+          style: { width: 30, height: 30 },
+        }),
+        createElement(ScrollView, {
+          nativeID: "audit-scroll",
+          accessibilityLiveRegion: "polite",
+          style: { width: 100, height: 100 },
+        }),
+      ),
+    );
+    expect(f.host.placement("audit-list")?.accessibility?.label).toBe("Results");
+    expect(f.host.placement("audit-image")?.accessibility?.label).toBe("Poster");
+    expect(f.host.placement("audit-scroll")?.accessibility?.live).toBe("polite");
+  } finally {
+    f.dispose();
+  }
+});
+
+it("updates Text exposure without removing its rendered label", async () => {
+  const f = fixture();
+  const render = (
+    props: Pick<ComponentProps<typeof Text>, "accessible" | "importantForAccessibility">,
+  ) => f.render(createElement(Text, { nativeID: "audit-text", ...props }, "Visible text"));
+  try {
+    await render({ accessible: false });
+    expect(f.host.placement("audit-text")?.accessibilityHidden).toBe(true);
+    await render({ accessible: true, importantForAccessibility: "no" });
+    expect(f.host.placement("audit-text")?.accessibilityHidden).toBe(true);
+    await render({ accessible: true, importantForAccessibility: "auto" });
+    expect(f.host.placement("audit-text")?.accessibilityHidden).toBe(false);
+    expect([...f.scene.nodes.values()].some((node) => node.fields.text === "Visible text")).toBe(
+      true,
+    );
+  } finally {
+    f.dispose();
+  }
+});
+
+it("resolves TextInput label references and forwards explicit checked state", async () => {
+  const f = fixture();
+  try {
+    await f.render(
+      createElement(
+        View,
+        {},
+        createElement(Text, { nativeID: "audit-entry-label" }, "Type your answer"),
+        createElement(TextInput, {
+          nativeID: "audit-entry",
+          "aria-labelledby": "audit-entry-label",
+          "aria-checked": "mixed",
+          accessibilityLabel: "Fallback label",
+          accessibilityState: { checked: false },
+        }),
+      ),
+    );
+    const entry = f.host.placement("audit-entry");
+    expect(entry?.accessibility?.labelledBy).toEqual(["audit-entry-label"]);
+    expect(entry?.accessibilityLabel).toBe("Type your answer");
+    expect(entry?.accessibility?.state.checked).toBe("mixed");
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps TouchableHighlight's ARIA metadata and authored remote focus policy", async () => {
+  const f = fixture();
+  const render = (focusable: boolean) =>
+    f.render(
+      createElement(
+        TouchableHighlight,
+        {
+          nativeID: "audit-touchable",
+          onPress: () => {},
+          role: "checkbox",
+          accessibilityState: { checked: false },
+          accessibilityValue: { max: 10 },
+          "aria-checked": true,
+          "aria-valuemax": 5,
+          focusable,
+          style: { width: 100, height: 40 },
+        },
+        createElement(View, {}),
+      ),
+    );
+  try {
+    await render(false);
+    const placement = f.host.placement("audit-touchable");
+    expect(placement?.accessibility?.state.checked).toBe(true);
+    expect(placement?.accessibility?.value.max).toBe(5);
+    expect(f.input.isTargetEnabled("audit-touchable")).toBe(false);
+    await render(true);
+    expect(f.input.isTargetEnabled("audit-touchable")).toBe(true);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("publishes declared Image and SectionList directions on their outer nodes", async () => {
+  const f = fixture();
+  const target = createRef<NativeViewHandle>();
+  const render = (tag: number | null) =>
+    f.render([
+      createElement(Pressable, {
+        key: "target",
+        nativeID: "audit-focus-target",
+        ref: target,
+        style: { width: 40, height: 40 },
+      }),
+      createElement(Image, {
+        key: "image",
+        nativeID: "audit-poster",
+        source: "pkg:/poster.png",
+        style: { width: 20, height: 20 },
+        nextFocusDown: tag,
+      }),
+      createElement(SectionList<string>, {
+        key: "section",
+        nativeID: "audit-section",
+        sections: [{ data: ["row"] }],
+        renderItem: ({ item }) => createElement(Text, {}, item),
+        nextFocusRight: tag,
+        style: { width: 150, height: 80 },
+      }),
+    ]);
+  try {
+    await render(null);
+    expect(f.host.placement("audit-poster")?.focusTargets?.down).toBeNull();
+    expect(f.host.placement("audit-section")?.focusTargets?.right).toBeNull();
+    const tag = findNodeHandle(target.current);
+    expect(typeof tag).toBe("number");
+    await render(tag);
+    expect(f.host.placement("audit-poster")?.focusTargets?.down).toBe(tag);
+    expect(f.host.placement("audit-section")?.focusTargets?.right).toBe(tag);
+  } finally {
+    f.dispose();
+  }
 });

@@ -1,5 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Pressable, Text, View } from "./primitives";
@@ -22,6 +23,7 @@ import {
 } from "./gestureHandler";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
+const warnings = developmentWarnings();
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
@@ -104,6 +106,44 @@ it("never calls a gesture callback and exposes the library constants", () => {
   expect(Directions.LEFT).toBe(2);
   expect(Object.isFrozen(State)).toBe(true);
 });
+
+it.each(["legacy", "detector"] as const)(
+  "warns for a %s touch handler and keeps its remote button usable",
+  async (kind) => {
+    const activated = vi.fn();
+    const pressed = vi.fn();
+    const button = createElement(
+      RectButton,
+      { nativeID: "gesture-button", style: { width: 100, height: 40 }, onPress: pressed },
+      label("Open"),
+    );
+    const disabled = await mount(
+      createElement(PanGestureHandler, { enabled: false }, label("Idle")),
+    );
+    disabled.dispose();
+    expect(warnings.count("C32_PLATFORM_API")).toBe(0);
+    const handler =
+      kind === "legacy"
+        ? createElement(PanGestureHandler, { onGestureEvent: activated }, button)
+        : createElement(GestureDetector, { gesture: Gesture.Tap().onStart(activated) }, button);
+    const additional =
+      kind === "legacy"
+        ? createElement(TapGestureHandler)
+        : createElement(GestureDetector, { gesture: Gesture.Pan() });
+    const view = await mount(createElement(View, {}, handler, additional));
+    try {
+      expect(view.node("gesture-button")?.fields.focusable).toBe(true);
+      view.input.observeFocus("gesture-button", true);
+      view.input.dispatch({ key: "select", phase: "down" });
+      view.input.dispatch({ key: "select", phase: "up" });
+      expect(pressed).toHaveBeenCalledTimes(1);
+      expect(activated).not.toHaveBeenCalled();
+      expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+    } finally {
+      view.dispose();
+    }
+  },
+);
 
 it("makes buttons that Select presses, and ignores them when disabled", async () => {
   const pressed: string[] = [];

@@ -74,7 +74,7 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
     // Created once, so a render does not hand the native view a new handler.
     const [trackFocus] = useState(() => (event: NativeFocusEvent) => {
       lastFocused.current = event.target.nativeID;
-      latest.current.onFocusCapture?.(event);
+      return latest.current.onFocusCapture?.(event);
     });
     useLayoutEffect(() => {
       const id = view.current?.nativeID;

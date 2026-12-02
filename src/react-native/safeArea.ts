@@ -13,6 +13,7 @@ import { View } from "./primitives";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { degraded, warnOnce } from "../host/degrade";
 
 interface Insets {
   readonly top: number;
@@ -67,18 +68,33 @@ export const SafeAreaView = forwardRef<
   for (const edge of edges ?? ["top", "right", "bottom", "left"]) {
     if (!insets[edge]) continue;
     const name = `padding${edge[0].toUpperCase()}${edge.slice(1)}`;
-    const current =
-      style[name] ??
-      style[edge === "top" || edge === "bottom" ? "paddingVertical" : "paddingHorizontal"] ??
-      style.padding ??
-      0;
-    if (typeof current !== "number")
-      throw new RokuHostError("C03_SAFE_AREA", "Nonzero insets require numeric padding");
-    padding[name] = current + insets[edge];
+    const axis =
+      style[edge === "top" || edge === "bottom" ? "paddingVertical" : "paddingHorizontal"];
+    const authored = style[name] ?? axis ?? style.padding ?? 0;
+    let points: number;
+    if (typeof authored === "number") {
+      points = authored;
+    } else {
+      degraded(
+        "C03_SAFE_AREA",
+        "A safe-area edge uses point padding and its inset because relative padding cannot be added.",
+        "safe-area-relative-padding",
+      );
+      points =
+        [axis, style.padding].find((value): value is number => typeof value === "number") ?? 0;
+    }
+    padding[name] = points + insets[edge];
   }
   return createElement(View, { ...viewProps, ref, style: [style, padding] }, children);
 });
 SafeAreaView.displayName = "RokuSafeAreaView";
+
+const warnSafeAreaObserver = () =>
+  warnOnce(
+    "safe-area-observer",
+    "C03_SAFE_AREA_CALLBACK",
+    "A safe-area callback failed. Later committed measurements can still be observed.",
+  );
 
 /** A View that reports the insets and frame it sits in: once after it mounts and again when
  * either changes (the library's native view reports through `onChange`). */
@@ -97,7 +113,12 @@ export const SafeAreaListener = forwardRef<
     latest = useRef(onChange);
   latest.current = onChange;
   useEffect(() => {
-    latest.current?.({ insets, frame });
+    if (!latest.current) return;
+    try {
+      void Promise.resolve(latest.current({ insets, frame })).catch(warnSafeAreaObserver);
+    } catch {
+      warnSafeAreaObserver();
+    }
   }, [
     insets.top,
     insets.right,

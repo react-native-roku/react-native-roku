@@ -196,6 +196,33 @@ describe("P01 React to SceneGraph host contracts (host evidence)", () => {
   });
 
   describe("deferred handlers", () => {
+    it("still applies queued React work after a raw host handler throws", () => {
+      const scene = new RecordingSceneGraph();
+      const root = createPreparedSceneRoot(scene);
+      const after = vi.fn();
+      let update: (value: number) => void = () => undefined;
+      function Screen() {
+        const [value, setValue] = useState(0);
+        update = setValue;
+        return createElement("label", { fields: { text: String(value) } });
+      }
+      try {
+        root.render(createElement(Screen));
+        expect(() =>
+          root.runDeferred(() => {
+            update(7);
+            throw new Error("host observation failed");
+          }, after),
+        ).toThrow("host observation failed");
+        expect(scene.root.children[0].fields.text).toBe("0");
+        root.settleDeferred();
+        expect(scene.root.children[0].fields.text).toBe("7");
+        expect(after).toHaveBeenCalledTimes(1);
+      } finally {
+        root.unmount();
+      }
+    });
+
     it("runs every after callback when one throws, then rethrows the first error", () => {
       const root = createPreparedSceneRoot(new RecordingSceneGraph());
       const order: string[] = [];

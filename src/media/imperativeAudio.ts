@@ -1,6 +1,6 @@
 import { createElement, useSyncExternalStore, type ReactNode } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import {
   SceneGraphAudio,
   validateAudioSource,
@@ -8,6 +8,7 @@ import {
   type SceneGraphAudioRef,
 } from "./SceneGraphAudio";
 import type { AudioObservation, AudioSnapshot } from "./audioSession";
+import { notifyMediaObserver } from "./mediaObserver";
 
 const empty: AudioSnapshot = Object.freeze({ state: "none" });
 const formats: Record<string, SceneAudioSource["format"]> = {
@@ -52,6 +53,19 @@ export function audioSource(value: unknown): SceneAudioSource | undefined {
   return result;
 }
 
+/** Preserve the first refusal after attempting the command on every live resource. */
+export function runAudioCommands<T>(resources: Iterable<T>, command: (resource: T) => void): void {
+  let failure: { reason: unknown } | undefined;
+  for (const resource of resources) {
+    try {
+      command(resource);
+    } catch (reason) {
+      failure ??= { reason };
+    }
+  }
+  if (failure) throw failure.reason;
+}
+
 /** Nonvisual decoder resources share the app root and survive screen navigation. */
 export class AudioResources {
   private readonly players = new Set<ImperativeAudio>();
@@ -67,7 +81,7 @@ export class AudioResources {
   };
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
-    if (!enabled) for (const player of this.players) player.setPaused(true);
+    if (!enabled) runAudioCommands(this.players, (player) => player.setPaused(true));
   }
   create(observe: (event: AudioObservation) => void, retire?: () => void) {
     if (this.retired) throw new RokuHostError("C31_AUDIO_RETIRED", "The audio host has retired");
@@ -83,7 +97,19 @@ export class AudioResources {
       this.queued = false;
       if (this.retired) return;
       this.rendered = Array.from(this.players, (p) => p.element());
-      for (const fn of this.listeners) fn();
+      const warn = () =>
+        warnOnce(
+          "audio-resource-listener",
+          "C31_AUDIO_LISTENER",
+          "An audio resource listener failed. Remaining updates are still delivered.",
+        );
+      for (const fn of this.listeners) {
+        try {
+          void Promise.resolve(fn()).catch(warn);
+        } catch {
+          warn();
+        }
+      }
     });
   }
   remove(player: ImperativeAudio) {
@@ -133,9 +159,10 @@ export class ImperativeAudio {
   }
   setPaused(paused: boolean) {
     this.active();
-    this.paused = paused || !this.host.enabled;
-    if (this.paused) this.surface?.pause();
+    const next = paused || !this.host.enabled;
+    if (next) this.surface?.pause();
     else this.surface?.resume();
+    this.paused = next;
     this.host.update();
   }
   seek(seconds: number) {
@@ -187,13 +214,13 @@ export class ImperativeAudio {
       onObservation: (event: AudioObservation) => {
         if (accept()) {
           this.snapshot = event.snapshot;
-          this.observe(event);
+          return this.observe(event);
         }
       },
       onError: (error: Error) => {
         if (!accept()) return;
         this.snapshot = { ...this.snapshot, state: "error", errorMessage: error.message };
-        this.observe({ kind: "error", snapshot: this.snapshot });
+        return this.observe({ kind: "error", snapshot: this.snapshot });
       },
     });
   }
@@ -204,7 +231,7 @@ export class ImperativeAudio {
     this.source = undefined;
     this.snapshot = empty;
     this.host.remove(this);
-    this.onRelease?.();
+    notifyMediaObserver(this.onRelease);
   }
 }
 

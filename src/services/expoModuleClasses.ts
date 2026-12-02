@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import { Platform as RokuPlatform } from "../react-native/environment";
 
 /** The classes of Expo's native module system, in JavaScript (see `expoModulesCore.ts`). */
@@ -8,32 +9,89 @@ export interface EventSubscription {
   remove(): void;
 }
 
+type EventListeners = Map<PropertyKey, Map<Listener, object>>;
+const listenersByEmitter = new WeakMap<object, EventListeners>();
+
+function createEventListeners(emitter: object): EventListeners {
+  const listeners: EventListeners = new Map();
+  listenersByEmitter.set(emitter, listeners);
+  return listeners;
+}
+
+function warnExpoObserver(): void {
+  warnOnce(
+    "expo-event-observer",
+    "C03_EXPO_EVENT_OBSERVER",
+    "An Expo native event listener failed. Other listeners still receive the event.",
+  );
+}
+
+const warnExpoObservation = () =>
+  warnOnce(
+    "expo-native-event-observation",
+    "C03_EXPO_EVENT_OBSERVER",
+    "Expo could not update native event observation. JavaScript subscriptions still work.",
+  );
+
+function updateExpoObservation(work: () => unknown): void {
+  try {
+    const result = work();
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnExpoObservation);
+  } catch {
+    warnExpoObservation();
+  }
+}
+
+/** A runtime-owned notification must give each subscribed listener a turn. */
+export function notifyExpoHostEvent<Events extends EventsMap, Name extends keyof Events>(
+  emitter: EventEmitter<Events>,
+  name: Name,
+  ...args: Parameters<Events[Name]>
+): void {
+  const listeners = listenersByEmitter.get(emitter)?.get(name);
+  for (const listener of [...(listeners?.keys() ?? [])]) {
+    try {
+      void Promise.resolve(listener(...args)).catch(warnExpoObserver);
+    } catch {
+      warnExpoObserver();
+    }
+  }
+}
+
 /** Expo's event emitter, in JavaScript. */
 export class EventEmitter<Events extends EventsMap = Record<never, never>> {
-  readonly #listeners = new Map<keyof Events, Set<Listener>>();
+  readonly #listeners = createEventListeners(this);
   // Expo's native emitters call these when the first listener arrives and the last leaves.
   startObserving?(eventName: keyof Events): void;
   stopObserving?(eventName: keyof Events): void;
   addListener<Name extends keyof Events>(name: Name, listener: Events[Name]): EventSubscription {
-    let set = this.#listeners.get(name);
-    if (!set) this.#listeners.set(name, (set = new Set()));
-    if (!set.size) this.startObserving?.(name);
-    set.add(listener);
-    return { remove: () => this.removeListener(name, listener) };
+    let registrations = this.#listeners.get(name);
+    if (!registrations) this.#listeners.set(name, (registrations = new Map()));
+    const first = !registrations.size;
+    const registration = registrations.get(listener) ?? {};
+    registrations.set(listener, registration);
+    if (first) updateExpoObservation(() => this.startObserving?.(name));
+    return {
+      remove: () => {
+        if (this.#listeners.get(name)?.get(listener) === registration)
+          this.removeListener(name, listener);
+      },
+    };
   }
   removeListener<Name extends keyof Events>(name: Name, listener: Events[Name]): void {
     const set = this.#listeners.get(name);
     if (!set?.delete(listener)) return;
     if (!set.size) {
       this.#listeners.delete(name);
-      this.stopObserving?.(name);
+      updateExpoObservation(() => this.stopObserving?.(name));
     }
   }
   removeAllListeners(name: keyof Events): void {
-    if (this.#listeners.delete(name)) this.stopObserving?.(name);
+    if (this.#listeners.delete(name)) updateExpoObservation(() => this.stopObserving?.(name));
   }
   emit<Name extends keyof Events>(name: Name, ...args: Parameters<Events[Name]>): void {
-    for (const listener of [...(this.#listeners.get(name) ?? [])]) listener(...args);
+    for (const listener of [...(this.#listeners.get(name)?.keys() ?? [])]) listener(...args);
   }
   listenerCount<Name extends keyof Events>(name: Name): number {
     return this.#listeners.get(name)?.size ?? 0;

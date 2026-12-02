@@ -1,3 +1,4 @@
+import { warnOnce } from "../../host/degrade";
 import type { SceneRoot } from "../../renderer/SceneRoot";
 import { accessibilitySpeech } from "../accessibility";
 import type { NativePlacement } from "../nativeHostContext";
@@ -178,6 +179,13 @@ export class PublicationQueue {
   }
 }
 
+const warnLayoutCallback = () =>
+  warnOnce(
+    "layout-callback",
+    "C03_LAYOUT_CALLBACK",
+    "A layout callback failed. Other layout observers still receive measurements.",
+  );
+
 /** Deliver every changed layout of a publication in one synchronous React
  * batch, so state updates from N callbacks commit (and lay out) once instead
  * of once per callback. */
@@ -197,11 +205,19 @@ function deliverLayouts(
       deliveredLayouts.set(id, placement);
       // The node's callback is the current one, though the plan may be older.
       const latest = placement.node?.props.layout?.onLayout;
-      (typeof latest === "function" ? (latest as (event: unknown) => void) : callback)({
-        nativeEvent: {
-          layout: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-        },
-      });
+      const listener =
+        typeof latest === "function" ? (latest as (event: unknown) => void) : callback;
+      try {
+        const result: unknown = listener({
+          nativeEvent: {
+            layout: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          },
+        });
+        if (result != null && (typeof result === "object" || typeof result === "function"))
+          void Promise.resolve(result).catch(warnLayoutCallback);
+      } catch {
+        warnLayoutCallback();
+      }
     }
   });
 }

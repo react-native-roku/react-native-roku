@@ -9,12 +9,14 @@ import {
   useState,
 } from "react";
 import { Text, type NativeTextProps } from "./primitives";
+import { degraded } from "../host/degrade";
 import { aliasNativeViewHandle, findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "./nativeHostContext";
 import type { TextEntrySession } from "../services/DeviceServices";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
+import { warnOnce } from "../host/degrade";
 
 export interface NativeTextInputProps extends NativeTextProps {
   readonly value?: string;
@@ -54,20 +56,44 @@ export interface NativeTextInputHandle extends NativeViewHandle {
 // Inputs that are mounted, for `TextInput.State`.
 const mountedInputs = new Set<NativeTextInputHandle>();
 
+const warnTextInputObserver = () =>
+  warnOnce(
+    "text-input-observer",
+    "C07_TEXT_INPUT_CALLBACK",
+    "A TextInput callback failed. The current editor and other notifications can still continue.",
+  );
+
+function notifyTextInput<Args extends unknown[]>(
+  callback: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
+  if (!callback) return;
+  try {
+    const result: unknown = callback(...args);
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnTextInputObserver);
+  } catch {
+    warnTextInputObserver();
+  }
+}
+
 /** Text-backed input with an optional, explicitly admitted platform dialog. */
 const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProps>((props, ref) => {
   const host = useNativeHost();
   const label = useRef<NativeViewHandle>(null);
   const changeCount = useRef(0);
   /** React Native's onChange, sent with every onChangeText. */
-  const emitChange = (text: string) =>
-    current.current.onChange?.({
-      nativeEvent: {
-        text,
-        eventCount: ++changeCount.current,
-        target: findNodeHandle(label.current),
-      },
-    });
+  const emitChange = (text: string) => {
+    const { onChange } = current.current;
+    if (onChange)
+      notifyTextInput(onChange, {
+        nativeEvent: {
+          text,
+          eventCount: ++changeCount.current,
+          target: findNodeHandle(label.current),
+        },
+      });
+  };
   const [text, setText] = useState(props.defaultValue ?? "");
   const [editCount, setEditCount] = useState(0);
   const value = props.value ?? text;
@@ -133,9 +159,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
         pending.close();
       }
     }
-    current.current.onEndEditing?.({ nativeEvent: { text: finalText } });
+    notifyTextInput(current.current.onEndEditing, { nativeEvent: { text: finalText } });
     if (mounted.current && requestEpoch.current === epoch)
-      current.current.onBlur?.({ nativeEvent: {} });
+      notifyTextInput(current.current.onBlur, { nativeEvent: {} });
   };
   const updateEditor = (next: string) => {
     const pending = session.current;
@@ -214,11 +240,14 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             )
               return;
             const port = host.textEntry;
-            if (!port)
-              throw new RokuHostError(
+            if (!port) {
+              degraded(
                 "C07_TEXT_ENTRY",
-                "An editable input requires the native keyboard port",
+                "The Roku host has no keyboard port; TextInput remains visible without opening an editor.",
+                "C07_TEXT_ENTRY:no-keyboard",
               );
+              return;
+            }
             const ownsRequest = prepareKeyboardFocus();
             if (!ownsRequest() || !mounted.current || !host.active || session.current) return;
             host.cancelInput();
@@ -261,31 +290,52 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             editorText.current = latestValue.current.slice(0, input.maxLength ?? 4096);
             const currentRequest = () =>
               mounted.current && host.active && requestEpoch.current === epoch;
-            void pending.result.then((result) => {
-              if (!currentRequest() || session.current !== pending) return;
-              const next = result?.slice(0, current.current.maxLength ?? 4096);
-              const finalText = next ?? editorText.current;
-              const changed = next !== editorText.current;
-              session.current = undefined;
-              editorText.current = "";
-              releaseKeyboard();
-              releaseText();
-              host.runSync(() => {
-                if (next !== undefined) {
-                  setText(next);
-                  if (current.current.value === undefined) latestValue.current = next;
-                  if (changed) {
-                    current.current.onChangeText?.(next);
-                    emitChange(next);
+            void pending.result
+              .then((result) => {
+                if (!currentRequest() || session.current !== pending) return;
+                const next = result?.slice(0, current.current.maxLength ?? 4096);
+                const finalText = next ?? editorText.current;
+                const changed = next !== editorText.current;
+                session.current = undefined;
+                editorText.current = "";
+                releaseKeyboard();
+                releaseText();
+                host.runSync(() => {
+                  if (next !== undefined) {
+                    setText(next);
+                    if (current.current.value === undefined) latestValue.current = next;
+                    if (changed) {
+                      notifyTextInput(current.current.onChangeText, next);
+                      emitChange(next);
+                    }
+                    if (!currentRequest()) return;
+                    notifyTextInput(current.current.onSubmitEditing, {
+                      nativeEvent: { text: next },
+                    });
                   }
-                  if (!currentRequest()) return;
-                  current.current.onSubmitEditing?.({ nativeEvent: { text: next } });
+                  if (currentRequest())
+                    notifyTextInput(current.current.onEndEditing, {
+                      nativeEvent: { text: finalText },
+                    });
+                  if (currentRequest())
+                    notifyTextInput(current.current.onBlur, { nativeEvent: {} });
+                });
+              })
+              .catch(() => {
+                if (!currentRequest()) return;
+                if (session.current === pending) {
+                  try {
+                    blur();
+                  } catch {
+                    // blur retires the session before invoking the provider or callbacks.
+                  }
                 }
-                if (currentRequest())
-                  current.current.onEndEditing?.({ nativeEvent: { text: finalText } });
-                if (currentRequest()) current.current.onBlur?.({ nativeEvent: {} });
+                warnOnce(
+                  "text-entry-result",
+                  "RNR_TEXT_ENTRY_RESULT",
+                  "The TextInput editing session could not finish; the field remains editable.",
+                );
               });
-            });
             keyboardRelease.current = trackKeyboardSession(
               pending,
               () => {
@@ -294,7 +344,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
               () => mounted.current && host.active,
             );
             try {
-              current.current.onFocus?.({ nativeEvent: {} });
+              notifyTextInput(current.current.onFocus, { nativeEvent: {} });
               if (!currentRequest() || session.current !== pending) return;
               const retain = (remove: (() => void) | undefined) => {
                 // A synchronous replay may retire this input before subscribe
@@ -315,7 +365,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                   setText(next);
                   setEditCount((count) => count + 1);
                   if (current.current.value === undefined) latestValue.current = next;
-                  current.current.onChangeText?.(next);
+                  notifyTextInput(current.current.onChangeText, next);
                   emitChange(next);
                 });
               });
@@ -336,7 +386,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                   lastSelection = { start, end };
                   if (current.current.onSelectionChange)
                     host.runSync(() =>
-                      current.current.onSelectionChange?.({
+                      notifyTextInput(current.current.onSelectionChange, {
                         nativeEvent: { selection: { start, end } },
                       }),
                     );
@@ -396,7 +446,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       focusable: remote && props.focusable !== false ? undefined : false,
       onPress: remote
         ? (event) => {
-            props.onPress?.(event);
+            notifyTextInput(props.onPress, event);
             handle.focus();
           }
         : undefined,

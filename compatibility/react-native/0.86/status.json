@@ -25,7 +25,7 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemAndInsets.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -97,11 +97,10 @@
         },
         "isReduceMotionEnabled": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemAndInsets.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Missing host data uses reduced motion with one warning. A host observation replaces the fallback."
+          ]
         },
         "isReduceTransparencyEnabled": {
           "status": "partial",
@@ -112,11 +111,10 @@
         },
         "isScreenReaderEnabled": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemAndInsets.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Missing host data uses false with one warning until a host observation is available."
+          ]
         },
         "prefersCrossFadeTransitions": {
           "status": "partial",
@@ -135,7 +133,7 @@
         },
         "setAccessibilityFocus": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/nativeViewHandle.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -1507,19 +1505,17 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/appState.focusEvents.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Focus and blur follow separate host focus observations. A lifecycle change alone does not report focus."
+          ]
         },
         "currentState": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/environment.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Returns null without a mounted Roku root. A mounted root reports its observed lifecycle state."
+          ]
         },
         "isAvailable": {
           "status": "supported",
@@ -1537,7 +1533,7 @@
       "members": {
         "addChangeListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemAndInsets.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -1545,19 +1541,17 @@
         },
         "getColorScheme": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/environment.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Returns null without a mounted Roku root and otherwise reads the host scheme or an app override."
+          ]
         },
         "setColorScheme": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/environment.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Changes the mounted root's scheme override. Without a root the request is ignored with one development warning."
+          ]
         }
       }
     },
@@ -1572,19 +1566,17 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/backHandler.fallback.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Delegates to the mounted input port. Without that port, returns a removable inert subscription and warns once."
+          ]
         },
         "exitApp": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/backHandler.fallback.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Requests exit through the mounted host. Without an exit capability it does nothing and warns once."
+          ]
         }
       }
     },
@@ -1935,19 +1927,15 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Root viewport changes publish a matching window and screen. Nested roots with the same viewport do not duplicate events."
+          ]
         },
         "get": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
+          "limitations": ["The root reports logical window and screen dimensions at scale one."]
         },
         "set": {
           "status": "no-op",
@@ -3423,11 +3411,10 @@
         },
         "aria-label": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "An explicit ARIA label overrides the React Native alias on the committed list viewport. Firmware speech remains device-pending."
+          ]
         },
         "aria-labelledby": {
           "status": "partial",
@@ -5143,19 +5130,17 @@
         },
         "aria-hidden": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Changes the committed Image accessibility exposure without replacing its Poster. Firmware accessibility traversal still needs device evidence."
+          ]
         },
         "aria-label": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "An explicit ARIA label overrides the React Native alias on the committed poster. Firmware speech remains device-pending."
+          ]
         },
         "aria-labelledby": {
           "status": "partial",
@@ -5380,11 +5365,10 @@
         },
         "nextFocusDown": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The poster's committed directional link accepts a native tag or an explicit null stop. Device focus transitions remain device-pending."
+          ]
         },
         "nextFocusForward": {
           "status": "no-op",
@@ -6043,11 +6027,10 @@
         },
         "prefetchWithMetadata": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/image.api.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Shares Image.prefetch's Poster and result. The query root name and root tag are ignored."
+          ]
         },
         "queryCache": {
           "status": "partial",
@@ -7222,7 +7205,7 @@
         },
         "createInteractionHandle": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/interactionManager.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -7230,11 +7213,10 @@
         },
         "runAfterInteractions": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/interactionManager.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Runs queued JavaScript tasks after interaction leases finish. Async tasks hold their place in the queue until settlement and failures remain observable."
+          ]
         },
         "setDeadline": {
           "status": "supported",
@@ -7252,7 +7234,7 @@
       "members": {
         "addListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/keyboard.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -7284,7 +7266,7 @@
         },
         "removeAllListeners": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/keyboard.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -8340,7 +8322,7 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/linking.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -8393,7 +8375,7 @@
         },
         "openURL": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/linking.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -9702,31 +9684,22 @@
       "members": {
         "get": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
+          "limitations": ["Returns the logical layout scale of one."]
         },
         "getFontScale": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
+          "limitations": ["Returns the logical font scale of one."]
         },
         "getPixelSizeForLayoutSize": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
+          "limitations": ["Converts layout size to integer pixels using the current logical scale."]
         },
         "roundToNearestPixel": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/environment.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -9785,7 +9758,7 @@
         },
         "isTVOS": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/platformFacts.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -13856,11 +13829,10 @@
         },
         "accessibilityLiveRegion": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The ScrollView viewport publishes the authored live-region policy. The host test verifies metadata, with firmware announcement behavior device-pending."
+          ]
         },
         "accessibilityRespondsToUserInteraction": {
           "status": "no-op",
@@ -14365,11 +14337,10 @@
         },
         "nextFocusUp": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/directionalFocus.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The outer viewport publishes a directional tag or an explicit null stop. This test covers committed link metadata; device focus behavior remains unverified."
+          ]
         },
         "onAccessibilityAction": {
           "status": "no-op",
@@ -15891,11 +15862,10 @@
         },
         "nextFocusRight": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "SectionList forwards the directional tag or explicit null stop to its outer native viewport. Device focus transitions remain device-pending."
+          ]
         },
         "nextFocusUp": {
           "status": "partial",
@@ -16509,12 +16479,11 @@
           "limitations": ["Accepted and ignored: there is no pull to refresh with a remote."]
         },
         "removeClippedSubviews": {
-          "status": "partial",
-          "tests": [],
+          "status": "no-op",
+          "tests": ["src/react-native/sectionList.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "On the same data and viewport, both values keep the same virtualized mount window. The list uses its own window and overscan policy."
+          ]
         },
         "renderItem": {
           "status": "partial",
@@ -16941,7 +16910,7 @@
         },
         "share": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/gracefulDegradation.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -17021,75 +16990,64 @@
       "members": {
         "currentHeight": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemModules.test.ts"],
+          "limitations": ["The status bar height is undefined on Roku."]
         },
         "popStackEntry": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar. Stack operations keep their documented token shape and share one development warning."
+          ]
         },
         "pushStackEntry": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar. Stack operations keep their documented token shape and share one development warning."
+          ]
         },
         "replaceStackEntry": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar. Stack operations keep their documented token shape and share one development warning."
+          ]
         },
         "setBackgroundColor": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         },
         "setBarStyle": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         },
         "setHidden": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         },
         "setNetworkActivityIndicatorVisible": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         },
         "setTranslucent": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "There is no status bar to change. Calls have no effect and share one development warning."
+          ]
         }
       },
       "instanceMembers": {
@@ -20277,11 +20235,10 @@
         },
         "accessibilityLiveRegion": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "A top-level Text publishes polite and assertive updates through the host announcement port. Mode none suppresses updates. Firmware speech still needs device evidence."
+          ]
         },
         "accessibilityRespondsToUserInteraction": {
           "status": "no-op",
@@ -20331,11 +20288,10 @@
         },
         "accessible": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Disabling accessibility hides the Text placement's semantics while leaving its label rendered. Firmware traversal remains device-pending."
+          ]
         },
         "adjustsFontSizeToFit": {
           "status": "no-op",
@@ -20377,11 +20333,10 @@
         },
         "aria-disabled": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "A top-level Text publishes the ARIA disabled state to the host, including false overriding accessibilityState.disabled. Firmware speech still needs device evidence."
+          ]
         },
         "aria-expanded": {
           "status": "partial",
@@ -20441,11 +20396,10 @@
         },
         "aria-valuemax": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "A top-level Text publishes the ARIA maximum to the host, taking precedence over accessibilityValue.max. Firmware speech still needs device evidence."
+          ]
         },
         "aria-valuemin": {
           "status": "partial",
@@ -20518,11 +20472,10 @@
         },
         "importantForAccessibility": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Switching between auto and no changes committed accessibility exposure without removing the rendered label. Firmware traversal remains device-pending."
+          ]
         },
         "lineBreakStrategyIOS": {
           "status": "no-op",
@@ -20917,11 +20870,10 @@
         },
         "aria-checked": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "TextInput forwards the explicit mixed state ahead of the React Native checked alias on the committed placement. Firmware speech remains device-pending."
+          ]
         },
         "aria-disabled": {
           "status": "partial",
@@ -20957,11 +20909,10 @@
         },
         "aria-labelledby": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "TextInput retains the named reference and resolves the committed label with alias fallback. Firmware speech remains device-pending."
+          ]
         },
         "aria-live": {
           "status": "partial",
@@ -22370,11 +22321,10 @@
         },
         "aria-checked": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "TouchableHighlight forwards the explicit ARIA checked state ahead of the RN accessibilityState alias. Firmware speech remains device-pending."
+          ]
         },
         "aria-disabled": {
           "status": "partial",
@@ -22442,11 +22392,10 @@
         },
         "aria-valuemax": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "TouchableHighlight forwards the ARIA range maximum ahead of the RN accessibilityValue alias. Firmware speech remains device-pending."
+          ]
         },
         "aria-valuemin": {
           "status": "partial",
@@ -22482,11 +22431,10 @@
         },
         "delayLongPress": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/touchables.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The remote Select hold uses the requested delay and consumes release after a long press. Physical remote timing remains unverified."
+          ]
         },
         "delayPressIn": {
           "status": "no-op",
@@ -22512,11 +22460,10 @@
         },
         "focusable": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/accessibility.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The touchable enters or leaves the host's remote focus targets when focusable changes. The device focus transition remains device-pending."
+          ]
         },
         "hasTVPreferredFocus": {
           "status": "partial",
@@ -24245,7 +24192,7 @@
         },
         "getEnforcing": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/nativeModules.test.ts"],
           "limitations": [
             "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
           ],
@@ -24503,19 +24450,15 @@
       "members": {
         "cancel": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemModules.test.ts"],
+          "limitations": ["Cancellation does nothing because Roku channels do not start vibration."]
         },
         "vibrate": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemModules.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Roku has no vibration motor. Vibration requests do nothing and warn once in development."
+          ]
         }
       }
     },
@@ -26380,11 +26323,10 @@
         },
         "onLayout": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/virtualizedList.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "The adapter forwards committed viewport layout through FlatList. The test covers the first measure and a later resize."
+          ]
         },
         "onLostPointerCapture": {
           "status": "no-op",

@@ -7,7 +7,7 @@
  * says so once (`C32_PLATFORM_API`). The shapes `create` and the
  * presets return are React Native's.
  */
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 
 export type LayoutAnimationType =
   "spring" | "linear" | "easeInEaseOut" | "easeIn" | "easeOut" | "keyboard";
@@ -45,6 +45,13 @@ const Presets = Object.freeze({
   } as LayoutAnimationConfig,
 });
 type Callback = () => void;
+const warnCompletionFailure = () =>
+  warnOnce(
+    "layout-animation-callback",
+    "C32_LAYOUT_ANIMATION_CALLBACK",
+    "A LayoutAnimation completion callback failed. The layout still applies immediately.",
+  );
+
 function configureNext(
   _config?: LayoutAnimationConfig,
   onAnimationDidEnd?: Callback,
@@ -55,7 +62,22 @@ function configureNext(
     "LayoutAnimation does not animate on Roku: the next layout change applies at once. Animate a value with Animated or Reanimated where the motion matters.",
     "C32_PLATFORM_API:LayoutAnimation",
   );
-  if (onAnimationDidEnd) setTimeout(onAnimationDidEnd, 0);
+  if (!onAnimationDidEnd) return;
+  let delivered = false;
+  const finish = () => {
+    if (delivered) return;
+    delivered = true;
+    try {
+      void Promise.resolve(onAnimationDidEnd()).catch(warnCompletionFailure);
+    } catch {
+      warnCompletionFailure();
+    }
+  };
+  try {
+    setTimeout(finish, 0);
+  } catch {
+    void Promise.resolve().then(finish);
+  }
 }
 const preset = (config: LayoutAnimationConfig) => (onAnimationDidEnd?: Callback) =>
   configureNext(config, onAnimationDidEnd);

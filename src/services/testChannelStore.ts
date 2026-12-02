@@ -1,4 +1,5 @@
 import { nativeDeviceServices } from "../react-native/environment";
+import type { DeviceServices } from "./DeviceServices";
 import { warnOnce } from "../host/degrade";
 
 export interface TestStoreItem {
@@ -16,9 +17,10 @@ export interface TestStoreItem {
 export async function testStore(
   op: "catalog" | "purchase" | "restore",
   sku?: string,
+  owner?: DeviceServices,
 ): Promise<TestStoreItem[]> {
   try {
-    const transport = nativeDeviceServices().testChannelStore;
+    const transport = (owner ?? nativeDeviceServices()).testChannelStore;
     if (!transport) throw Error("Roku ChannelStore test mode is unavailable");
     const rows = await transport.request({ op, ...(sku !== undefined && { sku }) });
     if (
@@ -67,4 +69,18 @@ export function transactionTime(row: TestStoreItem) {
   if (!row.purchaseDate) return null;
   const time = Date.parse(row.purchaseDate);
   return Number.isFinite(time) ? time : null;
+}
+
+export function notifyTestPurchaseListener(callback: () => void): void {
+  const warn = () =>
+    warnOnce(
+      "channel-store.listener",
+      "RNR_TEST_STORE_LISTENER",
+      "A ChannelStore test purchase listener failed. The store result is unchanged.",
+    );
+  try {
+    void Promise.resolve(callback()).catch(warn);
+  } catch {
+    warn();
+  }
 }

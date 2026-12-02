@@ -1,9 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { installNativeAnimationFrames } from "./nativeTimers";
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+const warnings = developmentWarnings();
 
 it("settles every promise and rejects iterator failures when Hermes lacks allSettled", async () => {
   const descriptor = Object.getOwnPropertyDescriptor(Promise, "allSettled")!;
@@ -86,4 +88,95 @@ it("supplies setImmediate and clearImmediate, as React Native does, and clears a
   vi.runAllTimers();
   expect(order).toEqual(["x", "y"]);
   expect(() => setImmediate(undefined as never)).toThrow("callback");
+});
+
+it("runs fallback idle work on a later turn, with a bounded budget and cancellation", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("requestIdleCallback", undefined);
+  vi.stubGlobal("cancelIdleCallback", undefined);
+  installNativeAnimationFrames();
+  const ordinary = vi.fn();
+  const expired = vi.fn();
+  const cancelled = vi.fn();
+  requestIdleCallback(ordinary, { timeout: 100 });
+  requestIdleCallback(expired, { timeout: 0 });
+  cancelIdleCallback(requestIdleCallback(cancelled));
+  expect(ordinary).not.toHaveBeenCalled();
+  vi.runAllTimers();
+  const normalDeadline = ordinary.mock.calls[0][0] as IdleDeadline;
+  expect(normalDeadline.didTimeout).toBe(false);
+  expect(normalDeadline.timeRemaining()).toBeGreaterThan(0);
+  expect(normalDeadline.timeRemaining()).toBeLessThanOrEqual(4);
+  vi.advanceTimersByTime(5);
+  expect(normalDeadline.timeRemaining()).toBe(0);
+  const expiredDeadline = expired.mock.calls[0][0] as IdleDeadline;
+  expect(expiredDeadline.didTimeout).toBe(true);
+  expect(expiredDeadline.timeRemaining()).toBe(0);
+  expect(cancelled).not.toHaveBeenCalled();
+  expect(warnings.count("RNR_IDLE_CALLBACK")).toBe(1);
+});
+
+it("preserves the host's own idle callback pair", () => {
+  const request = vi.fn();
+  const cancel = vi.fn();
+  vi.stubGlobal("requestIdleCallback", request);
+  vi.stubGlobal("cancelIdleCallback", cancel);
+  installNativeAnimationFrames();
+  expect(globalThis.requestIdleCallback).toBe(request);
+  expect(globalThis.cancelIdleCallback).toBe(cancel);
+  expect(warnings.count("RNR_IDLE_CALLBACK")).toBe(0);
+});
+
+it("keeps repeat cleanup of fallback interval handles within the fallback owner", () => {
+  const clear = vi.fn((handle: number) => {
+    if (handle < 0) throw Error("firmware does not own fallback timer IDs");
+  });
+  vi.stubGlobal("setInterval", undefined);
+  vi.stubGlobal("setTimeout", () => 101);
+  vi.stubGlobal("clearTimeout", clear);
+  vi.stubGlobal("clearInterval", clear);
+  installNativeAnimationFrames();
+  const handle = setInterval(() => undefined, 10);
+  clearTimeout(handle);
+  expect(() => clearTimeout(handle)).not.toThrow();
+  expect(() => clearInterval(handle)).not.toThrow();
+  expect(clear).toHaveBeenCalledExactlyOnceWith(101);
+});
+
+it("retires a fallback interval when the timer rejects rearming and keeps future intervals available", () => {
+  const pending: Array<() => void> = [];
+  let refusing = false;
+  let nativeId = 100;
+  const failure = Error("Roku timer could not schedule another turn");
+  vi.stubGlobal("setInterval", undefined);
+  vi.stubGlobal("setTimeout", (callback: () => void) => {
+    pending.push(callback);
+    if (refusing) throw failure;
+    return ++nativeId;
+  });
+  vi.stubGlobal("clearTimeout", () => {});
+  installNativeAnimationFrames();
+
+  const tick = vi.fn();
+  const interval = setInterval(tick, 1);
+  refusing = true;
+  expect(() => pending.shift()!()).not.toThrow();
+  expect(tick).toHaveBeenCalledOnce();
+  expect(warnings.count("RNR_INTERVAL_SCHEDULER")).toBe(1);
+  pending.shift()!();
+  expect(tick).toHaveBeenCalledOnce();
+  clearInterval(interval);
+
+  expect(() => setInterval(tick, 1)).toThrow(failure);
+  pending.shift()!();
+  expect(tick).toHaveBeenCalledOnce();
+
+  refusing = false;
+  const later = setInterval(() => {
+    tick();
+    clearInterval(later);
+  }, 1);
+  pending.shift()!();
+  expect(tick).toHaveBeenCalledTimes(2);
+  expect(pending).toEqual([]);
 });

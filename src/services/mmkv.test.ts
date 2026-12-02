@@ -200,6 +200,25 @@ describe("react-native-mmkv on the Roku registry", () => {
     root.unmount();
   });
 
+  it("blocks later writes when the registry rejects its flush without a reason", async () => {
+    const { root, mmkv, registry } = await mount();
+    const flush = vi.spyOn(registry, "flush").mockRejectedValueOnce(undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const storage = mmkv.createMMKV({ id: "flush-fault" });
+    try {
+      storage.set("first", "unconfirmed");
+      storage.set("coalesced", "shares the first flush");
+      await settle();
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(registry.durable.size).toBe(0);
+      expect(() => storage.set("second", "new")).toThrow(/C21_MMKV_PERSIST/);
+      expect(storage.getString("second")).toBeUndefined();
+      expect(flush).toHaveBeenCalledTimes(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("throws where data would be lost: a refused write, a failed flush, a read-only instance, a host without a synchronous registry", async () => {
     const registry = new Registry();
     const { root, mmkv } = await mount(registry);
@@ -263,4 +282,135 @@ describe("react-native-mmkv on the Roku registry", () => {
     delete (globalThis as { __DEV__?: boolean }).__DEV__;
     root.unmount();
   });
+});
+
+it("keeps accepted registry writes and notifies later listeners after callback failure", async () => {
+  const { root, mmkv, registry } = await mount();
+  vi.stubGlobal("__DEV__", true);
+  const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const storage = new mmkv.MMKV({ id: "listeners" });
+  const delivered = vi.fn();
+  storage.addOnValueChangedListener(() => {
+    throw Error("storage listener threw");
+  });
+  storage.addOnValueChangedListener(async () => {
+    throw Error("storage listener rejected");
+  });
+  storage.addOnValueChangedListener(delivered);
+  try {
+    expect(() => storage.set("one", "first")).not.toThrow();
+    expect(() => storage.set("two", "second")).not.toThrow();
+    await settle();
+    expect(storage.getString("two")).toBe("second");
+    expect(registry.durable.size).toBe(2);
+    expect(delivered.mock.calls).toEqual([["one"], ["two"]]);
+    expect(warnings.mock.calls.filter((call) => call[0] === "C21_MMKV_LISTENER")).toHaveLength(1);
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("renders an absent object for invalid persisted JSON and replaces it only on an explicit write", async () => {
+  const { root, mmkv, registry } = await mount();
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const storage = new mmkv.MMKV({ id: "decode" });
+  const invalid = "{invalid";
+  storage.set("object", invalid);
+  await settle();
+  const { Text } = await import("../react-native/primitives");
+  let update!: (set: (old?: { visits: number }) => { visits: number }) => void;
+  const rendered: unknown[] = [];
+  function Screen() {
+    const [object, setObject] = mmkv.useMMKVObject<{ visits: number }>("object", storage);
+    update = setObject;
+    rendered.push(object);
+    return createElement(Text, {}, String(object?.visits ?? 0));
+  }
+  try {
+    root.render(createElement(Screen));
+    await root.whenCommitted();
+    expect(rendered).toEqual([undefined]);
+    expect(storage.getString("object")).toBe(invalid);
+    expect(registry.flushes).toBe(1);
+    const replace = vi.fn((old?: { visits: number }) => ({ visits: (old?.visits ?? 0) + 1 }));
+    update(replace);
+    await root.whenCommitted();
+    await settle();
+    expect(replace).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(storage.getString("object")).toBe('{"visits":1}');
+    expect(rendered.at(-1)).toEqual({ visits: 1 });
+    expect(warn.mock.calls.filter((call) => call[0] === "C21_MMKV_JSON")).toHaveLength(1);
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps a screen mounted when a persisted MMKV buffer is malformed", async () => {
+  const registry = new Registry();
+  const id = "decode-buffer";
+  const path = `react-native-roku-mmkv/${id.length}:${id}|bytes`;
+  registry.buffered.set(path, "a!!!?");
+  registry.durable.set(path, "a!!!?");
+  const { root, mmkv } = await mount(registry);
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const storage = new mmkv.MMKV({ id });
+  const rendered: Array<ArrayBuffer | undefined> = [];
+  function Screen() {
+    const [value] = mmkv.useMMKVBuffer("bytes", storage);
+    rendered.push(value);
+    return null;
+  }
+  try {
+    root.render(createElement(Screen));
+    await root.whenCommitted();
+    expect(rendered).toEqual([undefined]);
+    expect(storage.getBuffer("bytes")).toBeUndefined();
+    expect(registry.durable.get(path)).toBe("a!!!?");
+    expect(registry.flushes).toBe(0);
+    root.render(null);
+    await root.whenCommitted();
+    storage.set("bytes", new Uint8Array([1, 2, 255]).buffer);
+    await root.whenCommitted();
+    await settle();
+    expect([...new Uint8Array(storage.getBuffer("bytes")!)]).toEqual([1, 2, 255]);
+    expect(registry.durable.get(path)).toBe("aAQL/");
+    expect(warn.mock.calls.filter((call) => call[0] === "C21_MMKV_BUFFER")).toHaveLength(1);
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("reads stable buffer snapshots across commits and publishes a replacement after a write", async () => {
+  const { root, mmkv } = await mount();
+  const storage = new mmkv.MMKV({ id: "buffer-snapshot" });
+  const snapshots: Array<ArrayBuffer | undefined> = [];
+  function Screen({ revision }: { revision: number }) {
+    const [value] = mmkv.useMMKVBuffer("bytes", storage);
+    snapshots[revision] = value;
+    return null;
+  }
+  try {
+    storage.set("bytes", new Uint8Array([1, 2]).buffer);
+    await settle();
+    root.render(createElement(Screen, { revision: 0 }));
+    await root.whenCommitted();
+    expect([...new Uint8Array(snapshots[0]!)]).toEqual([1, 2]);
+    root.render(createElement(Screen, { revision: 1 }));
+    await root.whenCommitted();
+    expect(snapshots[1]).toBe(snapshots[0]);
+    const copied = new Uint8Array(storage.getBuffer("bytes")!);
+    copied[0] = 99;
+    expect([...new Uint8Array(snapshots[1]!)]).toEqual([1, 2]);
+    storage.set("bytes", new Uint8Array([3, 4]).buffer);
+    await root.whenCommitted();
+    expect(snapshots[1]).not.toBe(snapshots[0]);
+    expect([...new Uint8Array(snapshots[1]!)]).toEqual([3, 4]);
+  } finally {
+    root.unmount();
+  }
 });

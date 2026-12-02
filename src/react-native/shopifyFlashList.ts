@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type RefAttributes,
 } from "react";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { FlatList, type FlatListHandle, type FlatListProps } from "./flatList";
 
 /**
@@ -86,6 +86,25 @@ export interface FlashListRef<TItem> {
   getNativeScrollRef(): unknown;
 }
 
+const warnFlashListCallback = () =>
+  warnOnce(
+    "flash-list-lifecycle",
+    "C03_FLASH_LIST_CALLBACK",
+    "A FlashList callback failed. The list can continue to mount and update.",
+  );
+
+function notifyFlashList<Args extends unknown[]>(
+  callback: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
+  if (!callback) return;
+  try {
+    void Promise.resolve(callback(...args)).catch(warnFlashListCallback);
+  } catch {
+    warnFlashListCallback();
+  }
+}
+
 function FlashListInner<TItem>(
   props: FlashListProps<TItem>,
   ref: React.ForwardedRef<FlashListRef<TItem>>,
@@ -120,10 +139,10 @@ function FlashListInner<TItem>(
   const started = useRef(Date.now());
   const loaded = useRef(false);
   useEffect(() => {
-    onCommitLayoutEffect?.();
+    notifyFlashList(onCommitLayoutEffect);
     if (!loaded.current && items.length > 0) {
       loaded.current = true;
-      onLoad?.({ elapsedTimeInMs: Date.now() - started.current });
+      notifyFlashList(onLoad, { elapsedTimeInMs: Date.now() - started.current });
     }
   });
   // FlatList cannot scroll to a row it has not measured; FlashList can. Jump
@@ -131,21 +150,24 @@ function FlashListInner<TItem>(
   // try again, as FlashList does internally.
   const failure = useRef<{ averageItemLength: number } | undefined>(undefined);
   const scrollToIndex = useCallback(
-    (params: { index: number; animated?: boolean; viewPosition?: number; viewOffset?: number }) =>
-      new Promise<void>((resolve) => {
-        const attempt = (tries: number) => {
-          failure.current = undefined;
-          list.current?.scrollToIndex(params);
-          const failed = failure.current as { averageItemLength: number } | undefined;
-          if (!failed || tries >= 20) return resolve();
-          list.current?.scrollToOffset({
-            offset: failed.averageItemLength * params.index,
-            animated: false,
-          });
-          setTimeout(() => attempt(tries + 1), 16);
-        };
-        attempt(0);
-      }),
+    async (params: {
+      index: number;
+      animated?: boolean;
+      viewPosition?: number;
+      viewOffset?: number;
+    }) => {
+      for (let tries = 0; tries <= 20; tries++) {
+        failure.current = undefined;
+        list.current?.scrollToIndex(params);
+        const failed = failure.current as { averageItemLength: number } | undefined;
+        if (!failed || tries === 20) return;
+        list.current?.scrollToOffset({
+          offset: failed.averageItemLength * params.index,
+          animated: false,
+        });
+        await new Promise<void>((resolve) => setTimeout(resolve, 16));
+      }
+    },
     [],
   );
   useImperativeHandle(
@@ -155,7 +177,14 @@ function FlashListInner<TItem>(
       scrollToIndex: (params) => scrollToIndex(params),
       scrollToItem(params) {
         const index = items.indexOf(params.item);
-        if (index >= 0) void scrollToIndex({ ...params, index });
+        if (index >= 0)
+          void scrollToIndex({ ...params, index }).catch(() =>
+            warnOnce(
+              "flash-list-scroll",
+              "C05_FLASH_LIST_SCROLL",
+              "FlashList could not finish scrolling to the item. The current list remains usable.",
+            ),
+          );
       },
       scrollToEnd: (params) => list.current?.scrollToEnd(params),
       scrollToTop: (params) => list.current?.scrollToOffset({ offset: 0, ...params }),
@@ -215,7 +244,7 @@ export function useRecyclingState<T>(
       return;
     }
     setValue(initial);
-    onReset?.();
+    notifyFlashList(onReset);
     // The dependencies are the caller's, as in FlashList.
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
   return [value, setValue];

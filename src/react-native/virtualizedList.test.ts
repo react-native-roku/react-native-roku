@@ -221,3 +221,28 @@ it("uses the first viewability pair with original collection items and omits a m
     f.dispose();
   }
 });
+
+it("sends measured layout when the VirtualizedList viewport changes", async () => {
+  const f = fixture();
+  const onLayout = vi.fn();
+  try {
+    await f.render({ onLayout });
+    expect(onLayout).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        nativeEvent: expect.objectContaining({
+          layout: expect.objectContaining({ width: 100, height: 300 }),
+        }),
+      }),
+    );
+    await f.render({ onLayout, style: { width: 160, height: 240, flexGrow: 0 } });
+    expect(onLayout).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        nativeEvent: expect.objectContaining({
+          layout: expect.objectContaining({ width: 160, height: 240 }),
+        }),
+      }),
+    );
+  } finally {
+    f.dispose();
+  }
+});

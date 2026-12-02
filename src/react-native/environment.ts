@@ -3,6 +3,8 @@ import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { purchasesModule } from "../services/purchasesModule";
+import { amplitudeConnectivity, amplitudeNative } from "../services/amplitudeNative";
+import { analyticsReactNative, sovranNative } from "../services/segmentNative";
 import { warnOnce } from "./devWarning";
 import { withNativeModuleStubs } from "./nativeModuleStubs";
 import type { NativeInput, TVEvent } from "./NativeInput";
@@ -47,7 +49,16 @@ const bindings: Environment[] = [],
 const defaultSystem = new NativeSystemState();
 const systemListeners = new Set<(event: SystemEvent) => void>();
 let releaseSystem: (() => void) | undefined;
-const system = () => current().system ?? defaultSystem;
+const system = () => bindings[bindings.length - 1]?.system ?? defaultSystem;
+function hasSystemRoot(): boolean {
+  if (bindings.length) return true;
+  degraded(
+    "C01_ENVIRONMENT",
+    "Appearance and AppState have no mounted Roku root; their state is unknown and color scheme changes are ignored.",
+    "C01_ENVIRONMENT:system",
+  );
+  return false;
+}
 let size: ScaledSize | undefined;
 /** The last size a root mounted at, for code that asks after it unmounts. */
 let lastKnownSize: ScaledSize | undefined;
@@ -86,6 +97,10 @@ export function nativeDeviceServices(): DeviceServices {
 }
 /** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
 export const NativeModules = withNativeModuleStubs({
+  AmplitudeReactNative: amplitudeNative,
+  AmplitudeReactNativeConnectivity: amplitudeConnectivity,
+  AnalyticsReactNative: analyticsReactNative,
+  Sovran: sovranNative,
   get RNPurchases() {
     return purchasesModule;
   },
@@ -93,9 +108,28 @@ export const NativeModules = withNativeModuleStubs({
     return trackPlayerModule;
   },
   get RokuCapabilities() {
-    return current().services?.nativeCapabilities;
+    return bindings[bindings.length - 1]?.services?.nativeCapabilities;
   },
 });
+
+const warnEnvironmentListener = () =>
+  warnOnce(
+    "environment-listener",
+    "C01_ENVIRONMENT_LISTENER",
+    "A Roku system or viewport listener failed. Other listeners still receive updates.",
+  );
+
+function notifyEnvironmentListener<T>(listener: (event: T) => void, event: T): void {
+  try {
+    void Promise.resolve(listener(event)).catch(warnEnvironmentListener);
+  } catch {
+    warnEnvironmentListener();
+  }
+}
+
+function publishSystemEvent(event: SystemEvent): void {
+  for (const listener of [...systemListeners]) notifyEnvironmentListener(listener, event);
+}
 
 export function bindNativeEnvironment(environment: Environment): () => void {
   const { width, height } = environment.viewport;
@@ -119,16 +153,15 @@ export function bindNativeEnvironment(environment: Environment): () => void {
     throw new RokuHostError("C01_ENVIRONMENT", "Mounted roots must share a system-state port");
   bindings.push(token);
   if (!releaseSystem) {
-    releaseSystem = system().subscribe((event) => {
-      for (const listener of [...systemListeners]) listener(event);
-    });
+    releaseSystem = system().subscribe(publishSystemEvent);
     // Listeners added before the first root learn the network facts the
     // device reported before it mounted.
     const network = system().getSnapshot().network;
-    if (network)
-      for (const listener of [...systemListeners]) listener({ type: "network", value: network });
+    if (network) publishSystemEvent({ type: "network", value: network });
   }
-  if (changed) for (const listener of [...listeners]) listener({ window: size!, screen: size! });
+  if (changed)
+    for (const listener of [...listeners])
+      notifyEnvironmentListener(listener, { window: size!, screen: size! });
   return () => {
     const index = bindings.indexOf(token);
     if (index >= 0) bindings.splice(index, 1);
@@ -177,6 +210,11 @@ export function nativeLinkingSystem(): NativeSystemState | undefined {
   return bindings[bindings.length - 1]?.system;
 }
 
+/** Logical viewport metrics supplied by a mounted root. */
+export function nativeViewportDimensions(): ScaledSize | undefined {
+  return size;
+}
+
 /** The device's network facts, or undefined before a root mounts or the device reports them. */
 export function nativeNetworkFacts(): NetworkFacts | undefined {
   return bindings.length ? system().getSnapshot().network : undefined;
@@ -190,11 +228,14 @@ export function subscribeNativeSystem(listener: (event: SystemEvent) => void): (
 }
 
 export const Appearance = Object.freeze({
-  getColorScheme: () => system().getColorScheme(),
-  setColorScheme: (scheme: ColorSchemeName | "unspecified") => system().setColorScheme(scheme),
+  getColorScheme: () => (hasSystemRoot() ? system().getColorScheme() : null),
+  setColorScheme(scheme: ColorSchemeName | "unspecified") {
+    if (hasSystemRoot()) system().setColorScheme(scheme);
+  },
   addChangeListener(listener: (event: { colorScheme: ColorSchemeName }) => void) {
     const callback = (event: SystemEvent) => {
-      if (event.type === "appearance") listener({ colorScheme: event.value as ColorSchemeName });
+      if (event.type === "appearance")
+        return listener({ colorScheme: event.value as ColorSchemeName });
     };
     systemListeners.add(callback);
     return {
@@ -210,27 +251,35 @@ export function useColorScheme(): ColorSchemeName {
     Appearance.getColorScheme,
   );
 }
+type AppStateEvent = "change" | "memoryWarning" | "focus" | "blur";
+function addAppStateListener(
+  type: "change" | "memoryWarning",
+  listener: (state: AppStateStatus) => void,
+): { remove(): void };
+function addAppStateListener(type: "focus" | "blur", listener: () => void): { remove(): void };
+function addAppStateListener(type: AppStateEvent, listener: (state: AppStateStatus) => void) {
+  const callback = (event: SystemEvent) => {
+    if (type === "change" && event.type === "appState" && event.value != null)
+      return listener(event.value as AppStateStatus);
+    else if (type === "memoryWarning" && event.type === "memoryWarning")
+      return listener(undefined as never);
+    else if (
+      event.type === "appFocus" &&
+      ((type === "focus" && event.value === true) || (type === "blur" && event.value === false))
+    )
+      return (listener as () => void)();
+  };
+  systemListeners.add(callback);
+  return { remove: () => void systemListeners.delete(callback) };
+}
 export const AppState = Object.freeze({
   get isAvailable() {
     return bindings.length > 0;
   },
   get currentState(): AppStateStatus | null {
-    return system().getSnapshot().appState;
+    return hasSystemRoot() ? system().getSnapshot().appState : null;
   },
-  addEventListener(type: "change" | "memoryWarning", listener: (state: AppStateStatus) => void) {
-    const callback = (event: SystemEvent) => {
-      if (type === "change" && event.type === "appState" && event.value != null)
-        listener(event.value as AppStateStatus);
-      else if (type === "memoryWarning" && event.type === "memoryWarning")
-        listener(undefined as never);
-    };
-    systemListeners.add(callback);
-    return {
-      remove: () => {
-        systemListeners.delete(callback);
-      },
-    };
-  },
+  addEventListener: addAppStateListener,
 });
 function unavailableAppearancePreference(name: string): Promise<boolean> {
   degraded(
@@ -240,6 +289,22 @@ function unavailableAppearancePreference(name: string): Promise<boolean> {
   );
   return Promise.resolve(false);
 }
+async function accessibilityPreference(
+  key: "reduceMotion" | "screenReader",
+  fallback: boolean,
+): Promise<boolean> {
+  const value = bindings[bindings.length - 1]?.system?.getSnapshot()[key];
+  if (value !== undefined) return value;
+  degraded(
+    "C25_PREFERENCE_PENDING",
+    key === "reduceMotion"
+      ? "Roku has not reported a motion preference; AccessibilityInfo defaults to reduced motion."
+      : "Roku has not reported a screen reader; AccessibilityInfo defaults to false until one is observed.",
+    `C25_PREFERENCE_PENDING:${key}`,
+  );
+  return fallback;
+}
+const screenReaderEnabled = () => accessibilityPreference("screenReader", false);
 export const AccessibilityInfo = Object.freeze({
   announceForAccessibilityWithOptions(
     message: string,
@@ -250,7 +315,7 @@ export const AccessibilityInfo = Object.freeze({
     system().announceForAccessibility(message, { queue: options.queue });
   },
   getRecommendedTimeoutMillis: async (originalTimeout: number) => originalTimeout,
-  isAccessibilityServiceEnabled: () => system().isScreenReaderEnabled(),
+  isAccessibilityServiceEnabled: screenReaderEnabled,
   isBoldTextEnabled: () => unavailableAppearancePreference("isBoldTextEnabled"),
   isDarkerSystemColorsEnabled: () => unavailableAppearancePreference("isDarkerSystemColorsEnabled"),
   isGrayscaleEnabled: () => unavailableAppearancePreference("isGrayscaleEnabled"),
@@ -281,8 +346,8 @@ export const AccessibilityInfo = Object.freeze({
     const tag = findNodeHandle(handle);
     if (tag !== null) requestNativeAccessibilityFocus(tag);
   },
-  isReduceMotionEnabled: () => system().isReduceMotionEnabled(),
-  isScreenReaderEnabled: () => system().isScreenReaderEnabled(),
+  isReduceMotionEnabled: () => accessibilityPreference("reduceMotion", true),
+  isScreenReaderEnabled: screenReaderEnabled,
   announceForAccessibility: (message: string) => system().announceForAccessibility(message),
   addEventListener(
     type: "reduceMotionChanged" | "screenReaderChanged",
@@ -294,7 +359,7 @@ export const AccessibilityInfo = Object.freeze({
           (type === "screenReaderChanged" && event.type === "screenReader")) &&
         typeof event.value === "boolean"
       )
-        listener(event.value);
+        return listener(event.value);
     };
     systemListeners.add(callback);
     return {
@@ -435,10 +500,17 @@ export const BackHandler = Object.freeze({
       );
       return { remove: () => undefined };
     }
-    return { remove: input().addBackHandler(handler) };
+    const port = bindings[bindings.length - 1]?.input;
+    if (port) return { remove: port.addBackHandler(handler) };
+    degraded(
+      "C07_INPUT_HOST",
+      "BackHandler has no mounted Roku input port; the listener will not be called.",
+      "C07_INPUT_HOST:BackHandler",
+    );
+    return { remove: () => undefined };
   },
   exitApp() {
-    const exit = current().requestExit;
+    const exit = bindings[bindings.length - 1]?.requestExit;
     // BackHandler.exitApp does nothing on iOS, which has no way to exit either.
     if (!exit)
       degraded("C07_EXIT", "The host has no application exit capability; exitApp does nothing.");
