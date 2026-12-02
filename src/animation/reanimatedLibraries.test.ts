@@ -4,8 +4,10 @@ import { developmentWarnings } from "../host/degrade.fixture";
 import { State } from "../react-native/gestureHandler";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
+import type { ScrollViewHandle } from "../react-native/scrollView";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { AnimationClock } from "./clock";
+import Animated, { type AnimatedRef } from "./reanimated";
 import {
   Extrapolate,
   Extrapolation,
@@ -29,9 +31,12 @@ import {
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedScrollHandler,
+  useAnimatedRef,
   useDerivedValue,
   useEvent,
   useReducedMotion,
+  useScrollOffset,
+  useScrollViewOffset,
   useSharedValue,
   withDecay,
   withSpring,
@@ -176,6 +181,66 @@ describe("hooks and helpers libraries import", () => {
     await root.whenCommitted();
     return { scene, root };
   }
+  it("observes native scroll offsets and reattaches the legacy hook to a replacement ref", async () => {
+    expect(useScrollViewOffset).toBeTypeOf("function");
+    expect(useScrollViewOffset).toBe(useScrollOffset);
+    const offset = makeMutable(-1);
+    const contentSize = vi.fn();
+    const scrollEvents = vi.fn();
+    let ref: AnimatedRef<ScrollViewHandle> | undefined;
+    function App({ horizontal }: { horizontal: boolean }) {
+      const scrollRef = useAnimatedRef<ScrollViewHandle>();
+      ref = scrollRef;
+      const observed = useScrollViewOffset(scrollRef, offset);
+      expect(observed).toBe(offset);
+      return createElement(
+        View,
+        null,
+        createElement(
+          Animated.ScrollView,
+          {
+            key: String(horizontal),
+            ref: scrollRef,
+            horizontal,
+            style: { width: 100, height: 100 },
+            showsHorizontalScrollIndicator: false,
+            showsVerticalScrollIndicator: false,
+            onContentSizeChange: contentSize,
+            onScroll: scrollEvents,
+          },
+          createElement(View, {
+            style: horizontal ? { width: 300, height: 100 } : { width: 100, height: 300 },
+          }),
+        ),
+      );
+    }
+    const { root } = await mount(createElement(App, { horizontal: false }));
+    root.flush();
+    await root.whenCommitted();
+    expect(contentSize).toHaveBeenLastCalledWith(100, 300);
+    expect(offset.value).toBe(0);
+    expect(ref?.current?.scrollTo).toBeTypeOf("function");
+    ref!.current!.scrollTo({ y: 40, animated: false });
+    await root.whenCommitted();
+    root.flush();
+    await root.whenCommitted();
+    expect(scrollEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        nativeEvent: expect.objectContaining({ contentOffset: { x: 0, y: 40 } }),
+      }),
+    );
+    expect(offset.value).toBe(40);
+    root.render(createElement(App, { horizontal: true }));
+    await root.whenCommitted();
+    root.flush();
+    await root.whenCommitted();
+    expect(contentSize).toHaveBeenLastCalledWith(300, 100);
+    expect(offset.value).toBe(0);
+    scrollTo(ref!, 27, 0, false);
+    await root.whenCommitted();
+    expect(offset.value).toBe(27);
+    root.unmount();
+  });
   it("useAnimatedReaction runs on mount with null, then when the prepared result changes", async () => {
     const source = makeMutable(1),
       other = makeMutable(0),

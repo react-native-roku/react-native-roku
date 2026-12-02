@@ -133,7 +133,7 @@
         "src/animation/easing.test.ts",
         "src/animation/reanimatedLibraries.test.ts"
       ],
-      "scope": "JavaScript-host animation subset; no native UI worklet thread. withSpring, withDecay (clamp stops at the bound; no rubber band), useAnimatedReaction, useAnimatedProps, useAnimatedScrollHandler, interpolateColor and Extrapolation cover what moti, the carousel, bottom sheet and keyboard controller import."
+      "scope": "JavaScript-host animation subset. withSpring, withDecay, useAnimatedReaction, useAnimatedProps, useAnimatedScrollHandler, interpolateColor and Extrapolation cover common library imports. Both useScrollOffset names observe the same mounted ScrollView offsets and follow a replaced ref."
     },
     "react-native-worklets-subset": {
       "tests": ["src/animation/animation.test.ts", "src/animation/reanimatedLibraries.test.ts"],
@@ -6025,6 +6025,18 @@
           "status": "partial"
         },
         "useReducedMotion": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useScrollOffset": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useScrollViewOffset": {
           "members": [],
           "props": [],
           "openProps": false,
