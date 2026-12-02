@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { resetDegradedForTests } from "../host/degrade";
-import type { RokuHostContext, MountedRokuApplication } from "../host/host.types";
+import type { RokuHostContext, RokuHostOptions, MountedRokuApplication } from "../host/host.types";
 const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
+  memoryMonitor: vi.fn(),
   cleanups: [] as Array<() => void>,
   textDisposed: vi.fn(),
   invalidatePreparedFonts: vi.fn(),
@@ -63,7 +64,7 @@ vi.mock("@roku-sdk/runtime/device-info", () => ({
       : { model: "4850X", osVersion: { major: 16, minor: 0 }, timezone: sdk.sdkTimeZone };
   },
 }));
-vi.mock("@roku-sdk/runtime/app-memory-monitor", () => ({ getAppMemoryMonitor: vi.fn() }));
+vi.mock("@roku-sdk/runtime/app-memory-monitor", () => ({ getAppMemoryMonitor: sdk.memoryMonitor }));
 const beacon = vi.hoisted(() => ({ signal: vi.fn() }));
 vi.mock("@roku-sdk/runtime/signal-beacon", () => ({ getSignalBeacon: () => beacon }));
 vi.mock("./SdkDeviceServices", () => ({
@@ -136,6 +137,7 @@ function boot(
     focusEngine?: boolean;
     launchCompleteBeacon?: boolean;
     onMount?: () => void;
+    onMemorySnapshot?: RokuHostOptions["onMemorySnapshot"];
   } = {},
 ) {
   const fetch = vi.fn(),
@@ -169,6 +171,7 @@ function boot(
     mount,
     onReady: ready,
     onError: error,
+    ...(behavior.onMemorySnapshot ? { onMemorySnapshot: behavior.onMemorySnapshot } : {}),
     ...(behavior.focusEngine === undefined ? {} : { focusEngine: behavior.focusEngine }),
     ...(behavior.launchCompleteBeacon === undefined
       ? {}
@@ -654,4 +657,24 @@ it("has no focus table without the engine, and refuses the engine without its ro
   expect(() =>
     boot(Promise.resolve(), { components: { FocusRouter: "Other" }, focusEngine: true }),
   ).toThrow("Native task registration differs");
+});
+
+it("reports a rejecting memory observer without retiring the ready host", async () => {
+  const failure = Error("synthetic memory observer rejection");
+  const onMemorySnapshot = vi.fn(async () => {
+    throw failure;
+  });
+  sdk.memoryMonitor.mockResolvedValueOnce({
+    getChannelAvailableMemory: () => 2048,
+    getMemoryLimitPercent: () => 42,
+    getChannelMemoryLimit: () => ({}),
+    getTSHeapInfo: () => ({ used: 500 }),
+  });
+  const state = boot(Promise.resolve(), { onMemorySnapshot });
+  await vi.waitFor(() => expect(state.error).toHaveBeenCalledExactlyOnceWith(failure, "memory"));
+  expect(state.ready).toHaveBeenCalledOnce();
+  expect(onMemorySnapshot).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ availableKb: 2048, usagePercent: 42 }),
+  );
+  expect(state.dispose).not.toHaveBeenCalled();
 });

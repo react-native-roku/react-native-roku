@@ -298,7 +298,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           void getAppMemoryMonitor()
             .then((monitor) => {
               if (disposed) return;
-              options.onMemorySnapshot?.({
+              return options.onMemorySnapshot?.({
                 availableKb: monitor.getChannelAvailableMemory(),
                 usagePercent: monitor.getMemoryLimitPercent(),
                 limits: monitor.getChannelMemoryLimit(),
