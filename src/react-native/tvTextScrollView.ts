@@ -141,11 +141,11 @@ export const TVTextScrollView = forwardRef<ScrollViewHandle, TVTextScrollViewPro
         ...own,
         onFocus(event: NativeFocusEvent) {
           focused.current = true;
-          latest.current.onFocus?.({ eventType: "focus", target: event.target });
+          return latest.current.onFocus?.({ eventType: "focus", target: event.target });
         },
         onBlur(event: NativeFocusEvent) {
           focused.current = false;
-          latest.current.onBlur?.({ eventType: "blur", target: event.target });
+          return latest.current.onBlur?.({ eventType: "blur", target: event.target });
         },
       },
       createElement(ScrollView, {
@@ -157,7 +157,7 @@ export const TVTextScrollView = forwardRef<ScrollViewHandle, TVTextScrollViewPro
           extents.current = latest.current.horizontal
             ? { content: contentSize.width, viewport: layoutMeasurement.width }
             : { content: contentSize.height, viewport: layoutMeasurement.height };
-          (forwarded.onScroll as ((event: ScrollEvent) => void) | undefined)?.(event);
+          return (forwarded.onScroll as ((event: ScrollEvent) => void) | undefined)?.(event);
         },
       }),
     );

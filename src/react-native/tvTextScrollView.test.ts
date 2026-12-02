@@ -1,12 +1,14 @@
 import { createElement, createRef } from "react";
 import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Pressable, Text, View } from "./primitives";
-import type { ScrollViewHandle } from "./scrollView";
+import type { ScrollEvent, ScrollViewHandle } from "./scrollView";
 import { TVTextScrollView } from "./tvTextScrollView";
 
+const warnings = developmentWarnings();
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
@@ -198,6 +200,40 @@ it("scrolls horizontally with Left and Right when horizontal, and Down is not it
     expect(await f.press("left")).toEqual([]);
     expect(scrolls.at(-1)).toBe(100);
     expect(await f.press("down")).toEqual(["below"]);
+  } finally {
+    f.close();
+  }
+});
+
+it("keeps real paging and offset observations when wrapper callbacks reject", async () => {
+  const failure = new Error("reader observer unavailable");
+  const offsets: number[] = [];
+  const focus: string[] = [];
+  const f = await fixture({
+    onFocus: async (event: { eventType: string }) => {
+      focus.push(event.eventType);
+      throw failure;
+    },
+    onBlur: async (event: { eventType: string }) => {
+      focus.push(event.eventType);
+      throw failure;
+    },
+    onScroll: async ({ nativeEvent }: ScrollEvent) => {
+      offsets.push(nativeEvent.contentOffset.y);
+      if (offsets.length === 1) throw failure;
+    },
+  });
+  try {
+    await f.focus("reader");
+    expect(await f.press("down")).toEqual([]);
+    expect(offsets.at(-1)).toBe(50);
+    f.ref.current?.scrollTo({ y: 125, animated: false });
+    await f.settle();
+    expect(offsets.at(-1)).toBe(125);
+    await f.focus("below");
+    expect(focus).toEqual(["focus", "blur"]);
+    expect(warnings.count("C07_FOCUS_CALLBACK")).toBe(1);
+    expect(warnings.count("C05_SCROLL_CALLBACK")).toBe(1);
   } finally {
     f.close();
   }
