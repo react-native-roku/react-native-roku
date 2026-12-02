@@ -475,3 +475,55 @@ test("ordinary MP4 imports stage only the used video bytes under the channel pac
   assert.equal(compiler.writeVideoAssets(packageDirectory, new Set()).size, 0);
   assert.throws(() => readFileSync(target), { code: "ENOENT" });
 });
+
+test("MP3 imports in both frontend paths retain the original bytes in the SDK package", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-mp3-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const generatedDirectory = resolve(root, "generated");
+  const packageDirectory = resolve(root, "pkg");
+  const file = resolve(root, "music.mp3");
+  const bytes = Buffer.from("49443304000000000000fffb9064", "hex");
+  writeFileSync(file, bytes);
+  const name = "asset-" + sha(bytes) + ".mp3";
+  const expected = { uri: "pkg:/audio/rnr-assets/" + name, type: "mp3" };
+  const options = { root, generatedDirectory };
+  const compiler = createRokuImageAssets(options);
+  const bundled = await build({
+    absWorkingDir: root,
+    stdin: { contents: 'export default require("./music.mp3");', resolveDir: root },
+    plugins: [compiler.esbuildPlugin()],
+    bundle: true,
+    write: false,
+    format: "esm",
+    logLevel: "silent",
+  });
+  const esbuild = await import(
+    "data:text/javascript;base64," + Buffer.from(bundled.outputFiles[0].contents).toString("base64")
+  );
+  assert.deepEqual(esbuild.default, expected);
+  const fromMetro = await packageRokuMetroAsset(
+    { type: "mp3", name: "music", files: [file], scales: [1] },
+    options,
+  );
+  const { registerAsset } = await import(
+    pathToFileURL(compiler.metroConfiguration().assetRegistryPath)
+  );
+  assert.deepEqual(registerAsset(fromMetro), expected);
+  assert.throws(() =>
+    registerAsset({ rokuSource: { ...expected, uri: expected.uri.replace(".mp3", ".mp4") } }),
+  );
+  rmSync(resolve(generatedDirectory, "asset-metadata"), { recursive: true });
+  await compiler.restoreMetroAssets([fromMetro]);
+  const resources = resolve(generatedDirectory, "resources.ts");
+  assert.equal(compiler.writeSdkModule(resources, undefined, { includeSounds: true }).size, 0);
+  assert.doesNotMatch(readFileSync(resources, "utf8"), /\.mp3/);
+  const used = new Set(["music.mp3"]);
+  assert.deepEqual(
+    [...compiler.writeAudioAssets(packageDirectory, used)],
+    [[name, { source: "music.mp3", type: "mp3" }]],
+  );
+  const staged = resolve(packageDirectory, "audio/rnr-assets", name);
+  assert.deepEqual(readFileSync(staged), bytes);
+  assert.equal(compiler.writeAudioAssets(packageDirectory, new Set()).size, 0);
+  assert.throws(() => readFileSync(staged), { code: "ENOENT" });
+});
