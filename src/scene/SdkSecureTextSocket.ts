@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import { encodeUtf8 } from "../services/utf8";
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "./sceneGraph.types";
 
@@ -63,8 +64,8 @@ class NativeTextSocket implements SecureTextSocket {
       () => this.disconnect(error("TLS or subprotocol negotiation timed out")),
       7000,
     );
-    options.signal?.addEventListener("abort", this.abort, { once: true });
     try {
+      options.signal?.addEventListener("abort", this.abort, { once: true });
       scene.batch(() => {
         scene.insert(scene.root, node);
         this.unsubscribe = scene.subscribe(node, "event", this.receive);
@@ -160,10 +161,12 @@ class NativeTextSocket implements SecureTextSocket {
         this.disconnect(error("Invalid or oversized WebSocket message"));
         return;
       }
-      try {
-        this.options.onMessage(event.text);
-      } catch {
+      const rejectMessage = () =>
         this.disconnect(error("The WebSocket consumer rejected a message"));
+      try {
+        void Promise.resolve(this.options.onMessage(event.text)).catch(rejectMessage);
+      } catch {
+        rejectMessage();
       }
     }
   };
@@ -191,23 +194,46 @@ class NativeTextSocket implements SecureTextSocket {
     if (this.phase === "closed") return;
     this.phase = "closed";
     clearTimeout(this.timer);
-    this.options.signal?.removeEventListener("abort", this.abort);
     this.ready.reject(reason);
     this.write?.reject(reason);
     this.write = undefined;
-    try {
+    const warnCleanup = () =>
+      warnOnce(
+        "secure-socket-cleanup",
+        "C22_SECURE_SOCKET",
+        "A native socket cleanup operation failed. The connection has been retired.",
+      );
+    const cleanup = (operation: () => void) => {
+      try {
+        operation();
+      } catch {
+        warnCleanup();
+      }
+    };
+    cleanup(() => this.options.signal?.removeEventListener("abort", this.abort));
+    cleanup(() =>
       this.scene.batch(() => {
-        this.unsubscribe?.();
-        this.scene.set(this.node, "command", "");
-        this.scene.set(this.node, "event", "");
-        this.scene.set(this.node, "control", "STOP");
-        this.scene.remove(this.scene.root, this.node);
-      });
-    } finally {
-      this.retire();
-      this.terminal.resolve(undefined);
+        cleanup(() => this.unsubscribe?.());
+        cleanup(() => this.scene.set(this.node, "command", ""));
+        cleanup(() => this.scene.set(this.node, "event", ""));
+        cleanup(() => this.scene.set(this.node, "control", "STOP"));
+        cleanup(() => this.scene.remove(this.scene.root, this.node));
+      }),
+    );
+    this.retire();
+    this.terminal.resolve(undefined);
+    if (!this.reachedOpen) return;
+    const warnObserver = () =>
+      warnOnce(
+        "secure-socket-close-listener",
+        "C22_SECURE_SOCKET",
+        "The native socket close observer failed after the connection was retired.",
+      );
+    try {
+      void Promise.resolve(this.options.onClose()).catch(warnObserver);
+    } catch {
+      warnObserver();
     }
-    if (this.reachedOpen) this.options.onClose();
   }
 }
 
