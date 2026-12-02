@@ -2729,7 +2729,7 @@ export const sceneGraphSchema = {
       ]
     },
     "RNRTestChannelStore": {
-      "extends": "Group",
+      "extends": "Task",
       "fields": [
         "reply",
         "request"

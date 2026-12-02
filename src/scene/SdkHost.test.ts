@@ -39,6 +39,8 @@ vi.mock("@roku-sdk/solid", () => ({
   onMount: (callback: () => void) => sdk.mounts.push(callback),
   onCleanup: (callback: () => void) => sdk.cleanups.push(callback),
   tmTransaction: {
+    createElement: (type: string) => ({ t: type, c: [] }),
+    removeNode: vi.fn(),
     insertNode(parent: { c: unknown[] }, child: unknown) {
       parent.c.push(child);
     },
@@ -126,7 +128,9 @@ function boot(
     mountError?: Error;
     publishSystem?: MountedRokuApplication["publishSystem"];
     remote?: MountedRokuApplication["remote"];
-    components?: Partial<Record<"SecureTextSocketTask" | "Audio" | "FocusRouter", string>>;
+    components?: Partial<
+      Record<"SecureTextSocketTask" | "Audio" | "FocusRouter" | "TestChannelStore", string>
+    >;
     focusEngine?: boolean;
     launchCompleteBeacon?: boolean;
     onMount?: () => void;
@@ -171,6 +175,23 @@ function boot(
   for (const run of sdk.mounts) run();
   return { ready, error, dispose, mount, fetch, abort, remote, publishSystem };
 }
+it("starts a per-request fake store Task and stops it when the catalog reply arrives", async () => {
+  const state = boot(Promise.resolve(), {
+    components: { TestChannelStore: "RNRTestChannelStore" },
+  });
+  await vi.waitFor(() => expect(state.mount).toHaveBeenCalledOnce());
+  const store = state.mount.mock.calls[0][0].services!.testChannelStore!;
+  const catalog = store.request({ op: "catalog" });
+  const node = expect.objectContaining({ t: "RNRTestChannelStore" });
+  await vi.waitFor(() => expect(sdk.setProperty).toHaveBeenCalledWith(node, "control", "RUN"));
+  const reply = sdk.setProperty.mock.calls.find(
+    ([target, field]) => target.t === "RNRTestChannelStore" && field === "onReply",
+  )![2];
+  reply(JSON.stringify({ ok: true, value: [] }));
+  await expect(catalog).resolves.toEqual([]);
+  expect(sdk.setProperty).toHaveBeenCalledWith(node, "control", "STOP");
+});
+
 it("boots an offline SDK host with the documented firmware globals and waits for the application commit", async () => {
   let commit!: () => void;
   const state = boot(
