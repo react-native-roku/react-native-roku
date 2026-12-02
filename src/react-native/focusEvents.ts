@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import type { NativePlacement } from "./nativeHostContext";
 import type { NativeViewHandle } from "./nativeViewHandle";
 
@@ -27,6 +28,13 @@ export interface NativeFocusHandlers {
 }
 
 export type NativeFocusBinding = NativeFocusHandlers | (() => NativeFocusHandlers);
+
+const warnFocusObserver = () =>
+  warnOnce(
+    "native-focus-observer",
+    "C07_FOCUS_CALLBACK",
+    "A focus callback failed. Subsequent focus and blur notifications can still run.",
+  );
 
 export function dispatchNativeFocus(
   placements: ReadonlyMap<string, NativePlacement>,
@@ -59,7 +67,7 @@ export function dispatchNativeFocus(
     if (stopped || !active() || !current.view) return;
     const handler = handlers?.[key];
     if (!handler) return;
-    handler({
+    const event: NativeFocusEvent = {
       target: target.view!,
       currentTarget: current.view,
       nativeEvent: { target: target.nativeTag, timestamp },
@@ -79,7 +87,12 @@ export function dispatchNativeFocus(
       },
       isDefaultPrevented: () => prevented,
       persist() {},
-    });
+    };
+    try {
+      void Promise.resolve(handler(event)).catch(warnFocusObserver);
+    } catch {
+      warnFocusObserver();
+    }
   };
   for (const current of [...path].reverse())
     invoke(current, focused ? "onFocusCapture" : "onBlurCapture");
