@@ -142,7 +142,7 @@ describe("Animated.Value.interpolate", () => {
     expect(scene.root.children[0].fields.rotation).toBeCloseTo(0);
     root.runSync(() => value.setValue(0.5));
     await root.whenCommitted();
-    expect(scene.root.children[0].fields.rotation).toBeCloseTo(Math.PI / 2);
+    expect(scene.root.children[0].fields.rotation).toBeCloseTo(-Math.PI / 2);
     root.unmount();
   });
 });

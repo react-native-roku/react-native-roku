@@ -16,7 +16,7 @@ export function sceneAffine(fields: SceneFields): Affine {
   const translation = (fields.translation as readonly number[] | undefined) ?? [0, 0],
     scale = (fields.scale as readonly number[] | undefined) ?? [1, 1],
     center = (fields.scaleRotateCenter as readonly number[] | undefined) ?? [0, 0],
-    angle = Number(fields.rotation ?? 0),
+    angle = -Number(fields.rotation ?? 0),
     cosine = Math.cos(angle),
     sine = Math.sin(angle);
   const a = cosine * scale[0],

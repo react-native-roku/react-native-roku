@@ -102,7 +102,7 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     expect(fieldsOf(scene.native(node)).opacity).toBe(1);
   });
 
-  it("converts a React Native rotation to the firmware's counterclockwise angle", () => {
+  it("sets and reports counterclockwise SceneGraph rotation fields", () => {
     const scene = createScene();
     const node = scene.create("group");
     const frame = { x: 96, y: 88, width: 1728, height: 1080 };
@@ -117,7 +117,7 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
       adapter.intern.internString("rotation"),
       Math.PI / 3,
     );
-    expect(report).toHaveBeenLastCalledWith(-Math.PI / 3);
+    expect(report).toHaveBeenLastCalledWith(Math.PI / 3);
     unsubscribe();
   });
 

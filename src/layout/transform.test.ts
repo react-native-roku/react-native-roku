@@ -36,8 +36,13 @@ describe("ordered native transforms", () => {
     const fields = sceneTransform([{ rotate: "90deg" }, { translateX: 10 }], rect);
     expect((fields.translation as number[])[0]).toBeCloseTo(30);
     expect((fields.translation as number[])[1]).toBeCloseTo(50);
-    expect(fields.rotation).toBeCloseTo(Math.PI / 2);
+    expect(fields.rotation).toBeCloseTo(-Math.PI / 2);
     expect(fields.scaleRotateCenter).toEqual([50, 30]);
+    const bounds = affineBounds(sceneAffine(fields), rect.width, rect.height);
+    expect(bounds.x).toBeCloseTo(50);
+    expect(bounds.y).toBeCloseTo(30);
+    expect(bounds.width).toBeCloseTo(60);
+    expect(bounds.height).toBeCloseTo(100);
   });
   it("preserves reflection and singular scaling", () => {
     expect(sceneTransform([{ scaleY: -2 }], rect).scale).toEqual([1, -2]);

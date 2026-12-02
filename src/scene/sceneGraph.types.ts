@@ -18,7 +18,6 @@ export type SceneFieldListener = (value: unknown) => void;
 export interface SceneGraphPort {
   readonly root: SceneNodeRef;
   create(type: string): SceneNodeRef;
-  /** Rotation uses clockwise radians in the port’s screen coordinates. */
   set(node: SceneNodeRef, field: string, value: SceneValue): void;
   /** Seek a paused Audio node without starting playback. Ports without it set `seek`. */
   setPausedAudioSeek?(node: SceneNodeRef, seconds: number): void;
