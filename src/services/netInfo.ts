@@ -183,8 +183,24 @@ function known(): Promise<NetInfoState> {
   }));
 }
 
+function warnIgnoredConfiguration(configuration?: NetInfoConfiguration): void {
+  if (
+    configuration &&
+    Object.entries(configuration).some(
+      ([key, value]) => value !== undefined && (key !== "useNativeReachability" || value !== true),
+    )
+  )
+    warnOnce(
+      "netinfo-reachability-config",
+      "C21_NETWORK",
+      "Roku uses its device internet check for NetInfo. JavaScript reachability settings are unavailable.",
+    );
+}
+
 /** Accepted; Roku's internet check replaces NetInfo's reachability requests. */
-export function configure(_configuration: NetInfoConfiguration): void {}
+export function configure(configuration: NetInfoConfiguration): void {
+  warnIgnoredConfiguration(configuration);
+}
 
 /**
  * The device's state. Before its first report this waits for it (at most
@@ -238,14 +254,16 @@ export function addEventListener(listener: NetInfoChangeHandler): NetInfoSubscri
   };
 }
 
-export function useNetInfo(_configuration?: NetInfoConfiguration): NetInfoState {
+export function useNetInfo(configuration?: NetInfoConfiguration): NetInfoState {
+  warnIgnoredConfiguration(configuration);
   return useSyncExternalStore(subscribe, current, current);
 }
 
 export function useNetInfoInstance(
   isPaused = false,
-  _configuration?: NetInfoConfiguration,
+  configuration?: NetInfoConfiguration,
 ): { netInfo: NetInfoState; refresh: () => void } {
+  warnIgnoredConfiguration(configuration);
   const [netInfo, setNetInfo] = useState(current);
   const paused = useRef(isPaused);
   paused.current = isPaused;

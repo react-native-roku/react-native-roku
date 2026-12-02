@@ -187,6 +187,42 @@ describe("@react-native-community/netinfo on Roku", () => {
 
 const warnings = developmentWarnings();
 
+it.each(["configure", "hook", "instance"] as const)(
+  "warns once when %s requests JavaScript reachability and keeps real Roku reports",
+  async (entry) => {
+    NetInfo.configure({ useNativeReachability: true });
+    expect(warnings.count("C21_NETWORK")).toBe(0);
+    const check = vi.fn(async () => false);
+    const configuration = { useNativeReachability: false, reachabilityTest: check };
+    const system = new NativeSystemState({
+      network: { connected: true, connectionType: "WiredConnection", internet: true },
+    });
+    function Shared() {
+      const state = useNetInfo(entry === "hook" ? configuration : undefined);
+      return createElement(Text, {}, state.type);
+    }
+    function Isolated() {
+      const { netInfo } = useNetInfoInstance(false, configuration);
+      return createElement(Text, {}, netInfo.type);
+    }
+    if (entry === "configure") NetInfo.configure(configuration);
+    const app = mount(system, createElement(entry === "instance" ? Isolated : Shared));
+    try {
+      await app.settle();
+      expect(app.labels()).toEqual(["ethernet"]);
+      expect((await NetInfo.fetch()).isInternetReachable).toBe(true);
+      expect(warnings.count("C21_NETWORK")).toBe(1);
+      system.publish({ network: { connected: false } });
+      await app.settle();
+      expect(app.labels()).toEqual(["none"]);
+      expect(check).not.toHaveBeenCalled();
+      expect(warnings.count("C21_NETWORK")).toBe(1);
+    } finally {
+      app.root.unmount();
+    }
+  },
+);
+
 it("reports unknown when first-report timing is refused and recovers on a real network report", async () => {
   const system = new NativeSystemState();
   const app = mount(system);
