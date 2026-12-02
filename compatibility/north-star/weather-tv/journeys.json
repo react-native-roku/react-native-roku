@@ -18,6 +18,11 @@
       "start": "Big Buck Bunny, 2008",
       "steps": [
         {
+          "wait": 300,
+          "expect": "Big Buck Bunny, 2008",
+          "label": "home-restore-settled"
+        },
+        {
           "key": "Right",
           "expect": "Sintel, 2010"
         },
