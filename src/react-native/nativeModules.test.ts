@@ -90,7 +90,9 @@ describe("TurboModuleRegistry", () => {
       "RokuCapabilities",
       "TrackPlayerModule",
     ]);
-    // Before a root is mounted a library still gets something it can import.
+    // A direct optional probe is quiet before the root; the enforcing lookup can be imported.
+    expect(NativeModules.RokuCapabilities).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
     expect(TurboModuleRegistry.getEnforcing("RokuCapabilities")).toBeTypeOf("object");
     const capabilities = { probe: async () => ({}) };
     const unbind = bindNativeEnvironment({
@@ -103,6 +105,7 @@ describe("TurboModuleRegistry", () => {
     } finally {
       unbind();
     }
+    expect(NativeModules.RokuCapabilities).toBeUndefined();
   });
 });
 

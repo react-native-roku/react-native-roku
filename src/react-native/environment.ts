@@ -102,7 +102,7 @@ export const NativeModules = withNativeModuleStubs({
     return trackPlayerModule;
   },
   get RokuCapabilities() {
-    return current().services?.nativeCapabilities;
+    return bindings[bindings.length - 1]?.services?.nativeCapabilities;
   },
 });
 
