@@ -8081,7 +8081,7 @@
       "adapter": "react-native-roku/masked-view",
       "source": "src/react-native/maskedView.ts",
       "version": "0.3.2",
-      "limitations": "OpenGL only. Accepts a packaged PNG as a React Native Image with StyleSheet.absoluteFill and resizeMode stretch. Other mask views preserve children without masking. Capturing arbitrary React subtrees is unavailable.",
+      "limitations": "Accepts an absolute-fill opaque View, with rounded corners on a bitmap-capable Roku host. OpenGL also accepts a stretched absolute-fill packaged PNG. Arbitrary subtrees and translucent View masks preserve children without masking.",
       "contracts": ["react-native-masked-view-png"],
       "device": "pending",
       "exports": {
