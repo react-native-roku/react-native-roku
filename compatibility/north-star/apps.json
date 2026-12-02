@@ -151,7 +151,7 @@
       "licenseFile": "LICENSE",
       "appDir": ".",
       "stack": "Expo SDK 55, React Navigation 7 native stack, React Native Paper, expo-video and react-native-tvos 0.83.",
-      "why": "The upstream React Native TV demo exercises a real native-stack push, preferred focus and remote Back with local screens.",
+      "why": "The upstream TV demo exercises Paper buttons, remote focus and dialog dismissal, and packages real local media.",
       "install": {
         "tool": "yarn",
         "version": "1.22.22",
@@ -173,6 +173,21 @@
         "version": "1.22.22",
         "args": ["install"]
       }
+    },
+    {
+      "id": "prysm",
+      "name": "Prysm",
+      "url": "https://github.com/dereferencex/prysm",
+      "commit": "cffe0185313bedb41f41555711c202d515142ac0",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "appDir": ".",
+      "install": {
+        "tool": "npm",
+        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]
+      },
+      "stack": "Expo SDK 54, React Native TV 0.81, React Navigation 7, FlashList, bundled fonts and optional native Expo modules.",
+      "why": "The production Android TV app exposes a browsable TV home and menu without a configured playlist or external services."
     }
   ]
 }
