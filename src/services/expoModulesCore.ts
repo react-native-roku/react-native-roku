@@ -90,9 +90,29 @@ export function createPermissionHook<
   ): [Permission | null, () => Promise<Permission>, () => Promise<Permission>] {
     const mounted = useRef<object | null>({});
     const [status, setStatus] = useState<Permission | null>(null);
+    const opaqueOptions = useRef<Record<string, unknown> | undefined>(undefined);
     const { get = true, request = false, ...rest } = options;
-    const methodOptions = Object.keys(rest).length ? (rest as unknown as Options) : undefined;
-    const optionsKey = JSON.stringify(rest);
+    const names = Object.keys(rest);
+    const methodOptions = names.length ? (rest as unknown as Options) : undefined;
+    let optionsKey: string | Record<string, unknown> | undefined;
+    try {
+      optionsKey = JSON.stringify(rest);
+    } catch {
+      // Providers can accept opaque JavaScript values such as BigInt or cycles.
+      const values = rest as Record<string, unknown>;
+      const previous = opaqueOptions.current;
+      if (
+        !previous ||
+        names.length !== Object.keys(previous).length ||
+        names.some(
+          (name) =>
+            !Object.prototype.hasOwnProperty.call(previous, name) ||
+            !Object.is(previous[name], values[name]),
+        )
+      )
+        opaqueOptions.current = values;
+      optionsKey = opaqueOptions.current;
+    }
     const getPermission = useCallback(async () => {
       const mount = mounted.current;
       const response = await methods.getMethod(methodOptions);

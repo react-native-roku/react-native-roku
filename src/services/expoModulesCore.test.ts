@@ -421,6 +421,48 @@ describe("expo-modules-core and expo on Roku", () => {
     }
   });
 
+  it("keeps opaque permission options intact without repeating an unchanged automatic query", async () => {
+    const { root, core } = await load();
+    const denied = {
+      status: core.PermissionStatus.DENIED,
+      granted: false,
+      canAskAgain: true,
+      expires: "never" as const,
+    };
+    type Scope = { self?: Scope };
+    type Options = { scope: Scope; revision: bigint };
+    const scope: Scope = {};
+    scope.self = scope;
+    const getMethod = vi.fn(async (_options?: Options) => denied);
+    const requestMethod = vi.fn(async (_options?: Options) => denied);
+    const usePermission = core.createPermissionHook({ getMethod, requestMethod });
+    let permission!: ReturnType<typeof usePermission>;
+    function Screen({ revision }: { revision: bigint }) {
+      permission = usePermission({ scope, revision });
+      return null;
+    }
+    const render = async (revision: bigint) => {
+      root.render(createElement(Screen, { revision }));
+      await root.whenCommitted();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    try {
+      await render(1n);
+      expect(permission[0]).toEqual(denied);
+      expect(getMethod).toHaveBeenCalledExactlyOnceWith({ scope, revision: 1n });
+      expect(getMethod.mock.calls[0][0]?.scope).toBe(scope);
+      await render(1n);
+      expect(getMethod).toHaveBeenCalledTimes(1);
+      await render(2n);
+      expect(getMethod).toHaveBeenCalledTimes(2);
+      expect(getMethod).toHaveBeenLastCalledWith({ scope, revision: 2n });
+      await expect(permission[1]()).resolves.toEqual(denied);
+      expect(requestMethod).toHaveBeenCalledExactlyOnceWith({ scope, revision: 2n });
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("keeps the current permission after StrictMode restarts the effect", async () => {
     const { root, core } = await load(true);
     const denied = {
