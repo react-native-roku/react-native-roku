@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 57 libraries verified on a Roku Ultra (Roku OS 16). Library status: 42 work with limits, 14 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 58 libraries verified on a Roku Ultra (Roku OS 16). Library status: 43 work with limits, 14 are partly unavailable, 1 is unavailable. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -53,7 +53,7 @@ unclassified ░░░░░░░░░░░░░░░░░░░░    0  
 
 Members (the methods and values of APIs such as `Platform` or `Animated`): 426 of 426 classified.
 
-**Libraries: 57** (26 verified on a Roku, 31 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+**Libraries: 58** (26 verified on a Roku, 32 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
 | Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -62,6 +62,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 426 o
 | `@react-native-async-storage/async-storage`               | 2.2.0   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-clipboard/clipboard`                       | 1.17.1  | works, with limits | 1 supported, 1 partial                           | pending (host tests only)                                                                                                            |
 | `@react-native-community/netinfo`                         | 12.0.1  | works, with limits | 3 supported, 6 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `@react-native-community/slider`                          | 5.2.2   | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
 | `@shopify/flash-list`                                     | 2.3.2   | works, with limits | 1 supported, 5 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@shopify/react-native-skia`                              | 2.14.0  | partly unavailable | 18 supported, 20 partial, 80 unsupported         | pending (host tests only)                                                                                                            |
 | `expo`                                                    | 58.1.0  | works, with limits | 28 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |

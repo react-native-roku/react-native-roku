@@ -237,6 +237,12 @@
       "contract": "docs/compatibility.md",
       "summary": "Alias target for react-native-pager-view: draws the current page; setPage changes it at once."
     },
+    "./slider": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for @react-native-community/slider with remote adjustment and view styling."
+    },
     "./reanimated/package.json": {
       "stability": "experimental",
       "audience": "application",

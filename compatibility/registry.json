@@ -2,6 +2,10 @@
   "schema": "react-native-roku-compatibility/v1",
   "qualification": "Type surface is an inventory, not blanket behavioral certification; only named contracts have host evidence.",
   "contracts": {
+    "react-native-community-slider-subset": {
+      "tests": ["src/react-native/slider.test.ts"],
+      "scope": "A focused range control enters adjustment on Select, accepts axis-appropriate remote keys, exits on Select, Back or blur, and reports its range and current value."
+    },
     "react-native-permissions-subset": {
       "tests": ["src/services/reactNativePermissions.test.ts"],
       "scope": "Unavailable phone permissions and notifications report their unavailable status; mobile picker and settings calls warn and resolve. Location accuracy rejects."
@@ -624,6 +628,22 @@
     }
   },
   "modules": {
+    "@react-native-community/slider": {
+      "adapter": "react-native-roku/slider",
+      "source": "src/react-native/slider.ts",
+      "version": "5.2.2",
+      "limitations": "Select puts the slider in adjustment mode. Directional input moves by step until Select, Back or loss of focus. Tap-to-seek, separate track images and custom step marks are unavailable.",
+      "contracts": ["react-native-community-slider-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
     "react-native-permissions": {
       "adapter": "react-native-roku/permissions",
       "source": "src/services/reactNativePermissions.ts",

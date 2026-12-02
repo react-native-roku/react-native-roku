@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 57
+- [Libraries](#libraries): 58
 
 ## React Native exports
 
@@ -812,6 +812,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Tests: [netInfo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/netInfo.test.ts)
 - Supported APIs (3): `NetInfoCellularGeneration`, `NetInfoStateType`, `configure`
 - Partial APIs (6): `addEventListener`, `default`, `fetch`, `refresh`, `useNetInfo`, `useNetInfoInstance`
+
+### `@react-native-community/slider` 5.2.2
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- Select puts the slider in adjustment mode. Directional input moves by step until Select, Back or loss of focus. Tap-to-seek, separate track images and custom step marks are unavailable.
+- Tests: [slider.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/slider.test.ts)
+- Partial APIs (1): `default`
 
 ### `@shopify/flash-list` 2.3.2
 
