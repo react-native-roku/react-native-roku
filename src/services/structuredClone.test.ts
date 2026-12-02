@@ -172,3 +172,26 @@ it("reads typed-array and DataView slots without invoking shadow getters", () =>
   expect(result.data.byteOffset).toBe(6);
   expect(result.data.byteLength).toBe(2);
 });
+
+it("rejects a Promise even when the engine reports an ordinary object tag", () => {
+  const input = Promise.resolve(7);
+  Object.defineProperty(input, Symbol.toStringTag, { value: "Object" });
+  expect(Object.prototype.toString.call(input)).toBe("[object Object]");
+  expect(() => structuredClone(input)).toThrow(expect.objectContaining({ name: "DataCloneError" }));
+  expect(() => clone({ pending: input })).toThrow(
+    expect.objectContaining({ name: "DataCloneError" }),
+  );
+});
+
+it("serializes an Error's own data cause without executing a cause accessor", () => {
+  const input = new Error("offline");
+  Object.defineProperty(input, "cause", {
+    get() {
+      throw new RangeError("user cause accessed");
+    },
+  });
+  const expected = structuredClone(input);
+  const output = clone(input);
+  expect(output.message).toBe(expected.message);
+  expect(Object.hasOwn(output, "cause")).toBe(Object.hasOwn(expected, "cause"));
+});
