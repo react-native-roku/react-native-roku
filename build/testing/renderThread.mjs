@@ -158,6 +158,33 @@ function collectAliases(methods, types) {
     types.has(receiverType) || component.has(receiver) || locals.get(method).has(receiver);
 }
 
+/** A generated render callback must not grow the BrightScript stack through a local call cycle. */
+function recursiveRenderCalls(methods) {
+  const open = new Set();
+  const checked = new Set();
+  const errors = [];
+  const visit = (name) => {
+    const method = methods.get(name);
+    checked.add(name);
+    open.add(name);
+    for (const call of method.calls) {
+      if (!isVariableExpression(call.node.callee) || !methods.has(call.name)) continue;
+      if (open.has(call.name)) {
+        errors.push({
+          path: method.path,
+          line: method.lineOffset + call.node.range.start.line + 1,
+          use: "recursive render call " + call.name + "()",
+        });
+      } else if (!checked.has(call.name)) {
+        visit(call.name);
+      }
+    }
+    open.delete(name);
+  };
+  for (const name of methods.keys()) if (!checked.has(name)) visit(name);
+  return errors;
+}
+
 function componentViolations(component, methods, hierarchy, scriptPaths) {
   const callbacks = new Set(["init", "onkeyevent"]);
   for (const { api } of hierarchy) {
@@ -181,9 +208,13 @@ function componentViolations(component, methods, hierarchy, scriptPaths) {
     : new Set();
   const isRegistry = collectAliases(methods, registryTypes);
   const isMessagePort = collectAliases(methods, messagePortTypes);
-  const errors = [];
-  for (const method of methods) {
-    if (task.has(method.name) && !render.has(method.name)) continue;
+  const renderMethods = new Map(
+    methods
+      .filter(({ name }) => !task.has(name) || render.has(name))
+      .map((method) => [method.name, method]),
+  );
+  const errors = recursiveRenderCalls(renderMethods);
+  for (const method of renderMethods.values()) {
     errors.push(...method.issues);
     for (const call of method.calls) {
       const { name, node } = call;

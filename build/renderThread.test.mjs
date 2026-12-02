@@ -167,3 +167,19 @@ test("field observers and interface functions can execute on render", () => {
     ['CreateObject("rofilesystem")', "wait()"],
   );
 });
+
+test("rejects a direct call cycle reachable from generated Scene init", (t) => {
+  const files = generatedChannel(t);
+  const path = "components/ConsumerScene.brs";
+  const scene = files.get(path).replace("sub init()", "sub init()\n    auditRecurseA()");
+  files.set(
+    path,
+    scene +
+      "\nsub auditRecurseA()\n    auditRecurseB()\nend sub\n" +
+      "sub auditRecurseB()\n    auditRecurseA()\nend sub\n",
+  );
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component, path, use }) => [component, path, use]),
+    [["consumerscene", path, "recursive render call auditrecursea()"]],
+  );
+});
