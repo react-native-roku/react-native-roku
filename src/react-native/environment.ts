@@ -47,7 +47,16 @@ const bindings: Environment[] = [],
 const defaultSystem = new NativeSystemState();
 const systemListeners = new Set<(event: SystemEvent) => void>();
 let releaseSystem: (() => void) | undefined;
-const system = () => current().system ?? defaultSystem;
+const system = () => bindings[bindings.length - 1]?.system ?? defaultSystem;
+function hasSystemRoot(): boolean {
+  if (bindings.length) return true;
+  degraded(
+    "C01_ENVIRONMENT",
+    "Appearance and AppState have no mounted Roku root; their state is unknown and color scheme changes are ignored.",
+    "C01_ENVIRONMENT:system",
+  );
+  return false;
+}
 let size: ScaledSize | undefined;
 /** The last size a root mounted at, for code that asks after it unmounts. */
 let lastKnownSize: ScaledSize | undefined;
@@ -185,8 +194,10 @@ export function subscribeNativeSystem(listener: (event: SystemEvent) => void): (
 }
 
 export const Appearance = Object.freeze({
-  getColorScheme: () => system().getColorScheme(),
-  setColorScheme: (scheme: ColorSchemeName | "unspecified") => system().setColorScheme(scheme),
+  getColorScheme: () => (hasSystemRoot() ? system().getColorScheme() : null),
+  setColorScheme(scheme: ColorSchemeName | "unspecified") {
+    if (hasSystemRoot()) system().setColorScheme(scheme);
+  },
   addChangeListener(listener: (event: { colorScheme: ColorSchemeName }) => void) {
     const callback = (event: SystemEvent) => {
       if (event.type === "appearance") listener({ colorScheme: event.value as ColorSchemeName });
@@ -210,7 +221,7 @@ export const AppState = Object.freeze({
     return bindings.length > 0;
   },
   get currentState(): AppStateStatus | null {
-    return system().getSnapshot().appState;
+    return hasSystemRoot() ? system().getSnapshot().appState : null;
   },
   addEventListener(type: "change" | "memoryWarning", listener: (state: AppStateStatus) => void) {
     const callback = (event: SystemEvent) => {

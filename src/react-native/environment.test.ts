@@ -1,9 +1,13 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import {
+  AccessibilityInfo,
+  Appearance,
+  AppState,
   BackHandler,
   Dimensions,
   PixelRatio,
@@ -12,6 +16,7 @@ import {
   useTVEventHandler,
   useWindowDimensions,
 } from "./environment";
+import { NativeSystemState } from "./NativeSystemState";
 import { Text } from "./primitives";
 
 const text = {
@@ -21,6 +26,39 @@ const text = {
     width: (value: string) => value.length * 8,
   }),
 };
+const warnings = developmentWarnings();
+
+it("keeps system API defaults and promise shapes before and after a root", async () => {
+  expect(AppState.isAvailable).toBe(false);
+  expect(AppState.currentState).toBeNull();
+  Appearance.setColorScheme("dark");
+  expect(Appearance.getColorScheme()).toBeNull();
+  expect(warnings.count("C01_ENVIRONMENT")).toBe(1);
+  AccessibilityInfo.announceForAccessibility("before mount");
+  AccessibilityInfo.announceForAccessibility("still before mount");
+  expect(warnings.count("C25_ANNOUNCE")).toBe(1);
+  await expect(AccessibilityInfo.isScreenReaderEnabled()).rejects.toMatchObject({
+    code: "C25_PREFERENCE_PENDING",
+  });
+  const system = new NativeSystemState({ colorScheme: "light", appState: "active" });
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    text,
+    system,
+    viewport: { width: 800, height: 600 },
+  });
+  try {
+    expect(AppState.currentState).toBe("active");
+    expect(Appearance.getColorScheme()).toBe("light");
+    Appearance.setColorScheme("dark");
+    expect(Appearance.getColorScheme()).toBe("dark");
+  } finally {
+    root.unmount();
+  }
+  expect(AppState.currentState).toBeNull();
+  expect(Appearance.getColorScheme()).toBeNull();
+  expect(warnings.count("C01_ENVIRONMENT")).toBe(1);
+});
+
 describe("native environment facts and subscriptions", () => {
   it("publishes logical viewport facts and retires the environment with its root", () => {
     const scene = new RecordingSceneGraph(),

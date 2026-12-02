@@ -1503,11 +1503,10 @@
         },
         "currentState": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/environment.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Returns null without a mounted Roku root. A mounted root reports its observed lifecycle state."
+          ]
         },
         "isAvailable": {
           "status": "supported",
@@ -1533,19 +1532,17 @@
         },
         "getColorScheme": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/environment.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Returns null without a mounted Roku root and otherwise reads the host scheme or an app override."
+          ]
         },
         "setColorScheme": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/environment.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Changes the mounted root's scheme override. Without a root the request is ignored with one development warning."
+          ]
         }
       }
     },
