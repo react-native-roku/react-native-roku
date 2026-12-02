@@ -22,16 +22,39 @@ export function journeyTiming(overrides = {}) {
   return { ...defaults, ...overrides };
 }
 
+/** Model the render-thread Select clock. A blocked JS thread can receive key-up
+ * late even though the physical press ended at its scheduled time. */
+export function timedSelectClock(holdMs, now = Date.now) {
+  let serial = 0,
+    pressedAt;
+  return {
+    edge(press, elapsedMs) {
+      if (press && elapsedMs === 0) {
+        serial++;
+        pressedAt = now();
+      }
+      if (pressedAt === undefined) return;
+      if (!press) pressedAt = undefined;
+      return { selectserial: serial, heldms: elapsedMs };
+    },
+    confirm(requestedSerial) {
+      if (requestedSerial !== serial || pressedAt === undefined) return;
+      const heldms = now() - pressedAt;
+      if (heldms >= 0 && heldms < holdMs) return { confirmedselect: serial, heldms };
+    },
+  };
+}
+
 /** Send the physical phases of one tap or hold. Repeat deadlines are relative
  * to the press so a slow JS callback does not stretch the configured cadence. */
 export async function sendTimedKey(emit, timing, sleep, now = Date.now) {
   const start = now();
   const until = (offset) => sleep(Math.max(0, start + offset - now()));
-  emit(true);
+  emit(true, 0);
   for (let offset = timing.firstRepeatMs; offset < timing.keyHoldMs; offset += timing.repeatMs) {
     await until(offset);
-    emit(true);
+    emit(true, offset);
   }
   await until(timing.keyHoldMs);
-  emit(false);
+  emit(false, timing.keyHoldMs);
 }

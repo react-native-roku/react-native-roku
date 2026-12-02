@@ -1,12 +1,12 @@
 // Injected only into the north-star harness. A scan of an older runtime keeps
 // using its own RecordingSceneGraph without depending on the focus model.
 import { classicKeyHandlerFields } from "../src/scene/classicKeyHandler.ts";
-import { sendTimedKey } from "./journeyTiming.mjs";
+import { sendTimedKey, timedSelectClock } from "./journeyTiming.mjs";
 import { hostResponses } from "./hostResponses.mjs";
 import { hostStorage } from "./hostStorage.mjs";
 import { RoutedSceneGraph } from "../src/testing/FocusRouterModel.ts";
 import { RokuKeySession } from "../src/services/RokuKeySession.ts";
-import { routeOf } from "../src/scene/focusRouterEvent.ts";
+import { RouterSelectHold, routeOf } from "../src/scene/focusRouterEvent.ts";
 import { FontResources } from "../src/layout/FontResources.ts";
 import { fontAssets } from "north-star-packaged-fonts";
 import { runJourneys, validateJourneys, planJourneys } from "./lab/journeys.mjs";
@@ -33,17 +33,6 @@ export function createNorthStarScenario(config, document) {
     observation,
     exited = false;
   const keys = new RokuKeySession();
-  const dispatch = (event) =>
-    keys.handle(
-      event.key,
-      event.press,
-      (intent) => {
-        const handled = mounted.remote(intent);
-        if (!handled && intent.key === "back" && intent.phase === "down") exited = true;
-        return handled;
-      },
-      routeOf(event),
-    );
   const timing = config.deviceTiming;
   const timers = new Set();
   const later = (work, ms) => {
@@ -53,6 +42,29 @@ export function createNorthStarScenario(config, document) {
     }, ms);
     timers.add(timer);
   };
+  const clock =
+    timing && config.focusEngine === true ? timedSelectClock(timing.keyHoldMs) : undefined;
+  const hold =
+    clock &&
+    new RouterSelectHold((serial) => {
+      later(() => {
+        const result = clock.confirm(serial);
+        if (result) later(() => hold.confirmation(result), timing.renderLatencyMs);
+      }, timing.renderLatencyMs);
+    });
+  const dispatch = (event) =>
+    keys.handle(
+      event.key,
+      event.press,
+      (intent) => {
+        const selectTiming =
+          intent.key === "select" ? hold?.timing(event, intent.phase) : undefined;
+        const handled = mounted.remote(selectTiming ? { ...intent, selectTiming } : intent);
+        if (!handled && intent.key === "back" && intent.phase === "down") exited = true;
+        return handled;
+      },
+      routeOf(event),
+    );
   const transport = timing
     ? {
         classicHandler: config.focusEngine !== true,
@@ -87,8 +99,9 @@ export function createNorthStarScenario(config, document) {
       const key = deviceKeys[name];
       if (timing) {
         await sendTimedKey(
-          (press) => {
-            scene.router.press(key, press);
+          (press, elapsedMs) => {
+            const event = scene.router.press(key, press);
+            if (key === "OK" && clock) Object.assign(event, clock.edge(press, elapsedMs));
             scene.router.flush();
           },
           timing,
