@@ -18,20 +18,27 @@ function permittedPath(path as dynamic, writing as boolean) as boolean
 end function
 
 sub runFileRequest()
-    packet = ParseJson(m.top.request)
-    if packet = invalid
-        m.top.reply = FormatJson({ ok: false, error: "Invalid file request" })
-        return
-    end if
-    m.top.reply = FormatJson(performFileRequest(packet))
+    try
+        packet = ParseJson(m.top.request)
+        if type(packet) <> "roAssociativeArray"
+            m.top.reply = FormatJson({ ok: false, error: "Invalid file request" })
+            return
+        end if
+        m.top.reply = FormatJson(performFileRequest(packet))
+    catch failure
+        ' Reply even when a firmware operation throws, so the caller can recover.
+        m.top.reply = FormatJson({ ok: false, error: "Roku file request failed" })
+    end try
 end sub
 
 function performFileRequest(packet as object) as object
     op = packet.op
+    if GetInterface(op, "ifString") = invalid then return { ok: false, error: "Expected a file operation" }
     path = packet.uri
     writing = op = "write" or op = "delete" or op = "mkdir" or op = "move"
     if not permittedPath(path, writing) then return { ok: false, error: "Unsupported file path" }
     fs = CreateObject("roFileSystem")
+    if fs = invalid then return { ok: false, error: "Roku file service is unavailable" }
     if op = "info"
         info = fs.Stat(path)
         if info = invalid then return { ok: true, value: { exists: false, uri: path } }

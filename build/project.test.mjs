@@ -467,6 +467,29 @@ test("a dispose request never starts a task, and a closing channel never restart
     assert.match(source, /m\.task\.command = FormatJson\(\{ type: "dispose"/, name);
 });
 
+test("the packaged file task replies on malformed requests and firmware failures", (t) => {
+  const task = generatedChannel(t).get("components/RNRFileTask.brs");
+  const dispatch = task.split("sub runFileRequest()")[1].split("end sub")[0];
+  assert.match(dispatch, /try\s+packet = ParseJson\(m\.top\.request\)/);
+  assert.match(
+    dispatch,
+    /if type\(packet\) <> "roAssociativeArray"\s+m\.top\.reply = FormatJson\(\{ ok: false, error: "Invalid file request" \}\)\s+return/,
+  );
+  assert.match(
+    dispatch,
+    /m\.top\.reply = FormatJson\(performFileRequest\(packet\)\)\s+catch failure/,
+  );
+  assert.match(
+    dispatch,
+    /catch failure\s+'[^\n]*\n\s+m\.top\.reply = FormatJson\(\{ ok: false, error: "Roku file request failed" \}\)/,
+  );
+  assert.match(task, /GetInterface\(op, "ifString"\) = invalid then return \{ ok: false/);
+  assert.match(
+    task,
+    /if fs = invalid then return \{ ok: false, error: "Roku file service is unavailable" \}/,
+  );
+});
+
 test("the focus router keeps the table logic to lookups, setFocus and field writes, and sends every key on", (t) => {
   const files = generatedChannel(t);
   const router = files.get("components/RNRFocusRouter.brs");
