@@ -1,4 +1,7 @@
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { build } from "esbuild";
+import { scriptScopePlugin } from "./scriptScope.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -185,5 +188,33 @@ test("tracing measures nested Metro factory execution once and preserves shared 
     );
     assert.match(output, /1 2/);
     assert.equal((output.match(/RNR_COST jsFactory/g) ?? []).length, perfTrace ? 1 : 0);
+  }
+});
+
+test("script-scope Metro registration preserves nested imports with tracing enabled", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-script-trace-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outfile = resolve(root, "application.mjs");
+  for (const perfTrace of [false, true]) {
+    writeMetroModules({ code: fixture(), outfile, exports: ["value"], perfTrace });
+    const { outputFiles } = await build({
+      stdin: {
+        contents:
+          'import { value } from "./application.mjs"; globalThis.values = [value(), value()];',
+        resolveDir: root,
+      },
+      format: "iife",
+      bundle: true,
+      write: false,
+      plugins: [scriptScopePlugin()],
+    });
+    const logs = [];
+    const context = { console: { log: (message) => logs.push(message) } };
+    runInNewContext(outputFiles[0].text, context);
+    assert.deepEqual(Array.from(context.values), [1, 2]);
+    assert.equal(
+      logs.filter((line) => line.startsWith("RNR_COST jsFactory ")).length,
+      perfTrace ? 1 : 0,
+    );
   }
 });

@@ -239,15 +239,17 @@ export function writeMetroModules({
   // Keep Metro's registry, lazy evaluation and circular imports. Time the
   // outermost factory call so nested dependencies count once. No module
   // identifiers or application data go to the console.
+  // In SDK script-scope output the local __d can become globalThis.__d. Capture
+  // Metro's original registry before installing the timed wrapper.
   const register = perfTrace
-    ? `(factory,...args)=>globalThis.__d(function(...params){
+    ? `(define=>(factory,...args)=>define(function(...params){
       if(globalThis.__rnrFactoryActive)return factory.apply(this,params);
       const started=Date.now();globalThis.__rnrFactoryActive=true;
       try{return factory.apply(this,params)}finally{
         globalThis.__rnrFactoryActive=false;
         console.log("RNR_COST jsFactory "+started+" "+Date.now());
       }
-    },...args)`
+    },...args))(globalThis.__d)`
     : "globalThis.__d";
   emit(
     runtime,
