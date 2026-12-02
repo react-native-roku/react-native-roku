@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Router Stack",
+    "slug": "router-stack",
+    "scheme": "shelf",
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}

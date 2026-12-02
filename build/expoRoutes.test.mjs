@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { packageRoot } from "./index.mjs";
@@ -156,6 +164,16 @@ test("the example app builds with the package's esbuild path", async (t) => {
     resolve(packageRoot, "examples/router-stack/roku.config.json"),
     resolve(root, "roku.config.json"),
   );
+  cpSync(
+    resolve(packageRoot, "examples/router-stack/package.template.json"),
+    resolve(root, "package.json"),
+  );
+  cpSync(resolve(packageRoot, "examples/router-stack/app.json"), resolve(root, "app.json"));
+  const manifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+  assert.equal(manifest.main, "expo-router/entry");
+  assert.ok(manifest.dependencies["expo-router"]);
+  mkdirSync(resolve(root, "node_modules"));
+  symlinkSync(packageRoot, resolve(root, "node_modules/react-native-roku"), "dir");
   const result = await prepareRokuProject(root);
   assert.equal(result.config.entry, "expo-router/entry");
   const text = readFileSync(resolve(result.generated, "application.mjs"), "utf8");
