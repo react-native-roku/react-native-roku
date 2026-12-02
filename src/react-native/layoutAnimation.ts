@@ -62,14 +62,22 @@ function configureNext(
     "LayoutAnimation does not animate on Roku: the next layout change applies at once. Animate a value with Animated or Reanimated where the motion matters.",
     "C32_PLATFORM_API:LayoutAnimation",
   );
-  if (onAnimationDidEnd)
-    setTimeout(() => {
-      try {
-        void Promise.resolve(onAnimationDidEnd()).catch(warnCompletionFailure);
-      } catch {
-        warnCompletionFailure();
-      }
-    }, 0);
+  if (!onAnimationDidEnd) return;
+  let delivered = false;
+  const finish = () => {
+    if (delivered) return;
+    delivered = true;
+    try {
+      void Promise.resolve(onAnimationDidEnd()).catch(warnCompletionFailure);
+    } catch {
+      warnCompletionFailure();
+    }
+  };
+  try {
+    setTimeout(finish, 0);
+  } catch {
+    void Promise.resolve().then(finish);
+  }
 }
 const preset = (config: LayoutAnimationConfig) => (onAnimationDidEnd?: Callback) =>
   configureNext(config, onAnimationDidEnd);

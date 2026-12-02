@@ -43,6 +43,28 @@ describe("LayoutAnimation on Roku", () => {
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(ended).toHaveBeenCalledTimes(1);
   });
+
+  it("completes once asynchronously if the native timer throws after enqueueing", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const schedule = globalThis.setTimeout;
+    const timer = vi.spyOn(globalThis, "setTimeout").mockImplementationOnce((callback, delay) => {
+      schedule(callback, delay);
+      throw Error("native layout timer refused");
+    });
+    const complete = vi.fn();
+    try {
+      LayoutAnimation.linear(complete);
+      expect(complete).not.toHaveBeenCalled();
+      await Promise.resolve();
+      expect(complete).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+    } finally {
+      timer.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("public exports that libraries import from react-native", () => {
