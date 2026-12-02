@@ -224,7 +224,8 @@ export const TurboModuleRegistry = Object.freeze({
   getEnforcing(name: string): object {
     let own: unknown;
     try {
-      own = (NativeModules as Record<string, unknown>)[name];
+      if (Object.hasOwn(NativeModules, name))
+        own = (NativeModules as Record<string, unknown>)[name];
     } catch {
       // Roku's own modules need a mounted root; a library importing earlier gets a stub.
     }

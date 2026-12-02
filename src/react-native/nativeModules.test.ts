@@ -84,6 +84,26 @@ describe("TurboModuleRegistry", () => {
     expect(String(native.EVENT_NAME)).toBe("undefined");
   });
 
+  it.each(["constructor", "toString", "__proto__"])(
+    "returns the ordinary fallback for the unregistered React Native module %s",
+    async (name) => {
+      expect(TurboModuleRegistry.get(name)).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+      const required = TurboModuleRegistry.getEnforcing(name) as {
+        getConstants(): object;
+        fetchValue(): Promise<undefined>;
+      };
+      expect(required).toBeTypeOf("object");
+      expect(required.getConstants()).toEqual({});
+      await expect(required.fetchValue()).resolves.toBeUndefined();
+      expect(TurboModuleRegistry.getEnforcing(name)).toBe(required);
+      expect(warn.mock.calls.map(([code]) => code)).toEqual([
+        "RNR_NATIVE_MODULE_UNAVAILABLE",
+        "RNR_NATIVE_MODULE_CALL",
+      ]);
+    },
+  );
+
   it("keeps Roku's own modules ahead of stubs", () => {
     expect(Object.keys(NativeModules).sort()).toEqual([
       "RNPurchases",
