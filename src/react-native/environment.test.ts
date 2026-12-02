@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
@@ -57,6 +57,52 @@ it("keeps system API defaults and promise shapes before and after a root", async
   expect(AppState.currentState).toBeNull();
   expect(Appearance.getColorScheme()).toBeNull();
   expect(warnings.count("C01_ENVIRONMENT")).toBe(1);
+});
+
+it("keeps the root and peer environment listeners live when callbacks fail", async () => {
+  const viewport = { width: 901, height: 601 };
+  const system = new NativeSystemState({ appState: "active", colorScheme: "light" });
+  const caught = {
+    size: vi.fn(),
+    state: vi.fn(),
+    color: vi.fn(),
+    reader: vi.fn(),
+  };
+  const fail = () => {
+    throw new Error("environment observer threw");
+  };
+  const reject = async () => {
+    throw new Error("environment observer rejected");
+  };
+  const subscriptions = [
+    Dimensions.addEventListener("change", fail),
+    Dimensions.addEventListener("change", reject),
+    Dimensions.addEventListener("change", caught.size),
+    AppState.addEventListener("change", fail),
+    AppState.addEventListener("change", caught.state),
+    Appearance.addChangeListener(reject),
+    Appearance.addChangeListener(caught.color),
+    AccessibilityInfo.addEventListener("screenReaderChanged", reject),
+    AccessibilityInfo.addEventListener("screenReaderChanged", caught.reader),
+  ];
+  let root: ReturnType<typeof createNativeRoot> | undefined;
+  try {
+    root = createNativeRoot(new RecordingSceneGraph(), { viewport, system, text });
+    system.publish({ appState: "inactive", colorScheme: "dark", screenReader: true });
+    await Promise.resolve();
+    expect(caught.size).toHaveBeenCalledExactlyOnceWith({
+      window: { ...viewport, fontScale: 1, scale: 1 },
+      screen: { ...viewport, fontScale: 1, scale: 1 },
+    });
+    expect(caught.state).toHaveBeenCalledExactlyOnceWith("inactive");
+    expect(caught.color).toHaveBeenCalledExactlyOnceWith({ colorScheme: "dark" });
+    expect(caught.reader).toHaveBeenCalledExactlyOnceWith(true);
+    expect(warnings.count("C01_ENVIRONMENT_LISTENER")).toBe(1);
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+    root?.unmount();
+  }
+  expect(system.listenerCount).toBe(0);
 });
 
 describe("native environment facts and subscriptions", () => {

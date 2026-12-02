@@ -106,6 +106,25 @@ export const NativeModules = withNativeModuleStubs({
   },
 });
 
+const warnEnvironmentListener = () =>
+  warnOnce(
+    "environment-listener",
+    "C01_ENVIRONMENT_LISTENER",
+    "A Roku system or viewport listener failed. Other listeners still receive updates.",
+  );
+
+function notifyEnvironmentListener<T>(listener: (event: T) => void, event: T): void {
+  try {
+    void Promise.resolve(listener(event)).catch(warnEnvironmentListener);
+  } catch {
+    warnEnvironmentListener();
+  }
+}
+
+function publishSystemEvent(event: SystemEvent): void {
+  for (const listener of [...systemListeners]) notifyEnvironmentListener(listener, event);
+}
+
 export function bindNativeEnvironment(environment: Environment): () => void {
   const { width, height } = environment.viewport;
   if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)))
@@ -128,16 +147,15 @@ export function bindNativeEnvironment(environment: Environment): () => void {
     throw new RokuHostError("C01_ENVIRONMENT", "Mounted roots must share a system-state port");
   bindings.push(token);
   if (!releaseSystem) {
-    releaseSystem = system().subscribe((event) => {
-      for (const listener of [...systemListeners]) listener(event);
-    });
+    releaseSystem = system().subscribe(publishSystemEvent);
     // Listeners added before the first root learn the network facts the
     // device reported before it mounted.
     const network = system().getSnapshot().network;
-    if (network)
-      for (const listener of [...systemListeners]) listener({ type: "network", value: network });
+    if (network) publishSystemEvent({ type: "network", value: network });
   }
-  if (changed) for (const listener of [...listeners]) listener({ window: size!, screen: size! });
+  if (changed)
+    for (const listener of [...listeners])
+      notifyEnvironmentListener(listener, { window: size!, screen: size! });
   return () => {
     const index = bindings.indexOf(token);
     if (index >= 0) bindings.splice(index, 1);
@@ -200,7 +218,8 @@ export const Appearance = Object.freeze({
   },
   addChangeListener(listener: (event: { colorScheme: ColorSchemeName }) => void) {
     const callback = (event: SystemEvent) => {
-      if (event.type === "appearance") listener({ colorScheme: event.value as ColorSchemeName });
+      if (event.type === "appearance")
+        return listener({ colorScheme: event.value as ColorSchemeName });
     };
     systemListeners.add(callback);
     return {
@@ -225,14 +244,14 @@ function addAppStateListener(type: "focus" | "blur", listener: () => void): { re
 function addAppStateListener(type: AppStateEvent, listener: (state: AppStateStatus) => void) {
   const callback = (event: SystemEvent) => {
     if (type === "change" && event.type === "appState" && event.value != null)
-      listener(event.value as AppStateStatus);
+      return listener(event.value as AppStateStatus);
     else if (type === "memoryWarning" && event.type === "memoryWarning")
-      listener(undefined as never);
+      return listener(undefined as never);
     else if (
       event.type === "appFocus" &&
       ((type === "focus" && event.value === true) || (type === "blur" && event.value === false))
     )
-      (listener as () => void)();
+      return (listener as () => void)();
   };
   systemListeners.add(callback);
   return { remove: () => void systemListeners.delete(callback) };
@@ -324,7 +343,7 @@ export const AccessibilityInfo = Object.freeze({
           (type === "screenReaderChanged" && event.type === "screenReader")) &&
         typeof event.value === "boolean"
       )
-        listener(event.value);
+        return listener(event.value);
     };
     systemListeners.add(callback);
     return {
