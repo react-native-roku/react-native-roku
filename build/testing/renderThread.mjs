@@ -2,15 +2,18 @@ import {
   Parser,
   ParseMode,
   Program,
+  TokenKind,
   WalkMode,
   createVisitor,
   isAALiteralExpression,
   isAAMemberExpression,
   isArrayLiteralExpression,
+  isBinaryExpression,
   isCallExpression,
   isCommentStatement,
   isDottedGetExpression,
   isFunctionStatement,
+  isGroupingExpression,
   isIndexedGetExpression,
   isLiteralExpression,
   isVariableExpression,
@@ -51,6 +54,13 @@ function literalName(text) {
 }
 
 function stringLiteral(node) {
+  if (isGroupingExpression(node)) return stringLiteral(node.expression);
+  if (isBinaryExpression(node) && node.operator.kind === TokenKind.Plus) {
+    const left = stringLiteral(node.left);
+    const right = stringLiteral(node.right);
+    if (left !== undefined && right !== undefined) return left + right;
+    return;
+  }
   return isLiteralExpression(node) && node.token.text.startsWith('"')
     ? literalName(node.token.text)
     : undefined;
@@ -64,10 +74,10 @@ function propertyReference(receiver, key) {
 
 function indexedReference({ obj, index, additionalIndexes }) {
   const receiver = reference(obj);
-  if (!receiver || additionalIndexes?.length || !isLiteralExpression(index)) return;
+  if (!receiver || additionalIndexes?.length) return;
   const key = stringLiteral(index);
   if (key !== undefined) return propertyReference(receiver, key);
-  if (/^[0-9]+$/.test(index.token.text))
+  if (isLiteralExpression(index) && /^[0-9]+$/.test(index.token.text))
     return receiver + "[" + String(Number(index.token.text)) + "]";
 }
 

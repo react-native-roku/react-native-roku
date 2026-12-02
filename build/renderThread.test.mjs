@@ -301,3 +301,36 @@ test("tracks forbidden registry and port aliases inside generated collection lit
     ],
   );
 });
+
+test("classifies constant string constructors and keys in generated native code", (t) => {
+  const files = generatedChannel(t);
+  const path = "components/RNRFileTask.brs";
+  const task = files.get(path);
+  const taskEntry = /m\.top\.functionName = "([^"]+)"/.exec(task)[1];
+  const wired = task.replace(
+    `sub ${taskEntry}()`,
+    `sub ${taskEntry}()
+    m.auditFiles = CreateObject(("ro" + "File") + "System")
+    m.auditResources = { "runtime.registry": CreateObject("ro" + "RegistrySection", "audit") }`,
+  );
+  files.set(path, wired);
+  assert.deepEqual(renderThreadViolations(files), []);
+  files.set(
+    path,
+    wired.replace(
+      "sub init()",
+      `sub init()
+    device = CreateObject("ro" + "DeviceInfo")
+    device.GetModel()
+    m.auditFiles.Exists("cachefs:/fixture")
+    m.auditResources["runtime." + "registry"].Flush()`,
+    ),
+  );
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component, path, use }) => [component, path, use]),
+    [
+      ["rnrfiletask", path, "Main/Task-only receiver exists()"],
+      ["rnrfiletask", path, "registry flush()"],
+    ],
+  );
+});
