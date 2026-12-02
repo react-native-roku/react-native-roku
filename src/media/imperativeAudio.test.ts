@@ -149,6 +149,34 @@ describe("imperative audio through the application root", () => {
     await expect(av.getStatusForSound(key)).rejects.toThrow(/unloaded sound/);
   });
 
+  it("preserves the last accepted sound intent when the native pause command fails", async () => {
+    const { scene, settle, audio } = setup();
+    const av = requireModule("ExponentAV") as any;
+    const loading = av.loadForSound({ uri: "pkg:/songs/theme.mp3" }, { shouldPlay: true });
+    await settle();
+    const node = audio();
+    scene.emit(node, "state", "playing");
+    scene.emit(node, "duration", 5);
+    const [key] = await loading;
+    const failure = new Error("native pause was refused");
+    const set = scene.set.bind(scene);
+    const port = vi.spyOn(scene, "set").mockImplementation((ref, field, value) => {
+      if (ref === node && field === "control" && value === "pause") throw failure;
+      set(ref, field, value);
+    });
+    await expect(av.setStatusForSound(key, { shouldPlay: false })).rejects.toBe(failure);
+    expect(node.fields.control).toBe("play");
+    await expect(av.getStatusForSound(key)).resolves.toMatchObject({
+      isPlaying: true,
+      shouldPlay: true,
+    });
+    port.mockRestore();
+    await expect(av.setStatusForSound(key, { shouldPlay: false })).resolves.toMatchObject({
+      shouldPlay: false,
+    });
+    expect(node.fields.control).toBe("pause");
+  });
+
   it("rejects AV.Sound decoder failure and forgets the subscription and media node", async () => {
     const { scene, settle, audio } = setup();
     const av = requireModule("ExponentAV") as any;

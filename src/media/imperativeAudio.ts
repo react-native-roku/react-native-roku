@@ -145,9 +145,10 @@ export class ImperativeAudio {
   }
   setPaused(paused: boolean) {
     this.active();
-    this.paused = paused || !this.host.enabled;
-    if (this.paused) this.surface?.pause();
+    const next = paused || !this.host.enabled;
+    if (next) this.surface?.pause();
     else this.surface?.resume();
+    this.paused = next;
     this.host.update();
   }
   seek(seconds: number) {
