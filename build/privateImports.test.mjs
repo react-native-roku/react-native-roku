@@ -4,6 +4,7 @@ import test from "node:test";
 import { build } from "esbuild";
 import { packageRoot } from "./index.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
+import { withRoku } from "./metro.cjs";
 import { privateImportAdapters, resolvePrivateImport } from "./privateImports.mjs";
 
 test("every private import adapter points at a file, and other imports have none", () => {
@@ -83,4 +84,35 @@ test("libraries that read React Native's other internals build against Roku's ve
       inputs.some((path) => path.endsWith("privateImports/" + file)),
       file,
     );
+});
+
+test("RN TV declaration-only side-effect imports leave no runtime work", async () => {
+  const names = ["react-native/tvos-types.d", "react-native/tvos-types.d.ts"];
+  const metro = withRoku({ projectRoot: packageRoot }).resolver.resolveRequest;
+  const fallback = { type: "sourceFile", filePath: "native-resolver" };
+  for (const name of names) {
+    const context = { originModulePath: packageRoot + "/entry.ts", resolveRequest: () => fallback };
+    const source = metro(context, name, "roku");
+    assert.match(source.filePath, /privateImports[/\\]tvosTypes[.]ts$/);
+    assert.equal(metro(context, name, "ios"), fallback);
+  }
+  const result = await build({
+    stdin: {
+      contents:
+        names.map((name) => `import ${JSON.stringify(name)};`).join("\n") +
+        "export const value=42;",
+      resolveDir: packageRoot,
+    },
+    write: false,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    plugins: [rokuPlugin({ root: packageRoot })],
+    logLevel: "silent",
+  });
+  const output = result.outputFiles[0].text;
+  const actual = await import(
+    "data:text/javascript;base64," + Buffer.from(output).toString("base64")
+  );
+  assert.equal(actual.value, 42);
 });

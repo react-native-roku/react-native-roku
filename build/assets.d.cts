@@ -24,6 +24,10 @@ export interface RokuPackagedSound {
   uri: string;
   type: "wav";
 }
+export interface RokuPackagedVideo {
+  uri: string;
+  type: "mp4";
+}
 export interface RokuPackagedFont {
   font: true;
   uri: string;
@@ -37,7 +41,7 @@ export interface RokuMetroRasterAsset {
   name?: string;
   width?: number;
   height?: number;
-  rokuSource?: RokuPackagedImage | RokuPackagedSound | RokuPackagedFont;
+  rokuSource?: RokuPackagedImage | RokuPackagedSound | RokuPackagedVideo | RokuPackagedFont;
 }
 export declare function createRokuImageAssets(options: RokuImageAssetsOptions): {
   packageImage(content: Uint8Array, source: string, extension: string): Promise<RokuPackagedImage>;
@@ -58,10 +62,16 @@ export declare function createRokuImageAssets(options: RokuImageAssetsOptions): 
     usedSources: ReadonlySet<string> | undefined,
     options: { includeSounds: true },
   ): Map<string, RokuAssetRecord>;
+  writeVideoAssets(
+    packageDirectory: string,
+    usedSources?: ReadonlySet<string>,
+  ): Map<string, { source: string; type: "mp4" }>;
   /** Standalone esbuild compilation. Custom Babel owners call prepareEmbeddedSource themselves. */
   esbuildPlugin(): Plugin;
 };
 export declare function packageRokuMetroAsset<T extends RokuMetroRasterAsset>(
   descriptor: T,
   options: RokuImageAssetsOptions,
-): Promise<T & { rokuSource: RokuPackagedImage | RokuPackagedSound | RokuPackagedFont }>;
+): Promise<
+  T & { rokuSource: RokuPackagedImage | RokuPackagedSound | RokuPackagedVideo | RokuPackagedFont }
+>;

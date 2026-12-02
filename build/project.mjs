@@ -712,6 +712,7 @@ export async function prepareRokuProject(
   const resources = images.writeSdkModule(resolve(generated, "imageAssets.ts"), usedImageSources, {
     includeSounds: true,
   });
+  const videos = images.writeVideoAssets(resolve(outputDirectory, "pkg"), usedImageSources);
   write(
     resolve(generated, "application.d.mts"),
     'import type {RokuHostContext,MountedRokuApplication} from "react-native-roku/host";export declare function mountApplication(context:RokuHostContext):MountedRokuApplication;\n',
@@ -786,6 +787,7 @@ export async function prepareRokuProject(
     fonts: preparedFonts,
     imageAssets: Object.fromEntries([...resources].filter(([, record]) => record.type !== "wav")),
     soundAssets: Object.fromEntries([...resources].filter(([, record]) => record.type === "wav")),
+    videoAssets: Object.fromEntries(videos),
     imageDirectory,
     warnings: [
       ...(reactWarning ? [reactWarning] : []),
@@ -925,6 +927,7 @@ export async function buildRokuPreview(
   const resourceNames = [
     ...Object.keys(result.imageAssets),
     ...Object.keys(result.soundAssets),
+    ...Object.keys(result.videoAssets),
   ].sort();
   for (const name of resourceNames) {
     const target = resolve(outputDirectory, "assets", name);
