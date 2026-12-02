@@ -14,9 +14,8 @@ import { basename, dirname, extname, join, resolve, sep } from "node:path";
  *
  * Pairs come from `createIconSet(glyphMap, "family", font)`, where `font` is an imported
  * `.ttf` (@expo/vector-icons) or a file name inside the package's `Fonts` folder
- * (react-native-vector-icons). Multi-style sets (FontAwesome 5 and 6) name their fonts
- * differently and are not paired; their text draws in the default font, with the
- * existing one-time warning about an undeclared font.
+ * (react-native-vector-icons). FontAwesome 5 and 6 compute their family names.
+ * The available styles of those sets are paired from their package filenames.
  */
 export const iconFontPackages = Object.freeze(["@expo/vector-icons", "react-native-vector-icons"]);
 
@@ -24,6 +23,32 @@ const create =
   /createIconSet[\w$.]*\)?\s*\(\s*[\w$.]+\s*,\s*(["'])([^"']+)\1\s*,\s*(?:(["'])([^"']+\.(?:ttf|otf))\3|([\w$]+))/g;
 const importOf =
   /(?:import\s+([\w$]+)\s+from|(?:const|var|let)\s+([\w$]+)\s*=\s*require\()\s*(["'])([^"']+\.(?:ttf|otf))\3/g;
+
+function fontAwesomeFaces(source, file, packageDirectory) {
+  const set = /^FontAwesome([56])(Pro)?$/.exec(basename(file, extname(file)));
+  if (!set || basename(packageDirectory) !== "react-native-vector-icons") return [];
+  const [, release, pro] = set;
+  if (!new RegExp(`\\bcreateFA${release}iconSet\\s*\\(`).test(source)) return [];
+  const name = `FontAwesome${release}`;
+  const family = name + (pro ? "Pro" : "Free");
+  const styles = {
+    [`${name}Brands-Regular`]: release === "6" && pro ? "Pro_Brands" : "Brands",
+  };
+  for (const style of ["Regular", "Solid", "Light", ...(release === "6" ? ["Thin"] : [])]) {
+    styles[`${family}-${style}`] = pro ? `Pro_${style}` : style;
+  }
+  if (release === "6" && pro) {
+    for (const style of ["Regular", "Solid", "Light"])
+      styles[`${name}Sharp-${style}`] = `Pro_Sharp_${style}`;
+    styles[`${name}Duotone-Solid`] = "Pro_Duotone";
+  }
+  return Object.entries(styles)
+    .map(([family, style]) => ({
+      family,
+      file: join(packageDirectory, "Fonts", `${name}_${style}.ttf`),
+    }))
+    .filter(({ file }) => existsSync(file));
+}
 
 /** The package directory a file sits in, if it is one of the icon packages. */
 export function iconPackageOf(file) {
@@ -40,11 +65,11 @@ export function iconPackageOf(file) {
 
 /** `[{ family, file }]` for the icon sets one module defines. `file` is absolute and exists. */
 export function iconFontsIn(source, file, packageDirectory) {
-  if (!source.includes("createIconSet")) return [];
+  const found = fontAwesomeFaces(source, file, packageDirectory);
+  if (!source.includes("createIconSet")) return found;
   const imports = new Map();
   for (const [, first, second, , path] of source.matchAll(importOf))
     imports.set(first ?? second, resolve(dirname(file), path));
-  const found = [];
   for (const [, , family, , literal, identifier] of source.matchAll(create)) {
     const candidates = literal
       ? ["Fonts", "fonts", "."].map((directory) => join(packageDirectory, directory, literal))

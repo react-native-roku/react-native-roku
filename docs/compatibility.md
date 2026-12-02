@@ -833,9 +833,9 @@ does, so a library that works in a React Native app resolves without changes.
   its glyph. Only sets in the bundle are packaged, because a channel is limited to
   4 MB (the Metro build packages the sets the app's own files import, since Metro
   includes every module a package requires). A font named in `roku.config.json`
-  `fonts` wins by name. Multi-style sets (FontAwesome 5 and 6) are not paired;
-  their text draws in the default font with the existing warning about an
-  undeclared font.
+  `fonts` wins by name. The `react-native-vector-icons` FontAwesome 5 and 6 sets
+  also package the regular, solid and brand fonts they ship. Pro styles require the
+  corresponding licensed font files. Native icon-to-image methods remain unavailable.
 
 ## Libraries with Android or iOS code
 

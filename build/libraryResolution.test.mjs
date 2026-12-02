@@ -533,6 +533,38 @@ import {Other} from "somewhere-else";`,
   );
 });
 
+test("FontAwesome multi-style sets package the families their React Native components request", (t) => {
+  const packageName = "node_modules/react-native-vector-icons";
+  const root = fixture({
+    [`${packageName}/FontAwesome5.js`]: "export default createFA5iconSet(map, metadata, false);",
+    [`${packageName}/FontAwesome6.js`]: "export default createFA6iconSet(map, metadata, false);",
+    [`${packageName}/FontAwesome6Pro.js`]: "export default createFA6iconSet(map, metadata, true);",
+    [`${packageName}/Fonts/FontAwesome5_Brands.ttf`]: "brands 5",
+    [`${packageName}/Fonts/FontAwesome5_Regular.ttf`]: "regular 5",
+    [`${packageName}/Fonts/FontAwesome5_Solid.ttf`]: "solid 5",
+    [`${packageName}/Fonts/FontAwesome6_Brands.ttf`]: "brands 6",
+    [`${packageName}/Fonts/FontAwesome6_Regular.ttf`]: "regular 6",
+    [`${packageName}/Fonts/FontAwesome6_Solid.ttf`]: "solid 6",
+    [`${packageName}/Fonts/FontAwesome6_Pro_Thin.ttf`]: "thin 6",
+    [`${packageName}/Fonts/FontAwesome6_Pro_Sharp_Solid.ttf`]: "sharp 6",
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const at = (path) => resolve(root, packageName, path);
+  const files = ["FontAwesome5.js", "FontAwesome6.js", "FontAwesome6Pro.js"].map(at);
+  assert.deepEqual(iconFontAssets(files, { only: new Set(["FontAwesome5"]) }), {
+    "FontAwesome5Brands-Regular": at("Fonts/FontAwesome5_Brands.ttf"),
+    "FontAwesome5Free-Regular": at("Fonts/FontAwesome5_Regular.ttf"),
+    "FontAwesome5Free-Solid": at("Fonts/FontAwesome5_Solid.ttf"),
+  });
+  assert.deepEqual(iconFontAssets(files, { only: new Set(["FontAwesome6", "FontAwesome6Pro"]) }), {
+    "FontAwesome6Brands-Regular": at("Fonts/FontAwesome6_Brands.ttf"),
+    "FontAwesome6Free-Regular": at("Fonts/FontAwesome6_Regular.ttf"),
+    "FontAwesome6Free-Solid": at("Fonts/FontAwesome6_Solid.ttf"),
+    "FontAwesome6Pro-Thin": at("Fonts/FontAwesome6_Pro_Thin.ttf"),
+    "FontAwesome6Sharp-Solid": at("Fonts/FontAwesome6_Pro_Sharp_Solid.ttf"),
+  });
+});
+
 test("esbuild: a .ttf import is a small description of the file", async () => {
   const { exports } = await run({
     "fonts/Face.ttf": "not really a font",
