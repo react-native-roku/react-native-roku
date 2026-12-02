@@ -95,7 +95,7 @@ export class Value extends AnimatedNode {
   }
   stopAnimation(callback?: (value: number) => void): void {
     this.mutable.cancel();
-    callback?.(this.read());
+    if (callback) notifyAnimationEnd(callback, this.read());
   }
   /** Stops any animation and puts the value back to what it was created with. */
   resetAnimation(callback?: (value: number) => void): void {
@@ -166,12 +166,12 @@ export class ValueXY {
   resetAnimation(callback?: (value: XY) => void): void {
     this.x.resetAnimation();
     this.y.resetAnimation();
-    callback?.(this.__getValue());
+    if (callback) notifyAnimationEnd(callback, this.__getValue());
   }
   stopAnimation(callback?: (value: XY) => void): void {
     this.x.stopAnimation();
     this.y.stopAnimation();
-    callback?.(this.__getValue());
+    if (callback) notifyAnimationEnd(callback, this.__getValue());
   }
   addListener(callback: (value: XY) => void): string {
     const id = String(++listenerID),
@@ -267,11 +267,11 @@ export class Color extends AnimatedNode<string> {
   }
   stopAnimation(callback?: (value: string) => void): void {
     for (const channel of [this.r, this.g, this.b, this.a]) channel.stopAnimation();
-    callback?.(this.__getValue());
+    if (callback) notifyAnimationEnd(callback, this.__getValue());
   }
   resetAnimation(callback?: (value: string) => void): void {
     for (const channel of [this.r, this.g, this.b, this.a]) channel.resetAnimation();
-    callback?.(this.__getValue());
+    if (callback) notifyAnimationEnd(callback, this.__getValue());
   }
 }
 /** Animates the four channels of a `Color` toward the target color. */
@@ -318,9 +318,9 @@ const warnCompletionCallback = () =>
     "An Animated completion callback failed. Other animations and notifications can continue.",
   );
 
-function notifyAnimationEnd(
-  callback: EndCallback | null | undefined,
-  result: { finished: boolean },
+function notifyAnimationEnd<Result>(
+  callback: ((result: Result) => void) | null | undefined,
+  result: Result,
 ): void {
   if (!callback) return;
   try {

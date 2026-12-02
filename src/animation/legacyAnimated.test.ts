@@ -38,6 +38,34 @@ it("keeps later animations and composed completions live through callback faults
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it("preserves stopped-value delivery and resets through callback faults", async () => {
+  const failure = new Error("stopped-value callback failed");
+  const value = new Animated.Value(1);
+  const vector = new Animated.ValueXY({ x: 1, y: 2 });
+  const color = new Animated.Color("#ff0000");
+  value.setValue(5);
+  vector.setValue({ x: 3, y: 4 });
+  color.setValue("#00ff00");
+  const stopped = vi.fn().mockRejectedValue(failure);
+  value.stopAnimation(stopped);
+  expect(stopped).toHaveBeenCalledExactlyOnceWith(5);
+  const beforeReset: number[] = [];
+  value.resetAnimation((previous) => {
+    beforeReset.push(previous);
+    throw failure;
+  });
+  vector.resetAnimation(() => Promise.reject(failure));
+  color.resetAnimation(() => {
+    throw failure;
+  });
+  await Promise.resolve();
+  expect(beforeReset).toEqual([5]);
+  expect(value.__getValue()).toBe(1);
+  expect(vector.__getValue()).toEqual({ x: 1, y: 2 });
+  expect(color.__getValue()).toBe("rgba(255, 0, 0, 1)");
+  expect(warnings.count("C06_ANIMATED_CALLBACK")).toBe(1);
+});
+
 it("commits legacy animated arithmetic and cancels completion on owner retirement", async () => {
   vi.useFakeTimers();
   const scene = new RecordingSceneGraph(),
