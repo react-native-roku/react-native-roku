@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { mountApplication } from "../application/mountApplication";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 import { Alert } from "./alert";
@@ -41,8 +42,19 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
   }
 };
 afterEach(clearAlerts);
+const warnings = developmentWarnings();
 
 describe("Alert", () => {
+  it("deduplicates prompt and button overflow separately", () => {
+    const buttons = Array.from({ length: 4 }, () => ({ text: "Button" }));
+    Alert.alert("Four", undefined, buttons);
+    Alert.alert("Four again", undefined, buttons);
+    Alert.prompt("Enter text");
+    Alert.prompt("Enter text");
+    expect(warnings.count("C03_ALERT")).toBe(2);
+    expect(warnings.all()[0]).toContain("at most 3 buttons");
+    expect(warnings.all()[1]).toContain("use TextInput");
+  });
   it("shows a default OK button for a plain alert and dismisses it", async () => {
     const { scene, input, root } = setup();
     try {
