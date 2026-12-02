@@ -60,7 +60,7 @@ const warnScrollObserver = () =>
     "A scroll callback failed. Scroll state and later layout notifications continue.",
   );
 
-function notifyScrollObserver<Args extends unknown[]>(
+export function notifyScrollObserver<Args extends unknown[]>(
   callback: ((...args: Args) => void) | undefined,
   ...args: Args
 ): void {

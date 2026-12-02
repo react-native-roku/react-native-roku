@@ -26,6 +26,7 @@ import {
   type CollectionLayoutState,
 } from "./flatListFrames";
 import {
+  notifyScrollObserver,
   ScrollView,
   type ScrollEvent,
   type ScrollViewHandle,
@@ -856,7 +857,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     const value = event.nativeEvent.contentOffset[axis];
     host.runSync(() => setOffset(value));
     observeEdges({ offset: value });
-    return latest.current.onScroll?.(event);
+    notifyScrollObserver(latest.current.onScroll, event);
   };
   useImperativeHandle(forwardedRef, () => {
     const scrollToIndex = (options: Parameters<FlatListHandle["scrollToIndex"]>[0]) => {
@@ -866,7 +867,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       if (!frame || !Number.isFinite(options.index) || index !== options.index)
         throw new RokuHostError("C05_LIST_INDEX", "Collection index is outside the current data");
       if (index >= layout.firstUnmeasured) {
-        latest.current.onScrollToIndexFailed?.({
+        notifyScrollObserver(latest.current.onScrollToIndexFailed, {
           averageItemLength: layout.average,
           index,
           highestMeasuredFrameIndex: layout.firstUnmeasured - 1,
@@ -917,16 +918,16 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       unstable_onScroll: receiveScroll,
       unstable_onScrollBeginDrag(event) {
         recordInteraction();
-        latest.current.onScrollBeginDrag?.(event);
+        notifyScrollObserver(latest.current.onScrollBeginDrag, event);
       },
       unstable_onScrollEndDrag(event) {
-        latest.current.onScrollEndDrag?.(event);
+        notifyScrollObserver(latest.current.onScrollEndDrag, event);
       },
       unstable_onMomentumScrollBegin(event) {
-        latest.current.onMomentumScrollBegin?.(event);
+        notifyScrollObserver(latest.current.onMomentumScrollBegin, event);
       },
       unstable_onMomentumScrollEnd(event) {
-        latest.current.onMomentumScrollEnd?.(event);
+        notifyScrollObserver(latest.current.onMomentumScrollEnd, event);
       },
       measureLayoutRelativeToContainingList() {
         degraded(
