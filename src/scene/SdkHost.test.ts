@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import type { RokuHostContext, MountedRokuApplication } from "../host/host.types";
 const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
@@ -17,7 +18,10 @@ const sdk = vi.hoisted(() => ({
   completeSuspend: vi.fn(),
   completeResume: vi.fn(),
   setProperty: vi.fn(),
-  keyHandlers: [] as Array<{ onKeyEvent(event: { key: string; press: boolean }): void }>,
+  keyHandlers: [] as Array<{
+    gainFocus?: boolean;
+    onKeyEvent(event: { key: string; press: boolean }): void;
+  }>,
 }));
 vi.mock("@roku-sdk/components", () => ({
   KeyHandler: (options: (typeof sdk.keyHandlers)[number]) => {
@@ -383,6 +387,25 @@ it("lifecycle publication resets repeated key phases and completes native acknow
     state.publishSystem.mock.invocationCallOrder[1],
   );
   expect(sdk.completeResume).toHaveBeenCalledOnce();
+});
+
+it("delivers the first arrow to a JS-only navigator with no focused SceneGraph child", async () => {
+  const state = boot(Promise.resolve(), { remote: () => true });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const handler = sdk.keyHandlers[0];
+  // The Scene starts with focus on its anchor, above the KeyHandler. Without
+  // a focused child only the handler's own gainFocus puts it in the key chain.
+  const scene = new RoutedSceneGraph((event) =>
+    handler.onKeyEvent({ key: String(event.key), press: event.press === true }),
+  );
+  scene.router.onRouter = handler.gainFocus === true;
+  scene.router.press("right", true);
+  scene.router.press("right", false);
+  scene.router.flush();
+  expect(state.remote.mock.calls.map(([intent]) => intent)).toEqual([
+    { key: "right", phase: "down" },
+    { key: "right", phase: "up" },
+  ]);
 });
 
 it("a key handler that throws is reported as an input error with its stack, and later keys still arrive", async () => {

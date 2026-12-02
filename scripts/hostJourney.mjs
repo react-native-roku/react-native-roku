@@ -44,7 +44,9 @@ export function createNorthStarScenario(config, document) {
     );
   const scene = new RoutedSceneGraph(dispatch);
   if (config.focusEngine !== true) scene.publishFocusTable = undefined;
-  else scene.router.focusLost();
+  // The key handler starts in the native focus chain, including for a JS-only
+  // navigator that never gives SceneGraph focus to a child.
+  scene.router.focusLost();
   const resources = new FontResources(scene, {}, { ...config.fonts, assets: fontAssets });
   const driver = {
     now: Date.now,
@@ -58,10 +60,8 @@ export function createNorthStarScenario(config, document) {
     async key(name) {
       const key = deviceKeys[name];
       for (const press of [true, false]) {
-        if (config.focusEngine === true) {
-          scene.router.press(key, press);
-          scene.router.flush();
-        } else dispatch({ key, press });
+        scene.router.press(key, press);
+        scene.router.flush();
         await sleep(1);
       }
     },
