@@ -205,6 +205,7 @@ export { prepareRokuFontAssets } from "./fontVariants.mjs";
 export declare function rokuSdkPipeline(
   preBuild?: () => Promise<void>,
   performance?: Pick<RokuProjectConfig, "experiments" | "perfTrace" | "strictFallbackCodes">,
+  profile?: RokuBuildProfile,
 ): NonNullable<import("@roku-sdk/rsg-ts/roku-config").RokuConfig["pipeline"]>;
 export declare function createRokuSdkConfiguration(
   root: string,
