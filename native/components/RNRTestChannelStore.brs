@@ -3,12 +3,14 @@ sub init()
 end sub
 
 sub refuse(reason as string)
+    print "RNR_TEST_STORE refused: "; reason
     m.top.reply = formatJson({ok: false, error: reason})
 end sub
 
 ' The application must explicitly supply both a test manifest and the Roku fake XML.
 ' Never change fakeServer and never dispatch a command to a production store.
 sub submit()
+    print "RNR_TEST_STORE task-start"
     req = parseJson(m.top.request)
     if type(req) <> "roAssociativeArray"
         refuse("Invalid Roku ChannelStore test request")
@@ -63,6 +65,7 @@ sub submit()
         refuse("Cannot observe ChannelStore test result")
         return
     end if
+    print "RNR_TEST_STORE dispatch "; req.op
     if req.op = "catalog"
         m.store.command = "getCatalog"
     else if req.op = "restore"
@@ -101,6 +104,7 @@ sub submit()
         refuse("Unexpected Roku ChannelStore test response")
         return
     end if
+    print "RNR_TEST_STORE response "; m.operation
     emitResult(event.getData())
 end sub
 
@@ -128,5 +132,6 @@ sub emitResult(result as dynamic)
             end if
         end if
     end for
+    print "RNR_TEST_STORE completed "; m.operation; " rows="; rows.count()
     m.top.reply = formatJson({ok: true, value: rows})
 end sub
