@@ -289,7 +289,8 @@ function resolveSource(
         "A required video file is not packaged on Roku; use { uri: 'pkg:/...' } or an HTTP address",
       ),
     };
-  const uri = source?.uri;
+  if (source == null) return { kind: "empty" };
+  const uri = source.uri;
   if (uri == null || uri === "") return { kind: "empty" };
   if (drm || source.drm)
     return {
@@ -673,7 +674,7 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
           onObservation: observe,
           onBufferingProgress:
             props.onRokuBufferingProgress &&
-            ((percentage) => {
+            ((percentage: number) => {
               if (!status.retired) latest.current.onRokuBufferingProgress?.(percentage);
             }),
           onAudioTracks: (value: unknown) => {
