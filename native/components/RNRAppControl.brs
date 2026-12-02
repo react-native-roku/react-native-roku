@@ -177,9 +177,11 @@ function textEntryPrefix() as dynamic
     if m.textEntryDialog = invalid or m.textEntryClosing = true then return invalid
     if m.textEntryObserveSelection = false then return invalid
     editor = m.textEntryDialog.textEditBox
+    if editor = invalid then return invalid
     text = m.textEntryDialog.text
     if editor.text <> text then return invalid
     cursor = editor.cursorPosition
+    if not isTextEntryInteger(cursor) then return invalid
     if cursor < 0 or cursor > text.Len() then return invalid
     ' Use the native string prefix so JS can compute UTF-16 offsets without
     ' assuming that SceneGraph and JavaScript count characters the same way.
@@ -196,9 +198,12 @@ end sub
 sub onTextEntryCaret(event as object)
     if m.textEntryDialog = invalid or m.textEntryClosing = true then return
     editor = m.textEntryDialog.textEditBox
+    if editor = invalid then return
     ' Internal edit boxes need not have an ID. Compare actual native nodes so
     ' a queued event from a retired dialog cannot attach to its successor.
-    if not editor.isSameNode(event.getRoSGNode()) then return
+    owner = event.getRoSGNode()
+    if owner = invalid then return
+    if not editor.isSameNode(owner) then return
     if LCase(event.getField()) = "cursorposition"
         if event.getData() <> editor.cursorPosition then return
     else
@@ -241,8 +246,11 @@ sub onTextEntryClosed(event as object)
     dialog.unobserveFieldScoped("buttonSelected")
     dialog.unobserveFieldScoped("wasClosed")
     dialog.unobserveFieldScoped("text")
-    dialog.textEditBox.unobserveFieldScoped("cursorPosition")
-    dialog.textEditBox.unobserveFieldScoped("text")
+    editor = dialog.textEditBox
+    if editor <> invalid
+        editor.unobserveFieldScoped("cursorPosition")
+        editor.unobserveFieldScoped("text")
+    end if
     dialog.text = ""
     ' Only this actual wasClosed observation may assert closed=true.
     publishTextEntryReply(id, value, true, revision)

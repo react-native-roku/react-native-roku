@@ -843,6 +843,30 @@ test("the text raster draws runs and their shadows in their colours and writes t
     assert.equal(Number(literal[1]), native);
 });
 
+test("the generated keyboard tolerates an editor that retires before the dialog", (t) => {
+  const source = generatedChannel(t).get("components/RNRAppControl.brs");
+  const prefix = source.split("function textEntryPrefix() as dynamic")[1].split("end function")[0];
+  const caret = source.split("sub onTextEntryCaret(event as object)")[1].split("end sub")[0];
+  const close = source.split("sub onTextEntryClosed(event as object)")[1].split("end sub")[0];
+  assert.match(
+    prefix,
+    /editor = m\.textEntryDialog\.textEditBox\s+if editor = invalid then return invalid/,
+  );
+  assert.match(
+    prefix,
+    /cursor = editor\.cursorPosition\s+if not isTextEntryInteger\(cursor\) then return invalid/,
+  );
+  assert.match(caret, /editor = m\.textEntryDialog\.textEditBox\s+if editor = invalid then return/);
+  assert.match(
+    caret,
+    /owner = event\.getRoSGNode\(\)\s+if owner = invalid then return\s+if not editor\.isSameNode\(owner\) then return/,
+  );
+  assert.match(
+    close,
+    /editor = dialog\.textEditBox\s+if editor <> invalid\s+editor\.unobserveFieldScoped\("cursorPosition"\)\s+editor\.unobserveFieldScoped\("text"\)\s+end if[\s\S]*publishTextEntryReply\(id, value, true, revision\)[\s\S]*openTextEntryDialog\(nextRequest\)/,
+  );
+});
+
 test("the generated keyboard validates wire packets before updating or closing a dialog", (t) => {
   const source = generatedChannel(t).get("components/RNRAppControl.brs");
   assert.match(
