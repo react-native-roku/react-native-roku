@@ -16,6 +16,7 @@ import { useNativeHost } from "./nativeHostContext";
 import type { TextEntrySession } from "../services/DeviceServices";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
+import { warnOnce } from "../host/degrade";
 
 export interface NativeTextInputProps extends NativeTextProps {
   readonly value?: string;
@@ -265,31 +266,47 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             editorText.current = latestValue.current.slice(0, input.maxLength ?? 4096);
             const currentRequest = () =>
               mounted.current && host.active && requestEpoch.current === epoch;
-            void pending.result.then((result) => {
-              if (!currentRequest() || session.current !== pending) return;
-              const next = result?.slice(0, current.current.maxLength ?? 4096);
-              const finalText = next ?? editorText.current;
-              const changed = next !== editorText.current;
-              session.current = undefined;
-              editorText.current = "";
-              releaseKeyboard();
-              releaseText();
-              host.runSync(() => {
-                if (next !== undefined) {
-                  setText(next);
-                  if (current.current.value === undefined) latestValue.current = next;
-                  if (changed) {
-                    current.current.onChangeText?.(next);
-                    emitChange(next);
+            void pending.result
+              .then((result) => {
+                if (!currentRequest() || session.current !== pending) return;
+                const next = result?.slice(0, current.current.maxLength ?? 4096);
+                const finalText = next ?? editorText.current;
+                const changed = next !== editorText.current;
+                session.current = undefined;
+                editorText.current = "";
+                releaseKeyboard();
+                releaseText();
+                host.runSync(() => {
+                  if (next !== undefined) {
+                    setText(next);
+                    if (current.current.value === undefined) latestValue.current = next;
+                    if (changed) {
+                      current.current.onChangeText?.(next);
+                      emitChange(next);
+                    }
+                    if (!currentRequest()) return;
+                    current.current.onSubmitEditing?.({ nativeEvent: { text: next } });
                   }
-                  if (!currentRequest()) return;
-                  current.current.onSubmitEditing?.({ nativeEvent: { text: next } });
+                  if (currentRequest())
+                    current.current.onEndEditing?.({ nativeEvent: { text: finalText } });
+                  if (currentRequest()) current.current.onBlur?.({ nativeEvent: {} });
+                });
+              })
+              .catch(() => {
+                if (!currentRequest()) return;
+                if (session.current === pending) {
+                  try {
+                    blur();
+                  } catch {
+                    // blur retires the session before invoking the provider or callbacks.
+                  }
                 }
-                if (currentRequest())
-                  current.current.onEndEditing?.({ nativeEvent: { text: finalText } });
-                if (currentRequest()) current.current.onBlur?.({ nativeEvent: {} });
+                warnOnce(
+                  "text-entry-result",
+                  "RNR_TEXT_ENTRY_RESULT",
+                  "The TextInput editing session could not finish; the field remains editable.",
+                );
               });
-            });
             keyboardRelease.current = trackKeyboardSession(
               pending,
               () => {
