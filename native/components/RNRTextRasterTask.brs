@@ -9,7 +9,11 @@ end sub
 
 sub runRaster()
     namespace = m.top.namespace
-    if not CreateObject("roRegex", "^[a-zA-Z0-9-]{1,80}$", "").isMatch(namespace) then return
+    namespacePattern = CreateObject("roRegex", "^[a-zA-Z0-9-]{1,80}$", "")
+    if namespacePattern = invalid then return
+    if not namespacePattern.isMatch(namespace) then return
+    m.assetName = CreateObject("roRegex", "^text-[0-9]+\.png$", "")
+    if m.assetName = invalid then return
     m.directory = "tmp:/react-native-roku-text-" + namespace
     m.fs = CreateObject("roFileSystem")
     if m.fs = invalid then return
@@ -19,7 +23,6 @@ sub runRaster()
         if stat.type <> "directory" then return
     end if
     m.fonts = {}
-    m.assetName = CreateObject("roRegex", "^text-[0-9]+\.png$", "")
     port = CreateObject("roMessagePort")
     if port = invalid then return
     if not m.top.observeField("command", port) then return

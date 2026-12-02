@@ -781,8 +781,12 @@ test("the text raster returns mask pixels with native calls only, never a regex 
   assert.match(task, /return \{ format: "rgba8", pixels: rgba\.toBase64String\(\) \}/);
 });
 
-test("the raster Task requires a working filesystem and input observer before waiting", (t) => {
+test("the raster Task requires working filename checks, filesystem and input observer before waiting", (t) => {
   const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
+  assert.match(
+    task,
+    /namespacePattern = CreateObject\("roRegex"[^\n]+\n\s*if namespacePattern = invalid then return\s+if not namespacePattern\.isMatch\(namespace\) then return\s+m\.assetName = CreateObject\("roRegex"[^\n]+\n\s*if m\.assetName = invalid then return\s+m\.directory = /,
+  );
   assert.match(
     task,
     /m\.fs = CreateObject\("roFileSystem"\)\s+if m\.fs = invalid then return\s+if not m\.fs\.createDirectory\(m\.directory\)\s+stat = m\.fs\.stat\(m\.directory\)\s+if stat = invalid then return\s+if stat\.type <> "directory" then return/,
