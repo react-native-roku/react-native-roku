@@ -1052,3 +1052,33 @@ test("the secure text task validates command observation before opening and clos
   assert.doesNotMatch(run, /failure\.message/);
   assert.match(run, /end if\s+m\.top\.event = FormatJson\(\{ type: "closed" \}\)/);
 });
+
+test("the secure text task validates native event data before comparing or forwarding fields", (t) => {
+  const source = generatedChannel(t).get("components/RNRSecureTextSocketTask.brs");
+  const parser = source.split("function parseSocketCommand(")[1].split("end function")[0];
+  const events = source.split("sub handleSocketEvents(")[1].split("end sub")[0];
+  assert.match(
+    events,
+    /clock = CreateObject\("roTimespan"\)\s+if clock = invalid then return\s+clock\.Mark\(\)/,
+  );
+  assert.match(
+    parser,
+    /if len\(value\) = 0 or len\(value\) > 1573120 then return invalid\s+command = ParseJson\(value\)\s+if type\(command\) <> "roAssociativeArray" then return invalid\s+if not isSocketString\(command\.type\) then return invalid/,
+  );
+  assert.match(
+    events,
+    /if kind = 2 or kind = 3 or kind = 6 then exit while\s+if kind = 1 or \(kind = 4 and sendPending\) or kind = 5\s+info = message\.GetInfo\(\)\s+if type\(info\) <> "roAssociativeArray" then exit while/,
+  );
+  assert.match(
+    events,
+    /if not isSocketString\(info\.EffectiveUrl\) or not isSocketString\(info\.Protocol\) then exit while\s+if verified or info\.EffectiveUrl <> request\.url/,
+  );
+  assert.match(
+    events,
+    /if not isSocketInteger\(info\.Opcode\) then exit while\s+if info\.Opcode = 1/,
+  );
+  assert.match(
+    events,
+    /if not verified or not isSocketString\(info\.Text\) then exit while\s+if len\(info\.Text\) > 1048576 then exit while/,
+  );
+});
