@@ -207,6 +207,13 @@ export class PortableResponse {
   }
 }
 
+function encodeSearchBody(body: RequestInit["body"], headers: PortableHeaders) {
+  if (typeof URLSearchParams !== "function" || !(body instanceof URLSearchParams)) return body;
+  if (!headers.has("content-type"))
+    headers.set("content-type", "application/x-www-form-urlencoded;charset=UTF-8");
+  return body.toString();
+}
+
 export class PortableRequest {
   readonly url: string;
   readonly method: string;
@@ -232,7 +239,7 @@ export class PortableRequest {
       init.signal ??
       previous?.signal ??
       (new PortableAbortController().signal as unknown as AbortSignal);
-    const body = init.body ?? previous?.data ?? "";
+    const body = encodeSearchBody(init.body ?? previous?.data ?? "", this.headers);
     if (typeof body !== "string")
       throw new RokuHostError("C22_FETCH_BODY", "Request admits text bodies only");
     if (["GET", "HEAD"].includes(this.method) && (init.body != null || body))
@@ -309,11 +316,7 @@ export function createPortableFetch(transport: WebTransport) {
     let body = init.body;
     if (body === undefined && request && !["GET", "HEAD"].includes(request.method))
       body = await request.clone().text();
-    if (body instanceof URLSearchParams) {
-      if (!headers.has("content-type"))
-        headers.set("content-type", "application/x-www-form-urlencoded;charset=UTF-8");
-      body = body.toString();
-    }
+    body = encodeSearchBody(body, headers);
     if (body != null && typeof body !== "string")
       throw new RokuHostError(
         "C22_FETCH_BODY",
