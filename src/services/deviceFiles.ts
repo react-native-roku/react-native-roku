@@ -6,6 +6,7 @@ export interface FileDetails {
 }
 export type FileRequest =
   | { op: "info" | "list" | "read" | "mkdir" | "delete"; uri: string }
+  | { op: "readRange"; uri: string; position: number; length: number }
   | { op: "write"; uri: string; base64: string; append?: boolean }
   | { op: "copy" | "move"; uri: string; to: string }
   | {
@@ -18,6 +19,8 @@ export type FileRequest =
     };
 export interface DeviceFiles {
   request(request: FileRequest): Promise<unknown>;
+  /** A host that can avoid reading the entire file for a byte range. */
+  readRange?(uri: string, position: number, length: number): Promise<unknown>;
 }
 
 /** Keep file operations in channel storage, and keep application assets read only. */

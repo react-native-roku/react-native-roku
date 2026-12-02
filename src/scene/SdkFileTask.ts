@@ -21,6 +21,9 @@ export class SdkFileTask implements DeviceFiles {
         : {}),
     });
   }
+  readRange(uri: string, position: number, length: number) {
+    return this.request({ op: "readRange", uri, position, length });
+  }
   dispose() {
     this.transport.dispose();
     this.downloads.dispose();

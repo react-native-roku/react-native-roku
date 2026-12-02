@@ -673,10 +673,10 @@ Progress callbacks and resumable download tasks are unavailable.
 
 `react-native-fs` uses the same Roku file task for reads and directory listings
 under `pkg:/`, `cachefs:/` and `tmp:/`. It writes, appends, copies, moves and
-deletes within cache and temporary storage. Range reads and SHA-1 and SHA-256
-hashes are available. The Roku task cannot supply a persistent documents
-directory, file timestamps, positional writes, iOS protection or the mobile
-transfer services. Operations that require those features reject.
+deletes within cache and temporary storage. Range reads use Roku's byte-window
+API. SHA-1 and SHA-256 file hashes are also available. The Roku task cannot
+supply a persistent documents directory, file timestamps, positional writes,
+iOS protection or the mobile transfer services. Operations that require those features reject.
 
 `mixpanel-react-native` selects its JavaScript SDK for event tracking and
 storage. Mixpanel's native autocapture features are unavailable.

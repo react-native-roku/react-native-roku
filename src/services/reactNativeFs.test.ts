@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
+import { SdkFileTask } from "../scene/SdkFileTask";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { FileRequest } from "./deviceFiles";
 import type { reactNativeFsModule } from "./reactNativeFs";
 
@@ -70,4 +72,41 @@ describe("react-native-fs on Roku", () => {
       unbind();
     }
   });
+});
+
+it("reads a bounded RNFS range through the native file task with no whole-file reply", async () => {
+  const scene = new RecordingSceneGraph();
+  const files = new SdkFileTask(scene, "RNRFileTask");
+  const unbind = bindNativeEnvironment({
+    viewport: { width: 640, height: 360 },
+    services: {
+      files,
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "",
+      randomBytes: (length) => new Uint8Array(length),
+    },
+  });
+  try {
+    const range = fs.read("pkg:/big%20media.mp4", 2, 4_000_000);
+    await Promise.resolve();
+    const task = [...scene.nodes.values()].find((node) => node.type === "RNRFileTask")!;
+    const packet = JSON.parse(String(task.fields.request));
+    scene.emit(task, "reply", JSON.stringify({ ok: true, value: "AP8=" }));
+    await expect(range).resolves.toBe("AP8=");
+    expect(packet).toEqual({
+      op: "readRange",
+      uri: "pkg:/big media.mp4",
+      position: 4_000_000,
+      length: 2,
+    });
+    const empty = fs.read("pkg:/big%20media.mp4", 0, 4_000_000);
+    await Promise.resolve();
+    const next = [...scene.nodes.values()].find((node) => node.type === "RNRFileTask")!;
+    expect(JSON.parse(String(next.fields.request))).toMatchObject({ op: "readRange", length: 0 });
+    scene.emit(next, "reply", JSON.stringify({ ok: true, value: "" }));
+    await expect(empty).resolves.toBe("");
+  } finally {
+    unbind();
+    files.dispose();
+  }
 });

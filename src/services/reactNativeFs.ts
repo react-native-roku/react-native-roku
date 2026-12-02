@@ -83,6 +83,13 @@ export const reactNativeFsModule = Object.freeze({
       position < 0
     )
       throw new TypeError("File offsets and lengths must be nonnegative integers");
+    const files = nativeDeviceServices().files;
+    // Roku's ReadFile range overload accepts signed 32-bit offsets and lengths.
+    if (files?.readRange && position <= 0x7fffffff && length <= 0x7fffffff) {
+      const result = await files.readRange(filePath(uri), position, length);
+      if (typeof result !== "string") throw new Error("The file service returned invalid bytes");
+      return result;
+    }
     return encodeBase64(decodeBase64(await readFile(uri)).subarray(position, position + length));
   },
   async exists(uri: string) {
