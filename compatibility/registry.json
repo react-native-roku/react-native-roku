@@ -574,6 +574,11 @@
       "supported": "RNEncryptedStorage gets, sets, removes and clears strings in its own encrypted Roku registry document.",
       "limitations": "Uses the channel's device-encrypted storage and its registry capacity. Requires a host that provides a credential store."
     },
+    "react-native-fs": {
+      "source": "src/services/reactNativeFs.ts",
+      "supported": "RNFSManager reads packaged files and reads, writes, appends, lists, copies, moves and deletes files in cache and temporary storage.",
+      "limitations": "Persistent documents, positional writes, native transfers, file timestamps and mobile file protection are unavailable."
+    },
     "react-native-keychain": {
       "source": "src/services/libraryCredentials.ts",
       "supported": "RNKeychainManager stores and retrieves generic and internet credentials in separate encrypted Roku registry documents.",
