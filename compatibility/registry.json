@@ -2,6 +2,10 @@
   "schema": "react-native-roku-compatibility/v1",
   "qualification": "Type surface is an inventory, not blanket behavioral certification; only named contracts have host evidence.",
   "contracts": {
+    "react-native-permissions-subset": {
+      "tests": ["src/services/reactNativePermissions.test.ts"],
+      "scope": "Unavailable phone permissions and notifications report their unavailable status; mobile picker and settings calls warn and resolve. Location accuracy rejects."
+    },
     "core-ui-composed-fixture": {
       "tests": [
         "build/core-ui-fixture.test.mjs",
@@ -581,6 +585,128 @@
     }
   },
   "modules": {
+    "react-native-permissions": {
+      "adapter": "react-native-roku/permissions",
+      "source": "src/services/reactNativePermissions.ts",
+      "version": "5.7.0",
+      "limitations": "The channel has no mobile runtime permissions or user settings screen. Permissions and notifications report unavailable, and location accuracy rejects.",
+      "contracts": ["react-native-permissions-subset"],
+      "device": "pending",
+      "exports": {
+        "canScheduleExactAlarms": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "canUseFullScreenIntent": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "check": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "checkLocationAccuracy": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "checkMultiple": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "checkNotifications": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "default": {
+          "members": [
+            "PERMISSIONS",
+            "RESULTS",
+            "canScheduleExactAlarms",
+            "canUseFullScreenIntent",
+            "check",
+            "checkLocationAccuracy",
+            "checkMultiple",
+            "checkNotifications",
+            "openContactPicker",
+            "openPhotoPicker",
+            "openSettings",
+            "request",
+            "requestLocationAccuracy",
+            "requestMultiple",
+            "requestNotifications"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "openContactPicker": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "openPhotoPicker": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "openSettings": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "PERMISSIONS": {
+          "members": ["ANDROID", "IOS", "WINDOWS"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "request": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "requestLocationAccuracy": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "unsupported"
+        },
+        "requestMultiple": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "requestNotifications": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "RESULTS": {
+          "members": ["BLOCKED", "DENIED", "GRANTED", "LIMITED", "UNAVAILABLE"],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        }
+      }
+    },
     "react-native": {
       "adapter": "react-native-roku/react-native",
       "source": "src/react-native/index.ts",
