@@ -28,6 +28,8 @@ const skipped = (tag: string, why: string, code: string): Draw[] => {
 };
 function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
   return nodes.flatMap(([tag, attributes]): Draw[] => {
+    // Definitions have no visible geometry unless a shape refers to them.
+    if (tag === "defs") return [];
     if (attributes.transform || attributes.clipPath || attributes.mask)
       degraded(
         "C09_SVG_TRANSFORM",
@@ -106,6 +108,7 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
           fill: String(props.fill ?? "black"),
           stroke: props.stroke === undefined ? undefined : String(props.stroke),
           strokeWidth: number(props.strokeWidth, 1),
+          strokeLinecap: props.strokeLinecap === "butt" ? "butt" : undefined,
           opacity: number(props.opacity, 1),
           fillOpacity: number(props.fillOpacity, 1),
           strokeOpacity: number(props.strokeOpacity, 1),

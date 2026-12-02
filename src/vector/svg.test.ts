@@ -1,14 +1,16 @@
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import { Path, Rect, rectilinearPath, Svg } from "./svg";
+import { Defs, G, Path, Rect, rectilinearPath, Svg } from "./svg";
 import { svgShapeKey } from "./svgKey.mjs";
 
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: () => 10 }),
 };
+const warnings = developmentWarnings();
 describe("vector adapters", () => {
   it("renders a QR-shaped matrix as exact native rectangles", () => {
     const scene = new RecordingSceneGraph(),
@@ -78,6 +80,54 @@ describe("vector adapters", () => {
       blendColor: "0x7DD3FCFF",
     });
     root.unmount();
+  });
+  it("keeps white QR modules between adjacent butt-capped runs", async () => {
+    const scene = new RecordingSceneGraph();
+    const acquirePixels = vi.fn(async (request) => ({
+      image: { uri: "fixture:/qr.png", width: request.width, height: request.height, inset: 0 },
+      release() {},
+    }));
+    const root = createNativeRoot(scene, {
+      text,
+      viewport: { width: 800, height: 600 },
+      textRaster: {
+        acquire: async () => {
+          throw Error("Unexpected text raster");
+        },
+        acquirePixels,
+        dispose() {},
+      },
+    });
+    try {
+      root.render(
+        createElement(
+          Svg,
+          { width: 18, height: 9, viewBox: "0 0 18 9" },
+          createElement(Defs, null, createElement(Rect, { width: 18, height: 9, fill: "red" })),
+          createElement(Rect, { width: 18, height: 9, fill: "white" }),
+          createElement(
+            G,
+            null,
+            createElement(Path, {
+              d: "M0 4.5 L6 4.5 M12 4.5 L18 4.5",
+              stroke: "black",
+              strokeWidth: 6,
+              strokeLinecap: "butt",
+            }),
+          ),
+        ),
+      );
+      await root.whenCommitted();
+      await vi.waitFor(() => expect(acquirePixels).toHaveBeenCalledTimes(1));
+      const rgba = acquirePixels.mock.calls[0][0].pixels();
+      const pixel = (x: number) => [...rgba.subarray((4 * 18 + x) * 4, (4 * 18 + x) * 4 + 4)];
+      expect(pixel(2)).toEqual([0, 0, 0, 255]);
+      for (let x = 6; x < 12; x++) expect(pixel(x)).toEqual([255, 255, 255, 255]);
+      expect(pixel(15)).toEqual([0, 0, 0, 255]);
+      expect(warnings.count("C09_SVG_SHAPE")).toBe(0);
+    } finally {
+      root.unmount();
+    }
   });
   it("rejects curved and nonrectangular dynamic paths rather than silently omitting geometry", () => {
     expect(() => rectilinearPath("M0 0C1 2 3 4 5 6z")).toThrow(/C09_SVG_PATH/);

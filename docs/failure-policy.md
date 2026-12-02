@@ -315,7 +315,7 @@ Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes
 | `C09_SVG_PATH`      | MIXED    | Path data Roku cannot read leaves that path out of the drawing (DEGRADE); the parser's own failures are internal signals the caller catches (KEEP). |
 | `C09_SVG_RECT`      | DEGRADE  | A rounded SVG rectangle draws with square corners.                                                                                                  |
 | `C09_SVG_SHAPE`     | DEGRADE  | An SVG element Roku does not draw is left out.                                                                                                      |
-| `C09_SVG_STROKE`    | DEGRADE  | `strokeLinecap` and `strokeLinejoin` other than round are ignored.                                                                                  |
+| `C09_SVG_STROKE`    | DEGRADE  | Packaged icon rasters use round caps and joins. Dynamic SVG also supports explicit butt caps for open paths.                                        |
 | `C09_SVG_TEXT`      | DEGRADE  | SVG text that is not a plain string is left out.                                                                                                    |
 | `C09_SVG_TRANSFORM` | DEGRADE  | Dynamic transforms, clip paths and masks are ignored; the shape draws without them.                                                                 |
 | `C09_SVG_UNKNOWN`   | DEGRADE  | A shape missing from the raster atlas, or needing an adapter, is left out or drawn without its stroke.                                              |
