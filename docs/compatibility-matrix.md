@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 56
+- [Libraries](#libraries): 57
 
 ## React Native exports
 
@@ -1191,6 +1191,16 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Draws only the current page; no touch swiping, scroll offsets or overdrag; other pages are not mounted.
 - Tests: [pagerView.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/pagerView.test.ts)
 - Partial APIs (2): `default`, `usePagerView`
+
+### `react-native-permissions` 5.7.0
+
+- Status: **partly unavailable** (10 supported, 4 partial, 2 unsupported)
+- On a Roku: pending; host tests only.
+- The channel has no mobile runtime permissions or user settings screen. Permissions and notifications report unavailable, and location accuracy rejects.
+- Tests: [reactNativePermissions.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/reactNativePermissions.test.ts)
+- Supported APIs (10): `PERMISSIONS`, `RESULTS`, `canScheduleExactAlarms`, `canUseFullScreenIntent`, `check`, `checkMultiple`, `checkNotifications`, `request`, `requestMultiple`, `requestNotifications`
+- Partial APIs (4): `default`, `openContactPicker`, `openPhotoPicker`, `openSettings`
+- Unsupported APIs (2): `checkLocationAccuracy`, `requestLocationAccuracy`. Using one throws an error that says what to use on Roku.
 
 ### `react-native-reanimated` 4.5.3
 

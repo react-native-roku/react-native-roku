@@ -178,6 +178,10 @@
       "types": "./dist/types/services/clipboard.d.ts",
       "default": "./src/services/clipboard.ts"
     },
+    "./permissions": {
+      "types": "./dist/types/services/reactNativePermissions.d.ts",
+      "default": "./src/services/reactNativePermissions.ts"
+    },
     "./async-storage": {
       "types": "./dist/types/services/asyncStorage.d.ts",
       "default": "./src/services/asyncStorage.ts"

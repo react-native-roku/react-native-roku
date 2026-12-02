@@ -926,6 +926,14 @@ Its Roku bridge reports channel, device, network and viewport facts. The
 channel-scoped device ID is included only when the app opts in through
 `collectDeviceId`. Mobile native plugins and native store actions are unavailable.
 
+## Mobile permissions
+
+`react-native-permissions` resolves to `react-native-roku/permissions`. Phone
+permission and notification checks and requests resolve as unavailable. A request
+for settings or a mobile picker resolves without opening anything and warns
+once in development. The TV has no location accuracy to report, so location
+accuracy checks and requests reject.
+
 ## React Native Firebase
 
 A Roku has no Firebase native services. `@react-native-firebase/app` takes its
