@@ -1,4 +1,4 @@
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { encodeUtf8 } from "./utf8";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
@@ -9,6 +9,22 @@ export class PortableDOMException extends Error {
   }
 }
 type AbortListener = EventListenerOrEventListenerObject;
+function reportAbortListenerFailure(): void {
+  warnOnce(
+    "abort-listener",
+    "RNR_ABORT_LISTENER",
+    "An abort listener failed; remaining listeners still receive the cancellation.",
+  );
+}
+function deliverAbortListener(work: () => unknown): void {
+  try {
+    const result = work();
+    if (typeof (result as PromiseLike<unknown> | null | undefined)?.then === "function")
+      void Promise.resolve(result).catch(reportAbortListenerFailure);
+  } catch {
+    reportAbortListenerFailure();
+  }
+}
 export class PortableAbortSignal {
   aborted = false;
   reason: unknown;
@@ -37,12 +53,15 @@ export class PortableAbortSignal {
       target: this,
       currentTarget: this,
     } as unknown as Event;
-    this.onabort?.(event);
+    deliverAbortListener(() => this.onabort?.(event));
     for (const [listener, once] of [...this.listeners]) {
       if (!this.listeners.has(listener)) continue;
       if (once) this.listeners.delete(listener);
-      if (typeof listener === "function") listener.call(this as unknown as EventTarget, event);
-      else listener.handleEvent(event);
+      deliverAbortListener(() =>
+        typeof listener === "function"
+          ? listener.call(this as unknown as EventTarget, event)
+          : listener.handleEvent(event),
+      );
     }
     this.listeners.clear();
   }
