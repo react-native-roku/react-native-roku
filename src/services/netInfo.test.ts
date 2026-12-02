@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { NativeSystemState } from "../react-native/NativeSystemState";
@@ -182,4 +183,33 @@ describe("@react-native-community/netinfo on Roku", () => {
       app.root.unmount();
     }
   });
+});
+
+const warnings = developmentWarnings();
+
+it("contains throwing and rejecting network listeners during startup and later observations", async () => {
+  const system = new NativeSystemState({ network: { connected: true } });
+  const app = mount(system);
+  const delivered = vi.fn();
+  const subscriptions = [
+    NetInfo.addEventListener(() => {
+      throw Error("Listener threw");
+    }),
+    NetInfo.addEventListener(async () => {
+      throw Error("Listener rejected");
+    }),
+    NetInfo.addEventListener(delivered),
+  ];
+  try {
+    await tick();
+    expect(delivered).toHaveBeenCalledWith(expect.objectContaining({ isConnected: true }));
+    expect(() => system.publish({ network: { connected: false } })).not.toThrow();
+    await tick();
+    expect(delivered).toHaveBeenCalledTimes(2);
+    expect(delivered).toHaveBeenLastCalledWith(expect.objectContaining({ type: "none" }));
+    expect(warnings.count("C21_NETWORK")).toBe(1);
+  } finally {
+    for (const unsubscribe of subscriptions) unsubscribe();
+    app.root.unmount();
+  }
 });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { warnOnce } from "../host/degrade";
 import { nativeNetworkFacts, subscribeNativeSystem } from "../react-native/environment";
 import type { NetworkFacts } from "../react-native/NativeSystemState";
 
@@ -177,6 +178,14 @@ export function refresh(): Promise<NetInfoState> {
   return known();
 }
 
+function reportListenerFailure() {
+  warnOnce(
+    "netinfo-listener",
+    "C21_NETWORK",
+    "A NetInfo listener failed. Network observations continue.",
+  );
+}
+
 /**
  * Calls `listener` with the device's state once it is known (as `fetch`
  * resolves), then whenever it changes. Returns the unsubscribe function.
@@ -189,7 +198,11 @@ export function addEventListener(listener: NetInfoChangeHandler): NetInfoSubscri
     const state = current();
     if (!active || state === last) return;
     last = state;
-    listener(state);
+    try {
+      void Promise.resolve(listener(state)).catch(reportListenerFailure);
+    } catch {
+      reportListenerFailure();
+    }
   };
   const release = subscribe(() => {
     if (started) deliver();
