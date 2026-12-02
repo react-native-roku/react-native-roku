@@ -441,10 +441,17 @@ export const BackHandler = Object.freeze({
       );
       return { remove: () => undefined };
     }
-    return { remove: input().addBackHandler(handler) };
+    const port = bindings[bindings.length - 1]?.input;
+    if (port) return { remove: port.addBackHandler(handler) };
+    degraded(
+      "C07_INPUT_HOST",
+      "BackHandler has no mounted Roku input port; the listener will not be called.",
+      "C07_INPUT_HOST:BackHandler",
+    );
+    return { remove: () => undefined };
   },
   exitApp() {
-    const exit = current().requestExit;
+    const exit = bindings[bindings.length - 1]?.requestExit;
     // BackHandler.exitApp does nothing on iOS, which has no way to exit either.
     if (!exit)
       degraded("C07_EXIT", "The host has no application exit capability; exitApp does nothing.");

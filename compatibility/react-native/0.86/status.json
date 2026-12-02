@@ -1557,19 +1557,17 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/backHandler.fallback.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Delegates to the mounted input port. Without that port, returns a removable inert subscription and warns once."
+          ]
         },
         "exitApp": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/backHandler.fallback.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Requests exit through the mounted host. Without an exit capability it does nothing and warns once."
+          ]
         }
       }
     },
