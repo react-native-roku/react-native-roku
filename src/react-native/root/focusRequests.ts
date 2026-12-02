@@ -782,7 +782,7 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
     !canSubmitFocusPresentation(context.root())
   )
     return false;
-  const writes = context.rasters.settled ? directionalPaint(context, walk, old, next) ?? [] : [];
+  const writes = context.rasters.settled ? (directionalPaint(context, walk, old, next) ?? []) : [];
   const alignments = scrollAlignments(walk, next, "request");
   for (const { layer, translation } of alignments) {
     const current = walk.fields.get(layer)?.translation as readonly number[] | undefined;
