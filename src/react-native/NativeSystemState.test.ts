@@ -63,3 +63,35 @@ it("compares only published network fields when a producer includes circular met
   system.publish({ network: undefined });
   expect(delivered).toHaveBeenLastCalledWith({ type: "network", value: undefined });
 });
+
+it("delivers an accepted device snapshot before a reentrant system update", () => {
+  const system = new NativeSystemState();
+  const delivered = vi.fn();
+  system.subscribe((event) => {
+    if (event.type !== "appState") return;
+    system.setColorScheme("light");
+    system.publish({ network: { connected: false } });
+  });
+  system.subscribe(delivered);
+  system.publish({ appState: "active", colorScheme: "dark", network: { connected: true } });
+  expect(delivered.mock.calls.map(([event]) => event)).toEqual([
+    { type: "appState", value: "active" },
+    { type: "appearance", value: "dark" },
+    { type: "network", value: { connected: true } },
+    { type: "appearance", value: "light" },
+    { type: "network", value: { connected: false } },
+  ]);
+  expect(system.getColorScheme()).toBe("light");
+  expect(system.getSnapshot().network?.connected).toBe(false);
+});
+
+it("drains a finite chain of reentrant system events without growing the stack", () => {
+  const system = new NativeSystemState();
+  let count = 0;
+  system.subscribe((event) => {
+    if (event.type === "memoryWarning" && ++count < 4_096) system.publishMemoryWarning();
+  });
+  system.publishMemoryWarning();
+  expect(count).toBe(4_096);
+  expect(warnings.count("C01_SYSTEM_OBSERVER")).toBe(0);
+});
