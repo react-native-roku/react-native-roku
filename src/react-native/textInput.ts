@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { Text, type NativeTextProps } from "./primitives";
+import { degraded } from "../host/degrade";
 import { aliasNativeViewHandle, findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "./nativeHostContext";
@@ -214,11 +215,14 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             )
               return;
             const port = host.textEntry;
-            if (!port)
-              throw new RokuHostError(
+            if (!port) {
+              degraded(
                 "C07_TEXT_ENTRY",
-                "An editable input requires the native keyboard port",
+                "The Roku host has no keyboard port; TextInput remains visible without opening an editor.",
+                "C07_TEXT_ENTRY:no-keyboard",
               );
+              return;
+            }
             const ownsRequest = prepareKeyboardFocus();
             if (!ownsRequest() || !mounted.current || !host.active || session.current) return;
             host.cancelInput();
