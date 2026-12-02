@@ -42,9 +42,13 @@ function performFileRequest(packet as object) as object
     if op = "info"
         info = fs.Stat(path)
         if info = invalid then return { ok: true, value: { exists: false, uri: path } }
-        if not info.DoesExist("type") then return { ok: true, value: { exists: false, uri: path } }
+        if type(info) <> "roAssociativeArray" then return { ok: false, error: "Invalid Roku file metadata" }
+        if GetInterface(info.type, "ifString") = invalid then return { ok: false, error: "Invalid Roku file metadata" }
         details = { exists: true, uri: path, "isDirectory": info.type = "directory" }
-        if info.DoesExist("size") then details.size = info.size
+        kind = type(info.size)
+        if kind = "Integer" or kind = "roInt" or kind = "LongInteger" or kind = "roLongInteger"
+            if info.size >= 0 then details.size = info.size
+        end if
         return { ok: true, value: details }
     else if op = "list"
         listing = fs.GetDirectoryListing(path)

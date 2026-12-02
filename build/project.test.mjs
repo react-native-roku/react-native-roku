@@ -1098,3 +1098,20 @@ test("the native file task guards byte allocation and admits append before decod
     /if append\s+success = bytes\.AppendFile\(path\)\s+else\s+success = bytes\.WriteFile\(path\)/,
   );
 });
+
+test("the native file task separates an absent file from a malformed stat snapshot", (t) => {
+  const source = generatedChannel(t).get("components/RNRFileTask.brs");
+  const info = source.split('if op = "info"')[1].split('else if op = "list"')[0];
+  assert.match(
+    info,
+    /if info = invalid then return \{ ok: true, value: \{ exists: false, uri: path \} \}/,
+  );
+  assert.match(
+    info,
+    /if type\(info\) <> "roAssociativeArray" then return \{ ok: false, error: "Invalid Roku file metadata" \}\s+if GetInterface\(info\.type, "ifString"\) = invalid then return \{ ok: false, error: "Invalid Roku file metadata" \}\s+details = \{ exists: true,/,
+  );
+  assert.match(
+    info,
+    /kind = type\(info\.size\)\s+if kind = "Integer" or kind = "roInt" or kind = "LongInteger" or kind = "roLongInteger"\s+if info\.size >= 0 then details\.size = info\.size/,
+  );
+});
