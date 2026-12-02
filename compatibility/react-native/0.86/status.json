@@ -1916,19 +1916,15 @@
       "members": {
         "addEventListener": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Root viewport changes publish a matching window and screen. Nested roots with the same viewport do not duplicate events."
+          ]
         },
         "get": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
+          "limitations": ["The root reports logical window and screen dimensions at scale one."]
         },
         "set": {
           "status": "no-op",
@@ -9646,27 +9642,18 @@
       "members": {
         "get": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
+          "limitations": ["Returns the logical layout scale of one."]
         },
         "getFontScale": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
+          "limitations": ["Returns the logical font scale of one."]
         },
         "getPixelSizeForLayoutSize": {
           "status": "partial",
-          "tests": [],
-          "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+          "tests": ["src/react-native/systemEventInventory.test.ts"],
+          "limitations": ["Converts layout size to integer pixels using the current logical scale."]
         },
         "roundToNearestPixel": {
           "status": "partial",
