@@ -14,13 +14,43 @@ sub onRequest()
             return
         end if
         m.task.namespace = m.top.namespace
-        m.task.observeField("reply", "onReply")
-        m.task.observeField("state", "onTaskState")
+        if not observeRasterTask(m.task)
+            retireRasterTask("Native text raster task observers are unavailable")
+            return
+        end if
         m.task.command = request
         m.task.control = "RUN"
     else
         m.task.command = request
     end if
+end sub
+
+function observeRasterTask(task as object) as boolean
+    try
+        if not task.observeField("reply", "onReply") then return false
+        return task.observeField("state", "onTaskState")
+    catch failure
+        return false
+    end try
+end function
+
+sub releaseRasterObservers(task as object)
+    for each field in ["reply", "state"]
+        try
+            task.unobserveField(field)
+        catch failure
+            ' Retire each field independently.
+        end try
+    end for
+end sub
+
+sub retireRasterTask(message as string)
+    task = m.task
+    m.task = invalid
+    id = m.lastRequestId
+    m.lastRequestId = invalid
+    releaseRasterObservers(task)
+    if id <> invalid then m.top.reply = FormatJson({ id: id, version: 3, error: message })
 end sub
 
 sub onReply(event as object)
@@ -51,8 +81,7 @@ sub onSceneExiting(event as object)
     if event.getData() <> true then return
     m.exiting = true
     if m.task = invalid then return
-    m.task.unobserveField("reply")
-    m.task.unobserveField("state")
+    releaseRasterObservers(m.task)
     ' version matches rasterProtocol() in RNRTextRasterTask.brs.
     ' Keep the reference: the task needs to stay alive to finish its cleanup.
     m.task.command = FormatJson({ type: "dispose", version: 3, id: 0 })
@@ -66,13 +95,7 @@ sub onTaskState(event as object)
     if not isCurrentTask(event) or m.exiting = true then return
     state = m.task.state
     if state <> "stop" and state <> "done" then return
-    m.task.unobserveField("reply")
-    m.task.unobserveField("state")
-    m.task = invalid
-    if m.lastRequestId = invalid then return
-    ' version matches rasterProtocol() in RNRTextRasterTask.brs.
-    m.top.reply = FormatJson({ id: m.lastRequestId, version: 3, error: "Native text raster task stopped" })
-    m.lastRequestId = invalid
+    retireRasterTask("Native text raster task stopped")
 end sub
 
 function isCurrentTask(event as object) as boolean

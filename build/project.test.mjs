@@ -527,6 +527,28 @@ test("the raster render wrapper only parses small disposal-sized packets", (t) =
   );
 });
 
+test("the raster render wrapper refuses an unobservable task and retires its partial observers", (t) => {
+  const source = generatedChannel(t).get("components/RNRTextRaster.brs");
+  const startup = source.split("sub onRequest()")[1].split("end sub")[0];
+  assert.match(
+    startup,
+    /if not observeRasterTask\(m\.task\)\s+retireRasterTask\("Native text raster task observers are unavailable"\)\s+return\s+end if\s+m\.task\.command = request\s+m\.task\.control = "RUN"/,
+  );
+  const observe = source.split("function observeRasterTask")[1].split("end function")[0];
+  assert.match(observe, /if not task\.observeField\("reply", "onReply"\) then return false/);
+  assert.match(observe, /return task\.observeField\("state", "onTaskState"\)/);
+  assert.match(observe, /catch failure\s+return false/);
+  const retire = source.split("sub retireRasterTask")[1].split("end sub")[0];
+  assert.match(
+    retire,
+    /task = m\.task\s+m\.task = invalid\s+id = m\.lastRequestId\s+m\.lastRequestId = invalid\s+releaseRasterObservers\(task\)\s+if id <> invalid then m\.top\.reply = FormatJson\(\{ id: id, version: 3, error: message \}\)/,
+  );
+  assert.match(
+    source,
+    /for each field in \["reply", "state"\]\s+try\s+task\.unobserveField\(field\)\s+catch failure/,
+  );
+});
+
 test("a dispose request never starts a task, and a closing channel never restarts one", (t) => {
   const files = generatedChannel(t);
   const raster = files.get("components/RNRTextRaster.brs");
