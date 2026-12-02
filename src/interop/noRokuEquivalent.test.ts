@@ -1,5 +1,6 @@
 import { createElement, createRef, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { makeMutable } from "../animation/sharedValue";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { Text, View } from "../react-native/primitives";
@@ -15,12 +16,13 @@ const warnings = developmentWarnings();
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) };
 const all = (node: RecordedSceneNode): RecordedSceneNode[] => [node, ...node.children.flatMap(all)];
 
-async function mount(element: ReactElement) {
+async function mount(element: ReactElement, effects = false) {
   const scene = new RecordingSceneGraph(),
     root = createNativeRoot(scene, {
       strictMode: false,
       viewport: { width: 800, height: 600 },
       text,
+      graphics: { effects },
     });
   root.render(element);
   await root.whenCommitted();
@@ -228,20 +230,71 @@ describe("react-native-google-cast", () => {
 });
 
 describe("@shopify/react-native-skia", () => {
-  it("Canvas draws an empty view with its style, drawing components draw nothing", async () => {
+  it("draws filled shapes with shared transforms and clips them to the Canvas size", async () => {
+    const ref = createRef<Skia.CanvasHandle>();
+    const transform = makeMutable([{ translateX: 8 }]);
+    const canvasSize = makeMutable({ width: 0, height: 0 });
+    const { nodes, root } = await mount(
+      createElement(
+        Skia.Canvas,
+        { ref, style: { width: 100, height: 80 }, onSize: canvasSize },
+        createElement(Skia.Fill, { color: "#123456" }),
+        createElement(
+          Skia.Group,
+          { color: "blue", origin: { x: 10, y: 15 }, transform: [{ rotate: Math.PI / 2 }] },
+          createElement(Skia.Rect, { x: 20, y: 30, width: 30, height: 22, transform }),
+          createElement(Skia.Circle, { c: { x: 40, y: 40 }, r: 10, color: "red" }),
+        ),
+      ),
+      true,
+    );
+    expect(canvasSize.value).toEqual({ width: 100, height: 80 });
+    expect(
+      nodes().some(
+        (node) =>
+          node.fields.color === "0x123456FF" &&
+          node.fields.width === 100 &&
+          node.fields.height === 80,
+      ),
+    ).toBe(true);
+    const box = nodes().find((node) => node.fields.color === "0x0000FFFF");
+    expect(box?.fields).toMatchObject({ width: 30, height: 22 });
+    expect(box?.parent?.fields.translation).toEqual([28, 30]);
+    expect(box?.parent?.parent?.fields).toMatchObject({
+      rotation: Math.PI / 2,
+      scaleRotateCenter: [10, 15],
+    });
+    expect(nodes().find((node) => node.fields.color === "0xFF0000FF")?.fields).toMatchObject({
+      width: 20,
+      height: 20,
+    });
+    expect(nodes().find((node) => node.type === "effect")?.fields).toMatchObject({
+      borderRadius: [10, 10, 10, 10],
+    });
+    root.runSync(() => {
+      transform.value = [{ translateX: 13 }];
+    });
+    await root.whenCommitted();
+    expect(box?.parent?.fields.translation).toEqual([33, 30]);
+    expect(warnings.count("C32_PLATFORM_API")).toBe(0);
+    root.unmount();
+  });
+  it("keeps supported shapes visible and warns once when a filter or snapshot is unavailable", async () => {
     const ref = createRef<Skia.CanvasHandle>();
     const { nodes, root } = await mount(
       createElement(
         Skia.Canvas,
-        { ref, style: { width: 100, height: 100, backgroundColor: "red" } },
-        createElement(Skia.Circle, { cx: 50, cy: 50, r: 40, color: "red" }),
-        createElement(Skia.Group, null, createElement(Skia.Path, { path: "M0 0" })),
+        { ref, style: { width: 100, height: 100 } },
+        createElement(
+          Skia.Group,
+          { blendMode: "hardLight" },
+          createElement(Skia.BlurMask, { blur: 10 }),
+          createElement(Skia.Circle, { cx: 50, cy: 50, r: 40, color: "red" }),
+        ),
       ),
+      true,
     );
-    expect(sized(nodes(), 100, 100)).toBe(true);
-    expect(
-      nodes().filter((node) => node.fields.width === 100 && node.fields.height === 100),
-    ).toHaveLength(1);
+    expect(sized(nodes(), 80, 80)).toBe(true);
     expect(ref.current!.makeImageSnapshot()).toBeNull();
     expect(warnings.count("C32_PLATFORM_API")).toBe(1);
     expect(warnings.all()[0]).toMatch(/react-native-svg/);
@@ -256,6 +309,10 @@ describe("@shopify/react-native-skia", () => {
     expect(Skia.rect(1, 2, 3, 4)).toEqual({ x: 1, y: 2, width: 3, height: 4 });
     expect(Skia.center(Skia.rect(0, 0, 10, 20))).toEqual({ x: 5, y: 10 });
     expect(Skia.dist(Skia.vec(0, 0), Skia.vec(3, 4))).toBe(5);
+    expect(Skia.polar2Canvas({ radius: 4, theta: Math.PI / 2 }, Skia.vec(5, 9))).toEqual({
+      x: 5,
+      y: 5,
+    });
     expect(Skia.mix(0.5, 0, 10)).toBe(5);
     expect(Skia.TileMode.Clamp).not.toBe(Skia.TileMode.Repeat);
   });

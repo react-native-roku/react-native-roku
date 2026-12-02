@@ -505,8 +505,8 @@
       "scope": "Draws an empty view of the given size; never ready, so onReady, onChangeState and onError do not fire; getters answer 0, false and empty; getYoutubeMeta asks the oEmbed endpoint."
     },
     "shopify-react-native-skia-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
-      "scope": "Canvas draws an empty view; drawing components draw nothing; loading hooks answer null; Skia factory answers with inert objects; geometry helpers are real."
+      "tests": ["src/interop/noRokuEquivalent.test.ts", "src/interop/skiaMatrix.test.ts"],
+      "scope": "Canvas clips filled circles and rectangles to the view and reports dimensions. Colors, native rounding, nested shared-value transforms and the row-major matrix helpers are host-tested. Unsupported effects and snapshots warn once."
     },
     "react-native-share-subset": {
       "tests": ["src/interop/noRokuEquivalent.test.ts"],
@@ -12509,7 +12509,7 @@
       "adapter": "react-native-roku/skia",
       "source": "src/interop/skia.ts",
       "version": "2.14.0",
-      "limitations": "Roku has no Skia canvas: nothing is drawn.",
+      "limitations": "Basic filled circles and rectangles use Roku views and native rounding. GPU effects, loading, snapshots and other drawing nodes are unavailable.",
       "contracts": ["shopify-react-native-skia-subset"],
       "device": "pending",
       "exports": {
@@ -12631,7 +12631,6 @@
           "members": [],
           "props": [
             "children",
-            "key",
             "nativeID",
             "onLayout",
             "onSize",
@@ -12642,7 +12641,7 @@
             "testID"
           ],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "center": {
           "members": [],
@@ -12652,9 +12651,9 @@
         },
         "Circle": {
           "members": [],
-          "props": ["children"],
+          "props": ["c", "children", "color", "cx", "cy", "opacity", "origin", "r", "transform"],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "clamp": {
           "members": [],
@@ -12718,9 +12717,9 @@
         },
         "Fill": {
           "members": [],
-          "props": ["children"],
+          "props": ["children", "color", "opacity", "origin", "transform"],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "FillType": {
           "members": ["EvenOdd", "InverseEvenOdd", "InverseWinding", "Winding"],
@@ -12760,9 +12759,9 @@
         },
         "Group": {
           "members": [],
-          "props": ["children"],
+          "props": ["children", "color", "opacity", "origin", "transform"],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "HAS_REANIMATED_3": {
           "members": ["valueOf"],
@@ -12872,6 +12871,12 @@
           "openProps": false,
           "status": "unsupported"
         },
+        "Matrix4": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "MipmapMode": {
           "members": ["Linear", "Nearest", "None"],
           "props": [],
@@ -12889,6 +12894,12 @@
           "props": ["children"],
           "openProps": true,
           "status": "unsupported"
+        },
+        "multiply4": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
         },
         "neg": {
           "members": [],
@@ -12986,6 +12997,12 @@
           "openProps": true,
           "status": "unsupported"
         },
+        "polar2Canvas": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "RadialGradient": {
           "members": [],
           "props": ["children"],
@@ -13013,9 +13030,20 @@
         },
         "Rect": {
           "members": [],
-          "props": ["children"],
+          "props": [
+            "children",
+            "color",
+            "height",
+            "opacity",
+            "origin",
+            "rect",
+            "transform",
+            "width",
+            "x",
+            "y"
+          ],
           "openProps": true,
-          "status": "unsupported"
+          "status": "partial"
         },
         "RoundedRect": {
           "members": [],
@@ -13036,6 +13064,12 @@
           "status": "unsupported"
         },
         "saturate": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "scale": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -13203,6 +13237,12 @@
           "openProps": false,
           "status": "supported"
         },
+        "translate": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "Turbulence": {
           "members": [],
           "props": ["children"],
@@ -13231,7 +13271,7 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "partial"
         },
         "useCanvasSize": {
           "members": [],

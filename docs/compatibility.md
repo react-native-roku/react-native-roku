@@ -956,7 +956,7 @@ written for Metro), the build error starts with the same explanation.
 
 ## Libraries with no Roku equivalent
 
-A Roku has no web view, no maps, no Skia canvas, no share sheet and no
+A Roku has no web view, no maps, no Skia GPU renderer, no share sheet and no
 Chromecast sender. These libraries resolve to adapters that keep the library's
 import shape, draw an empty view with the style they are given (and the children
 where the library has them), and say so once in development
@@ -972,8 +972,18 @@ Guard them with `Platform.OS` and use the alternative below on Roku.
 | `react-native-youtube-iframe` | An empty view of `height` by `width`; never ready; getters answer 0, `false` and empty. `getYoutubeMeta` works.                                                                 | `react-native-video` with a stream address, or a QR code for the video.                                           |
 | `react-native-maps`           | `MapView` draws an empty view and its children; markers and overlays draw nothing; camera commands do nothing; `takeSnapshot` and point lookups reject. `AnimatedRegion` works. | A static map image or SVG, and the address as text.                                                               |
 | `react-native-google-cast`    | Cast state is `noDevicesAvailable`, no devices, session or media status; dialogs report that they were not shown; `CastButton` is an empty view.                                | A Roku is a cast receiver, not a sender. Start playback on it from a phone with DIAL or the External Control API. |
-| `@shopify/react-native-skia`  | `Canvas` is an empty view; drawing components draw nothing; `useImage` and `useFont` answer `null`; `Skia.*` answers inert objects; geometry helpers are real.                  | `react-native-svg` for shapes and paths, `expo-linear-gradient`, `Image`.                                         |
+| `@shopify/react-native-skia`  | `Canvas` clips basic filled circles and rectangles with group transforms. Advanced drawing effects and snapshots are unavailable.                                               | `react-native-svg` for paths, `expo-linear-gradient` for gradients, `Image` for pictures.                         |
 | `react-native-share`          | `open` rejects with `User did not share` (or resolves dismissed with `failOnCancel: false`); `shareSingle` and `isPackageInstalled` answer not shared and not installed.        | Show the link or code on screen, or as a QR code.                                                                 |
+
+Skia `Canvas` measures and clips to its React Native view. It can report
+measured dimensions through `onSize`. `Fill`, `Circle`, `Rect` and `Group`
+accept plain and Reanimated shared values for the supported geometry, color
+and opacity, with 2D transforms available on circles, rectangles and groups.
+Circles use Roku's rounded-surface effect where supported. Stroke and shader
+effects, custom clipping, blend modes and Skia image operations are unavailable.
+Loading hooks return `null`, and the Skia factory still returns inert objects.
+The `Matrix4`, `translate`, `scale` and `multiply4` helpers return row-major
+matrices for JavaScript calculations.
 
 `react-native-pager-view` has a real adapter: it draws the current page only
 (`initialPage` first), and `setPage` and `setPageWithoutAnimation` move to
