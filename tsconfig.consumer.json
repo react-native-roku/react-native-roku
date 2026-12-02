@@ -52,6 +52,7 @@
       "expo-application": ["./dist/types/services/expoApplication.d.ts"],
       "expo-localization": ["./dist/types/services/expoLocalization.d.ts"],
       "expo": ["./dist/types/services/expoCore.d.ts"],
+      "react-native-sound": ["./dist/types/media/reactNativeSound.d.ts"],
       "expo-video": ["./dist/types/media/expoVideo.d.ts"],
       "expo-modules-core": ["./dist/types/services/expoModulesCore.d.ts"],
       "expo-router/head": ["./dist/types/navigation/expoRouterHead.d.ts"],
