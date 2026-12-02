@@ -10,12 +10,13 @@ import {
   runtimeInputs,
 } from "./index.mjs";
 test("public adapter manifest resolves every supported integration", () => {
-  assert.equal(Object.keys(adapterModules).length, 56);
+  assert.equal(Object.keys(adapterModules).length, 57);
   for (const name of [
     "expo-router/head",
     "expo-router/react-navigation",
     "expo-router/unstable-native-tabs",
     "react-native-keyevent",
+    "@nozbe/watermelondb/adapters/sqlite",
     "react-native-gesture-handler/ReanimatedSwipeable",
     "react-native-gesture-handler/Swipeable",
     "react-native-nitro-modules",
