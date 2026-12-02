@@ -245,22 +245,30 @@ describe("expo-modules-core and expo on Roku", () => {
 
   it("maps expo-file-system's directories, finds nothing, and rejects any write or read of content", async () => {
     const { root, core } = await load();
-    const system = core.requireNativeModule("FileSystem");
-    expect(system.bundleDirectory).toBe("pkg:/");
-    expect(system.cacheDirectory).toBe("cachefs:/");
-    class File extends (system.FileSystemFile as new (...parts: unknown[]) => any) {}
-    class Directory extends (system.FileSystemDirectory as new (...parts: unknown[]) => any) {}
-    const file = new File(new Directory(system.cacheDirectory), "a", "b.txt");
-    expect(file.uri).toBe("cachefs:/a/b.txt");
-    expect(file.exists).toBe(false);
-    expect(file.info()).toEqual({ exists: false, uri: file.uri });
-    expect(() => file.write("data")).toThrow(/not available/);
-    expect(() => file.textSync()).toThrow(/not available/);
-    expect(() => file.create()).toThrow(/not available/);
-    expect(new Directory("tmp:/").list()).toEqual([]);
-    expect(() => new Directory("tmp:/").create()).toThrow(/not available/);
-    expect(system.info("tmp:/x")).toEqual({ exists: false, uri: "tmp:/x" });
-    root.unmount();
+    try {
+      const system = core.requireNativeModule("FileSystem");
+      expect(system.bundleDirectory).toBe("pkg:/");
+      expect(system.cacheDirectory).toBe("cachefs:/");
+      class File extends (system.FileSystemFile as new (...parts: unknown[]) => any) {}
+      class Directory extends (system.FileSystemDirectory as new (...parts: unknown[]) => any) {}
+      const file = new File(new Directory(system.cacheDirectory), "a", "b.txt");
+      expect(file.uri).toBe("cachefs:/a/b.txt");
+      expect(file.exists).toBe(false);
+      expect(file.info()).toEqual({ exists: false, uri: file.uri });
+      const unavailable = {
+        code: "ERR_UNAVAILABLE",
+        message: expect.stringMatching(/not available/),
+      };
+      await expect(file.write("data")).rejects.toMatchObject(unavailable);
+      await expect(file.text()).rejects.toMatchObject(unavailable);
+      expect(() => file.textSync()).toThrow(/not available/);
+      expect(() => file.create()).toThrow(/not available/);
+      expect(new Directory("tmp:/").list()).toEqual([]);
+      expect(() => new Directory("tmp:/").create()).toThrow(/not available/);
+      expect(system.info("tmp:/x")).toEqual({ exists: false, uri: "tmp:/x" });
+    } finally {
+      root.unmount();
+    }
   });
 
   it("refuses to open a database, because every write would be lost", async () => {
