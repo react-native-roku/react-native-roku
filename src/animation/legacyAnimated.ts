@@ -584,15 +584,43 @@ function loop(
 ): CompositeAnimation {
   let isFinished = false,
     iterationsSoFar = 0;
+  let queued:
+    { timer: ReturnType<typeof setTimeout>; callback: EndCallback | undefined } | undefined;
+  const takeQueued = () => {
+    const previous = queued;
+    queued = undefined;
+    if (previous) clearTimeout(previous.timer);
+    return previous;
+  };
   return {
     start(callback) {
+      const previous = takeQueued();
+      if (previous) notifyAnimationEnd(previous.callback, { finished: false });
       const restart = (result: { finished: boolean } = { finished: true }): void => {
         if (isFinished || iterationsSoFar === iterations || result.finished === false) {
           notifyAnimationEnd(callback, result);
-        } else {
-          iterationsSoFar++;
-          if (resetBeforeIteration) animation.reset();
-          animation.start(restart);
+          return;
+        }
+        iterationsSoFar++;
+        if (resetBeforeIteration) animation.reset();
+        let starting = true;
+        try {
+          animation.start((end) => {
+            if (!starting || !end.finished || isFinished || iterationsSoFar === iterations) {
+              restart(end);
+              return;
+            }
+            // An animation such as timing with duration 0 can finish in start().
+            // Let the next iteration run in a later turn without growing the JS stack.
+            const timer = setTimeout(() => {
+              if (queued?.timer !== timer) return;
+              queued = undefined;
+              restart(end);
+            }, 16);
+            queued = { timer, callback };
+          });
+        } finally {
+          starting = false;
         }
       };
       if (!animation || iterations === 0) notifyAnimationEnd(callback, { finished: true });
@@ -600,9 +628,12 @@ function loop(
     },
     stop() {
       isFinished = true;
-      animation.stop();
+      const previous = takeQueued();
+      if (previous) notifyAnimationEnd(previous.callback, { finished: false });
+      else animation.stop();
     },
     reset() {
+      takeQueued();
       iterationsSoFar = 0;
       isFinished = false;
       animation.reset();

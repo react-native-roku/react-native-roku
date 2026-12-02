@@ -188,6 +188,44 @@ describe("Animated.parallel and Animated.sequence", () => {
 });
 
 describe("Animated.loop", () => {
+  it("yields synchronous iterations and retires queued work when the loop stops", async () => {
+    const value = new Value(0);
+    const iteration = vi.fn();
+    const ended = vi.fn();
+    const loop = Animated.loop(
+      Animated.timing(value, { toValue: 1, duration: 0, onComplete: iteration }),
+      { iterations: 10_000 },
+    );
+    loop.start(ended);
+    expect(iteration).toHaveBeenCalledTimes(1);
+    await frames(32);
+    expect(iteration).toHaveBeenCalledTimes(3);
+    expect(ended).not.toHaveBeenCalled();
+    loop.stop();
+    await frames(100);
+    expect(iteration).toHaveBeenCalledTimes(3);
+    expect(ended).toHaveBeenCalledExactlyOnceWith({ finished: false });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("completes a finite immediate loop once and drops queued work on reset", async () => {
+    const value = new Value(0);
+    const iteration = vi.fn();
+    const completed = vi.fn();
+    const loop = Animated.loop(
+      Animated.timing(value, { toValue: 1, duration: 0, onComplete: iteration }),
+      { iterations: 3 },
+    );
+    loop.start();
+    loop.reset();
+    await frames(64);
+    expect(iteration).toHaveBeenCalledTimes(1);
+    loop.start(completed);
+    await frames(32);
+    expect(iteration).toHaveBeenCalledTimes(4);
+    expect(completed).toHaveBeenCalledExactlyOnceWith({ finished: true });
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("runs the animation `iterations` times and then reports finished", async () => {
     const value = new Value(0),
       starts = vi.fn(),
