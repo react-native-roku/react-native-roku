@@ -186,16 +186,19 @@ function prepareTextRun(textRun as object) as object
         m.fonts[textRun.font] = registry
     end if
     families = registry.getFamilies()
+    if type(families) <> "roArray" then return { error: "Native raster font families are unavailable" }
     if families.count() <> 1 then return { error: "Native raster font family is ambiguous" }
-    font = registry.getFont(families[0], textRun.size, false, false)
+    family = families[0]
+    if not isString(family) then return { error: "Invalid native raster font family" }
+    font = registry.getFont(family, textRun.size, false, false)
     if font = invalid then return { error: "Native raster font creation failed" }
     ' Native font engines round metrics at each size, so compare the face at the
     ' size the Label was measured with, not at the bitmap's scaled size.
     layoutFont = font
-    if textRun.layoutSize <> textRun.size then layoutFont = registry.getFont(families[0], textRun.layoutSize, false, false)
+    if textRun.layoutSize <> textRun.size then layoutFont = registry.getFont(family, textRun.layoutSize, false, false)
     if layoutFont = invalid then return { error: "Native raster font creation failed" }
     if Abs(layoutFont.getOneLineHeight() - textRun.layoutLineHeight) > 2 then return { error: "Label and bitmap font line metrics differ" }
-    return fitTextRun(registry, families[0], font, textRun.size, commands)
+    return fitTextRun(registry, family, font, textRun.size, commands)
 end function
 
 ' Hinted advances do not scale exactly: Inter at twice the measured size runs

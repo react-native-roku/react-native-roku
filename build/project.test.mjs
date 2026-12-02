@@ -866,6 +866,19 @@ test("the raster Task checks the PNG transfer buffer before decoding", (t) => {
   assert.match(write, /if not bytes\.writeFile\(path\) then return \{ error: "[^"]+" \}/);
 });
 
+test("the raster Task validates native font-family metadata before selecting a font", (t) => {
+  const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
+  const prepare = task.split("function prepareTextRun(")[1].split("end function")[0];
+  assert.match(
+    prepare,
+    /families = registry\.getFamilies\(\)\s+if type\(families\) <> "roArray" then return \{ error: "[^"]+" \}\s+if families\.count\(\) <> 1 then return \{ error: "[^"]+" \}/,
+  );
+  assert.match(
+    prepare,
+    /family = families\[0\]\s+if not isString\(family\) then return \{ error: "[^"]+" \}\s+font = registry\.getFont\(family, textRun\.size, false, false\)/,
+  );
+});
+
 test("the text raster draws runs and their shadows in their colours and writes the PNG natively", (t) => {
   const files = generatedChannel(t);
   const task = files.get("components/RNRTextRasterTask.brs");
@@ -894,10 +907,7 @@ test("the text raster draws runs and their shadows in their colours and writes t
   // A run whose lines overflow their measured widths at the bitmap size is
   // drawn smaller, with its baselines kept, before any shadow or ink.
   const prepare = task.slice(task.indexOf("function prepareTextRun("));
-  assert.match(
-    prepare,
-    /return fitTextRun\(registry, families\[0\], font, textRun\.size, commands\)/,
-  );
+  assert.match(prepare, /return fitTextRun\(registry, family, font, textRun\.size, commands\)/);
   assert.match(task, /font\.getOneLineWidth\(draw\.text, 100000\) > draw\.width \+ 0\.5/);
   assert.match(task, /lowered = font\.getAscent\(\) - fitted\.getAscent\(\)/);
   // Both sides of the wire protocol name the same version.
