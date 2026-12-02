@@ -64,6 +64,21 @@ export interface NavState {
   readonly history: readonly string[];
 }
 
+export interface FacadeRoute {
+  readonly key: string;
+  readonly name: string;
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly state?: FacadeState;
+}
+export interface FacadeState {
+  readonly key: string;
+  readonly type: "stack" | "tab";
+  readonly stale: false;
+  readonly index: number;
+  readonly routeNames: readonly string[];
+  readonly routes: readonly FacadeRoute[];
+}
+
 export type RouteEvent = "focus" | "blur";
 export interface LayoutSettings {
   readonly initialRouteName?: string;
@@ -97,6 +112,7 @@ const sameRoute = (route: NavRoute, entry: RouteChainEntry, query: RouteParams) 
  * `RokuRouterProvider`, as they read a `RouterStore`. */
 export class NavigationStore implements RouterLike {
   readonly root: RouteNode;
+  private publicStates = new WeakMap<NavState, FacadeState>();
   private readonly listeners = new Set<() => void>();
   private readonly navigators = new Map<RouteNode, NavigatorConfig>();
   private readonly routeListeners = new Map<string, Map<RouteEvent, Set<() => void>>>();
@@ -139,6 +155,30 @@ export class NavigationStore implements RouterLike {
   /** The state of the navigator held by a layout route (the root layout's by `rootKey`). */
   getNavigatorState(routeKey: string): NavState | undefined {
     return routeKey === this.rootKey ? this.state : this.byKey.get(routeKey)?.state;
+  }
+  /** React Navigation's public state for a layout, including its nested navigators. */
+  getPublicState(owner = this.rootKey): FacadeState | undefined {
+    const state = this.getNavigatorState(owner);
+    if (!state) return undefined;
+    let result = this.publicStates.get(state);
+    if (!result) {
+      const layout = owner === this.rootKey ? this.root : this.getRoute(owner)?.node;
+      result = {
+        key: owner,
+        type: layout && this.navigatorType(layout) === "tabs" ? "tab" : "stack",
+        stale: false,
+        index: state.index,
+        routeNames: layout?.children.map((child) => child.name) ?? [],
+        routes: state.routes.map((route) => ({
+          key: route.key,
+          name: route.node.name,
+          params: route.params,
+          ...(route.state && { state: this.getPublicState(route.key) }),
+        })),
+      };
+      this.publicStates.set(state, result);
+    }
+    return result;
   }
   getRoute(key: string): NavRoute | undefined {
     return this.byKey.get(key);
@@ -196,6 +236,7 @@ export class NavigationStore implements RouterLike {
     // A screen that asked what kind of navigator holds it before the navigator
     // mounted gets the answer now.
     if (before !== config.type) {
+      this.publicStates = new WeakMap();
       this.version++;
       this.publish();
     }

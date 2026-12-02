@@ -1,6 +1,6 @@
 import { createElement, useCallback } from "react";
 import { afterEach, expect, it } from "vitest";
-import { ExpoRoot, Stack, Tabs } from "./expoRouter";
+import { ExpoRoot, Stack, Tabs, useRootNavigationState } from "./expoRouter";
 import { button, mount, routeContext } from "./expoRouterFixture";
 import {
   useFocusEffect,
@@ -95,5 +95,46 @@ it("useNavigationState reports a tab navigator's tabs", async () => {
 it("outside file-based routes the hooks are harmless", async () => {
   const app = await mount(() => createElement(View, {}));
   apps.push(app);
+  expect(app.errors).toEqual([]);
+});
+
+it("reads the containing navigator and the same nested root state from ordinary route hooks", async () => {
+  type State = ReturnType<ReturnType<typeof useNavigation>["getState"]>;
+  const seen: { root: ReturnType<typeof useRootNavigationState>; tabs: State; parent: State }[] =
+    [];
+  const Feed = () => {
+    const navigation = useNavigation();
+    const root = useRootNavigationState();
+    const tabs = navigation.getState();
+    seen.push({ root, tabs, parent: navigation.getParent()?.getState() });
+    return button("open-item", { onPress: () => navigation.push("/item/42") });
+  };
+  let detailState: State;
+  const app = await open(
+    {
+      "./_layout.tsx": { default: () => createElement(Stack) },
+      "./(tabs)/_layout.tsx": { default: () => createElement(Tabs) },
+      "./(tabs)/feed.tsx": { default: Feed },
+      "./item/[id].tsx": {
+        default: () => {
+          detailState = useNavigation().getState();
+          return button("item");
+        },
+      },
+    },
+    "/feed",
+  );
+  const { root, tabs, parent } = seen.at(-1)!;
+  expect(tabs).toMatchObject({ type: "tab", routes: [{ name: "feed" }] });
+  expect(parent).toBe(root);
+  expect(root.routes?.[0]?.state).toBe(tabs);
+  await app.press("open-item");
+  expect(detailState).toMatchObject({
+    type: "stack",
+    index: 1,
+    routes: [{ name: "(tabs)" }, { name: "item/[id]", params: { id: "42" } }],
+  });
+  expect(await app.back()).toBe(true);
+  expect(app.focusable("open-item")).toBe(true);
   expect(app.errors).toEqual([]);
 });

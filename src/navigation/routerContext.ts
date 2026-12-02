@@ -15,7 +15,12 @@ import {
 import { Pressable, Text } from "../react-native/primitives";
 import type { NativeStyle } from "../react-native/styleSheet";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { NavigationStore, type RouteEvent, type RouterLike } from "./NavigationStore";
+import {
+  NavigationStore,
+  type FacadeState,
+  type RouteEvent,
+  type RouterLike,
+} from "./NavigationStore";
 import type { RouteNode } from "./routeTree";
 import type { RouteParams, RouterHref } from "./RouterStore";
 
@@ -192,7 +197,7 @@ export interface RokuNavigation {
   jumpTo(name: string): void;
   addListener(type: RouteEvent | "beforeRemove", listener: () => void): () => void;
   getParent(): RokuNavigation | undefined;
-  getState(): unknown;
+  getState(): FacadeState | undefined;
   dispatch(action: { readonly type: string; readonly payload?: unknown }): void;
 }
 export function createNavigation(store: RouterLike, screen: ScreenIdentity | null): RokuNavigation {
@@ -225,7 +230,7 @@ export function createNavigation(store: RouterLike, screen: ScreenIdentity | nul
       const parent = parentOf();
       return parent ? createNavigation(store, parent) : undefined;
     },
-    getState: () => (tree && screen ? tree.getNavigatorState(screen.key) : undefined),
+    getState: () => tree?.getPublicState(parentOf()?.key),
     dispatch: (action) => {
       const payload = action.payload as { name?: unknown; path?: unknown } | undefined;
       // An action built from a path (`useLinkBuilder().buildAction`) opens that path.
@@ -255,12 +260,13 @@ export function useNavigation(): RokuNavigation {
     screen = useContext(ScreenContext);
   return useMemo(() => createNavigation(store, screen), [store, screen]);
 }
-/** Whether routes have been mounted: Expo Router apps wait for it before
- * navigating on start. */
-export function useRootNavigationState(): { readonly key: string } {
+/** The root navigator. A manual history store exposes its current location key. */
+export function useRootNavigationState(): Pick<FacadeState, "key"> & Partial<FacadeState> {
   const store = useStore();
-  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  return useMemo(() => ({ key: snapshot.key }), [snapshot.key]);
+  const snapshot = useSyncExternalStore(store.subscribe, () =>
+    store instanceof NavigationStore ? store.getPublicState()! : store.getSnapshot(),
+  );
+  return useMemo(() => ("routes" in snapshot ? snapshot : { key: snapshot.key }), [snapshot]);
 }
 export const useRootNavigation = useRootNavigationState;
 
