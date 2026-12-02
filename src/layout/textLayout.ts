@@ -39,7 +39,10 @@ export interface TextMetricProvider {
    * font was lost and the provider has marked it for replacement, so the
    * renderer can prepare the tree again.
    */
-  recoverReadiness?(error: unknown): boolean;
+  recoverReadiness?(error: unknown, fallback?: boolean): boolean;
+  /** System fonts draw as native Labels instead of using the packaged rasterizer. */
+  usesSystemFont?(): boolean;
+  nativeLabelFont?(style: LayoutStyle): string | undefined;
   font?(style: LayoutStyle): import("../scene/sceneGraph.types").SceneNodeRef;
   /**
    * Ready native font whose measured glyph widths are stable for its lifetime,

@@ -16,6 +16,7 @@ export interface FontCancellation {
   removeEventListener(type: "abort", listener: () => void): void;
 }
 export interface FontEngine {
+  isUnavailable?(error: unknown): boolean;
   ready(font: SceneNodeRef, signal: FontCancellation): Promise<void>;
   /**
    * `paragraphs`, when given, is the font's layout cache. An engine that
@@ -67,6 +68,10 @@ export class FontResources implements TextMetricProvider {
     )
       throw new RokuHostError("C04_FONT_LIMIT", "Font resource limit must be a positive integer");
   }
+  protected readinessTimeoutMs(): number {
+    return this.options.timeoutMs ?? 15_000;
+  }
+
   fontFamily(style: LayoutStyle): string {
     return this.identity(style).family;
   }
@@ -182,7 +187,7 @@ export class FontResources implements TextMetricProvider {
             ),
           0,
         );
-      }, this.options.timeoutMs ?? 15_000);
+      }, this.readinessTimeoutMs());
     });
     entry.pending = Promise.race([
       Promise.resolve().then(() => {
@@ -204,6 +209,13 @@ export class FontResources implements TextMetricProvider {
       .catch((error) => {
         try {
           this.release(entry);
+          if (
+            (error instanceof RokuHostError && error.code === "C04_FONT_TIMEOUT") ||
+            this.engine.isUnavailable?.(error)
+          ) {
+            const key = `${family}\u0000${size}`;
+            if (this.entries.get(key) === entry) this.entries.delete(key);
+          }
         } finally {
           throw error;
         }

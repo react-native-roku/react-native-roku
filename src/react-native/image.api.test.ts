@@ -1,17 +1,19 @@
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { Image, ImageBackground, type ImageErrorEvent, type ImageProps } from "./image";
 import { imageProbeTimeoutMs } from "./imageProbe";
 import { View } from "./primitives";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
+import { developmentWarnings } from "../host/degrade.fixture";
+import type { NativeGraphics } from "../graphics/surfaces";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 
-function fixture() {
+function fixture(graphics?: NativeGraphics) {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {
-    viewport: { width: 800, height: 600 },
+    viewport: graphics ? { width: 1920, height: 1080 } : { width: 800, height: 600 },
+    graphics,
     text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
   });
   const render = (props: Partial<ImageProps> = {}) =>
@@ -26,8 +28,8 @@ function fixture() {
   return { scene, root, render, probes, finish };
 }
 const live: Array<ReturnType<typeof fixture>> = [];
-function mounted() {
-  const f = fixture();
+function mounted(graphics?: NativeGraphics) {
+  const f = fixture(graphics);
   live.push(f);
   return f;
 }
@@ -521,4 +523,71 @@ describe("bitmap decode bounds", () => {
     await expect(size).resolves.toEqual({ width: 3840, height: 2160 });
     expect(f.probes()).toHaveLength(0);
   });
+});
+
+it("does not decode an unlaid-out Poster and uses its measured frame when it appears", async () => {
+  const f = mounted({ effects: true, textureBounds: { width: 1280, height: 720 } });
+  const uri = "https://example.invalid/portrait-artwork.jpg";
+  f.render({ source: { uri }, style: { width: 0, height: 450 }, contentFit: "cover" });
+  await f.root.whenCommitted();
+  const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+  expect(poster.fields).toMatchObject({ uri: "", loadWidth: 0, loadHeight: 0 });
+  expect(f.scene.operations).not.toContainEqual(
+    expect.objectContaining({ node: poster.id, field: "uri", value: uri }),
+  );
+
+  const operations = f.scene.operations.length;
+  f.render({ source: { uri }, style: { width: 300, height: 450 }, contentFit: "cover" });
+  await f.root.whenCommitted();
+  expect(poster.fields).toMatchObject({
+    uri,
+    width: 300,
+    height: 450,
+    loadWidth: 200,
+    loadHeight: 300,
+    loadDisplayMode: "scaleToZoom",
+  });
+  const writes = f.scene.operations.slice(operations).filter((op) => op.node === poster.id);
+  const fields = writes.filter((op) => op.operation === "set").map((op) => op.field);
+  expect(fields.indexOf("loadWidth")).toBeLessThan(fields.indexOf("uri"));
+  expect(fields.indexOf("loadHeight")).toBeLessThan(fields.indexOf("uri"));
+  expect(warnings.count("C03_TEXTURE_BOUNDS")).toBe(1);
+});
+
+it("writes physical 720p decode bounds for ordinary Posters and background prefetch", async () => {
+  const f = mounted({ effects: true, textureBounds: { width: 1280, height: 720 } });
+  const uri = "https://example.invalid/4k.jpg";
+  for (const [width, height, loadWidth, loadHeight] of [
+    [1920, 1080, 1280, 720],
+    [300, 450, 200, 300],
+  ]) {
+    f.render({ source: { uri }, style: { width, height }, contentFit: "cover" });
+    await f.root.whenCommitted();
+    const poster = [...f.scene.nodes.values()].find(
+      (n) => n.type === "poster" && n.fields.uri === uri,
+    )!;
+    expect(poster.fields).toMatchObject({
+      width,
+      height,
+      loadWidth,
+      loadHeight,
+      loadDisplayMode: "scaleToZoom",
+    });
+    const names = f.scene.operations
+      .filter((op) => op.node === poster.id && op.operation === "set")
+      .map((op) => op.field);
+    expect(names.indexOf("loadWidth")).toBeLessThan(names.indexOf("uri"));
+    expect(names.indexOf("loadHeight")).toBeLessThan(names.indexOf("uri"));
+  }
+  const request = Image.prefetch(uri);
+  const [probe] = f.probes();
+  expect(probe.fields).toMatchObject({
+    loadWidth: 1280,
+    loadHeight: 720,
+    loadDisplayMode: "limitSize",
+    opacity: 0,
+  });
+  f.finish(probe, 1280, 720);
+  expect(await request).toBe(true);
+  expect(warnings.count("C03_TEXTURE_BOUNDS")).toBe(1);
 });

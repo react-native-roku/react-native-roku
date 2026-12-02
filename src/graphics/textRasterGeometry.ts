@@ -1,6 +1,7 @@
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
+import { textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
 import type { TextRasterRequest, TextRasterSpec, TextDrawCommand } from "./textRaster.types";
 /** Preserve an em on either side for glyph overhang beyond the measured advance.
  * The blur's own inset is added by the bitmap builder. Keep alignment in the
@@ -11,7 +12,11 @@ export function textRasterFrame(width: number, advance: number, size: number, al
   return { width: extent, offsetX: align === "right" ? spare : align === "center" ? spare / 2 : 0 };
 }
 
-export function textRasterSpec(request: TextRasterRequest, compact = false): TextRasterSpec {
+export function textRasterSpec(
+  request: TextRasterRequest,
+  compact = false,
+  bounds?: TextureBounds,
+): TextRasterSpec {
   const { style, layout, metrics } = request,
     spacing = Number(style.letterSpacing ?? 0),
     size = Number(style.fontSize ?? 14);
@@ -46,12 +51,14 @@ export function textRasterSpec(request: TextRasterRequest, compact = false): Tex
       : { width: request.width, offsetX: 0 };
   const logicalWidth = Math.max(1, Math.ceil(frame.width) + inset * 2),
     logicalHeight = Math.max(1, Math.ceil(request.height) + inset * 2);
-  if (logicalWidth > 2048 || logicalHeight > 2048)
+  const maximumScale = textureScale(logicalWidth, logicalHeight, bounds);
+  const portableScale = textureScale(logicalWidth, logicalHeight);
+  if (bounds && maximumScale < Math.min(2, portableScale)) warnTextureReduction(bounds);
+  else if (portableScale < 1)
     degraded(
       "C04_RASTER_SIZE",
       `A text raster of ${logicalWidth}x${logicalHeight} px is over the native 2048px bitmap limit; it is drawn from a smaller bitmap, so it is softer.`,
     );
-  const maximumScale = 2048 / Math.max(logicalWidth, logicalHeight);
   const fontSize = Math.max(
     1,
     Math.min(512, Math.floor(size * maximumScale), Math.round(size * Math.min(2, maximumScale))),
@@ -129,9 +136,9 @@ export function textRasterSpec(request: TextRasterRequest, compact = false): Tex
     );
   }
   return {
-    width: Math.ceil(logicalWidth * scale),
+    width: Math.min(bounds?.width ?? 2048, Math.ceil(logicalWidth * scale)),
     ...(frame.offsetX && { offsetX: frame.offsetX }),
-    height: Math.ceil(logicalHeight * scale),
+    height: Math.min(bounds?.height ?? 2048, Math.ceil(logicalHeight * scale)),
     inset,
     scale,
     fontFamily: String(style.fontFamily ?? "RokuDefault"),

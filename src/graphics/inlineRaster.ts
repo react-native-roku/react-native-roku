@@ -1,10 +1,15 @@
 import type { InlineRasterRequest, TextRasterSpec } from "./textRaster.types";
 import { textRasterSpec, textRasterFrame } from "./textRasterGeometry";
 import { layoutText } from "../layout/textLayout";
+import type { TextureBounds } from "./textureBounds";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 /** Fitting single-line spans use their own fonts on one common bitmap scale. */
-export function inlineRasterSpecs(request: InlineRasterRequest, compact = false): TextRasterSpec[] {
+export function inlineRasterSpecs(
+  request: InlineRasterRequest,
+  compact = false,
+  bounds?: TextureBounds,
+): TextRasterSpec[] {
   if (!request.runs.length || request.runs.length > 64)
     throw new RokuHostError("C04_INLINE_RUNS", "Mixed text requires 1–64 runs");
   const runs = request.runs.map((run) => ({
@@ -30,18 +35,22 @@ export function inlineRasterSpecs(request: InlineRasterRequest, compact = false)
         )
       : { width: request.width, offsetX: 0 };
   const specs = runs.map((run) =>
-    textRasterSpec({
-      ...run,
-      style: { ...run.style, textAlign: "left" },
-      width: frame.width,
-      height: request.height,
-      layout: {
-        text: run.text,
-        lines: [run.text],
+    textRasterSpec(
+      {
+        ...run,
+        style: { ...run.style, textAlign: "left" },
         width: frame.width,
         height: request.height,
+        layout: {
+          text: run.text,
+          lines: [run.text],
+          width: frame.width,
+          height: request.height,
+        },
       },
-    }),
+      false,
+      bounds,
+    ),
   );
   if (
     specs.some(

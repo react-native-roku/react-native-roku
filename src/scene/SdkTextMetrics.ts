@@ -1,4 +1,5 @@
 import type { LayoutStyle } from "../layout/flexLayout";
+import { warnOnce } from "../host/degrade";
 import { startupMark } from "./startupTrace";
 import { getFontMeasure } from "@roku-sdk/runtime/font";
 import {
@@ -8,11 +9,42 @@ import {
 } from "../layout/FontResources";
 import { RokuHostError, type SceneNodeRef } from "./sceneGraph.types";
 import type { SdkSceneGraph } from "./SdkSceneGraph";
+import type { PreparedTextMetrics } from "../layout/preparedTextMetrics";
 
 // Catalog screens measure many distinct titles per font. Keep the most
 // recently used widths so revisiting a row does not re-measure it.
 const cachedWidthsPerFont = 1024;
 const cacheableTextLength = 256;
+
+function fontNotReady(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  try {
+    const { message, stack } = error as { message?: unknown; stack?: unknown };
+    const reason = message === "TypeError" ? stack : message;
+    return reason === "Font is not yet loaded" || reason === "Invalid Font host object";
+  } catch {
+    return false;
+  }
+}
+
+function systemFont(style: LayoutStyle) {
+  const size = Number(style.fontSize ?? 14);
+  if (!(Number.isFinite(size) && size > 0))
+    throw new RokuHostError("C04_FONT_SIZE", "Font size must be positive and finite");
+  const weight = style.fontWeight === "bold" || Number(style.fontWeight) >= 600 ? "Bold" : "";
+  // Use SceneGraph's own named fonts, which cannot reference a retired Font
+  // object. Target the nearest size without growing the label's layout box.
+  const tier = size < 22 ? "Smallest" : size < 32 ? "Small" : size < 44 ? "Medium" : "Large";
+  return { asset: `font:${tier}${weight}SystemFont`, size };
+}
+
+function estimatedWidth(text: string, size: number): number {
+  let units = 0;
+  for (const glyph of text)
+    units += glyph === " " ? 0.35 : glyph.codePointAt(0)! >= 0x2e80 ? 1 : 0.62;
+  return size * units;
+}
+
 type FontWidths = WeakMap<SceneNodeRef, Map<string, number>>;
 
 // Some firmware leaves the SDK readiness promise pending after native
@@ -65,39 +97,80 @@ let fontTraced = false;
 /** Device metrics, measured by Roku from the exact packaged font used by Labels. */
 export class SdkTextMetrics extends FontResources {
   private readonly measurements: { widths: FontWidths };
+  private useSystem = false;
+  private interactive = false;
 
-  preparedFieldFont(style: LayoutStyle): SceneNodeRef | undefined {
-    return this.readyFont(style);
+  /** The first scene has rendered and native text no longer needs the startup allowance. */
+  markInteractive(): void {
+    this.interactive = true;
   }
 
-  /** Recognize the SDK error for a font Roku dropped, and mark fonts for replacement. */
-  recoverReadiness(error: unknown): boolean {
-    if (!error || typeof error !== "object") return false;
-    const { message, stack } = error as { message?: unknown; stack?: unknown };
-    if (
-      message !== "Font is not yet loaded" &&
-      !(message === "TypeError" && stack === "Font is not yet loaded")
-    )
-      return false;
-    // Native video can drop a measurable font without suspending the app.
+  protected override readinessTimeoutMs(): number {
+    const normal = super.readinessTimeoutMs();
+    return this.interactive ? Math.min(normal, this.interactiveTimeoutMs) : normal;
+  }
+
+  override prepare(style: LayoutStyle): void | Promise<void> {
+    if (!this.useSystem) return super.prepare(style);
+  }
+
+  override metrics(style: LayoutStyle): PreparedTextMetrics {
+    if (!this.useSystem) return super.metrics(style);
+    const { size } = systemFont(style);
+    return { lineHeight: size * 1.25, width: (text) => estimatedWidth(text, size) };
+  }
+
+  override fontAsset(style: LayoutStyle): string {
+    return this.useSystem ? systemFont(style).asset : super.fontAsset(style);
+  }
+
+  preparedFieldFont(style: LayoutStyle): SceneNodeRef | undefined {
+    return this.useSystem ? undefined : this.readyFont(style);
+  }
+
+  nativeLabelFont(style: LayoutStyle): string | undefined {
+    return this.useSystem ? systemFont(style).asset : undefined;
+  }
+
+  /** Retry a lost packaged face, then draw standard Labels without native Font handles. */
+  recoverReadiness(error: unknown, fallback = false): boolean {
+    const timedOut = error instanceof RokuHostError && error.code === "C04_FONT_TIMEOUT";
+    if ((!timedOut && !fontNotReady(error)) || this.useSystem) return false;
     this.invalidatePreparedFonts();
+    if (!fallback && !timedOut) return true;
+    this.useSystem = true;
+    warnOnce(
+      "native-font-unavailable",
+      "C04_FONT_NOT_READY",
+      "A packaged Roku font was unavailable. Text uses a native system font.",
+    );
     return true;
   }
 
+  usesSystemFont(): boolean {
+    return this.useSystem;
+  }
+
   readRetainedFontLineHeight(font: SceneNodeRef): number {
-    return this.retainedLineHeight(font);
+    return this.useSystem ? NaN : this.retainedLineHeight(font);
   }
 
   dispose(): void {
+    this.useSystem = false;
     this.measurements.widths = new WeakMap();
     super.dispose();
   }
 
-  constructor(scene: SdkSceneGraph, options: FontResourcesOptions) {
+  constructor(
+    scene: SdkSceneGraph,
+    options: FontResourcesOptions,
+    private readonly interactiveTimeoutMs = Infinity,
+  ) {
     const measurements = { widths: new WeakMap() as FontWidths };
     super(
       scene,
       {
+        isUnavailable: fontNotReady,
         async ready(font, signal) {
           const traced = !fontTraced;
           fontTraced = true;
