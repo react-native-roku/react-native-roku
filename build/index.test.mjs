@@ -10,7 +10,7 @@ import {
   runtimeInputs,
 } from "./index.mjs";
 test("public adapter manifest resolves every supported integration", () => {
-  assert.equal(Object.keys(adapterModules).length, 56);
+  assert.equal(Object.keys(adapterModules).length, 57);
   for (const name of [
     "expo-router/head",
     "expo-router/react-navigation",
@@ -18,6 +18,7 @@ test("public adapter manifest resolves every supported integration", () => {
     "react-native-keyevent",
     "react-native-gesture-handler/ReanimatedSwipeable",
     "react-native-gesture-handler/Swipeable",
+    "@react-native-clipboard/clipboard",
     "react-native-nitro-modules",
     "react-native-svg/css",
   ])
