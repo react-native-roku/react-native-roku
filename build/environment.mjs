@@ -49,8 +49,9 @@ export function acceptsVersion(range, version) {
     patch >= floor[2] && (operator === "~" || floor[0] > 0 || floor[1] > 0 || patch === floor[2])
   );
 }
-/** Compare the React actually resolved by the app with the renderer's reviewed peer range. */
-export function appReactWarning(root) {
+/** Compare the app's React with the reviewed peer range when the app supplies React. */
+export function appReactWarning(root, rendererReact = false) {
+  if (rendererReact) return null;
   let installed;
   try {
     installed = installedPackage(root, "react").version;
