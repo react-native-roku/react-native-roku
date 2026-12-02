@@ -741,7 +741,7 @@ export async function prepareRokuProject(
       'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
       'import { rokuSdkPipeline } from "react-native-roku/build/project";',
       "",
-      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(runtimeBuildOptions(config))}) } satisfies RokuConfig;`,
+      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(runtimeBuildOptions(config))}, ${JSON.stringify(compilation.name)}) } satisfies RokuConfig;`,
       "",
     ].join("\n"),
   );
@@ -1147,12 +1147,18 @@ function rokuMainSource(scene) {
 
 /** The Roku SDK pipeline a react-native-roku channel builds with: `rk build` and
  * `rk dev` emit the channel's JavaScript as a classic script (see `scriptScopePlugin`). */
-export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOptions()) {
+export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOptions(), profile) {
+  // The SDK also resolves dependencies from its own source graph, outside the
+  // frontend bundle. Give both stages the same compile-time environment.
+  const defines = {
+    ...(profile && rokuBuildProfile(profile).defines),
+    ...runtimeDefines(performance),
+  };
   // The SDK compiles every source file with Babel; unchanged files are answered from a
   // content-addressed cache (see sdkTransformCache.mjs) instead of being compiled again.
   const compilation = createSdkTransformCache();
   const plugins = () => [
-    { plugin: scriptScopePlugin(runtimeDefines(performance)), position: "first" },
+    { plugin: scriptScopePlugin(defines), position: "first" },
     { plugin: { ...compilation.plugin }, position: { before: "solid" } },
   ];
   const observe = (context) => compilation.observe(context.config);
