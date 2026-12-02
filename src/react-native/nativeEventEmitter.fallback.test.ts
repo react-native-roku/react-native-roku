@@ -34,6 +34,33 @@ it("keeps a replacement JavaScript listener when an old subscription is removed"
   }
 });
 
+it("keeps the native observer for a replacement after bulk retirement", () => {
+  const name = "native-replacement";
+  let nativeCount = 0;
+  const emitter = new NativeEventEmitter({
+    addListener() {
+      nativeCount++;
+    },
+    removeListeners(count) {
+      nativeCount -= count;
+    },
+  });
+  const listener = vi.fn();
+  const old = emitter.addListener(name, listener);
+  emitter.removeAllListeners(name);
+  expect(nativeCount).toBe(0);
+  const replacement = emitter.addListener(name, listener);
+  try {
+    old.remove();
+    expect(nativeCount).toBe(1);
+    if (nativeCount > 0) DeviceEventEmitter.emit(name, "native observation");
+    expect(listener).toHaveBeenCalledExactlyOnceWith("native observation");
+  } finally {
+    replacement.remove();
+  }
+  expect(nativeCount).toBe(0);
+});
+
 it.each(["single", "all"] as const)(
   "retires %s JavaScript subscriptions even when native cleanup fails",
   async (kind) => {

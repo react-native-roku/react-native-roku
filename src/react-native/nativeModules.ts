@@ -83,8 +83,9 @@ export class NativeEventEmitter {
       remove: () => {
         if (!active) return;
         active = false;
+        const before = DeviceEventEmitter.listenerCount(name);
         subscription.remove();
-        this.removeNativeListeners(1);
+        if (DeviceEventEmitter.listenerCount(name) < before) this.removeNativeListeners(1);
       },
     };
   }
