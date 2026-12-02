@@ -1530,7 +1530,13 @@
           "status": "partial"
         },
         "NativeModules": {
-          "members": ["RNPurchases", "RokuCapabilities", "TrackPlayerModule"],
+          "members": [
+            "AnalyticsReactNative",
+            "RNPurchases",
+            "RokuCapabilities",
+            "Sovran",
+            "TrackPlayerModule"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial"
