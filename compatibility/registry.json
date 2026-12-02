@@ -508,6 +508,10 @@
       "tests": ["src/interop/noRokuEquivalent.test.ts"],
       "scope": "open rejects with User did not share (or resolves dismissed with failOnCancel false); shareSingle and isPackageInstalled answer not shared and not installed; sheet components draw nothing."
     },
+    "react-native-sound-subset": {
+      "tests": ["src/media/reactNativeSound.test.ts"],
+      "scope": "Each Sound uses a Roku audio resource. Loading and playback completion come from decoder observations, and releasing the sound retires it."
+    },
     "react-native-pager-view-subset": {
       "tests": ["src/react-native/pagerView.test.ts"],
       "scope": "Draws the current page only; initialPage, setPage and setPageWithoutAnimation change it at once and report onPageSelected; no touch paging, scroll offsets or overdrag."
@@ -8077,6 +8081,33 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"]
+        }
+      }
+    },
+    "react-native-sound": {
+      "adapter": "react-native-roku/sound",
+      "source": "src/media/reactNativeSound.ts",
+      "version": "0.13.0",
+      "limitations": "The Roku decoder supports packaged WAV and compatible packaged or HTTP audio. Playback state and position come from observed decoder fields. System volume, pan, pitch and variable speed are unavailable.",
+      "contracts": ["react-native-sound-subset"],
+      "device": "pending",
+      "exports": {
+        "default": {
+          "members": [
+            "CACHES",
+            "DOCUMENT",
+            "LIBRARY",
+            "MAIN_BUNDLE",
+            "enable",
+            "enableInSilenceMode",
+            "setActive",
+            "setCategory",
+            "setMode",
+            "setSpeakerPhone"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         }
       }
     },

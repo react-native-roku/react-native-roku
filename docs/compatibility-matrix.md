@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 58
+- [Libraries](#libraries): 59
 
 ## React Native exports
 
@@ -1251,6 +1251,14 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Supported APIs (2): `ShareAsset`, `Social`
 - Partial APIs (1): `default`
 - Unsupported APIs (4): `Button`, `Overlay`, `ShareSheet`, `Sheet`. Using one throws an error that says what to use on Roku.
+
+### `react-native-sound` 0.13.0
+
+- Status: **works, with limits** (1 partial)
+- On a Roku: pending; host tests only.
+- The Roku decoder supports packaged WAV and compatible packaged or HTTP audio. Playback state and position come from observed decoder fields. System volume, pan, pitch and variable speed are unavailable.
+- Tests: [reactNativeSound.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/reactNativeSound.test.ts)
+- Partial APIs (1): `default`
 
 ### `react-native-svg` 15.15.5
 
