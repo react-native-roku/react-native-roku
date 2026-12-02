@@ -1,6 +1,5 @@
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { Image, ImageBackground, type ImageErrorEvent, type ImageProps } from "./image";
 import { imageProbeTimeoutMs } from "./imageProbe";
@@ -9,8 +8,6 @@ import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext"
 import { developmentWarnings } from "../host/degrade.fixture";
 import type { NativeGraphics } from "../graphics/surfaces";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
-
-const warnings = developmentWarnings();
 
 function fixture(graphics?: NativeGraphics) {
   const scene = new RecordingSceneGraph();
