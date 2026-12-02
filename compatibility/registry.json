@@ -489,7 +489,7 @@
       "scope": "Draws an empty view of the given size; never ready, so onReady, onChangeState and onError do not fire; getters answer 0, false and empty; getYoutubeMeta asks the oEmbed endpoint."
     },
     "shopify-react-native-skia-subset": {
-      "tests": ["src/interop/noRokuEquivalent.test.ts"],
+      "tests": ["src/interop/noRokuEquivalent.test.ts", "src/interop/skiaMatrix.test.ts"],
       "scope": "Canvas draws an empty view; drawing components draw nothing; loading hooks answer null; Skia factory answers with inert objects; geometry helpers are real."
     },
     "react-native-share-subset": {
@@ -12511,6 +12511,12 @@
           "openProps": false,
           "status": "unsupported"
         },
+        "Matrix4": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "MipmapMode": {
           "members": ["Linear", "Nearest", "None"],
           "props": [],
@@ -12528,6 +12534,12 @@
           "props": ["children"],
           "openProps": true,
           "status": "unsupported"
+        },
+        "multiply4": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
         },
         "neg": {
           "members": [],
@@ -12675,6 +12687,12 @@
           "status": "unsupported"
         },
         "saturate": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "scale": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -12837,6 +12855,12 @@
           "status": "supported"
         },
         "topRight": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "translate": {
           "members": [],
           "props": [],
           "openProps": false,

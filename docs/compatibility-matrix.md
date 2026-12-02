@@ -815,11 +815,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `@shopify/react-native-skia` 2.14.0
 
-- Status: **partly unavailable** (18 supported, 20 partial, 80 unsupported)
+- Status: **partly unavailable** (22 supported, 20 partial, 80 unsupported)
 - On a Roku: pending; host tests only.
 - Roku has no Skia canvas: nothing is drawn.
-- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts)
-- Supported APIs (18): `add`, `bottomLeft`, `bottomRight`, `center`, `clamp`, `dist`, `mix`, `neg`, `point`, `rect`, `rrect`, `saturate`, `size`, `sub`, `toDegrees`, `topLeft`, `topRight`, `vec`
+- Tests: [noRokuEquivalent.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/noRokuEquivalent.test.ts), [skiaMatrix.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/interop/skiaMatrix.test.ts)
+- Supported APIs (22): `Matrix4`, `add`, `bottomLeft`, `bottomRight`, `center`, `clamp`, `dist`, `mix`, `multiply4`, `neg`, `point`, `rect`, `rrect`, `saturate`, `scale`, `size`, `sub`, `toDegrees`, `topLeft`, `topRight`, `translate`, `vec`
 - Partial APIs (20): `BlendMode`, `BlurStyle`, `ClipOp`, `FillType`, `FilterMode`, `FontSlant`, `HAS_REANIMATED_3`, `HAS_REANIMATED_4`, `ImageFormat`, `MipmapMode`, `PaintStyle`, `PathOp`, `PointMode`, `REANIMATED_VERSION_MAJOR`, `StrokeCap`, `StrokeJoin`, `TextAlign`, `TextDirection`, `TileMode`, `VertexMode`
 - Unsupported APIs (80): `Atlas`, `BackdropBlur`, `BackdropFilter`, `Blend`, `BlendColor`, `Blur`, `BlurMask`, `Box`, `BoxShadow`, `Canvas`, `Circle`, `ColorMatrix`, `ColorShader`, `CornerPathEffect`, `DashPathEffect`, `DiffRect`, `DiscretePathEffect`, `DisplacementMap`, `Fill`, `FitBox`, `FractalNoise`, `Glyphs`, `Group`, `Image`, `ImageFilter`, `ImageSVG`, `ImageShader`, `Lerp`, `Line`, `Line2DPathEffect`, `LinearGradient`, `LinearToSRGBGamma`, `LumaColorFilter`, `Mask`, `Morphology`, `Offset`, `OpacityMatrix`, `Oval`, `Paint`, `Paragraph`, `Patch`, `Path`, `Path1DPathEffect`, `Path2DPathEffect`, `Picture`, `Points`, `RadialGradient`, `Rect`, `RoundedRect`, `RuntimeShader`, `SRGBToLinearGamma`, `Shader`, `ShaderLib`, `Shadow`, `Skia`, `Skottie`, `SumPathEffect`, `SweepGradient`, `Text`, `TextBlob`, and 20 more. Using one throws an error that says what to use on Roku.
 

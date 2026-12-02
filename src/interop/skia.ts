@@ -2,6 +2,8 @@ import { useMemo, type ReactNode } from "react";
 import { makeMutable, type MutableValue } from "../animation/sharedValue";
 import { noRokuEquivalent, blankView, type BlankViewProps } from "./noRokuEquivalent";
 
+export { Matrix4, multiply4, scale, translate } from "./skiaMatrix";
+
 /**
  * `@shopify/react-native-skia` on Roku. Skia draws with a native GPU canvas
  * that a Roku channel does not have. `Canvas` draws an empty view with its
