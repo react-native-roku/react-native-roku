@@ -3,6 +3,9 @@ import { dirname, extname, resolve, sep } from "node:path";
 import { RokuUserError } from "./errors.mjs";
 const extensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json"];
 export const rokuSourceVariants = Object.freeze([".roku", ".tv", ""]);
+const paperRippleLeaf =
+  /(?:^|\/)node_modules\/react-native-paper\/(?:src|lib\/(?:module|commonjs))\/components\/TouchableRipple\/TouchableRipple(?:\.[jt]sx?)?$/;
+const rokuNativeLeafVariants = Object.freeze([".roku", ".tv", ".native", ""]);
 const platformNames = ["roku", "tv", "native", "android", "ios", "default"];
 
 /** Validate and compile the opt-in once when creating a resolver. */
@@ -57,8 +60,13 @@ export function resolveSourceVariants(base, variants) {
 }
 /** Source variants apply to portable app/package source, never unqualified native leaves. */
 export function resolveRokuSource(base, order) {
-  const scope = order && (base.split(sep).includes("node_modules") ? "dependencies" : "app");
-  return resolveSourceVariants(base, order?.[scope] ?? rokuSourceVariants);
+  const scope = base.split(sep).includes("node_modules") ? "dependencies" : "app";
+  // Paper's plain TouchableRipple uses DOM press events; its native sibling
+  // already falls back to TouchableHighlight outside Android.
+  const defaults = paperRippleLeaf.test(base.split(sep).join("/"))
+    ? rokuNativeLeafVariants
+    : rokuSourceVariants;
+  return resolveSourceVariants(base, order?.[scope] ?? defaults);
 }
 export function resolveRokuRelative(importer, specifier, order) {
   return specifier.startsWith(".")

@@ -791,3 +791,28 @@ test("a missing fork or invalid Roku entry leaves the built-in video adapter ava
     }
   }
 });
+
+test("Paper selects its native ripple leaf without enabling native files for other modules", async (t) => {
+  const base = "src/components/TouchableRipple/TouchableRipple";
+  const files = pkg(
+    "react-native-paper",
+    { main: "./index.js", "react-native": "./index.js" },
+    {
+      "index.js": `export { default as ripple } from "./${base}"; export { default as unrelated } from "./other";`,
+      [base + ".js"]: 'export default "DOM ripple";',
+      [base + ".native.js"]: 'export default "native ripple";',
+      "other.js": 'export default "regular sibling";',
+      "other.native.js": 'export default "native sibling";',
+    },
+  );
+  const { exports } = await run(files, 'export * from "react-native-paper";');
+  assert.deepEqual({ ...exports }, { ripple: "native ripple", unrelated: "regular sibling" });
+  const root = fixture(files);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const entry = resolve(root, "node_modules/react-native-paper/index.js");
+  const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
+  assert.equal(
+    metro({ originModulePath: entry }, "./" + base, "roku").filePath,
+    resolve(dirname(entry), base + ".native.js"),
+  );
+});
