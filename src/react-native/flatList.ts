@@ -671,6 +671,26 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     },
     [host, axis],
   );
+  const scrollToAnchor = useCallback(
+    (desired: number, preserveAnchorWindow = false) => {
+      const generation = endGeneration.current + 1;
+      try {
+        scrollToOffset({ offset: desired, animated: false }, preserveAnchorWindow);
+        return live.current && host.active && generation === endGeneration.current;
+      } catch {
+        if (live.current && host.active && generation === endGeneration.current) {
+          setOffset(nativeOffset.current);
+          warnOnce(
+            "flat-list-anchor-scroll",
+            "C05_LIST_SCROLL_COMMAND",
+            "FlatList could not keep its visible anchor. It keeps the last observed position.",
+          );
+        }
+        return false;
+      }
+    },
+    [host, scrollToOffset],
+  );
   useLayoutEffect(() => {
     live.current = true;
     return () => {
@@ -827,8 +847,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     // The selected keyed anchor already uses the arriving layout. Preserve
     // that window until its new native content measurement can apply the
     // pending command against the grown extent.
-    scrollToOffset({ offset: desired, animated: false }, true);
-    pendingAnchor.current = desired;
+    if (scrollToAnchor(desired, true)) pendingAnchor.current = desired;
   }, [
     keys,
     props.data,
@@ -842,7 +861,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     props.maintainVisibleContentPosition,
     anchorMinimum,
     viewport,
-    scrollToOffset,
+    scrollToAnchor,
   ]);
   const observeEdges = useEdgeReached(
     props,
@@ -1008,7 +1027,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       contentExtent.current = horizontal ? width : height;
       observeEdges({ content: contentExtent.current });
       const desired = pendingAnchor.current;
-      if (desired != null) scrollToOffset({ offset: desired, animated: false });
+      if (desired != null) scrollToAnchor(desired);
       return props.onContentSizeChange?.(width, height);
     },
     children: createElement(
