@@ -370,3 +370,24 @@ it("changes screens and warns once for each unsupported native-stack option", as
   expect(warnings.count("RNR_NAVIGATION_OPTION")).toBe(3);
   expect(app.errors).toEqual([]);
 });
+
+it.each(["transparentModal", "containedTransparentModal"])(
+  "keeps covered controls out of remote focus under a native-stack %s",
+  async (presentation) => {
+    const app = await setup(
+      () => ({
+        Shelf: ({ navigation }) => button("open", { onPress: () => navigation.navigate("Detail") }),
+        Detail: () => button("detail"),
+      }),
+      { screenOptions: { presentation } },
+    );
+    const opener = app.node("open");
+    await app.press("open");
+    expect(app.focusable("detail")).toBe(true);
+    expect(app.focusable("open")).toBe(false);
+    expect(await app.back()).toBe(true);
+    expect(app.node("open")).toBe(opener);
+    expect(app.focusable("open")).toBe(true);
+    expect(warnings.count("RNR_NAVIGATION_OPTION")).toBe(1);
+  },
+);

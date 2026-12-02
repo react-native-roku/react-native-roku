@@ -11,7 +11,7 @@ export interface TransitionOptions {
 }
 
 /** Describe the concrete TV fallback once for each explicit option. */
-export function noteTransitionOptions(options: TransitionOptions): void {
+export function noteTransitionOptions(options: TransitionOptions, nativeStack = false): void {
   if (typeof __DEV__ === "undefined" || !__DEV__) return;
   for (const key of ["gestureEnabled", "fullScreenGestureEnabled"] as const)
     if (options[key] === true)
@@ -28,15 +28,19 @@ export function noteTransitionOptions(options: TransitionOptions): void {
     );
   if (
     options.presentation != null &&
-    !["card", "push", "transparentModal", "containedTransparentModal"].includes(
-      String(options.presentation),
-    )
+    options.presentation !== "card" &&
+    options.presentation !== "push" &&
+    (nativeStack || !isTransparentPresentation(options.presentation))
   )
     warnOnce(
       "stack-presentation",
       "RNR_NAVIGATION_OPTION",
       "The requested native presentation uses a full screen on Roku.",
     );
+}
+
+export function isTransparentPresentation(presentation: unknown): boolean {
+  return presentation === "transparentModal" || presentation === "containedTransparentModal";
 }
 
 type StackViewProps = {
@@ -50,10 +54,23 @@ export function reviewedNativeStackView(views: {
   default?: StackView;
 }) {
   const View = (views.NativeStackView ?? views.default)!;
-  if (typeof __DEV__ === "undefined" || !__DEV__) return View;
   return function RokuNativeStackView(props: StackViewProps) {
-    for (const descriptor of Object.values(props.descriptors))
-      noteTransitionOptions(descriptor.options);
-    return createElement(View, props);
+    let descriptors = props.descriptors;
+    for (const [key, descriptor] of Object.entries(props.descriptors)) {
+      noteTransitionOptions(descriptor.options, true);
+      // The portable view paints a transparent background without isolating remote
+      // focus. An opaque card keeps its covered controls mounted and ineligible.
+      if (isTransparentPresentation(descriptor.options.presentation)) {
+        if (descriptors === props.descriptors) descriptors = { ...descriptors };
+        descriptors[key] = {
+          ...descriptor,
+          options: { ...descriptor.options, presentation: "card" },
+        };
+      }
+    }
+    return createElement(
+      View,
+      descriptors === props.descriptors ? props : { ...props, descriptors },
+    );
   };
 }

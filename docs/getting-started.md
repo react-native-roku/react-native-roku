@@ -405,7 +405,8 @@ export default function App() {
 
 - The theme's default background is light; pass `theme={DarkTheme}` or your
   own, as above.
-- Deep links (`linking`) have no source on a Roku and are ignored.
+- A channel launch or running-channel input can supply a URL in `contentId`.
+  Configure the usual `NavigationContainer linking` prefixes and screen paths.
 
 [Compatibility](compatibility.md#react-navigation) lists what is and is not
 supported. The Roku build chooses React Navigation's `.native` Back, title and

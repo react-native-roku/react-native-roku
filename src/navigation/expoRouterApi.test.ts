@@ -342,6 +342,31 @@ it("a Protected screen is not reachable while its guard is false, and leaves whe
   expect(app.focusable("home")).toBe(true);
 });
 
+it.each(["transparentModal", "containedTransparentModal"])(
+  "paints the covered Expo scene but keeps remote focus inside its %s",
+  async (presentation) => {
+    const app = await open({
+      "./_layout.tsx": {
+        default: () => createElement(Stack, { screenOptions: { presentation } }),
+      },
+      "./index.tsx": { default: () => button("opener", { onPress: () => router.push("/detail") }) },
+      "./detail.tsx": { default: () => button("close") },
+    });
+    const opener = app.node("opener");
+    await app.press("opener");
+    expect(app.visible("opener")).toBe(true);
+    expect(app.focusable("opener")).toBe(false);
+    expect(app.focusable("close")).toBe(true);
+    await app.press("close");
+    const previous = app.focusRequests("opener");
+    expect(await app.back()).toBe(true);
+    expect(app.node("opener")).toBe(opener);
+    expect(app.focusable("opener")).toBe(true);
+    expect(app.focusRequests("opener")).toBeGreaterThan(previous);
+    expect(warnings.count("RNR_NAVIGATION_OPTION")).toBe(0);
+  },
+);
+
 it("degrades an Expo stack transition to an immediate push and warns once for each option", async () => {
   const app = await open({
     "./_layout.tsx": {

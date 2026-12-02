@@ -31,7 +31,7 @@ import {
   useStore,
   useTree,
 } from "./routerContext";
-import { noteTransitionOptions } from "./stackOptions";
+import { isTransparentPresentation, noteTransitionOptions } from "./stackOptions";
 import type { RouteNode } from "./routeTree";
 
 /** What Expo Router's `require.context` returns: route files by key. */
@@ -134,13 +134,13 @@ const RouteView = memo(function RouteView({ node }: { readonly node: RouteNode }
   return fallback ? createElement(RouteErrorBoundary, { fallback, children: element }) : element;
 });
 
-const TRANSPARENT = new Set(["transparentModal", "containedTransparentModal"]);
-
 interface ScreenHostProps {
   readonly route: NavRoute;
   /** Covered or in the background: kept mounted, hidden and out of remote focus. */
   readonly hidden: boolean;
   readonly overlay: boolean;
+  /** A route under a transparent screen stays painted while the top screen owns the remote. */
+  readonly covered?: boolean;
   /** Give focus back to what had it when the screen comes to the front again. */
   readonly restoreFocus: boolean | (() => boolean);
   readonly style?: NativeStyle;
@@ -148,19 +148,27 @@ interface ScreenHostProps {
 }
 /** One route of a navigator: a View that a native screen would be, with the route's
  * identity for the hooks below it. */
-function ScreenHost({ route, hidden, overlay, restoreFocus, style, header }: ScreenHostProps) {
+function ScreenHost({
+  route,
+  hidden,
+  overlay,
+  covered = hidden,
+  restoreFocus,
+  style,
+  header,
+}: ScreenHostProps) {
   const identity = useMemo(() => ({ key: route.key, node: route.node }), [route.key, route.node]);
   const lastFocused = useRef<NativeViewHandle | null>(null),
-    wasHidden = useRef(hidden);
+    wasCovered = useRef(covered);
   // A screen remembers the control that had focus. When Back uncovers it, that control
   // asks for focus again before the screen's own effects (useFocusEffect) run, so a
   // screen that wants focus elsewhere still gets it.
   useLayoutEffect(() => {
-    const revealed = wasHidden.current && !hidden;
-    wasHidden.current = hidden;
+    const revealed = wasCovered.current && !covered;
+    wasCovered.current = covered;
     if (revealed && (typeof restoreFocus === "function" ? restoreFocus() : restoreFocus))
       lastFocused.current?.requestTVFocus();
-  }, [hidden, restoreFocus]);
+  }, [covered, restoreFocus]);
   const overlayStyle = overlay
     ? { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }
     : null;
@@ -171,6 +179,7 @@ function ScreenHost({ route, hidden, overlay, restoreFocus, style, header }: Scr
       Screen,
       {
         activityState: hidden ? 0 : 2,
+        accessibilityViewIsModal: overlay && !covered,
         style: [{ flex: 1 }, overlayStyle, style] as never,
         onFocus: (event: { target: NativeViewHandle }) => {
           lastFocused.current = event.target;
@@ -292,7 +301,7 @@ function StackNavigator({ children, screenOptions }: StackProps) {
   const options = state.routes.map((route) => routeOptions(store, route, screenOptions, declared));
   const visible = state.routes.map((_, index) => {
     for (let above = index + 1; above < state.routes.length; above++)
-      if (!TRANSPARENT.has(String(options[above].presentation))) return false;
+      if (!isTransparentPresentation(options[above].presentation)) return false;
     return true;
   });
   const overlay = visible.filter(Boolean).length > 1;
@@ -315,6 +324,7 @@ function StackNavigator({ children, screenOptions }: StackProps) {
         key: route.key,
         route,
         hidden: !visible[index],
+        covered: index !== state.index,
         overlay,
         restoreFocus: true,
         style: own.contentStyle as NativeStyle | undefined,

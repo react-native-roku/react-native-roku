@@ -40,9 +40,10 @@ each decided and either degraded or documented as kept.
 
 **Goal.** `expo-router` `Stack`, `Tabs` and `Slot` and React Navigation stacks
 work as they do on Android and iOS, including the covered screens retained
-automatically: a screen under another one keeps its state, and its focus
-returns when the top one closes. Today `Stack`, `Tabs` and the rest throw
-`C09_ROUTER_SURFACE` and the application uses the canonical persistent shell.
+automatically. A screen under another one keeps its state, and its focus
+returns when the top one closes. Expo's file-based entry supplies the route
+tree for `Stack`, `Tabs` and `Slot`. The `C09_ROUTER_SURFACE` guard applies
+to a manually constructed history store that has no route tree.
 
 **Done when.** An unmodified expo-router app with a `Stack`, a `Tabs` layout and
 a `Slot`, and a React Navigation native-stack app, build and pass the same

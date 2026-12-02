@@ -385,10 +385,10 @@ TV behavior that Roku does not have.
   `nextFocusUp/Down/Left/Right` and `touchSoundDisabled` (ignored). The title is
   shown as given, and a white ring marks the focused button.
 - `useAnimatedValue(initial, config?)` returns one `Animated.Value` per component.
-- `Linking` cannot leave the channel. `openURL` rejects, `openSettings`
-  resolves and opens nothing, `canOpenURL` resolves `false`, `getInitialURL`
-  resolves `null`, and the `url` subscription never fires (another event type
-  gives a subscription that never fires, with one warning).
+- `Linking.getInitialURL()` resolves to the URL supplied at channel launch, or
+  `null` after an ordinary launch. A URL sent to the running channel emits a
+  `url` event. `openURL` rejects, `openSettings` resolves without opening a
+  settings screen, and `canOpenURL` resolves `false`.
 - `Alert.alert(title, message?, buttons?, options?)` shows a focusable dialog
   through `Modal`. `mountApplication` renders its host beside the app, so roots
   created some other way show no alerts. Alerts show one at a time in order. With no buttons it shows OK. The first non-cancel
@@ -1733,14 +1733,13 @@ What does not, or differs:
   stack's cards) listen to it, so a card shows as soon as the card above starts
   closing. `Animated` interpolations and arithmetic nodes take `addListener`, as
   in React Native.
-- Transparent presentations (`transparentModal`, `containedTransparentModal`,
-  `formSheet`) still hide the screen below, so the new screen draws over the
-  app's background (React Navigation's own stack view does this; Expo Router's
-  `Stack` keeps the screen below shown for the first two). For an overlay, use React Native's `Modal`, which keeps
-  the screen below visible and out of remote focus.
-- No `linking` deep links: a channel is launched with routes by the host, so
-  `Linking.getInitialURL()` is `null` and `url` events never fire. The browser
-  document title and history are not used.
+- Native-stack uses a full-screen card for `transparentModal` and
+  `containedTransparentModal` and warns once in development. The card keeps
+  remote focus inside the new route. Expo Router's `Stack` and React Native's
+  `Modal` can paint the background while the overlay owns focus.
+- React Navigation reads cold and warm links through `Linking`. Configure the
+  app's ordinary `linking` prefixes and screen paths. The host accepts a URL
+  from the channel's launch parameters or from an input to the running channel.
 - Focus follows the screens through [focus recovery](#focus-recovery): the
   new screen's top-left control gets it, and the opener gets it back. Use
   `hasTVPreferredFocus` or `requestTVFocus()` in `useFocusEffect` to choose
