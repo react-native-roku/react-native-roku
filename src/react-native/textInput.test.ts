@@ -19,23 +19,28 @@ it("updates an imperative read-only clock label and masks secure values", async 
       }),
     },
   });
-  root.render(
-    createElement(TextInput, {
-      ref,
-      editable: false,
-      defaultValue: "0:00",
-      style: { width: 100, height: 30 },
-    }),
-  );
-  await root.whenCommitted();
-  ref.current!.setNativeProps({ text: "1:20" });
-  await root.whenCommitted();
-  expect([...scene.nodes.values()].some((node) => node.fields.text === "1:20")).toBe(true);
-  root.render(createElement(TextInput, { ref, secureTextEntry: true, value: "secret" }));
-  await root.whenCommitted();
-  expect([...scene.nodes.values()].some((node) => node.fields.text === "••••••")).toBe(true);
-  expect(() => ref.current!.focus()).toThrow("native keyboard port");
-  root.unmount();
+  try {
+    root.render(
+      createElement(TextInput, {
+        ref,
+        editable: false,
+        defaultValue: "0:00",
+        style: { width: 100, height: 30 },
+      }),
+    );
+    await root.whenCommitted();
+    ref.current!.setNativeProps({ text: "1:20" });
+    await root.whenCommitted();
+    expect([...scene.nodes.values()].some((node) => node.fields.text === "1:20")).toBe(true);
+    root.render(createElement(TextInput, { ref, secureTextEntry: true, value: "secret" }));
+    await root.whenCommitted();
+    expect([...scene.nodes.values()].some((node) => node.fields.text === "••••••")).toBe(true);
+    ref.current!.focus();
+    expect(ref.current!.isFocused()).toBe(false);
+    expect([...scene.nodes.values()].some((node) => node.fields.text === "••••••")).toBe(true);
+  } finally {
+    root.unmount();
+  }
   expect(scene.nodes.size).toBe(1);
 });
 
