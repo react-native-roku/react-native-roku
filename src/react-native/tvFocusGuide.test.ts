@@ -1,5 +1,6 @@
 import { createElement, createRef, type ReactNode } from "react";
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Pressable, View } from "./primitives";
@@ -7,6 +8,7 @@ import { TVFocusGuideView, type TVFocusGuideViewHandle } from "./tvFocusGuide";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
+const warnings = developmentWarnings();
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
 const tile = (id: string, x: number, y: number, extra: Record<string, unknown> = {}) =>
   createElement(Pressable, {
@@ -111,14 +113,23 @@ it("takes destinations as the numbers findNodeHandle gives, as react-native-tvos
   }
 });
 
-it("returns focus to the child that last had it with autoFocus", async () => {
+it("returns focus to the child that last had it with autoFocus after a rejecting capture observer", async () => {
   const f = fixture();
+  const focused: string[] = [];
   try {
     await f.render([
       tile("header", 20, 20),
       createElement(
         TVFocusGuideView,
-        { key: "row", autoFocus: true, style: box(0, 100, 640, 60) },
+        {
+          key: "row",
+          autoFocus: true,
+          style: box(0, 100, 640, 60),
+          onFocusCapture: async (event) => {
+            focused.push(event.target.nativeID);
+            throw new Error("focus guide observer unavailable");
+          },
+        },
         tile("first", 20, 10),
         tile("second", 100, 10),
         tile("third", 180, 10),
@@ -130,6 +141,8 @@ it("returns focus to the child that last had it with autoFocus", async () => {
     await f.focus("third");
     await f.focus("header");
     expect(f.press("down").requested).toEqual(["third"]);
+    expect(focused).toEqual(["third"]);
+    expect(warnings.count("C07_FOCUS_CALLBACK")).toBe(1);
   } finally {
     f.close();
   }
