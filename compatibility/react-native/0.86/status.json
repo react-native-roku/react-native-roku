@@ -7197,11 +7197,10 @@
         },
         "runAfterInteractions": {
           "status": "partial",
-          "tests": [],
+          "tests": ["src/react-native/interactionManager.test.ts"],
           "limitations": [
-            "Declared by the adapter's types and listed in compatibility/registry.json. Its behavior has not been reviewed on its own; the export's limitations apply."
-          ],
-          "seed": "registry"
+            "Runs queued JavaScript tasks after interaction leases finish. Async tasks hold their place in the queue until settlement and failures remain observable."
+          ]
         },
         "setDeadline": {
           "status": "supported",
