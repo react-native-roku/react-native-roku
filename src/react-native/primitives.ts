@@ -700,6 +700,20 @@ function registerPressTarget(
     },
   });
   const placedId = () => (nativeTag == null ? id : (host.placementId?.(nativeTag) ?? id));
+  const notify = (handler: ((event: PressableEvent) => void) | undefined) => {
+    if (!handler) return;
+    const warn = () =>
+      warnOnce(
+        "press-handler",
+        "C07_PRESS_CALLBACK",
+        "A press callback failed. Roku still completes the remote gesture.",
+      );
+    try {
+      void Promise.resolve(handler(event())).catch(warn);
+    } catch {
+      warn();
+    }
+  };
   return input.register(id, {
     tag: nativeTag ?? undefined,
     enabled: () => {
@@ -721,11 +735,11 @@ function registerPressTarget(
     },
     pressed(pressed) {
       setState?.((value) => (value.pressed === pressed ? value : { ...value, pressed }));
-      (pressed ? latest.props.onPressIn : latest.props.onPressOut)?.(event());
+      notify(pressed ? latest.props.onPressIn : latest.props.onPressOut);
     },
-    activate: () => latest.props.onPress?.(event()),
+    activate: () => notify(latest.props.onPress),
     get longPress() {
-      return latest.props.onLongPress ? () => latest.props.onLongPress?.(event()) : undefined;
+      return latest.props.onLongPress ? () => notify(latest.props.onLongPress) : undefined;
     },
     get longPressDelay() {
       return latest.props.delayLongPress;

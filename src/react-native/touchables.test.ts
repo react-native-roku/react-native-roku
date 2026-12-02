@@ -1,11 +1,12 @@
 import { createElement as h, createRef, StrictMode, type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import type { NativeViewHandle } from "./nativeViewHandle";
-import { Text, View } from "./primitives";
+import { Pressable, Text, View } from "./primitives";
 import { rokuColor } from "./styleSheet";
 import { TouchableHighlight, TouchableOpacity, TouchableWithoutFeedback } from "./touchables";
 
@@ -55,6 +56,51 @@ function fixture(strictMode = false) {
     },
   };
 }
+
+const warnings = developmentWarnings();
+
+it("keeps short and held Select gestures consistent through press callback failures", async () => {
+  const f = fixture();
+  const events: string[] = [];
+  try {
+    await f.render(
+      h(
+        Pressable,
+        {
+          nativeID: "action",
+          delayLongPress: 10,
+          onPressIn: () => {
+            events.push("in");
+            throw new Error("press in threw");
+          },
+          onPressOut: async () => {
+            events.push("out");
+            throw new Error("press out rejected");
+          },
+          onPress: () => events.push("press"),
+          onLongPress: async () => {
+            events.push("long");
+            throw new Error("long press rejected");
+          },
+        },
+        h(Text, null, "Action"),
+      ),
+    );
+    await f.focus("action");
+    vi.useFakeTimers();
+    f.select();
+    expect(events).toEqual(["in", "out", "press"]);
+    f.input.dispatch({ key: "select", phase: "down" });
+    await vi.advanceTimersByTimeAsync(10);
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(events).toEqual(["in", "out", "press", "in", "long", "out"]);
+    await Promise.resolve();
+    expect(warnings.count("C07_PRESS_CALLBACK")).toBe(1);
+  } finally {
+    vi.useRealTimers();
+    f.dispose();
+  }
+});
 
 it.each([false, true])(
   "dims TouchableOpacity while focused and activates it on Select with StrictMode %s",
