@@ -1,5 +1,6 @@
 import { NativeInput } from "./NativeInput";
 import { createElement, createRef } from "react";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { expect, it } from "vitest";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
@@ -42,6 +43,63 @@ it("updates an imperative read-only clock label and masks secure values", async 
     root.unmount();
   }
   expect(scene.nodes.size).toBe(1);
+});
+
+const warnings = developmentWarnings();
+
+it("retains the native editor and accepted text through notification callback faults", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeTextInputHandle>();
+  const calls: string[] = [];
+  let finish!: (value: string | null) => void;
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: (v: string) => v.length * 8 }) },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "fixture",
+      randomBytes: (size) => new Uint8Array(size),
+      textEntry: {
+        open() {
+          return { result: new Promise((resolve) => (finish = resolve)), close() {} };
+        },
+      },
+    },
+  });
+  try {
+    root.render(
+      createElement(TextInput, {
+        ref,
+        onFocus: () => {
+          calls.push("focus");
+          throw new Error("focus callback threw");
+        },
+        onChangeText: () => {
+          calls.push("text");
+          throw new Error("change text callback threw");
+        },
+        onChange: ({ nativeEvent }) => calls.push("change " + nativeEvent.text),
+        onSubmitEditing: async ({ nativeEvent }) => {
+          calls.push("submit " + nativeEvent.text);
+          throw new Error("submit callback rejected");
+        },
+        onEndEditing: () => calls.push("end"),
+        onBlur: () => calls.push("blur"),
+      }),
+    );
+    await root.whenCommitted();
+    ref.current!.focus();
+    expect(ref.current!.isFocused()).toBe(true);
+    finish("accepted");
+    await Promise.resolve();
+    await root.whenCommitted();
+    expect(calls).toEqual(["focus", "text", "change accepted", "submit accepted", "end", "blur"]);
+    expect(ref.current!.isFocused()).toBe(false);
+    expect([...scene.nodes.values()].some((node) => node.fields.text === "accepted")).toBe(true);
+    expect(warnings.count("C07_TEXT_INPUT_CALLBACK")).toBe(1);
+  } finally {
+    root.unmount();
+  }
 });
 
 it("uses the admitted keyboard and fences canceled or unmounted results", async () => {
