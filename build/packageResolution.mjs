@@ -134,9 +134,15 @@ export function findPackage(name, directory) {
   }
 }
 
-/** Expo's published manifests expose the installed versions without loading mobile code. */
-export function installedExpoManifest(specifier, fromDirectory) {
-  if (specifier !== "expo/package.json" && specifier !== "expo-router/package.json") return;
+const versionManifests = new Set([
+  "expo/package.json",
+  "expo-router/package.json",
+  "@shopify/react-native-skia/package.json",
+]);
+
+/** These published manifests expose installed versions without loading mobile code. */
+export function installedVersionManifest(specifier, fromDirectory) {
+  if (!versionManifests.has(specifier)) return;
   try {
     const file = createRequire(resolve(fromDirectory, "package.json")).resolve(specifier);
     if (basename(file) === "package.json") return file;

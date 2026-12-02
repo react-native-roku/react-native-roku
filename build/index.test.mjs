@@ -104,7 +104,7 @@ test("package.json of Reanimated and Worklets resolves to the reviewed version, 
   assert.equal(resolveAdapter("react-native-reanimated/plugin"), null);
 });
 
-test("both bundlers read the consumer's Expo package metadata alongside the runtime adapters", async (t) => {
+test("both bundlers read installed versions alongside their runtime adapters", async (t) => {
   const { build } = await import("esbuild");
   const { rokuPlugin } = await import("./esbuild.mjs");
   const { withRoku } = await import("./metro.cjs");
@@ -117,11 +117,13 @@ test("both bundlers read the consumer's Expo package metadata alongside the runt
     entry,
     'import { version as expo } from "expo/package.json";\n' +
       'import { version as router } from "expo-router/package.json";\n' +
-      "export { expo, router };\n",
+      'import { version as skia } from "@shopify/react-native-skia/package.json";\n' +
+      "export { expo, router, skia };\n",
   );
   for (const [name, version] of [
     ["expo", "56.0.14"],
     ["expo-router", "56.2.5"],
+    ["@shopify/react-native-skia", "2.6.2"],
   ]) {
     const directory = resolve(root, "node_modules", name);
     mkdirSync(directory, { recursive: true });
@@ -141,11 +143,12 @@ test("both bundlers read the consumer's Expo package metadata alongside the runt
   );
   assert.equal(result.expo, "56.0.14");
   assert.equal(result.router, "56.2.5");
+  assert.equal(result.skia, "2.6.2");
 
   const config = withRoku({ projectRoot: root });
   const resolveFor = (name) =>
     config.resolver.resolveRequest({ originModulePath: entry }, name, "roku");
-  for (const name of ["expo", "expo-router"]) {
+  for (const name of ["expo", "expo-router", "@shopify/react-native-skia"]) {
     const specifier = name + "/package.json";
     assert.equal(
       resolveFor(specifier).filePath,
@@ -154,6 +157,10 @@ test("both bundlers read the consumer's Expo package metadata alongside the runt
     assert.equal(resolveFor(name).filePath, resolveAdapter(name));
   }
   assert.throws(() => resolveFor("expo-router/internal"), /part of expo-router/);
+  assert.throws(
+    () => resolveFor("@shopify/react-native-skia/src/index"),
+    /part of @shopify\/react-native-skia/,
+  );
   const hidden = resolve(root, "deep");
   mkdirSync(resolve(hidden, "node_modules/expo"), { recursive: true });
   writeFileSync(
