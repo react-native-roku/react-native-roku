@@ -4,7 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Program } from "brighterscript";
-import { nativeComponents, packageRoot } from "./index.mjs";
+import { packageRoot } from "./index.mjs";
+import { generatedChannel } from "./testing/generatedChannel.mjs";
 import {
   readRokuConfig,
   rokuConfigWarnings,
@@ -386,29 +387,6 @@ test("both build paths write the same manifest entries, including the configured
 });
 
 /** The generated entry, scene and every native component, validated as one channel. */
-function generatedChannel(t) {
-  const root = temporaryRoot(t, "roku-exit-");
-  const result = generateSdkEntry({ directory: root, name: "Consumer" });
-  const files = new Map([
-    ["source/Main.brs", result.mainSource],
-    [
-      "components/ConsumerScene.xml",
-      readFileSync(resolve(root, "native/ConsumerScene.xml"), "utf8"),
-    ],
-    [
-      "components/ConsumerScene.brs",
-      readFileSync(resolve(root, "native/ConsumerScene.brs"), "utf8"),
-    ],
-  ]);
-  for (const name of Object.values(nativeComponents))
-    for (const extension of ["xml", "brs"])
-      files.set(
-        `components/${name}.${extension}`,
-        readFileSync(resolve(packageRoot, "native/components", `${name}.${extension}`), "utf8"),
-      );
-  return files;
-}
-
 test("the generated BrightScript channel has no diagnostics, including the exit handshake", (t) => {
   const program = new Program({
     rootDir: packageRoot,

@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { generatedChannel } from "./testing/generatedChannel.mjs";
+import { renderThreadViolations } from "./testing/renderThread.mjs";
+
+test("the generated runtime reserves blocking and Main/Task-only calls for Main and Task", (t) => {
+  const files = generatedChannel(t, { focusEngine: true });
+  assert.deepEqual(renderThreadViolations(files), []);
+});
+
+test("rejects forbidden operations inserted in generated SceneGraph init", (t) => {
+  const files = generatedChannel(t);
+  const path = "components/ConsumerScene.brs";
+  files.set(
+    path,
+    files.get(path).replace(
+      "sub init()",
+      `sub init()
+    fs = cReAtEoBjEcT("roFileSystem")
+    request = CreateObject("roUrlTransfer")
+    socket = CreateObject("roStreamSocket")
+    port = CreateObject("roMessagePort")
+    message = wait(0, port)
+    registry = CreateObject("roRegistrySection", "test")
+    alias = registry
+    alias.Write("k", "v")
+    CreateObject("roRegistrySection", "test").Flush()
+    unrelated = {}
+    unrelated.Delete("k")
+    ' CreateObject("roFileSystem") is mentioned in this comment.
+    print "CreateObject(""roFileSystem"") is inside a string."
+`,
+    ),
+  );
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component, path, line, use }) => {
+      assert.equal(component, "consumerscene");
+      assert.equal(path, "components/ConsumerScene.brs");
+      assert.ok(line > 1);
+      return use;
+    }),
+    [
+      'CreateObject("rofilesystem")',
+      'CreateObject("rourltransfer")',
+      'CreateObject("rostreamsocket")',
+      "wait()",
+      "registry write()",
+      "registry flush()",
+    ],
+  );
+});
+
+test("an inherited Task entry can own a helper until a render callback reaches it", () => {
+  const path = "components/Worker.brs";
+  const files = new Map([
+    [
+      "components/Worker.xml",
+      `<component name="Worker" extends="Task">
+         <script type="text/brightscript" uri="Worker.brs" />
+       </component>`,
+    ],
+    [
+      "components/MoreWork.xml",
+      `<component name="MoreWork" extends="Worker">
+         <interface><field id="changed" type="boolean" onChange="onChange" /></interface>
+         <script type="text/brightscript"><![CDATA[
+           sub onChange()
+           end sub
+         ]]></script>
+       </component>`,
+    ],
+    [
+      path,
+      `sub init()
+           m.top.functionName = "startWork"
+         end sub
+         sub startWork()
+           doWork()
+         end sub
+         sub doWork()
+           fs = CreateObject("roFileSystem")
+         end sub`,
+    ],
+  ]);
+  assert.deepEqual(renderThreadViolations(files), []);
+  const child = files.get("components/MoreWork.xml");
+  files.set(
+    "components/MoreWork.xml",
+    child.replace("sub onChange()", "sub onChange()\n doWork()"),
+  );
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component, path, use }) => [component, path, use]),
+    [["morework", path, 'CreateObject("rofilesystem")']],
+  );
+  const script = files.get(path);
+  files.set(path, script.replace("sub init()", "sub init()\n doWork()"));
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component }) => component),
+    ["worker", "morework"],
+  );
+});
+
+test("field observers and interface functions can execute on render", () => {
+  const files = new Map([
+    [
+      "components/Worker.xml",
+      `<component name="Worker" extends="Task">
+         <interface><function name="performWork" /></interface>
+         <script type="text/brightscript" uri="Worker.brs" />
+       </component>`,
+    ],
+    [
+      "components/Worker.brs",
+      `sub init()
+           m.top.functionName = "startWork"
+           m.top.observeFieldScopedEx("state", "onState")
+         end sub
+         sub startWork()
+           onState()
+           performWork()
+         end sub
+         sub onState()
+           fs = CreateObject("roFileSystem")
+         end sub
+         sub performWork()
+           port = CreateObject("roMessagePort")
+           message = wait(0, port)
+         end sub`,
+    ],
+  ]);
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ use }) => use),
+    ['CreateObject("rofilesystem")', "wait()"],
+  );
+});
