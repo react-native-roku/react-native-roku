@@ -7,7 +7,7 @@ import {
   type DependencyList,
   type RefObject,
 } from "react";
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { Platform as RokuPlatform } from "../react-native/environment";
 import { NativeEventEmitter } from "../react-native/nativeModules";
 import { ExpoBlurView } from "./expoBlurView";
@@ -183,6 +183,22 @@ export function createSnapshotFriendlyRef<T>(): RefObject<T | null> {
 const sameDependencies = (a: DependencyList, b: DependencyList) =>
   a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
 
+function runSharedObjectEffect(phase: "update" | "release", callback: () => void | Promise<void>) {
+  const report = () => {
+    const code = phase === "update" ? "C03_SHARED_OBJECT_UPDATE" : "C03_SHARED_OBJECT_RELEASE";
+    warnOnce(
+      code,
+      code,
+      `A shared object lifecycle ${phase} failed. The application can continue.`,
+    );
+  };
+  try {
+    void Promise.resolve(callback()).catch(report);
+  } catch {
+    report();
+  }
+}
+
 /** A shared object that is released when the component unmounts or `dependencies` change. */
 export function useReleasingSharedObject<T extends SharedObject>(
   factory: () => T,
@@ -192,7 +208,7 @@ export function useReleasingSharedObject<T extends SharedObject>(
   if (!current.current || !sameDependencies(current.current.dependencies, dependencies))
     current.current = { object: factory(), dependencies };
   const object = current.current.object;
-  useEffect(() => () => object.release(), [object]);
+  useEffect(() => () => runSharedObjectEffect("release", () => object.release()), [object]);
   return object;
 }
 
@@ -231,12 +247,14 @@ export function useReleasingSharedObjectWithLifecycle<T extends SharedObject>(
     const context = pending.current;
     if (!context) return;
     pending.current = null;
-    Promise.resolve(latest.current.update?.(object, context)).catch((error) =>
-      console.error(error),
-    );
+    runSharedObjectEffect("update", () => latest.current.update?.(object, context));
   });
   useEffect(
-    () => () => (latest.current.release ?? ((value: T) => value.release()))(object),
+    () => () =>
+      runSharedObjectEffect("release", () => {
+        const release = latest.current.release;
+        return release ? release(object) : object.release();
+      }),
     [object],
   );
   return object;

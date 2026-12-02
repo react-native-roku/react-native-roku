@@ -331,6 +331,48 @@ describe("expo-modules-core and expo on Roku", () => {
     expect(released).toEqual(["a", "b"]);
   });
 
+  it("keeps a shared object active when a lifecycle update throws or rejects", async () => {
+    const { root, core } = await load();
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const object = new core.SharedObject();
+    const update = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error("native update threw");
+      })
+      .mockRejectedValueOnce(new Error("native update rejected"));
+    const release = vi.fn().mockRejectedValue(new Error("native release rejected"));
+    function Screen({ version }: { version: number }) {
+      core.useReleasingSharedObjectWithLifecycle(
+        { factory: () => object, shouldRecreate: () => false, update, release },
+        [version],
+      );
+      return null;
+    }
+    try {
+      for (const version of [0, 1, 2, 3]) {
+        root.render(createElement(Screen, { version }));
+        await root.whenCommitted();
+      }
+      expect(update.mock.calls).toEqual([
+        [object, { previousDependencies: [0], dependencies: [1] }],
+        [object, { previousDependencies: [1], dependencies: [2] }],
+        [object, { previousDependencies: [2], dependencies: [3] }],
+      ]);
+      expect(warn.mock.calls.map(([code]) => code)).toEqual(["C03_SHARED_OBJECT_UPDATE"]);
+      expect(release).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
+    }
+    await Promise.resolve();
+    expect(release).toHaveBeenCalledExactlyOnceWith(object);
+    expect(warn.mock.calls.map(([code]) => code)).toEqual([
+      "C03_SHARED_OBJECT_UPDATE",
+      "C03_SHARED_OBJECT_RELEASE",
+    ]);
+  });
+
   it("registers a web module under its name, and reload does nothing", async () => {
     const { root, core } = await load();
     class Web extends core.NativeModule {
