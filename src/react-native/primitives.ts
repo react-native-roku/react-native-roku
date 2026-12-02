@@ -804,7 +804,7 @@ function createPressableInstance(
       let canceled = false;
       // The host holds the request until this control is placed, which commits
       // still preparing their bitmaps would delay.
-      host.requestFocus(identity.handle.nativeID, identity.handle, () => !canceled);
+      host.requestFocus(identity.handle.nativeID, identity.handle, () => !canceled, "preferred");
       return () => {
         canceled = true;
       };
