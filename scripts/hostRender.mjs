@@ -13,6 +13,7 @@ export async function buildRenderHarness(consumer, harnessFile, northStar) {
     "esbuild",
   );
   const classic = northStar?.config.deviceTiming && northStar.config.focusEngine !== true;
+  const delayedRasters = northStar?.config.deviceTiming?.rasterLatencyMs > 0;
   const candidateRequire = createRequire(resolve(consumer, "package.json"));
   mkdirSync(dirname(harnessFile), { recursive: true });
   await build({
@@ -21,11 +22,17 @@ export async function buildRenderHarness(consumer, harnessFile, northStar) {
           inject: [
             resolve(scriptDir, "hostJourney.mjs"),
             ...(classic ? [resolve(scriptDir, "recordingKeyHandler.mjs")] : []),
+            ...(delayedRasters ? [resolve(scriptDir, "recordingTextRaster.mjs")] : []),
           ],
           alias: {
             ...(classic && {
               "north-star-candidate-sdk-host": candidateRequire.resolve(
                 "react-native-roku/sdk-host",
+              ),
+            }),
+            ...(delayedRasters && {
+              "north-star-candidate-raster-cache": candidateRequire.resolve(
+                "react-native-roku/text-raster-cache",
               ),
             }),
             "north-star-packaged-fonts": resolve(consumer, ".roku/src/generated/fontAssets.ts"),

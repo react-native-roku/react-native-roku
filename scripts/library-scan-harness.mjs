@@ -146,7 +146,10 @@ try {
     scene,
     system: new NativeSystemState({ appState: "active" }),
     viewport: { width: 1280, height: 720 },
-    textRaster: fakeTextRaster,
+    textRaster:
+      typeof createTimedTextRaster === "undefined"
+        ? fakeTextRaster
+        : createTimedTextRaster(__NORTH_STAR_CONFIG__.deviceTiming.rasterLatencyMs),
     services: fakeServices,
     text: {
       prepare() {},
