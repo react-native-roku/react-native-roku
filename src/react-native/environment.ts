@@ -5,6 +5,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { purchasesModule } from "../services/purchasesModule";
 import { encryptedStorageModule, keychainModule } from "../services/libraryCredentials";
 import { reactNativeFsModule } from "../services/reactNativeFs";
+import { analyticsReactNative, sovranNative } from "../services/segmentNative";
 import { warnOnce } from "./devWarning";
 import { withNativeModuleStubs } from "./nativeModuleStubs";
 import type { NativeInput, TVEvent } from "./NativeInput";
@@ -88,9 +89,11 @@ export function nativeDeviceServices(): DeviceServices {
 }
 /** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
 export const NativeModules = withNativeModuleStubs({
+  AnalyticsReactNative: analyticsReactNative,
   RNEncryptedStorage: encryptedStorageModule,
   RNFSManager: reactNativeFsModule,
   RNKeychainManager: keychainModule,
+  Sovran: sovranNative,
   get RNPurchases() {
     return purchasesModule;
   },
