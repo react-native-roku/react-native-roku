@@ -102,6 +102,18 @@ Player's `.roku.*` files, `roku.config.json` overrides and `Platform.OS ===
 "roku"` branches counted by a grep), and the numbers do not regress from one
 release to the next without an explanation.
 
+Run `pnpm north-star:metric --player=../player --commit=PLAYER_SHA --runtime=RNR_SHA`
+for a release. The command reads the pinned app list, the host qualification
+rollup and the archived device journals. Repeat `--host=FILE` and
+`--device=FILE_OR_DIR` to supply additional receipts, and add `--json` to retain
+the evidence behind each count. Leave out `--runtime` to include historical
+runs across runtime revisions.
+
+The score shows host and TV builds, startups and passing journeys separately.
+Player's line count reads the committed tree, including every tracked
+Roku-suffixed file and Roku config outside vendor and dependency directories.
+Literal platform checks inside a Roku-suffixed file count once.
+
 ## 7. `Platform.select` falls back on Roku
 
 **Goal.** `Platform.select({ ios, android })` on Roku no longer returns
