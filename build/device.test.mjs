@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import {
   createRokuDeviceClient,
   parseMediaPlayer,
@@ -143,9 +144,8 @@ test("device transport authenticates installer screenshots, refuses redirects an
 });
 test("diagnostic connection readiness, bounded lines and split UTF-8 survive real TCP framing", async () => {
   let connection;
-  const server = createTcpServer((socket) => {
-    connection = socket;
-  });
+  const server = createTcpServer();
+  const accepted = once(server, "connection");
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const capture = captureRokuDiagnostics("127.0.0.1", {
     port: server.address().port,
@@ -154,6 +154,7 @@ test("diagnostic connection readiness, bounded lines and split UTF-8 survive rea
   });
   try {
     assert.equal(await capture.ready, true);
+    [connection] = await accepted;
     connection.write("RNR_" + "x".repeat(1000) + "\n");
     const bytes = Buffer.from('RNR_HOST_READY {"label":"café"}\n');
     const split = bytes.indexOf(Buffer.from("é")) + 1;

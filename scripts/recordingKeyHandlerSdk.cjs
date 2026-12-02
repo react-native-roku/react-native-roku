@@ -7,5 +7,7 @@ exports.createEffect = () => {};
 exports.onMount = () => {};
 exports.onCleanup = () => {};
 exports.useLifecycle = () => ({});
+exports.useLaunchConfig = () => ({ launchParams: () => ({}) });
+exports.useInput = () => ({ inputParams: () => null });
 exports.transactionManager = { startTransaction() {} };
 exports.tmTransaction = { setProperty() {}, insertNode() {} };
