@@ -2,6 +2,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
 import { animationClock, type AnimationClock } from "./clock";
 import { decayStep, springStep } from "./physics";
+import { warnOnce } from "../host/degrade";
 
 export type Animatable = number | string;
 export interface SpringAnimation {
@@ -124,6 +125,28 @@ export type Step = {
   settled?: boolean;
   velocity?: () => number;
 };
+
+const warnAnimationObserver = () =>
+  warnOnce(
+    "shared-animation-observer",
+    "C06_ANIMATION_CALLBACK",
+    "A shared-value callback failed. The animation and remaining notifications continue.",
+  );
+
+function notifyAnimation<Args extends unknown[]>(
+  callback: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
+  if (!callback) return;
+  try {
+    const result: unknown = callback(...args);
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnAnimationObserver);
+  } catch {
+    warnAnimationObserver();
+  }
+}
+
 function steps(animation: Animation, initial: Animatable, inherited?: number): Step[] {
   if (animation.kind === "spring") return [springStep(animation, initial, inherited)];
   if (animation.kind === "decay") return [decayStep(animation, initial)];
@@ -150,7 +173,7 @@ function steps(animation: Animation, initial: Animatable, inherited?: number): S
         target: initial,
         // Stopping during the wait still tells the animation that follows.
         finish: (finished, value) => {
-          if (!finished) inner[0]?.finish?.(false, value);
+          if (!finished) return inner[0]?.finish?.(false, value);
         },
       },
       ...inner,
@@ -191,7 +214,7 @@ export function makeMutable<T>(
     }
     for (const listener of [...identified.values()]) {
       if (version !== publication) return;
-      listener(value);
+      notifyAnimation(listener, value);
     }
   };
   const mutable: MutableValue<T> = {
@@ -229,7 +252,7 @@ export function makeMutable<T>(
         frame: unknown,
         canceled = false;
       if (!plan.length) {
-        repeat?.callback?.(true);
+        notifyAnimation(repeat?.callback, true);
         return;
       }
       const originalTarget = plan[plan.length - 1].target;
@@ -237,8 +260,8 @@ export function makeMutable<T>(
         if (canceled) return;
         canceled = true;
         if (frame != null) clock.cancel(frame);
-        plan[index]?.finish?.(false, current as Animatable);
-        repeat?.callback?.(false);
+        notifyAnimation(plan[index]?.finish, false, current as Animatable);
+        notifyAnimation(repeat?.callback, false);
       };
       cancelRun = stop;
       const tick = () => {
@@ -253,7 +276,7 @@ export function makeMutable<T>(
           ) {
             const step = plan[index++];
             publish(step.target as T);
-            step.finish?.(true, step.target);
+            notifyAnimation(step.finish, true, step.target);
             if (canceled) return;
             start = Number.isFinite(step.duration) ? start + step.duration : now;
             if (
@@ -290,7 +313,7 @@ export function makeMutable<T>(
             canceled = true;
             cancelRun = undefined;
             liveVelocity = undefined;
-            repeat?.callback?.(true);
+            notifyAnimation(repeat?.callback, true);
             return;
           }
           const step = plan[index],

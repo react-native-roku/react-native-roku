@@ -18,6 +18,9 @@ import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { AnimationClock } from "./clock";
+import { developmentWarnings } from "../host/degrade.fixture";
+
+const warnings = developmentWarnings();
 
 class Clock implements AnimationClock {
   time = 0;
@@ -123,6 +126,60 @@ describe("SceneGraph JS animation execution", () => {
     value.removeListener(1);
     value.value = 3;
     expect(observed).toHaveBeenCalledTimes(1);
+  });
+  it("delivers later shared-value notifications through throwing or rejecting listeners", async () => {
+    const value = makeMutable(0);
+    const failure = new Error("shared value listener failed");
+    const observed = vi.fn();
+    value.addListener(1, () => {
+      if (value.value === 1) throw failure;
+    });
+    value.addListener(2, (next) => {
+      if (next === 2) return Promise.reject(failure);
+    });
+    value.addListener(3, observed);
+    value.value = 1;
+    value.value = 2;
+    value.value = 3;
+    await Promise.resolve();
+    expect(observed.mock.calls).toEqual([[1], [2], [3]]);
+    expect(warnings.count("C06_ANIMATION_CALLBACK")).toBe(1);
+  });
+  it("finishes later Reanimated steps and reports cancellation after callback faults", async () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    const failure = new Error("animation completion failed");
+    const finished = vi.fn();
+    value.value = withSequence(
+      withTiming(1, { duration: 10 }, () => {
+        throw failure;
+      }),
+      withTiming(2, { duration: 10 }, () => Promise.reject(failure)),
+      withTiming(3, { duration: 10 }, finished),
+    );
+    for (const time of [10, 20, 30]) clock.advance(time);
+    expect(value.value).toBe(3);
+    expect(finished).toHaveBeenCalledExactlyOnceWith(true, 3);
+    expect(clock.callbacks.size).toBe(0);
+
+    const repeatFinished = vi.fn();
+    value.value = withRepeat(
+      withTiming(4, { duration: 10 }, () => {
+        throw failure;
+      }),
+      2,
+      false,
+      repeatFinished,
+    );
+    value.cancel();
+    const delayed = vi.fn().mockRejectedValue(failure);
+    value.value = withDelay(20, withTiming(5, { duration: 10 }, delayed));
+    value.cancel();
+    await Promise.resolve();
+    expect(repeatFinished).toHaveBeenCalledExactlyOnceWith(false);
+    expect(delayed).toHaveBeenCalledExactlyOnceWith(false, 3);
+    expect(clock.callbacks.size).toBe(0);
+    expect(warnings.count("C06_ANIMATION_CALLBACK")).toBe(1);
   });
   it("handles delays, sequences, finite and infinite reversed repetition without accumulating frames", () => {
     const clock = new Clock(),
