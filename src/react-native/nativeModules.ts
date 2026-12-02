@@ -1,5 +1,5 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { vectorIconModule } from "../services/fontImages";
+import { vectorIconModule } from "../services/vectorIconModule";
 import {
   viewForNativeTag,
   parentOfNativeTag,

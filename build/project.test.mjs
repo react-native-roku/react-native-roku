@@ -67,6 +67,21 @@ test("SDK-loaded dependencies receive the channel build profile without a proces
     );
   }
 });
+test("the SDK host leaves React and its CommonJS wrappers in the application bundle", async () => {
+  const { build } = await import("esbuild");
+  const result = await build({
+    absWorkingDir: packageRoot,
+    entryPoints: ["src/scene/createRokuHost.ts"],
+    external: ["@roku-sdk/*"],
+    bundle: true,
+    metafile: true,
+    write: false,
+  });
+  const reactModules = Object.keys(result.metafile.inputs).filter((input) =>
+    /(?:^|\/)node_modules\/(?:react|react-reconciler)\//.test(input),
+  );
+  assert.deepEqual(reactModules, []);
+});
 test("channel policy compiles selected fallback codes into its production SDK program", async (t) => {
   const root = temporaryRoot(t, "roku-fallback-policy-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");

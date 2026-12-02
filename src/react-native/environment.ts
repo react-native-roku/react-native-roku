@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { purchasesModule } from "../services/purchasesModule";
 import { amplitudeConnectivity, amplitudeNative } from "../services/amplitudeNative";
-import { vectorIconModule } from "../services/fontImages";
+import { vectorIconModule } from "../services/vectorIconModule";
 import { encryptedStorageModule, keychainModule } from "../services/libraryCredentials";
 import { reactNativeFsModule } from "../services/reactNativeFs";
 import { analyticsReactNative, sovranNative } from "../services/segmentNative";

@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { bindNativeEnvironment } from "../react-native/environment";
 import { TurboModuleRegistry } from "../react-native/nativeModules";
-import { createFontImages, vectorIconModule } from "./fontImages";
+import { createFontImages } from "./fontImages";
+import { vectorIconModule } from "./vectorIconModule";
 
 it("exposes the published RNVectorIcons probe and gives it cached square native images", async () => {
   const prepare = vi.fn(async () => {});
