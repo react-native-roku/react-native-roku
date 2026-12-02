@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## [0.86.0-rc.3] - 2026-12-02
+
+- Recover text, decorative raster and mask failures with a bounded retry and a
+  visible fallback. Bound native image decoding for fitted artwork and prefetch.
+- Support stock Expo Router Stack, Tabs and Slot and React Navigation native
+  stack with retained focus, route state and deep links. Standard scroll props
+  guide directional focus across visible and virtualized lists.
+- Install `structuredClone` before app startup, report unavailable WatermelonDB
+  SQLite through its callbacks, and run test ChannelStore reads off the render
+  thread.
+- Resolve canonical Video imports and provide adapters for stock media, file,
+  credential and graphics libraries. Isolate library scan installs and add the
+  north-star evidence and Player source metrics.
+
 ### Changed
 
 - A commit that shows or hides a screen that also changed (a card's focus ring as
