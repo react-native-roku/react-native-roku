@@ -66,8 +66,10 @@ function scanScript(path, ast, lineOffset = 0) {
       name: name.text.toLowerCase(),
       path,
       lineOffset,
+      parameters: func.parameters.map((parameter) => parameter.name.text.toLowerCase()),
       calls: [],
       assignments: [],
+      returns: [],
       taskEntries: [],
       observers: [],
       issues: [],
@@ -92,6 +94,9 @@ function scanScript(path, ast, lineOffset = 0) {
           const receiver = reference(node.obj);
           if (receiver) assignment(receiver + "." + node.name.text.toLowerCase(), node.value);
         },
+        ReturnStatement(node) {
+          if (node.value) methods.returns.push(node.value);
+        },
         CallExpression(node) {
           const { callee, args } = node;
           if (isVariableExpression(callee)) {
@@ -105,8 +110,7 @@ function scanScript(path, ast, lineOffset = 0) {
             }
           } else if (isDottedGetExpression(callee)) {
             const name = callee.name.text.toLowerCase();
-            const receiver = reference(callee.obj);
-            methods.calls.push({ name, node, receiver, receiverType: constructorType(callee.obj) });
+            methods.calls.push({ name, node, receiver: callee.obj });
             if (observers.has(name)) {
               const callback = stringLiteral(args[1]);
               if (callback) methods.observers.push(callback);
@@ -135,27 +139,47 @@ function reachable(entries, methods) {
   return visited;
 }
 
-function collectAliases(methods, types) {
+function collectAliases(methods, renderMethods, types) {
   const component = new Set();
+  const returns = new Set();
   const locals = new Map(methods.map((method) => [method, new Set()]));
+  const hasType = (method, value) => {
+    if (!value) return false;
+    const source = reference(value);
+    return (
+      types.has(constructorType(value)) ||
+      component.has(source) ||
+      locals.get(method).has(source) ||
+      (isCallExpression(value) && returns.has(reference(value.callee)))
+    );
+  };
   let changed = true;
+  const add = (aliases, target) => {
+    if (aliases.has(target)) return;
+    aliases.add(target);
+    changed = true;
+  };
   while (changed) {
     changed = false;
     for (const method of methods) {
       const local = locals.get(method);
       for (const { target, value } of method.assignments) {
         const aliases = target.startsWith("m.") ? component : local;
-        const source = reference(value);
-        if (aliases.has(target)) continue;
-        if (!types.has(constructorType(value)) && !component.has(source) && !local.has(source))
-          continue;
-        aliases.add(target);
-        changed = true;
+        if (!aliases.has(target) && hasType(method, value)) add(aliases, target);
+      }
+      // Values passed only by a Task entry cannot type a helper's render call.
+      if (!renderMethods.has(method.name)) continue;
+      if (method.returns.some((value) => hasType(method, value))) add(returns, method.name);
+      for (const { name, node } of method.calls) {
+        if (!isVariableExpression(node.callee)) continue;
+        const callee = renderMethods.get(name);
+        callee?.parameters.forEach((parameter, i) => {
+          if (hasType(method, node.args[i])) add(locals.get(callee), parameter);
+        });
       }
     }
   }
-  return (method, { receiver, receiverType }) =>
-    types.has(receiverType) || component.has(receiver) || locals.get(method).has(receiver);
+  return (method, { receiver }) => hasType(method, receiver);
 }
 
 /** A generated render callback must not grow the BrightScript stack through a local call cycle. */
@@ -206,13 +230,13 @@ function componentViolations(component, methods, hierarchy, scriptPaths) {
         byName,
       )
     : new Set();
-  const isRegistry = collectAliases(methods, registryTypes);
-  const isMessagePort = collectAliases(methods, messagePortTypes);
   const renderMethods = new Map(
     methods
       .filter(({ name }) => !task.has(name) || render.has(name))
       .map((method) => [method.name, method]),
   );
+  const isRegistry = collectAliases(methods, renderMethods, registryTypes);
+  const isMessagePort = collectAliases(methods, renderMethods, messagePortTypes);
   const errors = recursiveRenderCalls(renderMethods);
   for (const method of renderMethods.values()) {
     errors.push(...method.issues);

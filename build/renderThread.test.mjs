@@ -118,10 +118,12 @@ test("allows method-form message waits only in a Task entry", () => {
       `sub init()
            m.top.functionName = "startWork"
            unrelated = {}
-           unrelated.WaitMessage()
+           waitForMessage(unrelated)
          end sub
          sub startWork()
-           port = CreateObject("roMessagePort")
+           waitForMessage(CreateObject("roMessagePort"))
+         end sub
+         sub waitForMessage(port as object)
            message = port.WaitMessage(0)
          end sub`,
     ],
@@ -131,6 +133,40 @@ test("allows method-form message waits only in a Task entry", () => {
   assert.deepEqual(
     renderThreadViolations(files).map(({ use }) => use),
     ["message port waitmessage()"],
+  );
+});
+
+test("follows forbidden object methods through local arguments and returns in the generated scene", (t) => {
+  const files = generatedChannel(t);
+  const path = "components/ConsumerScene.brs";
+  const scene = files.get(path).replace(
+    "sub init()",
+    `sub init()
+    section = auditSection()
+    auditWrite(section)
+    auditPort(CreateObject("roMessagePort")).WaitMessage(0)`,
+  );
+  files.set(
+    path,
+    scene +
+      `
+function auditSection() as object
+    return CreateObject("roRegistrySection", "test")
+end function
+sub auditWrite(target as object)
+    target.Write("k", "v")
+end sub
+function auditPort(port as object) as object
+    return port
+end function
+`,
+  );
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component, path, use }) => [component, path, use]),
+    [
+      ["consumerscene", path, "message port waitmessage()"],
+      ["consumerscene", path, "registry write()"],
+    ],
   );
 });
 
