@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { validateJourneys } from "./lab/journeys.mjs";
+import { runJourneys, validateJourneys } from "./lab/journeys.mjs";
 import { dataDirectory, installCommand, loadApps, paths } from "./north-star.mjs";
 
 test("every north-star app is pinned, permissively licensed and has a config", () => {
@@ -89,4 +89,50 @@ test("immutable Yarn installs keep the tracked app install state and manifests p
     assert.ok(plan.args.includes("--immutable"));
     assert.ok(plan.args.includes("--mode=skip-build"));
   }
+});
+
+test("Open Tarteel's cold journey waits for catalog cards and restores the first card", async () => {
+  const plan = JSON.parse(
+    readFileSync(join(dataDirectory, "open-tarteel-tv/journeys.json"), "utf8"),
+  );
+  const cards = ["Reciter First, Moshaf Hafs", "Reciter Second, Moshaf Hafs"];
+  let ms = 0,
+    position = 0;
+  const keys = [];
+  const driver = {
+    now: () => ms,
+    sleep: async (delay) => {
+      ms += delay;
+    },
+    focus: async () => (ms < 25000 ? "Retry" : cards[position]),
+    key: async (key) => {
+      assert.ok(ms >= 25000, "a loading or Retry control received a key");
+      keys.push(key);
+      position = key === "Right" ? 1 : 0;
+    },
+  };
+  const [warm] = await runJourneys(plan, ["top-navigation"], driver);
+  assert.equal(warm.status, "failed");
+  assert.deepEqual(warm.steps, []);
+  assert.equal(ms, 0);
+  const [cold] = await runJourneys(plan, ["cold-catalog-navigation"], driver);
+  assert.equal(cold.status, "passed", cold.failure);
+  assert.deepEqual(keys, ["Right", "Left"]);
+  assert.deepEqual(
+    cold.steps.map(({ before, observed }) => [before, observed]),
+    [
+      [cards[0], cards[1]],
+      [cards[1], cards[0]],
+    ],
+  );
+
+  ms = 0;
+  keys.length = 0;
+  const [missing] = await runJourneys(plan, ["cold-catalog-navigation"], {
+    ...driver,
+    focus: async () => "Retry",
+  });
+  assert.equal(missing.status, "failed");
+  assert.deepEqual(keys, []);
+  assert.equal(ms, 120000);
 });
