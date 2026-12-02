@@ -129,6 +129,40 @@ describe("durable Roku device storage", () => {
     expect(() => randomUUID()).toThrow(/mounted Roku root/);
     expect(() => getRandomBytes(-1)).toThrow(/C21_RANDOM_LENGTH/);
   });
+  it("rejects nullish AsyncStorage writes before deleting or partially updating durable data", async () => {
+    const registry = new Registry();
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 800, height: 600 },
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: 20, width: () => 10 }),
+      },
+      services: {
+        storage: new RegistryStorage(registry),
+        randomUUID: () => "fixture-uuid",
+        randomBytes: (length) => new Uint8Array(length),
+      },
+    });
+    try {
+      await storage.setItem("connection", "server");
+      const single = await storage.setItem("connection", null as never).catch((error) => error);
+      expect(await storage.getItem("connection")).toBe("server");
+      expect(single).toBeInstanceOf(TypeError);
+      await expect(
+        storage.multiSet([
+          ["unrelated", "new"],
+          ["connection", undefined as never],
+        ]),
+      ).rejects.toThrow(/removeItem/);
+      expect(await storage.getItem("unrelated")).toBeNull();
+      expect(await storage.getItem("connection")).toBe("server");
+      expect(registry.flushes).toBe(1);
+      await storage.removeItem("connection");
+      expect(await storage.getItem("connection")).toBeNull();
+    } finally {
+      root.unmount();
+    }
+  });
   it("matches standard UTF-8 encoding, round-trips Unicode, and rejects corrupt encodings", () => {
     const samples = ["", "ASCII", "Crème brûlée", "日本語", "👩🏽‍💻", "a\ud800b"];
     let seed = 123;
