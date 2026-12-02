@@ -1,6 +1,6 @@
 import { createElement, useCallback } from "react";
 import { afterEach, expect, it } from "vitest";
-import { ExpoRoot, Stack, Tabs } from "./expoRouter";
+import { ExpoRoot, Stack, Tabs, useRootNavigationState } from "./expoRouter";
 import { button, mount, routeContext } from "./expoRouterFixture";
 import {
   useFocusEffect,
@@ -96,4 +96,121 @@ it("outside file-based routes the hooks are harmless", async () => {
   const app = await mount(() => createElement(View, {}));
   apps.push(app);
   expect(app.errors).toEqual([]);
+});
+
+it("reads the containing navigator and the same nested root state from ordinary route hooks", async () => {
+  type State = ReturnType<ReturnType<typeof useNavigation>["getState"]>;
+  const seen: { root: ReturnType<typeof useRootNavigationState>; tabs: State; parent: State }[] =
+    [];
+  const Feed = () => {
+    const navigation = useNavigation();
+    const root = useRootNavigationState();
+    const tabs = navigation.getState();
+    seen.push({ root, tabs, parent: navigation.getParent()?.getState() });
+    return button("open-item", { onPress: () => navigation.push("/item/42") });
+  };
+  let detailState: State;
+  const app = await open(
+    {
+      "./_layout.tsx": { default: () => createElement(Stack) },
+      "./(tabs)/_layout.tsx": { default: () => createElement(Tabs) },
+      "./(tabs)/feed.tsx": { default: Feed },
+      "./item/[id].tsx": {
+        default: () => {
+          detailState = useNavigation().getState();
+          return button("item");
+        },
+      },
+    },
+    "/feed",
+  );
+  const { root, tabs, parent } = seen.at(-1)!;
+  expect(tabs).toMatchObject({ type: "tab", routes: [{ name: "feed" }] });
+  expect(parent).toBe(root);
+  expect(root.routes?.[0]?.state).toBe(tabs);
+  await app.press("open-item");
+  expect(detailState).toMatchObject({
+    type: "stack",
+    index: 1,
+    routes: [{ name: "(tabs)" }, { name: "item/[id]", params: { id: "42" } }],
+  });
+  expect(await app.back()).toBe(true);
+  expect(app.focusable("open-item")).toBe(true);
+  expect(app.errors).toEqual([]);
+});
+
+it("exposes lazy tabs in bar order with the same route keys before and after their first visit", async () => {
+  type PublicTab = { key: string; name: string };
+  let tabRoutes: readonly PublicTab[] = [];
+  let read: ReturnType<typeof useNavigation>["getState"] = () => undefined;
+  let active: PublicTab | undefined;
+  const Page = () => {
+    read = useNavigation().getState;
+    active = useRoute();
+    return button("content-" + active.name);
+  };
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            {
+              tabBar: ({ state, descriptors, navigation }) => {
+                tabRoutes = state.routes;
+                return createElement(
+                  View,
+                  {},
+                  ...state.routes.map((route) => {
+                    expect(descriptors[route.key]?.route.key).toBe(route.key);
+                    return button("bar-" + route.name, {
+                      onPress: () => navigation.navigate(route.name),
+                    });
+                  }),
+                );
+              },
+            },
+            createElement(Tabs.Screen, { name: "two" }),
+            createElement(Tabs.Screen, { name: "one" }),
+          ),
+      },
+      "./one.tsx": { default: Page },
+      "./two.tsx": { default: Page },
+    },
+    "/one",
+  );
+  const initial = [...tabRoutes];
+  expect(read()?.routes.map((r) => r.name)).toEqual(["two", "one"]);
+  expect(read()?.index).toBe(1);
+  expect(active?.key).toBe(initial[1]!.key);
+  expect(app.node("content-two")).toBeUndefined();
+  await app.press("bar-two");
+  expect(app.focusable("content-two")).toBe(true);
+  expect(tabRoutes).toEqual(initial);
+  expect(active?.key).toBe(initial[0]!.key);
+  expect(read()?.index).toBe(0);
+  expect(read()?.routes.map((r) => r.key)).toEqual(initial.map((r) => r.key));
+  expect(app.errors).toEqual([]);
+});
+
+it("gives an unvisited nested tab's option callback its own navigator", async () => {
+  let read: ReturnType<typeof useNavigation>["getState"] = () => undefined;
+  await open(
+    {
+      "./_layout.tsx": { default: () => createElement(Stack) },
+      "./(tabs)/_layout.tsx": {
+        default: () =>
+          createElement(Tabs, {
+            screenOptions: ({ route, navigation }) => {
+              if (route.name === "two") read = navigation.getState;
+              return {};
+            },
+          }),
+      },
+      "./(tabs)/one.tsx": { default: () => button("one") },
+      "./(tabs)/two.tsx": { default: () => button("two") },
+    },
+    "/one",
+  );
+  expect(read()).toMatchObject({ type: "tab", routeNames: ["one", "two"] });
 });

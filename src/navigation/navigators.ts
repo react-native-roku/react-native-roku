@@ -1,5 +1,6 @@
 import {
   Children,
+  Fragment,
   Component,
   createContext,
   createElement,
@@ -15,13 +16,22 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { BackHandler } from "../react-native/environment";
+import { warnOnce } from "../host/degrade";
+import { normalizeHref } from "./RouterStore";
+import { BackHandler, nativeLinkingSystem } from "../react-native/environment";
 import { Linking } from "../react-native/linking";
 import type { NativeViewHandle } from "../react-native/nativeViewHandle";
 import { Pressable, Text, View } from "../react-native/primitives";
 import { Screen } from "../react-native/screens";
 import type { NativeStyle } from "../react-native/styleSheet";
-import { NavigationStore, type BackBehavior, type NavRoute } from "./NavigationStore";
+import {
+  NavigationStore,
+  lazyTabKey,
+  type BackBehavior,
+  type NavRoute,
+  type NavigationEvent,
+  type TabEvent,
+} from "./NavigationStore";
 import {
   RokuRouterProvider,
   ScreenContext,
@@ -29,6 +39,7 @@ import {
   useStore,
   useTree,
 } from "./routerContext";
+import { isTransparentPresentation, noteTransitionOptions } from "./stackOptions";
 import type { RouteNode } from "./routeTree";
 
 /** What Expo Router's `require.context` returns: route files by key. */
@@ -51,9 +62,16 @@ interface RouteInfo {
 }
 interface OptionProps {
   readonly route: RouteInfo;
-  readonly navigation: unknown;
+  readonly navigation: ReturnType<typeof createNavigation>;
 }
 type OptionsInput = Options | ((props: OptionProps) => Options);
+type TabListener = (event: NavigationEvent<TabEvent>) => void;
+type TabListeners = Partial<Record<TabEvent, TabListener>>;
+type TabListenersInput = TabListeners | ((props: OptionProps) => TabListeners);
+type TabEventInput = Pick<NavigationEvent<TabEvent>, "type" | "target" | "data"> & {
+  readonly canPreventDefault?: boolean;
+};
+
 const resolveOptions = (input: OptionsInput | undefined, props: OptionProps): Options =>
   typeof input === "function" ? input(props) : (input ?? {});
 
@@ -131,13 +149,13 @@ const RouteView = memo(function RouteView({ node }: { readonly node: RouteNode }
   return fallback ? createElement(RouteErrorBoundary, { fallback, children: element }) : element;
 });
 
-const TRANSPARENT = new Set(["transparentModal", "containedTransparentModal"]);
-
 interface ScreenHostProps {
   readonly route: NavRoute;
   /** Covered or in the background: kept mounted, hidden and out of remote focus. */
   readonly hidden: boolean;
   readonly overlay: boolean;
+  /** A route under a transparent screen stays painted while the top screen owns the remote. */
+  readonly covered?: boolean;
   /** Give focus back to what had it when the screen comes to the front again. */
   readonly restoreFocus: boolean | (() => boolean);
   readonly style?: NativeStyle;
@@ -145,19 +163,27 @@ interface ScreenHostProps {
 }
 /** One route of a navigator: a View that a native screen would be, with the route's
  * identity for the hooks below it. */
-function ScreenHost({ route, hidden, overlay, restoreFocus, style, header }: ScreenHostProps) {
+function ScreenHost({
+  route,
+  hidden,
+  overlay,
+  covered = hidden,
+  restoreFocus,
+  style,
+  header,
+}: ScreenHostProps) {
   const identity = useMemo(() => ({ key: route.key, node: route.node }), [route.key, route.node]);
   const lastFocused = useRef<NativeViewHandle | null>(null),
-    wasHidden = useRef(hidden);
+    wasCovered = useRef(covered);
   // A screen remembers the control that had focus. When Back uncovers it, that control
   // asks for focus again before the screen's own effects (useFocusEffect) run, so a
   // screen that wants focus elsewhere still gets it.
   useLayoutEffect(() => {
-    const revealed = wasHidden.current && !hidden;
-    wasHidden.current = hidden;
+    const revealed = wasCovered.current && !covered;
+    wasCovered.current = covered;
     if (revealed && (typeof restoreFocus === "function" ? restoreFocus() : restoreFocus))
       lastFocused.current?.requestTVFocus();
-  }, [hidden, restoreFocus]);
+  }, [covered, restoreFocus]);
   const overlayStyle = overlay
     ? { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }
     : null;
@@ -168,6 +194,7 @@ function ScreenHost({ route, hidden, overlay, restoreFocus, style, header }: Scr
       Screen,
       {
         activityState: hidden ? 0 : 2,
+        accessibilityViewIsModal: overlay && !covered,
         style: [{ flex: 1 }, overlayStyle, style] as never,
         onFocus: (event: { target: NativeViewHandle }) => {
           lastFocused.current = event.target;
@@ -193,6 +220,7 @@ function useOwner(name: string): { store: NavigationStore; ownerKey: string; lay
 }
 
 interface DeclaredScreen {
+  readonly listeners?: TabListenersInput;
   readonly name: string;
   readonly options?: OptionsInput;
   readonly initialParams?: Options;
@@ -289,7 +317,7 @@ function StackNavigator({ children, screenOptions }: StackProps) {
   const options = state.routes.map((route) => routeOptions(store, route, screenOptions, declared));
   const visible = state.routes.map((_, index) => {
     for (let above = index + 1; above < state.routes.length; above++)
-      if (!TRANSPARENT.has(String(options[above].presentation))) return false;
+      if (!isTransparentPresentation(options[above].presentation)) return false;
     return true;
   });
   const overlay = visible.filter(Boolean).length > 1;
@@ -298,6 +326,7 @@ function StackNavigator({ children, screenOptions }: StackProps) {
     { style: { flex: 1 } },
     state.routes.map((route, index) => {
       const own = options[index];
+      noteTransitionOptions(own);
       const header =
         typeof own.header === "function" && own.headerShown !== false
           ? (own.header as (props: unknown) => ReactNode)({
@@ -311,6 +340,7 @@ function StackNavigator({ children, screenOptions }: StackProps) {
         key: route.key,
         route,
         hidden: !visible[index],
+        covered: index !== state.index,
         overlay,
         restoreFocus: true,
         style: own.contentStyle as NativeStyle | undefined,
@@ -320,6 +350,7 @@ function StackNavigator({ children, screenOptions }: StackProps) {
   );
 }
 function ScreenNavigatorPart(props: {
+  readonly listeners?: TabListenersInput;
   readonly name?: string;
   readonly options?: OptionsInput;
   readonly initialParams?: Options;
@@ -356,6 +387,7 @@ export function Slot() {
 }
 
 export interface TabsProps {
+  readonly screenListeners?: TabListenersInput;
   readonly children?: ReactNode;
   readonly screenOptions?: OptionsInput;
   readonly backBehavior?: BackBehavior;
@@ -368,8 +400,12 @@ export interface TabBarProps {
     readonly index: number;
     readonly routes: readonly { key: string; name: string }[];
   };
-  readonly descriptors: Record<string, { readonly options: Options; readonly route: RouteInfo }>;
-  readonly navigation: { navigate(name: string): void; jumpTo(name: string): void };
+  readonly descriptors: Record<string, OptionProps & { readonly options: Options }>;
+  readonly navigation: {
+    navigate(name: string): void;
+    jumpTo(name: string): void;
+    emit(input: TabEventInput): NavigationEvent<TabEvent>;
+  };
 }
 
 const tabLabel = (options: Options, node: RouteNode): ReactNode => {
@@ -377,7 +413,14 @@ const tabLabel = (options: Options, node: RouteNode): ReactNode => {
   return typeof label === "string" ? label : label === undefined ? node.name : (label as ReactNode);
 };
 
-function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsProps) {
+function TabsNavigator({
+  children,
+  screenOptions,
+  screenListeners,
+  backBehavior,
+  tabBar,
+  nativeTabEvents,
+}: TabsProps) {
   const { store, ownerKey, layout } = useOwner("Tabs");
   const barFocused = useRef(false);
   const declarations = useMemo(() => declaredScreens(children), [children]),
@@ -394,55 +437,93 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
     store.removeBlocked(ownerKey);
   }, [store, layout, ownerKey, backBehavior, order, blocked]);
   const state = useNavigatorState(store, ownerKey);
-  useOptionsVersion(store);
-  const lazy = useMemo(
-    () =>
-      layout.children.some(
-        (child) => resolveOptions(declared.get(child.name)?.options, nullProps).lazy === false,
-      ) || resolveOptions(screenOptions, nullProps).lazy === false,
-    [declared, layout, screenOptions],
-  );
+  const optionsVersion = useOptionsVersion(store);
+  const descriptors = useMemo(() => {
+    const descriptors: TabBarProps["descriptors"] = {};
+    for (const node of layout.children) {
+      const route = state?.routes.find((item) => item.node === node);
+      const declaration = declared.get(node.name);
+      const params = { ...declaration?.initialParams, ...route?.params };
+      const info = { key: route?.key ?? lazyTabKey(ownerKey, node.name), name: node.name, params };
+      const context = {
+        route: info,
+        navigation: createNavigation(
+          store,
+          { key: info.key, node },
+          { key: ownerKey, node: layout },
+        ),
+      };
+      descriptors[node.id] = {
+        ...context,
+        options: {
+          ...resolveOptions(screenOptions, context),
+          ...resolveOptions(declaration?.options, context),
+          ...(route && store.getOptions(route.key)),
+        },
+      };
+    }
+    return descriptors;
+  }, [store, layout, ownerKey, state, declared, screenOptions, optionsVersion]);
   useEffect(() => {
-    if (lazy)
-      store.instantiateAll(
-        ownerKey,
-        order.filter((name) => !blocked.includes(name)),
-      );
-  }, [lazy, store, ownerKey, order, blocked]);
+    const eager = layout.children
+      .filter((node) => descriptors[node.id].options.lazy === false && !blocked.includes(node.name))
+      .map((node) => node.name);
+    if (eager.length) store.instantiateAll(ownerKey, eager);
+  }, [descriptors, store, layout, ownerKey, blocked]);
   if (!state) return null;
   const nodes = order.map((name) => layout.children.find((child) => child.name === name)!);
   const active = state.routes[state.index]?.node;
-  const optionsOf = (node: RouteNode): Options => {
-    const route = state.routes.find((item) => item.node === node);
-    return route
-      ? routeOptions(store, route, screenOptions, declared)
-      : {
-          ...resolveOptions(screenOptions, nullProps),
-          ...resolveOptions(declared.get(node.name)?.options, nullProps),
-        };
-  };
+  const optionsOf = (node: RouteNode): Options => descriptors[node.id].options;
   const bar = nodes.filter((node) => optionsOf(node).href !== null && !blocked.includes(node.name));
-  const common = resolveOptions(screenOptions, nullProps);
+  const common = active ? optionsOf(active) : {};
   const position = String(common.tabBarPosition ?? "bottom");
   const barStyle = common.tabBarStyle as { display?: string } | undefined;
+  const byKey = Object.fromEntries(
+    Object.values(descriptors).map((descriptor) => [descriptor.route.key, descriptor]),
+  );
+  const emit = (input: TabEventInput): NavigationEvent<TabEvent> => {
+    const target = input.target;
+    let prevented = false;
+    const event: NavigationEvent<TabEvent> = {
+      type: input.type,
+      ...(target === undefined ? {} : { target }),
+      ...(input.data === undefined ? {} : { data: input.data }),
+    };
+    if (input.canPreventDefault)
+      Object.defineProperties(event, {
+        defaultPrevented: { enumerable: true, get: () => prevented },
+        preventDefault: {
+          enumerable: true,
+          value: () => {
+            prevented = true;
+          },
+        },
+      });
+    const descriptor = target === undefined ? active && descriptors[active.id] : byKey[target];
+    if (descriptor) {
+      const callbacks = new Set<TabListener>();
+      for (const listeners of [screenListeners, declared.get(descriptor.route.name)?.listeners]) {
+        const callback = (typeof listeners === "function" ? listeners(descriptor) : listeners)?.[
+          input.type
+        ];
+        if (callback) callbacks.add(callback);
+      }
+      for (const callback of callbacks) callback(event);
+      store.emitRouteEvent(event, target === undefined ? Object.keys(byKey) : undefined);
+    }
+    return event;
+  };
   const barProps: TabBarProps = {
     state: {
       index: Math.max(
         0,
         bar.findIndex((node) => node === active),
       ),
-      routes: bar.map((node) => ({ key: node.id, name: node.name })),
+      routes: bar.map((node) => descriptors[node.id].route),
     },
-    descriptors: Object.fromEntries(
-      nodes.map((node) => [
-        node.id,
-        {
-          options: optionsOf(node),
-          route: { key: node.id, name: node.name, params: undefined },
-        },
-      ]),
-    ),
+    descriptors: byKey,
     navigation: {
+      emit,
       navigate: (name) => store.jumpTo(ownerKey, name),
       jumpTo: (name) => store.jumpTo(ownerKey, name),
     },
@@ -486,7 +567,27 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
                 optionsOf,
                 nodes: bar,
                 active,
-                onSelect: (name: string) => store.jumpTo(ownerKey, name),
+                onSelect: (node: RouteNode) => {
+                  const target = descriptors[node.id].route.key;
+                  const repeated = optionsOf(node).tabBarRepeatedPressBehavior as
+                    { scrollToTop?: boolean; popToTop?: boolean } | undefined;
+                  const event = emit({
+                    type: "tabPress",
+                    target,
+                    canPreventDefault: !nativeTabEvents,
+                    data: nativeTabEvents
+                      ? { __internalTabsType: "native", isPrevented: false }
+                      : {
+                          behavior: {
+                            scrollToTop: node === active && repeated?.scrollToTop !== false,
+                            popToTop: node === active && repeated?.popToTop !== false,
+                          },
+                        },
+                  });
+                  if (node !== active && !event.defaultPrevented) store.jumpTo(ownerKey, node.name);
+                },
+                onLongPress: (node: RouteNode) =>
+                  emit({ type: "tabLongPress", target: descriptors[node.id].route.key }),
               }),
         );
   const vertical = position === "left" || position === "right";
@@ -499,11 +600,6 @@ function TabsNavigator({ children, screenOptions, backBehavior, tabBar }: TabsPr
     leading ? null : barElement,
   );
 }
-const nullProps: OptionProps = {
-  route: { key: "", name: "", params: undefined },
-  navigation: undefined,
-};
-
 interface TabBarViewProps {
   readonly props: TabBarProps;
   readonly common: Options;
@@ -511,10 +607,28 @@ interface TabBarViewProps {
   readonly nodes: readonly RouteNode[];
   readonly active: RouteNode | undefined;
   readonly optionsOf: (node: RouteNode) => Options;
-  readonly onSelect: (name: string) => void;
+  readonly onSelect: (node: RouteNode) => void;
+  readonly onLongPress: (node: RouteNode) => void;
 }
+const tabFocusMark = {
+  position: "absolute",
+  left: 12,
+  right: 12,
+  bottom: 4,
+  height: 4,
+  backgroundColor: "#ffffff",
+} as const;
+
 /** The default tab bar: one focusable Pressable per tab. */
-function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBarViewProps) {
+function TabBar({
+  common,
+  position,
+  nodes,
+  active,
+  optionsOf,
+  onSelect,
+  onLongPress,
+}: TabBarViewProps) {
   const vertical = position === "left" || position === "right";
   const activeTint = String(common.tabBarActiveTintColor ?? "#0a84ff"),
     inactiveTint = String(common.tabBarInactiveTintColor ?? "#8e8e93");
@@ -532,7 +646,8 @@ function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBar
       ] as never,
     },
     nodes.map((node) => {
-      const options = { ...common, ...optionsOf(node) };
+      const options = optionsOf(node);
+      noteTransitionOptions(options);
       const focused = node === active,
         color = focused ? activeTint : inactiveTint;
       const icon =
@@ -561,17 +676,19 @@ function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBar
               String(options.tabBarBadge),
             )
           : null;
+      const testID = options.tabBarButtonTestID ?? options.tabBarTestID;
       const itemProps = {
         key: node.name,
-        nativeID: options.tabBarTestID ? String(options.tabBarTestID) : undefined,
-        testID: options.tabBarTestID ? String(options.tabBarTestID) : undefined,
+        nativeID: typeof testID === "string" ? testID : undefined,
+        testID: typeof testID === "string" ? testID : undefined,
         accessibilityRole: "tab",
         accessibilityState: { selected: focused },
         accessibilityLabel:
           typeof options.tabBarAccessibilityLabel === "string"
             ? options.tabBarAccessibilityLabel
             : undefined,
-        onPress: () => onSelect(node.name),
+        onPress: () => onSelect(node),
+        onLongPress: () => onLongPress(node),
         style: [
           {
             flex: 1,
@@ -590,7 +707,22 @@ function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBar
         const Button = options.tabBarButton as ComponentType<Record<string, unknown>>;
         return createElement(Button, { ...itemProps, children: content });
       }
-      return createElement(Pressable, itemProps as never, ...content);
+      return createElement(Pressable, {
+        ...itemProps,
+        children: ({ focused: remoteFocus }: { focused: boolean }) =>
+          createElement(
+            Fragment,
+            null,
+            ...content,
+            remoteFocus
+              ? createElement(View, {
+                  pointerEvents: "none",
+                  accessible: false,
+                  style: tabFocusMark,
+                })
+              : null,
+          ),
+      } as never);
     }),
   );
 }
@@ -606,10 +738,27 @@ export interface ExpoRootProps {
   /** A store made by the caller, to drive navigation from outside. */
   readonly store?: NavigationStore;
 }
-const urlPath = (url: string): string => {
-  const path = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "").replace(/^[a-z][a-z0-9+.-]*:/i, "");
-  return path.startsWith("/") ? path : `/${path}`;
-};
+/** A custom scheme includes its first segment (app://detail/2). A web URL
+ * includes a host before the path (https://example.org/detail/2). */
+function urlPath(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  let path = /^https?:\/\//i.test(url)
+    ? url.replace(/^https?:\/\/[^/?#]*/i, "")
+    : url.replace(/^[a-z][a-z0-9+.-]*:(?:\/\/)?/i, "");
+  if (!path.startsWith("/")) path = "/" + path;
+  try {
+    // An invalid external link leaves the app on the current route.
+    normalizeHref(path, true);
+    return path;
+  } catch {
+    warnOnce(
+      "incoming-href",
+      "RNR_ROUTER_LINK",
+      "The incoming link has an invalid route. The current screen stays open.",
+    );
+    return undefined;
+  }
+}
 
 /** The root of an app with file-based routes: builds the route tree from the context,
  * opens the first route, binds the remote's Back key to the router's back and renders
@@ -628,13 +777,17 @@ export function ExpoRoot({ context, location = "/", store: given }: ExpoRootProp
   const store = useMemo(
     () =>
       given ??
-      new NavigationStore(context.keys(), location, {
-        settings: (layout) => {
-          const settings = modules(layout)?.unstable_settings;
-          const initialRouteName = settings?.initialRouteName ?? settings?.anchor;
-          return initialRouteName ? { initialRouteName } : undefined;
+      new NavigationStore(
+        context.keys(),
+        urlPath(nativeLinkingSystem()?.getSnapshot().initialURL) ?? location,
+        {
+          settings: (layout) => {
+            const settings = modules(layout)?.unstable_settings;
+            const initialRouteName = settings?.initialRouteName ?? settings?.anchor;
+            return initialRouteName ? { initialRouteName } : undefined;
+          },
         },
-      }),
+      ),
     // The first location is read once; later navigation goes through the store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [context, given],
@@ -652,20 +805,17 @@ export function ExpoRoot({ context, location = "/", store: given }: ExpoRootProp
     });
     return () => subscription.remove();
   }, [store]);
-  useEffect(() => {
-    let live = true;
-    Linking.getInitialURL().then(
-      (url) => {
-        if (live && url) store.replace(urlPath(url));
-      },
-      () => undefined,
-    );
-    const subscription = Linking.addEventListener("url", ({ url }) => store.navigate(urlPath(url)));
-    return () => {
-      live = false;
-      subscription.remove();
-    };
-  }, [store]);
+  useLayoutEffect(() => {
+    if (given) {
+      const initial = urlPath(nativeLinkingSystem()?.getSnapshot().initialURL);
+      if (initial) store.replace(initial);
+    }
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      const path = urlPath(url);
+      if (path) store.navigate(path);
+    });
+    return () => subscription.remove();
+  }, [store, given]);
   const identity = useMemo(() => ({ key: store.rootKey, node: store.root }), [store]);
   return createElement(RokuRouterProvider, {
     store,

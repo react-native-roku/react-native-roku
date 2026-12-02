@@ -1,5 +1,6 @@
 import { createElement, useCallback, useEffect } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RouterStore } from "./RouterStore";
 import {
   Link,
@@ -18,6 +19,7 @@ import { ExpoRoot, router } from "./expoRouter";
 import { button, mount, routeContext } from "./expoRouterFixture";
 import { Text, View } from "../react-native/primitives";
 
+const warnings = developmentWarnings();
 const apps: Array<{ unmount(): void }> = [];
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount();
@@ -212,6 +214,39 @@ it("tabs hide a tab with href null, and lazy false mounts every tab at once", as
   expect(app.visible("one")).toBe(true);
 });
 
+it("shows which default tab the remote will select before the screen changes", async () => {
+  const app = await open({
+    "./_layout.tsx": {
+      default: () =>
+        createElement(Tabs, {
+          screenOptions: ({ route }: { route: { name: string } }) => ({
+            tabBarButtonTestID: "tab-" + route.name,
+          }),
+        }),
+    },
+    "./index.tsx": { default: page(button("feed-control")) },
+    "./settings.tsx": { default: page(button("settings-control")) },
+  });
+  const marked = (tab: string) =>
+    [...app.subtree(tab)].some((id) => {
+      const node = app.scene.nodes.get(id);
+      return node?.type === "rectangle" && node.fields.color === "0xFFFFFFFF";
+    });
+  app.input.observeFocus("tab-index", true);
+  await app.settle();
+  expect(marked("tab-index")).toBe(true);
+  expect(marked("tab-settings")).toBe(false);
+  app.input.observeFocus("tab-index", false);
+  app.input.observeFocus("tab-settings", true);
+  await app.settle();
+  expect(marked("tab-index")).toBe(false);
+  expect(marked("tab-settings")).toBe(true);
+  expect(app.focusable("feed-control")).toBe(true);
+  expect(app.node("settings-control")).toBeUndefined();
+  await app.press("tab-settings");
+  expect(app.focusable("settings-control")).toBe(true);
+});
+
 it("a tab bar can sit at the top and be hidden", async () => {
   const top = await open(
     {
@@ -338,4 +373,285 @@ it("a Protected screen is not reachable while its guard is false, and leaves whe
   await app.settle();
   expect(app.node("account")).toBeUndefined();
   expect(app.focusable("home")).toBe(true);
+});
+
+it.each(["transparentModal", "containedTransparentModal"])(
+  "paints the covered Expo scene but keeps remote focus inside its %s",
+  async (presentation) => {
+    const app = await open({
+      "./_layout.tsx": {
+        default: () => createElement(Stack, { screenOptions: { presentation } }),
+      },
+      "./index.tsx": { default: () => button("opener", { onPress: () => router.push("/detail") }) },
+      "./detail.tsx": { default: () => button("close") },
+    });
+    const opener = app.node("opener");
+    await app.press("opener");
+    expect(app.visible("opener")).toBe(true);
+    expect(app.focusable("opener")).toBe(false);
+    expect(app.focusable("close")).toBe(true);
+    await app.press("close");
+    const previous = app.focusRequests("opener");
+    expect(await app.back()).toBe(true);
+    expect(app.node("opener")).toBe(opener);
+    expect(app.focusable("opener")).toBe(true);
+    expect(app.focusRequests("opener")).toBeGreaterThan(previous);
+    expect(warnings.count("RNR_NAVIGATION_OPTION")).toBe(0);
+  },
+);
+
+it("degrades an Expo stack transition to an immediate push and warns once for each option", async () => {
+  const app = await open({
+    "./_layout.tsx": {
+      default: () =>
+        createElement(Stack, {
+          screenOptions: {
+            gestureEnabled: true,
+            animation: "slide_from_right",
+            presentation: "formSheet",
+          },
+        }),
+    },
+    "./index.tsx": {
+      default: () => {
+        return button("push", { onPress: () => router.push("/next") });
+      },
+    },
+    "./next.tsx": { default: page(button("close")) },
+  });
+  await app.press("push");
+  expect(app.focusable("close")).toBe(true);
+  expect(await app.back()).toBe(true);
+  expect(app.focusable("push")).toBe(true);
+  expect(warnings.count("RNR_NAVIGATION_OPTION")).toBe(3);
+});
+
+it("passes the route and navigation to options for active and unvisited tabs", async () => {
+  const seen = new Set<string>();
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(Tabs, {
+            screenOptions: ({ route, navigation }) => {
+              const focused = navigation.isFocused();
+              seen.add(`${route.name}:${focused}`);
+              return { tabBarButtonTestID: `bar-${route.name}` };
+            },
+          }),
+      },
+      "./one.tsx": { default: page(button("first")) },
+      "./two.tsx": { default: page(button("second")) },
+    },
+    "/one",
+  );
+  expect(seen).toContain("one:true");
+  expect(seen).toContain("two:false");
+  expect(app.node("second")).toBeUndefined();
+  await app.press("bar-two");
+  expect(app.focusable("second")).toBe(true);
+  expect(seen).toContain("two:true");
+});
+
+it("lets a tab listener prevent Select and tells both the navigator and the pressed screen on reselection", async () => {
+  const events: string[] = [];
+  let blocked = true;
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            {
+              screenListeners: ({ route }) => ({
+                tabPress: (event) => {
+                  events.push("layout:" + route.name);
+                  expect(event.target).toBe(route.key);
+                },
+              }),
+            },
+            createElement(Tabs.Screen, { name: "one", options: { tabBarButtonTestID: "tab-one" } }),
+            createElement(Tabs.Screen, {
+              name: "two",
+              options: { tabBarButtonTestID: "tab-two" },
+              listeners: {
+                tabPress: (event) => {
+                  events.push("screen:two");
+                  if (blocked) event.preventDefault?.();
+                },
+              },
+            }),
+          ),
+      },
+      "./one.tsx": { default: page(button("one")) },
+      "./two.tsx": {
+        default: () => {
+          const navigation = useNavigation();
+          useEffect(
+            () => navigation.addListener("tabPress", () => events.push("hook:two")),
+            [navigation],
+          );
+          return button("two");
+        },
+      },
+    },
+    "/one",
+  );
+  await app.press("tab-two");
+  expect(app.visible("one")).toBe(true);
+  expect(app.node("two")).toBeUndefined();
+  blocked = false;
+  await app.press("tab-two");
+  expect(app.focusable("two")).toBe(true);
+  await app.press("tab-two");
+  expect(events).toEqual([
+    "layout:two",
+    "screen:two",
+    "layout:two",
+    "screen:two",
+    "layout:two",
+    "screen:two",
+    "hook:two",
+  ]);
+  expect(app.errors).toEqual([]);
+});
+
+it("supports the normal custom tab bar emit, preventDefault and navigate sequence", async () => {
+  let stop = true;
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(Tabs, {
+            screenListeners: {
+              tabPress: (event) => {
+                if (stop) event.preventDefault?.();
+              },
+            },
+            tabBar: ({ state, navigation }) =>
+              createElement(
+                View,
+                {},
+                ...state.routes.map((route) =>
+                  button("custom-" + route.name, {
+                    onPress: () => {
+                      const event = navigation.emit({
+                        type: "tabPress",
+                        target: route.key,
+                        canPreventDefault: true,
+                      });
+                      if (!event.defaultPrevented) navigation.navigate(route.name);
+                    },
+                  }),
+                ),
+              ),
+          }),
+      },
+      "./one.tsx": { default: page(button("one")) },
+      "./two.tsx": { default: page(button("two")) },
+    },
+    "/one",
+  );
+  await app.press("custom-two");
+  expect(app.focusable("one")).toBe(true);
+  stop = false;
+  await app.press("custom-two");
+  expect(app.focusable("two")).toBe(true);
+  expect(app.errors).toEqual([]);
+});
+
+it("leaves the replacement screen in front if a tab press removes its navigator", async () => {
+  const app = await open(
+    {
+      "./_layout.tsx": { default: () => createElement(Stack) },
+      "./(tabs)/_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            {
+              screenListeners: { tabPress: () => router.replace("/login") },
+            },
+            createElement(Tabs.Screen, { name: "two", options: { tabBarButtonTestID: "tab-two" } }),
+          ),
+      },
+      "./(tabs)/one.tsx": { default: page(button("one")) },
+      "./(tabs)/two.tsx": { default: page(button("two")) },
+      "./login.tsx": { default: page(button("login")) },
+    },
+    "/one",
+  );
+  await app.press("tab-two");
+  expect(app.focusable("login")).toBe(true);
+  expect(app.errors).toEqual([]);
+});
+
+it("delivers a held Select as tabLongPress without activating the tab", async () => {
+  const events: string[] = [];
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(
+            Tabs,
+            {
+              screenListeners: {
+                tabLongPress: (event) => events.push(event.type),
+                tabPress: (event) => events.push(event.type),
+              },
+            },
+            createElement(Tabs.Screen, { name: "two", options: { tabBarButtonTestID: "tab-two" } }),
+          ),
+      },
+      "./one.tsx": { default: page(button("one")) },
+      "./two.tsx": { default: page(button("two")) },
+    },
+    "/one",
+  );
+  app.input.observeFocus("tab-two", true);
+  await app.settle();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    app.input.dispatch({ key: "select", phase: "down" });
+    vi.advanceTimersByTime(650);
+    app.input.dispatch({ key: "select", phase: "up" });
+  } finally {
+    vi.useRealTimers();
+  }
+  await app.settle();
+  expect(events).toEqual(["tabLongPress"]);
+  expect(app.focusable("one")).toBe(true);
+});
+
+it("broadcasts an untargeted custom bar event to listeners in that tab navigator", async () => {
+  const calls: string[] = [];
+  const renderPage = (name: string) => () => {
+    const navigation = useNavigation();
+    useEffect(
+      () =>
+        navigation.addListener("tabPress", (event) => {
+          expect(event.target).toBeUndefined();
+          calls.push(name);
+        }),
+      [navigation],
+    );
+    return button(name);
+  };
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(Tabs, {
+            screenOptions: { lazy: false },
+            tabBar: ({ navigation }) =>
+              button("notify", { onPress: () => navigation.emit({ type: "tabPress" }) }),
+          }),
+      },
+      "./one.tsx": { default: renderPage("one") },
+      "./two.tsx": { default: renderPage("two") },
+    },
+    "/one",
+  );
+  await app.press("notify");
+  expect(calls.sort()).toEqual(["one", "two"]);
+  expect(app.focusable("one")).toBe(true);
 });

@@ -16,7 +16,7 @@ import {
 } from "react";
 import { degraded } from "../host/degrade";
 import { Image } from "../react-native/image";
-import { Tabs } from "./navigators";
+import { Tabs, type TabsProps } from "./navigators";
 
 type Style = Record<string, unknown>;
 type IconSource = unknown;
@@ -54,6 +54,7 @@ export interface NativeTabTriggerProps {
   readonly [key: string]: unknown;
 }
 export interface NativeTabsProps {
+  readonly screenListeners?: TabsProps["screenListeners"];
   readonly children?: ReactNode;
   readonly tintColor?: string;
   readonly iconColor?: string | { readonly default?: string; readonly selected?: string };
@@ -233,7 +234,7 @@ function NativeTabsComponent(props: NativeTabsProps) {
   if (background) screenOptions.tabBarStyle = { backgroundColor: background };
   return createElement(
     Tabs,
-    { screenOptions, backBehavior },
+    { screenOptions, backBehavior, screenListeners: props.screenListeners, nativeTabEvents: true },
     triggersOf(children).map((element) =>
       createElement(Tabs.Screen, {
         key: element.props.name,

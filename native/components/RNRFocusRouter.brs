@@ -24,6 +24,7 @@ sub init()
     ' Placement id -> { dirs: [up, down, left, right], gain, lose }. Invalid until
     ' the first table arrives, and keys then reach JavaScript as plain keys.
     m.nodes = invalid
+    m.scrollPositions = {}
     m.found = {}
     m.generation = 0
     m.acknowledged = 0
@@ -78,6 +79,9 @@ sub onFocusTable(event as object)
     if session = invalid then session = ""
     if session <> m.session then resetSession(session)
     if table.full = true or m.nodes = invalid then m.nodes = {}
+    ' A newly prepared table carries JS scroll positions in its entries.
+    ' Keep later native moves on top of a table that has not heard of them yet.
+    if table.full = true or (table.prepared = true and table.seq >= m.sequence) then m.scrollPositions = {}
     for each id in table.nodes
         m.nodes[id] = table.nodes[id]
     end for
@@ -191,7 +195,22 @@ sub applyWrites(id as string, kind as string)
     if entry = invalid or entry[kind] = invalid then return
     for each write in entry[kind]
         node = nodeFor(write.node)
-        if node <> invalid then node.setFields(write.fields)
+        if node <> invalid
+            window = write.scrollRange
+            if window = invalid
+                node.setFields(write.fields)
+            else
+                axis = window.axis
+                coords = [window.origin[0], window.origin[1]]
+                value = m.scrollPositions[write.node]
+                if value = invalid then value = coords[axis]
+                if value < window.min then value = window.min
+                if value > window.max then value = window.max
+                coords[axis] = value
+                m.scrollPositions[write.node] = value
+                node.setFields({ translation: coords })
+            end if
+        end if
     end for
 end sub
 

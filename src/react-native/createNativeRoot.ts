@@ -166,6 +166,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     placementId: (tag) => committed.placedTags.get(tag),
     whenCommitted: whenNativeCommitted,
     runSync: (work) => root.runSync(work),
+    hasNativeFocusRouter: !!port.publishFocusTable,
     presentScroll: (layers) =>
       !lifetime.retired && presentScrollLayers({ committed, overrides, root: () => root }, layers),
     cancelInput() {
@@ -174,7 +175,29 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     },
     dispatchFocus: (id, focused) => {
       if (!focused) announcer.blur(id);
-      dispatchNativeFocus(committed.placements, id, focused, () => !lifetime.retired);
+      const cancelled = dispatchNativeFocus(
+        committed.placements,
+        id,
+        focused,
+        () => !lifetime.retired,
+      );
+      // Native focus can reveal a layer before its target's callbacks run. A
+      // cancelled or stopped default leaves every scroller at its JS offset.
+      if (focused && cancelled && port.publishFocusTable && !lifetime.retired) {
+        let restore = false;
+        for (
+          let node = committed.placements.get(id)?.node;
+          node;
+          node = committed.walk?.parents.get(node)?.parent
+        ) {
+          const layout = node.props.layout;
+          if (layout?.focusScroll?.inferred && layout.view?.nativeID) {
+            host.forgetNativeFields?.(layout.view.nativeID, ["translation"]);
+            restore = true;
+          }
+        }
+        if (restore) root.refreshNative();
+      }
     },
     requestFocus: focus.requestFocus,
     registerFocusGuide: focus.registerFocusGuide,

@@ -12,6 +12,8 @@ export default function Detail() {
     <View style={{ flex: 1, padding: 120 }}>
       <Text style={{ color: "#ffffff", fontSize: 56, marginBottom: 48 }}>Item {id}</Text>
       <Pressable
+        nativeID={`next-${id}`}
+        testID={`next-${id}`}
         hasTVPreferredFocus
         style={button}
         onPress={() => router.push({ pathname: "/detail/[id]", params: { id: next } })}

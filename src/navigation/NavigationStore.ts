@@ -1,6 +1,9 @@
+import { warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   buildRouteTree,
+  catchAllName,
+  dynamicName,
   defaultChild,
   matchRoute,
   urlSegments,
@@ -27,6 +30,15 @@ export interface RouterLike {
   setParams(
     params: Readonly<Record<string, string | number | boolean | readonly string[] | undefined>>,
   ): void;
+}
+
+type HrefParams = Extract<RouterHref, { readonly pathname: string }>["params"];
+
+export interface NavigationAction {
+  readonly type: string;
+  readonly target?: string;
+  readonly source?: string;
+  readonly payload?: unknown;
 }
 
 export type NavigatorType = "stack" | "tabs";
@@ -64,7 +76,30 @@ export interface NavState {
   readonly history: readonly string[];
 }
 
-export type RouteEvent = "focus" | "blur";
+export interface FacadeRoute {
+  readonly key: string;
+  readonly name: string;
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly state?: FacadeState;
+}
+export interface FacadeState {
+  readonly key: string;
+  readonly type: "stack" | "tab";
+  readonly stale: false;
+  readonly index: number;
+  readonly routeNames: readonly string[];
+  readonly routes: readonly FacadeRoute[];
+}
+
+export type TabEvent = "tabPress" | "tabLongPress";
+export type RouteEvent = "focus" | "blur" | TabEvent;
+export interface NavigationEvent<T extends RouteEvent = RouteEvent> {
+  readonly type: T;
+  readonly target?: string;
+  readonly data?: unknown;
+  readonly defaultPrevented?: boolean;
+  preventDefault?(): void;
+}
 export interface LayoutSettings {
   readonly initialRouteName?: string;
 }
@@ -73,6 +108,8 @@ export interface NavigationOptions {
   readonly settings?: (layout: RouteNode) => LayoutSettings | undefined;
 }
 
+export const lazyTabKey = (owner: string, name: string) =>
+  owner + "/tab/" + encodeURIComponent(name);
 const emptyParams: RouteParams = Object.freeze({});
 const sameValue = (a: string | readonly string[], b: string | readonly string[]) =>
   Array.isArray(a) || Array.isArray(b)
@@ -97,9 +134,13 @@ const sameRoute = (route: NavRoute, entry: RouteChainEntry, query: RouteParams) 
  * `RokuRouterProvider`, as they read a `RouterStore`. */
 export class NavigationStore implements RouterLike {
   readonly root: RouteNode;
+  private publicStates = new WeakMap<NavState, FacadeState>();
   private readonly listeners = new Set<() => void>();
   private readonly navigators = new Map<RouteNode, NavigatorConfig>();
-  private readonly routeListeners = new Map<string, Map<RouteEvent, Set<() => void>>>();
+  private readonly routeListeners = new Map<
+    string,
+    Map<RouteEvent, Set<(event: NavigationEvent) => void>>
+  >();
   private readonly routeOptions = new Map<string, Readonly<Record<string, unknown>>>();
   private sequence = 0;
   private optionsVersion = 0;
@@ -139,6 +180,52 @@ export class NavigationStore implements RouterLike {
   /** The state of the navigator held by a layout route (the root layout's by `rootKey`). */
   getNavigatorState(routeKey: string): NavState | undefined {
     return routeKey === this.rootKey ? this.state : this.byKey.get(routeKey)?.state;
+  }
+  /** React Navigation's public state for a layout, including its nested navigators. */
+  getPublicState(owner = this.rootKey): FacadeState | undefined {
+    const state = this.getNavigatorState(owner);
+    if (!state) return undefined;
+    let result = this.publicStates.get(state);
+    if (!result) {
+      const layout = owner === this.rootKey ? this.root : this.getRoute(owner)?.node;
+      const config = layout && this.navigators.get(layout);
+      const tabs = config?.type === "tabs";
+      const mounted = state.routes.map((route) => ({
+        key: route.key,
+        name: route.node.name,
+        params: route.params,
+        ...(route.state && { state: this.getPublicState(route.key) }),
+      }));
+      const names = layout?.children.map((child) => child.name) ?? [];
+      const routeNames = tabs
+        ? (config.order ?? names).filter((name) => !config.blocked?.includes(name))
+        : names;
+      const routes = tabs
+        ? routeNames.map(
+            (name) =>
+              mounted.find((route) => route.name === name) ?? {
+                key: lazyTabKey(owner, name),
+                name,
+                params: emptyParams,
+              },
+          )
+        : mounted;
+      result = {
+        key: owner,
+        type: tabs ? "tab" : "stack",
+        stale: false,
+        index: tabs
+          ? Math.max(
+              0,
+              routes.findIndex((route) => route.key === mounted[state.index]?.key),
+            )
+          : state.index,
+        routeNames,
+        routes,
+      };
+      this.publicStates.set(state, result);
+    }
+    return result;
   }
   getRoute(key: string): NavRoute | undefined {
     return this.byKey.get(key);
@@ -195,7 +282,13 @@ export class NavigationStore implements RouterLike {
     this.navigators.set(layout, config);
     // A screen that asked what kind of navigator holds it before the navigator
     // mounted gets the answer now.
-    if (before !== config.type) {
+    if (
+      before !== config.type ||
+      (config.type === "tabs" &&
+        (previous?.order?.join("\0") !== config.order?.join("\0") ||
+          previous?.blocked?.join("\0") !== config.blocked?.join("\0")))
+    ) {
+      this.publicStates = new WeakMap();
       this.version++;
       this.publish();
     }
@@ -224,7 +317,13 @@ export class NavigationStore implements RouterLike {
       const parentPath = route?.path ?? emptyParams,
         query = route?.query ?? emptyParams;
       routes = [
-        this.buildRoute([{ node: child, consumed: [], path: parentPath }], 0, query, parentPath),
+        this.buildRoute(
+          [{ node: child, consumed: [], path: parentPath }],
+          0,
+          query,
+          parentPath,
+          config?.type === "tabs" ? lazyTabKey(layoutRouteKey, child.name) : undefined,
+        ),
       ];
     }
     const kept = routes.indexOf(focused);
@@ -261,7 +360,13 @@ export class NavigationStore implements RouterLike {
     const parentPath = route?.path ?? emptyParams,
       query = route?.query ?? emptyParams;
     const added = missing.map((child) =>
-      this.buildRoute([{ node: child, consumed: [], path: parentPath }], 0, query, parentPath),
+      this.buildRoute(
+        [{ node: child, consumed: [], path: parentPath }],
+        0,
+        query,
+        parentPath,
+        lazyTabKey(layoutRouteKey, child.name),
+      ),
     );
     this.commit(
       this.replaceState(layoutRouteKey, { ...state, routes: [...state.routes, ...added] }),
@@ -271,6 +376,8 @@ export class NavigationStore implements RouterLike {
   jumpTo(layoutRouteKey: string, name: string): void {
     this.assertActive();
     const route = layoutRouteKey === this.rootKey ? undefined : this.byKey.get(layoutRouteKey);
+    // The tab listener may have replaced the enclosing stack before the default action runs.
+    if (layoutRouteKey !== this.rootKey && !route?.state) return;
     const state = route ? route.state : this.state,
       layout = route ? route.node : this.root;
     const child = layout.children.find((entry) => entry.name === name);
@@ -289,6 +396,7 @@ export class NavigationStore implements RouterLike {
         0,
         query,
         parentPath,
+        lazyTabKey(layoutRouteKey, child.name),
       );
       next = {
         routes: [...state.routes, created],
@@ -316,6 +424,113 @@ export class NavigationStore implements RouterLike {
     this.assertActive();
     const next = this.pop(this.root, this.state, "back");
     if (next) this.commit(next);
+  }
+  /** Pop the named navigator, preserving covered stacks and tab state. Untargeted
+   * actions bubble to an enclosing navigator that can handle them. */
+  dispatchStackPop(action: NavigationAction, origin: string): boolean {
+    if (action.type !== "POP" && action.type !== "POP_TO" && action.type !== "POP_TO_TOP")
+      return false;
+    this.assertActive();
+    const payload = action.payload as
+      { name?: string; count?: number; params?: HrefParams; merge?: boolean } | undefined;
+    let owner = action.target ?? origin;
+    for (;;) {
+      const layout = owner === this.rootKey ? this.root : this.byKey.get(owner)?.node;
+      const state = this.getNavigatorState(owner);
+      if (!layout || !state) break;
+      if (this.navigatorType(layout) === "stack") {
+        const at =
+          action.target && action.source && action.type !== "POP_TO_TOP"
+            ? state.routes.findIndex((route) => route.key === action.source)
+            : state.index;
+        if (at < 0) break;
+        let routes: readonly NavRoute[] | undefined;
+        if (action.type === "POP_TO") {
+          const node = layout.children.find((child) => child.name === payload?.name);
+          if (node && !this.navigators.get(layout)?.blocked?.includes(node.name)) {
+            const through = state.routes.slice(0, at + 1);
+            const index = through.map((route) => route.node).lastIndexOf(node);
+            const retained = through[index];
+            const route = this.routeForPopTo(
+              owner,
+              node,
+              retained,
+              payload?.params,
+              payload?.merge,
+            );
+            if (!route) break;
+            if (index === state.index && route === retained) return true;
+            routes = [...state.routes.slice(0, index < 0 ? at : index), route];
+          }
+        } else if (at > 0) {
+          const count = action.type === "POP_TO_TOP" ? at : (payload?.count ?? 1);
+          if (!Number.isInteger(count) || count <= 0) break;
+          routes = [
+            ...state.routes.slice(0, Math.max(1, at - count + 1)),
+            ...state.routes.slice(at + 1),
+          ];
+        }
+        if (routes) {
+          this.commit(this.replaceState(owner, { ...state, routes, index: routes.length - 1 }));
+          return true;
+        }
+      }
+      if (action.target !== undefined || owner === this.rootKey) break;
+      owner = this.parentOf(owner)?.key ?? this.rootKey;
+    }
+    warnOnce(
+      "unhandled-stack-" + action.type,
+      "RNR_NAVIGATION_ACTION",
+      `No mounted stack handled ${action.type}; the current screen stays open.`,
+    );
+    return true;
+  }
+
+  private routeForPopTo(
+    owner: string,
+    node: RouteNode,
+    retained: NavRoute | undefined,
+    params: HrefParams,
+    merge = false,
+  ): NavRoute | undefined {
+    if (retained && params === undefined && (merge || sameParams(retained.query, emptyParams)))
+      return retained;
+    const query = {
+      ...(merge && retained?.query),
+      ...normalizeHref({ pathname: "/", params }).params,
+    };
+    const path = { ...this.getRoute(owner)?.path, ...retained?.path };
+    for (const segment of node.pattern) {
+      const rest = catchAllName(segment);
+      const name = rest ?? dynamicName(segment);
+      if (!name) continue;
+      const value = query[name] ?? path[name];
+      // A named file cannot open until its required URL parameters have values.
+      if (value == null) return undefined;
+      path[name] = rest ? (Array.isArray(value) ? value : [String(value)]) : String(value);
+    }
+    for (const name of Object.keys(path)) delete query[name];
+    if (!retained) return this.buildRoute([{ node, path, consumed: [] }], 0, Object.freeze(query));
+    return this.withAddress(retained, Object.freeze(path), Object.freeze(query));
+  }
+
+  private withAddress(route: NavRoute, path: RouteParams, query: RouteParams): NavRoute {
+    const moved = !sameParams(path, route.path);
+    if (!moved && sameParams(query, route.query)) return route;
+    let state = route.state;
+    if (moved && state) {
+      const routes = state.routes.map((child) => {
+        const childPath = { ...path };
+        // Child bindings shadow inherited bindings, just as in buildRoute.
+        for (const segment of child.node.pattern) {
+          const name = catchAllName(segment) ?? dynamicName(segment);
+          if (name && name in child.path) childPath[name] = child.path[name];
+        }
+        return this.withAddress(child, Object.freeze(childPath), child.query);
+      });
+      state = { ...state, routes };
+    }
+    return { ...route, path, query, params: Object.freeze({ ...query, ...path }), state };
   }
   dismiss(count = 1): void {
     this.assertActive();
@@ -384,7 +599,11 @@ export class NavigationStore implements RouterLike {
   }
 
   // -- route events ---------------------------------------------------------
-  addRouteListener(key: string, event: RouteEvent, listener: () => void): () => void {
+  addRouteListener(
+    key: string,
+    event: RouteEvent,
+    listener: (event: NavigationEvent) => void,
+  ): () => void {
     this.assertActive();
     let events = this.routeListeners.get(key);
     if (!events) this.routeListeners.set(key, (events = new Map()));
@@ -433,11 +652,12 @@ export class NavigationStore implements RouterLike {
     index: number,
     query: RouteParams,
     inherited: RouteParams = emptyParams,
+    key = this.newKey(),
   ): NavRoute {
     const entry = chain[index],
       path = Object.freeze({ ...inherited, ...entry.path }),
       route: NavRoute = {
-        key: this.newKey(),
+        key,
         node: entry.node,
         path,
         query,
@@ -492,6 +712,7 @@ export class NavigationStore implements RouterLike {
     i: number,
     query: RouteParams,
     mode: "push" | "replace" | "navigate" | "singular",
+    owner: string = this.rootKey,
   ): NavState {
     const entry = chain[i],
       leaf = i === chain.length - 1,
@@ -520,12 +741,18 @@ export class NavigationStore implements RouterLike {
             path: entry.path,
             query,
             params: Object.freeze({ ...query, ...entry.path }),
-            state: this.apply(route.node, route.state, chain, i + 1, query, mode),
+            state: this.apply(route.node, route.state, chain, i + 1, query, mode, route.key),
           };
         if (updated !== route)
           routes = routes.map((item, index) => (index === existing ? updated : item));
       } else {
-        const created = this.buildRoute(chain, i, query, parentPath);
+        const created = this.buildRoute(
+          chain,
+          i,
+          query,
+          parentPath,
+          lazyTabKey(owner, entry.node.name),
+        );
         routes = [...routes, created];
         at = routes.length - 1;
       }
@@ -538,7 +765,7 @@ export class NavigationStore implements RouterLike {
     }
     // A stack. A layout that is already in front takes the rest of the path itself.
     if (!leaf && focused && focused.node === entry.node && focused.state) {
-      const inner = this.apply(focused.node, focused.state, chain, i + 1, query, mode);
+      const inner = this.apply(focused.node, focused.state, chain, i + 1, query, mode, focused.key);
       const sameQuery = sameParams(focused.query, query);
       if (inner === focused.state && sameQuery) return state;
       const updated: NavRoute = {
@@ -584,10 +811,11 @@ export class NavigationStore implements RouterLike {
     state: NavState,
     kind: "back" | "dismiss",
     all = false,
+    owner: string = this.rootKey,
   ): NavState | null {
     const focused = state.routes[state.index];
     if (focused?.state) {
-      const inner = this.pop(focused.node, focused.state, kind, all);
+      const inner = this.pop(focused.node, focused.state, kind, all, focused.key);
       if (inner)
         return {
           ...state,
@@ -620,6 +848,7 @@ export class NavigationStore implements RouterLike {
         0,
         query,
         parent,
+        lazyTabKey(owner, child.name),
       );
       return {
         routes: [...state.routes, created],
@@ -812,8 +1041,16 @@ export class NavigationStore implements RouterLike {
   }
 
   private emit(key: string, event: RouteEvent): void {
-    const set = this.routeListeners.get(key)?.get(event);
-    if (set) for (const listener of [...set]) listener();
+    this.emitRouteEvent({ type: event, target: key });
+  }
+  emitRouteEvent(event: NavigationEvent, scope?: readonly string[]): void {
+    const listeners =
+      event.target !== undefined
+        ? this.routeListeners.get(event.target)?.get(event.type)
+        : new Set(
+            scope?.flatMap((key) => [...(this.routeListeners.get(key)?.get(event.type) ?? [])]),
+          );
+    if (listeners) for (const listener of [...listeners]) listener(event);
   }
   private publish(): void {
     for (const listener of [...this.listeners]) listener();

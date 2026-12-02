@@ -9,6 +9,9 @@ import {
   tmTransaction,
   type JSX,
 } from "@roku-sdk/solid";
+import { useInput } from "@roku-sdk/runtime/input";
+import { useLaunchConfig } from "@roku-sdk/runtime/launch-config";
+import { launchURL } from "./launchURL";
 import { useLifecycle } from "@roku-sdk/runtime/lifecycle";
 import { getAudioGuide } from "@roku-sdk/runtime/audio-guide";
 import { getDeviceInfo } from "@roku-sdk/runtime/device-info";
@@ -113,6 +116,24 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     if (application) application.publishSystem(snapshot);
     else system.publish(snapshot);
   };
+  const { launchParams } = useLaunchConfig();
+  const { inputParams } = useInput();
+  let receivedURL = false;
+  createEffect(() => {
+    const url = launchURL(launchParams());
+    if (!url || receivedURL || disposed) return;
+    receivedURL = true;
+    publish({ initialURL: url, linkingURL: url });
+  });
+  createEffect(() => {
+    const params = inputParams();
+    const url = params && launchURL(params);
+    if (!url || disposed) return;
+    // A running channel receives roInput events independently of its initial
+    // launch parameters. An input during startup becomes the app's entry URL.
+    receivedURL = true;
+    publish(application ? { linkingURL: url } : { initialURL: url, linkingURL: url });
+  });
   const testChannelStore = names.TestChannelStore
     ? new SdkRequestNode(scene, names.TestChannelStore, true)
     : undefined;

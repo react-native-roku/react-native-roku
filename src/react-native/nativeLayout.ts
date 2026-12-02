@@ -10,11 +10,15 @@ import type {
 } from "./nativeHostContext";
 import type { NativeViewHandle } from "./nativeViewHandle";
 
+import type { ScrollBounds } from "./focusScrollGeometry";
+
 /** A scroll content layer that lets the render thread align a focus move. */
 export interface FocusScrollSource {
   readonly horizontal: boolean;
-  /** The application's plan: the content offset to scroll to for this target. */
-  readonly plan: (target: TVFocusScrollTarget) => number | undefined;
+  /** An explicit app offset or the offsets that reveal this target. */
+  readonly plan: (target: TVFocusScrollTarget) => number | ScrollBounds | undefined;
+  /** A snap declares an offset. Visibility bounds can narrow to one offset at an edge. */
+  readonly inferred: false | "visibility" | "snap";
   /** The visible and content extents along the axis, once measured. */
   readonly extents: () => { readonly viewport: number; readonly content: number } | undefined;
 }
@@ -40,7 +44,7 @@ export interface NativeViewLayout {
   readonly testID?: string;
   /** Scroll content offset, applied after layout. */
   readonly scrollTranslation?: readonly [number, number];
-  /** Present on a scroll content layer whose ScrollView has a `tvFocusScrollPlan`. */
+  /** Present on a scroll content layer that can reveal a focused descendant. */
   readonly focusScroll?: FocusScrollSource;
 }
 

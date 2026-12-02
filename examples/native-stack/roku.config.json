@@ -1,0 +1,6 @@
+{
+  "name": "NativeStack",
+  "displayName": "Native Stack",
+  "entry": "App.tsx",
+  "labFocus": "native"
+}

@@ -262,26 +262,22 @@ A `useTVEventHandler` observer that returns `true` cannot cancel a move the
 component has already made.
 
 On the host, `FocusRouterModel` in `src/testing/FocusRouterModel.ts` is a model of
-the component used in the repository's tests; it is not device evidence. The
-engine has not been run on a device.
+the component used in the repository's tests. Device runs can also inspect
+the focused node and its enclosing native scroll layers.
 
 ### Scrolling with the move
 
-A row or page that scrolls to show the card that gained focus would otherwise
-scroll only when React renders the move. A `ScrollView` (or `FlatList`) with
-`tvFocusScrollPlan` lets the render thread scroll in the same transaction as the
-focus move; see [scroll with focus](getting-started.md#scroll-with-focus-experimental).
-The application owns the alignment; the plan only says where to scroll. For each
-card in the table, and for each scroll container around it that has a plan
-(a horizontal row inside a vertical page counts twice), the package asks the
-plan with the card's committed extent and writes the container's content
-translation into the card's move. A plan that answers `undefined`, a container
-whose committed layout cannot be reproduced and a `ScrollView` with
-`scrollEnabled={false}` are left to JavaScript. The answer is not limited to the
-scrollable range on the render thread; when JavaScript follows the move its
-`ScrollView` asks the same plan, limits the answer and renders it. The
-re-application of the focused card's writes after a stale commit includes its
-scroll.
+A row or page can reveal the newly focused control from measured item sizes
+and standard ScrollView props. The focus table holds the range of scroll
+positions that show the control. On a quick reversal the remote keeps the
+current physical position if the card is already visible. With
+`snapToInterval` or `snapToOffsets` it prepares one aligned stop. When JavaScript handles a directional key, a
+committed layout can send that stop in the same batch as its native focus
+request. The existing focus observation confirms the move. If the device
+declines it, the committed scroll position is restored. Layouts
+whose nested masks need an unknown displacement wait for the JS scroll.
+An explicit `tvFocusScrollPlan` can still supply a custom offset. See
+[scroll with focus](getting-started.md#scroll-with-focus-experimental).
 
 A Roku places a mask nested in another mask from the outermost mask's origin,
 so a rounded clip inside a scrolling row inside another rounded clip would stay

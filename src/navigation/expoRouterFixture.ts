@@ -51,6 +51,7 @@ export const button = (id: string, props: object = {}) =>
  * what is shown and to press controls the way the remote does. */
 export async function mount(
   element: () => ReturnType<typeof createElement> | Promise<ReturnType<typeof createElement>>,
+  system?: import("../react-native/NativeSystemState").NativeSystemState,
 ) {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput(),
@@ -58,6 +59,7 @@ export async function mount(
   const rasters = recordingRasters();
   const root = createNativeRoot(scene, {
     input,
+    system,
     viewport: { width: 800, height: 600 },
     graphics: { effects: true, composedMasks: true },
     textRaster: rasters.provider,

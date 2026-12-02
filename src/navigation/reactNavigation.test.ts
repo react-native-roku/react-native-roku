@@ -5,6 +5,7 @@ import { NativeInput } from "../react-native/NativeInput";
 import { Pressable, Text, View } from "../react-native/primitives";
 import type { NativeViewHandle } from "../react-native/nativeViewHandle";
 import { installNativeAnimationFrames } from "../services/nativeTimers";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 // A real React Navigation container and native stack, run through the Roku
@@ -12,6 +13,8 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 // imported after a root exists, as an application's modules are on a device.
 // vitest.config.ts takes the same React Native variants of React Navigation's
 // platform files that the Roku build takes.
+
+const warnings = developmentWarnings();
 
 const text = {
   prepare() {},
@@ -50,8 +53,9 @@ async function setup(
   }) => Record<string, ComponentType<{ navigation: Navigation; route: { params?: any } }>>,
   options: { screenOptions?: object; controlFocusTimers?: boolean } = {},
 ) {
-  if (options.controlFocusTimers) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  // Install the native host before replacing its timers. Vitest then restores the host disposers.
   installNativeAnimationFrames();
+  if (options.controlFocusTimers) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const scene = new RecordingSceneGraph(),
     input = new NativeInput(),
     errors: Error[] = [];
@@ -348,5 +352,42 @@ it(
     }
     expect(app.scene.nodes.size).toBe(baseline);
     expect(app.errors).toEqual([]);
+  },
+);
+
+it("changes screens and warns once for each unsupported native-stack option", async () => {
+  const app = await setup(
+    () => ({
+      Home: ({ navigation }) => button("open", { onPress: () => navigation.navigate("Details") }),
+      Details: () => button("detail"),
+    }),
+    { screenOptions: { gestureEnabled: true, animation: "fade", presentation: "formSheet" } },
+  );
+  await app.press("open");
+  expect(app.focusable("detail")).toBe(true);
+  expect(await app.back()).toBe(true);
+  expect(app.focusable("open")).toBe(true);
+  expect(warnings.count("RNR_NAVIGATION_OPTION")).toBe(3);
+  expect(app.errors).toEqual([]);
+});
+
+it.each(["transparentModal", "containedTransparentModal"])(
+  "keeps covered controls out of remote focus under a native-stack %s",
+  async (presentation) => {
+    const app = await setup(
+      () => ({
+        Shelf: ({ navigation }) => button("open", { onPress: () => navigation.navigate("Detail") }),
+        Detail: () => button("detail"),
+      }),
+      { screenOptions: { presentation } },
+    );
+    const opener = app.node("open");
+    await app.press("open");
+    expect(app.focusable("detail")).toBe(true);
+    expect(app.focusable("open")).toBe(false);
+    expect(await app.back()).toBe(true);
+    expect(app.node("open")).toBe(opener);
+    expect(app.focusable("open")).toBe(true);
+    expect(warnings.count("RNR_NAVIGATION_OPTION")).toBe(1);
   },
 );

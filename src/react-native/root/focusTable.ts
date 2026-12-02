@@ -15,10 +15,19 @@ import type { FocusDirection } from "./nativeOverrides";
 export const tableDirections: readonly FocusDirection[] = ["up", "down", "left", "right"];
 
 export type WriteValue = number | string | boolean | readonly number[];
+/** Native translation limits and its last committed position, in SceneGraph coordinates. */
+export interface PreparedScrollRange {
+  readonly axis: 0 | 1;
+  readonly min: number;
+  readonly max: number;
+  readonly origin: readonly [number, number];
+}
 /** Fields the router writes to one node in the same transaction as a focus move. */
 export interface PreparedWrite {
   /** The `id` field of the native node. */
   readonly node: string;
+  /** Keep the live translation on this axis within these inclusive bounds. */
+  readonly scrollRange?: PreparedScrollRange;
   readonly fields: Readonly<Record<string, WriteValue>>;
 }
 

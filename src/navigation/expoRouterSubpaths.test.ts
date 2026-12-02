@@ -295,3 +295,67 @@ it("NavigationContainer from expo-router/react-navigation draws its children and
   expect(warnings.all().filter((line) => line.includes("NavigationContainer"))).toHaveLength(1);
   expect(app.errors).toEqual([]);
 });
+
+it("delivers NativeTabs screenListeners on first selection and reselection", async () => {
+  const events: { type: string; target?: string; data?: unknown; preventDefault?: () => void }[] =
+    [];
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () =>
+          createElement(
+            NativeTabs,
+            {
+              screenListeners: { tabPress: (event) => events.push(event) },
+            },
+            createElement(NativeTabs.Trigger, { name: "one", testID: "native-one" }),
+            createElement(NativeTabs.Trigger, { name: "two", testID: "native-two" }),
+          ),
+      },
+      "./one.tsx": { default: page(button("one")) },
+      "./two.tsx": { default: page(button("two")) },
+    },
+    "/one",
+  );
+  await app.press("native-two");
+  expect(app.focusable("two")).toBe(true);
+  await app.press("native-two");
+  expect(events).toHaveLength(2);
+  expect(events[0]?.target).toBeTruthy();
+  expect(events[0]).toMatchObject({
+    type: "tabPress",
+    data: { __internalTabsType: "native", isPrevented: false },
+  });
+  expect(events[1]?.target).toBe(events[0]?.target);
+  expect(events[1]?.preventDefault).toBeUndefined();
+});
+
+it("a container ref uncovers a retained tab by its public root key", async () => {
+  const ref = rn.createNavigationContainerRef();
+  const app = await open({
+    "./_layout.tsx": { default: () => createElement(Stack) },
+    "./(tabs)/_layout.tsx": { default: () => createElement(Tabs) },
+    "./(tabs)/index.tsx": {
+      default: () => button("opener", { onPress: () => ref.navigate("/folder") }),
+    },
+    "./folder.tsx": {
+      default: () =>
+        button("unwind", {
+          onPress: () =>
+            ref.dispatch({
+              ...rn.StackActions.popTo("(tabs)", undefined, { merge: true }),
+              target: ref.getRootState()?.key,
+            }),
+        }),
+    },
+  });
+  const opener = app.node("opener");
+  const original = ref.getCurrentRoute()?.key;
+  await app.press("opener");
+  expect(app.focusable("unwind")).toBe(true);
+  await app.press("unwind");
+  expect(app.focusable("opener")).toBe(true);
+  expect(app.node("opener")).toBe(opener);
+  expect(ref.getCurrentRoute()?.key).toBe(original);
+  expect(app.errors).toEqual([]);
+});

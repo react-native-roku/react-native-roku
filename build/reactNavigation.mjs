@@ -1,4 +1,7 @@
-import { existsSync } from "node:fs";
+import { resolveRokuRelative } from "./resolution.mjs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { dirname, extname, resolve } from "node:path";
 
 /** The platform leaves of `@react-navigation/native` that a Roku build must
@@ -34,12 +37,42 @@ function variantFile(stem, extension, variants) {
   return null;
 }
 
-export function reactNavigationLeaf(specifier, importer) {
+/** Keep the installed library's view and let development builds inspect its resolved
+ * screen options. The import is absolute so different installed versions keep their own view. */
+function stackViewEntry(root, upstream) {
+  const directory = resolve(root, ".roku/generated/navigation");
+  mkdirSync(directory, { recursive: true });
+  const path = resolve(
+    directory,
+    "native-stack-" + createHash("sha256").update(upstream).digest("hex").slice(0, 16) + ".mjs",
+  );
+  const adapter = fileURLToPath(new URL("../src/navigation/stackOptions.ts", import.meta.url));
+  const source = [
+    "import * as views from " + JSON.stringify(upstream) + ";",
+    "import {reviewedNativeStackView} from " + JSON.stringify(adapter) + ";",
+    "export * from " + JSON.stringify(upstream) + ";",
+    "export const NativeStackView = reviewedNativeStackView(views);",
+    "export default NativeStackView;",
+    "",
+  ].join("\n");
+  if (!existsSync(path) || readFileSync(path, "utf8") !== source) writeFileSync(path, source);
+  return path;
+}
+
+export function reactNavigationLeaf(specifier, importer, root, fileOrder) {
   if (!importer || !(specifier.startsWith("./") || specifier.startsWith("../"))) return null;
   const base = resolve(dirname(importer), specifier),
     extension = extname(base),
     stem = extension ? base.slice(0, -extension.length) : base,
     name = stem.split(/[\\/]/).pop();
+  if (
+    root &&
+    name === "NativeStackView" &&
+    /[\\/]node_modules[\\/]@react-navigation[\\/]native-stack[\\/](?:lib|src)[\\/]/.test(importer)
+  ) {
+    const view = resolveRokuRelative(importer, specifier, fileOrder);
+    if (view) return stackViewEntry(root, view);
+  }
   if (specifier.startsWith("./") && navigationNative.test(importer) && leaves.has(name))
     return variantFile(stem, extension, [".native"]);
   if (navigationDrawer.test(importer) && drawerLeaves.has(name))

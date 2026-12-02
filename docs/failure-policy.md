@@ -305,10 +305,11 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 | `C09_EXTERNAL_URL`       | MIXED    | `Linking.openSettings` opens nothing (DEGRADE); `Linking.openURL` rejects, as React Native does when nothing can open the URL (KEEP). |
 | `C09_HREF`               | KEEP     | An href the router cannot resolve would navigate to the wrong place.                                                                  |
 | `C09_LINKING_EVENT`      | DEGRADE  | An unknown `Linking` event gives a subscription that never fires.                                                                     |
+| `C09_NAVIGATION_ACTION`  | DEGRADE  | An unhandled navigation action leaves the current navigator in place and warns once per action type in development.                   |
 | `C09_PATH_PARAMETER`     | KEEP     | Changing a canonical path parameter must be an explicit navigation.                                                                   |
 | `C09_ROUTER_DISPOSED`    | KEEP     | Using a disposed router is a lifecycle error.                                                                                         |
 | `C09_ROUTER_HOST`        | KEEP     | Router hooks outside the router provider are a programmer error; expo-router throws too.                                              |
-| `C09_ROUTER_SURFACE`     | KEEP     | `Stack`, `Tabs`, `Slot` and the rest need the router shell (roadmap item 2); rendering nothing would blank the whole app.             |
+| `C09_ROUTER_SURFACE`     | KEEP     | A manually constructed history store has no screen tree for a navigator. Expo's file-based entry supplies one.                        |
 | `C09_SCREENS_SEARCH_BAR` | DEGRADE  | The native `SearchBar` draws nothing.                                                                                                 |
 
 ### Vector graphics (SVG)

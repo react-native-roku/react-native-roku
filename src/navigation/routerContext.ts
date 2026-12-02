@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import { holdLaunchComplete, releaseLaunchComplete } from "../application/launchComplete";
 import {
   createContext,
@@ -15,7 +16,14 @@ import {
 import { Pressable, Text } from "../react-native/primitives";
 import type { NativeStyle } from "../react-native/styleSheet";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { NavigationStore, type RouteEvent, type RouterLike } from "./NavigationStore";
+import {
+  NavigationStore,
+  type FacadeState,
+  type NavigationEvent,
+  type NavigationAction,
+  type RouteEvent,
+  type RouterLike,
+} from "./NavigationStore";
 import type { RouteNode } from "./routeTree";
 import type { RouteParams, RouterHref } from "./RouterStore";
 
@@ -190,15 +198,24 @@ export interface RokuNavigation {
   setParams(params: Parameters<RouterLike["setParams"]>[0]): void;
   isFocused(): boolean;
   jumpTo(name: string): void;
-  addListener(type: RouteEvent | "beforeRemove", listener: () => void): () => void;
+  addListener(
+    type: RouteEvent | "beforeRemove",
+    listener: (event: NavigationEvent) => void,
+  ): () => void;
   getParent(): RokuNavigation | undefined;
-  getState(): unknown;
-  dispatch(action: { readonly type: string; readonly payload?: unknown }): void;
+  getState(): FacadeState | undefined;
+  dispatch(action: NavigationAction): void;
 }
-export function createNavigation(store: RouterLike, screen: ScreenIdentity | null): RokuNavigation {
+export function createNavigation(
+  store: RouterLike,
+  screen: ScreenIdentity | null,
+  owner?: ScreenIdentity,
+): RokuNavigation {
   const tree = store instanceof NavigationStore ? store : undefined;
   const parentOf = (): ScreenIdentity | null => {
     if (!tree || !screen) return null;
+    // A lazy screen already has a descriptor before it mounts in the route tree.
+    if (owner) return owner.key === tree.rootKey ? null : owner;
     const parent = tree.parentOf(screen.key);
     return parent ? { key: parent.key, node: parent.node } : null;
   };
@@ -225,42 +242,47 @@ export function createNavigation(store: RouterLike, screen: ScreenIdentity | nul
       const parent = parentOf();
       return parent ? createNavigation(store, parent) : undefined;
     },
-    getState: () => (tree && screen ? tree.getNavigatorState(screen.key) : undefined),
-    dispatch: (action) => {
-      const payload = action.payload as { name?: unknown; path?: unknown } | undefined;
-      // An action built from a path (`useLinkBuilder().buildAction`) opens that path.
-      const path =
-        typeof payload?.path === "string"
-          ? payload.path
-          : typeof payload?.name === "string" && payload.name.startsWith("/")
-            ? payload.name
-            : undefined;
-      if (action.type === "GO_BACK" || action.type === "POP") store.back();
-      else if (action.type === "POP_TO_TOP") store.dismissAll();
-      else if (action.type === "JUMP_TO" && typeof payload?.name === "string") {
-        if (tree) tree.jumpTo(parentOf()?.key ?? tree.rootKey, payload.name);
-      } else if (path !== undefined && action.type === "NAVIGATE") store.navigate(path);
-      else if (path !== undefined && action.type === "PUSH") store.push(path);
-      else if (path !== undefined && action.type === "REPLACE") store.replace(path);
-      else
-        throw new RokuHostError(
-          "C09_NAVIGATION_ACTION",
-          `Navigation action ${action.type} is not available; use the router`,
-        );
-    },
+    getState: () => tree?.getPublicState(parentOf()?.key),
+    dispatch: (action) => dispatchNavigationAction(store, action, parentOf()?.key),
   };
+}
+/** Both the container ref and a screen dispatch through the same file navigator. */
+export function dispatchNavigationAction(
+  store: RouterLike,
+  action: NavigationAction,
+  origin?: string,
+): void {
+  const tree = store instanceof NavigationStore ? store : undefined;
+  if (tree && tree.dispatchStackPop(action, origin ?? tree.rootKey)) return;
+  const payload = action.payload as { name?: unknown; path?: unknown } | undefined;
+  const candidate = payload?.path ?? payload?.name;
+  const path = typeof candidate === "string" && candidate.startsWith("/") ? candidate : undefined;
+  if (action.type === "GO_BACK" || action.type === "POP") store.back();
+  else if (action.type === "POP_TO_TOP") store.dismissAll();
+  else if (action.type === "JUMP_TO" && tree && typeof payload?.name === "string")
+    tree.jumpTo(action.target ?? origin ?? tree.rootKey, payload.name);
+  else if (path && action.type === "NAVIGATE") store.navigate(path);
+  else if (path && action.type === "PUSH") store.push(path);
+  else if (path && action.type === "REPLACE") store.replace(path);
+  else
+    warnOnce(
+      "unhandled-navigation-" + action.type,
+      "C09_NAVIGATION_ACTION",
+      `The router did not handle ${action.type}; the current screen stays open.`,
+    );
 }
 export function useNavigation(): RokuNavigation {
   const store = useStore(),
     screen = useContext(ScreenContext);
   return useMemo(() => createNavigation(store, screen), [store, screen]);
 }
-/** Whether routes have been mounted: Expo Router apps wait for it before
- * navigating on start. */
-export function useRootNavigationState(): { readonly key: string } {
+/** The root navigator. A manual history store exposes its current location key. */
+export function useRootNavigationState(): Pick<FacadeState, "key"> & Partial<FacadeState> {
   const store = useStore();
-  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  return useMemo(() => ({ key: snapshot.key }), [snapshot.key]);
+  const snapshot = useSyncExternalStore(store.subscribe, () =>
+    store instanceof NavigationStore ? store.getPublicState()! : store.getSnapshot(),
+  );
+  return useMemo(() => ("routes" in snapshot ? snapshot : { key: snapshot.key }), [snapshot]);
 }
 export const useRootNavigation = useRootNavigationState;
 

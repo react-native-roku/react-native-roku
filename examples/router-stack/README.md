@@ -8,7 +8,9 @@ with no `src/App.tsx` and an `app` folder, the build treats the folder as the ap
 routes.
 
 ```sh
+cp package.template.json package.json
 pnpm install
+pnpm start        # Expo phone app
 pnpm build        # dist/roku-app.zip
 pnpm dev          # browser preview
 ```

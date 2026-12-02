@@ -1,5 +1,5 @@
 import { createElement as h, createRef } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
@@ -9,7 +9,7 @@ import { NativeInput } from "./NativeInput";
 import type { TVFocusScrollTarget } from "./nativeHostContext";
 import { Pressable } from "./primitives";
 import { FlatList } from "./flatList";
-import { ScrollView, type ScrollViewHandle } from "./scrollView";
+import { ScrollView, type ScrollViewHandle, type ScrollViewProps } from "./scrollView";
 
 const textFor = (scene: RecordingSceneGraph) => ({
   prepare() {},
@@ -32,10 +32,15 @@ interface Plans {
   row?: Plan;
   page?: Plan;
   rowRef?: React.Ref<ScrollViewHandle>;
+  rowProps?: Pick<
+    ScrollViewProps,
+    "snapToInterval" | "snapToAlignment" | "contentInset" | "scrollEnabled"
+  >;
+  onCardFocus?: ScrollViewProps["onFocus"];
 }
 
 /** A vertical page of three horizontal rows of six 100-point cards, in a 300 by 250 page. */
-function Page({ row, page, rowRef }: Plans) {
+function Page({ row, page, rowRef, rowProps, onCardFocus }: Plans) {
   return h(
     ScrollView,
     {
@@ -53,9 +58,15 @@ function Page({ row, page, rowRef }: Plans) {
           horizontal: true,
           style: { width: 300, height: 100, flexGrow: 0 },
           tvFocusScrollPlan: row,
+          ...rowProps,
         },
         [0, 1, 2, 3, 4, 5].map((c) =>
-          h(Pressable, { key: c, nativeID: `r${r}c${c}`, style: { width: 100, height: 100 } }),
+          h(Pressable, {
+            key: c,
+            nativeID: `r${r}c${c}`,
+            onFocus: onCardFocus,
+            style: { width: 100, height: 100 },
+          }),
         ),
       ),
     ),
@@ -337,3 +348,176 @@ it("passes a FlatList's plan to its scroll view", async () => {
     input.dispose();
   }
 });
+
+it("reveals a shelf card on the render thread and keeps its physical offset when reversing direction", async () => {
+  const f = await routed({});
+  try {
+    const row = f.layer("row-0");
+    for (let i = 0; i < 4; i++) f.scene.router.press("right");
+    expect(f.scene.router.physical?.fields.id).toBe("r0c4");
+    expect(row.fields.translation).toEqual([-200, 0]);
+    f.scene.router.press("left");
+    expect(f.scene.router.physical?.fields.id).toBe("r0c3");
+    expect(row.fields.translation).toEqual([-200, 0]);
+    f.scene.router.flush();
+    await settle(f.root);
+    expect(f.input.focusedID).toBe("r0c3");
+    expect(row.fields.translation).toEqual([-200, 0]);
+  } finally {
+    f.close();
+  }
+});
+
+it("uses snap alignment and content insets on the remote and on the committed layout", async () => {
+  const f = await routed({
+    rowProps: { snapToInterval: 100, snapToAlignment: "center", contentInset: { left: 20 } },
+  });
+  try {
+    f.scene.router.press("right");
+    f.scene.router.press("right");
+    expect(f.layer("row-0").fields.translation).toEqual([-90, 0]);
+    f.scene.router.flush();
+    await settle(f.root);
+    expect(f.input.focusedID).toBe("r0c2");
+    expect(f.layer("row-0").fields.translation).toEqual([-90, 0]);
+    f.render({ rowProps: { snapToInterval: 100, snapToAlignment: "start" } });
+    await settle(f.root);
+    f.scene.router.press("right");
+    expect(f.layer("row-0").fields.translation).toEqual([-300, 0]);
+  } finally {
+    f.close();
+  }
+});
+
+it.each(["cancel", "stop", "imperative"] as const)(
+  "lets a target %s the default reveal after its native move",
+  async (kind) => {
+    const ref = createRef<ScrollViewHandle>();
+    const f = await routed({
+      rowRef: ref,
+      onCardFocus: (event) => {
+        if (event.target.nativeID !== "r0c3") return;
+        if (kind === "cancel") event.preventDefault();
+        else if (kind === "stop") event.stopPropagation();
+        else ref.current!.scrollTo({ x: 0 });
+      },
+    });
+    try {
+      for (let i = 0; i < 3; i++) f.scene.router.press("right");
+      expect(f.layer("row-0").fields.translation).toEqual([-100, 0]);
+      f.scene.router.flush();
+      await settle(f.root);
+      expect(f.input.focusedID).toBe("r0c3");
+      expect(f.layer("row-0").fields.translation).toEqual([0, 0]);
+      f.scene.router.press("left");
+      expect(f.scene.router.physical?.fields.id).toBe("r0c2");
+      expect(f.layer("row-0").fields.translation).toEqual([0, 0]);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+it("applies the focused card's snap during a JavaScript-routed direction before its native observation", async () => {
+  const app = await routed({ rowProps: { snapToInterval: 100, snapToAlignment: "center" } });
+  try {
+    app.scene.router.setFocus(app.node("r0c2"));
+    app.scene.router.flush();
+    await settle(app.root);
+    expect(app.layer("row-0").fields.translation).toEqual([-100, 0]);
+    // The native table can forward a direction to JS. The focus request reaches
+    // the device immediately; its return observation can arrive a turn later.
+    expect(app.input.dispatch({ key: "right", phase: "down" })).toBe(true);
+    expect(app.scene.router.physical?.fields.id).toBe("r0c3");
+    expect(app.layer("row-0").fields.translation).toEqual([-200, 0]);
+    app.scene.router.flush();
+    app.input.dispatch({ key: "right", phase: "up" });
+    await settle(app.root);
+    expect(app.layer("row-0").fields.translation).toEqual([-200, 0]);
+  } finally {
+    app.close();
+  }
+});
+
+it("restores the previous snap when the device declines a JavaScript focus request", async () => {
+  const app = await routed({ rowProps: { snapToInterval: 100, snapToAlignment: "center" } });
+  try {
+    const opener = app.node("r0c2");
+    app.scene.router.setFocus(opener);
+    app.scene.router.flush();
+    await settle(app.root);
+    const decline = vi.spyOn(app.scene.router, "setFocus").mockImplementation(() => {});
+    app.input.dispatch({ key: "right", phase: "down" });
+    app.input.dispatch({ key: "right", phase: "up" });
+    expect(app.layer("row-0").fields.translation).toEqual([-200, 0]);
+    expect(app.scene.router.physical).toBe(opener);
+    await vi.waitFor(() => expect(app.layer("row-0").fields.translation).toEqual([-100, 0]));
+    expect(app.input.focusedID).toBe("r0c2");
+    decline.mockRestore();
+  } finally {
+    app.close();
+  }
+});
+
+it.each(["cancel", "stop", "imperative"])(
+  "lets a card %s its early JavaScript-routed snap on the focus observation",
+  async (kind) => {
+    const ref = createRef<ScrollViewHandle>();
+    const app = await routed({
+      rowRef: ref,
+      rowProps: { snapToInterval: 100, snapToAlignment: "center" },
+      onCardFocus: (event) => {
+        if (event.target.nativeID !== "r0c3") return;
+        if (kind === "cancel") event.preventDefault();
+        else if (kind === "stop") event.stopPropagation();
+        else ref.current!.scrollTo({ x: 100 });
+      },
+    });
+    try {
+      app.scene.router.setFocus(app.node("r0c2"));
+      app.scene.router.flush();
+      await settle(app.root);
+      app.input.dispatch({ key: "right", phase: "down" });
+      expect(app.layer("row-0").fields.translation).toEqual([-200, 0]);
+      app.scene.router.flush();
+      app.input.dispatch({ key: "right", phase: "up" });
+      await settle(app.root);
+      expect(app.input.focusedID).toBe("r0c3");
+      await vi.waitFor(() => expect(app.layer("row-0").fields.translation).toEqual([-100, 0]));
+    } finally {
+      app.close();
+    }
+  },
+);
+
+it.each([false, true])(
+  "respects custom placement at a plain ScrollView edge (focus handler: %s)",
+  async (custom) => {
+    const ref = createRef<ScrollViewHandle>();
+    const app = await routed({
+      rowRef: ref,
+      onCardFocus: custom
+        ? (event) => {
+            if (event.target.nativeID === "r0c0") ref.current?.scrollTo({ x: 30 });
+          }
+        : undefined,
+    });
+    try {
+      app.scene.router.setFocus(app.node("r0c1"));
+      app.scene.router.flush();
+      await settle(app.root);
+      ref.current!.scrollTo({ x: 100 });
+      await settle(app.root);
+      expect(app.layer("row-0").fields.translation).toEqual([-100, 0]);
+      expect(app.input.dispatch({ key: "left", phase: "down" })).toBe(true);
+      expect(app.scene.router.physical?.fields.id).toBe("r0c0");
+      expect(app.layer("row-0").fields.translation).toEqual(custom ? [-100, 0] : [0, 0]);
+      app.scene.router.flush();
+      app.input.dispatch({ key: "left", phase: "up" });
+      await settle(app.root);
+      expect(app.layer("row-0").fields.translation).toEqual(custom ? [-30, 0] : [0, 0]);
+    } finally {
+      app.close();
+    }
+  },
+);

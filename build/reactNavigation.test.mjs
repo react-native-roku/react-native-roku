@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { build } from "esbuild";
+import { isValidElement } from "react";
 import { rokuPlugin } from "./esbuild.mjs";
 import { packageRoot } from "./index.mjs";
 import { reactNavigationLeaf } from "./reactNavigation.mjs";
@@ -101,4 +102,52 @@ test("the Roku bundle listens for Back and never touches the browser", async () 
   assert.match(code, /BackHandler\.addEventListener\("hardwareBackPress"/);
   assert.doesNotMatch(code, /document\.title/);
   assert.doesNotMatch(code, /window\.history/);
+});
+
+test("preserves both native stack export shapes and the platform file selected by the app", async () => {
+  const { root } = fakePackage();
+  try {
+    const views = join(root, "node_modules/@react-navigation/native-stack/src/views");
+    mkdirSync(views, { recursive: true });
+    const importer = join(views, "../navigators/createNativeStackNavigator.tsx");
+    for (const [suffix, shape] of [
+      ["", "export default"],
+      [".native", "export"],
+    ]) {
+      writeFileSync(
+        join(views, "NativeStackView" + suffix + ".tsx"),
+        shape + " function NativeStackView(){ return " + JSON.stringify("view" + suffix) + "; }",
+      );
+    }
+    for (const [order, marker] of [
+      [undefined, "view"],
+      [{ dependencies: [".native", ""] }, "view.native"],
+    ]) {
+      const file = reactNavigationLeaf("../views/NativeStackView", importer, root, order);
+      const result = await build({
+        entryPoints: [file],
+        bundle: true,
+        write: false,
+        format: "esm",
+        platform: "node",
+        define: { __DEV__: "false", "process.env.NODE_ENV": '"production"' },
+      });
+      const module = await import(
+        "data:text/javascript;base64," +
+          Buffer.from(result.outputFiles[0].contents).toString("base64")
+      );
+      assert.equal(module.default, module.NativeStackView);
+      const home = { options: { presentation: "card" } };
+      const modal = { options: { presentation: "transparentModal" } };
+      const props = { descriptors: { home, modal } };
+      const view = module.NativeStackView(props);
+      assert.ok(isValidElement(view));
+      assert.equal(view.type(view.props), marker);
+      assert.equal(view.props.descriptors.home, home);
+      assert.equal(view.props.descriptors.modal.options.presentation, "card");
+      assert.equal(modal.options.presentation, "transparentModal");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

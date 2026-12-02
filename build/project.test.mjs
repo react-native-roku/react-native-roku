@@ -352,6 +352,7 @@ test("both build paths write the same manifest entries, including the configured
     ui_resolutions: "fhd",
     rsg_version: "2.0",
     run_as_process: 1,
+    supports_input_launch: 1,
     splash_color: "0x123456FF",
     splash_min_time: 0,
   };

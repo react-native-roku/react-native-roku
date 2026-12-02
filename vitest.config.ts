@@ -9,7 +9,9 @@ export default defineConfig({
       // files that the Roku build takes.
       name: "react-navigation-native-leaves",
       enforce: "pre",
-      resolveId: (source, importer) => reactNavigationLeaf(source, importer ?? "") ?? undefined,
+      resolveId: (source, importer) =>
+        reactNavigationLeaf(source, importer ?? "", fileURLToPath(new URL(".", import.meta.url))) ??
+        undefined,
     },
   ],
   cacheDir: ".local/vite-cache",

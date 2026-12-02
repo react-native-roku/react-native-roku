@@ -513,8 +513,13 @@
       "scope": "Typed get/set/remove/clearAll/getAllKeys, persistence across restart, instance isolation, listeners and hooks, refused and failed writes throw, read-only instances, encryptionKey accepted as plain text."
     },
     "expo-router-subpaths-subset": {
-      "tests": ["src/navigation/expoRouterSubpaths.test.ts"],
-      "scope": "Route files read their route, theme, path and links through expo-router/react-navigation, dispatch back, pop, jump-to and path actions, and NativeTabs draws one tab per trigger with its label, image or VectorIcon, badge and hidden state, warning once for platform-only options. Host tests with a recording SceneGraph; no device run."
+      "tests": [
+        "src/navigation/expoRouterApi.test.ts",
+        "src/navigation/expoRouterSubpaths.test.ts",
+        "src/navigation/reactNavigationFacade.test.ts",
+        "src/navigation/stackPopActions.test.ts"
+      ],
+      "scope": "Route files read the containing navigator and nested state. Screen and container dispatch handle targeted stack pops and retained named destinations. NativeTabs renders triggers and delivers tab presses. Host regressions cover state, events and action handling."
     },
     "react-native-keyevent-subset": {
       "tests": ["src/react-native/keyEvent.test.ts"],
@@ -1005,6 +1010,7 @@
             "className",
             "columnWrapperStyle",
             "contentContainerStyle",
+            "contentInset",
             "data",
             "extraData",
             "focusable",
@@ -1053,6 +1059,9 @@
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
+            "snapToInterval",
+            "snapToOffsets",
             "style",
             "testID",
             "tvFocusScrollPlan",
@@ -1891,6 +1900,7 @@
             "children",
             "className",
             "contentContainerStyle",
+            "contentInset",
             "focusable",
             "horizontal",
             "importantForAccessibility",
@@ -1915,6 +1925,9 @@
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
+            "snapToInterval",
+            "snapToOffsets",
             "style",
             "testID",
             "tvFocusScrollPlan"
@@ -1968,6 +1981,7 @@
             "children",
             "className",
             "contentContainerStyle",
+            "contentInset",
             "extraData",
             "focusable",
             "getItemLayout",
@@ -2018,6 +2032,9 @@
             "sections",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
+            "snapToInterval",
+            "snapToOffsets",
             "stickySectionHeadersEnabled",
             "style",
             "testID",
@@ -2716,6 +2733,7 @@
             "children",
             "className",
             "contentContainerStyle",
+            "contentInset",
             "focusable",
             "hasTVPreferredFocus",
             "horizontal",
@@ -2749,7 +2767,10 @@
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
             "snapToEnd",
+            "snapToInterval",
+            "snapToOffsets",
             "snapToStart",
             "style",
             "testID",
@@ -3071,6 +3092,7 @@
             "children",
             "className",
             "contentContainerStyle",
+            "contentInset",
             "data",
             "extraData",
             "focusable",
@@ -3121,6 +3143,9 @@
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
+            "snapToInterval",
+            "snapToOffsets",
             "style",
             "testID",
             "tvFocusScrollPlan",
@@ -3177,6 +3202,7 @@
             "children",
             "className",
             "contentContainerStyle",
+            "contentInset",
             "extraData",
             "focusable",
             "getItemLayout",
@@ -3227,6 +3253,9 @@
             "sections",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
+            "snapToInterval",
+            "snapToOffsets",
             "stickySectionHeadersEnabled",
             "style",
             "testID",
@@ -6796,10 +6825,10 @@
         },
         "Tabs": {
           "members": ["Protected", "Screen"],
-          "props": ["backBehavior", "children", "screenOptions", "tabBar"],
+          "props": ["backBehavior", "children", "screenListeners", "screenOptions", "tabBar"],
           "openProps": true,
           "status": "partial",
-          "limitations": "Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams, listeners and getId. Tabs.Protected works the same way and hides the tabs."
+          "limitations": "Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar, and tabPress/tabLongPress events from screen listeners and navigation.addListener. A custom bar receives stable route keys, including unvisited tabs. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams and getId. Tabs.Protected works the same way and hides the tabs."
         },
         "ThemeProvider": {
           "members": [],
@@ -6839,7 +6868,7 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "limitations": "navigate, push, replace, goBack, canGoBack, setOptions, setParams, isFocused, jumpTo, addListener (focus and blur), getParent, getState and dispatch for GO_BACK, POP and POP_TO_TOP. Other React Navigation actions throw C09_NAVIGATION_ACTION."
+          "limitations": "Screen navigation reads its containing navigator state and listens for focus, blur, tabPress and tabLongPress. Dispatch handles Back, counted pop, named pop-to, pop-to-top, jump-to and path-based push, replace and navigate. Pop actions support a navigator target. An unhandled action keeps the current screen and warns once in development."
         },
         "useNavigationContainerRef": {
           "members": [],
@@ -6865,7 +6894,7 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "limitations": "Reports the focused route's key only."
+          "limitations": "Returns nested public navigator state, including route keys, names, params and active indices. A manual history store reports its current location key."
         },
         "useRoute": {
           "members": [],
@@ -8180,6 +8209,7 @@
             "className",
             "columnWrapperStyle",
             "contentContainerStyle",
+            "contentInset",
             "data",
             "drawDistance",
             "estimatedItemSize",
@@ -8239,6 +8269,9 @@
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
+            "snapToInterval",
+            "snapToOffsets",
             "style",
             "testID",
             "tvFocusScrollPlan",
@@ -8294,6 +8327,7 @@
             "className",
             "columnWrapperStyle",
             "contentContainerStyle",
+            "contentInset",
             "data",
             "drawDistance",
             "estimatedItemSize",
@@ -8353,6 +8387,9 @@
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
+            "snapToInterval",
+            "snapToOffsets",
             "style",
             "testID",
             "tvFocusScrollPlan",
@@ -9256,6 +9293,7 @@
             "className",
             "columnWrapperStyle",
             "contentContainerStyle",
+            "contentInset",
             "data",
             "extraData",
             "focusable",
@@ -9304,6 +9342,9 @@
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
+            "snapToInterval",
+            "snapToOffsets",
             "style",
             "testID",
             "tvFocusScrollPlan",
@@ -9574,6 +9615,7 @@
             "children",
             "className",
             "contentContainerStyle",
+            "contentInset",
             "focusable",
             "horizontal",
             "importantForAccessibility",
@@ -9598,6 +9640,9 @@
             "scrollEventThrottle",
             "showsHorizontalScrollIndicator",
             "showsVerticalScrollIndicator",
+            "snapToAlignment",
+            "snapToInterval",
+            "snapToOffsets",
             "style",
             "testID",
             "tvFocusScrollPlan"
@@ -13479,7 +13524,7 @@
       "adapter": "react-native-roku/expo-router-react-navigation",
       "source": "src/navigation/expoRouterReactNavigation.ts",
       "version": "57.0.12",
-      "limitations": "The hooks (useNavigation, useRoute, useNavigationState, useIsFocused, useFocusEffect), themes, link helpers, action creators and a few elements answer from this package's router. There is no React Navigation behind it: createNavigatorFactory, BaseNavigationContainer, createStaticNavigation and the navigators' own helpers are not provided, NavigationContainer and NavigationIndependentTree draw their children, and navigation.dispatch carries out back, pop, pop to top, jump to and path-based actions only. useScrollToTop does nothing.",
+      "limitations": "The hooks (useNavigation, useRoute, useNavigationState, useIsFocused, useFocusEffect), themes, link helpers, action creators and a few elements answer from this package's router. There is no React Navigation behind it: createNavigatorFactory, BaseNavigationContainer, createStaticNavigation and the navigators' own helpers are not provided, NavigationContainer and NavigationIndependentTree draw their children, and navigation.dispatch carries out Back, counted pop, named pop-to, pop-to-top, jump-to and path-based actions. useScrollToTop does nothing.",
       "contracts": ["expo-router-subpaths-subset"],
       "device": "pending",
       "exports": {
@@ -13755,10 +13800,12 @@
             "children",
             "iconColor",
             "labelStyle",
+            "screenListeners",
             "tintColor"
           ],
           "openProps": true,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Trigger selection emits tabPress and held Select emits tabLongPress. Native tabPress supplies the native-tabs event data and cannot cancel the tab change."
         },
         "NativeTabTrigger": {
           "members": ["Badge", "Icon", "Label", "VectorIcon"],

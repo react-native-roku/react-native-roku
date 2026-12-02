@@ -265,7 +265,15 @@ There is no root component to write. With no `src/App.tsx` and no `"entry"` in
 root from it (set `"entry": "expo-router/entry"` to ask for this when
 `src/App.tsx` exists, or `"routes": "src/screens"` for another folder).
 [`examples/router-stack`](https://github.com/react-native-roku/react-native-roku/tree/HEAD/examples/router-stack)
-is a complete app: a stack with a parameter route and a tab group.
+has a stack with a parameter route and a tab group.
+
+Roku launch parameters can carry a URL in `url` or `contentId`. For example,
+`contentId=shelf://detail/42` opens the Expo route `/detail/42`. A web URL
+uses its path. An absolute app path such as `/detail/42` also works. The host
+passes the original string to React Native Linking and expo-linking. React
+Navigation applies the app's existing `linking.prefixes` and `linking.config`.
+A plain launch has a null initial URL. Subsequent URL launches reach listeners
+as `url` events. An opaque media ID needs an app-specific mapping.
 
 On a TV:
 
@@ -397,7 +405,8 @@ export default function App() {
 
 - The theme's default background is light; pass `theme={DarkTheme}` or your
   own, as above.
-- Deep links (`linking`) have no source on a Roku and are ignored.
+- A channel launch or running-channel input can supply a URL in `contentId`.
+  Configure the usual `NavigationContainer linking` prefixes and screen paths.
 
 [Compatibility](compatibility.md#react-navigation) lists what is and is not
 supported. The Roku build chooses React Navigation's `.native` Back, title and
@@ -470,9 +479,14 @@ whole screen. Metrics or fonts that change without any render are found by
 
 ## Scroll with focus (experimental)
 
-With the render-thread focus engine, a row that has to scroll to show the card
-that just gained focus can scroll in the same transaction as the move. The
-application says where; `tvFocusScrollPlan` on a `ScrollView` or `FlatList`
+A `ScrollView` or `FlatList` reveals the focused item using the measured
+viewport and the item's layout. Set `horizontal` for a shelf. For regular
+stops use `snapToInterval` with `snapToAlignment="center"`, or supply explicit
+`snapToOffsets` for an irregular shelf. `contentInset` reserves visible space
+at the edges. Grid rows and virtualized cells use the same rule.
+
+With the render-thread focus engine the remote can reveal the item as it
+moves focus. For a custom placement policy, `tvFocusScrollPlan` still
 returns the content offset to scroll to when a descendant gains focus, or
 `undefined` to leave it to the ordinary rule (the smallest move that shows the
 descendant):

@@ -172,6 +172,11 @@ export function nativeTimeZone(): string | undefined {
   return bindings.length ? system().getSnapshot().timeZone : undefined;
 }
 
+/** The system port that supplies incoming URLs, including a link delivered before React mounted. */
+export function nativeLinkingSystem(): NativeSystemState | undefined {
+  return bindings[bindings.length - 1]?.system;
+}
+
 /** The device's network facts, or undefined before a root mounts or the device reports them. */
 export function nativeNetworkFacts(): NetworkFacts | undefined {
   return bindings.length ? system().getSnapshot().network : undefined;

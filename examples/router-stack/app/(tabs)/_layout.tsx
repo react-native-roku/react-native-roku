@@ -5,8 +5,11 @@ import { Tabs } from "expo-router";
 export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: "#ffffff" }}>
-      <Tabs.Screen name="feed" options={{ title: "Feed" }} />
-      <Tabs.Screen name="settings" options={{ title: "Settings" }} />
+      <Tabs.Screen name="feed" options={{ title: "Feed", tabBarButtonTestID: "tab-feed" }} />
+      <Tabs.Screen
+        name="settings"
+        options={{ title: "Settings", tabBarButtonTestID: "tab-settings" }}
+      />
     </Tabs>
   );
 }
