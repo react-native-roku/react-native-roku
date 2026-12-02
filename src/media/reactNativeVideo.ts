@@ -3,13 +3,14 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { Image } from "../react-native/image";
-import { View } from "../react-native/primitives";
+import { View, type NativeElementProps } from "../react-native/primitives";
 import type { NativeStyle } from "../react-native/styleSheet";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
@@ -18,9 +19,12 @@ import {
   type SceneGraphVideoRef,
   type SceneVideoSource,
 } from "./SceneGraphVideo";
+import type { DownloadedVideoRanges } from "./downloadedVideoRanges";
 import type { NativeVideoErrorDetails } from "./videoErrorDetails";
 import type { VideoObservation } from "./videoSession";
-import { videoFormat, warnOnce } from "./reactNativeVideoSupport";
+import { audioLanguageMatches, resolveRokuVideoFormat, warnOnce } from "./reactNativeVideoSupport";
+
+export { resolveRokuVideoFormat } from "./reactNativeVideoSupport";
 
 declare const __DEV__: boolean;
 
@@ -99,6 +103,7 @@ export interface OnLoadStartData {
   readonly uri: string;
 }
 export interface OnLoadData {
+  readonly startPositionSeconds?: number;
   readonly currentTime: number;
   readonly duration: number;
   /** Roku does not report the decoded size; both are 0. */
@@ -112,6 +117,7 @@ export interface OnLoadData {
   readonly videoTracks: readonly never[];
 }
 export interface OnProgressData {
+  readonly loadedTimeRanges?: DownloadedVideoRanges;
   readonly currentTime: number;
   readonly playableDuration: number;
   readonly seekableDuration: number;
@@ -145,7 +151,15 @@ export type PosterProp =
       readonly style?: NativeStyle;
     };
 
-export interface ReactVideoProps {
+export interface ReactVideoProps extends Pick<
+  NativeElementProps,
+  | "accessible"
+  | "accessibilityLabel"
+  | "accessibilityRole"
+  | "focusable"
+  | "onLayout"
+  | "pointerEvents"
+> {
   readonly source?: ReactVideoSource | null;
   readonly style?: NativeStyle;
   readonly paused?: boolean;
@@ -164,7 +178,7 @@ export interface ReactVideoProps {
   readonly poster?: PosterProp;
   readonly posterResizeMode?: "cover" | "contain" | "stretch" | "center" | "repeat" | "none";
   /** Rendered over the video until its first frame. */
-  readonly renderLoader?: ReactNode | (() => ReactNode);
+  readonly renderLoader?: ReactNode | ((props: { source?: ReactVideoSource }) => ReactNode);
   /** Not available through this adapter; build controls with Pressables. */
   readonly controls?: boolean;
   readonly fullscreen?: boolean;
@@ -183,7 +197,6 @@ export interface ReactVideoProps {
   readonly ignoreSilentSwitch?: string;
   readonly mixWithOthers?: string;
   readonly disableFocus?: boolean;
-  readonly focusable?: boolean;
   readonly hideShutterView?: boolean;
   readonly shutterColor?: string;
   readonly preventsDisplaySleepDuringVideoPlayback?: boolean;
@@ -225,16 +238,25 @@ export interface ReactVideoProps {
   readonly onControlsVisibilityChange?: (event: unknown) => void;
   readonly onExternalPlaybackChange?: (event: unknown) => void;
   readonly onAudioBecomingNoisy?: () => void;
+  /** Native buffering percentage when SceneGraph reports one. */
+  readonly onRokuBufferingProgress?: (percentage: number) => void;
+  /** Unfiltered native playhead updates, including updates during a paused seek. */
+  readonly onRokuProgress?: (event: OnProgressData) => void;
+  /** Native frame and seek acknowledgments tied to the mounted source. */
+  readonly onRokuVideoObservation?: (event: VideoObservation) => void;
 }
 
 export interface VideoRef {
   seek(time: number, tolerance?: number): void;
   pause(): void;
   resume(): void;
-  /** Resolves 0 before the first native position. */
+  /** Resolves 0 before the first position of an active source. */
   getCurrentPosition(): Promise<number>;
   /** 0 mutes; any other value unmutes. */
   setVolume(volume: number): void;
+  setSource(source?: ReactVideoSource | null): void;
+  hasActiveSource(): boolean;
+  getDownloadedTimeRanges(): DownloadedVideoRanges | undefined;
   /** Size the video with `style` instead; these only warn in development. */
   presentFullscreenPlayer(): void;
   dismissFullscreenPlayer(): void;
@@ -268,7 +290,7 @@ function resolveSource(
       ),
     };
   const uri = source?.uri;
-  if (!uri) return { kind: "empty" };
+  if (uri == null || uri === "") return { kind: "empty" };
   if (drm || source.drm)
     return {
       kind: "error",
@@ -277,7 +299,7 @@ function resolveSource(
         "DRM playback is not available through this adapter",
       ),
     };
-  if (!/^(https?|pkg):\//.test(uri))
+  if (typeof uri !== "string" || !/^(https?|pkg):\//i.test(uri))
     return {
       kind: "error",
       error: new RokuHostError(
@@ -285,7 +307,7 @@ function resolveSource(
         "Video requires an HTTP or packaged (pkg:/) address",
       ),
     };
-  const format = videoFormat(uri, source.type);
+  const format = resolveRokuVideoFormat(uri, source.type);
   if (!format)
     return {
       kind: "error",
@@ -298,6 +320,11 @@ function resolveSource(
     };
   const headerError = videoHeaderError(source.headers);
   if (headerError) return { kind: "error", error: headerError };
+  const headers = Object.fromEntries(
+    Object.entries(source.headers ?? {})
+      .map(([name, value]) => [name.toLowerCase(), value] as const)
+      .sort(([a], [b]) => (a === b ? 0 : a < b ? -1 : 1)),
+  );
   const start = source.startPosition;
   return {
     kind: "ready",
@@ -306,8 +333,8 @@ function resolveSource(
     source: {
       uri,
       format,
-      ...(source.headers ? { headers: source.headers } : {}),
-      ...(typeof start === "number" && Number.isFinite(start) && start > 0
+      ...(Object.keys(headers).length ? { headers } : {}),
+      ...(typeof start === "number" && Number.isFinite(start) && start >= 0
         ? { startPosition: start / 1000 }
         : {}),
     },
@@ -332,21 +359,14 @@ const audioTracks = (tracks: readonly RokuAudioTrack[], current: unknown): Audio
   }));
 /** Roku names languages with three letters (`eng`); a two-letter request matches their start. */
 function chooseAudioTrack(tracks: readonly RokuAudioTrack[], selected: SelectedTrack | undefined) {
-  if (!selected || selected.type === "system") return undefined;
-  if (selected.type === "disabled") {
-    warnOnce("audio-disabled", "selectedAudioTrack 'disabled' is not available; use muted");
-    return undefined;
-  }
+  if (!selected || selected.type === "system" || selected.type === "disabled") return undefined;
   const value = String(selected.value ?? "").toLowerCase();
   const track =
     selected.type === "index"
       ? tracks[Number(selected.value)]
       : selected.type === "title"
         ? tracks.find((item) => item.Name?.toLowerCase() === value)
-        : tracks.find((item) => {
-            const language = item.Language?.toLowerCase();
-            return language === value || (value.length === 2 && language?.startsWith(value));
-          });
+        : tracks.find((item) => audioLanguageMatches(item.Language, value));
   return track?.Track;
 }
 
@@ -421,12 +441,15 @@ interface MountedProps extends ReactVideoProps {
   readonly resolved: Resolved;
 }
 
-const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
+type MountedVideoRef = Omit<VideoRef, "setSource"> & { retire(): void };
+
+const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
   const latest = useRef(props);
   latest.current = props;
   const video = useRef<SceneGraphVideoRef>(null);
   const [tracks, setTracks] = useState<readonly RokuAudioTrack[]>([]);
   const currentTrack = useRef<unknown>(undefined);
+  const reportedTracks = useRef<readonly RokuAudioTrack[]>([]);
   const [framed, setFramed] = useState(false);
   const [volumeMuted, setVolumeMuted] = useState(false);
   const lastError = useRef<NativeVideoErrorDetails | undefined>(undefined);
@@ -436,14 +459,15 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
       buffering: false,
       playing: false,
       durationSeen: false,
-      seeking: false,
+      seek: undefined as { time: number } | undefined,
+      reportedSeeking: false,
       errorPending: false,
       retired: false,
     }),
     [],
   );
   const { resolved } = props;
-  useEffect(() => {
+  useLayoutEffect(() => {
     status.retired = false;
     if (resolved.kind === "ready")
       latest.current.onLoadStart?.({
@@ -460,18 +484,42 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
       status.retired = true;
     };
   }, [resolved, status]);
+  const publishPlayback = (playing: boolean) => {
+    const seeking = status.seek !== undefined;
+    if (playing === status.playing && seeking === status.reportedSeeking) return;
+    const rateChanged = playing !== status.playing;
+    status.playing = playing;
+    status.reportedSeeking = seeking;
+    latest.current.onPlaybackStateChanged?.({ isPlaying: playing, isSeeking: seeking });
+    if (rateChanged) latest.current.onPlaybackRateChange?.({ playbackRate: playing ? 1 : 0 });
+  };
   useImperativeHandle(
     ref,
-    (): VideoRef => ({
+    (): MountedVideoRef => ({
+      retire() {
+        status.retired = true;
+        status.seek = undefined;
+        video.current?.stop();
+      },
+      hasActiveSource: () => !status.retired && video.current !== null,
       seek(time) {
-        if (!video.current) return;
-        status.seeking = true;
-        video.current.seek(Number.isFinite(time) ? Math.max(0, time) : time);
+        if (status.retired || !video.current || !Number.isFinite(time) || time < 0) return;
+        const request = { time };
+        const previous = status.seek;
+        status.seek = request;
+        try {
+          video.current.seek(time);
+        } catch (error) {
+          if (status.seek === request) status.seek = previous;
+          throw error;
+        }
+        publishPlayback(status.playing);
       },
       pause: () => video.current?.pause(),
       resume: () => video.current?.resume(),
       getCurrentPosition: () =>
         video.current ? video.current.getCurrentPosition().catch(() => 0) : Promise.resolve(0),
+      getDownloadedTimeRanges: () => video.current?.getDownloadedTimeRanges(),
       setVolume(volume) {
         if (volume !== 0 && volume !== 1)
           warnOnce(
@@ -500,6 +548,9 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
     if (!status.durationSeen && event.kind !== "progress" && event.kind !== "frame") return;
     status.loaded = true;
     latest.current.onLoad?.({
+      ...(resolved.kind === "ready" && resolved.source.startPosition !== undefined
+        ? { startPositionSeconds: resolved.source.startPosition }
+        : {}),
       currentTime: event.snapshot.position ?? 0,
       duration: event.snapshot.duration ?? 0,
       naturalSize: { width: 0, height: 0, orientation: "landscape" },
@@ -511,6 +562,10 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
   const observe = (event: VideoObservation) => {
     const p = latest.current,
       snapshot = event.snapshot;
+    const pendingSeek = status.seek;
+    if (status.retired) return;
+    p.onRokuVideoObservation?.(event);
+    if (status.retired) return;
     switch (event.kind) {
       case "state": {
         const buffering = snapshot.state === "buffering";
@@ -519,11 +574,8 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
           p.onBuffer?.({ isBuffering: buffering });
         }
         const playing = snapshot.state === "playing";
-        if (playing !== status.playing) {
-          status.playing = playing;
-          p.onPlaybackStateChanged?.({ isPlaying: playing, isSeeking: status.seeking });
-          p.onPlaybackRateChange?.({ playbackRate: playing ? 1 : 0 });
-        }
+        if (snapshot.state === "stopped" || snapshot.state === "finished") status.seek = undefined;
+        publishPlayback(playing);
         if (snapshot.state === "finished") p.onEnd?.();
         load(event);
         break;
@@ -536,12 +588,17 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
         load(event);
         if (snapshot.position !== undefined) {
           const ranges = video.current?.getDownloadedTimeRanges();
-          const buffered = ranges?.length ? ranges[ranges.length - 1][1] : snapshot.position;
-          p.onProgress?.({
-            currentTime: snapshot.position,
-            playableDuration: Math.max(buffered, snapshot.position),
+          const time = snapshot.position;
+          const progress = {
+            currentTime: time,
+            playableDuration:
+              ranges?.find(([start, end]) => start <= time && time <= end)?.[1] ??
+              (ranges ? 0 : time),
             seekableDuration: snapshot.duration ?? 0,
-          });
+            ...(ranges ? { loadedTimeRanges: ranges } : {}),
+          };
+          p.onRokuProgress?.(progress);
+          p.onProgress?.(progress);
         }
         break;
       case "frame":
@@ -550,17 +607,22 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
         p.onReadyForDisplay?.();
         break;
       case "seek":
-        status.seeking = false;
+        if (status.seek !== pendingSeek || (pendingSeek && pendingSeek.time !== event.seekTime))
+          break;
+        status.seek = undefined;
         p.onSeek?.({
           currentTime: snapshot.position ?? event.seekTime ?? 0,
           seekTime: event.seekTime ?? 0,
         });
+        publishPlayback(status.playing);
         break;
       case "error":
         // Roku reports the code and details as separate fields around the
         // state change; report once, after the fields of the same turn.
         if (status.errorPending) break;
         status.errorPending = true;
+        status.seek = undefined;
+        publishPlayback(false);
         setTimeout(() => {
           status.errorPending = false;
           if (!status.retired) latest.current.onError?.(errorEvent(lastError.current));
@@ -576,15 +638,21 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
     framed || props.renderLoader === undefined
       ? null
       : typeof props.renderLoader === "function"
-        ? props.renderLoader()
+        ? props.renderLoader({ source: props.source ?? undefined })
         : props.renderLoader;
   const audioTrack = chooseAudioTrack(tracks, props.selectedAudioTrack);
   return createElement(
     View,
     {
       style: props.style,
-      ...(props.testID ? { testID: props.testID } : {}),
-      ...(props.nativeID ? { nativeID: props.nativeID } : {}),
+      testID: props.testID,
+      nativeID: props.nativeID,
+      accessible: props.accessible,
+      accessibilityLabel: props.accessibilityLabel,
+      accessibilityRole: props.accessibilityRole,
+      focusable: props.focusable,
+      onLayout: props.onLayout,
+      pointerEvents: props.pointerEvents,
     },
     resolved.kind === "ready"
       ? createElement(SceneGraphVideo, {
@@ -592,22 +660,38 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
           source: resolved.source,
           style: fill,
           paused: props.paused === true || props.rate === 0,
-          muted: props.muted === true || props.volume === 0 || volumeMuted,
+          muted:
+            props.muted === true ||
+            props.volume === 0 ||
+            volumeMuted ||
+            props.selectedAudioTrack?.type === "disabled",
           repeat: props.repeat === true,
           ...(props.progressUpdateInterval === undefined
             ? {}
             : { progressUpdateInterval: props.progressUpdateInterval }),
           ...(audioTrack === undefined ? {} : { audioTrack }),
           onObservation: observe,
+          onBufferingProgress:
+            props.onRokuBufferingProgress &&
+            ((percentage) => {
+              if (!status.retired) latest.current.onRokuBufferingProgress?.(percentage);
+            }),
           onAudioTracks: (value: unknown) => {
             const next = rokuTracks(value);
+            if (status.retired) return;
+            reportedTracks.current = next;
             setTracks(next);
             latest.current.onAudioTracks?.({
               audioTracks: audioTracks(next, currentTrack.current),
             });
           },
           onCurrentAudioTrack: (value: unknown) => {
+            if (status.retired || currentTrack.current === value) return;
             currentTrack.current = value;
+            if (reportedTracks.current.length)
+              latest.current.onAudioTracks?.({
+                audioTracks: audioTracks(reportedTracks.current, value),
+              });
           },
           onError: (error: Error) => latest.current.onError?.(hostErrorEvent(error)),
         })
@@ -619,18 +703,78 @@ const MountedVideo = forwardRef<VideoRef, MountedProps>((props, ref) => {
 
 /** A `react-native-video` `Video` that plays through Roku's Video node. */
 export const Video = forwardRef<VideoRef, ReactVideoProps>((props, ref) => {
-  const next = resolveSource(props.source, props.drm);
-  // A source with the same playback fields keeps the playing stream and does
-  // not load again; fields Roku ignores (metadata, caching, text tracks) change
-  // nothing. Any change to a source that fails reports it again.
-  const playback =
-    next.kind === "ready"
-      ? JSON.stringify(next.source)
-      : `${next.kind} ${JSON.stringify(props.source ?? null)} ${props.drm !== undefined}`;
+  const [override, setOverride] = useState<{
+    declared: string;
+    source?: ReactVideoSource | null;
+  }>();
+  const mounted = useRef<MountedVideoRef>(null);
+  const active = useRef<MountedVideoRef | null>(null);
+  const [generation, advance] = useState(0);
+  const identity = (resolved: Resolved) =>
+    resolved.kind === "ready"
+      ? JSON.stringify(resolved.source)
+      : resolved.kind === "error"
+        ? resolved.error.message
+        : "";
+  const declared = identity(resolveSource(props.source, props.drm));
+  const source = override?.declared === declared ? override.source : props.source;
+  const next = resolveSource(source, props.drm);
+  const playback = identity(next);
+  // Updating incidental source metadata leaves the native content and events intact.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const resolved = useMemo(() => next, [playback]);
-  const key = next.kind === "ready" ? playback : next.kind;
-  return createElement(MountedVideo, { ...props, resolved, ref, key });
+  const key = JSON.stringify([playback, generation]);
+
+  useLayoutEffect(() => {
+    active.current = mounted.current;
+    return () => {
+      active.current = null;
+    };
+  }, [key]);
+  useEffect(() => {
+    if (override && override.declared !== declared)
+      setOverride((current) => (current === override ? undefined : current));
+  }, [override, declared]);
+
+  useImperativeHandle(ref, () => ({
+    seek: (time) => active.current?.seek(time),
+    pause: () => active.current?.pause(),
+    resume: () => active.current?.resume(),
+    setVolume: (volume) => active.current?.setVolume(volume),
+    getDownloadedTimeRanges: () => active.current?.getDownloadedTimeRanges(),
+    hasActiveSource: () => active.current?.hasActiveSource() ?? false,
+    async getCurrentPosition() {
+      const media = active.current;
+      if (!media?.hasActiveSource())
+        throw new RokuHostError("C30_VIDEO_POSITION", "No active video source");
+      const position = await media.getCurrentPosition();
+      if (active.current !== media)
+        throw new RokuHostError(
+          "C30_VIDEO_POSITION",
+          "The video source changed during the position read",
+        );
+      return position;
+    },
+    setSource(source) {
+      const replacement = identity(resolveSource(source, props.drm));
+      if (replacement === playback && active.current) return;
+      const previous = active.current;
+      active.current = null;
+      previous?.retire();
+      setOverride({ declared, source });
+      // Even a same-turn clear followed by the old URI retires its content.
+      advance((value) => value + 1);
+    },
+    presentFullscreenPlayer: () => active.current?.presentFullscreenPlayer(),
+    dismissFullscreenPlayer: () => active.current?.dismissFullscreenPlayer(),
+    setFullScreen: (value) => active.current?.setFullScreen(value),
+    enterPictureInPicture: () => active.current?.enterPictureInPicture(),
+    exitPictureInPicture: () => active.current?.exitPictureInPicture(),
+    restoreUserInterfaceForPictureInPictureStopCompleted: () => {},
+    save: () =>
+      Promise.reject(new RokuHostError("C30_VIDEO_UNSUPPORTED", "Roku cannot save a stream")),
+  }));
+  return createElement(MountedVideo, { ...props, source, resolved, ref: mounted, key });
 });
 Video.displayName = "Video";
 

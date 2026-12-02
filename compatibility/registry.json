@@ -376,7 +376,7 @@
     },
     "react-native-video-subset": {
       "tests": ["src/media/reactNativeVideo.test.ts", "src/media/SceneGraphVideo.test.ts"],
-      "scope": "Implemented adapter subset over the SceneGraph Video node; device playback through the adapter is recorded separately."
+      "scope": "The adapter uses SceneGraph Video for v6 playback, synchronous source retirement, downloaded ranges and presented-frame observations. Device playback is recorded separately."
     },
     "react-native-community-netinfo-subset": {
       "tests": ["src/services/netInfo.test.ts"],
@@ -7877,6 +7877,12 @@
           "openProps": false,
           "status": "supported"
         },
+        "resolveRokuVideoFormat": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
         "ResizeMode": {
           "members": ["CONTAIN", "COVER", "NONE", "STRETCH"],
           "props": [],
@@ -7904,6 +7910,9 @@
         "Video": {
           "members": [],
           "props": [
+            "accessible",
+            "accessibilityLabel",
+            "accessibilityRole",
             "allowsExternalPlayback",
             "automaticallyWaitsToMinimizeStalling",
             "bufferConfig",
@@ -7937,6 +7946,7 @@
             "onFullscreenPlayerWillDismiss",
             "onFullscreenPlayerWillPresent",
             "onIdle",
+            "onLayout",
             "onLoad",
             "onLoadStart",
             "onPictureInPictureStatusChanged",
@@ -7944,6 +7954,9 @@
             "onPlaybackStateChanged",
             "onProgress",
             "onReadyForDisplay",
+            "onRokuBufferingProgress",
+            "onRokuProgress",
+            "onRokuVideoObservation",
             "onSeek",
             "onTextTracks",
             "onTimedMetadata",
@@ -7953,6 +7966,7 @@
             "pictureInPicture",
             "playInBackground",
             "playWhenInactive",
+            "pointerEvents",
             "poster",
             "posterResizeMode",
             "preventsDisplaySleepDuringVideoPlayback",

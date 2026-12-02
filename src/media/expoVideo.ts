@@ -18,7 +18,7 @@ import {
   type SceneVideoSource,
 } from "./SceneGraphVideo";
 import { degraded } from "../host/degrade";
-import { videoFormat, warnOnce } from "./reactNativeVideoSupport";
+import { resolveRokuVideoFormat, warnOnce } from "./reactNativeVideoSupport";
 import type { VideoObservation } from "./videoSession";
 
 /**
@@ -123,7 +123,7 @@ function sceneSource(
         : object.contentType === "hls" || object.contentType === "dash"
           ? object.contentType
           : undefined;
-  const format = type ? videoFormat(object.uri, type) : videoFormat(object.uri);
+  const format = resolveRokuVideoFormat(object.uri, type);
   if (!format)
     return {
       error: new RokuHostError(
