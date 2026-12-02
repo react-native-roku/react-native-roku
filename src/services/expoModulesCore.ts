@@ -88,27 +88,36 @@ export function createPermissionHook<
   return function usePermission(
     options: PermissionHookOptions<Options> = {} as PermissionHookOptions<Options>,
   ): [Permission | null, () => Promise<Permission>, () => Promise<Permission>] {
-    const mounted = useRef(true);
+    const mounted = useRef<object | null>({});
     const [status, setStatus] = useState<Permission | null>(null);
     const { get = true, request = false, ...rest } = options;
     const methodOptions = Object.keys(rest).length ? (rest as unknown as Options) : undefined;
     const optionsKey = JSON.stringify(rest);
     const getPermission = useCallback(async () => {
+      const mount = mounted.current;
       const response = await methods.getMethod(methodOptions);
-      if (mounted.current) setStatus(response);
+      if (mount && mounted.current === mount) setStatus(response);
       return response;
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [optionsKey]);
     const requestPermission = useCallback(async () => {
+      const mount = mounted.current;
       const response = await methods.requestMethod(methodOptions);
-      if (mounted.current) setStatus(response);
+      if (mount && mounted.current === mount) setStatus(response);
       return response;
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [optionsKey]);
     useEffect(() => {
+      mounted.current ??= {};
+      return () => {
+        mounted.current = null;
+      };
+    }, []);
+    useEffect(() => {
+      const mount = mounted.current;
       const pending = request ? requestPermission() : get ? getPermission() : undefined;
       void pending?.catch(() => {
-        if (mounted.current)
+        if (mount && mounted.current === mount)
           warnOnce(
             "expo-permission-query",
             "C03_EXPO_PERMISSION",
@@ -116,12 +125,6 @@ export function createPermissionHook<
           );
       });
     }, [get, request, requestPermission, getPermission]);
-    useEffect(
-      () => () => {
-        mounted.current = false;
-      },
-      [],
-    );
     return [status, requestPermission, getPermission];
   };
 }

@@ -15,10 +15,11 @@ afterEach(() => {
 });
 
 /** Loads the adapter the way an app does, after its native root exists. */
-async function load() {
+async function load(strictMode = false) {
   vi.resetModules();
   const { createNativeRoot } = await import("../react-native/createNativeRoot");
   const root = createNativeRoot(new RecordingSceneGraph(), {
+    strictMode,
     viewport: { width: 640, height: 360 },
     text,
     services: {
@@ -407,6 +408,47 @@ describe("expo-modules-core and expo on Roku", () => {
       await expect(permission[2]()).resolves.toEqual(denied);
       await vi.waitFor(() => expect(permission[0]).toEqual(denied));
       expect(warn.mock.calls.filter(([code]) => code === "C03_EXPO_PERMISSION")).toHaveLength(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("keeps the current permission after StrictMode restarts the effect", async () => {
+    const { root, core } = await load(true);
+    const denied = {
+      status: core.PermissionStatus.DENIED,
+      granted: false,
+      canAskAgain: true,
+      expires: "never" as const,
+    };
+    const granted = { ...denied, status: core.PermissionStatus.GRANTED, granted: true };
+    let finishFirst!: (permission: typeof denied | typeof granted) => void;
+    const first = new Promise<typeof denied | typeof granted>((resolve) => {
+      finishFirst = resolve;
+    });
+    const getMethod = vi
+      .fn<() => typeof first>()
+      .mockReturnValueOnce(first)
+      .mockResolvedValue(denied);
+    const usePermission = core.createPermissionHook({
+      getMethod,
+      requestMethod: async () => denied,
+    });
+    const observations: Array<ReturnType<typeof usePermission>[0]> = [];
+    function Screen() {
+      observations.push(usePermission()[0]);
+      return null;
+    }
+    try {
+      root.render(createElement(Screen));
+      await root.whenCommitted();
+      expect(getMethod).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() => expect(observations.at(-1)).toEqual(denied));
+      finishFirst(granted);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await root.whenCommitted();
+      expect(observations).not.toContain(granted);
+      expect(observations.at(-1)).toEqual(denied);
     } finally {
       root.unmount();
     }
