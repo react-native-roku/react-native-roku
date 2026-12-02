@@ -489,3 +489,35 @@ it.each(["cancel", "stop", "imperative"])(
     }
   },
 );
+
+it.each([false, true])(
+  "respects custom placement at a plain ScrollView edge (focus handler: %s)",
+  async (custom) => {
+    const ref = createRef<ScrollViewHandle>();
+    const app = await routed({
+      rowRef: ref,
+      onCardFocus: custom
+        ? (event) => {
+            if (event.target.nativeID === "r0c0") ref.current?.scrollTo({ x: 30 });
+          }
+        : undefined,
+    });
+    try {
+      app.scene.router.setFocus(app.node("r0c1"));
+      app.scene.router.flush();
+      await settle(app.root);
+      ref.current!.scrollTo({ x: 100 });
+      await settle(app.root);
+      expect(app.layer("row-0").fields.translation).toEqual([-100, 0]);
+      expect(app.input.dispatch({ key: "left", phase: "down" })).toBe(true);
+      expect(app.scene.router.physical?.fields.id).toBe("r0c0");
+      expect(app.layer("row-0").fields.translation).toEqual(custom ? [-100, 0] : [0, 0]);
+      app.scene.router.flush();
+      app.input.dispatch({ key: "left", phase: "up" });
+      await settle(app.root);
+      expect(app.layer("row-0").fields.translation).toEqual(custom ? [-30, 0] : [0, 0]);
+    } finally {
+      app.close();
+    }
+  },
+);

@@ -83,10 +83,16 @@ export function scrollAlignments(
 ): ScrollAlignment[] {
   const own = walk.rectangles.get(node);
   const result: ScrollAlignment[] = [];
+  let hasFocusHandler = false;
   if (!own) return result;
   let x = 0,
     y = 0;
   for (let at: SceneTreeElement | undefined = node; at;) {
+    if (mode === "request" && !hasFocusHandler) {
+      const binding = at.props.layout?.focusEvents;
+      const handlers = typeof binding === "function" ? binding() : binding;
+      hasFocusHandler = !!(handlers?.onFocus || handlers?.onFocusCapture);
+    }
     const rect = walk.rectangles.get(at);
     if (!rect) return result;
     const scroll = at.props.layout?.scrollTranslation;
@@ -95,7 +101,14 @@ export function scrollAlignments(
     const parent: SceneTreeElement | undefined = walk.parents.get(at)?.parent;
     const source = parent?.props.layout?.focusScroll;
     const committed = parent?.props.layout?.scrollTranslation;
-    if (parent && source && committed && (mode === "native" || source.inferred)) {
+    // A screen may use its focus handler to position a plain scroller. Give it
+    // the first write even when the visibility range happens to collapse at an edge.
+    if (
+      parent &&
+      source &&
+      committed &&
+      (mode === "native" || (source.inferred && (!hasFocusHandler || source.inferred === "snap")))
+    ) {
       const extents = source.extents();
       const horizontal = source.horizontal;
       if (
