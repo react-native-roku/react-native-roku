@@ -1,0 +1,13 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "gallery-menu-round-trip": {
+      "description": "Move from Breathe to Glassmorphism in the local gallery and return to Breathe.",
+      "start": { "pattern": "Breathe" },
+      "steps": [
+        { "key": "Down", "expect": { "pattern": "Glassmorphism" } },
+        { "key": "Up", "expect": { "relative": "start" } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "SkiaMultiplatform",
+  "displayName": "Skia Multiplatform",
+  "entry": "expo-router/entry",
+  "storageNamespace": "skia-multiplatform",
+  "labFocus": "native"
+}
