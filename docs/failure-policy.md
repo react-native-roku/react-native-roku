@@ -295,6 +295,7 @@ Totals: 120 KEEP, 63 DEGRADE and 19 MIXED, 202 codes. Counts include a few codes
 | `C09_EXTERNAL_URL`       | MIXED    | `Linking.openSettings` opens nothing (DEGRADE); `Linking.openURL` rejects, as React Native does when nothing can open the URL (KEEP). |
 | `C09_HREF`               | KEEP     | An href the router cannot resolve would navigate to the wrong place.                                                                  |
 | `C09_LINKING_EVENT`      | DEGRADE  | An unknown `Linking` event gives a subscription that never fires.                                                                     |
+| `C09_NAVIGATION_ACTION`  | DEGRADE  | An unhandled navigation action leaves the current navigator in place and warns once per action type in development.                   |
 | `C09_PATH_PARAMETER`     | KEEP     | Changing a canonical path parameter must be an explicit navigation.                                                                   |
 | `C09_ROUTER_DISPOSED`    | KEEP     | Using a disposed router is a lifecycle error.                                                                                         |
 | `C09_ROUTER_HOST`        | KEEP     | Router hooks outside the router provider are a programmer error; expo-router throws too.                                              |

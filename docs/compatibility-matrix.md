@@ -950,11 +950,11 @@ General limits of the React Native adapter: React Native host subset; native foc
   - `Link`: A focusable Pressable around the text, or the child with asChild. Absolute hrefs only; prefetch, withAnchor and relativeToDirectory are ignored.
   - `Slot`: Renders only the route in front; routes behind it are unmounted, as Expo Router's Slot does.
   - `Stack`: Native-stack semantics: push keeps covered screens mounted and hidden, back reveals them and returns focus to the control that had it. Options accepted and ignored: headerShown and every other header option except a `header` function, animation, gestureEnabled, orientation, statusBarStyle. presentation transparentModal and containedTransparentModal keep the screen below shown; other presentations draw like push. Screen initialParams, listeners and getId are not applied. Stack.Protected: a guard that is false makes its screens unreachable and drops them from the stack.
-  - `Tabs`: Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams, listeners and getId. Tabs.Protected works the same way and hides the tabs.
+  - `Tabs`: Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar, and tabPress/tabLongPress events from screen listeners and navigation.addListener. A custom bar receives stable route keys, including unvisited tabs. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams and getId. Tabs.Protected works the same way and hides the tabs.
   - `useLocalSearchParams`: On file-based routes the parameters of the screen that calls it, so a covered screen keeps its own.
-  - `useNavigation`: navigate, push, replace, goBack, canGoBack, setOptions, setParams, isFocused, jumpTo, addListener (focus and blur), getParent, getState and dispatch for GO_BACK, POP and POP_TO_TOP. Other React Navigation actions throw C09_NAVIGATION_ACTION.
+  - `useNavigation`: Screen navigation reads its containing navigator state and listens for focus, blur, tabPress and tabLongPress. Dispatch handles Back, counted pop, named pop-to, pop-to-top, jump-to and path-based push, replace and navigate. Pop actions support a navigator target. An unhandled action keeps the current screen and warns once in development.
   - `useRootNavigation`: Alias of useRootNavigationState.
-  - `useRootNavigationState`: Reports the focused route's key only.
+  - `useRootNavigationState`: Returns nested public navigator state, including route keys, names, params and active indices. A manual history store reports its current location key.
 
 ### `expo-router/build/global-state/getRouteInfoFromState` 57.0.12
 
@@ -977,15 +977,15 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Status: **works, with limits** (1 partial)
 - On a Roku: pending; host tests only.
 - Head ignores document title and meta elements on Roku. Its Provider preserves children.
-- Tests: [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts)
+- Tests: [expoRouterApi.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterApi.test.ts), [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts), [reactNavigationFacade.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/reactNavigationFacade.test.ts), [stackPopActions.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/stackPopActions.test.ts)
 - Partial APIs (1): `default`
 
 ### `expo-router/react-navigation` 57.0.12
 
 - Status: **works, with limits** (29 partial)
 - On a Roku: pending; host tests only.
-- The hooks (useNavigation, useRoute, useNavigationState, useIsFocused, useFocusEffect), themes, link helpers, action creators and a few elements answer from this package's router. There is no React Navigation behind it: createNavigatorFactory, BaseNavigationContainer, createStaticNavigation and the navigators' own helpers are not provided, NavigationContainer and NavigationIndependentTree draw their children, and navigation.dispatch carries out back, pop, pop to top, jump to and path-based actions only. useScrollToTop does nothing.
-- Tests: [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts)
+- The hooks (useNavigation, useRoute, useNavigationState, useIsFocused, useFocusEffect), themes, link helpers, action creators and a few elements answer from this package's router. There is no React Navigation behind it: createNavigatorFactory, BaseNavigationContainer, createStaticNavigation and the navigators' own helpers are not provided, NavigationContainer and NavigationIndependentTree draw their children, and navigation.dispatch carries out Back, counted pop, named pop-to, pop-to-top, jump-to and path-based actions. useScrollToTop does nothing.
+- Tests: [expoRouterApi.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterApi.test.ts), [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts), [reactNavigationFacade.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/reactNavigationFacade.test.ts), [stackPopActions.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/stackPopActions.test.ts)
 - Partial APIs (29): `Background`, `CommonActions`, `DarkTheme`, `DefaultTheme`, `Link`, `NavigationContainer`, `NavigationIndependentTree`, `PlatformPressable`, `StackActions`, `TabActions`, `Text`, `ThemeProvider`, `createNavigationContainerRef`, `useBuildAction`, `useBuildHref`, `useFocusEffect`, `useHeaderHeight`, `useIsFocused`, `useLinkBuilder`, `useLinkProps`, `useLinkTo`, `useLocale`, `useNavigation`, `useNavigationContainerRef`, `useNavigationState`, `useRoute`, `useRoutePath`, `useScrollToTop`, `useTheme`
 
 ### `expo-router/unstable-native-tabs` 57.0.12
@@ -993,8 +993,9 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Status: **works, with limits** (6 partial)
 - On a Roku: pending; host tests only.
 - NativeTabs draws this package's Tabs: a trigger gives its route, Label text, an Icon given as src (an image source or a VectorIcon) and a Badge. Icons given only as sf, xcasset, drawable or md draw nothing, and options that change the platform's own tab bar (blurEffect, minimizeBehavior, indicatorColor and others) are ignored; each kind warns once in development. Routes with no trigger still get a tab, and BottomAccessory draws nothing.
-- Tests: [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts)
+- Tests: [expoRouterApi.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterApi.test.ts), [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts), [reactNavigationFacade.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/reactNavigationFacade.test.ts), [stackPopActions.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/stackPopActions.test.ts)
 - Partial APIs (6): `Badge`, `Icon`, `Label`, `NativeTabTrigger`, `NativeTabs`, `VectorIcon`
+  - `NativeTabs`: Trigger selection emits tabPress and held Select emits tabLongPress. Native tabPress supplies the native-tabs event data and cannot cancel the tab change.
 
 ### `expo-secure-store` 57.0.4
 

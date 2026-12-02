@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import { holdLaunchComplete, releaseLaunchComplete } from "../application/launchComplete";
 import {
   createContext,
@@ -19,6 +20,7 @@ import {
   NavigationStore,
   type FacadeState,
   type NavigationEvent,
+  type NavigationAction,
   type RouteEvent,
   type RouterLike,
 } from "./NavigationStore";
@@ -202,7 +204,7 @@ export interface RokuNavigation {
   ): () => void;
   getParent(): RokuNavigation | undefined;
   getState(): FacadeState | undefined;
-  dispatch(action: { readonly type: string; readonly payload?: unknown }): void;
+  dispatch(action: NavigationAction): void;
 }
 export function createNavigation(
   store: RouterLike,
@@ -241,29 +243,33 @@ export function createNavigation(
       return parent ? createNavigation(store, parent) : undefined;
     },
     getState: () => tree?.getPublicState(parentOf()?.key),
-    dispatch: (action) => {
-      const payload = action.payload as { name?: unknown; path?: unknown } | undefined;
-      // An action built from a path (`useLinkBuilder().buildAction`) opens that path.
-      const path =
-        typeof payload?.path === "string"
-          ? payload.path
-          : typeof payload?.name === "string" && payload.name.startsWith("/")
-            ? payload.name
-            : undefined;
-      if (action.type === "GO_BACK" || action.type === "POP") store.back();
-      else if (action.type === "POP_TO_TOP") store.dismissAll();
-      else if (action.type === "JUMP_TO" && typeof payload?.name === "string") {
-        if (tree) tree.jumpTo(parentOf()?.key ?? tree.rootKey, payload.name);
-      } else if (path !== undefined && action.type === "NAVIGATE") store.navigate(path);
-      else if (path !== undefined && action.type === "PUSH") store.push(path);
-      else if (path !== undefined && action.type === "REPLACE") store.replace(path);
-      else
-        throw new RokuHostError(
-          "C09_NAVIGATION_ACTION",
-          `Navigation action ${action.type} is not available; use the router`,
-        );
-    },
+    dispatch: (action) => dispatchNavigationAction(store, action, parentOf()?.key),
   };
+}
+/** Both the container ref and a screen dispatch through the same file navigator. */
+export function dispatchNavigationAction(
+  store: RouterLike,
+  action: NavigationAction,
+  origin?: string,
+): void {
+  const tree = store instanceof NavigationStore ? store : undefined;
+  if (tree && tree.dispatchStackPop(action, origin ?? tree.rootKey)) return;
+  const payload = action.payload as { name?: unknown; path?: unknown } | undefined;
+  const candidate = payload?.path ?? payload?.name;
+  const path = typeof candidate === "string" && candidate.startsWith("/") ? candidate : undefined;
+  if (action.type === "GO_BACK" || action.type === "POP") store.back();
+  else if (action.type === "POP_TO_TOP") store.dismissAll();
+  else if (action.type === "JUMP_TO" && tree && typeof payload?.name === "string")
+    tree.jumpTo(action.target ?? origin ?? tree.rootKey, payload.name);
+  else if (path && action.type === "NAVIGATE") store.navigate(path);
+  else if (path && action.type === "PUSH") store.push(path);
+  else if (path && action.type === "REPLACE") store.replace(path);
+  else
+    warnOnce(
+      "unhandled-navigation-" + action.type,
+      "C09_NAVIGATION_ACTION",
+      `The router did not handle ${action.type}; the current screen stays open.`,
+    );
 }
 export function useNavigation(): RokuNavigation {
   const store = useStore(),

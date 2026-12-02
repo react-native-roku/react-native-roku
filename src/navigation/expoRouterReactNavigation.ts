@@ -8,10 +8,11 @@
 import { createElement, useMemo, type ReactNode, type RefObject } from "react";
 import { degraded } from "../host/degrade";
 import { Pressable, Text as RokuText, View } from "../react-native/primitives";
-import type { RouterLike } from "./NavigationStore";
+import { NavigationStore, type NavigationAction, type RouterLike } from "./NavigationStore";
 import {
   Link as RouterLink,
   activeStore,
+  dispatchNavigationAction,
   useStore,
   useFocusEffect,
   useIsFocused,
@@ -151,20 +152,6 @@ export function Link({
 }
 
 type ContainerEvent = "state" | "options" | "__unsafe_action__" | "ready";
-const containerActions = (
-  store: RouterLike,
-  action: { readonly type: string; readonly payload?: unknown },
-) => {
-  const payload = action.payload as { path?: unknown; name?: unknown } | undefined;
-  const path = typeof payload?.path === "string" ? payload.path : payload?.name;
-  if (action.type === "GO_BACK" || action.type === "POP") store.back();
-  else if (action.type === "POP_TO_TOP") store.dismissAll();
-  else if (typeof path === "string" && path.startsWith("/")) {
-    if (action.type === "REPLACE") store.replace(path);
-    else if (action.type === "PUSH") store.push(path);
-    else store.navigate(path);
-  }
-};
 /** What `NavigationContainerRef` answers, from whichever router `resolve` gives. */
 function containerRef(resolve: () => RouterLike | undefined) {
   const ready = () => resolve() !== undefined;
@@ -174,9 +161,15 @@ function containerRef(resolve: () => RouterLike | undefined) {
     navigate: (href: string) => resolve()?.navigate(href),
     goBack: () => resolve()?.back(),
     canGoBack: () => resolve()?.canGoBack() ?? false,
-    dispatch: (action: { readonly type: string; readonly payload?: unknown }) => {
+    dispatch: (action: NavigationAction) => {
       const store = resolve();
-      if (store) containerActions(store, action);
+      if (store) {
+        const owner =
+          store instanceof NavigationStore
+            ? store.parentOf(store.getSnapshot().key)?.key
+            : undefined;
+        dispatchNavigationAction(store, action, owner);
+      }
     },
     /** The state of the root navigator; the same object until it changes. */
     getRootState: () => {
@@ -238,7 +231,10 @@ export const StackActions = Object.freeze({
   replace: (name: string, params?: object) => ({ type: "REPLACE", payload: { name, params } }),
   pop: (count = 1) => ({ type: "POP", payload: { count } }),
   popToTop: () => ({ type: "POP_TO_TOP" }),
-  popTo: (name: string, params?: object) => ({ type: "POP_TO", payload: { name, params } }),
+  popTo: (name: string, params?: object, options?: { merge?: boolean }) => ({
+    type: "POP_TO",
+    payload: { name, params, merge: options?.merge },
+  }),
 });
 export const TabActions = Object.freeze({
   jumpTo: (name: string, params?: object) => ({ type: "JUMP_TO", payload: { name, params } }),

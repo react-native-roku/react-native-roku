@@ -33,8 +33,8 @@ export interface RouteChainEntry {
 
 const extension = /\.(?:[jt]sx?|mjs|cjs)$/;
 export const isGroup = (segment: string) => /^\([^/]+\)$/.test(segment);
-const dynamicName = (segment: string) => /^\[(?!\.\.\.)([^\]/]+)\]$/.exec(segment)?.[1];
-const catchAllName = (segment: string) => /^\[\.\.\.([^\]/]+)\]$/.exec(segment)?.[1];
+export const dynamicName = (segment: string) => /^\[(?!\.\.\.)([^\]/]+)\]$/.exec(segment)?.[1];
+export const catchAllName = (segment: string) => /^\[\.\.\.([^\]/]+)\]$/.exec(segment)?.[1];
 
 /** The route file name without its folder-relative prefix and extension, and without
  * the platform suffix the Roku build has already selected. */
