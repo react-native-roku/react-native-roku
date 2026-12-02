@@ -8,6 +8,14 @@ export class PortableDOMException extends Error {
     this.name = name;
   }
 }
+
+export function abortReason(signal: { readonly reason?: unknown } | null | undefined): unknown {
+  const reason = signal?.reason;
+  return reason === undefined
+    ? new PortableDOMException("The operation was aborted", "AbortError")
+    : reason;
+}
+
 type AbortListener = EventListenerOrEventListenerObject;
 function reportAbortListenerFailure(): void {
   warnOnce(
@@ -304,8 +312,7 @@ export function createPortableFetch(transport: WebTransport) {
     if (url.username || url.password) throw new TypeError("Fetch URLs cannot contain credentials");
     url.hash = "";
     const signal = init.signal ?? request?.signal;
-    if (signal?.aborted)
-      throw signal.reason ?? new PortableDOMException("The operation was aborted", "AbortError");
+    if (signal?.aborted) throw abortReason(signal);
     if ((init.credentials ?? request?.credentials) === "include")
       degraded(
         "C22_FETCH_COOKIES",
@@ -336,18 +343,14 @@ export function createPortableFetch(transport: WebTransport) {
       throw new TypeError("GET and HEAD requests cannot have a body");
     // Reading a caller's cloned Request body can yield. An abort in that window
     // predates listener registration and must still prevent native dispatch.
-    if (signal?.aborted)
-      throw signal.reason ?? new PortableDOMException("The operation was aborted", "AbortError");
+    if (signal?.aborted) throw abortReason(signal);
     let rejectCancellation!: (reason: unknown) => void;
     const cancelled = new Promise<never>((_, reject) => {
       rejectCancellation = reject;
     });
     // A transport can synchronously abort and throw before the race attaches.
     void cancelled.catch(() => {});
-    const cancel = () =>
-      rejectCancellation(
-        signal?.reason ?? new PortableDOMException("The operation was aborted", "AbortError"),
-      );
+    const cancel = () => rejectCancellation(abortReason(signal));
     try {
       signal?.addEventListener("abort", cancel, { once: true });
       const result = await Promise.race([
@@ -361,8 +364,7 @@ export function createPortableFetch(transport: WebTransport) {
         }),
         cancelled,
       ]);
-      if (signal?.aborted)
-        throw signal.reason ?? new PortableDOMException("The operation was aborted", "AbortError");
+      if (signal?.aborted) throw abortReason(signal);
       if (
         redirect === "error" &&
         ([301, 302, 303, 307, 308].includes(result.status) ||

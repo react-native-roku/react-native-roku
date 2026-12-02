@@ -155,6 +155,23 @@ describe("application web API compatibility", () => {
     expect(response.headers.get("content-type")).toBe("application/json");
     expect(response.url).toBe("https://fixture.invalid/api/write");
   });
+  it("preserves an explicit null abort reason before or during a request", async () => {
+    const transport = vi.fn(() => new Promise<never>(() => {}));
+    const fetch = createPortableFetch(transport);
+    const before = new PortableAbortController();
+    before.abort(null);
+    await expect(
+      fetch("https://fixture.invalid", { signal: before.signal as unknown as AbortSignal }),
+    ).rejects.toBeNull();
+    expect(transport).not.toHaveBeenCalled();
+    const during = new PortableAbortController();
+    const pending = fetch("https://fixture.invalid", {
+      signal: during.signal as unknown as AbortSignal,
+    });
+    during.abort(null);
+    await expect(pending).rejects.toBeNull();
+    expect(transport).toHaveBeenCalledOnce();
+  });
   it("cancels immediately, ignores a late response and removes the forwarding listener", async () => {
     let finish!: (value: { status: number; headers: {}; body: string }) => void;
     const controller = new PortableAbortController();
