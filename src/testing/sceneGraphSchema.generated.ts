@@ -2717,7 +2717,8 @@ export const sceneGraphSchema = {
       "extends": "Group",
       "fields": [
         "focusTable",
-        "keyEvent"
+        "keyEvent",
+        "selectHoldCheck"
       ]
     },
     "RNRSecureTextSocketTask": {

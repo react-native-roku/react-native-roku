@@ -18,7 +18,12 @@ const MAX_QUEUED_DIRECTIONS = 8;
 const FOCUS_OBSERVATION_TIMEOUT_MS = 250;
 /** The observations of a router move arrive within a few turns of its key. */
 const ECHO_TIMEOUT_MS = 1000;
-type QueuedSelect = { key: "select"; phase: "down" | "up"; gesture: object };
+type QueuedSelect = {
+  key: "select";
+  phase: "down" | "up";
+  gesture: object;
+  selectTiming?: NativeSelectTiming;
+};
 
 /**
  * How the renderer runs observation handlers so that their React render, and
@@ -60,7 +65,14 @@ export interface NativeKeyRoute {
   readonly forwarded?: number;
 }
 
+/** Physical Select duration measured by the focus router. A confirmation answers only while the same key is still held. */
+export interface NativeSelectTiming {
+  readonly elapsedMs: number;
+  readonly confirm?: (report: (elapsedMs: number) => void) => void;
+}
+
 export interface NativeRemoteEvent {
+  readonly selectTiming?: NativeSelectTiming;
   readonly key: NativeRemoteKey;
   readonly phase: "down" | "repeat" | "up";
   readonly route?: NativeKeyRoute;
@@ -578,7 +590,12 @@ export class NativeInput {
   private queueSelect(event: NativeRemoteEvent): boolean {
     if (this.queuedSelect) {
       if (event.phase === "up") {
-        this.queuedDirections.push({ key: "select", phase: "up", gesture: this.queuedSelect });
+        this.queuedDirections.push({
+          key: "select",
+          phase: "up",
+          gesture: this.queuedSelect,
+          selectTiming: event.selectTiming,
+        });
         this.queuedSelect = null;
       }
       return true;
@@ -595,7 +612,12 @@ export class NativeInput {
     )
       return false;
     this.queuedSelect = {};
-    this.queuedDirections.push({ key: "select", phase: "down", gesture: this.queuedSelect });
+    this.queuedDirections.push({
+      key: "select",
+      phase: "down",
+      gesture: this.queuedSelect,
+      selectTiming: event.selectTiming,
+    });
     return true;
   }
   private currentGesture(revision: number): boolean {
@@ -662,6 +684,37 @@ export class NativeInput {
     this.notifySettled();
     return handled;
   }
+  /** A press and its release travel from SceneGraph to JavaScript separately.
+   * A timer expiring while the release is in transit cannot prove a hold. */
+  private fireLongPress(held: NonNullable<NativeInput["held"]>): void {
+    if (this.held !== held || held.long || !held.target.enabled() || this.focused !== held.id)
+      return;
+    held.long = true;
+    held.target.longPress?.();
+  }
+
+  private armLongPress(held: NonNullable<NativeInput["held"]>, timing?: NativeSelectTiming): void {
+    const threshold = held.target.longPressDelay ?? 500;
+    const check = (remaining: number) => {
+      held.timer = setTimeout(
+        () => {
+          if (this.held !== held) return;
+          if (!timing?.confirm) {
+            this.batch(() => this.fireLongPress(held));
+            return;
+          }
+          timing.confirm((elapsedMs) => {
+            if (this.held !== held) return;
+            if (elapsedMs < threshold) check(threshold - elapsedMs);
+            else this.batch(() => this.fireLongPress(held));
+          });
+        },
+        Math.max(0, remaining),
+      );
+    };
+    check(threshold - (timing?.elapsedMs ?? 0));
+  }
+
   private dispatchNow(event: NativeRemoteEvent): boolean {
     if (event.key === "back" && event.phase === "down") this.abandonFocusRequest();
     if (event.key === "select") {
@@ -695,6 +748,14 @@ export class NativeInput {
       if (event.phase === "up") {
         const held = this.held;
         if (!held) return;
+        if (
+          held.target.longPress &&
+          event.selectTiming &&
+          event.selectTiming.elapsedMs >= (held.target.longPressDelay ?? 500)
+        ) {
+          this.fireLongPress(held);
+          if (this.held !== held) return;
+        }
         this.held = null;
         clearTimeout(held.timer);
         if (this.targetAt(held.id) !== held.target) return;
@@ -720,16 +781,7 @@ export class NativeInput {
         const held = (this.held = { id, target, long: false } as NonNullable<NativeInput["held"]>);
         target.pressed(true);
         if (this.held !== held || this.retired) return;
-        if (target.longPress)
-          held.timer = setTimeout(
-            () =>
-              this.batch(() => {
-                if (this.held !== held || !target.enabled() || this.focused !== held.id) return;
-                held.long = true;
-                target.longPress?.();
-              }),
-            target.longPressDelay ?? 500,
-          );
+        if (target.longPress) this.armLongPress(held, event.selectTiming);
         handled = true;
       } else handled = this.held !== null;
     });
