@@ -23,7 +23,7 @@ export interface FontImageSource {
   readonly uri: string;
   readonly width: number;
   readonly height: number;
-  readonly scale: 1;
+  readonly scale: number;
 }
 
 export interface FontImages {
