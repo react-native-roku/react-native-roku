@@ -778,11 +778,39 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
     !old ||
     !next ||
     !walk?.retained ||
-    !context.rasters.settled ||
     !context.overrides.empty ||
     !canSubmitFocusPresentation(context.root())
   )
     return false;
+  const writes = context.rasters.settled ? directionalPaint(context, walk, old, next) ?? [] : [];
+  const alignments = scrollAlignments(walk, next, "request");
+  for (const { layer, translation } of alignments) {
+    const current = walk.fields.get(layer)?.translation as readonly number[] | undefined;
+    if (current?.[0] !== translation[0] || current?.[1] !== translation[1])
+      writes.push({ node: layer, fields: { translation } });
+  }
+  for (const { mask, maskOffset } of nestedMaskShifts(walk, alignments))
+    writes.push({ node: mask, fields: { maskOffset } });
+  if (!writes.length) return false;
+  return (
+    lifetime.publication === planPublication &&
+    trySubmitFocusPresentation(
+      context.root(),
+      next,
+      writes,
+      () => options.input?.focusRequestPending === true,
+    )
+  );
+}
+
+/** Appearance fields that can be painted with this request using the committed layout. */
+function directionalPaint(
+  context: FocusContext,
+  walk: PlacementWalk,
+  old: SceneTreeElement,
+  next: SceneTreeElement,
+): FocusPresentationWrite[] | undefined {
+  const { committed } = context;
   // An explicit presentation wins. Otherwise a style function that differs only
   // in background color, opacity and scale is asked for both states, once per
   // function. This comes after every cheap check so a move that cannot be
@@ -802,28 +830,28 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
       }
       hintStyleNotPresented(next, "gaining");
     }
-    return false;
+    return undefined;
   }
   const writes: FocusPresentationWrite[] = [];
   try {
     if (painted) {
       const losing = cardWrites(walk, old, from, false);
       const gaining = losing && cardWrites(walk, next, to, true);
-      if (!gaining) return false;
+      if (!gaining) return undefined;
       writes.push(...losing, ...gaining);
     }
     const left = presenceWrites(committed, walk, fromPresence, false, true);
     const arrived = left && presenceWrites(committed, walk, toPresence, true, true);
-    if (!arrived) return false;
+    if (!arrived) return undefined;
     writes.push(...left, ...arrived);
   } catch {
     // A transform the commit would report is left to the commit.
-    return false;
+    return undefined;
   }
-  if (!writes.length && !to?.label) return false;
+  if (!writes.length && !to?.label) return undefined;
   if (to?.label) {
     const plan = presentedLabel(context, walk, to.label.nativeID);
-    if (!plan) return false;
+    if (!plan) return undefined;
     // Idle prefetching asks the paragraph cache for the same layout.
     const planned = layoutPresentedLabel(plan, to.label.text);
     writes.push({
@@ -837,15 +865,7 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
           },
     });
   }
-  return (
-    lifetime.publication === planPublication &&
-    trySubmitFocusPresentation(
-      context.root(),
-      next,
-      writes,
-      () => options.input?.focusRequestPending === true,
-    )
-  );
+  return writes;
 }
 
 /**

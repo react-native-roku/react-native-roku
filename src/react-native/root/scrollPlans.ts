@@ -76,7 +76,11 @@ export function contentExtent(
  * to JavaScript. Offsets are not clamped to the scrollable range: a runway the
  * application adds later is JavaScript's to catch up with.
  */
-export function scrollAlignments(walk: PlacementWalk, node: SceneTreeElement): ScrollAlignment[] {
+export function scrollAlignments(
+  walk: PlacementWalk,
+  node: SceneTreeElement,
+  mode: "native" | "request" = "native",
+): ScrollAlignment[] {
   const own = walk.rectangles.get(node);
   const result: ScrollAlignment[] = [];
   if (!own) return result;
@@ -91,7 +95,7 @@ export function scrollAlignments(walk: PlacementWalk, node: SceneTreeElement): S
     const parent: SceneTreeElement | undefined = walk.parents.get(at)?.parent;
     const source = parent?.props.layout?.focusScroll;
     const committed = parent?.props.layout?.scrollTranslation;
-    if (parent && source && committed) {
+    if (parent && source && committed && (mode === "native" || source.inferred)) {
       const extents = source.extents();
       const horizontal = source.horizontal;
       if (
@@ -115,7 +119,9 @@ export function scrollAlignments(walk: PlacementWalk, node: SceneTreeElement): S
               result.push({ layer: parent, translation: atOffset(Math.max(0, answer)) });
           } else {
             const [minimum, maximum] = answer;
-            if (!masksUnder(walk, parent)) {
+            // A JS focus request can precede the report of an earlier native
+            // scroll. Only a single known destination is safe to submit there.
+            if (mode === "native" && !masksUnder(walk, parent)) {
               const axis = horizontal ? 0 : 1;
               const origin = translate(committed);
               result.push({
@@ -129,7 +135,7 @@ export function scrollAlignments(walk: PlacementWalk, node: SceneTreeElement): S
                 },
               });
             } else if (minimum === maximum) {
-              // A mask's new offset is known only for a single displacement.
+              // A fixed displacement also gives any nested masks an exact offset.
               result.push({ layer: parent, translation: atOffset(minimum) });
             }
           }

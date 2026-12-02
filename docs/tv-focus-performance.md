@@ -262,8 +262,8 @@ A `useTVEventHandler` observer that returns `true` cannot cancel a move the
 component has already made.
 
 On the host, `FocusRouterModel` in `src/testing/FocusRouterModel.ts` is a model of
-the component used in the repository's tests; it is not device evidence. The
-engine has not been run on a device.
+the component used in the repository's tests. Device runs can also inspect
+the focused node and its enclosing native scroll layers.
 
 ### Scrolling with the move
 
@@ -271,7 +271,10 @@ A row or page can reveal the newly focused control from measured item sizes
 and standard ScrollView props. The focus table holds the range of scroll
 positions that show the control. On a quick reversal the remote keeps the
 current physical position if the card is already visible. With
-`snapToInterval` or `snapToOffsets` it prepares one aligned stop. Layouts
+`snapToInterval` or `snapToOffsets` it prepares one aligned stop. When JavaScript handles a directional key, a
+committed layout can send that stop in the same batch as its native focus
+request. The existing focus observation confirms the move. If the device
+declines it, the committed scroll position is restored. Layouts
 whose nested masks need an unknown displacement wait for the JS scroll.
 An explicit `tvFocusScrollPlan` can still supply a custom offset. See
 [scroll with focus](getting-started.md#scroll-with-focus-experimental).
