@@ -453,6 +453,24 @@ test("the fake store reads its fixtures on the request Task before dispatching a
   );
 });
 
+test("generated startup reports unavailable native nodes before dereferencing them", (t) => {
+  const files = generatedChannel(t);
+  const source = files.get("source/Main.brs");
+  const scene = files.get("components/ConsumerScene.brs");
+  assert.match(
+    source,
+    /if screen=invalid or port=invalid\n\s*print "react-native-roku:[^"]+"\n\s*return\n\s*end if\n\s*screen\.setMessagePort\(port\)/,
+  );
+  assert.match(
+    source,
+    /scene=screen\.CreateScene\("ConsumerScene"\)\n\s*if scene=invalid\n\s*print "react-native-roku:[^"]+"\n\s*return\n\s*end if\n\s*screen\.show\(\)/,
+  );
+  assert.match(
+    scene,
+    /root = m\.top\.findNode\("reactRoot"\)\n\s*if root = invalid\n\s*print "react-native-roku:[^"]+"\n\s*else\n\s*root\.setFocus\(true\)\n\s*end if\n\s*m\.top\.observeField\("exiting", "onExiting"\)/,
+  );
+});
+
 test("the Scene answers the exit signal and owners of native tasks watch it", (t) => {
   const files = generatedChannel(t);
   const scene = files.get("components/ConsumerScene.brs");
