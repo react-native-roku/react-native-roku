@@ -459,6 +459,7 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
   const currentTrack = useRef<unknown>(undefined);
   const reportedTracks = useRef<readonly RokuAudioTrack[]>([]);
   const [subtitles, setSubtitles] = useState<ReturnType<typeof rokuTextTracks>>();
+  const observeCaptions = props.selectedTextTrack !== undefined || props.onTextTracks !== undefined;
   const [currentSubtitle, setCurrentSubtitle] = useState<string>();
   const subtitleTrack = chooseTextTrack(subtitles ?? [], props.selectedTextTrack);
   const captionsSuppressed = props.selectedTextTrack?.type !== "system" && !subtitleTrack;
@@ -721,12 +722,17 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
           ...(audioTrack === undefined ? {} : { audioTrack }),
           ...(subtitleTrack === undefined ? {} : { subtitleTrack }),
           suppressCaptions: captionsSuppressed,
-          onSubtitleTracks: (value: unknown) => {
-            if (!status.retired) setSubtitles(rokuTextTracks(value));
-          },
-          onCurrentSubtitleTrack: (value: unknown) => {
-            if (!status.retired) setCurrentSubtitle(typeof value === "string" ? value : undefined);
-          },
+          ...(observeCaptions
+            ? {
+                onSubtitleTracks: (value: unknown) => {
+                  if (!status.retired) setSubtitles(rokuTextTracks(value));
+                },
+                onCurrentSubtitleTrack: (value: unknown) => {
+                  if (!status.retired)
+                    setCurrentSubtitle(typeof value === "string" ? value : undefined);
+                },
+              }
+            : {}),
           onObservation: observe,
           onBufferingProgress:
             props.onRokuBufferingProgress &&

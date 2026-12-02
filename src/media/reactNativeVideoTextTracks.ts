@@ -41,7 +41,11 @@ function languageRank(offered: string | undefined, requested: string): number {
     if ((want.script || want.region) && have.maximize().script !== want.maximize().script) return 0;
     return have.region && have.region === want.region ? 2 : 1;
   } catch {
-    return offered.toLowerCase().split("-")[0] === requested.split("-")[0] ? 1 : 0;
+    const [language, ...parts] = offered.toLowerCase().split("-");
+    const [desiredLanguage, ...desiredParts] = requested.split("-");
+    const script = parts.find((part) => /^[a-z]{4}$/.test(part));
+    const desiredScript = desiredParts.find((part) => /^[a-z]{4}$/.test(part));
+    return language === desiredLanguage && (!desiredScript || script === desiredScript) ? 1 : 0;
   }
 }
 
