@@ -148,6 +148,22 @@ describe("Image.getSize and prefetch", () => {
     });
   });
 
+  it("retries the same image after synchronous Poster allocation failure", async () => {
+    const f = mounted();
+    const url = "https://example.invalid/retry.png";
+    vi.spyOn(f.scene, "create").mockImplementationOnce((type) => {
+      expect(type).toBe("poster");
+      throw new Error("Poster was unavailable");
+    });
+    await expect(Image.prefetch(url)).resolves.toBe(false);
+    expect(f.probes()).toHaveLength(0);
+    const retry = Image.getSize(url) as Promise<unknown>;
+    expect(f.probes()).toHaveLength(1);
+    f.finish(f.probes()[0], 320, 180);
+    await expect(retry).resolves.toEqual({ width: 320, height: 180 });
+    expect(f.probes()).toHaveLength(0);
+  });
+
   it("resolves prefetch true only after every image loaded", async () => {
     const f = mounted();
     let done: boolean | undefined;

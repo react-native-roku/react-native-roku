@@ -32,7 +32,6 @@ export function createImageProbe(port: SceneGraphPort, active: () => boolean): I
         done = true;
         clearTimeout(timer);
         retirers.delete(retire);
-        pending.delete(uri);
         for (const release of unsubscribe) release();
         if (error) reject(error);
         else resolve({ width, height });
@@ -92,11 +91,16 @@ export function createImageProbe(port: SceneGraphPort, active: () => boolean): I
         return Promise.reject(
           new RokuHostError("C08_IMAGE_RETIRED", "The native root has been unmounted"),
         );
-      let load = pending.get(uri);
-      if (!load) {
-        load = start(uri);
-        pending.set(uri, load);
-      }
+      const existing = pending.get(uri);
+      if (existing) return existing;
+      const load = start(uri);
+      pending.set(uri, load);
+      // Creation can fail or report a result synchronously, before start()
+      // returns. Retire the entry once it has actually been registered.
+      const release = () => {
+        if (pending.get(uri) === load) pending.delete(uri);
+      };
+      void load.then(release, release);
       return load;
     },
     retire() {
