@@ -1,4 +1,4 @@
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { createElement, useEffect, useId, useState, useRef, type ReactNode } from "react";
 import { useNativeHost } from "./nativeHostContext";
 import { BackHandler } from "./environment";
@@ -6,6 +6,22 @@ import { Animated, Easing } from "../animation/legacyAnimated";
 import type { NativeElementProps, NativePressableProps } from "./primitives";
 import type { NativeFocusEvent } from "./focusEvents";
 let sequence = 0;
+
+function notifyModal(callback: (() => void) | undefined): void {
+  if (!callback) return;
+  const warn = () =>
+    warnOnce(
+      "modal-lifecycle-callback",
+      "C07_MODAL_CALLBACK",
+      "A Modal callback failed. Modal presentation and Back handling continue.",
+    );
+  try {
+    void Promise.resolve(callback()).catch(warn);
+  } catch {
+    warn();
+  }
+}
+
 interface ModalProps extends NativeElementProps {
   readonly backdropColor?: string | number;
   /** RN 0.86 drives presentation with animationType. */
@@ -90,7 +106,7 @@ export function Modal({
         (placement.modalBlocked && !placement.containsActiveModalScope)
       )
         return false;
-      callbacks.current.onRequestClose?.();
+      notifyModal(callbacks.current.onRequestClose);
       return true;
     });
     return () => {
@@ -99,7 +115,7 @@ export function Modal({
       void host.whenCommitted().then(
         () => {
           if (presentation.current !== generation) return;
-          callbacks.current.onDismiss?.();
+          notifyModal(callbacks.current.onDismiss);
           const input = host.input,
             focused = input?.focusedID ?? null;
           // Leave focus that onDismiss or the app already moved, or that is
@@ -127,7 +143,7 @@ export function Modal({
         if (!active) return;
         const complete = () => {
           if (!active) return;
-          if (visible) callbacks.current.onShow?.();
+          if (visible) notifyModal(callbacks.current.onShow);
           else setPresent(false);
         };
         if (animationType === "none") {
