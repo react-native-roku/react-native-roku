@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetDegradedForTests } from "../host/degrade";
 import { normalizeAccessibility } from "./accessibility";
 import { createNativeRoot } from "./createNativeRoot";
-import { Image } from "./image";
 import { NativeSystemState } from "./NativeSystemState";
 import { NativeInput } from "./NativeInput";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
