@@ -6,6 +6,33 @@ import { PermissionsAndroid, codegenNativeCommands, codegenNativeComponent } fro
 const warnings = developmentWarnings();
 
 describe("LayoutAnimation on Roku", () => {
+  it("keeps later completion callbacks scheduled after a throw or rejection", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const failed = vi.fn();
+    const later = vi.fn();
+    try {
+      LayoutAnimation.configureNext(
+        { duration: 10 },
+        () => {
+          throw new Error("animation completion threw");
+        },
+        failed,
+      );
+      LayoutAnimation.easeInEaseOut(async () => {
+        throw new Error("animation completion rejected");
+      });
+      LayoutAnimation.linear(later);
+      expect(later).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(later).toHaveBeenCalledTimes(1);
+      expect(failed).not.toHaveBeenCalled();
+      expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+      expect(warnings.count("C32_LAYOUT_ANIMATION_CALLBACK")).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("applies the next layout at once and says so once in development", async () => {
     const ended = vi.fn();
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut, ended);
