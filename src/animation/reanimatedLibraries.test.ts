@@ -430,3 +430,24 @@ describe("running work on the UI runtime", () => {
     expect(counter.getDirty()).toBe(2);
   });
 });
+
+it("contains fire-and-forget worklet failures while preserving call order", async () => {
+  const next = vi.fn();
+  const fail = () => {
+    throw Error("scheduled function failed");
+  };
+  const reject = async () => {
+    throw Error("scheduled function rejected");
+  };
+  expect(() => scheduleOnRN(fail)).not.toThrow();
+  scheduleOnRN(reject);
+  scheduleOnUI(fail);
+  scheduleOnUI(reject);
+  scheduleOnUI(next, "first");
+  scheduleOnUI(next, "second");
+  expect(next).not.toHaveBeenCalled();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(next.mock.calls).toEqual([["first"], ["second"]]);
+  expect(warnings.count("C32_WORKLET_TASK")).toBe(1);
+  await expect(runOnUIAsync(reject)).rejects.toThrow("scheduled function rejected");
+});
