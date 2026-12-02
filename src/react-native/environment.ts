@@ -3,6 +3,7 @@ import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { purchasesModule } from "../services/purchasesModule";
+import { amplitudeConnectivity, amplitudeNative } from "../services/amplitudeNative";
 import { warnOnce } from "./devWarning";
 import { withNativeModuleStubs } from "./nativeModuleStubs";
 import type { NativeInput, TVEvent } from "./NativeInput";
@@ -95,6 +96,8 @@ export function nativeDeviceServices(): DeviceServices {
 }
 /** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
 export const NativeModules = withNativeModuleStubs({
+  AmplitudeReactNative: amplitudeNative,
+  AmplitudeReactNativeConnectivity: amplitudeConnectivity,
   get RNPurchases() {
     return purchasesModule;
   },
