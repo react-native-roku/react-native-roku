@@ -1,6 +1,6 @@
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
 import type { FocusScrollSource } from "../nativeLayout";
-import type { PreparedWrite } from "./focusTable";
+import type { PreparedScrollRange } from "./focusTable";
 import type { TVFocusScrollTarget } from "../nativeHostContext";
 import type { PlacementWalk } from "./placementWalk";
 import { scrollTranslator } from "./scrollPresentation";
@@ -17,7 +17,7 @@ import { identityAffine, nestedMaskSpace, sceneWorld, type Affine } from "../../
 export interface ScrollAlignment {
   readonly layer: SceneTreeElement;
   readonly translation: readonly [number, number];
-  readonly clampTranslation?: PreparedWrite["clampTranslation"];
+  readonly scrollRange?: PreparedScrollRange;
 }
 
 /** Plan answers for a geometry, kept per plan so a screen of equal rows asks once. */
@@ -115,18 +115,22 @@ export function scrollAlignments(walk: PlacementWalk, node: SceneTreeElement): S
               result.push({ layer: parent, translation: atOffset(Math.max(0, answer)) });
           } else {
             const [minimum, maximum] = answer;
-            if (minimum === maximum) {
-              result.push({ layer: parent, translation: atOffset(minimum) });
-            } else if (!masksUnder(walk, parent)) {
-              // A nested mask needs the final physical displacement too. Leave
-              // that layout to JS unless focus determines one exact offset.
+            if (!masksUnder(walk, parent)) {
               const axis = horizontal ? 0 : 1;
-              const translation = atOffset(minimum);
+              const origin = translate(committed);
               result.push({
                 layer: parent,
-                translation,
-                clampTranslation: [axis, atOffset(maximum)[axis], translation[axis]],
+                translation: origin,
+                scrollRange: {
+                  axis,
+                  min: atOffset(maximum)[axis],
+                  max: atOffset(minimum)[axis],
+                  origin,
+                },
               });
+            } else if (minimum === maximum) {
+              // A mask's new offset is known only for a single displacement.
+              result.push({ layer: parent, translation: atOffset(minimum) });
             }
           }
         }
