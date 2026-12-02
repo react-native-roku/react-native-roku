@@ -453,3 +453,105 @@ it("retires setup subscriptions before old asynchronous content can overlap a ne
     await newer.dispose();
   }
 });
+
+it("installs a transport built from host ports and retires it after the content", async () => {
+  const f = fixture(),
+    order: string[] = [],
+    connect = vi.fn();
+  const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "owned" }));
+  const hostFetch = globalThis.fetch;
+  let seen: unknown;
+  const app = mountApplication(
+    { ...f.context, connectSecureTextSocket: connect },
+    {
+      createWebTransport(context) {
+        seen = context.connectSecureTextSocket;
+        return {
+          transport,
+          async dispose() {
+            order.push("transport");
+          },
+        };
+      },
+      createContent() {
+        return {
+          element: createElement(Text, {}, "Ready"),
+          dispose() {
+            order.push("content");
+          },
+        };
+      },
+    },
+  );
+  expect(seen).toBe(connect);
+  await app.whenCommitted();
+  const response = await fetch("https://example.test/");
+  expect(await response.text()).toBe("owned");
+  expect(transport).toHaveBeenCalledOnce();
+  await app.dispose();
+  expect(order).toEqual(["content", "transport"]);
+  expect(globalThis.fetch).toBe(hostFetch);
+});
+
+it("keeps the host transport when the factory declines and retires an owned one if startup fails", async () => {
+  const f = fixture(),
+    dispose = vi.fn();
+  const declined = mountApplication(f.context, {
+    createWebTransport: () => undefined,
+    createContent: () => ({ element: createElement(Text, {}, "Ready") }),
+  });
+  await declined.dispose();
+  expect(() =>
+    mountApplication(fixture().context, {
+      createWebTransport: () => ({
+        transport: async () => ({ status: 200, headers: {}, body: "" }),
+        dispose,
+      }),
+      createContent() {
+        throw Error("content failed");
+      },
+    }),
+  ).toThrow("content failed");
+  await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+});
+
+it("reports a failing transport retirement without skipping web release", async () => {
+  const f = fixture();
+  const app = mountApplication(f.context, {
+    createWebTransport: () => ({
+      transport: async () => ({ status: 200, headers: {}, body: "" }),
+      dispose() {
+        throw Error("socket close refused");
+      },
+    }),
+    createContent: () => ({ element: createElement(Text, {}, "Ready") }),
+  });
+  await app.whenCommitted();
+  await expect(app.dispose()).rejects.toThrow("socket close refused");
+});
+
+it("selects the focused control and reports read-only input bookkeeping", async () => {
+  const f = fixture(),
+    pressed = vi.fn();
+  const app = mountApplication(f.context, {
+    webRuntime: "host",
+    createContent: () => ({
+      element: createElement(
+        Pressable,
+        { nativeID: "go", onPress: pressed },
+        createElement(Text, {}, "Go"),
+      ),
+    }),
+  });
+  await app.whenCommitted();
+  expect(app.inputSnapshot()).toMatchObject({ focusedID: null, focusedEnabled: false });
+  const node = [...f.scene.nodes.values()].find((value) => value.fields.id === "go")!;
+  f.scene.emit(node, "focusedChild", "go");
+  expect(app.inputSnapshot()).toMatchObject({ focusedID: "go", focusedEnabled: true });
+  expect(app.inputSnapshot().targets).toBeGreaterThan(0);
+  app.select();
+  expect(pressed).toHaveBeenCalledOnce();
+  await app.dispose();
+  app.select();
+  expect(pressed).toHaveBeenCalledOnce();
+});

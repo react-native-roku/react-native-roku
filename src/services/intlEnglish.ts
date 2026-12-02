@@ -76,3 +76,20 @@ export function configureIntlTimeZone(timeZone?: string): {
       : new formatter().resolvedOptions().timeZone;
   return { source: "polyfill", timeZone: canonical };
 }
+
+/** Configure the Intl zone from a system's observed time zone and follow its changes.
+ * Returns a callback that stops following; call it when the application is disposed. */
+export function bindIntlTimeZone(system?: {
+  getSnapshot(): { readonly timeZone?: string | null };
+  subscribe(listener: (event: { readonly type: string }) => void): () => void;
+}): () => void {
+  const apply = () => {
+    configureIntlTimeZone(system?.getSnapshot().timeZone ?? undefined);
+  };
+  apply();
+  return (
+    system?.subscribe((event) => {
+      if (event.type === "timeZone") apply();
+    }) ?? (() => {})
+  );
+}
