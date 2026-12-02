@@ -66,11 +66,27 @@ export const legacyFiles = {
   documentDirectory: null,
   bundleDirectory: "pkg:/",
   async getInfoAsync(uri: string) {
-    const info = (await request({ op: "info", uri })) as FileDetails;
+    const result = await request({ op: "info", uri });
+    if (!result || typeof result !== "object" || Array.isArray(result))
+      throw new Error("File service returned invalid file metadata");
+    const info = result as FileDetails;
+    if (
+      typeof info.exists !== "boolean" ||
+      (info.isDirectory !== undefined && typeof info.isDirectory !== "boolean") ||
+      (info.size !== undefined && (!Number.isSafeInteger(info.size) || info.size < 0))
+    )
+      throw new Error("File service returned invalid file metadata");
     return { ...info, uri: filePath(uri) };
   },
   async readDirectoryAsync(uri: string) {
-    return (await request({ op: "list", uri })) as string[];
+    const result = await request({ op: "list", uri });
+    if (!Array.isArray(result))
+      throw new Error("File service returned an invalid directory listing");
+    for (const name of result) {
+      if (typeof name !== "string")
+        throw new Error("File service returned an invalid directory listing");
+    }
+    return result as string[];
   },
   async readAsStringAsync(
     uri: string,

@@ -137,3 +137,43 @@ it("rejects async file operations for missing or failed services through their p
     unbindFault();
   }
 });
+
+it("rejects malformed file metadata and keeps real list and idempotent delete results available", async () => {
+  const requests: FileRequest[] = [];
+  let malformed = true;
+  const release = bindNativeEnvironment({
+    viewport: { width: 640, height: 360 },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "fixture",
+      randomBytes: (n) => new Uint8Array(n),
+      files: {
+        async request(packet) {
+          requests.push(packet);
+          if (packet.op === "info")
+            return malformed ? { isDirectory: false } : { exists: true, size: 3 };
+          if (packet.op === "list") return malformed ? ["notes", 4] : ["notes"];
+          if (packet.op === "delete") return;
+          throw Error("unexpected file operation");
+        },
+      },
+    },
+  });
+  try {
+    const files = requireOptionalModule("ExponentFileSystem") as any;
+    const uri = "tmp:/notes";
+    await expect(files.getInfoAsync(uri)).rejects.toThrow(/invalid file metadata/i);
+    await expect(files.deleteAsync(uri, { idempotent: true })).rejects.toThrow(
+      /invalid file metadata/i,
+    );
+    await expect(files.readDirectoryAsync("tmp:/")).rejects.toThrow(/invalid directory listing/i);
+    expect(requests.map(({ op }) => op)).toEqual(["info", "info", "list"]);
+    malformed = false;
+    await expect(files.getInfoAsync(uri)).resolves.toEqual({ exists: true, size: 3, uri });
+    await expect(files.readDirectoryAsync("tmp:/")).resolves.toEqual(["notes"]);
+    await expect(files.deleteAsync(uri, { idempotent: true })).resolves.toBeUndefined();
+    expect(requests.at(-1)).toEqual({ op: "delete", uri });
+  } finally {
+    release();
+  }
+});
