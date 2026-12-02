@@ -45,10 +45,12 @@ export const MouseButton = Object.freeze({
   BUTTON_5: 16,
 } as const);
 
-/** A plain View. There is no native gesture root to install. */
+const rootViewStyle = { flex: 1 };
+
+/** A View that fills the viewport when the caller omits its style. */
 export const GestureHandlerRootView = forwardRef<NativeViewHandle, NativeElementProps>(
-  function GestureHandlerRootView(props, ref) {
-    return createElement(View, { ...props, ref });
+  function GestureHandlerRootView({ style, ...props }, ref) {
+    return createElement(View, { ...props, style: style ?? rootViewStyle, ref });
   },
 );
 GestureHandlerRootView.displayName = "RokuGestureHandlerRootView";
@@ -61,7 +63,7 @@ export function gestureHandlerRootHOC<Props extends object>(
   function Wrapped(props: Props) {
     return createElement(
       GestureHandlerRootView,
-      { style: containerStyle ?? { flex: 1 } },
+      { style: containerStyle },
       createElement(Component, props),
     );
   }
