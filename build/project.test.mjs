@@ -479,6 +479,14 @@ test("the focus router keeps the table logic to lookups, setFocus and field writ
     router,
     /function onKeyEvent\(key as string, press as boolean\) as boolean[\s\S]*m\.top\.keyEvent = event\n\s+return true\nend function/,
   );
+  assert.match(xml, /id="selectHoldCheck" type="integer" onChange="onSelectHoldCheck"/);
+  assert.match(router, /if key = "OK" or key = "enter" then timeSelect\(event, press\)/);
+  assert.match(router, /event\["heldms"\] = m\.selectClock\.totalMilliseconds\(\)/);
+  assert.match(router, /if not press then m\.selectClock = invalid/);
+  assert.match(
+    router,
+    /if m\.selectClock = invalid or event\.getData\(\) <> m\.selectserial then return/,
+  );
   // Only a press that is an arrow with a table is routed; a release never is.
   assert.match(router, /if press and index <> invalid then routeArrow\(event, index\)/);
   // A move needs a prepared target for the node that has focus, a node that took focus, and
