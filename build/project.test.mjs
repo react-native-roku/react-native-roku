@@ -723,3 +723,13 @@ test("the generated entry signals the launch beacon unless launchCompleteBeacon 
   );
   assert.throws(() => readRokuConfig(root), /"focusEngine" must be a boolean/);
 });
+
+test("the secure text task reports terminal closure even if native Close throws", (t) => {
+  const source = generatedChannel(t).get("components/RNRSecureTextSocketTask.brs");
+  const run = source.split("sub runSecureTextSocket()")[1].split("end sub")[0];
+  assert.match(run, /if socket <> invalid\s+try\s+socket\.Close\(\)\s+catch failure/);
+  assert.match(
+    run,
+    /end try\s+end if\s+m\.top\.unobserveField\("command"\)\s+m\.top\.event = FormatJson\(\{ type: "closed" \}\)/,
+  );
+});

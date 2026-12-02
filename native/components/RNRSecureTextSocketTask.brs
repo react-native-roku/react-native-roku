@@ -15,7 +15,13 @@ sub runSecureTextSocket()
     catch failure
         print "react-native-roku: secure text socket failed: "; failure.message
     end try
-    if socket <> invalid then socket.Close()
+    if socket <> invalid
+        try
+            socket.Close()
+        catch failure
+            print "react-native-roku: secure text socket close failed"
+        end try
+    end if
     m.top.unobserveField("command")
     m.top.event = FormatJson({ type: "closed" })
 end sub
