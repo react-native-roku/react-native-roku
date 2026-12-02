@@ -12,6 +12,8 @@ export default function Home() {
       {[1, 2, 3].map((id) => (
         <Pressable
           key={id}
+          nativeID={`home-${id}`}
+          testID={`home-${id}`}
           hasTVPreferredFocus={id === 1}
           style={button}
           onPress={() => router.push({ pathname: "/detail/[id]", params: { id } })}
@@ -19,7 +21,7 @@ export default function Home() {
           <Text style={label}>Open item {id}</Text>
         </Pressable>
       ))}
-      <Link href="/feed" style={label}>
+      <Link nativeID="open-tabs" testID="open-tabs" href="/feed" style={label}>
         Open the tabs
       </Link>
     </View>

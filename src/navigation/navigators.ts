@@ -563,10 +563,11 @@ function TabBar({ common, position, nodes, active, optionsOf, onSelect }: TabBar
               String(options.tabBarBadge),
             )
           : null;
+      const testID = options.tabBarButtonTestID ?? options.tabBarTestID;
       const itemProps = {
         key: node.name,
-        nativeID: options.tabBarTestID ? String(options.tabBarTestID) : undefined,
-        testID: options.tabBarTestID ? String(options.tabBarTestID) : undefined,
+        nativeID: typeof testID === "string" ? testID : undefined,
+        testID: typeof testID === "string" ? testID : undefined,
         accessibilityRole: "tab",
         accessibilityState: { selected: focused },
         accessibilityLabel:

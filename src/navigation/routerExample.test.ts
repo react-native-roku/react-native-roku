@@ -81,3 +81,31 @@ it("keeps a valid screen when an incoming route has malformed parameters", async
   expect(warnings.count("RNR_ROUTER_LINK")).toBe(1);
   expect(app.errors).toEqual([]);
 });
+
+it("keeps the counter inside a Slot when the D-pad selects another tab and returns", async () => {
+  const app = await open("/feed");
+  const move = async (from: string, direction: "down" | "right" | "left" | "up", to: string) => {
+    app.input.observeFocus(from, true);
+    await app.settle();
+    const before = app.focusRequests(to);
+    expect(app.input.dispatch({ key: direction, phase: "down" })).toBe(true);
+    app.input.dispatch({ key: direction, phase: "up" });
+    expect(app.focusRequests(to)).toBeGreaterThan(before);
+    app.input.observeFocus(to, true);
+    await app.settle();
+  };
+  await app.press("feed-counter");
+  expect(control(app, "Pressed 1 times")).toBeDefined();
+  const counter = app.node("feed-counter");
+  await move("feed-counter", "down", "tab-feed");
+  await move("tab-feed", "right", "tab-settings");
+  await app.press("tab-settings");
+  expect(app.visible("feed-counter")).toBe(false);
+  expect(app.node("feed-counter")).toBe(counter);
+  await move("tab-settings", "left", "tab-feed");
+  await app.press("tab-feed");
+  await move("tab-feed", "up", "feed-counter");
+  expect(app.node("feed-counter")).toBe(counter);
+  expect(control(app, "Pressed 1 times")).toBeDefined();
+  expect(app.errors).toEqual([]);
+});
