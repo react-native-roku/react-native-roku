@@ -779,7 +779,7 @@ export async function prepareRokuProject(
       2,
     ) + "\n",
   );
-  const reactWarning = appReactWarning(root);
+  const reactWarning = appReactWarning(root, config.rendererReact);
   return {
     config,
     directory: outputDirectory,
