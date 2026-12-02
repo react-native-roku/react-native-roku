@@ -7,7 +7,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { requireNativeViewManager } from "../services/expoModulesCore";
 import { requireModule } from "../services/expoNativeModules";
 
-const controlledSeekWarnings = developmentWarnings();
+const warnings = developmentWarnings();
 
 it("keeps the mounted decoder live when a controlled Expo AV seek is refused", async () => {
   const scene = new RecordingSceneGraph();
@@ -48,9 +48,9 @@ it("keeps the mounted decoder live when a controlled Expo AV seek is refused", a
     await render(3000);
     expect(video().fields.seek).toBe(3);
     expect(renderError).not.toHaveBeenCalled();
-    expect(controlledSeekWarnings.count("C31_MEDIA_OBSERVER")).toBe(1);
+    expect(warnings.count("C31_MEDIA_OBSERVER")).toBe(1);
     await render(2000, false);
-    expect(controlledSeekWarnings.count("C30_VIDEO_CONTROL")).toBe(1);
+    expect(warnings.count("C30_VIDEO_CONTROL")).toBe(1);
     expect(video().fields.control).toBe("play");
   } finally {
     root.unmount();
@@ -124,8 +124,6 @@ it("reports real Expo AV Video state, reloads the same URI and rejects interrupt
     root.unmount();
   }
 });
-
-const warnings = developmentWarnings();
 
 it("keeps the Expo AV decoder live when notification callbacks reject", async () => {
   const scene = new RecordingSceneGraph();
