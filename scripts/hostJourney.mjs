@@ -1,7 +1,7 @@
 // Injected only into the north-star harness. A scan of an older runtime keeps
 // using its own RecordingSceneGraph without depending on the focus model.
 import { classicKeyHandlerFields } from "../src/scene/classicKeyHandler.ts";
-import { sendTimedKey, timedSelectClock } from "./journeyTiming.mjs";
+import { sendTimedKey, timedKeyBridge, timedSelectClock } from "./journeyTiming.mjs";
 import { hostResponses } from "./hostResponses.mjs";
 import { hostStorage } from "./hostStorage.mjs";
 import { RoutedSceneGraph } from "../src/testing/FocusRouterModel.ts";
@@ -72,8 +72,12 @@ export function createNorthStarScenario(config, document) {
         observeFocus: (work) => later(work, timing.focusSettleMs),
       }
     : undefined;
+  const deadlines = new WeakMap();
+  const bridge = timing && timedKeyBridge(dispatch, later);
   const scene = new RoutedSceneGraph(
-    timing ? (event) => later(() => dispatch(event), timing.renderLatencyMs) : dispatch,
+    bridge
+      ? (event) => bridge(event, deadlines.get(event) ?? Date.now() + timing.renderLatencyMs)
+      : dispatch,
     transport,
   );
   if (config.focusEngine !== true) scene.publishFocusTable = undefined;
@@ -99,8 +103,9 @@ export function createNorthStarScenario(config, document) {
       const key = deviceKeys[name];
       if (timing) {
         await sendTimedKey(
-          (press, elapsedMs) => {
+          (press, elapsedMs, physicalTime) => {
             const event = scene.router.press(key, press);
+            deadlines.set(event, physicalTime + timing.renderLatencyMs);
             if (key === "OK" && clock) Object.assign(event, clock.edge(press, elapsedMs));
             scene.router.flush();
           },

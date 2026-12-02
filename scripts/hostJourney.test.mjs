@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { journeyTiming, sendTimedKey, timedSelectClock } from "./journeyTiming.mjs";
+import { journeyTiming, sendTimedKey, timedKeyBridge, timedSelectClock } from "./journeyTiming.mjs";
 import { hostStorage } from "./hostStorage.mjs";
 import { buildRenderHarness, renderApplication } from "./hostRender.mjs";
 
@@ -32,10 +32,19 @@ test("the recording host resolves packaged inline fonts and replays the same nam
       for(const [id,node] of [["native-card",card],["native-detail",detail]]) { scene.set(node,"id",id); scene.insert(scene.root,node); }
       const focus=(node,selector)=>{scene.set(node,"gainFocus",true); console.log("RNR_LAB_FOCUS",JSON.stringify({mode:"native",focus:{id:node.fields.id,selector}}));};
       focus(card,"Poster");
-      let confirmed;
+      let confirmed, longTimer, longFired = false;
       return {whenCommitted:()=>Promise.resolve(),async dispose(){},remote({key,phase,selectTiming}){
-        if(phase==="down" && key==="select") selectTiming?.confirm(ms=>{confirmed=ms;});
+        if(phase==="down" && key==="select") {
+          selectTiming?.confirm(ms=>{confirmed=ms;});
+          if(!scene.publishFocusTable) {
+            // The stock KeyHandler queues key-up while application JS is occupied.
+            longTimer = setTimeout(()=>{longFired=true;}, 160);
+            setTimeout(()=>{const end=Date.now()+230; while(Date.now()<end) {}}, 0);
+          }
+        }
         if(phase==="up" && key==="select") {
+          clearTimeout(longTimer);
+          if(longFired) throw Error("physical release delivered after a later JS timer");
           if(scene.publishFocusTable) {
             const elapsed=selectTiming?.elapsedMs;
             if(!((elapsed===50 && confirmed===undefined) || (elapsed===300 && confirmed>0)))
@@ -145,6 +154,24 @@ test("busy JS cannot stretch the physical duration of a timed Select", async () 
     { press: true, elapsedMs: 0, receivedAt: 0 },
     { press: false, elapsedMs: 50, receivedAt: 650 },
   ]);
+});
+
+test("overdue key reports drain in native order before a later timer", () => {
+  let now = 0;
+  const delivered = [];
+  const timers = [];
+  const bridge = timedKeyBridge(
+    (event) => delivered.push(event),
+    (work, ms) => timers.push({ work, ms }),
+    () => now,
+  );
+  bridge("down", 100);
+  assert.equal(timers[0].ms, 100);
+  now = 650; // Neither the original bridge timer nor the JS long-press timer has run.
+  bridge("up", 165);
+  assert.deepEqual(delivered, ["down", "up"]);
+  timers[0].work();
+  assert.deepEqual(delivered, ["down", "up"]);
 });
 
 test("Select confirmation requires the original press to remain physically down", () => {
