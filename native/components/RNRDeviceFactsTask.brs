@@ -94,6 +94,11 @@ function handleCommand(command as string) as boolean
     reply = invalid
     running = true
     try
+        ' Allow the JS side's 16,384 UTF-16 units as UTF-8 plus the final id.
+        if command.Len() > 65536
+            m.top.reply = FormatJson({ id: id, error: "Device facts request exceeds the bridge limit" })
+            return true
+        end if
         request = ParseJson(command)
         if type(request) <> "roAssociativeArray"
             reply = { error: "Malformed device facts request" }

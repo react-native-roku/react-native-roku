@@ -617,6 +617,17 @@ test("the device-facts Task checks startup resources and contains missing networ
   );
 });
 
+test("the generated device facts bridge bounds render and Task parsing", (t) => {
+  const files = generatedChannel(t);
+  const wrapper = files.get("components/RNRDeviceFacts.brs");
+  const worker = files.get("components/RNRDeviceFactsTask.brs");
+  assert.match(wrapper, /if request\.Len\(\) <= 128\s+parsed = ParseJson\(request\)/);
+  assert.match(
+    worker,
+    /if command\.Len\(\) > 65536\s+m\.top\.reply = FormatJson\(\{ id: id, error: "Device facts request exceeds the bridge limit" \}\)\s+return true\s+end if\s+request = ParseJson\(command\)/,
+  );
+});
+
 test("the DeviceFacts Task can answer queries when optional firmware event registration fails", (t) => {
   const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
   const run = source.split("sub runDeviceFacts()")[1].split("end sub")[0];

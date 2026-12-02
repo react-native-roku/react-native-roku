@@ -1,10 +1,12 @@
 sub onRequest()
     request = m.top.request
     m.lastRequestId = requestId(request)
-    ' Requests are small (the JS side caps them at 16 KB), so parsing here is cheap.
-    parsed = ParseJson(request)
-    if type(parsed) = "roAssociativeArray"
-        if GetInterface(parsed.type, "ifString") <> invalid and parsed.type = "dispose" then m.disposing = true
+    ' Only the tiny disposal command needs to be classified on render.
+    if request.Len() <= 128
+        parsed = ParseJson(request)
+        if type(parsed) = "roAssociativeArray"
+            if GetInterface(parsed.type, "ifString") <> invalid and parsed.type = "dispose" then m.disposing = true
+        end if
     end if
     watchSceneExit()
     if m.disposing = true and m.task = invalid then return
