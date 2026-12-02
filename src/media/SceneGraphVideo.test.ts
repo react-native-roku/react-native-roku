@@ -367,6 +367,62 @@ it.each(["frame", "deadline", "play", "unmount"])(
   },
 );
 
+it.each(["presented", "deadline"])(
+  "reports a rejected decoder pause during seek recovery (%s)",
+  async (completion) => {
+    const scene = new RecordingSceneGraph();
+    const ref = createRef<SceneGraphVideoRef>();
+    const error = new Error("decoder refused pause");
+    const report = vi.fn();
+    const observe = vi.fn();
+    const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+    try {
+      root.render(
+        createElement(SceneGraphVideo, {
+          source: { uri: "https://fixture.invalid/complete.mp4", format: "mp4" },
+          ref,
+          onError: report,
+          onObservation: observe,
+        }),
+      );
+      await root.whenCommitted();
+      await tick();
+      vi.useFakeTimers();
+      const video = [...scene.nodes.values()].find((node) => node.type === "video")!;
+      scene.emit(video, "state", "playing");
+      ref.current!.pause();
+      scene.emit(video, "state", "paused");
+      scene.emit(video, "videoFormat", "hevc");
+      ref.current!.seek(9);
+      scene.emit(video, "state", "playing");
+      const set = scene.set.bind(scene);
+      const fault = vi.spyOn(scene, "set").mockImplementation((node, field, value) => {
+        if (node === video && field === "control" && value === "pause") throw error;
+        set(node, field, value);
+      });
+      if (completion === "presented") scene.emit(video, "positionInfo", { epoch: 0, video: 9.034 });
+      vi.advanceTimersByTime(2_600);
+      expect(report).toHaveBeenCalledExactlyOnceWith(error);
+      scene.emit(video, "position", 10);
+      expect(observe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ snapshot: expect.objectContaining({ position: 10 }) }),
+      );
+      fault.mockRestore();
+      const count = scene.operations.length;
+      ref.current!.pause();
+      expect(scene.operations.slice(count)).toContainEqual({
+        operation: "set",
+        node: video.id,
+        field: "control",
+        value: "pause",
+      });
+    } finally {
+      vi.useRealTimers();
+      root.unmount();
+    }
+  },
+);
+
 const warnings = developmentWarnings();
 
 it("keeps media observations live when a callback throws or rejects", async () => {
