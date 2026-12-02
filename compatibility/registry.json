@@ -542,7 +542,7 @@
     },
     "react-native-nitro-modules-subset": {
       "tests": ["src/interop/nitroModules.test.ts"],
-      "scope": "QuickCrypto Hash and Utils implement incremental SHA-1 and SHA-256, digest copies and byte encodings. Other objects warn once and do nothing, except cryptography and secret-holding operations, which throw C32_NITRO_UNAVAILABLE. getHostComponent draws its children."
+      "scope": "QuickCrypto Hash, Hmac and Utils implement incremental SHA-1 and SHA-256 digests and HMACs, digest copies and byte encodings. Other objects warn once and do nothing, except cryptography and secret-holding operations, which throw C32_NITRO_UNAVAILABLE. getHostComponent draws its children."
     },
     "react-native-svg-css-subset": {
       "tests": ["src/vector/svgCss.test.ts"],
@@ -627,7 +627,7 @@
     },
     "react-native-quick-crypto": {
       "source": "src/interop/quickCryptoNitro.ts",
-      "supported": "The Nitro Hash and Utils objects compute incremental SHA-1 and SHA-256 digests and handle QuickCrypto's text and byte encodings.",
+      "supported": "The Nitro Hash, Hmac and Utils objects compute incremental SHA-1 and SHA-256 digests and HMACs and handle QuickCrypto's text and byte encodings.",
       "limitations": "Other algorithms, ciphers, native timing-safe comparison and OpenSSL version queries are unavailable."
     },
     "react-native-track-player": {
@@ -14177,7 +14177,7 @@
       "adapter": "react-native-roku/nitro-modules",
       "source": "src/interop/nitroModules.ts",
       "version": "0.37.2",
-      "limitations": "Roku implements the QuickCrypto Hash and Utils hybrid objects for SHA-1 and SHA-256 and byte conversion. Other hybrid objects are stand-ins. Cryptography and secret-holding operations without an implementation throw.",
+      "limitations": "Roku implements the QuickCrypto Hash, Hmac and Utils hybrid objects for SHA-1 and SHA-256, HMAC and byte conversion. Other hybrid objects are stand-ins. Cryptography and secret-holding operations without an implementation throw.",
       "contracts": ["react-native-nitro-modules-subset"],
       "device": "pending",
       "exports": {
