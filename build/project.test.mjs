@@ -590,7 +590,7 @@ test("the device-facts Task checks startup resources and contains missing networ
   );
   assert.match(
     source,
-    /port = CreateObject\("roMessagePort"\)\s+if port = invalid then return\s+if not m\.top\.observeField\("command", port\) then return\s+m\.device\.setMessagePort\(port\)/,
+    /port = CreateObject\("roMessagePort"\)\s+if port = invalid then return\s+if not m\.top\.observeField\("command", port\) then return\s+enabledEvents = \[\]\s+if attachDeviceEventPort\(port\)/,
   );
   assert.match(
     source,
@@ -599,6 +599,43 @@ test("the device-facts Task checks startup resources and contains missing networ
   assert.match(
     source,
     /display = m\.device\.getDisplayProperties\(\)\s+if type\(display\) <> "roAssociativeArray" then display = \{\}/,
+  );
+});
+
+test("the DeviceFacts Task can answer queries when optional firmware event registration fails", (t) => {
+  const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
+  const run = source.split("sub runDeviceFacts()")[1].split("end sub")[0];
+  assert.match(
+    run,
+    /if attachDeviceEventPort\(port\)\s+for each eventName in \[.+\]\s+if configureDeviceEvent\(eventName, true\) then enabledEvents\.push\(eventName\)\s+end for\s+end if\s+publishInitialScreenReader\(\)\s+command = m\.top\.command/,
+  );
+  assert.match(
+    run,
+    /while running[\s\S]+handleCommand\(command\)[\s\S]+for each eventName in enabledEvents\s+configureDeviceEvent\(eventName, false\)\s+end for/,
+  );
+  assert.match(
+    source,
+    /function attachDeviceEventPort\(port as object\) as boolean\s+try\s+m\.device\.setMessagePort\(port\)\s+return true\s+catch failure\s+print .+\s+return false/,
+  );
+  const configure = source.split("function configureDeviceEvent(")[1].split("end function")[0];
+  assert.match(
+    configure,
+    /try\s+[\s\S]+catch failure\s+accepted = false\s+end try\s+if enabled and not accepted then print .+\s+return accepted/,
+  );
+  assert.match(configure, /accepted = m\.device\.enableLinkStatusEvent\(enabled\)/);
+  assert.match(configure, /accepted = m\.device\.enableInternetStatusEvent\(enabled\)/);
+  for (const name of [
+    "CodecCapChanged",
+    "AudioGuideChanged",
+    "AppFocus",
+    "LowGeneralMemory",
+    "LinkStatus",
+    "InternetStatus",
+  ])
+    assert.match(configure, new RegExp("enable" + name + "Event[(]enabled[)]"));
+  assert.match(
+    source,
+    /sub publishInitialScreenReader\(\)\s+try\s+m\.top\.event = .+isAudioGuideEnabled\(\).+\s+catch failure/,
   );
 });
 

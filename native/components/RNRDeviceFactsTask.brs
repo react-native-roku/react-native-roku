@@ -9,21 +9,13 @@ sub runDeviceFacts()
     port = CreateObject("roMessagePort")
     if port = invalid then return
     if not m.top.observeField("command", port) then return
-    m.device.setMessagePort(port)
-    m.device.enableCodecCapChangedEvent(true)
-    m.device.enableAudioGuideChangedEvent(true)
-    m.device.enableAppFocusEvent(true)
-    m.device.enableLowGeneralMemoryEvent(true)
-    m.device.enableLinkStatusEvent(true)
-    ' Older firmware may not have this event; link changes still publish.
-    m.internetEvents = false
-    try
-        m.device.enableInternetStatusEvent(true)
-        m.internetEvents = true
-    catch failure
-        print "react-native-roku: no internet status events: "; failure.message
-    end try
-    m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": m.device.isAudioGuideEnabled() } })
+    enabledEvents = []
+    if attachDeviceEventPort(port)
+        for each eventName in ["codec", "audioGuide", "focus", "memory", "link", "internet"]
+            if configureDeviceEvent(eventName, true) then enabledEvents.push(eventName)
+        end for
+    end if
+    publishInitialScreenReader()
     command = m.top.command
     running = true
     networkPending = true
@@ -49,12 +41,50 @@ sub runDeviceFacts()
             end if
         end if
     end while
-    m.device.enableCodecCapChangedEvent(false)
-    m.device.enableAudioGuideChangedEvent(false)
-    m.device.enableAppFocusEvent(false)
-    m.device.enableLowGeneralMemoryEvent(false)
-    m.device.enableLinkStatusEvent(false)
-    if m.internetEvents then m.device.enableInternetStatusEvent(false)
+    for each eventName in enabledEvents
+        configureDeviceEvent(eventName, false)
+    end for
+end sub
+
+function attachDeviceEventPort(port as object) as boolean
+    try
+        m.device.setMessagePort(port)
+        return true
+    catch failure
+        print "react-native-roku: device events are unavailable"
+        return false
+    end try
+end function
+
+function configureDeviceEvent(eventName as string, enabled as boolean) as boolean
+    accepted = true
+    try
+        if eventName = "codec"
+            m.device.enableCodecCapChangedEvent(enabled)
+        else if eventName = "audioGuide"
+            m.device.enableAudioGuideChangedEvent(enabled)
+        else if eventName = "focus"
+            m.device.enableAppFocusEvent(enabled)
+        else if eventName = "memory"
+            m.device.enableLowGeneralMemoryEvent(enabled)
+        else if eventName = "link"
+            accepted = m.device.enableLinkStatusEvent(enabled)
+        else if eventName = "internet"
+            accepted = m.device.enableInternetStatusEvent(enabled)
+        end if
+    catch failure
+        accepted = false
+    end try
+    if enabled and not accepted then print "react-native-roku: device event unavailable: "; eventName
+    return accepted
+end function
+
+sub publishInitialScreenReader()
+    try
+        m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": m.device.isAudioGuideEnabled() } })
+    catch failure
+        print "react-native-roku: initial audio guide state unavailable"
+    end try
 end sub
 
 ' Answers one request, always with a reply, so a bad request fails on its own
