@@ -53,7 +53,8 @@ export function chooseTextTrack(
   tracks: readonly RokuTextTrack[],
   selection: SelectedTrack | undefined,
 ): string | undefined {
-  const type = selection?.type;
+  if (!selection) return undefined;
+  const type = selection.type;
   if (type === "index") {
     const index = selection.value;
     return typeof index === "number" && Number.isInteger(index) ? tracks[index]?.id : undefined;
