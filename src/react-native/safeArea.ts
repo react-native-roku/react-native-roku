@@ -70,16 +70,20 @@ export const SafeAreaView = forwardRef<
     const name = `padding${edge[0].toUpperCase()}${edge.slice(1)}`;
     const axis =
       style[edge === "top" || edge === "bottom" ? "paddingVertical" : "paddingHorizontal"];
-    let current = style[name] ?? axis ?? style.padding ?? 0;
-    if (typeof current !== "number") {
+    const authored = style[name] ?? axis ?? style.padding ?? 0;
+    let points: number;
+    if (typeof authored === "number") {
+      points = authored;
+    } else {
       degraded(
         "C03_SAFE_AREA",
         "A safe-area edge uses point padding and its inset because relative padding cannot be added.",
         "safe-area-relative-padding",
       );
-      current = [axis, style.padding].find((value) => typeof value === "number") ?? 0;
+      points =
+        [axis, style.padding].find((value): value is number => typeof value === "number") ?? 0;
     }
-    padding[name] = current + insets[edge];
+    padding[name] = points + insets[edge];
   }
   return createElement(View, { ...viewProps, ref, style: [style, padding] }, children);
 });
