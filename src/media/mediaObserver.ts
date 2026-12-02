@@ -9,10 +9,13 @@ function warnObserverFailure(): void {
 }
 
 /** These are native notifications. A consumer's callback does not own their scheduling. */
-export function notifyMediaObserver<T>(observer: ((value: T) => void) | undefined, value: T): void {
+export function notifyMediaObserver<Args extends unknown[]>(
+  observer: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
   if (!observer) return;
   try {
-    void Promise.resolve(observer(value)).catch(warnObserverFailure);
+    void Promise.resolve(observer(...args)).catch(warnObserverFailure);
   } catch {
     warnObserverFailure();
   }
