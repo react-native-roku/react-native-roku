@@ -45,6 +45,10 @@ function performFileRequest(packet as object) as object
     else if op = "read"
         bytes = CreateObject("roByteArray")
         if bytes.ReadFile(path) then return { ok: true, value: bytes.ToBase64String() }
+    else if op = "readRange"
+        return readFileRange(fs, packet, path)
+    else if op = "hash"
+        return hashFile(fs, packet.algorithm, path)
     else if op = "write"
         if GetInterface(packet.base64, "ifString") = invalid then return { ok: false, error: "Expected base64 file data" }
         bytes = CreateObject("roByteArray")
@@ -71,6 +75,27 @@ function performFileRequest(packet as object) as object
         end if
     end if
     return { ok: false, error: "Roku file operation failed: " + op }
+end function
+
+function hashFile(fs as object, algorithm as dynamic, path as string) as object
+    if GetInterface(algorithm, "ifString") = invalid then return { ok: false, error: "Expected a file digest algorithm" }
+    info = fs.Stat(path)
+    if info = invalid then return { ok: false, error: "Cannot hash a missing file" }
+    if info.type <> "file" or not info.DoesExist("size") then return { ok: false, error: "Cannot hash this path" }
+    if info.size < 0 or info.size > 2147483647 then return { ok: false, error: "File exceeds Roku's signed byte range" }
+    digest = CreateObject("roEVPDigest")
+    if digest = invalid then return { ok: false, error: "Roku file digests are unavailable" }
+    if digest.Setup(algorithm) <> 0 then return { ok: false, error: "Unsupported file digest algorithm" }
+    position = 0
+    bytes = CreateObject("roByteArray")
+    while position < info.size
+        length = info.size - position
+        if length > 262144 then length = 262144
+        if not bytes.ReadFile(path, position, length) or bytes.Count() <> length then return { ok: false, error: "Roku could not read all bytes for the file digest" }
+        digest.Update(bytes)
+        position = position + length
+    end while
+    return { ok: true, value: digest.Final() }
 end function
 
 
@@ -126,4 +151,20 @@ function downloadFile(fs as object, packet as object, destination as string) as 
     end if
     if moved then fs.Delete(backup)
     return { ok: true }
+end function
+
+
+function readFileRange(fs as object, packet as object, path as string) as object
+    if GetInterface(packet.position, "ifInt") = invalid or GetInterface(packet.length, "ifInt") = invalid then return { ok: false, error: "Expected integer range coordinates" }
+    if packet.position < 0 or packet.length < 0 then return { ok: false, error: "Expected nonnegative range coordinates" }
+    info = fs.Stat(path)
+    if info = invalid then return { ok: false, error: "Cannot read a missing file" }
+    if info.type <> "file" or not info.DoesExist("size") then return { ok: false, error: "Cannot read a range from this path" }
+    remaining = info.size - packet.position
+    if remaining <= 0 or packet.length = 0 then return { ok: true, value: "" }
+    length = packet.length
+    if length > remaining then length = remaining
+    bytes = CreateObject("roByteArray")
+    if bytes.ReadFile(path, packet.position, length) then return { ok: true, value: bytes.ToBase64String() }
+    return { ok: false, error: "Roku could not read the requested file range" }
 end function

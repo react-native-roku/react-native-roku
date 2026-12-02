@@ -569,6 +569,11 @@
       "supported": "The Roku package entry reads catalog and purchase receipts from a guarded ChannelStore fake server.",
       "limitations": "Live purchases are unavailable."
     },
+    "react-native-fs": {
+      "source": "src/services/reactNativeFs.ts",
+      "supported": "RNFSManager reads and hashes files in native byte windows and reads, writes, appends, lists, copies, moves and deletes files in cache and temporary storage.",
+      "limitations": "Persistent documents, positional writes, native transfers, file timestamps and mobile file protection are unavailable."
+    },
     "react-native-purchases": {
       "source": "src/services/purchasesModule.ts",
       "supported": "RNPurchases maps the guarded ChannelStore test catalog and receipts to offerings and entitlements.",
@@ -1525,7 +1530,7 @@
           "status": "partial"
         },
         "NativeModules": {
-          "members": ["RNPurchases", "RokuCapabilities", "TrackPlayerModule"],
+          "members": ["RNFSManager", "RNPurchases", "RokuCapabilities", "TrackPlayerModule"],
           "props": [],
           "openProps": false,
           "status": "partial"

@@ -6,6 +6,8 @@ export interface FileDetails {
 }
 export type FileRequest =
   | { op: "info" | "list" | "read" | "mkdir" | "delete"; uri: string }
+  | { op: "readRange"; uri: string; position: number; length: number }
+  | { op: "hash"; uri: string; algorithm: string }
   | { op: "write"; uri: string; base64: string; append?: boolean }
   | { op: "copy" | "move"; uri: string; to: string }
   | {
@@ -18,6 +20,24 @@ export type FileRequest =
     };
 export interface DeviceFiles {
   request(request: FileRequest): Promise<unknown>;
+  /** A host that can avoid reading the entire file for a byte range. */
+  readRange?(uri: string, position: number, length: number): Promise<unknown>;
+  /** A host that can digest a file without copying its contents into JavaScript. */
+  hash?(uri: string, algorithm: string): Promise<unknown>;
+}
+
+/** Return undefined for hosts or coordinates that need the caller's legacy read. */
+export async function tryFileRange(
+  files: DeviceFiles | undefined,
+  uri: string,
+  position: number,
+  length: number,
+): Promise<string | undefined> {
+  const isInt = (value: number) => Number.isInteger(value) && value >= 0 && value <= 0x7fffffff;
+  if (!files?.readRange || !isInt(position) || !isInt(length)) return undefined;
+  const result = await files.readRange(filePath(uri), position, length);
+  if (typeof result !== "string") throw new Error("The file service returned invalid bytes");
+  return result;
 }
 
 /** Keep file operations in channel storage, and keep application assets read only. */
