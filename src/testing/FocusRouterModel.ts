@@ -3,6 +3,7 @@ import { RecordingSceneGraph, type RecordedSceneNode } from "./RecordingSceneGra
 
 interface Write {
   readonly node: string;
+  readonly clampTranslation?: readonly [0 | 1, number, number];
   readonly fields: Readonly<Record<string, SceneValue>>;
 }
 interface Entry {
@@ -175,9 +176,20 @@ export class FocusRouterModel {
   private applyWrites(id: string, kind: "gain" | "lose"): void {
     for (const write of this.nodes?.get(id)?.[kind] ?? []) {
       const node = this.find(write.node);
-      if (node)
+      if (!node) continue;
+      const bounds = write.clampTranslation;
+      if (bounds) {
+        const [axis, min, max] = bounds;
+        const translation = [...(node.fields.translation as number[])];
+        const next = Math.max(min, Math.min(max, translation[axis]));
+        if (next !== translation[axis]) {
+          translation[axis] = next;
+          this.scene.set(node, "translation", translation);
+        }
+      } else {
         for (const [field, value] of Object.entries(write.fields))
           this.scene.set(node, field, value);
+      }
     }
   }
 

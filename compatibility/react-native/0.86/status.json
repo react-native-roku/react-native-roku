@@ -1272,7 +1272,10 @@
           ],
           "seed": "registry"
         },
-        "diffClamp": { "status": "supported", "tests": ["src/animation/legacyAnimated.test.ts"] },
+        "diffClamp": {
+          "status": "supported",
+          "tests": ["src/animation/legacyAnimated.test.ts"]
+        },
         "divide": {
           "status": "partial",
           "tests": [],
@@ -1289,7 +1292,10 @@
           ],
           "seed": "registry"
         },
-        "forkEvent": { "status": "supported", "tests": ["src/animation/legacyAnimated.test.ts"] },
+        "forkEvent": {
+          "status": "supported",
+          "tests": ["src/animation/legacyAnimated.test.ts"]
+        },
         "loop": {
           "status": "partial",
           "tests": [],
@@ -1298,7 +1304,10 @@
           ],
           "seed": "registry"
         },
-        "modulo": { "status": "supported", "tests": ["src/animation/legacyAnimated.test.ts"] },
+        "modulo": {
+          "status": "supported",
+          "tests": ["src/animation/legacyAnimated.test.ts"]
+        },
         "multiply": {
           "status": "partial",
           "tests": [],
@@ -1355,7 +1364,10 @@
           ],
           "seed": "registry"
         },
-        "unforkEvent": { "status": "supported", "tests": ["src/animation/legacyAnimated.test.ts"] }
+        "unforkEvent": {
+          "status": "supported",
+          "tests": ["src/animation/legacyAnimated.test.ts"]
+        }
       }
     },
     "AppRegistry": {
@@ -3569,10 +3581,14 @@
           "seed": "registry"
         },
         "contentInset": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts",
+            "src/react-native/focusScrollExample.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Reserves visible space at each edge for focus reveal within the scrollable extent. System safe-area adjustments and negative overscroll offsets are unavailable."
           ]
         },
         "contentInsetAdjustmentBehavior": {
@@ -4658,10 +4674,14 @@
           "seed": "registry"
         },
         "snapToAlignment": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts",
+            "src/react-native/focusScrollExample.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Chooses start, center or end alignment for a focus move with snapToInterval or snapToOffsets. Touch momentum is unavailable."
           ]
         },
         "snapToEnd": {
@@ -4672,10 +4692,14 @@
           ]
         },
         "snapToInterval": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts",
+            "src/react-native/focusScrollExample.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus aligns measured controls to regular stops and keeps them visible. Touch momentum is unavailable."
           ]
         },
         "snapToItemPadding": {
@@ -4686,10 +4710,14 @@
           ]
         },
         "snapToOffsets": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts",
+            "src/react-native/focusScrollExample.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus selects the nearest authored stop for the requested alignment and keeps the control visible. Touch momentum is unavailable."
           ]
         },
         "snapToStart": {
@@ -8242,9 +8270,18 @@
         "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values."
       ],
       "members": {
-        "Presets": { "status": "supported", "tests": ["src/react-native/devModules.test.ts"] },
-        "Properties": { "status": "supported", "tests": ["src/react-native/devModules.test.ts"] },
-        "Types": { "status": "supported", "tests": ["src/react-native/devModules.test.ts"] },
+        "Presets": {
+          "status": "supported",
+          "tests": ["src/react-native/devModules.test.ts"]
+        },
+        "Properties": {
+          "status": "supported",
+          "tests": ["src/react-native/devModules.test.ts"]
+        },
+        "Types": {
+          "status": "supported",
+          "tests": ["src/react-native/devModules.test.ts"]
+        },
         "checkConfig": {
           "status": "no-op",
           "tests": ["src/react-native/devModules.test.ts"],
@@ -8259,7 +8296,10 @@
             "Nothing animates: configureNext and the presets are accepted, the next layout applies on the next commit, and the end callback runs asynchronously, with one C32_PLATFORM_API warning in development. create, Presets, Types and Properties are React Native's own values."
           ]
         },
-        "create": { "status": "supported", "tests": ["src/react-native/devModules.test.ts"] },
+        "create": {
+          "status": "supported",
+          "tests": ["src/react-native/devModules.test.ts"]
+        },
         "easeInEaseOut": {
           "status": "no-op",
           "tests": ["src/react-native/devModules.test.ts"],
@@ -9525,7 +9565,10 @@
           "status": "supported",
           "tests": ["src/react-native/nativeModules.test.ts"]
         },
-        "emit": { "status": "supported", "tests": ["src/react-native/nativeModules.test.ts"] },
+        "emit": {
+          "status": "supported",
+          "tests": ["src/react-native/nativeModules.test.ts"]
+        },
         "listenerCount": {
           "status": "supported",
           "tests": ["src/react-native/nativeModules.test.ts"]
@@ -9608,7 +9651,10 @@
           "status": "supported",
           "tests": ["src/react-native/platformOnly.test.ts"]
         },
-        "RESULTS": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
+        "RESULTS": {
+          "status": "supported",
+          "tests": ["src/react-native/platformOnly.test.ts"]
+        },
         "check": {
           "status": "partial",
           "tests": ["src/react-native/platformOnly.test.ts"],
@@ -14076,10 +14122,14 @@
           "seed": "registry"
         },
         "contentInset": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts",
+            "src/react-native/focusScrollExample.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Reserves visible space at each edge for focus reveal within the scrollable extent. System safe-area adjustments and negative overscroll offsets are unavailable."
           ]
         },
         "contentInsetAdjustmentBehavior": {
@@ -14998,10 +15048,14 @@
           "seed": "registry"
         },
         "snapToAlignment": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts",
+            "src/react-native/focusScrollExample.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Chooses start, center or end alignment for a focus move with snapToInterval or snapToOffsets. Touch momentum is unavailable."
           ]
         },
         "snapToEnd": {
@@ -15012,10 +15066,14 @@
           ]
         },
         "snapToInterval": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts",
+            "src/react-native/focusScrollExample.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus aligns measured controls to regular stops and keeps them visible. Touch momentum is unavailable."
           ]
         },
         "snapToItemPadding": {
@@ -15026,10 +15084,14 @@
           ]
         },
         "snapToOffsets": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts",
+            "src/react-native/focusScrollExample.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus selects the nearest authored stop for the requested alignment and keeps the control visible. Touch momentum is unavailable."
           ]
         },
         "snapToStart": {
@@ -15099,7 +15161,10 @@
         }
       },
       "members": {
-        "Context": { "status": "supported", "tests": ["src/react-native/memberRefs.test.ts"] }
+        "Context": {
+          "status": "supported",
+          "tests": ["src/react-native/memberRefs.test.ts"]
+        }
       }
     },
     "SectionList": {
@@ -15522,10 +15587,13 @@
           "seed": "registry"
         },
         "contentInset": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Reserves visible space at each edge for focus reveal within the scrollable extent. System safe-area adjustments and negative overscroll offsets are unavailable."
           ]
         },
         "contentInsetAdjustmentBehavior": {
@@ -16619,10 +16687,13 @@
           "seed": "registry"
         },
         "snapToAlignment": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Chooses start, center or end alignment for a focus move with snapToInterval or snapToOffsets. Touch momentum is unavailable."
           ]
         },
         "snapToEnd": {
@@ -16633,10 +16704,13 @@
           ]
         },
         "snapToInterval": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus aligns measured controls to regular stops and keeps them visible. Touch momentum is unavailable."
           ]
         },
         "snapToItemPadding": {
@@ -16647,10 +16721,13 @@
           ]
         },
         "snapToOffsets": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus selects the nearest authored stop for the requested alignment and keeps the control visible. Touch momentum is unavailable."
           ]
         },
         "snapToStart": {
@@ -19278,10 +19355,13 @@
           ]
         },
         "contentInset": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Reserves visible space at each edge for focus reveal within the scrollable extent. System safe-area adjustments and negative overscroll offsets are unavailable."
           ]
         },
         "contentInsetAdjustmentBehavior": {
@@ -20010,10 +20090,13 @@
           ]
         },
         "snapToAlignment": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Chooses start, center or end alignment for a focus move with snapToInterval or snapToOffsets. Touch momentum is unavailable."
           ]
         },
         "snapToEnd": {
@@ -20022,10 +20105,13 @@
           "limitations": ["Accepted and not used; see the export."]
         },
         "snapToInterval": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus aligns measured controls to regular stops and keeps them visible. Touch momentum is unavailable."
           ]
         },
         "snapToItemPadding": {
@@ -20036,10 +20122,13 @@
           ]
         },
         "snapToOffsets": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus selects the nearest authored stop for the requested alignment and keeps the control visible. Touch momentum is unavailable."
           ]
         },
         "snapToStart": {
@@ -22067,11 +22156,26 @@
         "show, showWithGravity and showWithGravityAndOffset show nothing and warn once with C32_PLATFORM_API, as on iOS. A toast overlay is a follow-up. The constants are React Native's."
       ],
       "members": {
-        "BOTTOM": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
-        "CENTER": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
-        "LONG": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
-        "SHORT": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
-        "TOP": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
+        "BOTTOM": {
+          "status": "supported",
+          "tests": ["src/react-native/platformOnly.test.ts"]
+        },
+        "CENTER": {
+          "status": "supported",
+          "tests": ["src/react-native/platformOnly.test.ts"]
+        },
+        "LONG": {
+          "status": "supported",
+          "tests": ["src/react-native/platformOnly.test.ts"]
+        },
+        "SHORT": {
+          "status": "supported",
+          "tests": ["src/react-native/platformOnly.test.ts"]
+        },
+        "TOP": {
+          "status": "supported",
+          "tests": ["src/react-native/platformOnly.test.ts"]
+        },
         "show": {
           "status": "no-op",
           "tests": ["src/react-native/platformOnly.test.ts"],
@@ -24327,24 +24431,66 @@
       "status": "supported",
       "tests": ["src/react-native/utilities.test.ts"],
       "members": {
-        "BOM": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "BULLET": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "BULLET_SP": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "MDASH": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "MDASH_SP": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "MIDDOT": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
+        "BOM": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "BULLET": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "BULLET_SP": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "MDASH": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "MDASH_SP": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "MIDDOT": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
         "MIDDOT_KATAKANA": {
           "status": "supported",
           "tests": ["src/react-native/utilities.test.ts"]
         },
-        "MIDDOT_SP": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "NBSP": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "NDASH": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "NDASH_SP": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "NEWLINE": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "PIZZA": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "TRIANGLE_LEFT": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "TRIANGLE_RIGHT": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] }
+        "MIDDOT_SP": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "NBSP": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "NDASH": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "NDASH_SP": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "NEWLINE": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "PIZZA": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "TRIANGLE_LEFT": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "TRIANGLE_RIGHT": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        }
       }
     },
     "Vibration": {
@@ -25286,13 +25432,34 @@
       "status": "supported",
       "tests": ["src/react-native/utilities.test.ts"],
       "members": {
-        "Hidden": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "Prerender": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "Visible": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "cast": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "getName": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "isValid": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] },
-        "members": { "status": "supported", "tests": ["src/react-native/utilities.test.ts"] }
+        "Hidden": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "Prerender": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "Visible": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "cast": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "getName": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "isValid": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        },
+        "members": {
+          "status": "supported",
+          "tests": ["src/react-native/utilities.test.ts"]
+        }
       }
     },
     "VirtualizedList": {
@@ -25707,10 +25874,13 @@
           "seed": "registry"
         },
         "contentInset": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Reserves visible space at each edge for focus reveal within the scrollable extent. System safe-area adjustments and negative overscroll offsets are unavailable."
           ]
         },
         "contentInsetAdjustmentBehavior": {
@@ -26815,10 +26985,13 @@
           "seed": "registry"
         },
         "snapToAlignment": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Chooses start, center or end alignment for a focus move with snapToInterval or snapToOffsets. Touch momentum is unavailable."
           ]
         },
         "snapToEnd": {
@@ -26829,10 +27002,13 @@
           ]
         },
         "snapToInterval": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus aligns measured controls to regular stops and keeps them visible. Touch momentum is unavailable."
           ]
         },
         "snapToItemPadding": {
@@ -26843,10 +27019,13 @@
           ]
         },
         "snapToOffsets": {
-          "status": "no-op",
-          "tests": ["src/react-native/remotePropReview.test.ts"],
+          "status": "partial",
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The recorded Roku view accepts this property. It changes no rendered field and produces no additional callback during remote selection."
+            "Remote focus selects the nearest authored stop for the requested alignment and keeps the control visible. Touch momentum is unavailable."
           ]
         },
         "snapToStart": {
@@ -26992,7 +27171,10 @@
             "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
           ]
         },
-        "getScrollRef": { "status": "supported", "tests": ["src/react-native/memberRefs.test.ts"] },
+        "getScrollRef": {
+          "status": "supported",
+          "tests": ["src/react-native/memberRefs.test.ts"]
+        },
         "getScrollResponder": {
           "status": "partial",
           "tests": ["src/react-native/memberRefs.test.ts"],
@@ -27007,7 +27189,10 @@
             "Uses the Roku collection’s live scroll host, its indicator and viewability engine."
           ]
         },
-        "hasMore": { "status": "supported", "tests": ["src/react-native/memberRefs.test.ts"] },
+        "hasMore": {
+          "status": "supported",
+          "tests": ["src/react-native/memberRefs.test.ts"]
+        },
         "measureLayoutRelativeToContainingList": {
           "status": "no-op",
           "tests": ["src/react-native/memberRefs.test.ts"],
@@ -27496,9 +27681,12 @@
         },
         "contentInset": {
           "status": "partial",
-          "tests": ["src/react-native/utilities.test.ts"],
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The same component as SectionList. The getItem and getItemCount props that only VirtualizedSectionList takes are ignored; pass sections."
+            "Reserves visible space at each edge for focus reveal within the scrollable extent. System safe-area adjustments and negative overscroll offsets are unavailable."
           ]
         },
         "contentInsetAdjustmentBehavior": {
@@ -28532,9 +28720,12 @@
         },
         "snapToAlignment": {
           "status": "partial",
-          "tests": ["src/react-native/utilities.test.ts"],
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The same component as SectionList. The getItem and getItemCount props that only VirtualizedSectionList takes are ignored; pass sections."
+            "Chooses start, center or end alignment for a focus move with snapToInterval or snapToOffsets. Touch momentum is unavailable."
           ]
         },
         "snapToEnd": {
@@ -28546,16 +28737,22 @@
         },
         "snapToInterval": {
           "status": "partial",
-          "tests": ["src/react-native/utilities.test.ts"],
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The same component as SectionList. The getItem and getItemCount props that only VirtualizedSectionList takes are ignored; pass sections."
+            "Remote focus aligns measured controls to regular stops and keeps them visible. Touch momentum is unavailable."
           ]
         },
         "snapToOffsets": {
           "status": "partial",
-          "tests": ["src/react-native/utilities.test.ts"],
+          "tests": [
+            "src/react-native/scrollView.focusReveal.test.ts",
+            "src/react-native/focusScrollGeometry.test.ts"
+          ],
           "limitations": [
-            "The same component as SectionList. The getItem and getItemCount props that only VirtualizedSectionList takes are ignored; pass sections."
+            "Remote focus selects the nearest authored stop for the requested alignment and keeps the control visible. Touch momentum is unavailable."
           ]
         },
         "snapToStart": {
@@ -28745,7 +28942,10 @@
       "error": "C32_PLATFORM_API",
       "alternative": "Use FlatList.",
       "members": {
-        "initial": { "status": "supported", "tests": ["src/react-native/platformOnly.test.ts"] },
+        "initial": {
+          "status": "supported",
+          "tests": ["src/react-native/platformOnly.test.ts"]
+        },
         "next": {
           "status": "unsupported",
           "tests": ["src/react-native/platformOnly.test.ts"],

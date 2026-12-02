@@ -460,10 +460,12 @@ export function createFocusRequests(context: FocusContext) {
         });
       }
       const lose = side(false);
-      const scrolled = alignments.flatMap(({ layer, translation }): PreparedWrite[] => {
-        const name = routerId(layer, `${id}#scroll`);
-        return name ? [{ node: name, fields: { translation } }] : [];
-      });
+      const scrolled = alignments.flatMap(
+        ({ layer, translation, clampTranslation }): PreparedWrite[] => {
+          const name = routerId(layer, `${id}#scroll`);
+          return name ? [{ node: name, fields: { translation }, clampTranslation }] : [];
+        },
+      );
       // Masks nested under a mask outside a moving layer are placed from that
       // mask's origin, so they move with the layer only if written too.
       for (const { mask, maskOffset } of nestedMaskShifts(walk, alignments)) {

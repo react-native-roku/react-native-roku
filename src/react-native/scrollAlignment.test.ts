@@ -9,7 +9,7 @@ import { NativeInput } from "./NativeInput";
 import type { TVFocusScrollTarget } from "./nativeHostContext";
 import { Pressable } from "./primitives";
 import { FlatList } from "./flatList";
-import { ScrollView, type ScrollViewHandle } from "./scrollView";
+import { ScrollView, type ScrollViewHandle, type ScrollViewProps } from "./scrollView";
 
 const textFor = (scene: RecordingSceneGraph) => ({
   prepare() {},
@@ -32,10 +32,15 @@ interface Plans {
   row?: Plan;
   page?: Plan;
   rowRef?: React.Ref<ScrollViewHandle>;
+  rowProps?: Pick<
+    ScrollViewProps,
+    "snapToInterval" | "snapToAlignment" | "contentInset" | "scrollEnabled"
+  >;
+  onCardFocus?: ScrollViewProps["onFocus"];
 }
 
 /** A vertical page of three horizontal rows of six 100-point cards, in a 300 by 250 page. */
-function Page({ row, page, rowRef }: Plans) {
+function Page({ row, page, rowRef, rowProps, onCardFocus }: Plans) {
   return h(
     ScrollView,
     {
@@ -53,9 +58,15 @@ function Page({ row, page, rowRef }: Plans) {
           horizontal: true,
           style: { width: 300, height: 100, flexGrow: 0 },
           tvFocusScrollPlan: row,
+          ...rowProps,
         },
         [0, 1, 2, 3, 4, 5].map((c) =>
-          h(Pressable, { key: c, nativeID: `r${r}c${c}`, style: { width: 100, height: 100 } }),
+          h(Pressable, {
+            key: c,
+            nativeID: `r${r}c${c}`,
+            onFocus: onCardFocus,
+            style: { width: 100, height: 100 },
+          }),
         ),
       ),
     ),
@@ -337,3 +348,69 @@ it("passes a FlatList's plan to its scroll view", async () => {
     input.dispose();
   }
 });
+
+it("reveals a shelf card on the render thread and keeps its physical offset when reversing direction", async () => {
+  const f = await routed({});
+  try {
+    const row = f.layer("row-0");
+    for (let i = 0; i < 4; i++) f.scene.router.press("right");
+    expect(f.scene.router.physical?.fields.id).toBe("r0c4");
+    expect(row.fields.translation).toEqual([-200, 0]);
+    f.scene.router.press("left");
+    expect(f.scene.router.physical?.fields.id).toBe("r0c3");
+    expect(row.fields.translation).toEqual([-200, 0]);
+    f.scene.router.flush();
+    await settle(f.root);
+    expect(f.input.focusedID).toBe("r0c3");
+    expect(row.fields.translation).toEqual([-200, 0]);
+  } finally {
+    f.close();
+  }
+});
+
+it("uses snap alignment and content insets on the remote and on the committed layout", async () => {
+  const f = await routed({
+    rowProps: { snapToInterval: 100, snapToAlignment: "center", contentInset: { left: 20 } },
+  });
+  try {
+    f.scene.router.press("right");
+    f.scene.router.press("right");
+    expect(f.layer("row-0").fields.translation).toEqual([-90, 0]);
+    f.scene.router.flush();
+    await settle(f.root);
+    expect(f.input.focusedID).toBe("r0c2");
+    expect(f.layer("row-0").fields.translation).toEqual([-90, 0]);
+    f.render({ rowProps: { snapToInterval: 100, snapToAlignment: "start" } });
+    await settle(f.root);
+    f.scene.router.press("right");
+    expect(f.layer("row-0").fields.translation).toEqual([-300, 0]);
+  } finally {
+    f.close();
+  }
+});
+
+it.each(["cancel", "stop", "imperative"] as const)(
+  "lets a target %s the default reveal after its native move",
+  async (kind) => {
+    const ref = createRef<ScrollViewHandle>();
+    const f = await routed({
+      rowRef: ref,
+      onCardFocus: (event) => {
+        if (event.target.nativeID !== "r0c3") return;
+        if (kind === "cancel") event.preventDefault();
+        else if (kind === "stop") event.stopPropagation();
+        else ref.current!.scrollTo({ x: 0 });
+      },
+    });
+    try {
+      for (let i = 0; i < 3; i++) f.scene.router.press("right");
+      expect(f.layer("row-0").fields.translation).toEqual([-100, 0]);
+      f.scene.router.flush();
+      await settle(f.root);
+      expect(f.input.focusedID).toBe("r0c3");
+      expect(f.layer("row-0").fields.translation).toEqual([0, 0]);
+    } finally {
+      f.close();
+    }
+  },
+);

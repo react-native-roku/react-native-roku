@@ -13,6 +13,7 @@ import {
 import { makeMutable } from "../animation/sharedValue";
 import { ScrollViewLayer, View, type NativeElementProps } from "./primitives";
 import { useNativeHost, type TVFocusScrollTarget } from "./nativeHostContext";
+import { clampScroll, focusScrollBounds, type FocusScrollProps } from "./focusScrollGeometry";
 import type { FocusScrollSource } from "./nativeLayout";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { degraded } from "../host/degrade";
@@ -27,7 +28,7 @@ export interface ScrollEvent {
     readonly layoutMeasurement: { width: number; height: number };
   };
 }
-export interface ScrollViewProps extends NativeElementProps {
+export interface ScrollViewProps extends NativeElementProps, FocusScrollProps {
   readonly children?: ReactNode;
   readonly horizontal?: boolean;
   /** Accepted and ignored: there is no pull to refresh on a TV. */
@@ -79,7 +80,15 @@ const axes = {
 };
 const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
   (allProps, forwardedRef) => {
-    const { tvFocusScrollPlan, refreshControl: _refreshControl, ...props } = allProps;
+    const {
+      tvFocusScrollPlan,
+      contentInset,
+      snapToAlignment,
+      snapToInterval,
+      snapToOffsets,
+      refreshControl: _refreshControl,
+      ...props
+    } = allProps;
     const host = useNativeHost(),
       outer = useRef<NativeViewHandle>(null),
       latest = useRef(allProps);
@@ -125,32 +134,46 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         if (live.current) host.runSync(() => setIndicator(false));
       }, 800);
     };
-    // What the render thread may ask of the plan, created once for an axis so a
-    // render does not hand the layer a new source.
-    const planned = tvFocusScrollPlan !== undefined,
-      horizontalAxis = props.horizontal === true;
-    const focusScroll = useMemo<FocusScrollSource | undefined>(
-      () =>
-        planned
-          ? {
-              horizontal: horizontalAxis,
-              plan: (target) =>
-                latest.current.scrollEnabled === false
-                  ? undefined
-                  : latest.current.tvFocusScrollPlan?.(target),
-              extents() {
-                const frame = viewport.current,
-                  extent = content.current;
-                return frame && extent
-                  ? horizontalAxis
-                    ? { viewport: frame.width, content: extent.width }
-                    : { viewport: frame.height, content: extent.height }
-                  : undefined;
-              },
-            }
-          : undefined,
-      [planned, horizontalAxis],
-    );
+    const horizontalAxis = props.horizontal === true;
+    // An app that intercepts the scroller's focus event can place it itself.
+    const customFocus = !!(props.onFocusCapture || props.onFocus);
+    const before = horizontalAxis ? contentInset?.left : contentInset?.top;
+    const after = horizontalAxis ? contentInset?.right : contentInset?.bottom;
+    const focusScroll = useMemo<FocusScrollSource | undefined>(() => {
+      if (props.scrollEnabled === false || (!tvFocusScrollPlan && customFocus)) return undefined;
+      const settings = {
+        contentInset: horizontalAxis
+          ? { left: before, right: after }
+          : { top: before, bottom: after },
+        snapToAlignment,
+        snapToInterval,
+        snapToOffsets,
+      };
+      return {
+        horizontal: horizontalAxis,
+        inferred: !tvFocusScrollPlan,
+        plan: tvFocusScrollPlan ?? ((target) => focusScrollBounds(target, settings)),
+        extents() {
+          const frame = viewport.current,
+            extent = content.current;
+          return frame && extent
+            ? horizontalAxis
+              ? { viewport: frame.width, content: extent.width }
+              : { viewport: frame.height, content: extent.height }
+            : undefined;
+        },
+      };
+    }, [
+      props.scrollEnabled,
+      tvFocusScrollPlan,
+      customFocus,
+      horizontalAxis,
+      before,
+      after,
+      snapToAlignment,
+      snapToInterval,
+      snapToOffsets,
+    ]);
     // Scroll commands so far, and the count when the current focus event began.
     const scrolls = useRef(0),
       focusStart = useRef(-1),
@@ -290,6 +313,12 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       const settings = latest.current,
         layer = contentLayer.current,
         frame = viewport.current;
+      if (scrolls.current !== focusStart.current && focusScroll?.inferred && layer?.nativeID) {
+        // A callback may have requested the already-committed offset. Reassert
+        // it over a speculative native reveal even when React need not render.
+        host.forgetNativeFields?.(layer.nativeID, ["translation"]);
+        host.refreshNative?.();
+      }
       if (
         settings.scrollEnabled === false ||
         event.isDefaultPrevented() ||
@@ -303,20 +332,23 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       // render thread was given ahead of the key.
       const plan = settings.tvFocusScrollPlan,
         layerID = layer.nativeID;
-      if (plan && layerID && event.target.nativeID) {
+      if (layerID && event.target.nativeID) {
         const rect = host.focusScrollExtent?.(event.target.nativeID, layerID),
           extent = content.current;
         if (rect && extent) {
           const horizontal = !!settings.horizontal,
             current = horizontal ? x.get() : y.get();
-          const answer = plan({
+          const target = {
             horizontal,
             start: horizontal ? rect.x : rect.y,
             size: horizontal ? rect.width : rect.height,
             viewport: horizontal ? frame.width : frame.height,
             content: horizontal ? extent.width : extent.height,
             offset: current,
-          });
+          };
+          const answer = plan
+            ? plan(target)
+            : clampScroll(current, focusScrollBounds(target, settings));
           if (typeof answer === "number" && Number.isFinite(answer)) {
             const next = Math.max(0, answer);
             // The render thread applies the plan without limiting it to the
@@ -341,12 +373,21 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           length = horizontal ? width : height,
           size = horizontal ? frame.width : frame.height,
           current = horizontal ? x.get() : y.get();
-        const next =
-          start < current
-            ? start
-            : start + length > current + size
-              ? Math.min(start, start + length - size)
-              : current;
+        const extent = content.current;
+        const next = clampScroll(
+          current,
+          focusScrollBounds(
+            {
+              horizontal,
+              start,
+              size: length,
+              viewport: size,
+              content: (horizontal ? extent?.width : extent?.height) ?? Infinity,
+              offset: current,
+            },
+            latest.current,
+          ),
+        );
         if (next !== current) apply({ [horizontal ? "x" : "y"]: Math.max(0, next) });
       });
     };

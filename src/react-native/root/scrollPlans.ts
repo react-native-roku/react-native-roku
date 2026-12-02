@@ -1,12 +1,14 @@
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
+import type { FocusScrollSource } from "../nativeLayout";
+import type { PreparedWrite } from "./focusTable";
 import type { TVFocusScrollTarget } from "../nativeHostContext";
 import type { PlacementWalk } from "./placementWalk";
 import { scrollTranslator } from "./scrollPresentation";
 import { identityAffine, nestedMaskSpace, sceneWorld, type Affine } from "../../layout/affine";
 
 /**
- * Where a focus move would scroll, as the application's `tvFocusScrollPlan`
- * says, written as the native translation of each scroll layer that has a plan.
+ * Where a focus move places a scroll layer, either at one prepared translation
+ * or within the bounds that keep a measured control visible.
  * The render thread applies them with the focus move; the ScrollView applies
  * the same plan when JavaScript follows (see `reveal` in scrollView.ts), so its
  * state, `onScroll` and the committed layout end up where the render thread put
@@ -15,22 +17,21 @@ import { identityAffine, nestedMaskSpace, sceneWorld, type Affine } from "../../
 export interface ScrollAlignment {
   readonly layer: SceneTreeElement;
   readonly translation: readonly [number, number];
+  readonly clampTranslation?: PreparedWrite["clampTranslation"];
 }
 
 /** Plan answers for a geometry, kept per plan so a screen of equal rows asks once. */
-const answers = new WeakMap<object, Map<string, number | undefined>>();
+type Answer = ReturnType<FocusScrollSource["plan"]>;
+const answers = new WeakMap<object, Map<string, Answer>>();
 const ANSWER_LIMIT = 128;
 
-function planned(
-  plan: (target: TVFocusScrollTarget) => number | undefined,
-  target: TVFocusScrollTarget,
-): number | undefined {
+function planned(plan: FocusScrollSource["plan"], target: TVFocusScrollTarget): Answer {
   let known = answers.get(plan);
   if (!known) answers.set(plan, (known = new Map()));
-  const key = `${target.start}|${target.size}|${target.viewport}|${target.content}|${target.offset}`;
+  const key = `${target.horizontal}|${target.start}|${target.size}|${target.viewport}|${target.content}|${target.offset}`;
   if (known.has(key)) return known.get(key);
   if (known.size >= ANSWER_LIMIT) known.clear();
-  let answer: number | undefined;
+  let answer: Answer;
   try {
     answer = plan(target);
   } catch {
@@ -93,7 +94,10 @@ export function scrollAlignments(walk: PlacementWalk, node: SceneTreeElement): S
     if (parent && source && committed) {
       const extents = source.extents();
       const horizontal = source.horizontal;
-      if (extents) {
+      if (
+        extents &&
+        (!source.inferred || (extents.viewport > 0 && extents.content > extents.viewport))
+      ) {
         const answer = planned(source.plan, {
           horizontal,
           start: horizontal ? x : y,
@@ -103,12 +107,28 @@ export function scrollAlignments(walk: PlacementWalk, node: SceneTreeElement): S
           offset: (horizontal ? -committed[0] : -committed[1]) || 0,
         });
         const translate = scrollTranslator(walk, parent);
-        if (typeof answer === "number" && Number.isFinite(answer) && translate) {
-          const offset = Math.max(0, answer);
-          result.push({
-            layer: parent,
-            translation: translate(horizontal ? [-offset, committed[1]] : [committed[0], -offset]),
-          });
+        if (answer !== undefined && translate) {
+          const atOffset = (offset: number) =>
+            translate(horizontal ? [-offset, committed[1]] : [committed[0], -offset]);
+          if (typeof answer === "number") {
+            if (Number.isFinite(answer))
+              result.push({ layer: parent, translation: atOffset(Math.max(0, answer)) });
+          } else {
+            const [minimum, maximum] = answer;
+            if (minimum === maximum) {
+              result.push({ layer: parent, translation: atOffset(minimum) });
+            } else if (!masksUnder(walk, parent)) {
+              // A nested mask needs the final physical displacement too. Leave
+              // that layout to JS unless focus determines one exact offset.
+              const axis = horizontal ? 0 : 1;
+              const translation = atOffset(minimum);
+              result.push({
+                layer: parent,
+                translation,
+                clampTranslation: [axis, atOffset(maximum)[axis], translation[axis]],
+              });
+            }
+          }
         }
       }
     }

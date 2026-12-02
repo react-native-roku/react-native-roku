@@ -168,7 +168,22 @@ sub applyWrites(id as string, kind as string)
     if entry = invalid or entry[kind] = invalid then return
     for each write in entry[kind]
         node = nodeFor(write.node)
-        if node <> invalid then node.setFields(write.fields)
+        if node <> invalid
+            bounds = write.clampTranslation
+            if bounds = invalid
+                node.setFields(write.fields)
+            else
+                axis = bounds[0]
+                pos = node.translation
+                value = pos[axis]
+                if value < bounds[1] then value = bounds[1]
+                if value > bounds[2] then value = bounds[2]
+                if value <> pos[axis]
+                    pos[axis] = value
+                    node.translation = pos
+                end if
+            end if
+        end if
     end for
 end sub
 
