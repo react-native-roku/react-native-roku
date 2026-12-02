@@ -245,3 +245,32 @@ test("follows literal bracket aliases of registry sections and message ports in 
     ],
   );
 });
+
+test("rejects render calls on Main or Task-only receivers assigned by a generated Task", (t) => {
+  const files = generatedChannel(t);
+  const path = "components/RNRFileTask.brs";
+  const task = files.get(path);
+  const taskEntry = /m\.top\.functionName = "([^"]+)"/.exec(task)[1];
+  const wired = task.replace(
+    `sub ${taskEntry}()`,
+    `sub ${taskEntry}()\nm.auditFileSystem = CreateObject("roFileSystem")`,
+  );
+  assert.notEqual(wired, task);
+  files.set(path, wired);
+  assert.deepEqual(renderThreadViolations(files), []);
+  files.set(
+    path,
+    wired.replace(
+      "sub init()",
+      `sub init()
+    fs = m.auditFileSystem
+    fs.Exists("cachefs:/fixture")
+    device = CreateObject("roDeviceInfo")
+    device.GetModel()`,
+    ),
+  );
+  assert.deepEqual(
+    renderThreadViolations(files).map(({ component, path, use }) => [component, path, use]),
+    [["rnrfiletask", path, "Main/Task-only receiver exists()"]],
+  );
+});

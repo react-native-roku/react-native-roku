@@ -253,6 +253,7 @@ function componentViolations(component, methods, hierarchy, scriptPaths) {
       .filter(({ name }) => !task.has(name) || render.has(name))
       .map((method) => [method.name, method]),
   );
+  const isTaskOnly = collectAliases(methods, renderMethods, mainOrTaskObjects);
   const isRegistry = collectAliases(methods, renderMethods, registryTypes);
   const isMessagePort = collectAliases(methods, renderMethods, messagePortTypes);
   const errors = recursiveRenderCalls(renderMethods);
@@ -260,12 +261,17 @@ function componentViolations(component, methods, hierarchy, scriptPaths) {
     errors.push(...method.issues);
     for (const call of method.calls) {
       const { name, node } = call;
-      const use =
-        name === "waitmessage" && isMessagePort(method, call)
-          ? "message port waitmessage()"
-          : registryMutations.has(name) && isRegistry(method, call)
-            ? "registry " + name + "()"
-            : undefined;
+      let use;
+      if (name === "waitmessage" && isMessagePort(method, call)) {
+        use = "message port waitmessage()";
+      } else if (registryMutations.has(name) && isRegistry(method, call)) {
+        use = "registry " + name + "()";
+      } else if (
+        isTaskOnly(method, call) &&
+        !mainOrTaskObjects.has(constructorType(call.receiver))
+      ) {
+        use = "Main/Task-only receiver " + name + "()";
+      }
       if (use)
         errors.push({
           path: method.path,
