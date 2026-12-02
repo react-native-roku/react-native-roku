@@ -65,6 +65,8 @@ export interface NativeTextLayout {
 
 /** Paint that follows its parent's rectangle instead of taking part in layout. */
 export interface NativeDecorationLayout {
+  /** Bound a fitted image decode to its layout box and the root viewport. */
+  readonly limitImageDecode?: boolean;
   /** A background or surface fills the parent; an edge draws one border side. */
   readonly decoration?: "background" | "surface" | "Top" | "Bottom" | "Left" | "Right";
   /** Width of a border side. */

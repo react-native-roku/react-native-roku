@@ -3,7 +3,10 @@ import { warnOnce } from "../host/degrade";
 
 /** Loads an image through the device's own Poster node, without showing it. */
 export interface ImageProbe {
-  load(uri: string): Promise<{ readonly width: number; readonly height: number }>;
+  load(
+    uri: string,
+    purpose?: "prefetch",
+  ): Promise<{ readonly width: number; readonly height: number }>;
   /** Stops pending loads; they reject. */
   retire(): void;
 }
@@ -19,14 +22,18 @@ const warnCleanup = () =>
   );
 
 /**
- * Loads one image at a time per address through a Poster that is attached to
+ * Shares concurrent requests of the same kind and address through a Poster attached to
  * the scene with zero opacity and then removed. The size is what the Poster
  * reports after it decoded the bitmap, so success is always a real load.
  */
-export function createImageProbe(port: SceneGraphPort, active: () => boolean): ImageProbe {
+export function createImageProbe(
+  port: SceneGraphPort,
+  active: () => boolean,
+  viewport: { width: number; height: number },
+): ImageProbe {
   const pending = new Map<string, Promise<{ width: number; height: number }>>();
   const retirers = new Set<() => void>();
-  const start = (uri: string) =>
+  const start = (uri: string, prefetch: boolean) =>
     new Promise<{ width: number; height: number }>((resolve, reject) => {
       let node: SceneNodeRef | undefined;
       const unsubscribe: Array<() => void> = [];
@@ -81,6 +88,11 @@ export function createImageProbe(port: SceneGraphPort, active: () => boolean): I
           port.set(poster, "opacity", 0);
           port.set(poster, "width", 1);
           port.set(poster, "height", 1);
+          if (prefetch) {
+            port.set(poster, "loadDisplayMode", "limitSize");
+            port.set(poster, "loadWidth", Math.max(1, Math.round(viewport.width)));
+            port.set(poster, "loadHeight", Math.max(1, Math.round(viewport.height)));
+          }
           // Record each listener as it is admitted. All are installed before
           // the address is set, so the first native load report cannot be missed.
           unsubscribe.push(
@@ -119,19 +131,21 @@ export function createImageProbe(port: SceneGraphPort, active: () => boolean): I
       }
     });
   return {
-    load(uri) {
+    load(uri, purpose) {
       if (!active())
         return Promise.reject(
           new RokuHostError("C08_IMAGE_RETIRED", "The native root has been unmounted"),
         );
-      const existing = pending.get(uri);
+      // A bounded prefetch cannot report the image's intrinsic dimensions.
+      const key = (purpose === "prefetch" ? "prefetch:" : "size:") + uri;
+      const existing = pending.get(key);
       if (existing) return existing;
-      const load = start(uri);
-      pending.set(uri, load);
+      const load = start(uri, purpose === "prefetch");
+      pending.set(key, load);
       // Creation can fail or report a result synchronously, before start()
       // returns. Retire the entry once it has actually been registered.
       const release = () => {
-        if (pending.get(uri) === load) pending.delete(uri);
+        if (pending.get(key) === load) pending.delete(key);
       };
       void load.then(release, release);
       return load;
