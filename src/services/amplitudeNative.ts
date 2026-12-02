@@ -1,9 +1,10 @@
+import { warnOnce } from "../host/degrade";
 import {
   nativeDeviceDescription,
   nativeNetworkFacts,
   subscribeNativeSystem,
 } from "../react-native/environment";
-import { DeviceEventEmitter } from "../react-native/nativeModules";
+import { emitDeviceEventFromHost } from "../react-native/nativeModules";
 import { UnavailabilityError } from "./expoModuleClasses";
 
 /** Native observations consumed by Amplitude's existing JS transport and event queue. */
@@ -36,6 +37,12 @@ export const amplitudeNative = Object.freeze({
 });
 
 const networkEvent = "AmplitudeNetworkConnectivityChanged";
+const warnConnectivityObserver = () =>
+  warnOnce(
+    "amplitude-connectivity-observer",
+    "RNR_AMPLITUDE_CONNECTIVITY_OBSERVER",
+    "An Amplitude connectivity observer failed. Other listeners can still receive the update.",
+  );
 const connected = () => {
   const observation = nativeNetworkFacts();
   return observation?.internet ?? observation?.connected;
@@ -58,7 +65,14 @@ export const amplitudeConnectivity = Object.freeze({
       const isConnected = connected();
       if (isConnected === undefined || last === isConnected) return;
       last = isConnected;
-      DeviceEventEmitter.emit(networkEvent, { isConnected });
+      const update = { isConnected };
+      emitDeviceEventFromHost(networkEvent, (listener) => {
+        try {
+          void Promise.resolve(listener(update)).catch(warnConnectivityObserver);
+        } catch {
+          warnConnectivityObserver();
+        }
+      });
     });
   },
   removeListeners(count: number) {
