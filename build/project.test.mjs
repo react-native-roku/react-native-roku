@@ -471,6 +471,21 @@ test("generated startup reports unavailable native nodes before dereferencing th
   );
 });
 
+test("an invalid firmware buffer report cannot compare with a number or pause audio", (t) => {
+  const audio = generatedChannel(t).get("components/RNRAudio.brs");
+  const buffering = /sub onSeekBufferStatus\(\)[\s\S]*?\nend sub/.exec(audio)?.[0];
+  assert.ok(buffering);
+  assert.match(buffering, /if status = invalid then return\n\s*percentage = status\.percentage/);
+  assert.match(buffering, /if percentage = invalid then return/);
+  for (const type of ["Int", "LongInt", "Float", "Double"]) {
+    assert.ok(buffering.includes('GetInterface(percentage, "if' + type + '") = invalid'));
+  }
+  assert.match(
+    buffering,
+    /if m\.warnedBufferPercentage <> true\n\s*m\.warnedBufferPercentage = true\n\s*print "react-native-roku:[^"]+"\n\s*end if\n\s*return\n\s*end if\n\s*if percentage >= 100 then reassertSeekPause\(\)/,
+  );
+});
+
 test("the Scene answers the exit signal and owners of native tasks watch it", (t) => {
   const files = generatedChannel(t);
   const scene = files.get("components/ConsumerScene.brs");
