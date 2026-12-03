@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { startJsCalls } from "./perf-counters/js-calls.mjs";
+import { describeNativeRasterCosts } from "./perf-counters/native-raster.mjs";
+import {
+  assertRendererProbes,
+  createCounters,
+  instrumentRenderer,
+  standaloneTolerances,
+  tolerances,
+} from "./perf-counters/counters.mjs";
+import { compareReports, schema, standaloneSchema } from "./perf-counters/report.mjs";
+
+const row = (overrides = {}) => ({
+  ...Object.fromEntries(Object.keys(tolerances).map((name) => [name, 0])),
+  ...overrides,
+});
+const report = (move) => ({
+  schema,
+  workloads: { title: { startup: row({ commits: 1 }), "focus-move": row(move) } },
+});
+
+test("the gate allows less work and rejects new work from a zero baseline", () => {
+  const base = report({ layoutEntries: 0, rasterRequests: 12 });
+  const candidate = report({ layoutEntries: 1250, rasterRequests: 0 });
+  assert.deepEqual(compareReports(base, candidate), [
+    {
+      workload: "title",
+      step: "focus-move",
+      counter: "layoutEntries",
+      from: 0,
+      to: 1250,
+      regression: true,
+    },
+    {
+      workload: "title",
+      step: "focus-move",
+      counter: "rasterRequests",
+      from: 12,
+      to: 0,
+      regression: false,
+    },
+  ]);
+});
+
+test("the gate rejects missing phases or malformed counts", () => {
+  const incomplete = report({});
+  delete incomplete.workloads.title["focus-move"];
+  assert.throws(() => compareReports(report({}), incomplete), /steps changed/);
+  assert.throws(() => compareReports(report({}), report({ rgbaBytes: NaN })), /invalid rgbaBytes/);
+});
+
+test("standalone reports require the added counters and keep Player reports comparable", () => {
+  const v1 = report({});
+  const v2 = structuredClone(v1);
+  v2.schema = standaloneSchema;
+  const extra = Object.keys(standaloneTolerances).filter(
+    (name) => !Object.hasOwn(tolerances, name),
+  );
+  for (const counters of Object.values(v2.workloads.title))
+    for (const name of extra) counters[name] = 0;
+  assert.deepEqual(compareReports(v1, v1), []);
+  assert.throws(() => compareReports(v1, v2), /same schema/);
+  const candidate = structuredClone(v2);
+  candidate.workloads.title.startup.nativeRasterFontInterfaceChecks = 3;
+  assert.deepEqual(compareReports(v2, candidate), [
+    {
+      workload: "title",
+      step: "startup",
+      counter: "nativeRasterFontInterfaceChecks",
+      from: 0,
+      to: 3,
+      regression: true,
+    },
+  ]);
+  delete candidate.workloads.title.startup.nativeDrawReplyCalls;
+  assert.throws(() => compareReports(v2, candidate), /counter names/);
+});
+
+test("reservation counts distinguish cache hits from new bitmaps", async () => {
+  const counters = createCounters();
+  const cache = counters.raster({
+    entries: new Map(),
+    acquireImage(key, size) {
+      this.entries.set(key, size);
+    },
+  });
+  const port = counters.scene({ set() {} });
+  await counters.step("startup", () => {
+    port.set();
+    cache.acquireImage("title", 64);
+    cache.acquireImage("title", 64);
+  });
+  await counters.step("warm-open", () => cache.acquireImage("title", 64));
+  assert.deepEqual(counters.steps, {
+    startup: row({ nativeFieldWrites: 1, rasterRequests: 2, bitmapDraws: 1, rgbaBytes: 64 }),
+    "warm-open": row({ rasterRequests: 1 }),
+  });
+});
+
+test("instrumentation fails closed if probe sites move or duplicate", () => {
+  const installed = new Set();
+  assert.match(
+    instrumentRenderer("var solved = layout.solve();", ["layoutEntries"], installed),
+    /solved\.entries\.length/,
+  );
+  assert.throws(() => assertRendererProbes(installed), /Missing host counter probe/);
+  assert.throws(
+    () => instrumentRenderer("const solved = layout.solve();", ["layoutEntries"], installed),
+    /Duplicate host counter probe/,
+  );
+});
+
+test("native raster counts family validation and live reply calls from source", () => {
+  const originalWorker = `
+function prepareTextRun(spec as object) as object
+    families = registry.getFamilies()
+    if families.count() <> 1 then return invalid
+    return registry.getFont(families[0], 16, false, false)
+end function
+`;
+  const originalBridge = `
+sub onReply()
+    m.top.reply = m.task.reply
+end sub
+`;
+  const worker =
+    originalWorker.replace(
+      "    if families.count()",
+      `    if GetInterface(families, "ifArray") = invalid or GetInterface(families, "ifArrayGet") = invalid then return invalid
+    if not isString(families[0]) then return invalid
+    if families.count()`,
+    ) +
+    `
+function isString(value as dynamic) as boolean
+    ' GetInterface(value, "comment") does no work.
+    return GetInterface(value, "ifString") <> invalid
+end function
+`;
+  const bridge = `
+sub onReply(event as object)
+    if not current(event) then return
+    m.top.reply = event.getData()
+end sub
+
+function current(event as object) as boolean
+    source = event.getRoSGNode()
+    return m.task.isSameNode(source)
+end function
+`;
+  assert.deepEqual(describeNativeRasterCosts(originalWorker, originalBridge), {
+    interfacesPerRun: 0,
+    eventCallsPerReply: 0,
+  });
+  assert.deepEqual(describeNativeRasterCosts(worker, bridge), {
+    interfacesPerRun: 3,
+    eventCallsPerReply: 3,
+  });
+});
+
+test("JavaScript call counters report actual entries and only count first calls once", async () => {
+  const url = "data:text/javascript,export function first(){};export function second(){};";
+  const coverage = await startJsCalls(url);
+  try {
+    const { first, second } = await import(url);
+    await coverage.take();
+    first();
+    first();
+    assert.deepEqual(await coverage.take(), { jsFunctionCalls: 2, firstJsFunctionCalls: 1 });
+    first();
+    second();
+    assert.deepEqual(await coverage.take(), { jsFunctionCalls: 2, firstJsFunctionCalls: 1 });
+  } finally {
+    coverage.close();
+  }
+});

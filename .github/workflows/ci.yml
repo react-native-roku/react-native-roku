@@ -27,7 +27,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check:fast
+      - name: Run fast checks, including host work counters
+        run: pnpm check:fast
       - name: Measure unit test coverage
         run: pnpm test:coverage
       - name: Summarize coverage
