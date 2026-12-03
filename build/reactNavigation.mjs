@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { resolveRokuRelative } from "./resolution.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,12 +41,6 @@ function variantFile(stem, extension, variants) {
 /** Keep the installed library's view and let development builds inspect its resolved
  * screen options. The import is absolute so different installed versions keep their own view. */
 function stackViewEntry(root, upstream) {
-  const directory = resolve(root, ".roku/generated/navigation");
-  mkdirSync(directory, { recursive: true });
-  const path = resolve(
-    directory,
-    "native-stack-" + createHash("sha256").update(upstream).digest("hex").slice(0, 16) + ".mjs",
-  );
   const adapter = fileURLToPath(new URL("../src/navigation/stackOptions.ts", import.meta.url));
   const source = [
     "import * as views from " + JSON.stringify(upstream) + ";",
@@ -55,11 +50,53 @@ function stackViewEntry(root, upstream) {
     "export default NativeStackView;",
     "",
   ].join("\n");
+  return navigationEntry(root, "native-stack", source);
+}
+
+function navigationEntry(root, name, source) {
+  const directory = resolve(root, ".roku/generated/navigation");
+  mkdirSync(directory, { recursive: true });
+  const path = resolve(
+    directory,
+    name + "-" + createHash("sha256").update(source).digest("hex").slice(0, 16) + ".mjs",
+  );
   if (!existsSync(path) || readFileSync(path, "utf8") !== source) writeFileSync(path, source);
   return path;
 }
 
+// Stack 6 moved its header-height context to Elements. Older screens import the
+// hook from Stack. Use the Elements installation that supplies the stack's own
+// header provider, including when the application has another version installed.
+function legacyStackEntry(importer, root) {
+  let stackFile, elementsFile;
+  try {
+    stackFile = createRequire(importer).resolve("@react-navigation/stack/package.json");
+    const stack = JSON.parse(readFileSync(stackFile, "utf8"));
+    if (!stack.version.startsWith("6.") || typeof stack["react-native"] !== "string") return null;
+    elementsFile = createRequire(stackFile).resolve("@react-navigation/elements/package.json");
+    const elements = JSON.parse(readFileSync(elementsFile, "utf8"));
+    if (typeof elements["react-native"] !== "string") return null;
+    const stackEntry = resolve(dirname(stackFile), stack["react-native"]);
+    const hookEntry = resolve(dirname(elementsFile), elements["react-native"]);
+    return navigationEntry(
+      root,
+      "stack-6",
+      [
+        `export * from ${JSON.stringify(stackEntry)};`,
+        `export { useHeaderHeight } from ${JSON.stringify(hookEntry)};`,
+        "",
+      ].join("\n"),
+    );
+  } catch (error) {
+    if (error.code === "MODULE_NOT_FOUND" || error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED")
+      return null;
+    throw error;
+  }
+}
+
 export function reactNavigationLeaf(specifier, importer, root, fileOrder) {
+  if (specifier === "@react-navigation/stack" && importer && root)
+    return legacyStackEntry(importer, root);
   if (!importer || !(specifier.startsWith("./") || specifier.startsWith("../"))) return null;
   const base = resolve(dirname(importer), specifier),
     extension = extname(base),

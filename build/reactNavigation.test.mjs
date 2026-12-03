@@ -151,3 +151,60 @@ test("preserves both native stack export shapes and the platform file selected b
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("Stack 6 forwards the legacy header-height hook from its own Elements context", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "roku-stack-six-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const stack = join(root, "node_modules/@react-navigation/stack");
+  const elements = join(stack, "node_modules/@react-navigation/elements");
+  const packageEntry = (folder, name, version, contents) => {
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "package.json"),
+      JSON.stringify({ name, version, "react-native": "index.mjs" }),
+    );
+    writeFileSync(join(folder, "index.mjs"), contents);
+  };
+  packageEntry(
+    stack,
+    "@react-navigation/stack",
+    "6.3.16",
+    "export const createStackNavigator = () => 'stack';",
+  );
+  packageEntry(
+    elements,
+    "@react-navigation/elements",
+    "1.3.17",
+    "export const useHeaderHeight = () => 48;",
+  );
+  packageEntry(
+    join(root, "node_modules/@react-navigation/elements"),
+    "@react-navigation/elements",
+    "2.0.0",
+    "export const useHeaderHeight = () => 999;",
+  );
+  const entry = join(root, "screen.mjs");
+  writeFileSync(
+    entry,
+    "import { createStackNavigator, useHeaderHeight } from '@react-navigation/stack'; export const result = [createStackNavigator(), useHeaderHeight()];",
+  );
+  const result = await build({
+    entryPoints: [entry],
+    bundle: true,
+    format: "esm",
+    write: false,
+    logLevel: "silent",
+    plugins: [rokuPlugin({ root })],
+  });
+  const loaded = await import(
+    "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].text).toString("base64")
+  );
+  assert.deepEqual(loaded.result, ["stack", 48]);
+  packageEntry(
+    stack,
+    "@react-navigation/stack",
+    "7.0.0",
+    "export const useHeaderHeight = () => 96;",
+  );
+  assert.equal(reactNavigationLeaf("@react-navigation/stack", entry, root), null);
+});
