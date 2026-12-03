@@ -115,6 +115,7 @@ vi.mock("./SdkTextMetrics", () => ({
     constructor(
       _scene: unknown,
       _options: unknown,
+      _interactiveTimeoutMs?: number,
       readonly displayScale?: number,
     ) {}
     invalidatePreparedFonts = sdk.invalidatePreparedFonts;

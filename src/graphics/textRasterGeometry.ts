@@ -1,7 +1,12 @@
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
-import { maximumRasterEdge, textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
+import {
+  maximumRasterEdge,
+  textureScale,
+  warnTextureReduction,
+  type TextureBounds,
+} from "./textureBounds";
 import { displayFontSize } from "../layout/displayFontSize";
 import type { TextRasterRequest, TextRasterSpec, TextDrawCommand } from "./textRaster.types";
 /** Preserve an em on either side for glyph overhang beyond the measured advance.

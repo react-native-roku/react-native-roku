@@ -44,6 +44,7 @@
 - Resolve canonical Video imports and provide adapters for stock media, file,
   credential and graphics libraries. Isolate library scan installs and add the
   north-star evidence and Player source metrics.
+
 ### Changed
 
 - A commit that shows or hides a screen that also changed (a card's focus ring as

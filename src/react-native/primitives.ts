@@ -389,6 +389,7 @@ export function SurfaceClip({
     phase: "first",
   });
   const load = attempt.phase;
+  const displayMask = composed && host.uiResolution !== undefined;
   // MaskGroup has no loadStatus. Its two positive dimensions acknowledge the bitmap.
   // Clearing and recommitting the address retries that decode without remounting children.
   useEffect(() => {
@@ -405,16 +406,19 @@ export function SurfaceClip({
           setAttempt({ phase: "retry" });
           return;
         }
-        timer = setTimeout(() => {
-          // Native acknowledgement can precede the React commit that retires this timer.
-          const drawn = composedDimensions.current;
-          if (composed && drawn.width > 0 && drawn.height > 0) return;
-          if (load === "first") setAttempt({ phase: "clear" });
-          else {
-            warnRasterFallback("mask");
-            setReady("unclipped");
-          }
-        }, imageProbeTimeoutMs);
+        timer = setTimeout(
+          () => {
+            // Native acknowledgement can precede the React commit that retires this timer.
+            const drawn = composedDimensions.current;
+            if (composed && drawn.width > 0 && drawn.height > 0) return;
+            if (load === "first" && !displayMask) setAttempt({ phase: "clear" });
+            else {
+              warnRasterFallback("mask");
+              setReady("unclipped");
+            }
+          },
+          displayMask ? 1500 : imageProbeTimeoutMs,
+        );
       },
       () => {},
     ); // The renderer reports a failed commit to the application.
@@ -422,7 +426,7 @@ export function SurfaceClip({
       active = false;
       clearTimeout(timer);
     };
-  }, [host, composed, masks, complete, attempt]);
+  }, [host, composed, masks, complete, attempt, displayMask]);
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
       if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
