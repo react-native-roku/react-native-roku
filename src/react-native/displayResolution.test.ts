@@ -288,3 +288,64 @@ it("reveals the avatar behind the rectangular clip if firmware never opens the m
     vi.unstubAllGlobals();
   }
 });
+
+it.each([1280, 1920, 3840])(
+  "keeps a measured word on its line at %i pixels wide",
+  async (width) => {
+    const scene = new RecordingSceneGraph();
+    const { scale, resolution } = resolveUiResolution(
+      { width, height: (width * 9) / 16 },
+      { width, height: (width * 9) / 16 },
+    )!;
+    const text = new FontResources(
+      scene,
+      {
+        async ready() {},
+        metrics(font) {
+          const size = Number(scene.nodes.get(font.id)!.fields.size);
+          return { lineHeight: size, width: (value) => value.length * 0.62 * size };
+        },
+      },
+      { defaultFamily: "Body", assets: { Body: "pkg:/fonts/body.ttf" } },
+    );
+    const root = createNativeRoot(scene, {
+      viewport: window,
+      ...(scale !== 1 && { uiResolution: resolution }),
+      text,
+    });
+    try {
+      root.render(
+        createElement(
+          View,
+          { style: { width: 960, height: 540, transform: [{ scale: 2 }] } },
+          createElement(
+            Text,
+            { nativeID: "year", style: { fontSize: 14, alignSelf: "flex-start" } },
+            "2017",
+          ),
+          createElement(
+            Text,
+            { nativeID: "limited", numberOfLines: 1, style: { fontSize: 14, width: 16 } },
+            "2017",
+          ),
+        ),
+      );
+      await root.whenCommitted();
+      const nodes = [...scene.nodes.values()];
+      const year = nodes.find((n) => n.fields.id === "year")!;
+      const limited = nodes.find((n) => n.fields.id === "limited")!;
+      expect(year.fields.text).toBe("2017");
+      expect(year.fields.numLines).toBe(1);
+      expect(limited.fields.text).toMatch(/…$/);
+      if (scale !== 1) {
+        const font = scene.nodes.get((year.fields.font as SceneNodeRef).id)!;
+        expect(Number(year.fields.width)).toBeGreaterThanOrEqual(
+          4 * 0.62 * Number(font.fields.size) - 1e-5,
+        );
+      }
+    } finally {
+      root.unmount();
+      text.dispose();
+    }
+  },
+);

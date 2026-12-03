@@ -2739,6 +2739,13 @@ export const sceneGraphSchema = {
         "event"
       ]
     },
+    "RNRSystemLabelMetrics": {
+      "extends": "Group",
+      "fields": [
+        "reply",
+        "request"
+      ]
+    },
     "RNRTestChannelStore": {
       "extends": "Task",
       "fields": [

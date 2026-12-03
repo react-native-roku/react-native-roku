@@ -306,7 +306,13 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           (textureBounds.width < options.viewport.width ||
             textureBounds.height < options.viewport.height);
         // A long native font wait can block focus while the previous screen is still visible.
-        text = new SdkTextMetrics(scene, options.fonts, scaledUI ? 4_000 : undefined, displayScale);
+        text = new SdkTextMetrics(
+          scene,
+          options.fonts,
+          scaledUI ? 4_000 : undefined,
+          displayScale,
+          ui && ui.resolution.scale !== 1 ? names.SystemLabelMetrics : undefined,
+        );
         // A channel-local temporary directory needs a distinct owner, without depending
         // on the application's secure randomness capability.
         const rasterNamespace = `${Date.now().toString(36)}-${++rasterNamespaceSequence}`;

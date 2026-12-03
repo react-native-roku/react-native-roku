@@ -8,6 +8,7 @@ import {
   type FontResourcesOptions,
 } from "../layout/FontResources";
 import { RokuHostError, type SceneNodeRef } from "./sceneGraph.types";
+import { SdkSystemLabelMetrics } from "./SdkSystemLabelMetrics";
 import type { SdkSceneGraph } from "./SdkSceneGraph";
 import type { PreparedTextMetrics } from "../layout/preparedTextMetrics";
 
@@ -97,6 +98,8 @@ let fontTraced = false;
 /** Device metrics, measured by Roku from the exact packaged font used by Labels. */
 export class SdkTextMetrics extends FontResources {
   private readonly measurements: { widths: FontWidths };
+  private readonly systemLabels?: SdkSystemLabelMetrics;
+  readonly measureSystemLabels?: SdkSystemLabelMetrics["measure"];
   private useSystem = false;
   private interactive = false;
 
@@ -121,7 +124,13 @@ export class SdkTextMetrics extends FontResources {
   }
 
   override fontAsset(style: LayoutStyle): string {
-    return this.useSystem ? systemFont(style).asset : super.fontAsset(style);
+    if (!this.useSystem) return super.fontAsset(style);
+    const { asset } = systemFont(style);
+    // MultiStyleLabel accepts variable-size system font files in drawingStyles.
+    // A fixed system face ignores each run's fontSize.
+    if (this.systemLabels)
+      return asset.includes("Bold") ? "font:BoldSystemFontFile" : "font:SystemFontFile";
+    return asset;
   }
 
   preparedFieldFont(style: LayoutStyle): SceneNodeRef | undefined {
@@ -156,6 +165,7 @@ export class SdkTextMetrics extends FontResources {
   }
 
   dispose(): void {
+    this.systemLabels?.dispose();
     this.useSystem = false;
     this.measurements.widths = new WeakMap();
     super.dispose();
@@ -170,6 +180,7 @@ export class SdkTextMetrics extends FontResources {
     options: FontResourcesOptions,
     private readonly interactiveTimeoutMs = Infinity,
     readonly displayScale?: number,
+    systemLabelComponent?: string,
   ) {
     const measurements = { widths: new WeakMap() as FontWidths };
     super(
@@ -241,5 +252,9 @@ export class SdkTextMetrics extends FontResources {
       options,
     );
     this.measurements = measurements;
+    if (systemLabelComponent) {
+      this.systemLabels = new SdkSystemLabelMetrics(scene, systemLabelComponent);
+      this.measureSystemLabels = this.systemLabels.measure;
+    }
   }
 }

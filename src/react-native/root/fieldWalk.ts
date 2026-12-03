@@ -8,7 +8,6 @@ import {
   type Affine,
   type NestedMaskSpace,
 } from "../../layout/affine";
-import { layoutText } from "../../layout/textLayout";
 import { labelText, nativeInlineTextLines, nativeNodeFields } from "../../layout/nativeNodeFields";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { surfaceRadii } from "../../graphics/surfaces";
@@ -50,6 +49,7 @@ import { acquireMask, acquireTextRaster, type RasterPass } from "./textRasters";
 import { KeptSubtreeMismatch } from "./keptSubtree";
 import { degraded, warnOnce } from "../../host/degrade";
 import { displayDensity, snapDisplayFrame } from "./displayGeometry";
+import { fitSystemLabels, type SystemLabelPaint } from "./systemLabel";
 import { scaleTextPaint } from "./displayText";
 import { canPaintDisplayLabel, prepareDisplayLabel } from "./displayLabel";
 
@@ -265,6 +265,7 @@ export function planFields(
   );
   const rasters: Promise<void>[] = [];
   const displayFonts: Promise<void>[] = [];
+  let systemLabels: SystemLabelPaint[] | undefined;
   const paintDisplayLabel = (
     entry: SceneTreeElement,
     world: Affine,
@@ -611,19 +612,31 @@ export function planFields(
       );
     }
     if (displayFont && entry.type === "label") {
-      if (rect.width !== paintRect.width) {
-        const value = layoutText(
-          labelText(entry),
-          style,
-          displayFont.metrics(style),
-          paintRect.width,
-          Number(props?.numberOfLines ?? 0),
-          props?.ellipsizeMode,
-        );
-        native.text = value.text;
-        native.numLines = value.lines.length;
-      }
       scaleTextPaint(native, displayFont.density);
+      // Yoga chose the lines before pixel snapping. Rounding a shared edge
+      // inward must not move a word or a final glyph into an unallocated line.
+      // A packaged Label needs its measured width to draw those lines. Keep
+      // the snapped clip while allowing its native wrap box the last pixel.
+      if (rect.width > paintRect.width && typeof native.font !== "string") {
+        const width = Number(native.width);
+        native.clippingRect ??= [0, 0, width, Number(native.height)];
+        native.width = Math.ceil(rect.width * displayFont.density);
+      }
+      if (
+        options.text.measureSystemLabels &&
+        typeof native.font === "string" &&
+        visible &&
+        native.visible &&
+        typeof native.text === "string" &&
+        native.text
+      ) {
+        (systemLabels ??= []).push({
+          fields: native,
+          font: native.font,
+          text: native.text,
+          lineHeight: displayFont.metrics(style).lineHeight * displayFont.density,
+        });
+      }
     } else if (displayFont && entry.type === "multiStyleLabel") {
       scaleTextPaint(native, displayFont.density);
     } else if (visible && canPaintDisplayLabel(options.text, entry)) {
@@ -871,6 +884,8 @@ export function planFields(
     fieldPlanStatistics.mismatched++;
     throw new KeptSubtreeMismatch(mismatched);
   }
+  if (systemLabels)
+    displayFonts.push(fitSystemLabels(systemLabels, options.text.measureSystemLabels!));
   // Cross-tree accessibility passes use the complete proposed layout.
   const local = !!originalPlacements && !modal && references.length === 0;
   if (originalPlacements && !local) {
