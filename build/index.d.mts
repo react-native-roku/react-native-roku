@@ -11,6 +11,7 @@ export interface RuntimeInput {
 export interface NativeComponents {
   readonly AppControl: string;
   readonly TextRaster: string;
+  readonly SystemLabelMetrics?: string;
   readonly TextRasterTask: string;
   readonly DeviceFacts: string;
   readonly DeviceFactsTask: string;

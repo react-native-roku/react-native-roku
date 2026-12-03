@@ -50,10 +50,10 @@ it("continues without waiting for an unavailable measurement and tries again aft
   const metrics = new SdkSystemLabelMetrics(scene, "RNRSystemLabelMetrics");
   const label = { font: "font:SmallSystemFont", text: "Some text" };
   try {
-    const timedOut = expect(metrics.measure([label])).rejects.toThrow(/timed out/);
-    await vi.advanceTimersByTimeAsync(1000);
-    await timedOut;
-    expect(await metrics.measure([label])).toEqual([]);
+    const timedOut = metrics.measure([label]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await timedOut).toEqual([undefined]);
+    expect(await metrics.measure([label])).toEqual([undefined]);
     await vi.advanceTimersByTimeAsync(5001);
     const retried = metrics.measure([label]);
     await vi.advanceTimersByTimeAsync(0);
@@ -63,5 +63,34 @@ it("continues without waiting for an unavailable measurement and tries again aft
   } finally {
     metrics.dispose();
     vi.useRealTimers();
+  }
+});
+
+it("keeps the first fallback paint off the estimated width when the native face is still warming", async () => {
+  const scene = new RecordingSceneGraph();
+  const set = scene.set.bind(scene);
+  const calls = vi.fn();
+  scene.set = (ref, field, value) => {
+    set(ref, field, value);
+    if (field !== "request") return;
+    calls();
+    const size =
+      calls.mock.calls.length === 1 ? { width: 0, height: 0 } : { width: 60, height: 20 };
+    queueMicrotask(() => scene.emit(ref, "reply", JSON.stringify({ ok: true, value: [size] })));
+  };
+  const metrics = new SdkSystemLabelMetrics(scene, "RNRSystemLabelMetrics");
+  const duration = { font: "font:SmallestSystemFont", text: "2h 44m" };
+  try {
+    const [first, overlapping] = await Promise.all([
+      metrics.measure([duration]),
+      metrics.measure([duration]),
+    ]);
+    expect(first).toEqual([{ width: 60, height: 20 }]);
+    expect(overlapping).toEqual(first);
+    expect(calls).toHaveBeenCalledTimes(2);
+    expect(await metrics.measure([duration])).toEqual(first);
+    expect(calls).toHaveBeenCalledTimes(2);
+  } finally {
+    metrics.dispose();
   }
 });

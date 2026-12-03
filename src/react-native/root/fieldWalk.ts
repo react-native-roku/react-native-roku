@@ -630,6 +630,9 @@ export function planFields(
         typeof native.text === "string" &&
         native.text
       ) {
+        // Layout already supplied the line. The fixed system face may need
+        // measuring, but it must not move a single-line suffix below its clip.
+        if (native.numLines === 1) native.wrap = false;
         (systemLabels ??= []).push({
           fields: native,
           font: native.font,
