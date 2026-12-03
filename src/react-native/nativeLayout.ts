@@ -1,5 +1,5 @@
 import type { EllipsizeMode } from "../layout/textLayout";
-import type { LayoutStyle } from "../layout/flexLayout";
+import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
 import type { GradientSpec } from "../graphics/gradient";
 import type { AccessibilitySemantics } from "./accessibility";
 import type { NativeFocusBinding } from "./focusEvents";
@@ -67,8 +67,10 @@ export interface NativeTextLayout {
 export interface NativeDecorationLayout {
   /** Bound a fitted image decode to its layout box and the root viewport. */
   readonly limitImageDecode?: boolean;
-  /** A background or surface fills the parent; an edge draws one border side. */
-  readonly decoration?: "background" | "surface" | "Top" | "Bottom" | "Left" | "Right";
+  /** A background or surface fills the parent, an edge draws one side, and vector paint has fixed SVG coordinates. */
+  readonly decoration?: "background" | "vector" | "surface" | "Top" | "Bottom" | "Left" | "Right";
+  /** A fixed rectilinear SVG shape measured in its parent viewport. */
+  readonly vectorRect?: LayoutRect;
   /** Width of a border side. */
   readonly thickness?: number;
   /** Uniform border inset of a rounded surface. */

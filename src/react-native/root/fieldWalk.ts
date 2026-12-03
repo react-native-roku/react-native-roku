@@ -415,12 +415,9 @@ export function planFields(
       } else if (scrolled) relocate(entry, parentWorld, maskRoot);
       return;
     }
+    const fixedRect = entry.props.layout?.vectorRect;
     const vectorRect =
-      entry.props.layout?.decoration === "vector"
-        ? parentVisible
-          ? (entry.props.layout.rect as LayoutRect)
-          : { x: 0, y: 0, width: 0, height: 0 }
-        : undefined;
+      fixedRect && (parentVisible ? fixedRect : { x: 0, y: 0, width: 0, height: 0 });
     if (
       parent &&
       entry.type === "rectangle" &&

@@ -242,10 +242,13 @@ export const Svg = forwardRef<NativeViewHandle, SvgProps>((props, ref) => {
       const width = rect.width * scaleX;
       const height = rect.height * scaleY;
       const layout =
-        fixedPaint && [left, top, width, height].every(Number.isFinite) && width >= 0 && height >= 0
+        fixedPaint &&
+        [left, top, width, height].every((value) => Number.isFinite(Math.fround(value))) &&
+        width >= 0 &&
+        height >= 0
           ? {
               decoration: "vector",
-              rect: {
+              vectorRect: {
                 x: Math.fround(left),
                 y: Math.fround(top),
                 width: Math.fround(width),
