@@ -7,6 +7,8 @@ import { degraded, warnOnce } from "../host/degrade";
 export type Animatable = number | string;
 export interface SpringAnimation {
   readonly kind: "spring";
+  /** A requested native animation follows display time across stalled JS frames. */
+  readonly useElapsedTime?: boolean;
   readonly to: number;
   readonly stiffness: number;
   readonly damping: number;

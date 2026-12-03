@@ -369,7 +369,7 @@ function warnNativeDriver(config?: NativeDriverConfig): void {
     warnOnce(
       "animated-native-driver",
       "RNR_JS_ANIMATION_DRIVER",
-      "Roku runs Animated on the JavaScript thread; useNativeDriver is ignored.",
+      "Roku samples Animated values on the JavaScript thread.",
     );
 }
 function target(toValue: unknown): number {
@@ -460,6 +460,7 @@ function springFromConfig(config: SpringConfig, done: (finished: boolean) => voi
   if (!(mass > 0)) configError("Mass value must be greater than 0");
   return {
     kind: "spring",
+    useElapsedTime: config.useNativeDriver,
     to: target(config.toValue),
     stiffness,
     damping,

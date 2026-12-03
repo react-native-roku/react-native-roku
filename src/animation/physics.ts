@@ -30,7 +30,8 @@ export function springStep(animation: SpringAnimation, start: unknown, inherited
     omega0 = Math.sqrt(stiffness / animation.mass),
     omega1 = omega0 * Math.sqrt(1 - zeta * zeta),
     x0 = to - from,
-    clampOvershoot = animation.overshootClamping;
+    clampOvershoot = animation.overshootClamping,
+    maxFrameMs = animation.useElapsedTime ? Infinity : MAX_FRAME_MS;
   let frameTime = 0,
     lastElapsed = 0,
     lastVelocity = initialVelocity;
@@ -41,7 +42,7 @@ export function springStep(animation: SpringAnimation, start: unknown, inherited
     finish: animation.callback,
     velocity: () => lastVelocity,
     sample(elapsed: number) {
-      frameTime += Math.min(Math.max(elapsed - lastElapsed, 0), MAX_FRAME_MS) / 1000;
+      frameTime += Math.min(Math.max(elapsed - lastElapsed, 0), maxFrameMs) / 1000;
       lastElapsed = elapsed;
       const t = frameTime;
       let position: number, velocity: number;
@@ -60,7 +61,12 @@ export function springStep(animation: SpringAnimation, start: unknown, inherited
         velocity = envelope * (v0 * (t * omega0 - 1) + t * x0 * (omega0 * omega0));
       }
       lastVelocity = velocity;
-      const overshooting = clampOvershoot && (from < to ? position > to : position < to);
+      // An underdamped spring has crossed its target by half a period. A late
+      // sample can be back on the starting side after that first crossing.
+      const overshooting =
+        clampOvershoot &&
+        ((from < to ? position > to : position < to) ||
+          (animation.useElapsedTime && from !== to && zeta < 1 && t * omega1 >= Math.PI));
       if (
         overshooting ||
         (Math.abs(velocity) <= animation.restSpeedThreshold &&

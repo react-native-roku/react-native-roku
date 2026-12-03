@@ -47,6 +47,52 @@ describe("Animated.spring", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("catches native-driver springs up after a blocked frame while preserving JS spring timing", async () => {
+    const native = new Value(0),
+      js = new Value(0);
+    const done = vi.fn();
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      const config = { toValue: 1, stiffness: 100, damping: 10 };
+      Animated.spring(native, { ...config, useNativeDriver: true }).start(done);
+      Animated.spring(js, { ...config, useNativeDriver: false }).start();
+      now.mockReturnValue(500);
+      await frames(16);
+      expect(native.__getValue()).toBeCloseTo(upstreamSpring(0.5, 0, 1, 100, 10), 6);
+      expect(js.__getValue()).toBeCloseTo(upstreamSpring(0.064, 0, 1, 100, 10), 6);
+      now.mockReturnValue(4000);
+      await frames(16);
+      expect(native.__getValue()).toBe(1);
+      expect(done).toHaveBeenCalledExactlyOnceWith({ finished: true });
+    } finally {
+      js.stopAnimation();
+      native.stopAnimation();
+      now.mockRestore();
+    }
+  });
+
+  it("ends a clamped native-driver spring even if a stalled frame missed the crossing", async () => {
+    const value = new Value(0);
+    const done = vi.fn();
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      Animated.spring(value, {
+        toValue: 1,
+        stiffness: 100,
+        damping: 1,
+        useNativeDriver: true,
+        overshootClamping: true,
+      }).start(done);
+      now.mockReturnValue(630);
+      await frames(16);
+      expect(value.__getValue()).toBe(1);
+      expect(done).toHaveBeenCalledExactlyOnceWith({ finished: true });
+    } finally {
+      value.stopAnimation();
+      now.mockRestore();
+    }
+  });
+
   it("overshoots without clamping and never passes the target with overshootClamping", async () => {
     const loose = new Value(0),
       clamped = new Value(0),
