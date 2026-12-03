@@ -64,6 +64,8 @@ export interface SceneRootOptions {
 type PreparedFields = ReadonlyMap<SceneTreeElement, SceneFields>;
 type SceneChanges = ReadonlySet<SceneTreeElement>;
 interface PreparedSceneRootOptions extends SceneRootOptions {
+  /** Retire an in-flight plan before deferring its replacement to the next microtask. */
+  cancelPendingFields?(): void;
   prepareFields?(
     tree: readonly SceneTreeElement[],
     reactCommit?: boolean,
@@ -1538,18 +1540,35 @@ export function createPreparedSceneRoot(
         throw failure;
       };
       try {
-        const prepared =
-          options.prepareFields?.(
-            tree,
-            reactCommit,
-            settledChanges,
-            !followsApplied,
-            settledStructure,
-          ) ?? new Map();
-        if (prepared instanceof Promise) state.pending = prepared.then(apply).catch(fail);
-        else {
-          apply(prepared);
-          state.pending = Promise.resolve();
+        const prepareAndApply = () => {
+          if (generation !== state.generation) return;
+          const fields =
+            options.prepareFields?.(
+              tree,
+              reactCommit,
+              settledChanges,
+              !followsApplied,
+              settledStructure,
+            ) ?? new Map();
+          if (fields instanceof Promise) return fields.then(apply);
+          apply(fields);
+        };
+        // There is already a screen on display. Several React updates can replace
+        // a pending layout in the same turn. Only the last needs fonts and fields.
+        if (
+          options.cancelPendingFields &&
+          reactCommit &&
+          !followsApplied &&
+          committedGeneration >= 0 &&
+          !retiring &&
+          !state.error &&
+          state.errorKind === null
+        ) {
+          options.cancelPendingFields();
+          state.pending = Promise.resolve().then(prepareAndApply).catch(fail);
+        } else {
+          const applied = prepareAndApply();
+          state.pending = applied ? applied.catch(fail) : Promise.resolve();
         }
       } catch (error) {
         // React may commit a query/store update outside a caller's runSync.

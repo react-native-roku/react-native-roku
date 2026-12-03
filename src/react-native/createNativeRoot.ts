@@ -274,6 +274,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
 
   const root = createPreparedSceneRoot(port, options.onError, {
     strictMode: options.strictMode,
+    cancelPendingFields: () => rasters.invalidate(),
     inlineTextLines: (node) => inlineLines.get(node) ?? [],
     prepareFields: (tree, reactCommit, changes, unapplied, structure) =>
       prepareFields(tree, reactCommit, changes, unapplied, structure),

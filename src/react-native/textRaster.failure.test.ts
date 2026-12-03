@@ -51,6 +51,33 @@ function fixture() {
   return { pending, scene, errors, root, element, lease, tick, cleanup };
 }
 
+it("plans only the latest replacement while a visible screen waits for new text", async () => {
+  const f = fixture();
+  try {
+    f.root.render(f.element("visible"));
+    const visible = f.lease("visible");
+    f.pending[0].resolve(visible);
+    await f.root.whenCommitted();
+    f.root.render(f.element("pending"));
+    f.root.render(f.element("obsolete"));
+    f.root.render(f.element("latest"));
+    await f.tick();
+    expect(f.pending.map((request) => request.text)).toEqual(["visible", "pending", "latest"]);
+    const late = f.lease("late");
+    f.pending[1].resolve(late);
+    await f.tick();
+    expect(late.release).toHaveBeenCalledOnce();
+    expect(visible.release).not.toHaveBeenCalled();
+    expect(f.scene.root.children[0].fields.uri).toBe("fixture:/visible");
+    f.pending[2].resolve(f.lease("latest"));
+    await f.root.whenCommitted();
+    expect(f.scene.root.children[0].fields.uri).toBe("fixture:/latest");
+    expect(visible.release).toHaveBeenCalledOnce();
+  } finally {
+    f.cleanup();
+  }
+});
+
 it("holds a ready sibling while a refused draw retries and releases both on unmount", async () => {
   const f = fixture(),
     first = f.lease("first"),
