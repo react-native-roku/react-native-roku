@@ -12,13 +12,22 @@ export const tolerances = Object.freeze({
   focusTableRebuilds: 0,
 });
 
-export function createCounters() {
+export const standaloneTolerances = Object.freeze({
+  ...tolerances,
+  jsFunctionCalls: 0,
+  firstJsFunctionCalls: 0,
+  nativeRasterFontInterfaceChecks: 0,
+  nativeDrawReplyCalls: 0,
+});
+
+export function createCounters(limits = tolerances) {
   let current;
   let activity = 0;
   const steps = {};
   const add = (counter, quantity = 1) => {
     if (!current) return;
     assert.ok(Number.isSafeInteger(quantity) && quantity >= 0, counter);
+    assert.ok(Object.hasOwn(current, counter), `Unknown host counter ${counter}`);
     current[counter] += quantity;
     activity += quantity;
   };
@@ -30,7 +39,7 @@ export function createCounters() {
     },
     async step(name, work) {
       assert.ok(!current && !Object.hasOwn(steps, name), `Duplicate or overlapping step ${name}`);
-      current = Object.fromEntries(Object.keys(tolerances).map((key) => [key, 0]));
+      current = Object.fromEntries(Object.keys(limits).map((key) => [key, 0]));
       try {
         const result = await work();
         steps[name] = current;

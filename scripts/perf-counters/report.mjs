@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
-import { tolerances } from "./counters.mjs";
+import { standaloneTolerances, tolerances } from "./counters.mjs";
 
 export const schema = "rnr-host-counters/v1";
+export const standaloneSchema = "rnr-host-counters/v2";
+
+function limitsFor(report) {
+  assert.ok([schema, standaloneSchema].includes(report.schema), "Counter report schema mismatch");
+  return report.schema === standaloneSchema ? standaloneTolerances : tolerances;
+}
 
 export function verifyReport(report) {
-  assert.equal(report.schema, schema, "Counter report schema mismatch");
+  const limits = limitsFor(report);
   const workloads = Object.entries(report.workloads);
   assert.ok(workloads.length, "Counter report is empty");
   for (const [workload, steps] of workloads) {
@@ -12,7 +18,7 @@ export function verifyReport(report) {
     for (const [step, counters] of Object.entries(steps)) {
       assert.deepEqual(
         Object.keys(counters).sort(),
-        Object.keys(tolerances).sort(),
+        Object.keys(limits).sort(),
         `${workload}/${step} counter names`,
       );
       for (const [counter, value] of Object.entries(counters))
@@ -27,6 +33,8 @@ export function verifyReport(report) {
 export function compareReports(before, after) {
   verifyReport(before);
   verifyReport(after);
+  assert.equal(after.schema, before.schema, "Compare reports with the same schema");
+  const limits = limitsFor(before);
   const keys = (object) => Object.keys(object).sort();
   assert.deepEqual(keys(after.workloads), keys(before.workloads), "Counter workloads changed");
   const changes = [];
@@ -35,7 +43,7 @@ export function compareReports(before, after) {
     const currentSteps = after.workloads[workload];
     assert.deepEqual(keys(currentSteps), keys(baseSteps), `${workload} steps changed`);
     for (const step of Object.keys(baseSteps)) {
-      for (const [counter, tolerance] of Object.entries(tolerances)) {
+      for (const [counter, tolerance] of Object.entries(limits)) {
         const from = baseSteps[step][counter];
         const to = currentSteps[step][counter];
         if (from !== to)

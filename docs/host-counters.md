@@ -13,15 +13,27 @@ and React Navigation native-stack use their own checked-in journeys. The title
 fixture reproduces the one Down from On Deck to My List before a first title open
 and keeps Home mounted under the title.
 
-| Counter              | Work counted in each step                                                              |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| `commits`            | Applied renderer commits, including native refreshes                                   |
-| `layoutEntries`      | Entries returned by every layout solve, including work in preparations later discarded |
-| `nativeFieldWrites`  | SceneGraph `set` calls, including repeated writes and focus writes in the host model   |
-| `rasterRequests`     | Cache acquisitions, including hits for pending or resident entries                     |
-| `bitmapDraws`        | Cache misses that reserve a bitmap and submit its render                               |
-| `rgbaBytes`          | Logical RGBA bytes reserved by those misses                                            |
-| `focusTableRebuilds` | Focus table computations, even if they send no update                                  |
+| Counter                           | Work counted in each step                                                                      |
+| --------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `commits`                         | Applied renderer commits, including native refreshes                                           |
+| `layoutEntries`                   | Entries returned by every layout solve, including work in preparations later discarded         |
+| `nativeFieldWrites`               | SceneGraph `set` calls, including repeated writes and focus writes in the host model           |
+| `rasterRequests`                  | Cache acquisitions, including hits for pending or resident entries                             |
+| `bitmapDraws`                     | Cache misses that reserve a bitmap and submit its render                                       |
+| `rgbaBytes`                       | Logical RGBA bytes reserved by those misses                                                    |
+| `focusTableRebuilds`              | Focus table computations, even if they send no update                                          |
+| `jsFunctionCalls`                 | Function entries in the host frontend bundle, counted with V8 precise coverage                 |
+| `firstJsFunctionCalls`            | Distinct function bodies entered for the first time in the app lifetime                        |
+| `nativeRasterFontInterfaceChecks` | Projected BrightScript `GetInterface` calls in font family validation per newly drawn text run |
+| `nativeDrawReplyCalls`            | Projected SceneGraph event and node calls in the reply handler per newly submitted text draw   |
+
+The JavaScript counts cover the esbuild host frontend, including fixture code.
+V8 reports function entries without sampling or a clock. CI uses the Node
+version in `.node-version`. The raster projections read the Task and
+render-thread BrightScript in the runtime under test and apply the
+successful-path call counts to the actual draws issued by the replay. Cache
+hits contribute no native draw work. The Player recorder emits the original
+seven counters in v1 reports. Compare reports with matching schemas.
 
 The startup phase includes the first render and its layout, as checked by the
 existing startup markers. Each phase drains queued commits and focus observations.
@@ -41,7 +53,11 @@ single Down forced a layout of the retained Home and reacquired 80 resident
 rasters. Look at that move before investigating Select. A higher request count
 with unchanged bitmap draws and RGBA bytes indicates added cache hits.
 
-All seven counters currently have an exact upper bound. The report prints
+If `nativeRasterFontInterfaceChecks` or `nativeDrawReplyCalls` increases with
+the same draw count, inspect the BrightScript worker or reply handler for extra
+calls on each draw.
+
+All counters currently have an exact upper bound. The report prints
 decreases as well. A change that saves layout and adds focus rebuilds exposes
 both results. A moved or missing instrumentation site and missing focus
 destinations also fail the check.
@@ -69,14 +85,17 @@ worktrees with identical fixture code and dependencies. For example, record each
 arm with `pnpm perf:counters record --runtime /path/to/runtime-worktree --workload player-like-title`,
 then run `pnpm perf:counters compare before.json after.json`.
 
-| Runtime comparison                                                      | Host title replay                                                                                                                                                  | Recorded Ultra first-open delta                                                                                      |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Pre-nav `abd24189` → isolated focus-scroll `c7c3f7f8` (tree `28347640`) | Down layout entries 0 → 357, raster requests 0 → 80, commits 1 → 2. Gate fails.                                                                                    | +1.755 s on the isolated tree. The Dec 2 effective nav merge cost +1.815 s in REQ-integrate-18.                      |
-| rc.3.1 `c368577e` → navperf `5ba6f87e`                                  | Down layout entries 357 → 0, raster requests 80 → 0, commits 2 → 1. Focus rebuilds 1 → 2 on Down and both Backs. The exact comparator flags those three increases. | −1.610 s, REQ-navperf-2. The actual Player single-Down replay removed 1,250 layout entries and 12 raster cache hits. |
-| rc.2 `d3cf4d3` → rc.3.1 `c368577e`                                      | Same Down increases as the isolated focus-scroll tree. Both Backs also add 357 entries, 80 requests and one commit. Title opens have identical counters.           | +1.865 s paired, REQ-integrate-14. Arm medians 11.265 → 13.110 s.                                                    |
-| Pre-audit `2da81ee5` → late integration group `411467aa`                | All seven counters match on all title steps.                                                                                                                       | +0.485 s paired, REQ-integrate-17. This group also brackets libs and decode changes.                                 |
+| Runtime comparison                                                      | Host title replay                                                                                                                                                                                                         | Recorded Ultra first-open delta                                                                                    |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Pre-nav `abd24189` → isolated focus-scroll `c7c3f7f8` (tree `28347640`) | Down layout entries 0 → 357, raster requests 0 → 80, commits 1 → 2, JS entries 118,884 → 332,924. Gate fails.                                                                                                             | +1.755 s on the isolated tree. The Dec 2 effective nav merge cost +1.815 s in REQ-integrate-18.                    |
+| rc.3.1 `c368577e` → navperf `5ba6f87e`                                  | Down layout entries 357 → 0, raster requests 80 → 0, commits 2 → 1, JS entries 333,105 → 119,312. The exact comparator still flags focus rebuilds on Down and both Backs, and first-called bodies on first open and Back. | −1.610 s, REQ-navperf-2. The real Player single-Down replay removed 1,250 layout entries and 12 raster cache hits. |
+| rc.2 `d3cf4d3` → rc.3.1 `c368577e`                                      | Same Down layout, raster and commit increases as the isolated focus-scroll tree. Both Backs also add 357 entries, 80 requests and one commit. First open adds 6,752 JS entries and nine of each native call count.        | +1.865 s paired, REQ-integrate-14. Arm medians 11.265 → 13.110 s.                                                  |
+| Pre-audit `2da81ee5` → ZIP A `411467aa`                                 | First open adds 9 font-interface checks, 9 reply calls, and 18 JS entries. Startup adds 240 of each native call count, 228 JS entries, and 25 first-called bodies. Gate fails.                                            | +0.485 s paired, REQ-integrate-17. This group also brackets libs and decode changes.                               |
 
-The last row is a coverage gap. This fixture catches the focus-scroll work and
-does not reproduce the late integration group's roughly half-second cost. The
-synthetic shelf has more tracked labels and fewer layout entries than the real
-Player Home. Its counter deltas have no conversion to seconds.
+The synthetic shelf has more tracked labels and fewer layout entries than the
+real Player Home. In the verified production Player frontend, first open also
+submits three single-run text draws on each arm, projecting the same nine added
+font-interface checks and nine added reply calls. The archive replay also
+exercises additional timer retirement and callback guards. Its full-frontend
+JS entry totals vary across repeats. The historical Ultra timing covers the
+whole open, so the time spent in each added operation remains unknown.

@@ -1,6 +1,6 @@
 {
-  "reason": "Establish the rc.4 ceiling for the pinned host replays.",
-  "schema": "rnr-host-counters/v1",
+  "reason": "Count audited native raster validation and JavaScript calls on rc.4.",
+  "schema": "rnr-host-counters/v2",
   "workloads": {
     "tv-reference": {
       "startup": {
@@ -10,7 +10,11 @@
         "rasterRequests": 2,
         "bitmapDraws": 1,
         "rgbaBytes": 619840,
-        "focusTableRebuilds": 2
+        "focusTableRebuilds": 2,
+        "jsFunctionCalls": 47802,
+        "firstJsFunctionCalls": 1132,
+        "nativeRasterFontInterfaceChecks": 3,
+        "nativeDrawReplyCalls": 3
       },
       "enter-home": {
         "commits": 13,
@@ -19,7 +23,11 @@
         "rasterRequests": 7,
         "bitmapDraws": 6,
         "rgbaBytes": 1253632,
-        "focusTableRebuilds": 12
+        "focusTableRebuilds": 12,
+        "jsFunctionCalls": 1283211,
+        "firstJsFunctionCalls": 364,
+        "nativeRasterFontInterfaceChecks": 18,
+        "nativeDrawReplyCalls": 18
       },
       "focus-move": {
         "commits": 1,
@@ -28,7 +36,11 @@
         "rasterRequests": 1,
         "bitmapDraws": 1,
         "rgbaBytes": 146944,
-        "focusTableRebuilds": 1
+        "focusTableRebuilds": 1,
+        "jsFunctionCalls": 101833,
+        "firstJsFunctionCalls": 27,
+        "nativeRasterFontInterfaceChecks": 3,
+        "nativeDrawReplyCalls": 3
       },
       "first-open": {
         "commits": 6,
@@ -37,7 +49,11 @@
         "rasterRequests": 8,
         "bitmapDraws": 6,
         "rgbaBytes": 413744,
-        "focusTableRebuilds": 6
+        "focusTableRebuilds": 6,
+        "jsFunctionCalls": 396855,
+        "firstJsFunctionCalls": 47,
+        "nativeRasterFontInterfaceChecks": 18,
+        "nativeDrawReplyCalls": 18
       },
       "back": {
         "commits": 2,
@@ -46,7 +62,11 @@
         "rasterRequests": 2,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 2
+        "focusTableRebuilds": 2,
+        "jsFunctionCalls": 216744,
+        "firstJsFunctionCalls": 24,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "warm-open": {
         "commits": 6,
@@ -55,7 +75,11 @@
         "rasterRequests": 7,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 6
+        "focusTableRebuilds": 6,
+        "jsFunctionCalls": 353915,
+        "firstJsFunctionCalls": 0,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "warm-back": {
         "commits": 2,
@@ -64,7 +88,11 @@
         "rasterRequests": 2,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 2
+        "focusTableRebuilds": 2,
+        "jsFunctionCalls": 215254,
+        "firstJsFunctionCalls": 0,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       }
     },
     "router-stack": {
@@ -75,7 +103,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 18254,
+        "firstJsFunctionCalls": 1066,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "focus-move": {
         "commits": 0,
@@ -84,7 +116,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 1487,
+        "firstJsFunctionCalls": 27,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "first-open": {
         "commits": 1,
@@ -93,7 +129,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 13576,
+        "firstJsFunctionCalls": 72,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "back": {
         "commits": 1,
@@ -102,7 +142,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 8006,
+        "firstJsFunctionCalls": 90,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "warm-open": {
         "commits": 1,
@@ -111,7 +155,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 12349,
+        "firstJsFunctionCalls": 29,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "warm-back": {
         "commits": 1,
@@ -120,7 +168,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 6439,
+        "firstJsFunctionCalls": 6,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       }
     },
     "native-stack": {
@@ -131,7 +183,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 37319,
+        "firstJsFunctionCalls": 1516,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "focus-move": {
         "commits": 1,
@@ -140,7 +196,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 4538,
+        "firstJsFunctionCalls": 0,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "first-open": {
         "commits": 2,
@@ -149,7 +209,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 24875,
+        "firstJsFunctionCalls": 94,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "back": {
         "commits": 2,
@@ -158,7 +222,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 13404,
+        "firstJsFunctionCalls": 44,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "warm-open": {
         "commits": 2,
@@ -167,7 +235,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 25151,
+        "firstJsFunctionCalls": 0,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "warm-back": {
         "commits": 2,
@@ -176,7 +248,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 0
+        "focusTableRebuilds": 0,
+        "jsFunctionCalls": 13313,
+        "firstJsFunctionCalls": 0,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       }
     },
     "player-like-title": {
@@ -187,7 +263,11 @@
         "rasterRequests": 160,
         "bitmapDraws": 80,
         "rgbaBytes": 3627008,
-        "focusTableRebuilds": 2
+        "focusTableRebuilds": 2,
+        "jsFunctionCalls": 472261,
+        "firstJsFunctionCalls": 1116,
+        "nativeRasterFontInterfaceChecks": 240,
+        "nativeDrawReplyCalls": 240
       },
       "focus-move": {
         "commits": 1,
@@ -196,7 +276,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 2
+        "focusTableRebuilds": 2,
+        "jsFunctionCalls": 119344,
+        "firstJsFunctionCalls": 60,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "first-open": {
         "commits": 1,
@@ -205,7 +289,11 @@
         "rasterRequests": 3,
         "bitmapDraws": 3,
         "rgbaBytes": 2369900,
-        "focusTableRebuilds": 2
+        "focusTableRebuilds": 2,
+        "jsFunctionCalls": 124543,
+        "firstJsFunctionCalls": 69,
+        "nativeRasterFontInterfaceChecks": 9,
+        "nativeDrawReplyCalls": 9
       },
       "back": {
         "commits": 1,
@@ -214,7 +302,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 2
+        "focusTableRebuilds": 2,
+        "jsFunctionCalls": 178190,
+        "firstJsFunctionCalls": 59,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "warm-open": {
         "commits": 1,
@@ -223,7 +315,11 @@
         "rasterRequests": 3,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 2
+        "focusTableRebuilds": 2,
+        "jsFunctionCalls": 109171,
+        "firstJsFunctionCalls": 6,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       },
       "warm-back": {
         "commits": 1,
@@ -232,7 +328,11 @@
         "rasterRequests": 0,
         "bitmapDraws": 0,
         "rgbaBytes": 0,
-        "focusTableRebuilds": 2
+        "focusTableRebuilds": 2,
+        "jsFunctionCalls": 177035,
+        "firstJsFunctionCalls": 0,
+        "nativeRasterFontInterfaceChecks": 0,
+        "nativeDrawReplyCalls": 0
       }
     }
   }

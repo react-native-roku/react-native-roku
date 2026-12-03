@@ -4,8 +4,15 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { mock } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { assertRendererProbes, createCounters, instrumentRenderer } from "./counters.mjs";
-import { schema, verifyReport } from "./report.mjs";
+import {
+  assertRendererProbes,
+  createCounters,
+  instrumentRenderer,
+  standaloneTolerances,
+} from "./counters.mjs";
+import { standaloneSchema, verifyReport } from "./report.mjs";
+import { nativeRasterCosts } from "./native-raster.mjs";
+import { startJsCalls } from "./js-calls.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const title = "player-like-title";
@@ -140,7 +147,7 @@ async function bundle(runtime, directory, name, workload) {
   return output;
 }
 
-function host(api, counters, useRouter) {
+function host(api, counters, useRouter, nativeCosts) {
   let application;
   const errors = [];
   const keys = new api.RokuKeySession();
@@ -168,7 +175,12 @@ function host(api, counters, useRouter) {
   text.readRetainedFontLineHeight = (ref) => text.retainedLineHeight(ref);
   const textRaster = counters.raster(
     new api.TextRasterCache({
-      async draw(_specs, name) {
+      async draw(specs, name) {
+        counters.add(
+          "nativeRasterFontInterfaceChecks",
+          specs.length * nativeCosts.interfacesPerRun,
+        );
+        counters.add("nativeDrawReplyCalls", nativeCosts.eventCallsPerReply);
         return "tmp:/" + name;
       },
       async write(name) {
@@ -231,8 +243,16 @@ function host(api, counters, useRouter) {
   };
 }
 
-async function replay(output, name, workload) {
-  const counters = createCounters();
+async function replay(output, name, workload, nativeCosts) {
+  const url = pathToFileURL(output).href;
+  const jsCalls = await startJsCalls(url);
+  const counters = createCounters(standaloneTolerances);
+  const step = (label, run) =>
+    counters.step(label, async () => {
+      await run();
+      for (const [counter, count] of Object.entries(await jsCalls.take()))
+        counters.add(counter, count);
+    });
   const marks = [];
   const log = console.log;
   console.log = (message, ...other) => {
@@ -246,9 +266,9 @@ async function replay(output, name, workload) {
   const now = mock.method(performance, "now", () => Date.now() - epoch);
   let port;
   try {
-    await counters.step("startup", async () => {
-      const api = await import(pathToFileURL(output).href);
-      port = host(api, counters, name !== "native-stack" && name !== "router-stack");
+    await step("startup", async () => {
+      const api = await import(url);
+      port = host(api, counters, name !== "native-stack" && name !== "router-stack", nativeCosts);
       port.mount();
       await port.settle();
       port.checkFocus(workload.start);
@@ -267,14 +287,18 @@ async function replay(output, name, workload) {
         }
         port.checkFocus(expect);
       };
-      if (label) await counters.step(label, run);
-      else await run();
+      if (label) await step(label, run);
+      else {
+        await run();
+        await jsCalls.take();
+      }
     }
     return counters.steps;
   } finally {
     try {
       await port?.close();
     } finally {
+      jsCalls.close();
       now.mock.restore();
       mock.timers.reset();
       console.log = log;
@@ -286,13 +310,14 @@ async function replay(output, name, workload) {
 export async function recordStandalone({ runtime = root, workload: filter } = {}) {
   assert.ok(!filter || Object.hasOwn(workloads, filter), `Unknown workload ${filter}`);
   const directory = mkdtempSync(join(root, ".local", "perf-counters-"));
-  const report = { schema, workloads: {} };
+  const report = { schema: standaloneSchema, workloads: {} };
   try {
+    const nativeCosts = nativeRasterCosts(runtime);
     for (const [name, workload] of Object.entries(workloads)) {
       if (filter && filter !== name) continue;
       try {
         const output = await bundle(runtime, directory, name, workload);
-        report.workloads[name] = await replay(output, name, workload);
+        report.workloads[name] = await replay(output, name, workload, nativeCosts);
       } catch (error) {
         throw Error(`Host counter workload ${name} failed`, { cause: error });
       }
