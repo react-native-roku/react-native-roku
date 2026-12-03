@@ -13,6 +13,7 @@ export function displayText(text: TextMetricProvider, density: number) {
     fontSize,
     prepare: (style) => text.prepare(deviceStyle(style)),
     font: text.font && ((style) => text.font!(deviceStyle(style))),
+    nativeLabelFont: text.nativeLabelFont && ((style) => text.nativeLabelFont!(deviceStyle(style))),
     fontFamily: text.fontFamily?.bind(text),
     fontAsset: text.fontAsset?.bind(text),
     metrics(style) {

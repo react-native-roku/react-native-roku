@@ -127,3 +127,61 @@ it.each(["height", "width", "readiness"] as const)(
     expect(scene.listenerCount).toBe(0);
   },
 );
+
+it.each([720, 1080, 2160])(
+  "keeps the text and Play target after font loss on a %ip UI",
+  async (height) => {
+    const scene = Object.assign(new RecordingSceneGraph(), {
+      native: (node: SceneNodeRef) => ({ r: node }),
+    });
+    const scale = height / 1080;
+    const fonts = new SdkTextMetrics(
+      scene as unknown as SdkSceneGraph,
+      { defaultFamily: "Body", assets: { Body: "pkg:/fonts/body.ttf" } },
+      Infinity,
+      scale,
+    );
+    fonts.recoverReadiness(new Error("Invalid Font host object"), true);
+    const errors = vi.fn();
+    const app = mountApplication(
+      {
+        scene,
+        text: fonts,
+        viewport: { width: 1920, height: 1080 },
+        ...(scale !== 1 && {
+          uiResolution: {
+            width: 1920 * scale,
+            height,
+            scale,
+            pixelScale: [scale, scale] as const,
+            offset: [0, 0] as const,
+          },
+        }),
+        onError: errors,
+      },
+      {
+        webRuntime: "host",
+        createContent: () => ({
+          element: h(
+            View,
+            { style: { width: 960, height: 540, transform: [{ scale: 2 }] } },
+            h(
+              Pressable,
+              { nativeID: "play", hasTVPreferredFocus: true },
+              h(Text, { nativeID: "caption", style: { fontSize: 14, lineHeight: 18 } }, "Play"),
+            ),
+          ),
+        }),
+      },
+    );
+    try {
+      await app.whenCommitted();
+      expect(errors).not.toHaveBeenCalled();
+      expect(app.input.isTargetEnabled("play")).toBe(true);
+      expect([...scene.nodes.values()].some((n) => n.fields.text === "Play")).toBe(true);
+    } finally {
+      await app.dispose();
+      fonts.dispose();
+    }
+  },
+);
