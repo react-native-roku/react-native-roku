@@ -10,20 +10,29 @@ export interface InlineTextRun {
 export function inlineTextRuns(
   node: SceneTreeElement,
   inherited: LayoutStyle = {},
+  nested = false,
 ): InlineTextRun[] {
-  if (!["label", "multiStyleLabel", "inlineText", "poster"].includes(node.type))
-    throw new RokuHostError("C04_INLINE_CONTENT", "Inline text admits text runs only");
-  const style = {
-      ...inherited,
-      ...((node.props.layout?.style as LayoutStyle) ?? {}),
-    },
+  const textNode = ["label", "multiStyleLabel", "inlineText", "poster"].includes(node.type);
+  if (!textNode) {
+    if (!nested) throw new RokuHostError("C04_INLINE_CONTENT", "Inline text admits text runs only");
+    degraded(
+      "C04_INLINE_ATTACHMENT",
+      "A native view inside Text cannot draw inline on Roku. Its text descendants are kept.",
+    );
+  }
+  const style = textNode
+      ? {
+          ...inherited,
+          ...((node.props.layout?.style as LayoutStyle) ?? {}),
+        }
+      : inherited,
     runs: InlineTextRun[] = [];
   const scalar = node.props.layout?.scalarText;
   if (typeof scalar === "string" && scalar !== "") return [{ text: scalar, style }];
   for (const child of node.children) {
     if (child.kind === "text") {
       if (!child.hidden) runs.push({ text: child.text, style });
-    } else runs.push(...inlineTextRuns(child, style));
+    } else if (!child.hidden) runs.push(...inlineTextRuns(child, style, true));
   }
   return runs;
 }

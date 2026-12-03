@@ -1,11 +1,43 @@
 import { createElement } from "react";
 import { expect, it, vi } from "vitest";
-import { Text } from "./primitives";
+import { Text, View } from "./primitives";
+import { ActivityIndicator } from "./activityIndicator";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { inlineRasterSpecs, overlayRgba } from "../graphics/inlineRaster";
 import type { TextRasterSpec } from "../graphics/textRaster.types";
+const warnings = developmentWarnings();
+it("keeps text around an inline spinner and preserves text inside a nested view", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 400, height: 200 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (text) => text.length * 10 }),
+      fontAsset: () => "fixture:/normal.ttf",
+    },
+  });
+  try {
+    root.render(
+      createElement(
+        Text,
+        { numberOfLines: 1 },
+        createElement(ActivityIndicator, { animating: false, hidesWhenStopped: false }),
+        " Thinking… ",
+        createElement(View, null, createElement(Text, null, "please wait")),
+      ),
+    );
+    await root.whenCommitted();
+    const text = String(scene.root.children[0].fields.text).replace(/<[^>]*>/g, "");
+    expect(text).toBe(" Thinking… please wait");
+    expect(warnings.count("C04_INLINE_ATTACHMENT")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("keeps nested text styles and markup literals without allocating orphan native labels", async () => {
   const scene = new RecordingSceneGraph(),
     prepared: string[] = [];
