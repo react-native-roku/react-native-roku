@@ -45,6 +45,7 @@ export interface RokuHostOptions {
     readonly AppControl: string;
     readonly TextRaster: string;
     readonly TextRasterTask: string;
+    readonly SystemLabelMetrics?: string;
     readonly DeviceFacts: string;
     readonly DeviceFactsTask: string;
     readonly FileTask?: string;

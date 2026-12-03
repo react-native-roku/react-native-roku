@@ -10,6 +10,7 @@ export class SdkRequestNode {
     private scene: SceneGraphPort,
     private component: string,
     private task = false,
+    private timeoutMs = 30_000,
   ) {}
   request(request: object, progress?: (value: number) => void): Promise<unknown> {
     const run = this.next.then(() => this.run(request, progress));
@@ -62,7 +63,7 @@ export class SdkRequestNode {
       this.cancel = () => done(new Error(this.component + " operation interrupted"));
       const timer = setTimeout(
         () => done(new Error(this.component + " operation timed out")),
-        30000,
+        this.timeoutMs,
       );
       try {
         scene.batch(() => {

@@ -34,7 +34,17 @@ export type RetainedFontMetrics = TextMetricProvider & {
   readRetainedFontLineHeight?(font: import("../scene/sceneGraph.types").SceneNodeRef): number;
 };
 
+export interface SystemLabelSize {
+  readonly width: number;
+  readonly height: number;
+}
+export type SystemLabelMetrics = (
+  labels: readonly { readonly font: string; readonly text: string }[],
+) => Promise<readonly (SystemLabelSize | undefined)[]>;
+
 export interface TextMetricProvider {
+  /** Natural dimensions of the widest line and of one line in a fixed native system font. */
+  readonly measureSystemLabels?: SystemLabelMetrics;
   prepare(style: LayoutStyle): void | Promise<void>;
   metrics(style: LayoutStyle): TextMetrics;
   /** Native point size when the layout provider normalizes a display font. */

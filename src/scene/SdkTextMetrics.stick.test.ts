@@ -127,3 +127,108 @@ it.each(["height", "width", "readiness"] as const)(
     expect(scene.listenerCount).toBe(0);
   },
 );
+
+it.each([720, 1080, 2160])(
+  "keeps the text and Play target after font loss on a %ip UI",
+  async (height) => {
+    const scene = Object.assign(new RecordingSceneGraph(), {
+      native: (node: SceneNodeRef) => ({ r: node }),
+    });
+    const scale = height / 1080;
+    const set = scene.set.bind(scene);
+    const observations = vi.fn((text: string) => ({
+      width: text === "Play" ? 52 : 180,
+      height: 36,
+    }));
+    scene.set = (ref, field, value) => {
+      set(ref, field, value);
+      if (ref.type !== "RNRSystemLabelMetrics" || field !== "request") return;
+      const { labels } = JSON.parse(String(value)) as { labels: { text: string }[] };
+      queueMicrotask(() =>
+        scene.emit(
+          ref,
+          "reply",
+          JSON.stringify({ ok: true, value: labels.map((label) => observations(label.text)) }),
+        ),
+      );
+    };
+    const fonts = new SdkTextMetrics(
+      scene as unknown as SdkSceneGraph,
+      { defaultFamily: "Body", assets: { Body: "pkg:/fonts/body.ttf" } },
+      Infinity,
+      scale,
+      scale !== 1 ? "RNRSystemLabelMetrics" : undefined,
+    );
+    fonts.recoverReadiness(new Error("Invalid Font host object"), true);
+    const errors = vi.fn();
+    const app = mountApplication(
+      {
+        scene,
+        text: fonts,
+        viewport: { width: 1920, height: 1080 },
+        ...(scale !== 1 && {
+          uiResolution: {
+            width: 1920 * scale,
+            height,
+            scale,
+            pixelScale: [scale, scale] as const,
+            offset: [0, 0] as const,
+          },
+        }),
+        onError: errors,
+      },
+      {
+        webRuntime: "host",
+        createContent: () => ({
+          element: h(
+            View,
+            { style: { width: 960, height: 540, transform: [{ scale: 2 }] } },
+            h(
+              Pressable,
+              { nativeID: "play", hasTVPreferredFocus: true },
+              h(
+                Text,
+                {
+                  nativeID: "caption",
+                  style: {
+                    fontSize: 14,
+                    lineHeight: 18,
+                    alignSelf: "flex-start",
+                    overflow: "hidden",
+                  },
+                },
+                "Play",
+              ),
+            ),
+          ),
+        }),
+      },
+    );
+    try {
+      await app.whenCommitted();
+      expect(errors).not.toHaveBeenCalled();
+      expect(app.input.isTargetEnabled("play")).toBe(true);
+      const caption = [...scene.nodes.values()].find((n) => n.fields.id === "caption")!;
+      expect(caption.fields.text).toBe("Play");
+      if (scale === 1) {
+        expect(observations).not.toHaveBeenCalled();
+        expect(caption.fields.font).toBe("font:SmallestSystemFont");
+      } else {
+        expect(observations).toHaveBeenCalledWith("Play");
+        expect(caption.fields.wrap).toBe(false);
+        const clip = caption.fields.clippingRect as number[];
+        expect(clip[2]).toBeGreaterThanOrEqual(52 - 1e-6);
+        expect(clip[3]).toBeGreaterThanOrEqual(36 - 1e-6);
+        const physicalScale = 2 * scale * (caption.fields.scale as number[])[0];
+        expect(clip[2] * physicalScale).toBeCloseTo(
+          Math.round(4 * 0.62 * Math.round(14 * 2 * scale)),
+          0,
+        );
+        expect(fonts.fontAsset({ fontWeight: "bold" })).toBe("font:BoldSystemFontFile");
+      }
+    } finally {
+      await app.dispose();
+      fonts.dispose();
+    }
+  },
+);

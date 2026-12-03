@@ -2,6 +2,7 @@
   "AppControl": "RNRAppControl",
   "TextRaster": "RNRTextRaster",
   "TextRasterTask": "RNRTextRasterTask",
+  "SystemLabelMetrics": "RNRSystemLabelMetrics",
   "DeviceFacts": "RNRDeviceFacts",
   "DeviceFactsTask": "RNRDeviceFactsTask",
   "SecureTextSocketTask": "RNRSecureTextSocketTask",
