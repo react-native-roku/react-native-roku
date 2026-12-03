@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## [0.86.0-rc.4] - 2026-12-03
+
+- Restore native focus-scroll coordinates from committed fields so cached
+  layout and raster work stay out of the first-open input path.
+- Render in the Roku UI's selected resolution while preserving the logical
+  application canvas. Paint eligible HD labels at a readable minimum size
+  when they still fit the existing line.
+
 ### Added
 
 - `mountApplication` takes `createWebTransport(context)` to build the portable web runtime's
