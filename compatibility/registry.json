@@ -656,7 +656,7 @@
     },
     "react-native-quick-crypto": {
       "source": "src/interop/quickCryptoNitro.ts",
-      "supported": "The Nitro Hash, Hmac and Utils objects compute incremental SHA-1 and SHA-256 digests and HMACs and handle QuickCrypto's text and byte encodings.",
+      "supported": "The Nitro adapters compute incremental SHA-1 and SHA-256 digests and HMACs, handle text and byte encodings, and fill QuickCrypto buffers with the device random source.",
       "limitations": "Other algorithms, ciphers, native timing-safe comparison and OpenSSL version queries are unavailable."
     },
     "react-native-track-player": {

@@ -1,7 +1,12 @@
 import { degraded } from "../host/degrade";
 import { unknownNativeComponent } from "../react-native/nativeComponentFallback";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { QuickCryptoHash, QuickCryptoHmac, QuickCryptoUtils } from "./quickCryptoNitro";
+import {
+  QuickCryptoHash,
+  QuickCryptoHmac,
+  QuickCryptoRandom,
+  QuickCryptoUtils,
+} from "./quickCryptoNitro";
 
 /**
  * `react-native-nitro-modules` on Roku. Libraries built on Nitro
@@ -69,6 +74,7 @@ const factories = new Map<string, () => HybridObject>([
   ["Hash", () => new QuickCryptoHash()],
   ["Hmac", () => new QuickCryptoHmac()],
   ["Utils", () => new QuickCryptoUtils()],
+  ["Random", () => new QuickCryptoRandom()],
 ]);
 export const NitroModules = Object.freeze({
   buildType: "release" as const,

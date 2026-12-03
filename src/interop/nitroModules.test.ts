@@ -1,5 +1,7 @@
 import { createHash as nodeHash, createHmac as nodeHmac } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import * as deviceCrypto from "../services/crypto";
+import type { QuickCryptoRandom } from "./quickCryptoNitro";
+import { describe, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { NitroModules, callback, getHostComponent, isRuntimeAlive } from "./nitroModules";
@@ -14,7 +16,7 @@ describe("react-native-nitro-modules", () => {
     expect(warnings.count("C32_NITRO_UNAVAILABLE")).toBe(1);
     expect(String(first)).toBe("[HybridObject MMKV]");
     expect(NitroModules.hasHybridObject("MMKV")).toBe(false);
-    expect(NitroModules.getAllHybridObjectNames()).toEqual(["Hash", "Hmac", "Utils"]);
+    expect(NitroModules.getAllHybridObjectNames()).toEqual(["Hash", "Hmac", "Utils", "Random"]);
     // Not a promise, not an ES module, and nothing a serializer would walk.
     expect((first as unknown as { then?: unknown }).then).toBeUndefined();
     expect(JSON.stringify({ first })).toBe(`{"first":{}}`);
@@ -27,15 +29,7 @@ describe("react-native-nitro-modules", () => {
     expect(warnings.all().filter((line) => line.includes("does nothing"))).toHaveLength(1);
   });
   it("throws when a method of a cryptographic or secret-holding object is called, instead of giving a made-up result", () => {
-    for (const name of [
-      "Cipher",
-      "Random",
-      "Pbkdf2",
-      "KeyObjectHandle",
-      "Sign",
-      "Ed25519",
-      "TurboShake",
-    ]) {
+    for (const name of ["Cipher", "Pbkdf2", "KeyObjectHandle", "Sign", "Ed25519", "TurboShake"]) {
       const object = NitroModules.createHybridObject(name) as Record<string, () => unknown>;
       let error: unknown;
       try {
@@ -46,6 +40,46 @@ describe("react-native-nitro-modules", () => {
       expect(error, name).toBeInstanceOf(RokuHostError);
       expect((error as RokuHostError).code).toBe("C32_NITRO_UNAVAILABLE");
       expect((error as RokuHostError).message).toContain(name);
+    }
+  });
+  it("fills only the requested range from the native RNG, including requests larger than one host call", async () => {
+    const random = NitroModules.createHybridObject<QuickCryptoRandom>("Random");
+    const native = vi.spyOn(deviceCrypto, "getRandomBytes");
+    try {
+      native.mockImplementation((size) => new Uint8Array(size).fill(0x35));
+      const bytes = new Uint8Array(65541).fill(0xff);
+      expect(random.randomFillSync(bytes.buffer, 2, 65537)).toBe(bytes.buffer);
+      expect(native.mock.calls).toEqual([[65536], [1]]);
+      expect(bytes.subarray(2, -2).every((value) => value === 0x35)).toBe(true);
+      expect([...bytes.slice(0, 2), ...bytes.slice(-2)]).toEqual([255, 255, 255, 255]);
+      native.mockImplementation((size) => new Uint8Array(size).fill(0xab));
+      const copy = new Uint8Array(await random.randomFill(bytes.buffer, 1, 2));
+      expect(Array.from(copy.slice(0, 4))).toEqual([255, 171, 171, 53]);
+      expect(Array.from(bytes.slice(0, 4))).toEqual([255, 255, 53, 53]);
+      native.mockClear();
+      expect(random.randomFillSync(bytes.buffer, bytes.length, 0)).toBe(bytes.buffer);
+      for (const [offset, size] of [
+        [-1, 0],
+        [0, -1],
+        [1.5, 1],
+        [bytes.length, 1],
+      ]) {
+        expect(() => random.randomFillSync(bytes.buffer, offset, size)).toThrow(RangeError);
+      }
+      expect(native).not.toHaveBeenCalled();
+      native.mockReturnValueOnce(new Uint8Array(65536)).mockImplementation(() => {
+        throw Error("native entropy unavailable");
+      });
+      const before = bytes.slice();
+      expect(() => random.randomFillSync(bytes.buffer, 0, bytes.length)).toThrow(
+        "native entropy unavailable",
+      );
+      expect(Buffer.from(bytes).equals(Buffer.from(before))).toBe(true);
+      await expect(random.randomFill(bytes.buffer, 0, 1)).rejects.toThrow(
+        "native entropy unavailable",
+      );
+    } finally {
+      native.mockRestore();
     }
   });
   it.each(["sha1", "sha256"])(

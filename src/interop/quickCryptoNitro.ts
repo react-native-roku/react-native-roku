@@ -1,4 +1,5 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { getRandomBytes } from "../services/crypto";
 import { decodeBase64, encodeBase64 } from "../services/base64";
 import { createSha1 } from "../services/sha1";
 import { createSha256 } from "../services/sha256";
@@ -223,6 +224,49 @@ function bufferToString(buffer: ArrayBuffer, encoding: string, start = 0, end = 
     }
     default:
       throw new TypeError(`Unsupported encoding: ${encoding}`);
+  }
+}
+
+export class QuickCryptoRandom {
+  readonly name = "Random";
+
+  randomFillSync(buffer: ArrayBuffer, offset: number, size: number): ArrayBuffer {
+    if (!(buffer instanceof ArrayBuffer))
+      throw new TypeError("Random fills require an ArrayBuffer");
+    if (
+      !Number.isSafeInteger(offset) ||
+      !Number.isSafeInteger(size) ||
+      offset < 0 ||
+      size < 0 ||
+      offset > buffer.byteLength - size
+    )
+      throw new RangeError("Random fill lies outside the buffer");
+    if (!size) return buffer;
+    const limit = 65536;
+    const target = new Uint8Array(buffer, offset, size);
+    if (size <= limit) {
+      target.set(getRandomBytes(size));
+    } else {
+      // Keep the caller's bytes intact if any native request fails.
+      const bytes = new Uint8Array(size);
+      for (let start = 0; start < size; start += limit)
+        bytes.set(getRandomBytes(Math.min(limit, size - start)), start);
+      target.set(bytes);
+    }
+    return buffer;
+  }
+
+  async randomFill(buffer: ArrayBuffer, offset: number, size: number): Promise<ArrayBuffer> {
+    // The upstream async wrapper copies this result back into the caller's view.
+    return this.randomFillSync(buffer.slice(0), offset, size);
+  }
+
+  equals(other: unknown): boolean {
+    return this === other;
+  }
+  dispose(): void {}
+  toString(): string {
+    return "[HybridObject Random]";
   }
 }
 
