@@ -55,18 +55,31 @@ export function surfaceRadii(
 }
 
 /** A single alpha surface clips the entire subtree in SceneGraph. */
-export function roundedMask(style: LayoutStyle, width: number, height: number) {
-  const radii = surfaceRadii(style, width, height);
-  const bitmapWidth = Math.max(1, Math.min(2048, Math.ceil(width)));
-  const bitmapHeight = Math.max(1, Math.min(2048, Math.ceil(height)));
+export function roundedMask(
+  style: LayoutStyle,
+  width: number,
+  height: number,
+  display?: { readonly scale: number; readonly width: number; readonly height: number },
+) {
+  const scale = display?.scale ?? 1;
+  const extent = display ? Math.round : Math.ceil;
+  const drawWidth = display ? Math.max(1, extent(width * scale)) : width;
+  const drawHeight = display ? Math.max(1, extent(height * scale)) : height;
+  const radii = surfaceRadii(style, width, height).map((radius) =>
+    display ? Math.round(radius * scale * 8) / 8 : radius,
+  );
+  const bitmapWidth = Math.max(1, Math.min(2048, display?.width ?? 2048, extent(drawWidth)));
+  const bitmapHeight = Math.max(1, Math.min(2048, display?.height ?? 2048, extent(drawHeight)));
   return {
-    key: `rounded-mask:${width}:${height}:${radii.join(",")}`,
+    key: display
+      ? `rounded-mask-display:${drawWidth}:${drawHeight}:${bitmapWidth}:${bitmapHeight}:${radii.join(",")}`
+      : `rounded-mask:${width}:${height}:${radii.join(",")}`,
     width: bitmapWidth,
     height: bitmapHeight,
     pixels() {
       const pixels = new Uint8Array(bitmapWidth * bitmapHeight * 4).fill(255);
-      const stepX = width / bitmapWidth,
-        stepY = height / bitmapHeight;
+      const stepX = drawWidth / bitmapWidth,
+        stepY = drawHeight / bitmapHeight;
       const aa = Math.hypot(stepX, stepY) / 2;
       radii.forEach((radius, corner) => {
         if (!radius || !aa) return;

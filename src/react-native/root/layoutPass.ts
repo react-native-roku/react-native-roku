@@ -1,3 +1,7 @@
+import { identityAffine, sceneWorld, type Affine } from "../../layout/affine";
+import { styleTransformFields } from "../../layout/transform";
+import { displayDensity } from "./displayGeometry";
+import { displayText, type DisplayText } from "./displayText";
 import {
   PAINT_STYLE_KEYS,
   type FlexLayoutTree,
@@ -159,6 +163,7 @@ export interface PlannedLayout {
   readonly entries: readonly (readonly [SceneTreeElement, LayoutInput])[];
   readonly inputs: ReadonlyMap<SceneTreeElement, LayoutInput>;
   readonly styleFor: (entry: SceneTreeElement) => LayoutStyle;
+  readonly textFor?: (entry: SceneTreeElement) => DisplayText;
   readonly scrollPositionedByYoga?: ReadonlySet<SceneTreeElement>;
   /** The last text layout of each label measured in this pass. */
   readonly measuredLabels: ReadonlyMap<SceneTreeElement, MeasuredLabel>;
@@ -188,6 +193,8 @@ export class LayoutPass {
   private readonly styles = new Map<SceneTreeElement, LayoutStyle>();
   private scrollPositionedByYoga?: Set<SceneTreeElement>;
   private readonly sceneInput?: LayoutInput;
+  private readonly textProviders = new Map<number, DisplayText>();
+  private readonly transforms = new WeakMap<SceneTreeElement, Affine>();
   private readonly measuredLabels = new Map<SceneTreeElement, MeasuredLabel>();
   private readonly measure: TextMeasure;
   private readonly plannedAt = currentMutationStamp();
@@ -255,6 +262,7 @@ export class LayoutPass {
       entries,
       inputs,
       styleFor,
+      textFor: context.options.uiResolution ? this.textFor : undefined,
       scrollPositionedByYoga: this.scrollPositionedByYoga,
       measuredLabels,
       plannedAt: this.plannedAt,
@@ -305,26 +313,49 @@ export class LayoutPass {
     return { ...common, unkept, rectangles, previous, restyled, canRetainWalk };
   }
 
+  private transform(entry: SceneTreeElement): Affine {
+    const known = this.transforms.get(entry);
+    if (known) return known;
+    const parent = entry.parent ? this.transform(entry.parent) : identityAffine;
+    // Only the linear part determines font density. The final Yoga box
+    // determines the transform's translation and pivot later.
+    const style = entry.props.layout?.style;
+    const fields = style && styleTransformFields(style, { x: 0, y: 0, width: 0, height: 0 });
+    const transform = fields ? sceneWorld(parent, fields) : parent;
+    this.transforms.set(entry, transform);
+    return transform;
+  }
+
+  private readonly textFor = (entry: SceneTreeElement): DisplayText => {
+    const { options } = this.context;
+    const density =
+      displayDensity(this.transform(entry), options.uiResolution!) || options.uiResolution!.scale;
+    let provider = this.textProviders.get(density);
+    if (!provider) this.textProviders.set(density, (provider = displayText(options.text, density)));
+    return provider;
+  };
+
   private createMeasure(): TextMeasure {
     const { options } = this.context;
     return (input, width) => {
       const element = input.key as SceneTreeElement;
+      const text = options.uiResolution ? this.textFor(element) : options.text;
       if (element.type === "inlineText")
         return layoutInlineParagraph(
           inlineTextRuns(element),
-          options.text,
+          text,
           width,
           Number(element.props.layout?.numberOfLines ?? 0),
         );
       if (element.type === "multiStyleLabel" || element.props.layout?.inlineRaster)
         return measureInlineText(
           inlineTextRuns(element),
-          options.text,
+          text,
           width,
           Number(element.props.layout?.numberOfLines ?? 0),
           element.props.layout?.inlineRaster === true,
         );
-      const metrics = options.text.metrics(input.style);
+      const metrics = text.metrics(input.style);
       const result = layoutText(
         input.text ?? "",
         input.style,
@@ -350,6 +381,9 @@ export class LayoutPass {
     const previous = committed.walk;
     const { changes } = this;
     if (
+      // Snapped fields and fonts depend on all ancestor transforms. Plan
+      // them together on a density-aware root while Yoga keeps its own cache.
+      options.uiResolution ||
       !previous ||
       !changes ||
       // Elements that gained or lost children plan from what changed only when it was paint.
@@ -730,7 +764,7 @@ export class LayoutPass {
       if (!entry.children.some(isElement)) return false;
       return this.keepsAsPlanned(entry, style);
     }
-    return this.keepsAsPlanned(entry, style);
+    return !this.context.options.uiResolution && this.keepsAsPlanned(entry, style);
   }
 
   private keepsAsPlanned(entry: SceneTreeElement, style: LayoutStyle): boolean {
@@ -862,9 +896,15 @@ export class LayoutPass {
       entry.type === "multiStyleLabel" ||
       entry.type === "inlineText" ||
       !!entry.props.layout?.textRaster;
+    const displayText = measuredText && options.uiResolution ? this.textFor(entry) : undefined;
     const input: LayoutInput = {
       key: entry,
-      ...(measuredText ? { measureKey: textMeasureKey(entry) } : {}),
+      ...(measuredText && {
+        measureKey: {
+          ...textMeasureKey(entry),
+          ...(displayText && { density: displayText.density }),
+        },
+      }),
       style,
       children: measuredText || skipped ? [] : this.buildChildrenOf(entry, baselineAlignment),
       ...(skipped ? { retained: true } : {}),
@@ -882,7 +922,7 @@ export class LayoutPass {
     if (this.rebuilding > 0 && !skipped) this.rebuilt.add(entry);
     if (measuredText)
       for (const fontStyle of inline ? inlineTextRuns(entry).map((run) => run.style) : [style]) {
-        const preparation = options.text.prepare(fontStyle);
+        const preparation = (displayText ?? options.text).prepare(fontStyle);
         if (preparation) {
           this.preparations.push(preparation);
           // A later synchronous build failure may prevent Promise.all.

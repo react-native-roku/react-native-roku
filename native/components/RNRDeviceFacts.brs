@@ -1,9 +1,11 @@
 sub onRequest()
     request = m.top.request
     m.lastRequestId = requestId(request)
+    m.wantsUiResolution = false
     ' Requests are small (the JS side caps them at 16 KB), so parsing here is cheap.
     parsed = ParseJson(request)
     if type(parsed) = "roAssociativeArray"
+        m.wantsUiResolution = parsed.uiResolution = true
         if GetInterface(parsed.type, "ifString") <> invalid and parsed.type = "dispose" then m.disposing = true
     end if
     watchSceneExit()
@@ -43,7 +45,20 @@ sub startTask(command as string)
 end sub
 
 sub onReply()
-    m.top.reply = m.task.reply
+    reply = m.task.reply
+    if m.wantsUiResolution = true
+        ' The Task knows the device UI size. The Scene alone knows which
+        ' coordinate system the manifest selected for this channel.
+        scene = m.top.getScene()
+        if scene <> invalid and scene.hasField("currentDesignResolution")
+            packet = ParseJson(reply)
+            if type(packet) = "roAssociativeArray" and type(packet.facts) = "roAssociativeArray"
+                packet.facts["designResolution"] = scene.currentDesignResolution
+                reply = FormatJson(packet)
+            end if
+        end if
+    end if
+    m.top.reply = reply
 end sub
 
 sub onEvent()

@@ -7,6 +7,7 @@ import { roundedMask } from "../../graphics/surfaces";
 import type { TextRasterLease } from "../../graphics/textRaster.types";
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
 import { RokuHostError, type SceneValue } from "../../scene/sceneGraph.types";
+import type { DisplayText } from "./displayText";
 import type { NativeRootOptions } from "../nativeRoot.types";
 
 /**
@@ -151,7 +152,7 @@ export class RasterPass {
 }
 
 /** Acquire tracked or shadowed text as a bitmap and point the node's fields at it. */
-export function acquireTextRaster(
+export async function acquireTextRaster(
   options: NativeRootOptions,
   pass: RasterPass,
   entry: SceneTreeElement,
@@ -159,13 +160,20 @@ export function acquireTextRaster(
   text: string,
   rect: LayoutRect,
   native: Record<string, SceneValue>,
+  displayFont?: DisplayText,
 ): Promise<void> {
   if (!options.textRaster)
     throw new RokuHostError(
       "C04_TEXT_RASTER",
       "Tracked/shadowed text requires an installed raster provider",
     );
-  const metrics = options.text.metrics(style);
+  const textMetrics = displayFont ?? options.text;
+  const metrics = textMetrics.metrics(style);
+  const display = options.uiResolution &&
+    displayFont && {
+      ...options.uiResolution,
+      scale: displayFont.density,
+    };
   const value = layoutText(
     text,
     style,
@@ -185,6 +193,7 @@ export function acquireTextRaster(
           return options.textRaster!.acquireInline({
             width: rect.width,
             height: rect.height,
+            display,
             runs: inlineTextRuns(entry).map((run) => ({
               ...run,
               style: {
@@ -192,7 +201,7 @@ export function acquireTextRaster(
                 fontFamily:
                   options.text.fontFamily?.(run.style) ?? run.style.fontFamily ?? "RokuDefault",
               },
-              metrics: options.text.metrics(run.style),
+              metrics: textMetrics.metrics(run.style),
             })),
           });
         })()
@@ -202,6 +211,7 @@ export function acquireTextRaster(
             fontFamily: options.text.fontFamily?.(style) ?? style.fontFamily ?? "RokuDefault",
           },
           metrics,
+          display,
           layout: value,
           width: rect.width,
           height: rect.height,
@@ -225,7 +235,7 @@ export function acquireTextRaster(
 }
 
 /** Acquire a composed rounded-corner mask bitmap for a mask group. */
-export function acquireMask(
+export async function acquireMask(
   options: NativeRootOptions,
   pass: RasterPass,
   entry: SceneTreeElement,
@@ -233,6 +243,7 @@ export function acquireMask(
   rect: LayoutRect,
   native: Record<string, SceneValue>,
   nested?: NestedMaskSpace,
+  density?: number,
 ): Promise<void> {
   const provider = options.textRaster;
   if (!provider?.acquirePixels) {
@@ -242,7 +253,13 @@ export function acquireMask(
     );
     return Promise.resolve();
   }
-  const mask = roundedMask(radiusStyle, rect.width, rect.height);
+  const resolution = options.uiResolution;
+  const mask = roundedMask(
+    radiusStyle,
+    rect.width,
+    rect.height,
+    resolution && density ? { ...resolution, scale: density } : undefined,
+  );
   return provider.acquirePixels(mask).then((lease) => {
     if (!pass.accept(entry, lease)) return;
     native.maskUri = lease.image.uri;

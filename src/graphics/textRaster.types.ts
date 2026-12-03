@@ -1,8 +1,14 @@
 import type { LayoutStyle } from "../layout/flexLayout";
 import type { TextLayout, TextMetrics } from "../layout/textLayout";
+interface RasterDisplay {
+  readonly scale: number;
+  readonly width: number;
+  readonly height: number;
+}
 export interface TextRasterRequest {
   readonly style: LayoutStyle;
   readonly layout: TextLayout;
+  readonly display?: RasterDisplay;
   readonly metrics: TextMetrics;
   readonly width: number;
   readonly height: number;
@@ -20,6 +26,7 @@ export interface TextRasterLease {
   release(): void;
 }
 export interface InlineRasterRequest {
+  readonly display?: RasterDisplay;
   readonly runs: readonly {
     text: string;
     style: LayoutStyle;

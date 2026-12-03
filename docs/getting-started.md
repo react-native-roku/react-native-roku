@@ -86,6 +86,13 @@ Roku has no system font for apps, so the system names libraries use
 (`System`, `system-ui`, `sans-serif`, and Android's `sans-serif-medium` and
 other suffixed names, which also choose a weight) draw in `defaultFamily`
 unless the app declares a family by that name. Other unknown names fail.
+Generated channels declare both HD and FHD SceneGraph design resolutions. The
+default React Native window is 1920 × 1080 logical points. `Dimensions` reports
+that layout size, and `PixelRatio.get()` reports the UI's pixels per point
+(2/3 on a 1280 × 720 UI, 1 on a 1920 × 1080 UI). Roku can render 4K video
+with a separate FHD application UI. Set `"nativeUiResolution": false` in
+`roku.config.json` to use the FHD-only manifest and legacy paint path.
+
 The starter also configures `fonts.variants: ["tabular-nums"]` and shows equal-width
 digits. This prepares the font's real OpenType tabular face; it does not assume
 a native font-feature field. Custom fonts must contain the admitted static

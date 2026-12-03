@@ -10,7 +10,13 @@ const sdk = vi.hoisted(() => ({
   socketsClosing: vi.fn(async () => {}),
   serviceGate: undefined as Promise<void> | undefined,
   factsGate: undefined as
-    Promise<{ timeZone?: string; timezone?: string; uiResolution?: unknown }> | undefined,
+    | Promise<{
+        timeZone?: string;
+        timezone?: string;
+        uiResolution?: unknown;
+        designResolution?: unknown;
+      }>
+    | undefined,
   sdkTimeZone: undefined as string | undefined,
   effects: [] as Array<() => void>,
   suspend: undefined as object | undefined,
@@ -130,6 +136,7 @@ function boot(
     remote?: MountedRokuApplication["remote"];
     components?: Partial<Record<"SecureTextSocketTask" | "Audio" | "FocusRouter", string>>;
     focusEngine?: boolean;
+    nativeUiResolution?: boolean;
     launchCompleteBeacon?: boolean;
     onMount?: () => void;
   } = {},
@@ -162,6 +169,7 @@ function boot(
     },
     fonts: { defaultFamily: "Fixture", assets: { Fixture: "pkg:/font.ttf" } },
     viewport: { width: 1920, height: 1080 },
+    nativeUiResolution: behavior.nativeUiResolution,
     mount,
     onReady: ready,
     onError: error,
@@ -216,6 +224,29 @@ it.each([
     expect(state.error).not.toHaveBeenCalled();
   },
 );
+it.each([
+  [{ width: 1280, height: 720 }, { width: 1280, height: 720 }, 2 / 3, 2 / 3],
+  [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, 1, 2 / 3],
+  [{ width: 1920, height: 1080 }, { width: 1920, height: 1080 }, 1, 1],
+  [{ width: 3840, height: 2160 }, { width: 3840, height: 2160 }, 2, 2],
+])(
+  "uses the Scene design resolution independently of the UI output %o → %o",
+  async (designResolution, uiResolution, sceneScale, pixelScale) => {
+    sdk.factsGate = Promise.resolve({ designResolution, uiResolution });
+    const state = boot(Promise.resolve(), { nativeUiResolution: true });
+    await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+    const context = state.mount.mock.calls[0][0];
+    expect(context.viewport).toEqual({ width: 1920, height: 1080 });
+    expect(context.text.displayScale).toBe(pixelScale);
+    expect(context.uiResolution?.scale).toBe(pixelScale === 1 ? undefined : pixelScale);
+    const scales = sdk.setProperty.mock.calls.filter(([, field]) => field === "scale");
+    expect(scales.map(([, , value]) => value)).toEqual(
+      sceneScale === 1 ? [] : [[sceneScale, sceneScale]],
+    );
+    expect(state.ready).toHaveBeenCalledWith({ device: null, designResolution, uiResolution });
+  },
+);
+
 it("signals AppLaunchComplete once the first commit is done, unless the app opts out", async () => {
   let commit!: () => void;
   const state = boot(

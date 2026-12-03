@@ -378,6 +378,33 @@ export function SurfaceClip({
   const masks = host.graphics?.cornerMasks;
   const composed = host.graphics?.composedMasks;
   const composedDimensions = useRef({ width: false, height: false });
+  const [maskUnavailable, setMaskUnavailable] = useState(false);
+  useEffect(() => {
+    if (!host.uiResolution || !composed || ready === 15 || maskUnavailable) return;
+    let retired = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    // Start after native publication. A slow font or raster preparation
+    // before publication does not mean that the mask failed to load.
+    void host.whenCommitted().then(
+      () => {
+        if (retired) return;
+        timeout = setTimeout(() => {
+          if (composedDimensions.current.width && composedDimensions.current.height) return;
+          degraded(
+            "C03_ROUNDED_CLIP",
+            "A native mask did not become ready. Its children are clipped to the rectangular bounds.",
+            "C03_ROUNDED_CLIP:display-mask",
+          );
+          setMaskUnavailable(true);
+        }, 1500);
+      },
+      () => undefined,
+    );
+    return () => {
+      retired = true;
+      if (timeout !== undefined) clearTimeout(timeout);
+    };
+  }, [host, composed, ready, maskUnavailable]);
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
       if (!(Number(value) > 0)) return;
@@ -391,7 +418,7 @@ export function SurfaceClip({
           decoration: "background",
           paintWrapper: true,
           radiusStyle: style,
-          composedMask: true,
+          composedMask: !maskUnavailable,
         },
         events: {
           maskBitmapWidth: (value) => observe("width", value),
@@ -400,7 +427,13 @@ export function SurfaceClip({
       } satisfies SceneElementProps,
       createElement(
         "group",
-        { layout: { decoration: "background", paintWrapper: true, maskReadiness: ready === 15 } },
+        {
+          layout: {
+            decoration: "background",
+            paintWrapper: true,
+            maskReadiness: ready === 15 || maskUnavailable,
+          },
+        },
         children,
       ),
     );

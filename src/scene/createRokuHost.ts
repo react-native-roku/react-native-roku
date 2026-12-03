@@ -21,6 +21,7 @@ import { SdkFileTask } from "./SdkFileTask";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
+import { resolveUiResolution } from "./uiResolution";
 import { SdkTextRasterTransport } from "./SdkTextRasterTransport";
 import { createSdkDeviceServices } from "./SdkDeviceServices";
 import { createSdkWebTransport } from "./SdkWebTransport";
@@ -194,14 +195,20 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         if (disposed) return;
         const device = getDeviceInfo();
         let displayScale: number | undefined;
+        let ui: ReturnType<typeof resolveUiResolution>;
         try {
           const facts = await deviceFacts.probe({ video: [], audio: [], uiResolution: true });
           startupMark("facts");
           if (disposed) return;
-          const { timeZone, clientId, uiResolution } =
-            (facts as { timeZone?: unknown; clientId?: unknown; uiResolution?: unknown } | null) ??
-            {};
-          displayScale = sceneDisplayScale(options.viewport, uiResolution);
+          const { timeZone, clientId, uiResolution, designResolution } =
+            (facts as {
+              timeZone?: unknown;
+              clientId?: unknown;
+              uiResolution?: unknown;
+              designResolution?: unknown;
+            } | null) ?? {};
+          if (options.nativeUiResolution) ui = resolveUiResolution(designResolution, uiResolution);
+          displayScale = ui?.resolution.scale ?? sceneDisplayScale(options.viewport, uiResolution);
           if (typeof clientId === "string" && clientId) channelClientId = clientId;
           if (typeof timeZone === "string" && timeZone.trim()) system.publish({ timeZone });
         } catch (error) {
@@ -218,6 +225,14 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             "C04_DISPLAY_RESOLUTION",
             "The Roku UI pixel scale is unavailable. Text uses the ordinary Label rendering.",
           );
+        if (ui && (ui.scale !== 1 || ui.offset.some((value) => value !== 0))) {
+          const { scale, offset } = ui;
+          scene.batch(() => {
+            tmTransaction.setProperty(container, "scale", [scale, scale]);
+            if (offset.some((value) => value !== 0))
+              tmTransaction.setProperty(container, "translation", [...offset]);
+          });
+        }
         text = new SdkTextMetrics(scene, options.fonts, displayScale);
         textRaster = new TextRasterCache(
           new SdkTextRasterTransport(raster, options.fonts.assets, services.randomUUID()),
@@ -250,6 +265,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             cornerMasks: device?.graphicsPlatform === "opengl" ? options.cornerMasks : undefined,
           },
           viewport: options.viewport,
+          ...(ui && ui.resolution.scale !== 1 && { uiResolution: ui.resolution }),
         });
         startupMark("mount-returned");
         await application.whenCommitted();
@@ -276,6 +292,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           atCommit = false;
         }
         await options.onReady?.({
+          ...(ui && {
+            uiResolution: { width: ui.resolution.width, height: ui.resolution.height },
+            designResolution: ui.design,
+          }),
           device: device
             ? {
                 model: device.model,

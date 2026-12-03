@@ -37,6 +37,8 @@ export type RetainedFontMetrics = TextMetricProvider & {
 export interface TextMetricProvider {
   prepare(style: LayoutStyle): void | Promise<void>;
   metrics(style: LayoutStyle): TextMetrics;
+  /** Native point size when the layout provider normalizes a display font. */
+  fontSize?(style: LayoutStyle): number;
   /** Physical pixels per scene unit, when the native compositor reports it. */
   readonly displayScale?: number;
   /** An optional font for painting at display density, independent of layout fonts. */

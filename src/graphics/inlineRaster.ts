@@ -35,6 +35,7 @@ export function inlineRasterSpecs(request: InlineRasterRequest, compact = false)
       style: { ...run.style, textAlign: "left" },
       width: frame.width,
       height: request.height,
+      display: request.display,
       layout: {
         text: run.text,
         lines: [run.text],
@@ -62,7 +63,11 @@ export function inlineRasterSpecs(request: InlineRasterRequest, compact = false)
   return specs.map((spec, index) => {
     const result = {
       ...spec,
-      ...(frame.offsetX && { offsetX: frame.offsetX }),
+      ...(frame.offsetX && {
+        offsetX: request.display
+          ? Math.round(frame.offsetX * request.display.scale) / request.display.scale
+          : frame.offsetX,
+      }),
       commands: spec.commands.map((command) => ({
         ...command,
         x: command.x + left * spec.scale,

@@ -111,6 +111,7 @@ export const rokuConfigKeys = Object.freeze([
   "background",
   "fonts",
   "viewport",
+  "nativeUiResolution",
   "maxImageDimension",
   "version",
   "dev",
@@ -239,7 +240,7 @@ function rokuManifestEntries(config) {
     major_version: major,
     minor_version: minor,
     build_version: build,
-    ui_resolutions: "fhd",
+    ui_resolutions: config.nativeUiResolution === false ? "fhd" : "hd,fhd",
     rsg_version: "2.0",
     run_as_process: 1,
     // Off unless asked for: Home during the first seconds of a launch suspends a channel
@@ -325,6 +326,10 @@ export function readRokuConfig(root = process.cwd()) {
     (!Number.isSafeInteger(value.maxImageDimension) || value.maxImageDimension < 1)
   )
     throw Error(`${path}: maxImageDimension must be a positive integer.`);
+  if (value.nativeUiResolution !== undefined && typeof value.nativeUiResolution !== "boolean")
+    throw new RokuUserError(
+      `${path}: "nativeUiResolution" must be a boolean (true or false); got ${show(value.nativeUiResolution)}.`,
+    );
   if (value.focusEngine !== undefined && typeof value.focusEngine !== "boolean")
     throw new RokuUserError(
       `${path}: "focusEngine" must be a boolean (true or false); got ${show(value.focusEngine)}.`,
@@ -472,6 +477,7 @@ export function generateSdkEntry({
   buildIdentity,
   launchCompleteBeacon = true,
   focusEngine = false,
+  nativeUiResolution = true,
 }) {
   if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name))
     throw Error("The native application identifier must contain letters, digits or underscores");
@@ -489,7 +495,7 @@ export function generateSdkEntry({
     : "";
   write(
     resolve(directory, "RokuAnchor.ts"),
-    `import {defineAnchorNode} from "@roku-sdk/rsg-ts";\nimport {createRokuHost} from "react-native-roku/sdk-host";\nimport * as components from ${JSON.stringify(componentsModule)};\nimport {fontAssets} from ${JSON.stringify(fontsModule)};\nimport {${mountExport} as mount} from ${JSON.stringify(mountModule)};\n${svgAtlasModule ? `import {svgAtlas} from ${JSON.stringify(svgAtlasModule)};` : ""}\n${cornerMasksModule ? `import {cornerMasks} from ${JSON.stringify(cornerMasksModule)};` : ""}\n${assetImport}export default defineAnchorNode({componentName:${JSON.stringify(anchor)},extends:"Group",inputFields:{},outputFields:{}},()=>{${assetValidation}${identity ? `console.log("RNR_BUILD",${JSON.stringify(JSON.stringify(identity))});` : ""}return createRokuHost({onReady:info=>console.log("RNR_HOST_READY",JSON.stringify({application:${JSON.stringify(name)},...info})),onMemorySnapshot:info=>console.log("RNR_HOST_MEMORY",JSON.stringify(info,(_key,value)=>typeof value==="bigint"?value.toString():value)),onError:(error,phase)=>console.error("ROKU_HOST_ERROR",phase,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | ")),components,fonts:{defaultFamily:${JSON.stringify(defaultFamily)},assets:fontAssets,families:${JSON.stringify(fontFamilies)}},viewport:${JSON.stringify(viewport)},storageNamespace:${JSON.stringify(storageNamespace)},${launchCompleteBeacon ? "" : "launchCompleteBeacon:false,"}${focusEngine ? "focusEngine:true," : ""}${svgAtlasModule ? "svgAtlas," : ""}${cornerMasksModule ? "cornerMasks," : ""}mount:context=>mount({...context,...${JSON.stringify(mountOptions)},onError:(error:Error,kind:string)=>console.error("ROKU_RENDER_ERROR",kind,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | "))})});});\n`,
+    `import {defineAnchorNode} from "@roku-sdk/rsg-ts";\nimport {createRokuHost} from "react-native-roku/sdk-host";\nimport * as components from ${JSON.stringify(componentsModule)};\nimport {fontAssets} from ${JSON.stringify(fontsModule)};\nimport {${mountExport} as mount} from ${JSON.stringify(mountModule)};\n${svgAtlasModule ? `import {svgAtlas} from ${JSON.stringify(svgAtlasModule)};` : ""}\n${cornerMasksModule ? `import {cornerMasks} from ${JSON.stringify(cornerMasksModule)};` : ""}\n${assetImport}export default defineAnchorNode({componentName:${JSON.stringify(anchor)},extends:"Group",inputFields:{},outputFields:{}},()=>{${assetValidation}${identity ? `console.log("RNR_BUILD",${JSON.stringify(JSON.stringify(identity))});` : ""}return createRokuHost({onReady:info=>console.log("RNR_HOST_READY",JSON.stringify({application:${JSON.stringify(name)},...info})),onMemorySnapshot:info=>console.log("RNR_HOST_MEMORY",JSON.stringify(info,(_key,value)=>typeof value==="bigint"?value.toString():value)),onError:(error,phase)=>console.error("ROKU_HOST_ERROR",phase,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | ")),components,fonts:{defaultFamily:${JSON.stringify(defaultFamily)},assets:fontAssets,families:${JSON.stringify(fontFamilies)}},viewport:${JSON.stringify(viewport)},${nativeUiResolution ? "nativeUiResolution:true," : ""}storageNamespace:${JSON.stringify(storageNamespace)},${launchCompleteBeacon ? "" : "launchCompleteBeacon:false,"}${focusEngine ? "focusEngine:true," : ""}${svgAtlasModule ? "svgAtlas," : ""}${cornerMasksModule ? "cornerMasks," : ""}mount:context=>mount({...context,...${JSON.stringify(mountOptions)},onError:(error:Error,kind:string)=>console.error("ROKU_RENDER_ERROR",kind,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | "))})});});\n`,
   );
   write(
     resolve(directory, "entry.ts"),
@@ -726,6 +732,7 @@ export async function prepareRokuProject(
     storageNamespace: config.storageNamespace ?? config.name,
     launchCompleteBeacon: config.launchCompleteBeacon !== false,
     focusEngine: config.focusEngine === true,
+    nativeUiResolution: config.nativeUiResolution !== false,
     mountOptions: config.labFocus ? { labFocus: config.labFocus } : {},
     staticAssetsModule: "./imageAssets",
     ...(frontend ? { cornerMasksModule: "./surfaceAssets" } : {}),

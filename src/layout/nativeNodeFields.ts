@@ -93,7 +93,7 @@ function drawingStyleKeys(text: TextMetricProvider) {
         );
       return {
         fontUri: uri,
-        fontSize: Number(style.fontSize ?? 14),
+        fontSize: text.fontSize?.(style) ?? Number(style.fontSize ?? 14),
         color: rokuColor(style.color ?? "white"),
       };
     },

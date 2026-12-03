@@ -323,7 +323,7 @@ test("both build paths write the same manifest entries, including the configured
     major_version: 4,
     minor_version: 5,
     build_version: 6,
-    ui_resolutions: "fhd",
+    ui_resolutions: "hd,fhd",
     rsg_version: "2.0",
     run_as_process: 1,
     splash_color: "0x123456FF",
@@ -349,6 +349,10 @@ test("both build paths write the same manifest entries, including the configured
       ],
     );
   assert.equal(custom.app.entryPoint, "src/generated/entry.ts");
+  writeConfig({ ...config, nativeUiResolution: false });
+  assert.equal((await generatedManifest()).ui_resolutions, "fhd");
+  writeConfig({ ...config, nativeUiResolution: "yes" });
+  await assert.rejects(generatedManifest(), /"nativeUiResolution" must be a boolean/);
   writeConfig({ ...config, instantResume: true });
   assert.deepEqual(await generatedManifest(), { ...expected, sdk_instant_resume: 1 });
   writeConfig({ ...config, instantResume: "yes" });

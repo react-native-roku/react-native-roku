@@ -7,6 +7,7 @@ import {
   type Affine,
   type NestedMaskSpace,
 } from "../../layout/affine";
+import { layoutText } from "../../layout/textLayout";
 import { labelText, nativeInlineTextLines, nativeNodeFields } from "../../layout/nativeNodeFields";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { surfaceRadii } from "../../graphics/surfaces";
@@ -32,6 +33,7 @@ import type { NativeOverrides } from "./nativeOverrides";
 import {
   duplicateIds,
   indexPlacementParents,
+  isMixedText,
   placementAncestor,
   placementId,
   retainPlacementInputs,
@@ -45,7 +47,9 @@ import {
 } from "./placementWalk";
 import { acquireMask, acquireTextRaster, type RasterPass } from "./textRasters";
 import { KeptSubtreeMismatch } from "./keptSubtree";
-import { degraded } from "../../host/degrade";
+import { degraded, warnOnce } from "../../host/degrade";
+import { displayDensity, snapDisplayFrame } from "./displayGeometry";
+import { scaleTextPaint } from "./displayText";
 import { canPaintDisplayLabel, prepareDisplayLabel } from "./displayLabel";
 
 export interface FieldContext {
@@ -141,7 +145,8 @@ export function planFields(
 ): FieldPlan {
   const { options, committed, overrides, preparedFields, inlineLines } = context;
   fieldPlanStatistics.plans++;
-  const { previous, incremental, canRetainWalk, entries, inputs, styleFor } = layout;
+  const { previous, incremental, canRetainWalk, entries, inputs, styleFor, textFor } = layout;
+  const resolution = options.uiResolution;
   const { kept: keptRoots } = layout;
   // Kept subtrees add their own rectangles to the walk's.
   const rectangles: Map<SceneTreeElement, LayoutRect> =
@@ -440,6 +445,7 @@ export function planFields(
     parentVisible = true,
     scrolled = false,
     maskRoot?: Affine,
+    paintedParent: Affine = parentWorld,
   ) => {
     if (visited && !visited.has(entry)) {
       const kept = keptRoots.get(entry);
@@ -451,6 +457,7 @@ export function planFields(
       return;
     }
     if (
+      !resolution &&
       parent &&
       entry.type === "rectangle" &&
       entry.props.layout === plainBackgroundLayout &&
@@ -513,20 +520,27 @@ export function planFields(
             }
           : rectangles.get(entry)!;
     const focusable = entry.props.fields?.focusable ?? entry.props.layout?.focusable;
-    const base =
-      bases.get(entry) ??
-      (sparseWalk && !invalidatedBases?.has(entry) ? previous?.bases.get(entry) : undefined) ??
-      prepareNode(
-        entry,
-        styleFor(entry),
-        solvedRect,
-        sparseWalk
-          ? entry.type === "label"
-            ? labelText(entry)
-            : undefined
-          : inputs.get(entry)?.text,
-        entry.type === "label" ? layout.measuredLabels.get(entry) : undefined,
-      );
+    const displayFont =
+      textFor && (entry.type === "label" || isMixedText(entry) || isRasterText(entry))
+        ? textFor(entry)
+        : undefined;
+    const style = styleFor(entry);
+    const measured = layout.measuredLabels.get(entry);
+    const base = displayFont
+      ? nativeNodeFields(entry, style, solvedRect, displayFont, measured)
+      : (bases.get(entry) ??
+        (sparseWalk && !invalidatedBases?.has(entry) ? previous?.bases.get(entry) : undefined) ??
+        prepareNode(
+          entry,
+          styleFor(entry),
+          solvedRect,
+          sparseWalk
+            ? entry.type === "label"
+              ? labelText(entry)
+              : undefined
+            : inputs.get(entry)?.text,
+          entry.type === "label" ? layout.measuredLabels.get(entry) : undefined,
+        ));
     if (canRetainWalk) bases.set(entry, base);
     const native: Record<string, SceneValue> = {
       ...base,
@@ -553,19 +567,54 @@ export function planFields(
         translation[1] + (rect.y - solvedRect.y),
       ];
     }
-    if (entry.type === "inlineText")
-      inlineLines.set(entry, nativeInlineTextLines(entry, styleFor(entry), rect, options.text));
-    // Measurements describe the semantic view's transformed bounds, not
-    // a text raster's extra shadow pixels or a mask's internal geometry.
+    // Presentation uses a pixel grid, while measurements and focus keep the
+    // authored logical geometry. Track both origins through the same tree.
     const world = sceneWorld(parentWorld, native);
-    if (visible && canPaintDisplayLabel(options.text, entry))
+    const paintRect = resolution
+      ? snapDisplayFrame(
+          world,
+          sceneWorld(paintedParent, native),
+          paintedParent,
+          rect,
+          resolution,
+          native,
+        )
+      : rect;
+    const paintWorld = resolution ? sceneWorld(paintedParent, native) : world;
+    if (entry.type === "inlineText") {
+      const lines = nativeInlineTextLines(entry, style, paintRect, displayFont ?? options.text);
+      inlineLines.set(
+        entry,
+        !displayFont
+          ? lines
+          : lines.map((line) => scaleTextPaint({ ...line }, displayFont.density)),
+      );
+    }
+    if (displayFont && entry.type === "label") {
+      if (rect.width !== paintRect.width) {
+        const value = layoutText(
+          labelText(entry),
+          style,
+          displayFont.metrics(style),
+          paintRect.width,
+          Number(props?.numberOfLines ?? 0),
+          props?.ellipsizeMode,
+        );
+        native.text = value.text;
+        native.numLines = value.lines.length;
+      }
+      scaleTextPaint(native, displayFont.density);
+    } else if (displayFont && entry.type === "multiStyleLabel") {
+      scaleTextPaint(native, displayFont.density);
+    } else if (visible && canPaintDisplayLabel(options.text, entry)) {
       paintDisplayLabel(entry, world, native);
+    }
     const rasterText =
       entry.type !== "multiStyleLabel" &&
       entry.type !== "inlineText" &&
       entry.props.layout?.textRaster;
     if (rasterText) pass.plan(entry);
-    if (rasterText && rect.width > 0 && rect.height > 0) {
+    if (rasterText && paintRect.width > 0 && paintRect.height > 0) {
       const preparation = acquireTextRaster(
         options,
         pass,
@@ -577,26 +626,56 @@ export function planFields(
           : sparseWalk
             ? labelText(entry)
             : (inputs.get(entry)?.text ?? ""),
-        rect,
+        paintRect,
         native,
+        displayFont,
       );
-      rasters.push(preparation);
+      const paint = resolution
+        ? preparation.catch(() => {
+            if (pass.current) {
+              warnOnce(
+                "C04_TEXT_RASTER:display",
+                "C04_TEXT_RASTER",
+                "A display-size text bitmap could not be drawn. Its text is temporarily unavailable.",
+              );
+              native.visible = false;
+            }
+          })
+        : preparation;
+      rasters.push(paint);
       // A later walk failure can bypass the normal raster join.
-      void preparation.catch(() => undefined);
+      void paint.catch(() => undefined);
+    }
+    if (resolution && entry.type === "poster" && !rasterText) {
+      const mode = entry.props.fields?.loadDisplayMode;
+      if (mode === "scaleToFill" || mode === "scaleToFit" || mode === "scaleToZoom") {
+        const [sx, sy] = resolution.pixelScale;
+        const width = Math.round(
+          paintRect.width * Math.hypot(paintWorld[0] * sx, paintWorld[1] * sy),
+        );
+        const height = Math.round(
+          paintRect.height * Math.hypot(paintWorld[2] * sx, paintWorld[3] * sy),
+        );
+        if (width <= 0 || height <= 0) native.uri = "";
+        else {
+          native.loadWidth = Math.min(2048, resolution.width, width);
+          native.loadHeight = Math.min(2048, resolution.height, height);
+        }
+      }
     }
     if (entry.type === "effect" && entry.props.layout?.radiusStyle) {
       const inset = Number(entry.props.layout?.insetBorder ?? 0);
       native.borderRadius = surfaceRadii(
         entry.props.layout.radiusStyle,
-        rect.width + 2 * inset,
-        rect.height + 2 * inset,
+        paintRect.width + 2 * inset,
+        paintRect.height + 2 * inset,
       ).map((radius) => Math.max(0, radius - inset));
     }
     if (entry.type === "effect" && entry.props.layout?.gradient)
       Object.assign(native, gradientFields(entry.props.layout.gradient, rect.width, rect.height));
     let nested: NestedMaskSpace | undefined;
     if (entry.type === "maskGroup") {
-      nested = maskRoot ? nestedMaskSpace(maskRoot, world) : undefined;
+      nested = maskRoot ? nestedMaskSpace(maskRoot, paintWorld) : undefined;
       if (nested) nestedMaskOrigins.set(entry, [nested.x, nested.y]);
       else if (nestedMaskOrigins.delete(entry) && entry.props.layout?.composedMask)
         native.maskOffset = [0, 0];
@@ -608,27 +687,35 @@ export function planFields(
         pass,
         entry,
         entry.props.layout.radiusStyle!,
-        rect,
+        paintRect,
         native,
         nested,
+        resolution && displayDensity(paintWorld, resolution),
       );
-      rasters.push(preparation);
-      void preparation.catch(() => undefined);
+      const paint = resolution
+        ? // The readiness deadline in SurfaceClip will keep the content visible
+          // behind the ordinary rectangular clip if the native mask is missing.
+          preparation.catch(() => undefined)
+        : preparation;
+      rasters.push(paint);
+      void paint.catch(() => undefined);
     }
     if (entry.type === "maskGroup" && parent && entry.props.layout?.corner != null) {
       const corner = Number(entry.props.layout?.corner),
-        radius = surfaceRadii(entry.props.layout.radiusStyle!, rect.width, rect.height)[corner];
+        radius = surfaceRadii(entry.props.layout.radiusStyle!, paintRect.width, paintRect.height)[
+          corner
+        ];
       native.maskSize = [(257 * radius) / 256, (257 * radius) / 256];
       native.maskOffset = [
-        corner === 1 || corner === 2 ? rect.width - radius : 0,
-        corner === 2 || corner === 3 ? rect.height - radius : 0,
+        corner === 1 || corner === 2 ? paintRect.width - radius : 0,
+        corner === 2 || corner === 3 ? paintRect.height - radius : 0,
       ];
       // A zero-radius corner samples the opaque clamped half-plane.
       // Keep its bitmap loaded so later radius changes preserve readiness.
       if (!radius)
         native.maskOffset = [
-          corner === 1 || corner === 2 ? rect.width + 257 : -rect.width - 257,
-          corner === 2 || corner === 3 ? rect.height + 257 : -rect.height - 257,
+          corner === 1 || corner === 2 ? paintRect.width + 257 : -paintRect.width - 257,
+          corner === 2 || corner === 3 ? paintRect.height + 257 : -paintRect.height - 257,
         ];
       if (nested) {
         const size = native.maskSize as number[],
@@ -749,7 +836,8 @@ export function planFields(
             index,
             visible,
             scrolled || moved || !!incremental?.scrollChanges.has(entry),
-            entry.type === "maskGroup" ? (maskRoot ?? world) : maskRoot,
+            entry.type === "maskGroup" ? (maskRoot ?? paintWorld) : maskRoot,
+            paintWorld,
           );
   };
   for (const [index, entry] of tree.entries())
@@ -834,17 +922,19 @@ export function planFields(
               edit: incremental.edit,
             }
           : undefined,
-        retained: sparseWalk
-          ? withKeptFonts(withAddedFonts(previous?.retained, addedFonts), preservedNext)
-          : withKeptFonts(
-              retainPlacementInputs(
-                entries.map(([element, input]) => [element, input.style] as const),
-                bases,
-                preparedFields,
-                options.text,
+        retained: resolution
+          ? undefined
+          : sparseWalk
+            ? withKeptFonts(withAddedFonts(previous?.retained, addedFonts), preservedNext)
+            : withKeptFonts(
+                retainPlacementInputs(
+                  entries.map(([element, input]) => [element, input.style] as const),
+                  bases,
+                  preparedFields,
+                  options.text,
+                ),
+                preservedNext,
               ),
-              preservedNext,
-            ),
       };
   }
   if (retainedWalk) fieldPlanStatistics.retained++;

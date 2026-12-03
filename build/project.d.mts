@@ -72,6 +72,8 @@ export interface RokuProjectConfig {
     variants?: readonly "tabular-nums"[];
   };
   viewport?: { width: number; height: number };
+  /** Use native HD/FHD design coordinates and device-density paint (default true). */
+  nativeUiResolution?: boolean;
   dev?: { port: number };
   /** Where `react-native-roku run` sideloads by default; `--device` and `ROKU_HOST` win. */
   device?: { host?: string };
@@ -114,6 +116,8 @@ export declare function generateSdkEntry(options: {
   fontFamilies?: FontFamilyGroups;
   componentsModule?: string;
   viewport?: { width: number; height: number };
+  /** Use native HD/FHD design coordinates and device-density paint (default true). */
+  nativeUiResolution?: boolean;
   background?: string;
   storageNamespace?: string;
   launchCompleteBeacon?: boolean;
