@@ -416,16 +416,20 @@ function finish(result) {
 export async function runJourneys(document, names, driver, options = {}) {
   const results = [];
   const log = options.log ?? (() => {});
+  let lastFocus;
   const ensureStart = async (name, depth = 0) => {
     const journey = document.journeys[name];
     let seen = await driver.focus();
-    if (journey.startTimeoutMs && depth === 0) {
+    const initialFocusMs = !results.length && seen == null ? options.initialFocusTimeoutMs : 0;
+    const timeout = journey.startTimeoutMs ?? initialFocusMs;
+    if (timeout && depth === 0) {
       const candidates = [
         journey.start,
         ...(journey.requires ?? []).map((required) => document.journeys[required].start),
       ];
-      const until = driver.now() + journey.startTimeoutMs;
+      const until = driver.now() + timeout;
       while (
+        (journey.startTimeoutMs || seen == null) &&
         !candidates.some((expected) => matchesExpectation(expected, seen)) &&
         driver.now() < until
       ) {
@@ -433,6 +437,7 @@ export async function runJourneys(document, names, driver, options = {}) {
         seen = await driver.focus();
       }
     }
+    lastFocus = seen;
     if (matchesExpectation(journey.start, seen)) return true;
     if (depth > 4) return false;
     for (const required of journey.requires ?? []) {
@@ -441,13 +446,14 @@ export async function runJourneys(document, names, driver, options = {}) {
       setup.setup = true;
       results.push(setup);
       if (setup.status !== "passed") return false;
-      if (matchesExpectation(journey.start, await driver.focus())) return true;
+      lastFocus = await driver.focus();
+      if (matchesExpectation(journey.start, lastFocus)) return true;
     }
     return false;
   };
   for (const name of names) {
     if (!(await ensureStart(name))) {
-      const seen = await driver.focus();
+      const seen = lastFocus;
       log(
         `FAIL ${name}: start ${describeExpectation(document.journeys[name].start)} is not on screen (focus ${seen ?? "none"})`,
       );

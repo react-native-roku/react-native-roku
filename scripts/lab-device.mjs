@@ -20,7 +20,7 @@ import { buildReport, compareReports, renderText } from "./lab/report.mjs";
 import { captureTimedConsole } from "./lab/timedConsole.mjs";
 import { parseTraceLines, verifyTracedZip, traceWindows } from "./lab/traceAdapter.mjs";
 
-export const labDefaults = { pollMs: 40, journeyTimeoutMs: 6000 };
+export const labDefaults = { pollMs: 40, journeyTimeoutMs: 6000, initialFocusTimeoutMs: 2000 };
 
 /** Read a previous report from a report.json path or the directory holding one. */
 export function readPreviousReport(path) {
@@ -133,6 +133,7 @@ export async function runLabDevice({
         results = await runJourneys(document, names, driver, {
           pollMs,
           defaultTimeoutMs: journeyTimeoutMs,
+          initialFocusTimeoutMs: labDefaults.initialFocusTimeoutMs,
           log,
         });
         const failed = results.filter((result) => result.status !== "passed");

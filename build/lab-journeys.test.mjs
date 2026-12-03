@@ -346,3 +346,32 @@ test("a spatial journey must actually change controls and return to the same sta
   unsafe.journeys.browse.steps[1].key = "Select";
   assert.throws(() => validateJourneys(unsafe), /Select needs/);
 });
+
+test("a cold device waits only for its first physical focus and rejects a different control immediately", async () => {
+  const plan = document({
+    enter: { start: "Poster", steps: [{ key: "Down", expect: "Portrait" }] },
+  });
+  for (const first of ["Poster", "Retry", null]) {
+    let ms = 0,
+      acted = false;
+    const [row] = await runJourneys(
+      plan,
+      ["enter"],
+      {
+        now: () => ms,
+        sleep: async (delay) => {
+          ms += delay;
+        },
+        focus: async () => (acted ? "Portrait" : ms < 200 ? null : first),
+        key: async () => {
+          assert.equal(first, "Poster");
+          acted = true;
+        },
+      },
+      { initialFocusTimeoutMs: 2000 },
+    );
+    assert.equal(row.status, first === "Poster" ? "passed" : "failed");
+    assert.equal(acted, first === "Poster");
+    assert.equal(ms, first === null ? 2000 : 200);
+  }
+});
