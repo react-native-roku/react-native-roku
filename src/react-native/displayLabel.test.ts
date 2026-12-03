@@ -10,7 +10,10 @@ import { createNativeRoot } from "./createNativeRoot";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { Text, View } from "./primitives";
 
-function fixture(displayScale: number, failPaintFont = false) {
+function fixture(
+  displayScale: number,
+  { width = 300, viewportHeight = 1080, failFont = (_size: number): boolean => false } = {},
+) {
   const scene = new RecordingSceneGraph();
   const onError = vi.fn();
   const raster = vi.fn();
@@ -31,7 +34,7 @@ function fixture(displayScale: number, failPaintFont = false) {
     scene,
     {
       async ready(font) {
-        if (failPaintFont && fontSize(font) !== 10) throw new Error("paint font unavailable");
+        if (failFont(fontSize(font))) throw new Error("paint font unavailable");
       },
       metrics: (font) => ({
         lineHeight: fontSize(font) * 1.2,
@@ -41,7 +44,7 @@ function fixture(displayScale: number, failPaintFont = false) {
     { defaultFamily: "Inter", assets: { Inter: "pkg:/fonts/Inter.ttf" }, maximumFonts: 1 },
   );
   const root = createNativeRoot(scene, {
-    viewport: { width: 1920, height: 1080 },
+    viewport: { width: (viewportHeight * 16) / 9, height: viewportHeight },
     text,
     textRaster: { acquire: raster, dispose() {} },
     onError,
@@ -52,7 +55,7 @@ function fixture(displayScale: number, failPaintFont = false) {
     {
       nativeID: "subtitle",
       numberOfLines: 1,
-      style: { width: 300, height: 13, fontSize: 10, lineHeight: 13, marginTop: 5.25 },
+      style: { width, height: 13, fontSize: 10, lineHeight: 13, marginTop: 5.25 },
     },
     "S3 E3 · The Book of Demi",
   );
@@ -87,7 +90,7 @@ function fixture(displayScale: number, failPaintFont = false) {
 
 it.each([
   [1, 20],
-  [2 / 3, 13],
+  [2 / 3, 16],
 ])("paints a single native Label at the display density %s", async (displayScale, densitySize) => {
   const f = fixture(displayScale);
   try {
@@ -121,7 +124,7 @@ it("keeps the logical Label and warns once when a display-size font is unavailab
   resetDegradedForTests();
   vi.stubGlobal("__DEV__", true);
   const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const f = fixture(1, true);
+  const f = fixture(1, { failFont: (size) => size !== 10 });
   try {
     const fallback = await f.render(2);
     expect(fallback.size).toBe(10);
@@ -132,6 +135,42 @@ it("keeps the logical Label and warns once when a display-size font is unavailab
     f.unmount();
     warnings.mockRestore();
     vi.unstubAllGlobals();
+  }
+  expect(f.scene.nodes.size).toBe(1);
+});
+
+it("applies the HD minimum in a native HD viewport", async () => {
+  const f = fixture(1, { viewportHeight: 720 });
+  try {
+    const result = await f.render(4 / 3);
+    expect(result.size).toBe(16);
+    expect(result.paint[0]).toBeCloseTo(1);
+    expect(result.layout).toMatchObject({ width: 300, height: 13 });
+  } finally {
+    f.unmount();
+  }
+});
+
+it("uses the natural display-size font when the HD minimum would clip", async () => {
+  const f = fixture(2 / 3, { width: 132 });
+  try {
+    const result = await f.render(2);
+    expect(result.size).toBe(13);
+    expect(result.paint[0]).toBeCloseTo(1);
+    expect(result.label.fields.text).toBe("S3 E3 · The Book of Demi");
+  } finally {
+    f.unmount();
+  }
+});
+
+it("uses the natural display-size font when the HD minimum cannot be loaded", async () => {
+  const f = fixture(2 / 3, { failFont: (size) => size === 16 });
+  try {
+    const result = await f.render(2);
+    expect(result.size).toBe(13);
+    expect(result.paint[0]).toBeCloseTo(1);
+  } finally {
+    f.unmount();
   }
   expect(f.scene.nodes.size).toBe(1);
 });

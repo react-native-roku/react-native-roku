@@ -5,6 +5,8 @@ import type { PaintFont, TextMetricProvider } from "../../layout/textLayout";
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
 import type { SceneValue } from "../../scene/sceneGraph.types";
 
+const hdMinimumFontSize = 16;
+
 export function canPaintDisplayLabel(text: TextMetricProvider, entry: SceneTreeElement): boolean {
   return (
     text.displayScale !== undefined &&
@@ -20,12 +22,14 @@ export function prepareDisplayLabel(
   style: LayoutStyle,
   world: Affine,
   fields: Record<string, SceneValue>,
+  viewportHeight: number,
   isCurrent: () => boolean,
 ): void | Promise<void> {
   const outputScale = text.displayScale;
+  const paintFont = text.paintFont;
   if (
     !outputScale ||
-    !text.paintFont ||
+    !paintFont ||
     !fields.font ||
     !fields.visible ||
     fields.numLines !== 1 ||
@@ -56,36 +60,48 @@ export function prepareDisplayLabel(
   const value = fields.text;
   const width = Math.ceil(Number(fields.width) * density);
   const height = Math.ceil(Number(fields.height) * density);
-  const paint = ({ font, metrics }: PaintFont) => {
+  // A large TV canvas can leave its single-line secondary text too small
+  // on an HD output. Keep the preferred size inside the existing line box.
+  const preferredSize =
+    viewportHeight * outputScale === 720 && density > 1 && height >= hdMinimumFontSize
+      ? Math.max(hdMinimumFontSize, fontSize)
+      : fontSize;
+  const paintAt = (size: number): void | Promise<void> => {
     if (!isCurrent()) return;
-    // Hinting can change the advance at a different pixel size. Keep the
-    // original paint if that change would introduce a second ellipsis or clip.
-    if (
-      metrics.width(value) > width ||
-      (fields.displayPartialLines !== true && metrics.lineHeight > height)
-    )
-      return;
-    fields.font = font;
-    fields.width = width;
-    fields.height = height;
-    fields.scale = [reciprocal, reciprocal];
-    fields.translation = translation;
-    if (Array.isArray(fields.clippingRect))
-      fields.clippingRect = fields.clippingRect.map((value) => Number(value) * density);
-  };
-  const fallback = () => {
-    if (isCurrent())
+    const naturalSize = () => (size === fontSize ? undefined : paintAt(fontSize));
+    const paint = ({ font, metrics }: PaintFont) => {
+      if (!isCurrent()) return;
+      // A larger face can change the advance. Keep the natural display size
+      // if the minimum would add clipping or an extra ellipsis.
+      if (
+        metrics.width(value) > width ||
+        (fields.displayPartialLines !== true && metrics.lineHeight > height)
+      )
+        return naturalSize();
+      fields.font = font;
+      fields.width = width;
+      fields.height = height;
+      fields.scale = [reciprocal, reciprocal];
+      fields.translation = translation;
+      if (Array.isArray(fields.clippingRect))
+        fields.clippingRect = fields.clippingRect.map((value) => Number(value) * density);
+    };
+    const failed = () => {
+      if (!isCurrent()) return;
       warnOnce(
         "text-display-font",
         "C04_DISPLAY_FONT",
-        "A display-size font could not be prepared. Text uses the ordinary Label rendering.",
+        "A display-size font could not be prepared. Text uses the closest available size.",
       );
+      return naturalSize();
+    };
+    try {
+      const pending = paintFont.call(text, { ...style, fontSize: size });
+      if ("then" in pending) return Promise.resolve(pending).then(paint).catch(failed);
+      return paint(pending);
+    } catch {
+      return failed();
+    }
   };
-  try {
-    const pending = text.paintFont({ ...style, fontSize });
-    if ("then" in pending) return Promise.resolve(pending).then(paint).catch(fallback);
-    paint(pending);
-  } catch {
-    fallback();
-  }
+  return paintAt(preferredSize);
 }

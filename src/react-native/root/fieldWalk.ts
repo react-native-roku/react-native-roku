@@ -275,6 +275,7 @@ export function planFields(
       styleFor(entry),
       world,
       native,
+      options.viewport.height,
       () => pass.current,
     );
     if (paint) displayFonts.push(paint);
