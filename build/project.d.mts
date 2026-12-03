@@ -67,6 +67,8 @@ export interface RokuProjectConfig {
   storageNamespace?: string;
   mountOptions?: Record<string, unknown>;
   background?: string;
+  /** Prefer a native Label for single-style text with tracking or a shadow. Defaults to exact. */
+  text?: { fidelity: "exact" | "native" };
   fonts?: {
     defaultFamily: string;
     assets: Record<string, string>;

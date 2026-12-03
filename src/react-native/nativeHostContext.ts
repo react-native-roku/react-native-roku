@@ -140,6 +140,7 @@ export interface NativeHostContextValue {
   readonly svgAtlas?: SvgAtlas;
   readonly graphics?: NativeGraphics;
   readonly raster?: TextRasterProvider;
+  readonly hasTextFont?: (family: string) => boolean;
   readonly textEntry?: TextEntryPort;
   portal(element: ReactNode, key: string): ReactNode;
   placement(id: string): NativePlacement | undefined;

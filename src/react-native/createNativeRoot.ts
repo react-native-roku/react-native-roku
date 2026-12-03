@@ -1,3 +1,4 @@
+import { withLabelShadows } from "../renderer/labelShadows";
 declare const __RNR_PERF_TRACE__: boolean;
 import { createElement, type ReactNode } from "react";
 import { AudioResources, AudioResourceView } from "../media/imperativeAudio";
@@ -68,6 +69,8 @@ function sameForNavigation(a: NativePlacement | undefined, b: NativePlacement): 
         a.focusTargets?.right === b.focusTargets?.right))
   );
 }
+
+declare const __RNR_NATIVE_TEXT__: boolean;
 
 export function createNativeRoot(port: SceneGraphPort, options: NativeRootOptions): SceneRoot {
   const lifetime: RootLifetime = { retired: false, publication: 0 };
@@ -179,6 +182,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     svgAtlas: options.svgAtlas,
     graphics: options.graphics,
     raster: options.textRaster,
+    hasTextFont: options.text.hasFont?.bind(options.text),
     textEntry: options.textEntry ?? options.services?.textEntry,
     portal: (element, key) => root.portal(element, key),
     viewport: options.viewport,
@@ -251,7 +255,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         return;
       const ref = placement?.handle.nativeRef;
       const opacity = change.opacity;
-      if (ref && opacity !== undefined) port.batch(() => port.set(ref, "opacity", opacity));
+      if (ref && opacity !== undefined) scene.batch(() => scene.set(ref, "opacity", opacity));
       if (ref && (opacity !== undefined || change.presentation || change.dimensions))
         root.refreshNative();
     },
@@ -272,7 +276,11 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     },
   };
 
-  const root = createPreparedSceneRoot(port, options.onError, {
+  const scene =
+    typeof __RNR_NATIVE_TEXT__ !== "undefined" && __RNR_NATIVE_TEXT__
+      ? withLabelShadows(port)
+      : port;
+  const root = createPreparedSceneRoot(scene, options.onError, {
     strictMode: options.strictMode,
     inlineTextLines: (node) => inlineLines.get(node) ?? [],
     prepareFields: (tree, reactCommit, changes, unapplied, structure) =>

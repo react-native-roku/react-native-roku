@@ -143,6 +143,18 @@ Custom consumers use `rokuBuildProfile(name)` from
 `defines` object. Include the profile in consumer fingerprints and transform
 cache keys, and use its `development` boolean when configuring Babel callers.
 
+### Text fidelity
+
+By default (`"text": { "fidelity": "exact" }`), styled text keeps its existing
+renderer, including bitmaps for tracking and text shadows. Set
+`"text": { "fidelity": "native" }` in `roku.config.json` to draw single-style
+strings and numbers with native Labels. The font's natural spacing determines
+wrapping and ellipsis. A second Label draws an offset shadow in the authored
+color. Blur is omitted, so a centered blur disappears. Development builds
+warn once each for nonzero tracking and visible shadow blur. Nested styled
+runs, unregistered font families and text decorations keep their existing
+renderers.
+
 ## Navigation
 
 Most apps need nothing beyond React state: keep the current screen in state,

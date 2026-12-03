@@ -69,7 +69,16 @@ function runtimeBuildOptions(config) {
     throw new RokuUserError(
       `"strictFallbackCodes" must be an array drawn from ${[...optionalStrictFallbacks].join(", ")}.`,
     );
+  if (
+    config.text !== undefined &&
+    (!config.text ||
+      typeof config.text !== "object" ||
+      Array.isArray(config.text) ||
+      !["exact", "native"].includes(config.text.fidelity))
+  )
+    throw new RokuUserError('"text.fidelity" in roku.config.json must be "exact" or "native".');
   return {
+    ...(config.text && { text: { fidelity: config.text.fidelity } }),
     ...performanceOptions(config),
     ...(codes.length ? { strictFallbackCodes: [...new Set(codes)].sort() } : {}),
   };
@@ -79,6 +88,7 @@ function runtimeDefines(config) {
   const { strictFallbackCodes } = runtimeBuildOptions(config);
   return {
     ...performanceDefines(config),
+    __RNR_NATIVE_TEXT__: JSON.stringify(config.text?.fidelity === "native"),
     __RNR_STRICT_FALLBACK_CODES__: JSON.stringify(strictFallbackCodes ?? false),
   };
 }
@@ -111,6 +121,7 @@ export const rokuConfigKeys = Object.freeze([
   "mountOptions",
   "background",
   "fonts",
+  "text",
   "viewport",
   "nativeUiResolution",
   "maxImageDimension",

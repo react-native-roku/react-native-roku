@@ -67,6 +67,37 @@ test("SDK-loaded dependencies receive the channel build profile without a proces
     );
   }
 });
+test("text fidelity defaults to exact and reaches the SDK in custom channels", async (t) => {
+  const root = temporaryRoot(t, "roku-text-fidelity-");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  const configure = (text) =>
+    writeFileSync(
+      resolve(root, "roku.config.json"),
+      JSON.stringify({ name: "App", entry: "App.tsx", text }),
+    );
+  const { build } = await import("esbuild");
+  const { runInNewContext } = await import("node:vm");
+  for (const fidelity of [undefined, "exact", "native"]) {
+    configure(fidelity && { fidelity });
+    assert.deepEqual(rokuConfigWarnings(root), []);
+    const stage = createRokuSdkConfiguration(root).pipeline.build;
+    const compiler = stage.plugins.find(
+      ({ plugin }) => plugin.name === "react-native-roku:script-scope",
+    ).plugin;
+    const built = await build({
+      stdin: { contents: "globalThis.native = __RNR_NATIVE_TEXT__" },
+      bundle: true,
+      write: false,
+      plugins: [compiler],
+    });
+    assert.equal(runInNewContext(built.outputFiles[0].text + "\nnative"), fidelity === "native");
+  }
+  for (const invalid of [null, "native", [], {}, { fidelity: false }, { fidelity: "fast" }]) {
+    configure(invalid);
+    assert.throws(() => readRokuConfig(root), /text.fidelity/);
+  }
+});
+
 test("the SDK host leaves React and its CommonJS wrappers in the application bundle", async () => {
   const { build } = await import("esbuild");
   const result = await build({
