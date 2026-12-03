@@ -57,6 +57,9 @@ passed — link the run when you claim a remote result.
 
 ## Comparing renderer builds on the host
 
+The [host work-counter gate](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/host-counters.md) checks pinned startup, focus and
+route journeys in every fast check.
+
 Run the catalog workload against a packed archive:
 
 ```sh

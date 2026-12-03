@@ -1,0 +1,239 @@
+{
+  "reason": "Establish the rc.4 ceiling for the pinned host replays.",
+  "schema": "rnr-host-counters/v1",
+  "workloads": {
+    "tv-reference": {
+      "startup": {
+        "commits": 2,
+        "layoutEntries": 56,
+        "nativeFieldWrites": 496,
+        "rasterRequests": 2,
+        "bitmapDraws": 1,
+        "rgbaBytes": 619840,
+        "focusTableRebuilds": 2
+      },
+      "enter-home": {
+        "commits": 13,
+        "layoutEntries": 891,
+        "nativeFieldWrites": 6655,
+        "rasterRequests": 7,
+        "bitmapDraws": 6,
+        "rgbaBytes": 1253632,
+        "focusTableRebuilds": 12
+      },
+      "focus-move": {
+        "commits": 1,
+        "layoutEntries": 0,
+        "nativeFieldWrites": 29,
+        "rasterRequests": 1,
+        "bitmapDraws": 1,
+        "rgbaBytes": 146944,
+        "focusTableRebuilds": 1
+      },
+      "first-open": {
+        "commits": 6,
+        "layoutEntries": 273,
+        "nativeFieldWrites": 1533,
+        "rasterRequests": 8,
+        "bitmapDraws": 6,
+        "rgbaBytes": 413744,
+        "focusTableRebuilds": 6
+      },
+      "back": {
+        "commits": 2,
+        "layoutEntries": 45,
+        "nativeFieldWrites": 90,
+        "rasterRequests": 2,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 2
+      },
+      "warm-open": {
+        "commits": 6,
+        "layoutEntries": 215,
+        "nativeFieldWrites": 1527,
+        "rasterRequests": 7,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 6
+      },
+      "warm-back": {
+        "commits": 2,
+        "layoutEntries": 45,
+        "nativeFieldWrites": 90,
+        "rasterRequests": 2,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 2
+      }
+    },
+    "router-stack": {
+      "startup": {
+        "commits": 1,
+        "layoutEntries": 13,
+        "nativeFieldWrites": 103,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "focus-move": {
+        "commits": 0,
+        "layoutEntries": 0,
+        "nativeFieldWrites": 1,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "first-open": {
+        "commits": 1,
+        "layoutEntries": 20,
+        "nativeFieldWrites": 95,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "back": {
+        "commits": 1,
+        "layoutEntries": 13,
+        "nativeFieldWrites": 37,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "warm-open": {
+        "commits": 1,
+        "layoutEntries": 10,
+        "nativeFieldWrites": 60,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "warm-back": {
+        "commits": 1,
+        "layoutEntries": 3,
+        "nativeFieldWrites": 2,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      }
+    },
+    "native-stack": {
+      "startup": {
+        "commits": 4,
+        "layoutEntries": 39,
+        "nativeFieldWrites": 189,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "focus-move": {
+        "commits": 1,
+        "layoutEntries": 0,
+        "nativeFieldWrites": 5,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "first-open": {
+        "commits": 2,
+        "layoutEntries": 35,
+        "nativeFieldWrites": 126,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "back": {
+        "commits": 2,
+        "layoutEntries": 20,
+        "nativeFieldWrites": 74,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "warm-open": {
+        "commits": 2,
+        "layoutEntries": 35,
+        "nativeFieldWrites": 126,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      },
+      "warm-back": {
+        "commits": 2,
+        "layoutEntries": 20,
+        "nativeFieldWrites": 74,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 0
+      }
+    },
+    "player-like-title": {
+      "startup": {
+        "commits": 2,
+        "layoutEntries": 710,
+        "nativeFieldWrites": 3517,
+        "rasterRequests": 160,
+        "bitmapDraws": 80,
+        "rgbaBytes": 3627008,
+        "focusTableRebuilds": 2
+      },
+      "focus-move": {
+        "commits": 1,
+        "layoutEntries": 0,
+        "nativeFieldWrites": 3,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 2
+      },
+      "first-open": {
+        "commits": 1,
+        "layoutEntries": 16,
+        "nativeFieldWrites": 49,
+        "rasterRequests": 3,
+        "bitmapDraws": 3,
+        "rgbaBytes": 2369900,
+        "focusTableRebuilds": 2
+      },
+      "back": {
+        "commits": 1,
+        "layoutEntries": 2,
+        "nativeFieldWrites": 3,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 2
+      },
+      "warm-open": {
+        "commits": 1,
+        "layoutEntries": 8,
+        "nativeFieldWrites": 43,
+        "rasterRequests": 3,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 2
+      },
+      "warm-back": {
+        "commits": 1,
+        "layoutEntries": 2,
+        "nativeFieldWrites": 3,
+        "rasterRequests": 0,
+        "bitmapDraws": 0,
+        "rgbaBytes": 0,
+        "focusTableRebuilds": 2
+      }
+    }
+  }
+}
